@@ -352,8 +352,15 @@ export class Game {
   // modelado (DomOlivio.js) de frente para a rua: terreno nivelado, prédios genéricos do mapa retirados
   // dali e os blocos em volta reconstruídos (tudo atrás da tela de título).
   async _findDom() {
-    const shop = this.streamer.places.find((p) => START.name.test(p.name));
+    let shop = this.streamer.places.find((p) => START.name.test(p.name) && !/shopping/i.test(p.name));
+    if (!shop && START.lat) { const [sx, sz] = this.proj.toXZ(START.lon, START.lat); shop = { x: sx, z: sz, name: 'Dom Olívio', far: true }; }
     const x = shop ? shop.x : 0, z = shop ? shop.z : 0;
+    // começou longe da loja (?lat=&lon= em outro bairro): não ergue o prédio no lugar errado; a missão aponta para lá
+    if (shop?.far && Math.hypot(x, z) > 600) {
+      const n0 = this.pedGraph.nearest(0, 0), door = this._sidewalk(n0);
+      this.dom = { name: 'Dom Olívio', x, z, found: false, spawn: { x: door.x, z: door.z }, door: { x, z } };
+      return;
+    }
     const n = this._nearestOnStreet(x, z, START.street);
     let e = n.edges.reduce((a, b) => (b.len > (a?.len || 0) ? b : a), null);
     const o = e ? this.carGraph.nodes.get(e.to) : null;

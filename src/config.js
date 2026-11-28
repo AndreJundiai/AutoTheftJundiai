@@ -29,8 +29,9 @@ export const START = {
   name: /dom\s*ol[ií]vio/i,
   street: /retiro/i,
   queries: ['Dom Olívio, Rua do Retiro, Jundiaí', 'Dom Olivio, Jundiaí', 'Rua do Retiro, Jundiaí'],
-  lat: null,
-  lon: null,
+  // posição do Empório Dom Olívio na Rua do Retiro segundo o Overture Maps (lugares, release 2026-11-18)
+  lat: -23.18699,
+  lon: -46.89796,
 };
 
 // Coordenada manual pela URL (?lat=&lon=), só dentro de Jundiaí. Sem ela, o jogo começa no Dom Olívio.
