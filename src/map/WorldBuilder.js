@@ -370,7 +370,8 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
   function building(pts, t, s) {
     pts = pts.slice(0, -1);
     if (pts.length < 3) return;
-    if (exclude.length && excluded(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length)) return;
+    // prédio com o centro OU algum canto dentro do terreno do Dom sai (um vizinho grande não invade a loja)
+    if (exclude.length && (excluded(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length) || pts.some((p) => excluded(p[0], p[1])))) return;
     let A = area(pts);
     if (A < 0) { pts.reverse(); A = -A; }
     let lv = parseFloat(t['building:levels']) || 0, h = parseFloat(t.height) || 0;

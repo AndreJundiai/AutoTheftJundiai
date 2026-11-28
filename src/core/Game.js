@@ -26,6 +26,7 @@ import { Profiler } from './Profiler.js';
 import { loadSave, writeSave, clearSave } from '../systems/SaveGame.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
 import { Ending } from '../ui/Ending.js';
+import { QuestRunner } from '../quests/QuestRunner.js';
 import { resolveOnFoot, resolveParked } from '../systems/Collisions.js';
 import { Clock, RainFX } from '../live/Clock.js';
 import { Jobs } from '../live/Jobs.js';
@@ -188,6 +189,7 @@ export class Game {
     this._street = '';
     this.missions = new MissionManager(this);
     this.ending = new Ending(this); // tela de FIM depois da missão final
+    this.quests = new QuestRunner(this); // missões de rua geradas em lugares reais do mapa (K aceita)
     this.streamer.update(0, 0); // começa a carregar os blocos vizinhos em segundo plano
 
     status('Pronto!', 100);
@@ -453,6 +455,7 @@ export class Game {
       return;
     }
     if (this.bus.interact()) return;
+    if (this.quests.interact()) return;
     if (this.missions.interact()) return;
     if (this.home.interact() || this.cityEvents.interact() || this._domSnack()) return;
     let best = null, bd = 3.6;
@@ -486,7 +489,7 @@ export class Game {
 
   _prompt() {
     const P = this.player;
-    const m = this.bus.prompt() || this.missions.prompt() || this.home.prompt() || this.cityEvents.prompt() || this._domSnackPrompt();
+    const m = this.bus.prompt() || this.quests.prompt() || this.missions.prompt() || this.home.prompt() || this.cityEvents.prompt() || this._domSnackPrompt();
     if (m) return m;
     if (P.vehicle) return Math.abs(P.vehicle.speed) < 4 ? '[E] Sair do veículo' : '';
     if (this.parked.some((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 3.6)) return '[E] Entrar no carro';
@@ -606,6 +609,7 @@ export class Game {
     this.bus.update(dt);
     this.rainFx.update(dt, this.camera, this.clock.rain);
     this.missions.update(dt);
+    this.quests.update(dt);
     this.rig.update(dt, I, P);
     const p = P.pos;
     this._shadowUpdate(p);
@@ -648,7 +652,7 @@ export class Game {
     this.prof.mark('mundo');
     this.hud.update(dt, {
       title: M.title, objective: this.bustT > 0 ? `Polícia te cercando! Fuja! (${(3 - this.bustT).toFixed(1)} s)` : M.objective,
-      clock: `${this.clock.label} · Dia ${this.clock.day}${this.clock.rain > 0.15 ? ' · 🌧' : this.night ? ' · 🌙' : ' · ☀'}`, job: this.jobs.line,
+      clock: `${this.clock.label} · Dia ${this.clock.day}${this.clock.rain > 0.15 ? ' · 🌧' : this.night ? ' · 🌙' : ' · ☀'}`, job: [this.jobs.line, this.quests.line].filter(Boolean).join('\n'),
       timer: M.timer, stars: this.wanted.level, health: P.health, briefcase: P.hasBriefcase, groceries: P.hasGroceries, money: P.money,
       speed: P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null,
       street: this._street + (this.streamer.offline ? ' (cidade de teste)' : ''),
@@ -666,6 +670,7 @@ export class Game {
       for (const v of this.parked) mk.push({ x: v.pos.x, z: v.pos.z, color: '#cccccc', r: 4 });
       if (M.marker) mk.push({ x: M.marker.x, z: M.marker.z, color: M.marker.color, r: 9, edge: true });
       if (this.jobs.marker) mk.push(this.jobs.marker);
+      if (this.quests.marker) mk.push(this.quests.marker);
       mk.unshift(...this.landmarks.markers(p.x, p.z)); // mercados e pontos turísticos (embaixo dos outros)
       mk.push(this.home.marker, ...this.cityEvents.markers(), ...this.bus.markers);
       this.hud.minimap(p.x, p.z, this.rig.yaw, P.vehicle ? P.vehicle.heading : P.heading, mk, this.carGraph);

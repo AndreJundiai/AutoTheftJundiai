@@ -8,6 +8,7 @@ export class PauseMenu {
       <button data-a="resume">▶ CONTINUAR</button>
       <button data-a="quality"></button>
       <button data-a="sound"></button>
+      <button data-a="quest">⭐ NOVA MISSÃO DE RUA (LUGARES REAIS)</button>
       <button data-a="radio"></button>
       <button data-a="perf"></button>
       <button data-a="restart">↺ REINICIAR MISSÃO</button>
@@ -28,6 +29,14 @@ export class PauseMenu {
   resume() { this.el.classList.remove('show'); this.g.menuPaused = false; this.g.paused = false; this.g.frameTimer.getDelta(); }
   quality() { this.g.quality.cycle(); this.refresh(); }
   sound() { this.g.sound?.toggleMute(); this.refresh(); }
+  quest() {
+    const q = this.g.quests;
+    if (q.active) { this.g.hud.toast('Termine a missão de rua atual primeiro', '#ffb347'); return; }
+    const { quest, problems } = q.generate();
+    if (!quest || problems.length) { this.g.hud.toast('Poucos lugares reais carregados por aqui — ande um pouco e tente de novo', '#ffb347'); return; }
+    this.resume();
+    q.accept(quest);
+  }
   radio() { this.g.sound?.toggleRadio(); this.refresh(); }
   perf() { this.g.prof?.toggle(); this.refresh(); }
   restart() { this.resume(); this.g.missions.fail('Reiniciada pelo jogador'); }

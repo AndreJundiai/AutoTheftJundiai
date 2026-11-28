@@ -22,25 +22,26 @@ function tileTemplate() {
 
 const lon2x = (lon) => Math.floor(((lon + 180) / 360) * 2 ** Z);
 const lat2y = (lat) => { const r = (lat * Math.PI) / 180; return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** Z); };
-const nodeId = ([lon, lat]) => `n${Math.round(lat * 1e6)}_${Math.round(lon * 1e6)}`;
+export const nodeId = ([lon, lat]) => `n${Math.round(lat * 1e6)}_${Math.round(lon * 1e6)}`;
 const hashId = (coords) => { let h = 0; for (const [lo, la] of coords.slice(0, 6)) h = (h * 31 + Math.round(lo * 1e6) * 7 + Math.round(la * 1e6)) | 0; return 'v' + (h >>> 0).toString(36) + coords.length; };
-const toGeo = (coords) => coords.map(([lon, lat]) => ({ lon, lat }));
+export const toGeo = (coords) => coords.map(([lon, lat]) => ({ lon, lat }));
 
-function intersects(coords, [s, w, n, e]) {
+export function intersects(coords, [s, w, n, e]) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const [lo, la] of coords) { x0 = Math.min(x0, lo); x1 = Math.max(x1, lo); y0 = Math.min(y0, la); y1 = Math.max(y1, la); }
   return x1 >= w && x0 <= e && y1 >= s && y0 <= n;
 }
 
 // Limites geográficos de um tile (sem a "margem" que os tiles vetoriais trazem).
-function tileBox(x, y) {
-  const n = 2 ** Z, lon = (i) => (i / n) * 360 - 180, lat = (j) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * j) / n))) * 180) / Math.PI;
+function tileBox(x, y) { return tileBoxZ(x, y, Z); }
+export function tileBoxZ(x, y, z) {
+  const n = 2 ** z, lon = (i) => (i / n) * 360 - 180, lat = (j) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * j) / n))) * 180) / Math.PI;
   return { w: lon(x), e: lon(x + 1), n: lat(y), s: lat(y + 1) };
 }
 
 // Recorta um polígono no retângulo do tile (Sutherland–Hodgman). Sem isso, prédios na borda
 // aparecem duplicados/cortados, porque cada tile traz um pedaço com margem.
-function clipPolygon(ring, b) {
+export function clipPolygon(ring, b) {
   let pts = ring.slice(0, -1);
   const edges = [[(p) => p[0] >= b.w, (a, c) => cutX(a, c, b.w)], [(p) => p[0] <= b.e, (a, c) => cutX(a, c, b.e)],
     [(p) => p[1] >= b.s, (a, c) => cutY(a, c, b.s)], [(p) => p[1] <= b.n, (a, c) => cutY(a, c, b.n)]];
@@ -60,7 +61,7 @@ const cutX = (a, c, x) => [x, a[1] + ((c[1] - a[1]) * (x - a[0])) / (c[0] - a[0]
 const cutY = (a, c, y) => [a[0] + ((c[0] - a[0]) * (y - a[1])) / (c[1] - a[1]), y];
 
 // Recorta uma linha no retângulo do tile (cada trecho que sai e volta vira uma linha separada).
-function clipLine(line, b) {
+export function clipLine(line, b) {
   const inside = (p) => p[0] >= b.w && p[0] <= b.e && p[1] >= b.s && p[1] <= b.n;
   const parts = [];
   let cur = [];

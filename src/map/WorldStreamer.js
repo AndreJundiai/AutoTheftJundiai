@@ -1,4 +1,7 @@
 import { CONFIG, JUNDIAI_BOUNDS } from '../config.js';
+import { categorize } from '../quests/QuestRunner.js';
+
+const FORCE_TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mapa') === 'teste';
 import { loadChunk, fakeChunk } from './OSMLoader.js';
 import { computeWorld, assembleWorld, disposeWorld, insideFromPolys } from './WorldBuilder.js';
 import { nextFrame } from '../core/math.js';
@@ -98,6 +101,8 @@ export class WorldStreamer {
     c.state = 'loading';
     const bounds = this._bounds(c.cx, c.cy);
     if (first) this.skipFirst = new AbortController(); // botão "Jogar agora" na tela de carregamento
+    // ?mapa=teste: cidade de teste sem rede (testes automáticos dão sempre o mesmo resultado)
+    if (FORCE_TEST) this.offline = true;
     let res = this.offline ? null : await loadChunk(bounds, first ? this.onProgress : undefined, first ? this.skipFirst.signal : null);
     if (!res) {
       if (this.realLoaded > 0 && !first) {
@@ -176,8 +181,10 @@ export class WorldStreamer {
 
   _collectPlaces(data) {
     for (const el of data.elements) {
-      const t = el.tags;
-      if (!t?.name || !(t.shop || t.amenity || t.building || t.leisure || t.tourism || t.historic || t.railway === 'station')) continue;
+      let t = el.tags;
+      // rodovias com nome (Anhanguera, Bandeirantes...) também viram ponto de interesse para as missões
+      if (t?.name && (t.highway === 'motorway' || t.highway === 'trunk')) t = { ...t, _rodovia: true };
+      if (!t?.name || !(t.shop || t.amenity || t.building || t.leisure || t.tourism || t.historic || t.industrial || t._rodovia || t.railway === 'station')) continue;
       let lat = el.lat, lon = el.lon;
       if (lat == null && el.geometry?.length) {
         const g = el.geometry.filter(Boolean);
@@ -185,10 +192,12 @@ export class WorldStreamer {
         lon = g.reduce((a, p) => a + p.lon, 0) / g.length;
       }
       if (lat == null) continue;
-      const [x, z] = this.g.proj.toXZ(lon, lat), key = t.name + Math.round(x / 20) + ',' + Math.round(z / 20);
+      if (t._rodovia) { const g = el.geometry.filter(Boolean), m = g[Math.floor(g.length / 2)]; lat = m.lat; lon = m.lon; }
+      const [x, z] = this.g.proj.toXZ(lon, lat), key = t._rodovia ? t.name : t.name + Math.round(x / 20) + ',' + Math.round(z / 20);
       if (this._placeKeys.has(key)) continue;
       this._placeKeys.add(key);
-      this.places.push({ name: t.name, x, z, kind: t.shop || t.amenity || t.leisure || t.tourism || t.historic || 'building' });
+      // id estável (nome + posição) e categoria da skill de missões (hospital, banco, praça, estação...)
+      this.places.push({ id: 'poi_' + key.replace(/[^\w,-]+/g, '_').slice(0, 60), name: t.name, x, z, kind: t.shop || t.amenity || t.leisure || t.tourism || t.historic || 'building', cat: categorize(t, t.name) });
     }
   }
 

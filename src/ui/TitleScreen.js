@@ -40,7 +40,7 @@ export class TitleScreen {
       </div>
       <div class="tt-load"><div class="tt-bar"><div></div></div><span></span></div>
       <div class="tt-credits"><b>Auto Theft Jundiaí</b> — protótipo de fã, sem ligação com Rockstar Games.<br>
-        Mapa © colaboradores do OpenStreetMap · OpenFreeMap · Física Rapier · Three.js<br>
+        Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · OpenFreeMap · Física Rapier · Three.js<br>
         Modelo humano “Nathan Animated 003” por Renderpeople (CC-BY 4.0)<br><button>VOLTAR</button></div>
       <div class="tt-intro"><p></p><small>toque para pular</small></div>`;
     document.body.appendChild(el);

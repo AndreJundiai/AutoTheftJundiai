@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "smoke": "node tests/smoke.cjs",
-    "bake": "node tools/bake-jundiai.mjs"
+    "test": "node --test tests/unit/*.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.3",

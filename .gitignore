@@ -2,3 +2,4 @@ node_modules/
 dist/
 public/map/jundiai/
 .bake-cache/
+osm-cache/

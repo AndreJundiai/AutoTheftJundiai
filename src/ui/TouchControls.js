@@ -16,6 +16,7 @@ export class TouchControls {
         <button data-hold="Space" class="t-mid t-jump">⤒</button>
         <button data-hold="KeyH" class="t-mid t-horn">📯</button>
         <button data-tap="KeyJ" class="t-mid t-job">📦</button>
+        <button data-tap="KeyK" class="t-mid t-quest">⭐</button>
       </div>
       <div class="t-top">
         <button data-tap="KeyG">⚙</button>

@@ -4,10 +4,7 @@ Jogo em 3ª pessoa estilo "mundo aberto urbano" com **ruas e prédios reais do O
 IA de NPCs **100% local** (zero tokens, nenhuma API de LLM) e 3 missões.
 
 ## Mapa de Jundiaí otimizado (skill `jundiai-openworld-optimizer`)
-- **Editor time** — `npm run bake` (`tools/bake-jundiai.mjs`, roda no GitHub antes do APK, com cache): baixa a mancha
-  urbana de Jundiaí do OpenStreetMap uma vez, classifica cada prédio pela zona (`landuse` industrial/residencial/comercial),
-  corta etiquetas inúteis e grava blocos prontos em `public/map/jundiai/`. O jogo/APK lê esses arquivos: **zero download no jogo**.
-  Fora da área pré-processada (ou rodando sem o bake), o jogo baixa como antes e guarda.
+- **Mapa em tempo de execução:** não há mais mapa pré-processado. Veja "Mapa em tempo de execução, com várias fontes" no fim deste arquivo.
 - **Runtime sem travar** — a geometria de cada bloco é calculada num **Web Worker** (`src/map/meshWorker.js`); a thread principal
   só monta as malhas e espalha mobiliário/colisão/rotas em quadros diferentes. Medido: “mundo” caiu de 7–10 ms para ~0,2 ms por quadro.
 - **LOD dos prédios** — até 260 m fachada completa (janelas, lojas, portas); além disso parede simples (shader barato).
@@ -232,11 +229,7 @@ Tudo é desenhado pelo próprio jogo em `<canvas>` e Three.js, sem imagens, mode
 - **Totens de letreiro:** 2 draw calls em vez de 8.
 - **Física do carro em passo fixo (120 Hz):** dirige igual a 30 ou a 144 FPS. Tem transferência de peso (freando vira mais, acelerando solta a traseira) e suspensão visual (mergulha na freada, empina na arrancada, inclina na curva).
 - **Medidor de desempenho:** F3 no PC ou Pausa → "Medidor de desempenho" no celular. Mostra FPS, pior quadro, ms por sistema, draw calls, triângulos, geometrias, texturas, shaders e memória JS.
-- **Mapa pré-processado:**
-  - downloads em paralelo (um por servidor Overpass), com limite de 150 s por pedido;
-  - área que falha é dividida em 4;
-  - os downloads ficam em cache e a próxima compilação continua de onde parou;
-  - o orçamento é de 36 min; blocos incompletos não são gravados e o jogo baixa esses ao vivo.
+- **Mapa pré-processado:** removido; o mapa agora é baixado em tempo de execução.
 
 Medição na cidade de teste (gráfico Médio, PC sem GPU, um quadro típico):
 
@@ -248,7 +241,7 @@ Medição na cidade de teste (gráfico Médio, PC sem GPU, um quadro típico):
 
 ## Versão PC (Windows e Linux)
 
-A pasta `desktop/` empacota o mesmo jogo com Electron. O jogo é servido pelo protocolo `app://`, então o Web Worker, o fetch e o mapa embutido funcionam como num site.
+A pasta `desktop/` empacota o mesmo jogo com Electron. O jogo é servido pelo protocolo `app://`, então o Web Worker, o fetch e o download do mapa funcionam como num site.
 
 - **Mapa:** os blocos baixados ficam em cache na pasta do usuário. Cada pedaço de Jundiaí é baixado uma vez só.
 - **Controles:** teclado e mouse (o mouse fica preso à janela). Um notebook com tela de toque não mostra os botões de celular.
@@ -273,7 +266,7 @@ npm run dist:win      # ou dist:linux → pasta desktop/release/
 
 As ladeiras, os morros e a subida para a Serra do Japi usam a altitude real: dados SRTM de ~30 m, nos blocos Terrarium da AWS Open Data.
 
-- **Dados embutidos:** 25 blocos PNG, 818 KB, em `public/map/relevo/`. Eles são baixados pelo `tools/bake-jundiai.mjs` (`BAKE_ONLY=relevo npm run bake`). Se faltarem, o jogo tenta a mesma fonte pela internet; sem internet, o chão fica plano.
+- **Dados:** os blocos de relevo são baixados em tempo de execução da AWS Open Data e guardados no cache do aparelho. Sem internet e sem cache, o chão fica plano.
 - **Como funciona:** a física e a lógica continuam num plano (y = 0). O relevo é uma deformação aplicada ao desenhar: todo vértice de todo material sobe pela altura do terreno no seu x,z (`src/render/Terrain.js`, aplicado no `ShaderChunk` do three.js, inclusive nas sombras). Assim prédios, ruas, carros, pessoas, postes e sombras sobem e descem juntos e sempre se encaixam.
 - **Câmera, luzes, partículas e sprites** usam a mesma conta na CPU (`heightAt`).
 - **Chão:** grade de 1,6 km que acompanha o jogador, com a inclinação real nas normais (as encostas recebem luz e sombra).
@@ -315,3 +308,22 @@ Ao chegar em casa, aparece a **tela de FIM**, com o resumo da jornada e os créd
   - clientes andando com carrinho pelos corredores.
 - **Missão 1:** agora é entrar e pagar as compras no caixa.
 - **Desempenho:** a loja usa poucas malhas; os produtos são faixas com textura (não 6 mil caixinhas), e o interior só é desenhado perto.
+
+
+## Mapa em tempo de execução, com várias fontes, e missões geradas em lugares reais
+
+Segue a skill *runtime-world-and-quest-generator*.
+
+- **Nada de mapa embutido:** ruas, prédios, lugares e relevo são baixados enquanto você joga, quarteirão por quarteirão, perto do jogador. Tudo fica no cache do aparelho (IndexedDB, por tile ou por quarteirão): área já visitada abre sem internet.
+- **Fontes gratuitas, em ordem** (padrão Adapter em `src/map/OSMLoader.js` e `src/map/providers/`):
+  1. **Overture Maps:** PMTiles oficiais na AWS, lidos só no pedaço da área pedida (leitor próprio em `providers/PMTiles.js`). Traz prédios com altura e andares, ruas com nome, trilhos, lugares com categoria, parques e água.
+  2. **OpenStreetMap (Overpass):** usado se o Overture não responder.
+  3. **OpenFreeMap:** tiles vetoriais, como última opção.
+  4. **Relevo:** SRTM, nos blocos Terrarium da AWS.
+- **Missões de rua** (`src/quests/`):
+  - `buildQuestPayload` junta os lugares reais carregados perto do jogador (hospital, farmácia, banco, joalheria, comércio, parque, praça, monumento, delegacia, quartel, estação, rodovia, indústria, armazém).
+  - `generateQuest` gera a missão no formato JSON da skill: 1 gatilho, 1 a 3 etapas em lugares distintos e 1 extração, com o tema pela categoria do lugar. Na chuva e à noite, prefere furtividade.
+  - `validateQuest` confere que nenhum lugar foi inventado e que as etapas ficam dentro do raio.
+  - O `QuestRunner` roda a missão no jogo, com marcador, prazo, contato, carro, item e polícia. O celular oferece uma missão de vez em quando: **K** (ou ⭐ no celular) aceita, e o menu de pausa gera uma na hora.
+  - O jogo não tem armas, então o gerador não usa `eliminar` nem `combate`.
+- **Testes:** `npm test` roda os testes de unidade do gerador e do leitor de PMTiles (sem rede). `npm run smoke` testa o jogo inteiro.

@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
 import { loadFromVectorTiles } from './VectorTileSource.js';
+import { loadFromOverture } from './providers/OvertureProvider.js';
 
 // Baixa um BLOCO do mapa (ruas + prédios reais) via Overpass API do OpenStreetMap.
 // Cada bloco fica salvo para sempre (disco + navegador): na próxima vez abre sem baixar.
@@ -51,13 +52,7 @@ async function diskPut(name, txt) {
 export async function loadChunk(bounds, onProgress = () => {}, cancel = null) {
   const bbox = bounds.map((v) => v.toFixed(5)).join(',');
   const name = `${bbox}.json`;
-  // 1º mapa PRÉ-PROCESSADO que vem junto do jogo/APK (tools/bake-jundiai.mjs): zero download
-  if (!new URLSearchParams(location.search).has('mapa')) {
-    try {
-      const r = await fetch('./map/jundiai/' + name);
-      if (r.ok && (r.headers.get('content-type') || '').includes('json')) { const data = await r.json(); onProgress('cache', 1, 0); return { data, source: 'baked' }; }
-    } catch { /* bloco fora da área pré-processada */ }
-  }
+  // Nada de mapa embutido no jogo: tudo é baixado em tempo de execução e guardado no cache do aparelho.
   for (const [get, src] of [[diskGet, 'disk'], [idbGet, 'browser']]) {
     const txt = await get(src === 'disk' ? name : bbox);
     if (txt) {
@@ -96,7 +91,10 @@ async function fromOverpass(url, q, signal, onBytes) {
  */
 const STAGGER = 5000, GIVE_UP = 50000;
 function race(bounds, q, onProgress, cancel) {
+  // Fontes em ordem (padrão Adapter: cada uma devolve elementos no mesmo formato):
+  // 1º Overture Maps (CDN da AWS, rápido, sem fila) · 2º OpenStreetMap (Overpass) · 3º OpenFreeMap (tiles vetoriais)
   const sources = [
+    { label: 'Overture Maps', run: async (sig, onB) => { const data = await loadFromOverture(bounds, sig, (f) => onB(f, 0)); if (!data.elements.length) throw new Error('vazio'); return { txt: JSON.stringify(data), data, source: 'overture' }; } },
     ...CONFIG.overpass.map((url, i) => ({ label: `OpenStreetMap (servidor ${i + 1})`, run: (sig, onB) => fromOverpass(url, q, sig, onB) })),
     { label: 'OpenFreeMap (plano B)', run: async (sig) => { const data = await loadFromVectorTiles(bounds, sig); if (!data.elements.length) throw new Error('vazio'); return { txt: JSON.stringify(data), data, source: 'tiles' }; } },
   ];

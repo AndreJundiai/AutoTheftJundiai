@@ -38,7 +38,7 @@ export class RoadGraph {
       let info;
       if (mode === 'car') {
         if (!drive) continue;
-        info = { name: el.tags.name || '', off: Math.max(1.6, w / 4), speed: SPEEDS[hw] || 9 };
+        info = { name: el.tags.name || '', off: Math.max(1.6, w / 4), speed: SPEEDS[hw] || 9, hw };
       } else {
         if (hw.startsWith('motorway') || hw.startsWith('trunk')) continue;
         info = { name: el.tags.name || '', off: drive ? w / 2 + 1.4 : 0 };

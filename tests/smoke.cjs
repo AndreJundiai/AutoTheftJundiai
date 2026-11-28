@@ -223,6 +223,21 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
     // depois do FIM o jogo volta a rodar e a história fica concluída (o texto de modo livre vem após 3,5 s de jogo)
     const freed = ended && await p.waitForFunction(() => { const g = window.game, m = g.missions; return !g.paused && (m.i >= m.count || m.pending?.next === m.count); }, null, { timeout: 15000 }).then(() => true, () => false);
     check('final: tela de FIM e depois modo livre', ended && freed);
+    // missões de rua geradas a partir dos lugares carregados (formato da skill) e executadas no jogo
+    const sq = await p.evaluate(() => {
+      const g = window.game, Q = g.quests;
+      if (Q.active) Q._end(false, 'teste');
+      const { quest, payload, problems } = Q.generate();
+      if (!quest) return { ok: false, why: problems.join('; '), pois: payload.pois_disponiveis.length };
+      Q.accept(quest);
+      const t = Q.active.targets[0];
+      g.player.vehicle && g.player.exitVehicle();
+      g.player.teleport(t.x, t.z);
+      Q.update(0.1);
+      return { ok: true, problems, pois: payload.pois_disponiveis.length, titulo: quest.titulo, etapas: quest.etapas.length, k: Q.active?.k ?? -1 };
+    });
+    check('missão de rua gerada em lugares carregados e válida', sq.ok && !sq.problems.length, sq.ok ? `${sq.titulo} · ${sq.etapas} etapas · ${sq.pois} lugares` : sq.why);
+    check('missão de rua avança ao chegar no lugar', sq.ok && sq.k === 1, `etapa atual ${sq.k}`);
     check('progresso salvo', await p.evaluate(() => !!localStorage.getItem('autotheft-save-v1')));
   } catch (e) {
     check('execução sem travar', false, e.message.split('\n')[0]);

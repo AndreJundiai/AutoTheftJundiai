@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cached } from '../core/TileCache.js';
 
 /**
  * RELEVO REAL DE JUNDIAÍ (ladeiras e morros), sem mexer na física.
@@ -9,8 +10,8 @@ import * as THREE from 'three';
  * descem juntos e sempre se encaixam, e nada precisa ser reescrito para 3D. Só o que não passa
  * pelos shaders padrão (câmera, luzes, partículas, sprites) usa a mesma conta na CPU: `heightAt`.
  *
- * Dados: blocos Terrarium (altitude SRTM ~30 m, PNG) embutidos em public/map/relevo/ pelo
- * tools/bake-jundiai.mjs. Sem eles, tenta a mesma fonte pela internet; sem internet, chão plano.
+ * Dados: blocos Terrarium (altitude SRTM ~30 m, PNG) da AWS Open Data, baixados em tempo de execução
+ * e guardados no cache do aparelho (TileCache). Sem internet e sem cache, chão plano.
  */
 const Z = 13;
 const TILE_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
@@ -113,11 +114,14 @@ export function flattenArea({ cx, cz, c, s, hw, hd }, margin = 25) {
 const lon2x = (lon) => ((lon + 180) / 360) * 2 ** Z;
 const lat2y = (lat) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** Z; };
 
-async function loadTile(x, y, live) {
-  const url = live ? `${TILE_URL}/${Z}/${x}/${y}.png` : `./map/relevo/${Z}_${x}_${y}.png`;
-  const r = await fetch(url, live ? { signal: AbortSignal.timeout(8000) } : undefined);
-  if (!r.ok || !(r.headers.get('content-type') || 'image/png').includes('image')) throw new Error('relevo ' + r.status);
-  const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+// baixa o bloco de relevo em tempo de execução (AWS Open Data) e guarda no cache do aparelho
+async function loadTile(x, y) {
+  const { value } = await cached(`relevo/${Z}/${x}/${y}`, async () => {
+    const r = await fetch(`${TILE_URL}/${Z}/${x}/${y}.png`, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok || !(r.headers.get('content-type') || 'image/png').includes('image')) throw new Error('relevo ' + r.status);
+    return r.blob();
+  });
+  const bmp = await createImageBitmap(value, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(256, 256) : Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0);
@@ -140,15 +144,14 @@ export async function loadTerrain(proj, { cell = 20, synthetic = false, onProgre
     const tiles = new Map();
     let n = 0;
     const total = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
-    for (const live of [false, true]) {
-      try {
-        for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) {
-          if (!tiles.has(x + ',' + y)) { tiles.set(x + ',' + y, await loadTile(x, y, live)); onProgress?.(++n / total); }
-        }
-        source = live ? 'internet' : 'embutido';
-        break;
-      } catch { if (live) return null; } // embutido faltando → tenta a internet; sem internet → plano
-    }
+    try {
+      // 4 downloads em paralelo; o que já está no cache abre na hora
+      const jobs = [];
+      for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) jobs.push([x, y]);
+      let i = 0;
+      await Promise.all([0, 1, 2, 3].map(async () => { while (i < jobs.length) { const [x, y] = jobs[i++]; tiles.set(x + ',' + y, await loadTile(x, y)); onProgress?.(++n / total); } }));
+      source = 'internet (cache local)';
+    } catch { return null; } // sem internet e sem cache: chão plano
     sample = (lon, lat) => {
       const fx = lon2x(lon), fy = lat2y(lat), x = Math.floor(fx), y = Math.floor(fy);
       const T = tiles.get(x + ',' + y);
