@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildingLevels, isTowerMarker, seedAt, realColor, CENTRO_JUNDIAI } from './BuildingHeights.js';
 import { asphaltTexture, concreteTexture, plasterTexture, brickTexture, windowLightTexture, roofTileTexture, parkingTexture, grassTexture, railTexture } from '../render/ProceduralTextures.js';
 
 // Extrusão procedural do OSM: prédios (altura por height/building:levels), ruas, calçadas, árvores,
@@ -19,6 +20,7 @@ const BAIRRO = new Set(['residential', 'living_street', 'unclassified']);
 
 const PALETTE = [0xf1e6d0, 0xe8d9b0, 0xf4f1ea, 0xe7b99b, 0xc9dbe0, 0xd6e2c4, 0xbdb7ad, 0xf0c987, 0xe3c1c1, 0xfafafa];
 const HOUSE = [0xf3e3c3, 0xf6d7b0, 0xe9eef0, 0xd9e8cf, 0xf2c9a8, 0xfff4dc, 0xe2d4f0, 0xcfe3ef, 0xf7e08f, 0xe8b9a3];
+const strSeed = (id) => { let x = 0; for (let i = 0; i < id.length; i++) x = (x * 31 + id.charCodeAt(i)) | 0; return Math.abs(x) % 100000; };
 const rnd = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const HASH = 'float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n';
 // Coordenada de textura pelo chão (x,z do mundo): ruas, calçadas, parques e estacionamentos repetem sem emenda.
@@ -247,6 +249,34 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
   const parks = [], lakes = [], bairros = [];
   const col = new THREE.Color();
   let auto = 1, nb = 0, nInfill = 0;
+  // pontos reais "Edifício…/Residencial…" (Overture places, OSM): marcam torres de apartamentos na planta onde caem
+  const [cxJ, czJ] = proj.toXZ(CENTRO_JUNDIAI.lon, CENTRO_JUNDIAI.lat);
+  const towers = new Map(), TG = 50;
+  for (const el of data.elements) {
+    if (el.type !== 'node' || !el.tags?.name || !isTowerMarker(el.tags.name, el.tags._cat || el.tags.building || '')) continue;
+    const [x, z] = proj.toXZ(el.lon, el.lat), k = Math.floor(x / TG) + ',' + Math.floor(z / TG);
+    (towers.get(k) || towers.set(k, []).get(k)).push([x, z]);
+  }
+  // cada ponto fica no endereço (na calçada): vale o prédio de 200 m² ou mais mais perto dele, até 20 m
+  const towerIds = new Set();
+  if (towers.size) {
+    const best = new Map();
+    for (const el of data.elements) {
+      if (el.type !== 'way' || !el.tags?.building || !el.geometry || el.geometry.length < 4) continue;
+      const P = el.geometry.filter(Boolean).map((g) => proj.toXZ(g.lon, g.lat));
+      if (Math.abs(area(P)) < 200) continue;
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+      for (let gx = Math.floor((x0 - 20) / TG); gx <= Math.floor((x1 + 20) / TG); gx++) for (let gz = Math.floor((z0 - 20) / TG); gz <= Math.floor((z1 + 20) / TG); gz++)
+        for (const m of towers.get(gx + ',' + gz) || []) {
+          let d = inPoly(m[0], m[1], P) ? 0 : Infinity;
+          for (let i = 0; i < P.length - 1 && d; i++) d = Math.min(d, segDist(m[0], m[1], P[i][0], P[i][1], P[i + 1][0], P[i + 1][1]));
+          if (d < 20 && d < (best.get(m)?.d ?? Infinity)) best.set(m, { d, uid: 'w' + el.id });
+        }
+    }
+    for (const v of best.values()) towerIds.add(v.uid);
+  }
+  let curUid = '';
 
   // Trechos de rua longos são cortados em pedaços de até SUB m: com o relevo, cada vértice sobe pela
   // altura do terreno, e um pedaço comprido cortaria um morro (ou flutuaria sobre um vale).
@@ -374,15 +404,17 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     if (exclude.length && (excluded(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length) || pts.some((p) => excluded(p[0], p[1])))) return;
     let A = area(pts);
     if (A < 0) { pts.reverse(); A = -A; }
-    let lv = parseFloat(t['building:levels']) || 0, h = parseFloat(t.height) || 0;
-    if (!lv) lv = A < 300 ? 1 + Math.floor(rnd(s) * 2) : 2 + Math.floor(rnd(s) * 4);
-    if (!h) h = lv * 3.2 + 0.6;
+    const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, mz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    s = t._sid ? strSeed(t._sid) : seedAt(mx, mz) % 100000; // mesma semente em qualquer bloco ou visita
+    const info = buildingLevels(t, { area: A, dCentro: Math.hypot(mx - cxJ, mz - czJ), seed: s, tower: towerIds.has(curUid) });
+    let lv = info.lv, h = info.h;
     const b = t.building, name = t.name || '';
     let zone = t._zone === 'industrial' ? Z.INDUSTRIA : t._zone === 'commercial' || t._zone === 'retail' ? Z.COMERCIO : t.shop || t.amenity || ['retail', 'commercial', 'supermarket', 'kiosk', 'office'].includes(b) ? Z.COMERCIO
       : ['industrial', 'warehouse', 'factory', 'shed', 'manufacture', 'hangar'].includes(b) ? Z.INDUSTRIA
       : ['house', 'residential', 'detached', 'apartments', 'terrace', 'semidetached_house'].includes(b) ? Z.CASA
       : lv >= 2 && rnd(s + 5) < 0.35 ? Z.COMERCIO : Z.CASA;
-    if (zone === Z.INDUSTRIA && !t.height && !t['building:levels']) { h = 6.5 + rnd(s + 9) * 3.5; lv = 2; } // galpão industrial: baixo e largo
+    if (info.industrial && zone !== Z.COMERCIO && zone !== Z.INDUSTRIA && info.fonte === 'estimado') zone = Z.INDUSTRIA; // planta enorme fora do Centro: galpão
+    if (info.fonte === 'lugar' && zone === Z.CASA) zone = Z.COMERCIO; // torre de apartamentos: fachada de prédio, não de casa
     if (zone === Z.INDUSTRIA && rnd(s + 13) < 0.35) zone = Z.TIJOLO; // galpões antigos de tijolo aparente
     if ((b === 'office' || zone === Z.COMERCIO) && lv >= 8 && rnd(s + 17) < 0.4) zone = Z.VIDRO;
     // pontos marcantes de Jundiaí reconhecidos pelo nome no OpenStreetMap
@@ -391,12 +423,16 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     if (/pa[çc]o municipal|prefeitura/i.test(name)) { zone = Z.VIDRO; h = Math.max(h, 26); }
     if (/shopping/i.test(name)) { zone = Z.COMERCIO; h = Math.max(h, 14); }
     if (church) { zone = Z.IGREJA; h = Math.max(h, /catedral|desterro/i.test(name) ? 18 : 11); }
-    col.setHex(zone === Z.IGREJA ? 0xf3ead2 : zone === Z.CASA && A < 300 ? HOUSE[Math.floor(rnd(s + 1) * HOUSE.length)] : PALETTE[Math.floor(rnd(s + 1) * PALETTE.length)]);
+    const facade = realColor(t['building:colour']);
+    if (facade != null) col.setHex(facade);
+    else col.setHex(zone === Z.IGREJA ? 0xf3ead2 : zone === Z.CASA && A < 300 ? HOUSE[Math.floor(rnd(s + 1) * HOUSE.length)] : PALETTE[Math.floor(rnd(s + 1) * PALETTE.length)]);
     let u = 0;
     for (let i = 0; i < pts.length; i++) u += wallQuad(pts[i][0], pts[i][1], pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1], BURY, h, zone, h, u);
-    const pitched = zone === Z.CASA && lv <= 2 && A > 25 && A < 320 && pts.length <= 6 && !t.height && convex(pts);
-    const rc = new THREE.Color(pitched ? 0xffffff : zone === Z.INDUSTRIA || zone === Z.TIJOLO ? 0xa3aab0 : lv <= 2 ? 0x9c4a32 : 0x8a8a86) // telha · zinco · barro · laje
-      .multiplyScalar(0.8 + rnd(s + 2) * 0.25);
+    const shape = t['roof:shape'] || '';
+    const pitched = (/gabled|hipped|pyramidal|half-hipped/.test(shape) || (!shape && zone === Z.CASA && lv <= 2 && !t.height)) && A > 25 && A < 320 && pts.length <= 6 && convex(pts);
+    const roofReal = realColor(t['roof:colour']);
+    const rc = new THREE.Color(roofReal ?? (pitched ? 0xffffff : zone === Z.INDUSTRIA || zone === Z.TIJOLO ? 0xa3aab0 : lv <= 2 ? 0x9c4a32 : 0x8a8a86)) // telha · zinco · barro · laje
+      .multiplyScalar(roofReal != null ? 1 : 0.8 + rnd(s + 2) * 0.25);
     if (pitched) hipRoof(pts, h, rc);
     else for (const f of THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), [])) {
       for (const i of f) { roof.p.push(pts[i][0], h, pts[i][1]); roof.n.push(0, 1, 0); roof.c.push(rc.r, rc.g, rc.b); }
@@ -547,7 +583,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     if (el.type !== 'way' || !el.geometry) continue;
     const pts = el.geometry.filter(Boolean).map((g) => proj.toXZ(g.lon, g.lat));
     if (pts.length < 2) continue;
-    if (t.building && pts.length >= 4) { built.add(uid); ids.push(uid); building(pts, t, s); }
+    if (t.building && pts.length >= 4) { built.add(uid); ids.push(uid); curUid = uid; building(pts, t, s); curUid = ''; }
     else if (t.highway && ROADW[t.highway]) {
       built.add(uid); ids.push(uid);
       // caminhos de pedestre e ruas de serviço que passam pelo terreno do Dom (qualquer ponto do trajeto) saem

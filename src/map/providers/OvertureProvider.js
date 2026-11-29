@@ -14,11 +14,44 @@ import { nodeId, toGeo, intersects, tileBoxZ, clipPolygon, clipLine } from '../V
  *  - base: parques, gramados e água.
  * Cada tile baixado fica no cache local (TileCache): não baixa duas vezes e funciona offline depois.
  */
-export const OVERTURE_RELEASE = '2026-11-18.0';
-const BASE = `https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/${OVERTURE_RELEASE}/`;
+export const OVERTURE_RELEASE = '2026-11-18.0'; // reserva: versão conhecida quando não dá para consultar a lista
+const BUCKET = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com/';
 const THEMES = ['buildings', 'transportation', 'places', 'base'];
 const files = new Map();
-const pm = (theme) => files.get(theme) || files.set(theme, new PMTiles(BASE + theme + '.pmtiles')).get(theme);
+let release = OVERTURE_RELEASE;
+const pm = (theme) => files.get(theme) || files.set(theme, new PMTiles(`${BUCKET}tiles/${release}/${theme}.pmtiles`)).get(theme);
+
+/** Maior versão "AAAA-MM-DD.N" da listagem do S3 do Overture (XML), ou null. */
+export function newestRelease(xml) {
+  const v = [...String(xml).matchAll(/<Prefix>tiles\/(\d{4}-\d{2}-\d{2}\.\d+)\/<\/Prefix>/g)].map((m) => m[1]);
+  return v.sort((a, b) => { const [da, na] = a.split('.'), [db, nb] = b.split('.'); return da < db ? -1 : da > db ? 1 : na - nb; }).pop() || null;
+}
+
+const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } return null; };
+let releaseP = null;
+/**
+ * Versão mais nova dos mapas do Overture (sai uma por mês, com prédios e lugares atualizados).
+ * Consulta a lista do S3 no máximo uma vez por dia; sem internet usa a última conhecida.
+ * @returns {Promise<{atual:string, anterior:string|null}>}
+ */
+export function overtureRelease() {
+  releaseP ??= (async () => {
+    const saved = LS('ov-release'), prev = LS('ov-release-prev'), t = +LS('ov-release-t') || 0;
+    let atual = saved || OVERTURE_RELEASE;
+    if (Date.now() - t > 864e5 && typeof fetch === 'function') {
+      try {
+        const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 4000);
+        const r = await fetch(`${BUCKET}?list-type=2&prefix=tiles/&delimiter=/`, { signal: ctl.signal });
+        clearTimeout(to);
+        const n = r.ok ? newestRelease(await r.text()) : null;
+        if (n) { if (n !== atual && saved) LS('ov-release-prev', saved); atual = n; LS('ov-release', n); LS('ov-release-t', String(Date.now())); }
+      } catch { /* sem internet: segue com a última versão conhecida */ }
+    }
+    if (atual !== release) { release = atual; files.clear(); decoded.clear(); }
+    return { atual, anterior: LS('ov-release-prev') || prev || null };
+  })();
+  return releaseP;
+}
 
 const ROAD = { motorway: 'motorway', trunk: 'trunk', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary', residential: 'residential',
   living_street: 'living_street', unclassified: 'unclassified', unknown: 'unclassified', service: 'service', track: 'service',
@@ -57,7 +90,7 @@ function tilesFor([s, w, n, e], z) {
 // tile decodificado em memória (os dos blocos vizinhos são os mesmos: decodifica uma vez só)
 const decoded = new Map();
 async function tile(theme, z, x, y, signal) {
-  const key = `ov/${OVERTURE_RELEASE}/${theme}/${z}/${x}/${y}`;
+  const key = `ov/${release}/${theme}/${z}/${x}/${y}`;
   if (decoded.has(key)) return decoded.get(key);
   const { value } = await cached(key, async () => { if (signal?.aborted) throw new Error('cancelado'); return (await pm(theme).tile(z, x, y)) || new Uint8Array(0); });
   const vt = value?.length ? new VectorTile(new Pbf(value)) : null;
@@ -68,6 +101,7 @@ async function tile(theme, z, x, y, signal) {
 
 /** Elementos (formato Overpass) do bloco [sul, oeste, norte, leste]. */
 export async function loadFromOverture(bounds, signal, onStep = () => {}) {
+  await overtureRelease();
   const els = [];
   let step = 0;
   for (const theme of THEMES) {
@@ -101,6 +135,12 @@ function convert(theme, vt, z, x, y, bounds, els) {
     if (p.height) tags.height = String(p.height);
     if (p.num_floors) tags['building:levels'] = String(p.num_floors);
     if (p['@name']) tags.name = p['@name'];
+    // aparência real quando o Overture tem (vem do OSM e de levantamentos): cor da fachada e do telhado, formato do telhado
+    if (p.facade_color) tags['building:colour'] = p.facade_color;
+    if (p.roof_color) tags['roof:colour'] = p.roof_color;
+    if (p.roof_shape) tags['roof:shape'] = p.roof_shape;
+    if (p.facade_material) tags['building:material'] = p.facade_material;
+    if (p.id) tags._sid = p.id; // mesmo prédio cortado em dois tiles = mesma altura
     if (p.subtype === 'industrial') tags._zone = 'industrial';
     else if (p.subtype === 'commercial') tags._zone = 'commercial';
     area(f, tags, 'ovb');

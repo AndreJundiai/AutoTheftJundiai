@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 import { loadFromVectorTiles } from './VectorTileSource.js';
-import { loadFromOverture } from './providers/OvertureProvider.js';
+import { loadFromOverture, overtureRelease } from './providers/OvertureProvider.js';
 
 // Baixa um BLOCO do mapa (ruas + prédios reais) via Overpass API do OpenStreetMap.
 // Cada bloco fica salvo para sempre (disco + navegador): na próxima vez abre sem baixar.
@@ -26,6 +26,8 @@ async function readWithProgress(r, onProgress) {
 // ---------- armazenamento permanente ----------
 // 1º disco (pasta osm-cache/ do projeto, via servidor do Vite) · 2º IndexedDB do navegador.
 const DB = 'jundiai-city', STORE = 'osm';
+// sobe quando a conversão dos dados muda (ex.: cor da fachada e do telhado do Overture): blocos antigos são refeitos
+const MAP_FORMAT = 2;
 function idb() {
   return new Promise((ok, fail) => {
     const r = indexedDB.open(DB, 1);
@@ -50,25 +52,35 @@ async function diskPut(name, txt) {
 // bounds = [sul, oeste, norte, leste]. Retorna { data, source } ou null se todos os servidores falharem.
 // Cada bloco é baixado UMA vez: depois vem do disco ou do navegador.
 export async function loadChunk(bounds, onProgress = () => {}, cancel = null) {
-  const bbox = bounds.map((v) => v.toFixed(5)).join(',');
-  const name = `${bbox}.json`;
-  // Nada de mapa embutido no jogo: tudo é baixado em tempo de execução e guardado no cache do aparelho.
-  for (const [get, src] of [[diskGet, 'disk'], [idbGet, 'browser']]) {
-    const txt = await get(src === 'disk' ? name : bbox);
-    if (txt) {
-      try {
-        const data = JSON.parse(txt);
-        onProgress('cache', 1, 0);
-        if (src === 'browser') diskPut(name, txt); // copia para o disco também
-        return { data, source: 'cache' };
-      } catch { /* arquivo corrompido: baixa de novo */ }
+  const box = bounds.map((v) => v.toFixed(5)).join(',');
+  // A chave leva a versão do mapa: quando o Overture publica dados novos (prédios atualizados), o bloco é
+  // baixado de novo. A versão anterior só serve de reserva se a nova não puder ser baixada (sem internet).
+  const { atual, anterior } = await overtureRelease();
+  const keyOf = (v) => `${v}.${MAP_FORMAT}|${box}`;
+  const bbox = keyOf(atual), name = `${bbox.replace('|', '_')}.json`;
+  const fromCache = async (key, nm) => {
+    for (const [get, src] of [[diskGet, 'disk'], [idbGet, 'browser']]) {
+      const txt = await get(src === 'disk' ? nm : key);
+      if (txt) {
+        try {
+          const data = JSON.parse(txt);
+          onProgress('cache', 1, 0);
+          if (src === 'browser') diskPut(nm, txt); // copia para o disco também
+          return { data, source: 'cache' };
+        } catch { /* arquivo corrompido: baixa de novo */ }
+      }
     }
-  }
+    return null;
+  };
+  // Nada de mapa embutido no jogo: tudo é baixado em tempo de execução e guardado no cache do aparelho.
+  const hit = await fromCache(bbox, name);
+  if (hit) return hit;
+  const old = anterior && anterior !== atual ? keyOf(anterior) : null;
 
   // ruas, prédios e comércios com nome (lojas, mercados, padarias...)
-  const q = `[out:json][timeout:25];(way[highway](${bbox});way[building](${bbox});relation[building](${bbox});node[shop][name](${bbox});node[amenity][name](${bbox});way[leisure~"^(park|garden|recreation_ground|playground)$"](${bbox});way[natural=water](${bbox});way[landuse~"^(grass|forest|recreation_ground|reservoir)$"](${bbox});way[amenity=parking](${bbox});way[railway=rail](${bbox});node[tourism][name](${bbox});node[historic][name](${bbox}););out geom;`;
+  const q = `[out:json][timeout:25];(way[highway](${box});way[building](${box});relation[building](${box});node[shop][name](${box});node[amenity][name](${box});way[leisure~"^(park|garden|recreation_ground|playground)$"](${box});way[natural=water](${box});way[landuse~"^(grass|forest|recreation_ground|reservoir)$"](${box});way[amenity=parking](${box});way[railway=rail](${box});node[tourism][name](${box});node[historic][name](${box}););out geom;`;
   const win = await race(bounds, q, onProgress, cancel);
-  if (!win) return null;
+  if (!win) return old ? fromCache(old, `${old.replace('|', '_')}.json`) : null;
   diskPut(name, win.txt);
   idbPut(bbox, win.txt);
   return { data: win.data, source: win.source };
