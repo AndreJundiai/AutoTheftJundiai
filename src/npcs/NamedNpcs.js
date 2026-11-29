@@ -1,6 +1,10 @@
 import { randomLook } from '../entities/Human.js';
 import { npcForPlace, normalizeCustom, displayName, roleLine, nextLine, onShift, PROFISSOES } from './NpcGenerator.js';
 import CUSTOM from './npcs.json';
+import { portraitURL } from './Portraits.js';
+
+const MET_KEY = 'atj-conhecidos';
+const loadMet = () => { try { return JSON.parse(localStorage.getItem(MET_KEY)) || []; } catch { return []; } };
 
 /**
  * NPCs com nome e fala no mapa real. Cada lugar com nome (padaria, posto, farmácia...) tem o seu funcionário;
@@ -21,7 +25,18 @@ export class NamedNpcs {
     this.custom = normalizeCustom(CUSTOM.npcs);
     this.t = 0;
     this.near = null;
-    this.met = 0;
+    this.known = loadMet(); // pessoas com quem já conversou (galeria no menu de pausa), salvas no aparelho
+    for (const k of this.known) this.talks.set(k.id, k.vez || 1);
+  }
+
+  get met() { return this.known.length; }
+
+  _remember(d, vez) {
+    const i = this.known.findIndex((k) => k.id === d.id);
+    const k = i >= 0 ? this.known.splice(i, 1)[0] : { id: d.id, nome: displayName(d), papel: roleLine(d) };
+    k.vez = vez; this.known.unshift(k); // mais recente primeiro
+    if (this.known.length > 500) this.known.length = 500;
+    try { localStorage.setItem(MET_KEY, JSON.stringify(this.known)); } catch { /* sem armazenamento */ }
   }
 
   /** Todas as definições de NPC conhecidas até agora (lugares carregados + npcs.json). */
@@ -116,13 +131,13 @@ export class NamedNpcs {
     if (!L) return false;
     const g = this.g, d = L.def, P = g.player.pos;
     const vez = this.talks.get(d.id) || 0;
-    if (!vez) this.met++;
     this.talks.set(d.id, vez + 1);
+    this._remember(d, vez + 1);
     const line = nextLine(d, { hora: g.clock?.hour ?? 12, chuva: (g.clock?.rain || 0) > 0.3, procurado: g.wanted?.level || 0, rua: g.carGraph?.streetName?.(P.x, P.z) || 'rua', vez });
     L.ped.mesh.rotation.y = Math.atan2(P.x - L.ped.pos.x, P.z - L.ped.pos.z); // vira para o jogador
     L.ped.bubble = line.length > 46 ? line.slice(0, 44) + '…' : line;
     L.ped.bubbleT = 4;
-    g.hud.call(`${displayName(d)} · ${roleLine(d)}`, line, true);
+    g.hud.call(`${displayName(d)} · ${roleLine(d)}`, line, true, portraitURL(d.id));
     return true;
   }
 }

@@ -255,10 +255,13 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
       g.player.teleport(L.ped.pos.x + 1, L.ped.pos.z);
       N.update(0.01);
       const prompt = N.prompt(), ok = N.interact();
-      return { defs: defs.length, live: N.live.size, prompt, ok, bubble: L.ped.bubble };
+      const face = document.querySelector('#call img.face');
+      g.pause.people(); const cards = document.querySelectorAll('#people .card img').length; document.getElementById('people').classList.remove('show');
+      return { defs: defs.length, live: N.live.size, prompt, ok, bubble: L.ped.bubble, face: face?.style.display !== 'none' && (face?.src || '').startsWith('data:image/svg'), cards };
     });
     check('NPCs com nome gerados nos lugares do mapa', nn.defs > 0 && nn.live > 0 && nn.live <= 8, `${nn.defs} NPCs conhecidos · ${nn.live} no mapa agora`);
     check('conversa com NPC (E)', !!nn.ok && /Falar com/.test(nn.prompt || '') && !!nn.bubble, `${nn.prompt} → "${nn.bubble}"`);
+    check('rosto do NPC (Multiavatar) na conversa e na galeria', !!nn.face && nn.cards > 0, `rosto ${nn.face ? 'sim' : 'não'} · ${nn.cards} na galeria`);
     check('progresso salvo', await p.evaluate(() => !!localStorage.getItem('autotheft-save-v1')));
   } catch (e) {
     check('execução sem travar', false, e.message.split('\n')[0]);

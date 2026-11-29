@@ -43,8 +43,12 @@ export class HUD {
     this.toastT = 3.2;
   }
 
-  call(from, text, talk = false) {
+  call(from, text, talk = false, face = null) {
     $('call').classList.toggle('talk', talk); // conversa cara a cara (💬) em vez de ligação (📞)
+    let img = $('call').querySelector('img.face');
+    if (!img) { img = document.createElement('img'); img.className = 'face'; img.alt = ''; $('call').prepend(img); }
+    img.style.display = face ? '' : 'none';
+    if (face) img.src = face;
     $('call').querySelector('.from').textContent = from;
     $('call').querySelector('.text').textContent = text;
     $('call').classList.add('show');

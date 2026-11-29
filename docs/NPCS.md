@@ -7,6 +7,10 @@ Cada um tem nome brasileiro, idade, profissão, uniforme, turno de trabalho e fa
 - **Conversar:** chegue perto, a pé, e aperte **E**. Cada conversa traz uma fala nova. A fala muda com a hora, com a chuva e com a polícia atrás de você.
 - **Desempenho:** no máximo 8 NPCs com nome existem ao mesmo tempo, os mais perto do jogador, a até 90 m. Entra ou sai um por vez, a cada 0,5 s. O desenho é o mesmo dos pedestres, sem chamada de desenho a mais. Os valores ficam em `NPC_TUNING`, no arquivo `src/npcs/NamedNpcs.js`.
 
+## Rostos (Multiavatar)
+
+Cada NPC tem um rosto único, desenhado pelo [Multiavatar](https://multiavatar.com) a partir do id do NPC. É sempre o mesmo rosto para o mesmo NPC, e nenhuma imagem é baixada, porque o desenho é gerado no próprio aparelho. O rosto aparece na caixa de conversa e na galeria **👥 Pessoas que você conheceu**, no menu de pausa, que fica salva no aparelho. Crédito, como pede a licença do Multiavatar: "Avatars by Multiavatar.com", que já está nos créditos da tela e do final do jogo.
+
 ## Criar NPCs à mão
 
 Edite `src/npcs/npcs.json`. Cada NPC precisa de um `nome` e de onde ele fica, de um destes dois jeitos:

@@ -34,7 +34,7 @@ export class Ending {
         </div>
         <div class="en-credits">
           <h3>AUTO THEFT JUNDIAÍ</h3>
-          <p>Mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL / CDLA) · Relevo: SRTM (NASA) via AWS Open Data</p>
+          <p>Mapa: © colaboradores do OpenStreetMap e Overture Maps Foundation (ODbL / CDLA) · Relevo: SRTM (NASA) via AWS Open Data · Avatares dos personagens: Multiavatar.com</p>
           <p>Pedestre realista: "Nathan Animated 003" por Renderpeople (CC-BY 4.0)</p>
           <p>Gráficos, sons e cidade gerados por código em three.js e Web Audio</p>
           <p>Feito em Jundiaí-SP</p>

@@ -1,3 +1,4 @@
+import { portraitURL } from '../npcs/Portraits.js';
 // Menu de pausa: P / Esc (ao soltar o mouse) no PC, botão ⏸ no celular.
 export class PauseMenu {
   constructor(game) {
@@ -9,6 +10,7 @@ export class PauseMenu {
       <button data-a="quality"></button>
       <button data-a="sound"></button>
       <button data-a="quest">⭐ NOVA MISSÃO DE RUA (LUGARES REAIS)</button>
+      <button data-a="people"></button>
       <button data-a="radio"></button>
       <button data-a="perf"></button>
       <button data-a="restart">↺ REINICIAR MISSÃO</button>
@@ -22,6 +24,7 @@ export class PauseMenu {
     const q = this.g.quality, s = this.g.sound;
     this.el.querySelector('[data-a=quality]').textContent = `⚙ GRÁFICOS: ${q.p.label.toUpperCase()}${q.auto ? ' (AUTO)' : ''}`;
     this.el.querySelector('[data-a=sound]').textContent = `🔊 SOM: ${s?.muted ? 'DESLIGADO' : 'LIGADO'}`;
+    this.el.querySelector('[data-a=people]').textContent = `👥 PESSOAS QUE VOCÊ CONHECEU (${this.g.named?.met || 0})`;
     this.el.querySelector('[data-a=radio]').textContent = `📻 RÁDIO DO CARRO: ${s?.radioOn ? 'LIGADO' : 'DESLIGADO'}`;
     this.el.querySelector('[data-a=perf]').textContent = `📊 MEDIDOR DE DESEMPENHO: ${this.g.prof?.on ? 'LIGADO' : 'DESLIGADO'}`;
   }
@@ -36,6 +39,17 @@ export class PauseMenu {
     if (!quest || problems.length) { this.g.hud.toast('Poucos lugares reais carregados por aqui — ande um pouco e tente de novo', '#ffb347'); return; }
     this.resume();
     q.accept(quest);
+  }
+  /** Galeria com o rosto (Multiavatar) de cada NPC com quem você já conversou. */
+  people() {
+    let el = document.getElementById('people');
+    if (!el) { el = document.createElement('div'); el.id = 'people'; document.body.appendChild(el); el.addEventListener('click', (e) => { if (e.target.dataset?.a === 'close') el.classList.remove('show'); }); }
+    const list = (this.g.named?.known || []).slice(0, 120);
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    el.innerHTML = `<h2>👥 Pessoas que você conheceu</h2><div class="sub">${this.g.named?.met || 0} pessoas · aperte E perto de alguém com nome para conversar · Avatares: Multiavatar.com</div>
+      <div class="grid">${list.map((k) => `<div class="card"><img loading="lazy" alt="" src="${portraitURL(k.id)}"><b>${esc(k.nome)}</b><span>${esc(k.papel)}</span><br><span>${k.vez} conversa${k.vez > 1 ? 's' : ''}</span></div>`).join('') || '<p>Ninguém ainda. Ande pela cidade e converse com as pessoas.</p>'}</div>
+      <button data-a="close">FECHAR</button>`;
+    el.classList.add('show');
   }
   radio() { this.g.sound?.toggleRadio(); this.refresh(); }
   perf() { this.g.prof?.toggle(); this.refresh(); }
