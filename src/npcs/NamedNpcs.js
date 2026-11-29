@@ -1,7 +1,7 @@
 import { randomLook } from '../entities/Human.js';
 import { npcForPlace, normalizeCustom, displayName, roleLine, nextLine, onShift, PROFISSOES } from './NpcGenerator.js';
 import CUSTOM from './npcs.json';
-import { portraitURL } from './Portraits.js';
+import { portraitURL, avatarLook } from './Portraits.js';
 
 const MET_KEY = 'atj-conhecidos';
 const loadMet = () => { try { return JSON.parse(localStorage.getItem(MET_KEY)) || []; } catch { return []; } };
@@ -76,7 +76,8 @@ export class NamedNpcs {
           const dd = Math.hypot(d.x - P.x, d.z - P.z);
           if (dd < bd) { bd = dd; best = d; }
         }
-        if (best) this._spawn(best);
+        // espera as cores do rosto (lidas uma vez, em segundo plano) para o boneco já nascer igual ao retrato
+        if (best && avatarLook(best.id) !== undefined) this._spawn(best);
       }
     }
     // quem está perto o bastante para conversar (a pé)
@@ -94,8 +95,19 @@ export class NamedNpcs {
     const s = g.pedGraph?.nearest(d.x, d.z);
     if (s && Math.hypot(s.x - d.x, s.z - d.z) < 30) { x = s.x + ((d.seed % 7) - 3) * 0.35; z = s.z + (((d.seed >> 3) % 7) - 3) * 0.35; }
     if (g.streamer.insideBuilding?.(x, z) && s) { x = s.x; z = s.z; }
+    // vários lugares no mesmo prédio: cada funcionário fica no seu canto (pelo menos 1,6 m um do outro)
+    const busy = (px, pz) => [...this.live.values()].some((L) => Math.hypot(L.ped.pos.x - px, L.ped.pos.z - pz) < 1.6);
+    if (busy(x, z)) {
+      const x0 = x, z0 = z;
+      search: for (const r of [1.8, 2.8, 3.8]) for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + d.seed, nx = x0 + Math.cos(a) * r, nz = z0 + Math.sin(a) * r;
+        if (!busy(nx, nz) && !g.streamer.insideBuilding?.(nx, nz)) { x = nx; z = nz; break search; }
+      }
+    }
     const look = this.lookOf(d);
     const ped = g.npc.spawnStatic(x, z, look);
+    // homem com nome: perto do jogador é desenhado com o modelo Nathan, na roupa e na pele do retrato
+    if (d.genero !== 'f') ped.realVariant = { shirt: look.shirt, pants: look.pants, skin: look.skin };
     ped.mesh.rotation.y = ((d.seed % 628) / 100);
     ped.named = d;
     this.live.set(d.id, { def: d, ped });
@@ -114,10 +126,14 @@ export class NamedNpcs {
     const uni = PROFISSOES[d.profissao]?.look || {};
     const hex = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
     const roupa = d.roupa ? Object.fromEntries(Object.entries({ shirt: d.roupa.camisa, pants: d.roupa.calca, hair: d.roupa.cabelo, skin: d.roupa.pele }).filter(([, v]) => v != null).map(([k, v]) => [k, hex(v)])) : {};
-    const look = { ...base, ...uni, ...roupa, body: d.genero === 'f' ? 'f' : 'm', dress: undefined, bag: null, kind: 'npc' };
+    // cores do rosto do Multiavatar: pele, camisa e cabelo iguais ao retrato (a calça vem do uniforme)
+    const av = avatarLook(d.id) || {};
+    const fromFace = Object.fromEntries(Object.entries({ skin: av.skin, shirt: av.shirt, hair: av.hair }).filter(([, v]) => v != null));
+    if (av.bald) fromFace.hairStyle = 'none';
+    const look = { ...base, ...uni, ...fromFace, ...roupa, body: d.genero === 'f' ? 'f' : 'm', dress: undefined, bag: null, kind: 'npc' };
     if (d.genero === 'f' && base.body !== 'f') { look.h = base.h * 0.94; look.hairStyle = 'hairLong'; }
     if (d.genero === 'm' && base.body === 'f') { look.h = base.h / 0.94; look.hairStyle = 'hairShort'; }
-    if (d.idade >= 60) look.hair = 0xb8b8b8;
+    if (d.idade >= 60 && av.hair == null) look.hair = 0xb8b8b8;
     return look;
   }
 

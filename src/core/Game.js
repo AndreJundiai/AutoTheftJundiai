@@ -689,7 +689,7 @@ export class Game {
     this.hud.bubbles(this.npc.bubbles().map((b) => ({ ...b, y: b.y + heightAt(b.x, b.z) })), this.camera);
     this.prof.mark('hud');
     this._updateBlobs();
-    const real = this.realCrowd.update(dt, this.npc.peds.slice(0, this.npc.active), p.x, p.z);
+    const real = this.realCrowd.update(dt, [...this.npc.peds.slice(0, this.npc.active), ...this.npc.statics.filter((s) => s.named)], p.x, p.z);
     this.crowd.begin();
     this.npc.draw(this.crowd, real);
     this.domModel?.draw(this.crowd);

@@ -193,7 +193,7 @@ export class NPCController {
   // Envia os pedestres visíveis para o CrowdRenderer (desenho em lote).
   draw(crowd, skip = null) {
     for (let i = 0; i < this.active; i++) { const p = this.peds[i]; if (p.spawned && p.mesh.visible && !skip?.has(p)) crowd.add(p.mesh); }
-    for (const p of this.statics) { animateHuman(p.mesh, 0, 0); crowd.add(p.mesh); }
+    for (const p of this.statics) { if (skip?.has(p)) continue; animateHuman(p.mesh, 0, 0); crowd.add(p.mesh); }
   }
 
   _timers(p, dt) {

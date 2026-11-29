@@ -36,25 +36,31 @@ export const realHumanReady = () => !!base;
 // variant: null = roupa original (André); { shirt, pants } = recolor
 const mats = new Map();
 function material(variant) {
-  const key = variant ? `${variant.shirt}_${variant.pants}` : 'orig';
+  const key = variant ? `${variant.shirt}_${variant.pants}_${variant.skin ?? ''}` : 'orig';
   if (mats.has(key)) return mats.get(key);
   const m = new THREE.MeshLambertMaterial({ map: base.map });
   if (variant) {
     const shirt = new THREE.Color(variant.shirt), pants = new THREE.Color(variant.pants);
+    // tom de pele: multiplica a pele da textura do Nathan para chegar na cor pedida (1,1,1 = pele original)
+    const skinK = variant.skin != null ? new THREE.Color(variant.skin).multiply(skinInv()) : new THREE.Color(1, 1, 1);
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uShirt = { value: shirt };
       sh.uniforms.uPants = { value: pants };
-      sh.fragmentShader = 'uniform vec3 uShirt;\nuniform vec3 uPants;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      sh.uniforms.uSkinK = { value: skinK };
+      sh.fragmentShader = 'uniform vec3 uShirt;\nuniform vec3 uPants;\nuniform vec3 uSkinK;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec3 c = diffuseColor.rgb;
           float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
           float sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
-          float blueish = step(c.r * 1.08, c.b) * step(0.12, sat);        // jeans
-          float whiteish = step(sat, 0.14) * step(0.32, mx);               // camiseta branca
-          float skin = step(c.b * 1.15, c.r) * step(0.15, sat);            // pele (avermelhada) fica igual
+          // medido na textura do Nathan (espaço linear): camiseta azul-clara mx 0,46–0,69 · jeans mx 0,03–0,17
+          float bright = smoothstep(0.22, 0.36, mx);
+          float skin = step(c.b * 1.15, c.r) * step(0.15, sat) * step(0.1, mx); // pele (avermelhada)
+          float blueish = step(c.r * 1.08, c.b) * (1.0 - bright);          // jeans: azul e escuro
+          float whiteish = bright * step(c.r, c.b + 0.03);                 // camiseta: clara e azulada
           float shade = dot(c, vec3(0.333));
           diffuseColor.rgb = mix(c, uPants * (0.55 + shade * 2.0), blueish * (1.0 - skin));
           diffuseColor.rgb = mix(diffuseColor.rgb, uShirt * (0.4 + shade * 1.3), whiteish * (1.0 - skin) * (1.0 - blueish));
+          diffuseColor.rgb = mix(diffuseColor.rgb, min(c * uSkinK, vec3(1.0)), skin * (1.0 - blueish));
         }`);
     };
     // UM shader para todas as roupas (as cores são uniforms de cada material). Antes cada combinação
@@ -63,6 +69,32 @@ function material(variant) {
   }
   mats.set(key, m);
   return m;
+}
+
+// Cor média da pele do Nathan medida na própria textura (uma vez), em espaço linear como no shader.
+// O multiplicador de tom de pele é cor_pedida / esta média.
+let SKIN_INV = null;
+function skinInv() {
+  if (SKIN_INV) return SKIN_INV;
+  const avg = new THREE.Color(0.69, 0.48, 0.36);
+  try {
+    const im = base.map.image, c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data; let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const R = d[i] / 255, G = d[i + 1] / 255, B = d[i + 2] / 255, mx = Math.max(R, G, B), sat = mx ? (mx - Math.min(R, G, B)) / mx : 0;
+      if (R > B * 1.15 && sat > 0.15 && mx > 0.2) { r += R; g += G; b += B; n++; }
+    }
+    if (n > 20) avg.setRGB(r / n, g / n, b / n, THREE.SRGBColorSpace);
+  } catch { /* sem canvas: média padrão */ }
+  return (SKIN_INV = new THREE.Color(1 / Math.max(avg.r, 0.02), 1 / Math.max(avg.g, 0.02), 1 / Math.max(avg.b, 0.02)));
+}
+
+/** Troca a roupa/pele de um clone já criado (o mesmo shader para todos: não compila nada novo). */
+export function setRealVariant(h, variant) {
+  const mat = material(variant);
+  h.root.traverse((o) => { if (o.isMesh) o.material = mat; });
+  h.variant = variant;
 }
 
 /** Creates an animated clone. Returns { root, mixer, action }. */

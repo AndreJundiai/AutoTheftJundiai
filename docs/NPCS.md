@@ -11,6 +11,10 @@ Cada um tem nome brasileiro, idade, profissão, uniforme, turno de trabalho e fa
 
 Cada NPC tem um rosto único, desenhado pelo [Multiavatar](https://multiavatar.com) a partir do id do NPC. É sempre o mesmo rosto para o mesmo NPC, e nenhuma imagem é baixada, porque o desenho é gerado no próprio aparelho. O rosto aparece na caixa de conversa e na galeria **👥 Pessoas que você conheceu**, no menu de pausa, que fica salva no aparelho. Crédito, como pede a licença do Multiavatar: "Avatars by Multiavatar.com", que já está nos créditos da tela e do final do jogo.
 
+### Corpo igual ao retrato
+
+O boneco 3D sai das cores do retrato. O jogo lê o pescoço (tom de pele), a roupa e o cabelo do desenho do Multiavatar e aplica no NPC. Os **homens com nome** que estão perto do jogador usam o **modelo realista Nathan**, com a camisa, a calça do uniforme e o tom de pele do retrato dele. Eles têm prioridade sobre os pedestres comuns. Quem está longe, e as mulheres, usam o boneco leve com as mesmas cores. A troca de cor do Nathan usa um único shader para todos os NPCs, então não trava o jogo compilando shader novo.
+
 ## Criar NPCs à mão
 
 Edite `src/npcs/npcs.json`. Cada NPC precisa de um `nome` e de onde ele fica, de um destes dois jeitos:

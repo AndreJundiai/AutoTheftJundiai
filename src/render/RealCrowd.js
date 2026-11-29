@@ -1,4 +1,4 @@
-import { makeRealHuman, animateRealHuman, realHumanReady, REAL_VARIANTS } from '../entities/RealHuman.js';
+import { makeRealHuman, animateRealHuman, realHumanReady, setRealVariant, REAL_VARIANTS } from '../entities/RealHuman.js';
 
 /**
  * LOD for pedestrians: the N closest "casual male" NPCs are drawn with the realistic model;
@@ -17,6 +17,7 @@ export class RealCrowd {
   setMax(n) { this.max = n; }
 
   eligible(p) {
+    if (p.named) return !!p.realVariant; // NPC com nome (homem): Nathan com a roupa e a pele do rosto dele
     const l = p.look;
     return l && l.body !== 'f' && !l.dress && !l.skirt && REAL_KINDS.has(l.kind);
   }
@@ -27,15 +28,15 @@ export class RealCrowd {
     if (!realHumanReady() || this.max === 0) { for (const h of this.pool) h.root.visible = false; return taken; }
     const cand = [];
     for (const p of peds) {
-      if (!p.spawned || !p.mesh.visible || !this.eligible(p)) continue;
+      if ((!p.spawned && !p.named) || !p.mesh.visible || !this.eligible(p)) continue;
       const d = Math.hypot(p.pos.x - px, p.pos.z - pz);
-      if (d < this.range) cand.push([d, p]);
+      if (d < this.range) cand.push([p.named ? d - 20 : d, p]); // quem tem nome ganha prioridade
     }
     cand.sort((a, b) => a[0] - b[0]);
     const chosen = cand.slice(0, this.max).map((c) => c[1]);
     while (this.pool.length < chosen.length) {
-      const h = makeRealHuman(REAL_VARIANTS[this.pool.length % REAL_VARIANTS.length]);
-      h.owner = null;
+      const v = REAL_VARIANTS[this.pool.length % REAL_VARIANTS.length], h = makeRealHuman(v);
+      h.owner = null; h.baseVariant = h.variant = v;
       this.scene.add(h.root);
       this.pool.push(h);
     }
@@ -43,7 +44,11 @@ export class RealCrowd {
     const free = this.pool.filter((h) => !chosen.includes(h.owner));
     for (const p of chosen) {
       let h = this.pool.find((x) => x.owner === p);
-      if (!h) { h = free.shift(); h.owner = p; }
+      if (!h) {
+        h = free.shift(); h.owner = p;
+        const v = p.realVariant || h.baseVariant;
+        if (h.variant !== v) setRealVariant(h, v);
+      }
       const src = p.mesh;
       h.root.visible = true;
       h.root.position.copy(src.position);
