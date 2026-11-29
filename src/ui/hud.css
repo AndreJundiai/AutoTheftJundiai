@@ -24,6 +24,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; fon
 #call.show { opacity: 1; transform: none; }
 #call .from { font-weight: 700; color: #7dff7d; margin-bottom: 4px; }
 #call .from::before { content: '📞 '; }
+#call.talk .from::before { content: '💬 '; }
 #bubbles > div { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #111; text-shadow: none; font-size: 13px; padding: 4px 8px; border-radius: 10px; white-space: nowrap; }
 #help { position: absolute; right: 18px; bottom: 18px; font-size: 12px; opacity: .8; max-width: 52vw; text-align: right; }
 #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; background: #0b1020; text-align: center; padding: 20px; }

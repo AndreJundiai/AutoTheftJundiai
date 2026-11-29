@@ -238,6 +238,27 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
     });
     check('missão de rua gerada em lugares carregados e válida', sq.ok && !sq.problems.length, sq.ok ? `${sq.titulo} · ${sq.etapas} etapas · ${sq.pois} lugares` : sq.why);
     check('missão de rua avança ao chegar no lugar', sq.ok && sq.k === 1, `etapa atual ${sq.k}`);
+    // NPCs com nome e fala nos lugares carregados: aparecem perto do jogador, no máximo 8, e conversam no E
+    const nn = await p.evaluate(() => {
+      const g = window.game, N = g.named;
+      if (g.quests.active) g.quests._end(false, 'teste');
+      g.clock.hour = 10; g.clock.apply();
+      N._defsUpdate();
+      const defs = N.all.filter((d) => !d.none);
+      if (!defs.length) return { defs: 0 };
+      const d = defs[0];
+      g.player.vehicle && g.player.exitVehicle();
+      g.player.teleport(d.x, d.z);
+      for (let i = 0; i < 40; i++) N.update(0.5);
+      const L = N.live.get(d.id) || [...N.live.values()][0];
+      if (!L) return { defs: defs.length, live: 0 };
+      g.player.teleport(L.ped.pos.x + 1, L.ped.pos.z);
+      N.update(0.01);
+      const prompt = N.prompt(), ok = N.interact();
+      return { defs: defs.length, live: N.live.size, prompt, ok, bubble: L.ped.bubble };
+    });
+    check('NPCs com nome gerados nos lugares do mapa', nn.defs > 0 && nn.live > 0 && nn.live <= 8, `${nn.defs} NPCs conhecidos · ${nn.live} no mapa agora`);
+    check('conversa com NPC (E)', !!nn.ok && /Falar com/.test(nn.prompt || '') && !!nn.bubble, `${nn.prompt} → "${nn.bubble}"`);
     check('progresso salvo', await p.evaluate(() => !!localStorage.getItem('autotheft-save-v1')));
   } catch (e) {
     check('execução sem travar', false, e.message.split('\n')[0]);

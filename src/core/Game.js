@@ -27,6 +27,7 @@ import { loadSave, writeSave, clearSave } from '../systems/SaveGame.js';
 import { PauseMenu } from '../ui/PauseMenu.js';
 import { Ending } from '../ui/Ending.js';
 import { QuestRunner } from '../quests/QuestRunner.js';
+import { NamedNpcs } from '../npcs/NamedNpcs.js';
 import { resolveOnFoot, resolveParked } from '../systems/Collisions.js';
 import { Clock, RainFX } from '../live/Clock.js';
 import { Jobs } from '../live/Jobs.js';
@@ -170,7 +171,7 @@ export class Game {
     this.particles.resize(innerHeight, this.camera.fov);
     this.landmarks = new Landmarks(this);
     this.landmarks.scan();
-    this.crowd = new CrowdRenderer(this.scene, CONFIG.maxPeds + 24); // + funcionários e clientes do Dom
+    this.crowd = new CrowdRenderer(this.scene, CONFIG.maxPeds + 32); // + funcionários e clientes do Dom + NPCs com nome
     this.realCrowd = new RealCrowd(this.scene);
     this.npc = new NPCController(this.scene, this.pedGraph, CONFIG.maxPeds);
     this.traffic = new TrafficController(this.scene, this.carGraph, { count: CONFIG.maxTraffic, police: CONFIG.police });
@@ -190,6 +191,7 @@ export class Game {
     this.missions = new MissionManager(this);
     this.ending = new Ending(this); // tela de FIM depois da missão final
     this.quests = new QuestRunner(this); // missões de rua geradas em lugares reais do mapa (K aceita)
+    this.named = new NamedNpcs(this); // NPCs com nome, profissão e fala nos lugares reais (E conversa)
     this.streamer.update(0, 0); // começa a carregar os blocos vizinhos em segundo plano
 
     status('Pronto!', 100);
@@ -464,6 +466,7 @@ export class Game {
     if (this.bus.interact()) return;
     if (this.quests.interact()) return;
     if (this.missions.interact()) return;
+    if (this.named.interact()) return;
     if (this.home.interact() || this.cityEvents.interact() || this._domSnack()) return;
     let best = null, bd = 3.6;
     for (const v of this.parked) { const d = Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z); if (d < bd) { bd = d; best = v; } }
@@ -496,7 +499,7 @@ export class Game {
 
   _prompt() {
     const P = this.player;
-    const m = this.bus.prompt() || this.quests.prompt() || this.missions.prompt() || this.home.prompt() || this.cityEvents.prompt() || this._domSnackPrompt();
+    const m = this.bus.prompt() || this.quests.prompt() || this.missions.prompt() || this.named.prompt() || this.home.prompt() || this.cityEvents.prompt() || this._domSnackPrompt();
     if (m) return m;
     if (P.vehicle) return Math.abs(P.vehicle.speed) < 4 ? '[E] Sair do veículo' : '';
     if (this.parked.some((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 3.6)) return '[E] Entrar no carro';
@@ -617,6 +620,7 @@ export class Game {
     this.rainFx.update(dt, this.camera, this.clock.rain);
     this.missions.update(dt);
     this.quests.update(dt);
+    this.named.update(dt);
     this.rig.update(dt, I, P);
     const p = P.pos;
     this._shadowUpdate(p);

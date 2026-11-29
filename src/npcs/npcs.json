@@ -1,0 +1,55 @@
+{
+  "npcs": [
+    {
+      "id": "tio_bene",
+      "nome": "Benedito",
+      "tratamento": "Tio",
+      "genero": "m",
+      "idade": 71,
+      "profissao": "aposentado",
+      "perto_de": "Parque da Cidade",
+      "local": "Parque da Cidade",
+      "turno": "dia",
+      "roupa": { "camisa": "#c8a165", "calca": "#4e342e" },
+      "falas": [
+        "Caminho aqui todo dia às sete. O lago fica bonito de manhã.",
+        "Conheci a Jundiaí da fábrica de tecido, rapaz. Muita coisa mudou.",
+        "Se for subir a Serra do Japi, leva água."
+      ]
+    },
+    {
+      "id": "dona_cida",
+      "nome": "Aparecida",
+      "tratamento": "Dona",
+      "genero": "f",
+      "idade": 66,
+      "profissao": "vendedor",
+      "perto_de": "Catedral",
+      "local": "banca de flores da Catedral",
+      "turno": "dia",
+      "roupa": { "camisa": "#7b1fa2" },
+      "falas": [
+        "Leva uma rosa pra sua mãe, {jogador}.",
+        "Vendo flor aqui na frente da Catedral faz trinta anos.",
+        "Domingo de missa a {rua} fica lotada."
+      ]
+    },
+    {
+      "id": "kelvin_taruma",
+      "nome": "Kelvin",
+      "sobrenome": "Souza",
+      "genero": "m",
+      "idade": 23,
+      "profissao": "mecanico",
+      "lat": -23.16644,
+      "lon": -46.8701,
+      "local": "Jardim Tarumã",
+      "turno": "sempre",
+      "falas": [
+        "Aqui no Tarumã todo mundo se conhece, {jogador}.",
+        "Tô montando um Opala pra rodar no fim de semana.",
+        "Se precisar de um carro rápido, eu sei onde tem um..."
+      ]
+    }
+  ]
+}
