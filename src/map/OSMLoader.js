@@ -42,10 +42,15 @@ async function idbGet(key) {
 async function idbPut(key, txt) {
   try { const db = await idb(); db.transaction(STORE, 'readwrite').objectStore(STORE).put(txt, key); } catch { /* sem IndexedDB */ }
 }
+// Pasta osm-cache/ só existe no servidor de desenvolvimento (Vite) e no app de PC (protocolo app://).
+// Num site estático (GitHub Pages, navegador) o cache fica só no IndexedDB — sem pedidos que dariam 404.
+const HAS_DISK = import.meta.env?.DEV || (typeof location !== 'undefined' && location.protocol === 'app:');
 async function diskGet(name) {
+  if (!HAS_DISK) return null;
   try { const r = await fetch('./osm-cache/' + name); return r.ok ? await r.text() : null; } catch { return null; }
 }
 async function diskPut(name, txt) {
+  if (!HAS_DISK) return;
   try { await fetch('./osm-cache/' + name, { method: 'POST', body: txt }); } catch { /* site estático: só IndexedDB */ }
 }
 
