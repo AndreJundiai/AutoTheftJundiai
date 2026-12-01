@@ -1,3 +1,4 @@
+import { hyp } from '../core/math.js';
 /**
  * GERADOR DE MISSÕES ancoradas em lugares reais (skill runtime-world-and-quest-generator, seção 4).
  *
@@ -64,7 +65,7 @@ function rng(seed) { // mulberry32 a partir de uma string
 }
 export function metros(a, b) { // distância aproximada (equiretangular — o mapa carregado tem poucos km)
   const k = Math.PI / 180, x = (b.lon - a.lon) * k * Math.cos(((a.lat + b.lat) / 2) * k), y = (b.lat - a.lat) * k;
-  return Math.hypot(x, y) * 6371000;
+  return hyp(x, y) * 6371000;
 }
 const fill = (s, A) => s.replaceAll('{A}', A);
 

@@ -1,4 +1,5 @@
 import { makeBeacon, dist, brl } from './util.js';
+import { hyp } from '../core/math.js';
 
 /**
  * Emprego de entregas (app no celular): retira num comércio real do mapa, entrega em outro.
@@ -15,7 +16,7 @@ export class Jobs {
   }
 
   _spot(near, rmin, rmax) {
-    const P = this.g.streamer.places.filter((p) => { const d = Math.hypot(p.x - near.x, p.z - near.z); return d > rmin && d < rmax; });
+    const P = this.g.streamer.places.filter((p) => { const d = hyp(p.x - near.x, p.z - near.z); return d > rmin && d < rmax; });
     if (P.length) { const p = P[Math.floor(Math.random() * P.length)]; return { x: p.x, z: p.z, name: p.name }; }
     const n = this.g.carGraph.randomInRing(near.x, near.z, rmin, rmax);
     return { x: n.x, z: n.z, name: this.g.carGraph.streetName(n.x, n.z) || 'endereço no mapa' };

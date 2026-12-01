@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROADW, DRIVABLE } from './WorldBuilder.js';
+import { hyp } from '../core/math.js';
 
 /**
  * Street furniture generated from the OSM road network of one map chunk:
@@ -143,7 +144,7 @@ export function computeFurniture(data, proj, builtIds, placed, inBounds, insideB
       pos.set(el.nodes[i], pts[i]);
       for (const j of [i - 1, i + 1]) {
         if (!pts[j]) continue;
-        const dx = pts[j][0] - pts[i][0], dz = pts[j][1] - pts[i][1], L = Math.hypot(dx, dz);
+        const dx = pts[j][0] - pts[i][0], dz = pts[j][1] - pts[i][1], L = hyp(dx, dz);
         if (L > 0.5) (inc.get(el.nodes[i]) || inc.set(el.nodes[i], []).get(el.nodes[i])).push({ dx: dx / L, dz: dz / L, w, big: w >= 4.5, L });
       }
     }
@@ -154,7 +155,7 @@ export function computeFurniture(data, proj, builtIds, placed, inBounds, insideB
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], b = pts[i + 1];
       if (!a || !b) continue;
-      const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      const dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz);
       if (L < 0.5) continue;
       const ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
       for (let d = 0; d < L; d += 1) {

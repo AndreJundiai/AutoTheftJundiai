@@ -1,3 +1,4 @@
+import { Pose } from '../map/RoadGraph.js';
 import * as THREE from 'three';
 import { lerpAngle } from '../core/math.js';
 import { makeSign, dist, brl } from './util.js';
@@ -77,7 +78,7 @@ export class Bus {
 
   _pose() {
     const G = this.g.carGraph, a = this.path[this.seg], b = this.path[(this.seg + 1) % this.path.length];
-    return G.pointOn(a, b, this.t, 1);
+    return G.pointOn(a, b, this.t, 1, (this._pt ??= new Pose()));
   }
   _place(snap) {
     const p = this._pose();

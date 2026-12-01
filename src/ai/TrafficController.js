@@ -1,5 +1,6 @@
+import { Pose } from '../map/RoadGraph.js';
 import { Vehicle } from '../player/Vehicle.js';
-import { clamp, lerpAngle, angleDiff } from '../core/math.js';
+import { clamp, lerpAngle, angleDiff, hyp } from '../core/math.js';
 import { signalState } from '../map/StreetFurniture.js';
 import { carVsCar, personVsCar } from '../systems/Collisions.js';
 
@@ -38,7 +39,7 @@ export class TrafficController {
     const type = kind === 'traffic' ? TRAFFIC_MIX[Math.floor(Math.random() * TRAFFIC_MIX.length)] : 'sedan';
     const v = new Vehicle(color ?? (kind === 'police' ? 0xf4f4f4 : COLORS[Math.floor(Math.random() * COLORS.length)]), kind === 'police', type);
     this.scene.add(v.mesh);
-    return { v, kind, path: [], seg: 0, t: 0, active: true, spawned: false, replan: 0, stuck: 0, ghost: 0, hitCD: 0, chasing: false, loop: false, blockT: 0, surrendered: false };
+    return { v, kind, path: [], seg: 0, t: 0, active: true, spawned: false, replan: 0, stuck: 0, ghost: 0, hitCD: 0, chasing: false, loop: false, blockT: 0, surrendered: false, pose: new Pose() };
   }
 
   _spawn(c, ctx, rmin = 70, rmax = 200) {
@@ -58,9 +59,12 @@ export class TrafficController {
     c.t = 0;
   }
 
+  /** Pose do carro no trajeto, escrita no objeto do próprio carro (c.pose): nada é criado por quadro. */
   _pose(c) {
-    const pt = this.g.pointOn(c.path[c.seg], c.path[c.seg + 1], c.t, 1);
-    return { ...pt, h: pt.len ? pt.h : c.v.heading, speed: pt.e?.speed || 9 };
+    const pt = this.g.pointOn(c.path[c.seg], c.path[c.seg + 1], c.t, 1, c.pose);
+    if (!pt.len) pt.h = c.v.heading;
+    pt.speed = pt.e?.speed || 9;
+    return pt;
   }
 
   update(dt, ctx) {
@@ -79,7 +83,7 @@ export class TrafficController {
       if (!c.spawned) { // carro que esperou a vez: reaparece e volta a ser desenhado
         if (c.kind !== 'traffic' || budget-- > 0) { this._spawn(c, ctx); c.v.mesh.visible = true; } else { c.v.mesh.visible = false; continue; }
       }
-      const v = c.v, d = Math.hypot(v.pos.x - ctx.px, v.pos.z - ctx.pz);
+      const v = c.v, d = hyp(v.pos.x - ctx.px, v.pos.z - ctx.pz);
       c.hitCD -= dt;
       if (c !== this.target) {
         if (c.kind === 'police' && c.chasing) { if (d > 420) this._spawn(c, ctx, 120, 200); }
@@ -167,15 +171,17 @@ export class TrafficController {
 
   _ahead(c, ctx) {
     const v = c.v, fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+    // laços simples, sem função interna: uma closure que muda `best` criava um número no heap a cada teste
     let best = 99;
-    const test = (x, z) => {
-      const dx = x - v.pos.x, dz = z - v.pos.z, along = dx * fx + dz * fz;
-      if (along <= 0 || along > 14) return;
-      if (Math.abs(-dx * fz + dz * fx) < 2.2) best = Math.min(best, along);
-    };
-    for (const o of this.cars) if (o !== c && o.active && o.spawned) test(o.v.pos.x, o.v.pos.z);
-    test(ctx.px, ctx.pz);
-    for (const p of ctx.parked) test(p.pos.x, p.pos.z);
+    const cars = this.cars, parked = ctx.parked, vx0 = v.pos.x, vz0 = v.pos.z;
+    for (let i = 0, n = cars.length + 1 + parked.length; i < n; i++) {
+      let x = 0, z = 0; // começa como número (não undefined): o V8 mantém sem "caixa" no heap
+      if (i < cars.length) { const o = cars[i]; if (o === c || !o.active || !o.spawned) continue; x = o.v.pos.x; z = o.v.pos.z; }
+      else if (i === cars.length) { x = ctx.px; z = ctx.pz; }
+      else { const p = parked[i - cars.length - 1]; x = p.pos.x; z = p.pos.z; }
+      const dx = x - vx0, dz = z - vz0, along = dx * fx + dz * fz;
+      if (along > 0 && along <= 14 && along < best && Math.abs(-dx * fz + dz * fx) < 2.2) best = along;
+    }
     // semáforo vermelho/amarelo virado para este carro: para antes da faixa
     for (const L of ctx.lights || []) {
       const dx = L.x - v.pos.x, dz = L.z - v.pos.z, along = dx * fx + dz * fz;
@@ -232,7 +238,7 @@ export class TrafficController {
     let best = null, bd = r;
     for (const c of this.cars) {
       if (!c.active || !c.spawned || c.kind !== 'traffic') continue;
-      const d = Math.hypot(c.v.pos.x - x, c.v.pos.z - z);
+      const d = hyp(c.v.pos.x - x, c.v.pos.z - z);
       if (d < bd) { bd = d; best = c; }
     }
     return best;
@@ -248,10 +254,14 @@ export class TrafficController {
   }
 
   policeNear(x, z, r) {
-    return this.cars.some((c) => c.kind === 'police' && c.active && c.spawned && Math.hypot(c.v.pos.x - x, c.v.pos.z - z) < r);
+    return this.cars.some((c) => c.kind === 'police' && c.active && c.spawned && hyp(c.v.pos.x - x, c.v.pos.z - z) < r);
   }
 
-  police() { return this.cars.filter((c) => c.kind === 'police'); }
+  /** Viaturas (lista guardada; refeita só quando a frota muda — antes era um filter novo a cada chamada, 4× por quadro). */
+  police() {
+    if (this._polN !== this.cars.length) { this._pol = this.cars.filter((c) => c.kind === 'police'); this._polN = this.cars.length; }
+    return this._pol;
+  }
 
   resetPolice() {
     for (const c of this.police()) { c.active = false; c.spawned = false; c.chasing = false; c.v.mesh.visible = false; c.v.siren(false, 0); }

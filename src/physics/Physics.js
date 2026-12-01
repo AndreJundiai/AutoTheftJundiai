@@ -21,13 +21,20 @@ export class Physics {
   }
   removeStatic(c) { if (c) this.world.removeCollider(c, false); }
   // Move um corpo cinemático com o character controller (desliza nas paredes).
-  move(ctrl, body, collider, d, lockY = null) {
+  // O resultado é um objeto REAPROVEITADO (um por chamador: jogador a pé e carro): use antes da próxima chamada.
+  // (translation()/computedMovement() do Rapier ainda criam um vetor cada — vem da ligação com o WebAssembly.)
+  // `cur`: posição atual do corpo, se o chamador já sabe (o jogo guarda a mesma posição no mesh/carro):
+  // evita body.translation(), que cria vetores pela ligação com o WebAssembly.
+  move(ctrl, body, collider, d, lockY = null, cur = null) {
     ctrl.computeColliderMovement(collider, d);
     const m = ctrl.computedMovement();
-    const p = body.translation();
-    const n = { x: p.x + m.x, y: lockY ?? p.y + m.y, z: p.z + m.z };
+    const p = cur || body.translation();
+    const r = (this._moveRes ??= new Map()).get(body) || this._moveRes.set(body, { pos: { x: 0, y: 0, z: 0 }, moved: null, grounded: false }).get(body);
+    const n = r.pos;
+    n.x = p.x + m.x; n.y = lockY ?? p.y + m.y; n.z = p.z + m.z;
     body.setNextKinematicTranslation(n);
-    return { pos: n, moved: m, grounded: ctrl.computedGrounded() };
+    r.moved = m; r.grounded = ctrl.computedGrounded();
+    return r;
   }
   teleport(body, x, y, z, h = null) {
     body.setTranslation({ x, y, z }, true);
@@ -40,7 +47,11 @@ export class Physics {
   }
   // Distância livre até a primeira parede (usada pela câmera).
   rayDist(from, dir, max) {
-    const hit = this.world.castRay(new this.R.Ray(from, dir), max, true, this.R.QueryFilterFlags.EXCLUDE_KINEMATIC);
+    // um único Ray reaproveitado (antes: new Ray a cada quadro, para a câmera)
+    const ray = (this._ray ??= new this.R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }));
+    ray.origin.x = from.x; ray.origin.y = from.y; ray.origin.z = from.z;
+    ray.dir.x = dir.x; ray.dir.y = dir.y; ray.dir.z = dir.z;
+    const hit = this.world.castRay(ray, max, true, this.R.QueryFilterFlags.EXCLUDE_KINEMATIC);
     return hit ? hit.timeOfImpact : max;
   }
   step(dt) {

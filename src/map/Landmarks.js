@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signTexture } from '../render/ProceduralTextures.js';
+import { hyp } from '../core/math.js';
 
 /**
  * Supermercados, atacadistas e pontos famosos de Jundiaí.
@@ -92,8 +93,8 @@ export class Landmarks {
   _totem(p, m) {
     const g = this.g, node = g.carGraph.nearest(p.x, p.z);
     let x = p.x, z = p.z, h = 0;
-    if (node && Math.hypot(node.x - p.x, node.z - p.z) < 120) {
-      const dx = p.x - node.x, dz = p.z - node.z, d = Math.hypot(dx, dz) || 1;
+    if (node && hyp(node.x - p.x, node.z - p.z) < 120) {
+      const dx = p.x - node.x, dz = p.z - node.z, d = hyp(dx, dz) || 1;
       // anda do centro da rua em direção à loja até sair da pista e da calçada (e de dentro de prédios)
       let k = Math.min(d, 9);
       x = node.x + (dx / d) * k; z = node.z + (dz / d) * k;
@@ -126,13 +127,13 @@ export class Landmarks {
 
   /** Só desenha os totens perto (o resto fica na névoa). */
   update(px, pz) {
-    for (const s of this.list) s.group.visible = Math.hypot(s.x - px, s.z - pz) < 520;
+    for (const s of this.list) s.group.visible = hyp(s.x - px, s.z - pz) < 520;
   }
 
   /** Marcadores do minimapa: mercados e pontos turísticos próximos. */
   markers(px, pz) {
     const out = [];
-    for (const s of this.list) if (Math.hypot(s.x - px, s.z - pz) < 450) out.push({ x: s.x, z: s.z, color: s.brand ? s.color : '#a0632f', r: 5 });
+    for (const s of this.list) if (hyp(s.x - px, s.z - pz) < 450) out.push({ x: s.x, z: s.z, color: s.brand ? s.color : '#a0632f', r: 5 });
     return out;
   }
 }

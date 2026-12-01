@@ -24,8 +24,9 @@ export class CameraRig {
     const wantD = v ? 8 + Math.abs(v.speed) * 0.08 : 4.2;
     this.dist += (wantD - this.dist) * Math.min(1, 3 * dt);
     const p = player.pos;
-    const target = { x: p.x, y: (v ? 0 : p.y) + (v ? 1.7 : 1.55), z: p.z };
-    const dir = { x: Math.sin(this.yaw) * Math.cos(this.pitch), y: Math.sin(this.pitch), z: Math.cos(this.yaw) * Math.cos(this.pitch) };
+    const target = (this._tg ??= { x: 0, y: 0, z: 0 }), dir = (this._dir ??= { x: 0, y: 0, z: 0 }); // reaproveitados
+    target.x = p.x; target.y = (v ? 0 : p.y) + (v ? 1.7 : 1.55); target.z = p.z;
+    dir.x = Math.sin(this.yaw) * Math.cos(this.pitch); dir.y = Math.sin(this.pitch); dir.z = Math.cos(this.yaw) * Math.cos(this.pitch);
     const d = Math.max(0.6, Math.min(this.dist, this.phys.rayDist(target, dir, this.dist) - 0.3));
     // física e lógica ficam no plano; só a imagem tem relevo, então a câmera soma a altura do terreno
     const H = this.heightAt || (() => 0), hp = H(p.x, p.z);

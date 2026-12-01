@@ -1,5 +1,6 @@
+import { Pose } from '../map/RoadGraph.js';
 import { makeHuman, animateHuman, randomLook, setHumanShadow } from '../entities/Human.js';
-import { clamp, lerpAngle } from '../core/math.js';
+import { clamp, lerpAngle, hyp } from '../core/math.js';
 import DIALOGS from './dialogs.json';
 
 /**
@@ -46,6 +47,7 @@ class Pedestrian {
     this.phase = id;
     this.bubble = null;
     this.bubbleT = 0;
+    this.pt = new Pose(); // ponto no trajeto (Float64Array), reaproveitado todo quadro
     this.talkCD = 0;
     this.curiousT = 0;
     this.curiousCD = 0;
@@ -101,7 +103,7 @@ export class NPCController {
     let cur = a;
     if (b != null) {
       const na = this.g.get(a), nb = this.g.get(b);
-      const da = Math.hypot(na.x - p.threat.x, na.z - p.threat.z), db = Math.hypot(nb.x - p.threat.x, nb.z - p.threat.z);
+      const da = hyp(na.x - p.threat.x, na.z - p.threat.z), db = hyp(nb.x - p.threat.x, nb.z - p.threat.z);
       if (db >= da) { p.path = [a, b]; p.seg = 0; return; }
       const len = this.g.edge(a, b)?.len || 0;
       p.path = [b, a]; p.seg = 0; p.t = Math.max(0, len - p.t); return;
@@ -109,7 +111,7 @@ export class NPCController {
     const n = this.g.get(cur);
     let best = n.edges[0]?.to, bd = -1;
     for (const e of n.edges) {
-      const m = this.g.get(e.to), d = Math.hypot(m.x - p.threat.x, m.z - p.threat.z);
+      const m = this.g.get(e.to), d = hyp(m.x - p.threat.x, m.z - p.threat.z);
       if (d > bd) { bd = d; best = e.to; }
     }
     p.path = best != null ? [cur, best] : [cur];
@@ -118,7 +120,7 @@ export class NPCController {
   }
 
   _place(p, snap) {
-    const pt = this.g.pointOn(p.path[p.seg], p.path[p.seg + 1], p.t, p.side);
+    const pt = this.g.pointOn(p.path[p.seg], p.path[p.seg + 1], p.t, p.side, p.pt);
     if (snap) p.pos.set(pt.x, 0, pt.z);
     else { p.pos.x += (pt.x - p.pos.x) * 0.35; p.pos.z += (pt.z - p.pos.z) * 0.35; }
     return pt;
@@ -127,30 +129,31 @@ export class NPCController {
   // ---------- Utility AI ----------
   _evaluate(p, ctx) {
     if (p.state === S.CAIDO || p.state === S.PARADO) return;
-    const d = Math.hypot(p.pos.x - ctx.px, p.pos.z - ctx.pz);
+    const d = hyp(p.pos.x - ctx.px, p.pos.z - ctx.pz);
     // Medo: carro do jogador em alta velocidade perto + eventos (batidas, atropelos, buzina, sirene)
     let fear = ctx.inVehicle ? clamp(ctx.speed / 14, 0, 1) * clamp(1 - d / 30, 0, 1) : 0;
-    for (const ev of ctx.events) {
-      const [r, w] = EVENT_FEAR[ev.type] || [0, 0];
-      const de = Math.hypot(p.pos.x - ev.x, p.pos.z - ev.z);
-      if (de < r && ctx.time - ev.t < 0.6) { const f = w * (1 - de / (r * 1.5)); if (f > fear) { fear = f; p.threat = { x: ev.x, z: ev.z }; } }
+    const E = ctx.events;
+    for (let i = 0; i < E.length; i++) {
+      const ev = E[i], rw = EVENT_FEAR[ev.type];
+      if (!rw) continue;
+      const r = rw[0], w = rw[1], de = hyp(p.pos.x - ev.x, p.pos.z - ev.z);
+      if (de < r && ctx.time - ev.t < 0.6) { const f = w * (1 - de / (r * 1.5)); if (f > fear) { fear = f; p.threat.x = ev.x; p.threat.z = ev.z; } }
     }
-    if (fear > 0 && ctx.inVehicle && fear >= p.fear) p.threat = { x: ctx.px, z: ctx.pz };
+    if (fear > 0 && ctx.inVehicle && fear >= p.fear) { p.threat.x = ctx.px; p.threat.z = ctx.pz; } // objeto do pedestre, reaproveitado
     if (ctx.wanted > 0 && d < 15) fear = Math.max(fear, 0.12 * ctx.wanted);
     p.fear = Math.max(fear, p.fear * 0.92); // memória do susto
     const curiosity = p.curiousCD > 0 ? 0
       : !ctx.inVehicle && d < 6 && ctx.speed < 2.5 ? 0.65
       : ctx.inVehicle && d < 9 && ctx.speed < 1 ? 0.5 : 0;
-    const scores = {
-      [S.ROTINA]: 0.3,
-      [S.CURIOSO]: curiosity,
-      [S.MEDO]: p.fear > 0.3 ? p.fear * 0.9 : 0,
-      [S.FUGA]: p.fear > 0.7 ? p.fear + 0.1 : 0,
-    };
-    scores[p.state] = (scores[p.state] || 0) + 0.1; // histerese: evita trocar de estado toda hora
-    let best = p.state, bs = -1;
-    for (const [s, v] of Object.entries(scores)) if (v > bs) { bs = v; best = s; }
-    if (best !== p.state) this._enter(p, best, ctx);
+    // notas de cada estado em variáveis (antes: objeto + Object.entries a cada avaliação); mesma ordem de desempate
+    const st = p.state, H = 0.1; // histerese: evita trocar de estado toda hora
+    const sR = 0.3 + (st === S.ROTINA ? H : 0), sC = curiosity + (st === S.CURIOSO ? H : 0);
+    const sM = (p.fear > 0.3 ? p.fear * 0.9 : 0) + (st === S.MEDO ? H : 0), sF = (p.fear > 0.7 ? p.fear + 0.1 : 0) + (st === S.FUGA ? H : 0);
+    let best = S.ROTINA, bs = sR;
+    if (sC > bs) { bs = sC; best = S.CURIOSO; }
+    if (sM > bs) { bs = sM; best = S.MEDO; }
+    if (sF > bs) { bs = sF; best = S.FUGA; }
+    if (best !== st) this._enter(p, best, ctx);
   }
 
   _enter(p, state, ctx) {
@@ -172,12 +175,14 @@ export class NPCController {
 
   // ---------- atualização ----------
   update(dt, ctx) {
-    const dctx = { ...ctx, night: ctx.night ? 1 : 0 };
+    // cópia do contexto para os diálogos, num objeto reaproveitado (antes: spread de ~20 campos por quadro)
+    const dctx = Object.assign((this._dctx ??= {}), ctx);
+    dctx.night = ctx.night ? 1 : 0;
     let budget = 2; // no máximo 2 pedestres reaparecem por quadro (sem rajada de rotas num quadro só)
     for (let i = 0; i < this.active; i++) {
       const p = this.peds[i];
       if (!p.spawned) { if (budget-- > 0) this._spawn(p, ctx); else p.mesh.visible = false; continue; } // visibilidade volta abaixo (d < 110)
-      const d = Math.hypot(p.pos.x - ctx.px, p.pos.z - ctx.pz);
+      const d = hyp(p.pos.x - ctx.px, p.pos.z - ctx.pz);
       p.mesh.visible = d < 110; // longe demais: nem desenha
       if (d > RECYCLE_DIST || (d > 90 && p.state === S.ROTINA && !ctx.visible(p.pos.x, p.pos.z) && Math.random() < 0.002)) {
         if (budget-- > 0) this._spawn(p, ctx); else { p.spawned = false; p.mesh.visible = false; }
@@ -187,7 +192,7 @@ export class NPCController {
       if (p.think <= 0) { p.think = 0.25; this._evaluate(p, dctx); }
       this._act(p, dt, ctx, dctx);
     }
-    for (const p of this.statics) this._timers(p, dt);
+    for (let i = 0; i < this.statics.length; i++) this._timers(this.statics[i], dt);
   }
 
   // Envia os pedestres visíveis para o CrowdRenderer (desenho em lote).
@@ -219,7 +224,7 @@ export class NPCController {
     const sp = SPEED[p.state] * (p.look?.slow && p.state === S.ROTINA ? 0.6 : 1); // idosos andam mais devagar
     p.curSpeed = sp;
     p.t += sp * dt;
-    let pt = this.g.pointOn(p.path[p.seg], p.path[p.seg + 1], p.t, p.side);
+    let pt = this.g.pointOn(p.path[p.seg], p.path[p.seg + 1], p.t, p.side, p.pt);
     while (pt.len && p.t >= pt.len) {
       p.t -= pt.len;
       p.seg++;
@@ -227,7 +232,7 @@ export class NPCController {
         if (p.state === S.ROTINA) this._routeFrom(p, p.path[p.path.length - 1]);
         else this._routeAway(p);
       }
-      pt = this.g.pointOn(p.path[p.seg], p.path[p.seg + 1], p.t, p.side);
+      pt = this.g.pointOn(p.path[p.seg], p.path[p.seg + 1], p.t, p.side, p.pt);
     }
     const k = Math.min(1, 8 * dt);
     p.pos.x += (pt.x - p.pos.x) * k;

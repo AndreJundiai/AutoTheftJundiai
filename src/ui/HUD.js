@@ -1,6 +1,7 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { CONFIG } from '../config.js';
+import { hyp } from '../core/math.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,9 +29,9 @@ export class HUD {
   }
 
   _set(id, prop, val) {
-    const k = id + prop;
-    if (this.cache[k] === val) return;
-    this.cache[k] = val;
+    const C = (this.cache[prop] ??= {}); // cache por propriedade → por id (sem montar a chave "id+prop" a cada chamada)
+    if (C[id] === val) return;
+    C[id] = val;
     const el = $(id);
     if (prop === 'html') el.innerHTML = val; else if (prop === 'text') el.textContent = val; else el.style[prop] = val;
   }
@@ -55,13 +56,21 @@ export class HUD {
     this.callT = 7;
   }
 
-  update(dt, s) {
+  /** Compatível: temporizadores + conteúdo no mesmo quadro. */
+  update(dt, s) { this.tick(dt); this.content(s); }
+
+  /** Temporizadores do aviso e da ligação (todo quadro, sem alocação). */
+  tick(dt) {
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) $('toast').style.opacity = 0;
     if (this.callT > 0 && (this.callT -= dt) <= 0) $('call').classList.remove('show');
+  }
+
+  /** Textos e números do HUD. O jogo chama 10×/s (não 60): os textos montados aqui são o único lixo do HUD. */
+  content(s) {
     this._set('mission-title', 'text', s.title);
     this._set('objective', 'text', s.objective);
     this._set('timer', 'text', s.timer != null ? `${Math.floor(s.timer / 60)}:${String(Math.floor(s.timer % 60)).padStart(2, '0')}` : '');
-    this._set('stars', 'html', [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'on' : 'off'}">★</span>`).join(''));
+    if (this._stars !== s.stars) { this._stars = s.stars; this._set('stars', 'html', [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'on' : 'off'}">★</span>`).join('')); }
     this._set('health-bar', 'width', `${Math.max(0, s.health)}%`);
     this._set('briefcase', 'display', s.briefcase ? 'block' : 'none');
     this._set('groceries', 'display', s.groceries ? 'block' : 'none');
@@ -76,32 +85,48 @@ export class HUD {
     this._set('prompt', 'display', s.prompt ? 'block' : 'none');
   }
 
-  bubbles(list, camera) {
-    const v = this._v || (this._v = camera.position.clone());
-    const near = list
-      .map((b) => ({ ...b, d: Math.hypot(b.x - camera.position.x, b.z - camera.position.z) }))
-      .filter((b) => b.d < 35).sort((a, b) => a.d - b.d);
-    this.bubbleEls.forEach((el, i) => {
-      const b = near[i];
-      if (b) {
-        v.set(b.x, b.y, b.z).project(camera);
+  /**
+   * Balões de fala dos pedestres mais perto (até 35 m). Sem alocação por quadro: lê os pedestres direto,
+   * escolhe os K mais perto num vetor fixo (inserção ordenada) e só troca o texto quando ele muda.
+   * @param npc NPCController (peds[0..active) e statics) · @param hAt altura do terreno (x, z)
+   */
+  bubbles(npc, camera, hAt) {
+    const v = (this._v ??= camera.position.clone()), els = this.bubbleEls, K = els.length;
+    const sel = (this._bsel ??= []), sd = (this._bsd ??= new Float64Array(Math.max(1, K)));
+    const cx = camera.position.x, cz = camera.position.z, P = npc.peds, nA = npc.active, S = npc.statics;
+    sel.length = 0;
+    for (let i = 0, n = nA + S.length; i < n; i++) {
+      const p = i < nA ? P[i] : S[i - nA];
+      if (!p.bubble) continue;
+      const d = hyp(p.pos.x - cx, p.pos.z - cz);
+      if (d >= 35 || (sel.length === K && d >= sd[K - 1])) continue;
+      let k = sel.length < K ? sel.length : K - 1;
+      if (sel.length < K) sel.push(p);
+      while (k > 0 && sd[k - 1] > d) { sd[k] = sd[k - 1]; sel[k] = sel[k - 1]; k--; }
+      sd[k] = d; sel[k] = p;
+    }
+    for (let k = 0; k < K; k++) {
+      const el = els[k], p = sel[k];
+      if (p) {
+        const x = p.pos.x, z = p.pos.z;
+        v.set(x, 2.2 + hAt(x, z), z).project(camera);
         if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) {
-          el.style.display = 'block';
-          el.style.left = `${((v.x + 1) / 2) * innerWidth}px`;
-          el.style.top = `${((1 - v.y) / 2) * innerHeight}px`;
-          el.textContent = b.text;
-          return;
+          if (el._on !== true) { el.style.display = 'block'; el._on = true; }
+          el.style.transform = `translate(${(((v.x + 1) / 2) * innerWidth) | 0}px, ${(((1 - v.y) / 2) * innerHeight) | 0}px) translate(-50%, -100%)`;
+          if (el._txt !== p.bubble) { el.textContent = p.bubble; el._txt = p.bubble; }
+          continue;
         }
       }
-      el.style.display = 'none';
-    });
+      if (el._on !== false) { el.style.display = 'none'; el._on = false; }
+    }
   }
 
   // yaw da câmera define a rotação; markers: [{x,z,color,r,edge}]
   minimap(px, pz, yaw, heading, markers, graph) {
     const c = this.mm, W = 440, C = W / 2, k = 2 / this.mpp;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const tr = (x, z) => { const dx = x - px, dz = z - pz; return [C + (dx * rx + dz * rz) * k, C - (dx * fx + dz * fz) * k]; };
+    // mundo → tela do minimapa sem criar arrays (antes: um array novo por ponto desenhado)
+    const sx = (x, z) => C + ((x - px) * rx + (z - pz) * rz) * k, sy = (x, z) => C - ((x - px) * fx + (z - pz) * fz) * k;
     const bearing = (-yaw * 180) / Math.PI;
     if (this.map && this.mapOk) this.map.jumpTo({ center: this.proj.toLonLat(px, pz), bearing });
     c.clearRect(0, 0, W, W);
@@ -111,18 +136,21 @@ export class HUD {
       c.strokeStyle = '#5d6470';
       c.lineWidth = 7;
       c.beginPath();
-      for (const n of graph.nodesNear(px, pz, 300)) {
-        for (const e of n.edges) {
-          if (String(e.to) < String(n.id)) continue;
-          const m = graph.get(e.to), a = tr(n.x, n.z), b = tr(m.x, m.z);
-          c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]);
+      const near = graph.nodesNear(px, pz, 300, (this._mmNodes ??= []));
+      for (let i = 0; i < near.length; i++) {
+        const n = near[i], E = n.edges;
+        for (let j = 0; j < E.length; j++) {
+          const e = E[j];
+          if (typeof e.to === typeof n.id ? e.to < n.id : String(e.to) < String(n.id)) continue; // cada rua uma vez só
+          const m = graph.get(e.to);
+          c.moveTo(sx(n.x, n.z), sy(n.x, n.z)); c.lineTo(sx(m.x, m.z), sy(m.x, m.z));
         }
       }
       c.stroke();
     }
     for (const m of markers) {
-      let [x, y] = tr(m.x, m.z);
-      const dx = x - C, dy = y - C, d = Math.hypot(dx, dy), R = C - 14;
+      let x = sx(m.x, m.z), y = sy(m.x, m.z);
+      const dx = x - C, dy = y - C, d = hyp(dx, dy), R = C - 14;
       if (d > R) { if (!m.edge) continue; x = C + (dx / d) * R; y = C + (dy / d) * R; }
       c.beginPath();
       c.arc(x, y, m.r || 7, 0, Math.PI * 2);

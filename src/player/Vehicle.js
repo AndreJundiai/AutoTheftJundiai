@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, quatY } from '../core/math.js';
+import { clamp, quatY, hyp } from '../core/math.js';
 import { TERRAIN_GLSL, heightAt } from '../render/Terrain.js';
 
 /**
@@ -262,6 +262,9 @@ export class Vehicle {
   }
 }
 
+// rascunhos do carro do jogador (rotação e deslocamento do quadro), reaproveitados
+const CAR_Q = { x: 0, y: 0, z: 0, w: 1 }, CAR_D = { x: 0, y: 0, z: 0 };
+
 // Física arcade do carro do jogador em PASSO FIXO (120 Hz): a dirigibilidade é a mesma a 30 ou a 144 FPS.
 // A dinâmica (aceleração, volante, derrapagem, transferência de peso) roda em sub-passos só com números;
 // a colisão com prédios (character controller do Rapier) roda uma vez por quadro com o deslocamento somado.
@@ -288,10 +291,11 @@ export function driveArcade(v, dt, input, phys) {
   if (!n) return 0;
   const T = n * STEP;
   // colisão: um movimento só, com o total dos sub-passos
-  phys.carBody.setNextKinematicRotation(quatY(v.heading));
-  const res = phys.move(phys.carCtrl, phys.carBody, phys.carCollider, { x: dx, y: 0, z: dz }, 0);
+  phys.carBody.setNextKinematicRotation(quatY(v.heading, CAR_Q));
+  CAR_D.x = dx; CAR_D.y = 0; CAR_D.z = dz;
+  const res = phys.move(phys.carCtrl, phys.carBody, phys.carCollider, CAR_D, 0, v.pos);
   let impact = 0;
-  const wl = Math.hypot(dx, dz), ml = Math.hypot(res.moved.x, res.moved.z);
+  const wl = hyp(dx, dz), ml = hyp(res.moved.x, res.moved.z);
   if (wl > 0.02 && ml < wl * 0.55) { impact = Math.abs(v.speed); v.speed *= -0.25; v.lat *= 0.3; }
   v.pos.set(res.pos.x, 0, res.pos.z);
   v.mesh.rotation.y = v.heading;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hyp } from '../core/math.js';
 
 // Peças visuais reaproveitadas pelos sistemas do Jundiaí Vivo.
 export function makeBeacon(scene, color) {
@@ -24,5 +25,5 @@ export function makeSign(text, bg = '#c0392b', fg = '#fff', w = 4) {
   return s;
 }
 
-export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 export const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');

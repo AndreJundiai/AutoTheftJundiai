@@ -1,3 +1,4 @@
+import { hyp } from '../core/math.js';
 // Nível de procurado (0 a 3 estrelas). Cai sozinho se nenhuma viatura vir o jogador por um tempo.
 export class WantedSystem {
   constructor(hud) {
@@ -16,7 +17,7 @@ export class WantedSystem {
   clear() { this.level = 0; this.hide = 0; }
   update(dt, px, pz, police) {
     if (!this.level) return;
-    const seen = police.some((c) => c.active && c.spawned && Math.hypot(c.v.pos.x - px, c.v.pos.z - pz) < 70);
+    const seen = police.some((c) => c.active && c.spawned && hyp(c.v.pos.x - px, c.v.pos.z - pz) < 70);
     if (seen) { this.hide = 0; return; }
     this.hide += dt;
     if (this.hide > this.hideNeeded) {

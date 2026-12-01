@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { generateQuest, validateQuest, metros } from './QuestGenerator.js';
 import { Vehicle } from '../player/Vehicle.js';
+import { hyp } from '../core/math.js';
 
 /**
  * Missões de rua geradas na hora, em lugares reais do mapa carregado (skill runtime-world-and-quest-generator).
@@ -39,7 +40,7 @@ export function buildQuestPayload(g, raio = QUEST_RADIUS) {
   const pois = [];
   for (const pl of g.streamer.places) {
     if (!pl.cat) continue;
-    const d = Math.hypot(pl.x - p.x, pl.z - p.z);
+    const d = hyp(pl.x - p.x, pl.z - p.z);
     if (d > raio) continue;
     const [lon, lat] = g.proj.toLonLat(pl.x, pl.z);
     pois.push({ poi_id: pl.id, nome: pl.name, categoria: pl.cat, lat: +lat.toFixed(6), lon: +lon.toFixed(6), distancia_metros: Math.round(d) });
@@ -98,7 +99,7 @@ export class QuestRunner {
     if (!q || this.active) return false;
     const g = this.g;
     this.offer = null;
-    const targets = q.etapas.map((e) => { const [x, z] = g.proj.toXZ(e.coordenadas_alvo.lon, e.coordenadas_alvo.lat); const s = g.pedGraph.nearest(x, z); return Math.hypot(s.x - x, s.z - z) < 40 ? { x: s.x, z: s.z } : { x, z }; });
+    const targets = q.etapas.map((e) => { const [x, z] = g.proj.toXZ(e.coordenadas_alvo.lon, e.coordenadas_alvo.lat); const s = g.pedGraph.nearest(x, z); return hyp(s.x - x, s.z - z) < 40 ? { x: s.x, z: s.z } : { x, z }; });
     this.active = { q, k: 0, targets, timer: q.tempo_limite_segundos > 0 ? q.tempo_limite_segundos : null, hold: 0, spawned: [], hud: '' };
     g.hud.toast(`⭐ ${q.titulo}`, '#b36bff');
     this._enter();
@@ -127,7 +128,7 @@ export class QuestRunner {
     const g = this.g, P = g.player, A = this.active, e = A.q.etapas[A.k], t = A.targets[A.k];
     this.item.rotation.y += dt * 2;
     if (A.timer != null && (A.timer -= dt) <= 0) return this._end(false, 'Tempo esgotado');
-    const d = Math.hypot(P.pos.x - t.x, P.pos.z - t.z), r = Math.max(e.raio_ativacao_metros, P.vehicle ? 12 : 6);
+    const d = hyp(P.pos.x - t.x, P.pos.z - t.z), r = Math.max(e.raio_ativacao_metros, P.vehicle ? 12 : 6);
     const need = e.tipo_objetivo;
     if (need === 'ir_para' && d < r) return this._next();
     if (need === 'escapar') { A.hud = g.wanted.level > 0 ? `Despiste a polícia e chegue a ${e.nome_local}` : ''; if (d < r && g.wanted.level === 0) return this._next(); }

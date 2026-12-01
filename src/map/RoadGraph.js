@@ -1,4 +1,5 @@
 import { ROADW, DRIVABLE, SPEEDS } from './WorldBuilder.js';
+import { hyp } from '../core/math.js';
 
 // Grafo leve a partir dos nós reais do OSM + A* / Dijkstra. Cresce conforme os blocos do mapa carregam.
 // mode 'car' = vias para veículos (com faixa à direita); 'ped' = calçadas + footways.
@@ -26,6 +27,23 @@ class Heap {
 
 const CELL = 50;
 
+/** Chave numérica de uma célula (cx, cz) da grade — sem criar texto. Cobre ±32 mil células. */
+const cellKey = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
+
+/**
+ * Pose num trecho de rua (x, z, rumo h, comprimento len, velocidade speed + o trecho e), guardada num
+ * Float64Array: escrever números aqui nunca aloca (num objeto comum o V8 cria uma "caixa" no heap para
+ * cada número com casas decimais). Cada carro/pedestre/ônibus tem a sua e a reaproveita todo quadro.
+ */
+export class Pose {
+  constructor() { this.b = new Float64Array(5); this.e = null; this.b[4] = 9; }
+  get x() { return this.b[0]; } set x(v) { this.b[0] = v; }
+  get z() { return this.b[1]; } set z(v) { this.b[1] = v; }
+  get h() { return this.b[2]; } set h(v) { this.b[2] = v; }
+  get len() { return this.b[3]; } set len(v) { this.b[3] = v; }
+  get speed() { return this.b[4]; } set speed(v) { this.b[4] = v; }
+}
+
 export class RoadGraph {
   // Adiciona um bloco do mapa ao grafo. Os IDs dos nós do OSM são globais,
   // então blocos vizinhos se ligam sozinhos nas ruas que cruzam a divisa.
@@ -48,11 +66,18 @@ export class RoadGraph {
   }
 
 
-  constructor(mode) { this.mode = mode; this.nodes = new Map(); this.grid = new Map(); this.list = []; }
+  constructor(mode) { this.mode = mode; this.nodes = new Map(); this.grid = new Map(); this.list = []; this._ids = new Map(); }
 
-  _node(id, x, z) {
-    let n = this.nodes.get(id);
+  /**
+   * Nó da malha. O id externo (OSM/Overture: números como 1.300.000.000+, ou texto) vira um id INTERNO
+   * sequencial pequeno: o V8 guarda inteiros pequenos sem "caixa", então ler um trajeto (c.path[k]) e
+   * buscar o nó no Map não aloca nada (com o id grande, cada busca criava um número no heap).
+   */
+  _node(raw, x, z) {
+    let id = this._ids.get(raw), n = id === undefined ? undefined : this.nodes.get(id);
     if (!n) {
+      id = this.list.length;
+      this._ids.set(raw, id);
       n = { id, x, z, edges: [] };
       this.nodes.set(id, n);
       this.list.push(n);
@@ -72,15 +97,22 @@ export class RoadGraph {
         if (!ex.name && info.name) { ex.name = info.name; const back = b.edges.find((e) => e.to === a.id); if (back) back.name = info.name; }
         continue;
       }
-      const len = Math.hypot(b.x - a.x, b.z - a.z) || 0.1;
+      const len = hyp(b.x - a.x, b.z - a.z) || 0.1;
       a.edges.push({ to: b.id, len, ...info });
       b.edges.push({ to: a.id, len, ...info });
     }
   }
 
-  _key(x, z) { return Math.floor(x / CELL) + ',' + Math.floor(z / CELL); }
+  // chave NUMÉRICA da célula da grade (antes era o texto "x,z": criava uma string a cada consulta)
+  _key(x, z) { return cellKey(Math.floor(x / CELL), Math.floor(z / CELL)); }
   get(id) { return this.nodes.get(id); }
-  edge(a, b) { return this.nodes.get(a)?.edges.find((e) => e.to === b); }
+  edge(a, b) {
+    const n = this.nodes.get(a);
+    if (!n) return undefined;
+    const E = n.edges; // laço simples (o .find com função nova era chamado por carro/pedestre a cada quadro)
+    for (let i = 0; i < E.length; i++) if (E[i].to === b) return E[i];
+    return undefined;
+  }
 
   nearest(x, z) {
     const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
@@ -89,7 +121,7 @@ export class RoadGraph {
       for (let i = -r; i <= r; i++) {
         for (let j = -r; j <= r; j++) {
           if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-          const l = this.grid.get(cx + i + ',' + (cz + j));
+          const l = this.grid.get(cellKey(cx + i, cz + j));
           if (l) for (const n of l) { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = n; } }
         }
       }
@@ -98,9 +130,14 @@ export class RoadGraph {
     return best || this.list[0];
   }
 
-  nodesNear(x, z, r) {
-    const out = [], R = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) { const l = this.grid.get(cx + i + ',' + (cz + j)); if (l) out.push(...l); }
+  /** Nós nas células ao redor de (x,z). `out`: lista do chamador, reaproveitada (caminho quente). */
+  nodesNear(x, z, r, out = []) {
+    const R = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    out.length = 0;
+    for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) {
+      const l = this.grid.get(cellKey(cx + i, cz + j));
+      if (l) for (let k = 0; k < l.length; k++) out.push(l[k]);
+    }
     return out;
   }
 
@@ -110,7 +147,7 @@ export class RoadGraph {
     for (let i = 0; i < 14; i++) {
       const a = Math.random() * Math.PI * 2, r = rmin + Math.random() * (rmax - rmin);
       const n = this.nearest(x + Math.cos(a) * r, z + Math.sin(a) * r);
-      const d = Math.hypot(n.x - x, n.z - z);
+      const d = hyp(n.x - x, n.z - z);
       if (d < rmin * 0.6) continue;
       fallback = n;
       if (!reject || !reject(n)) return n;
@@ -125,7 +162,7 @@ export class RoadGraph {
     const goal = this.nodes.get(g);
     if (!goal || !this.nodes.has(s)) return null;
     const open = new Heap(), gs = new Map([[s, 0]]), came = new Map(), closed = new Set();
-    const h = (id) => { const n = this.nodes.get(id); return Math.hypot(n.x - goal.x, n.z - goal.z); };
+    const h = (id) => { const n = this.nodes.get(id); return hyp(n.x - goal.x, n.z - goal.z); };
     open.push(h(s), s);
     for (let it = 0; open.size && it < maxIt; it++) {
       const [, c] = open.pop();
@@ -170,13 +207,19 @@ export class RoadGraph {
     return L;
   }
 
-  // Ponto num trecho a→b, deslocado lateralmente (faixa/calçada). side: +1 direita, -1 esquerda.
-  pointOn(aId, bId, t, side = 1) {
+  /**
+   * Ponto num trecho a→b, deslocado lateralmente (faixa/calçada). side: +1 direita, -1 esquerda.
+   * `out`: objeto do chamador para receber o resultado (caminho quente: cada carro/pedestre tem o seu e
+   * nada é criado por quadro). Sem `out`, cria um objeto novo (uso fora do laço principal).
+   */
+  pointOn(aId, bId, t, side = 1, out = { x: 0, z: 0, h: 0, len: 0, e: null }) {
     const a = this.nodes.get(aId), b = this.nodes.get(bId);
-    if (!b) return { x: a.x, z: a.z, h: 0, len: 0, e: null };
-    const e = this.edge(aId, bId), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 0.1, ux = dx / L, uz = dz / L;
+    if (!b) { out.x = a.x; out.z = a.z; out.h = 0; out.len = 0; out.e = null; return out; } // (Pose também: pelos setters)
+    const e = this.edge(aId, bId), dx = b.x - a.x, dz = b.z - a.z, L = hyp(dx, dz) || 0.1, ux = dx / L, uz = dz / L;
     const off = (e?.off || 0) * side;
-    return { x: a.x + ux * t - uz * off, z: a.z + uz * t + ux * off, h: Math.atan2(ux, uz), len: L, e };
+    if (out instanceof Pose) { const B = out.b; B[0] = a.x + ux * t - uz * off; B[1] = a.z + uz * t + ux * off; B[2] = Math.atan2(ux, uz); B[3] = L; out.e = e; return out; }
+    out.x = a.x + ux * t - uz * off; out.z = a.z + uz * t + ux * off; out.h = Math.atan2(ux, uz); out.len = L; out.e = e;
+    return out;
   }
 
   streetName(x, z) {

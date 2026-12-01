@@ -4,7 +4,7 @@ import { categorize } from '../quests/QuestRunner.js';
 const FORCE_TEST = typeof location !== 'undefined' && new URLSearchParams(location.search).get('mapa') === 'teste';
 import { loadChunk, fakeChunk } from './OSMLoader.js';
 import { computeWorld, assembleWorld, disposeWorld, insideFromPolys } from './WorldBuilder.js';
-import { nextFrame } from '../core/math.js';
+import { nextFrame, hyp } from '../core/math.js';
 import { computeFurniture, assembleFurniture, disposeFurniture } from './StreetFurniture.js';
 
 /**
@@ -42,7 +42,7 @@ export class WorldStreamer {
    */
   async excludeArea(R) {
     this.exclude.push(R);
-    const ext = Math.hypot(R.hw, R.hd), keys = new Set();
+    const ext = hyp(R.hw, R.hd), keys = new Set();
     for (const [dx, dz] of [[0, 0], [ext, ext], [-ext, ext], [ext, -ext], [-ext, -ext]]) { const [cx, cy] = this.cellOf(R.cx + dx, R.cz + dz); keys.add(cx + ',' + cy); }
     for (const k of keys) {
       const c = this.chunks.get(k);
@@ -217,23 +217,37 @@ export class WorldStreamer {
 
   // semáforos dos blocos perto do jogador (os carros param no vermelho)
   nearbyLights(x, z, r) {
-    const out = [];
+    const out = (this._lightsOut ??= []); // reaproveitado: quem usa guarda a referência e lê até a próxima chamada
+    out.length = 0;
     for (const c of this.chunks.values()) {
-      if (!c.furn || Math.hypot(c.center.x - x, c.center.z - z) > r + 300) continue;
-      for (const L of c.furn.lights) if (Math.hypot(L.x - x, L.z - z) < r) out.push(L);
+      if (!c.furn || hyp(c.center.x - x, c.center.z - z) > r + 300) continue;
+      for (const L of c.furn.lights) if (hyp(L.x - x, L.z - z) < r) out.push(L);
     }
     return out;
   }
 
   // as N luminárias mais perto (recebem as luzes pontuais reais à noite)
   nearbyLamps(x, z, n, r = 90) {
-    const out = [];
+    // seleção das N mais perto num buffer fixo (inserção ordenada): nada é criado por chamada.
+    // Cada entrada é [distância, x, z]; as entradas vêm de um pool e são reaproveitadas.
+    const pool = (this._lampPool ??= []), out = (this._lampOut ??= []);
+    while (pool.length < n) pool.push([0, 0, 0]);
+    out.length = 0;
     for (const c of this.chunks.values()) {
-      if (!c.furn?.lamps || Math.hypot(c.center.x - x, c.center.z - z) > r + 300) continue;
+      if (!c.furn?.lamps || hyp(c.center.x - x, c.center.z - z) > r + 300) continue;
       const L = c.furn.lamps;
-      for (let i = 0; i < L.length; i += 2) { const d = Math.hypot(L[i] - x, L[i + 1] - z); if (d < r) out.push([d, L[i], L[i + 1]]); }
+      for (let i = 0; i < L.length; i += 2) {
+        const d = hyp(L[i] - x, L[i + 1] - z);
+        if (d >= r || (out.length === n && d >= out[n - 1][0])) continue;
+        // entrada livre (ou a mais longe, que sai da lista) recebe o poste novo, na posição ordenada
+        const e = out.length < n ? pool[out.length] : out.pop();
+        e[0] = d; e[1] = L[i]; e[2] = L[i + 1];
+        let k = out.length; out.push(e);
+        while (k > 0 && out[k - 1][0] > d) { out[k] = out[k - 1]; k--; }
+        out[k] = e;
+      }
     }
-    return out.sort((a, b) => a[0] - b[0]).slice(0, n);
+    return out;
   }
 
   // LOD por bloco (a cada 0,4 s):
@@ -244,7 +258,7 @@ export class WorldStreamer {
   updateLOD(x, z, range = 330, shadowRange = 240) {
     for (const c of this.chunks.values()) {
       if (!c.furn || !c.world) continue;
-      const d = Math.hypot(c.center.x - x, c.center.z - z);
+      const d = hyp(c.center.x - x, c.center.z - z);
       c.furn.group.visible = d < range;
       for (const m of c.world.group.children) {
         if (m.userData.lod) m.material = d < 260 ? m.userData.lod.near : m.userData.lod.far;

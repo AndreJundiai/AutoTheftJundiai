@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHuman, animateHuman, randomLook } from '../entities/Human.js';
 import { Vehicle } from '../player/Vehicle.js';
 import { parkingTexture } from '../render/ProceduralTextures.js';
+import { hyp } from '../core/math.js';
 
 /**
  * EMPÓRIO DOM OLÍVIO — Rua do Retiro, Jundiaí (modelado a partir das fotos do lugar).
@@ -345,7 +346,7 @@ export class DomOlivio {
 
   /** Portas automáticas, clientes andando, interior só perto. Chamar a cada quadro. */
   update(dt, px, pz) {
-    const d = Math.hypot(px - this.o.x, pz - this.o.z);
+    const d = hyp(px - this.o.x, pz - this.o.z);
     this.group.visible = d < 700;
     this.inside.visible = d < 140;
     if (!this.inside.visible) return;
@@ -361,7 +362,7 @@ export class DomOlivio {
       const r = s.p.r;
       if (s.wait > 0) { s.wait -= dt; animateHuman(r, s.phase, 0); }
       else {
-        const [tx, tz] = s.route[s.k], dx = tx - r.position.x, dz = tz - r.position.z, L = Math.hypot(dx, dz);
+        const [tx, tz] = s.route[s.k], dx = tx - r.position.x, dz = tz - r.position.z, L = hyp(dx, dz);
         if (L < 0.4) { s.k = (s.k + 1) % s.route.length; if (Math.random() < 0.5) s.wait = 1 + Math.random() * 3; }
         else {
           const st = Math.min(L, s.sp * dt);

@@ -1,7 +1,7 @@
 import { makeHuman, animateHuman, ANDRE_LOOK } from '../entities/Human.js';
 import { makeRealHuman, animateRealHuman, realHumanReady } from '../entities/RealHuman.js';
 import { driveArcade } from './Vehicle.js';
-import { lerpAngle } from '../core/math.js';
+import { lerpAngle, hyp } from '../core/math.js';
 
 // André: anda a pé (character controller Rapier) ou dirige um Vehicle.
 export class Player {
@@ -45,7 +45,7 @@ export class Player {
     const fw = ax.active ? -ax.y : (input.down('KeyW', 'ArrowUp') ? 1 : 0) - (input.down('KeyS', 'ArrowDown') ? 1 : 0);
     const st = ax.active ? ax.x : (input.down('KeyD', 'ArrowRight') ? 1 : 0) - (input.down('KeyA', 'ArrowLeft') ? 1 : 0);
     let mx = fx * fw + rx * st, mz = fz * fw + rz * st;
-    const l = Math.hypot(mx, mz);
+    const l = hyp(mx, mz);
     if (l > 1) { mx /= l; mz /= l; }
     const push = Math.min(1, l);
     const sp = ax.active ? (push > 0.9 ? 6 : 1.2 + push * 2.4) : input.down('ShiftLeft', 'ShiftRight') ? 6 : 3.2;
@@ -55,7 +55,9 @@ export class Player {
     if (this.grounded && input.hit('Space')) this.vy = 6;
     else if (!this.grounded) this.vy -= 20 * dt;
     else this.vy = Math.min(this.vy, -1);
-    const res = this.phys.move(this.ctrl, this.body, this.collider, { x: this.vx * dt, y: this.vy * dt, z: this.vz * dt });
+    const D = (this._d ??= { x: 0, y: 0, z: 0 }); // deslocamento do quadro, reaproveitado
+    D.x = this.vx * dt; D.y = this.vy * dt; D.z = this.vz * dt;
+    const res = this.phys.move(this.ctrl, this.body, this.collider, D, null, this.mesh.position);
     this.grounded = res.grounded;
     if (res.pos.y < 0.02) { // não afunda no chão
       res.pos.y = 0.02;
@@ -63,7 +65,7 @@ export class Player {
       this.grounded = true;
     }
     this.mesh.position.set(res.pos.x, res.pos.y, res.pos.z);
-    const real = Math.hypot(this.vx, this.vz), moving = real > 0.25;
+    const real = hyp(this.vx, this.vz), moving = real > 0.25;
     this.footSpeed = real;
     if (moving) { this.heading = lerpAngle(this.heading, Math.atan2(this.vx, this.vz), 12 * dt); this.phase += dt * (real > 4.5 ? 9.5 : 1.8 * real); }
     this.mesh.rotation.y = this.heading;

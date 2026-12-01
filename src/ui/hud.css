@@ -36,7 +36,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; fon
 #people .card b { display: block; font-size: 14px; }
 #people .card span { opacity: .75; }
 #people button { margin-top: 16px; padding: 10px 18px; font-size: 15px; border-radius: 10px; border: 0; background: #ffd400; color: #111; font-weight: 700; }
-#bubbles > div { position: absolute; transform: translate(-50%, -100%); background: #fff; color: #111; text-shadow: none; font-size: 13px; padding: 4px 8px; border-radius: 10px; white-space: nowrap; }
+#bubbles > div { position: absolute; left: 0; top: 0; will-change: transform; transform: translate(-50%, -100%); background: #fff; color: #111; text-shadow: none; font-size: 13px; padding: 4px 8px; border-radius: 10px; white-space: nowrap; }
 #help { position: absolute; right: 18px; bottom: 18px; font-size: 12px; opacity: .8; max-width: 52vw; text-align: right; }
 #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; background: #0b1020; text-align: center; padding: 20px; }
 @media (max-width: 700px) { #minimap { width: 140px; height: 140px; } #street { left: 170px; } #help { display: none; } #speed { font-size: 32px; } }

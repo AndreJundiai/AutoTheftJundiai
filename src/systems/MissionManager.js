@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { Vehicle } from '../player/Vehicle.js';
+import { hyp } from '../core/math.js';
 
 /**
  * Gerenciador de missões. Cada missão tem start/update/cleanup (+ interact opcional).
  * Os pontos vêm do grafo real do OSM: distâncias medidas pelas ruas, não em linha reta.
  */
-const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const brl = (v) => 'R$ ' + v.toFixed(2).replace('.', ',');
 
 // Valores de jogo das missões (dados, não código espalhado): prazos, distâncias e pagamentos.
@@ -73,7 +74,7 @@ const MISSIONS = [
     },
     update(m) {
       const g = m.g, P = g.player, c = m.d.contact.pos;
-      const d = Math.hypot(P.pos.x - c.x, P.pos.z - c.z);
+      const d = hyp(P.pos.x - c.x, P.pos.z - c.z);
       m.objective = P.vehicle ? 'Saia do veículo — o contato quer você A PÉ' : `Vá a pé até o contato (${Math.round(d)} m)`;
       if (!P.vehicle && d < 3) {
         g.npc.say(m.d.contact, 'Toma essa maleta. Leve ao ponto de entrega e não abra!', 5);
@@ -108,7 +109,7 @@ const MISSIONS = [
         m.objective = 'Pegue o carro azul estacionado (ou roube um carro) — tecla E';
         return;
       }
-      const d = Math.hypot(P.pos.x - dest.x, P.pos.z - dest.z);
+      const d = hyp(P.pos.x - dest.x, P.pos.z - dest.z);
       if (m.d.startDist === null) m.d.startDist = d;
       m.setMarker(dest.x, dest.z, '#ffd400');
       m.objective = `Leve a maleta ao ponto de entrega (${Math.round(d)} m)`;
@@ -149,7 +150,7 @@ const MISSIONS = [
     },
     interact(m) {
       const t = m.d.target, P = m.g.player;
-      if (t.surrendered && !P.vehicle && Math.hypot(P.pos.x - t.v.pos.x, P.pos.z - t.v.pos.z) < 3.8) {
+      if (t.surrendered && !P.vehicle && hyp(P.pos.x - t.v.pos.x, P.pos.z - t.v.pos.z) < 3.8) {
         m.g.hud.call('Número desconhecido', 'Item recuperado. Você é dos nossos, André.');
         m.complete();
         return true;
@@ -158,7 +159,7 @@ const MISSIONS = [
     },
     prompt(m) {
       const t = m.d.target, P = m.g.player;
-      return t.surrendered && !P.vehicle && Math.hypot(P.pos.x - t.v.pos.x, P.pos.z - t.v.pos.z) < 3.8 ? '[E] Pegar o item' : '';
+      return t.surrendered && !P.vehicle && hyp(P.pos.x - t.v.pos.x, P.pos.z - t.v.pos.z) < 3.8 ? '[E] Pegar o item' : '';
     },
     cleanup(m) { m.g.traffic.removeTarget(); },
   },
@@ -349,7 +350,7 @@ export class MissionManager {
       if (this.timer !== null && !this.pending && (this.timer -= dt) <= 0) this.fail('Tempo esgotado');
     }
     const P = this.g.player?.pos;
-    this.beacon.visible = !!this.marker && (!P || Math.hypot(P.x - this.marker.x, P.z - this.marker.z) > 28);
+    this.beacon.visible = !!this.marker && (!P || hyp(P.x - this.marker.x, P.z - this.marker.z) > 28);
     if (this.marker) {
       this.beacon.position.set(this.marker.x, 40, this.marker.z);
       this.beacon.material.color.set(this.marker.color);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildingLevels, isTowerMarker, seedAt, realColor, CENTRO_JUNDIAI } from './BuildingHeights.js';
 import { asphaltTexture, concreteTexture, plasterTexture, brickTexture, windowLightTexture, roofTileTexture, parkingTexture, grassTexture, railTexture } from '../render/ProceduralTextures.js';
+import { hyp } from '../core/math.js';
 
 // Extrusão procedural do OSM: prédios (altura por height/building:levels), ruas, calçadas, árvores,
 // parques, lagos, estacionamentos, trilhos e bairros de casas com telhado de telha, muro e portão.
@@ -39,7 +40,7 @@ function inPoly(x, z, P) {
 function segDist(x, z, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-  return Math.hypot(x - ax - dx * t, z - az - dz * t);
+  return hyp(x - ax - dx * t, z - az - dz * t);
 }
 function convex(P) {
   let sign = 0;
@@ -311,7 +312,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
 
   // Meio-fio: faixa elevada de 14 cm na borda da pista (topo + face voltada para a rua).
   function curbStrip(a0, b0, nx, nz, w, y) {
-    for (const [a, b] of pieces(a0, b0, Math.hypot(b0[0] - a0[0], b0[1] - a0[1]))) curbPiece(a, b, nx, nz, w, y);
+    for (const [a, b] of pieces(a0, b0, hyp(b0[0] - a0[0], b0[1] - a0[1]))) curbPiece(a, b, nx, nz, w, y);
   }
   function curbPiece(a, b, nx, nz, w, y) {
     const H = 0.14, W = 0.18;
@@ -323,7 +324,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
 
   // Parede vertical de (ax,az) a (bx,bz), do chão y0 até y1. zone/hTop vão para o shader da fachada.
   function wallQuad(ax, az, bx, bz, y0, y1, zone, hTop, u0 = 0) {
-    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+    const dx = bx - ax, dz = bz - az, L = hyp(dx, dz);
     if (L < 0.01) return 0;
     const nx = dz / L, nz = -dx / L;
     for (const q of [[ax, y0, az, u0, y0], [bx, y0, bz, u0 + L, y0], [ax, y1, az, u0, y1], [bx, y0, bz, u0 + L, y0], [bx, y1, bz, u0 + L, y1], [ax, y1, az, u0, y1]]) {
@@ -338,7 +339,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     let order = [0, 1, 2];
     if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; order = [0, 2, 1]; }
-    const L = Math.hypot(nx, ny, nz) || 1, P = [a, b, c];
+    const L = hyp(nx, ny, nz) || 1, P = [a, b, c];
     for (const k of order) {
       buf.p.push(P[k][0], P[k][1], P[k][2]); buf.n.push(nx / L, ny / L, nz / L); buf.c.push(rc.r, rc.g, rc.b);
       if (buf.u) buf.u.push(uvs[k][0], uvs[k][1]);
@@ -351,7 +352,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     let span;
     if (pts.length === 4) {
-      const e0 = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), e1 = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]);
+      const e0 = hyp(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), e1 = hyp(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1]);
       const [La, Lb, i] = e0 >= e1 ? [e0, e1, 0] : [e1, e0, 1];
       const dx = (pts[i + 1][0] - pts[i][0]) / La, dz = (pts[i + 1][1] - pts[i][1]) / La, r = Math.max(0, (La - Lb) / 2);
       span = Lb;
@@ -363,13 +364,13 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     const rise = Math.min(2.6, 0.3 * span), top = h + rise;
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length];
-      const ex = b[0] - a[0], ez = b[1] - a[1], L = Math.hypot(ex, ez);
+      const ex = b[0] - a[0], ez = b[1] - a[1], L = hyp(ex, ez);
       if (L < 0.01) continue;
-      const near = (p) => ridge.reduce((best, r) => (Math.hypot(r[0] - p[0], r[1] - p[1]) < Math.hypot(best[0] - p[0], best[1] - p[1]) ? r : best));
+      const near = (p) => ridge.reduce((best, r) => (hyp(r[0] - p[0], r[1] - p[1]) < hyp(best[0] - p[0], best[1] - p[1]) ? r : best));
       const ra = near(a), rb = near(b);
       const uvOf = (p, y) => { // u ao longo do beiral, v subindo pela água do telhado
         const t = ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / L, d = Math.abs(((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / L);
-        return [t, Math.hypot(d, y - h)];
+        return [t, hyp(d, y - h)];
       };
       const A = [a[0], h, a[1]], B = [b[0], h, b[1]], RA = [ra[0], top, ra[1]], RB = [rb[0], top, rb[1]];
       roofTri(tile, A, B, RB, rc, [uvOf(a, h), uvOf(b, h), uvOf(rb, top)]);
@@ -406,7 +407,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     if (A < 0) { pts.reverse(); A = -A; }
     const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, mz = pts.reduce((a, p) => a + p[1], 0) / pts.length;
     s = t._sid ? strSeed(t._sid) : seedAt(mx, mz) % 100000; // mesma semente em qualquer bloco ou visita
-    const info = buildingLevels(t, { area: A, dCentro: Math.hypot(mx - cxJ, mz - czJ), seed: s, tower: towerIds.has(curUid) });
+    const info = buildingLevels(t, { area: A, dCentro: hyp(mx - cxJ, mz - czJ), seed: s, tower: towerIds.has(curUid) });
     let lv = info.lv, h = info.h;
     const b = t.building, name = t.name || '';
     let zone = t._zone === 'industrial' ? Z.INDUSTRIA : t._zone === 'commercial' || t._zone === 'retail' ? Z.COMERCIO : t.shop || t.amenity || ['retail', 'commercial', 'supermarket', 'kiosk', 'office'].includes(b) ? Z.COMERCIO
@@ -439,7 +440,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     }
     if (church) { // duas torres com pináculo na fachada (lado mais curto do prédio)
       let bi = 0, bl = Infinity;
-      for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]); if (L > 6 && L < bl) { bl = L; bi = i; } }
+      for (let i = 0; i < pts.length; i++) { const q = pts[(i + 1) % pts.length], L = hyp(q[0] - pts[i][0], q[1] - pts[i][1]); if (L > 6 && L < bl) { bl = L; bi = i; } }
       const a = pts[bi], q = pts[(bi + 1) % pts.length], ex = (q[0] - a[0]) / bl, ez = (q[1] - a[1]) / bl;
       const ix = -ez, iz = ex, big = /catedral|desterro/i.test(name), s2 = big ? 2.4 : 1.6; // (ix,iz) aponta para dentro
       for (const f of [0.18, 0.82]) {
@@ -453,7 +454,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
 
   // Triângulo dividido em 4 até os lados terem no máximo 14 m (o relevo deforma cada vértice).
   function tess(buf, a, b, c, y, depth) {
-    const L = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(b[0] - c[0], b[1] - c[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
+    const L = Math.max(hyp(a[0] - b[0], a[1] - b[1]), hyp(b[0] - c[0], b[1] - c[1]), hyp(c[0] - a[0], c[1] - a[1]));
     if (L <= 14 || depth >= 6) { buf.p.push(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1]); return; }
     const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
     tess(buf, a, ab, ca, y, depth + 1); tess(buf, ab, b, bc, y, depth + 1); tess(buf, ca, bc, c, y, depth + 1); tess(buf, ab, bc, ca, y, depth + 1);
@@ -475,7 +476,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     const y = foot ? 0.035 : 0.06 + w * 0.002, mark = foot || w < 3.5 ? 0 : AVENIDA.has(hw) && w >= 5 ? 2 : 1;
     let dist = 0;
     for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz);
       if (L < 0.01) continue;
       const nx = -dz / L, nz = dx / L;
       addSeg(a, b, foot ? w + 0.3 : w + 2.6);
@@ -508,7 +509,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
   function railWay(pts) {
     let dist = 0;
     for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz);
       if (L < 0.01) continue;
       addSeg(a, b, 3);
       ribbon(rail, a, b, (-dz / L) * 1.5, (dx / L) * 1.5, 0.05, dist, L, 0);
@@ -520,7 +521,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
   // residenciais com casas (1–2 andares, telhado de telha), muro com portão na frente e árvore no quintal.
   function infill(pts, w, s) {
     for (let i = 0; i < pts.length - 1 && nInfill < 420; i++) {
-      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
+      const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hyp(dx, dz);
       if (L < 16) continue;
       const ux = dx / L, uz = dz / L, nx = -uz, nz = ux;
       for (let d = 8; d < L - 8; d += 11 + rnd(s + i * 31 + d) * 3) {

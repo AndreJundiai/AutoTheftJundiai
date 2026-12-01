@@ -2,6 +2,7 @@ import { randomLook } from '../entities/Human.js';
 import { npcForPlace, normalizeCustom, displayName, roleLine, nextLine, onShift, PROFISSOES } from './NpcGenerator.js';
 import CUSTOM from './npcs.json';
 import { portraitURL, avatarLook } from './Portraits.js';
+import { hyp } from '../core/math.js';
 
 const MET_KEY = 'atj-conhecidos';
 const loadMet = () => { try { return JSON.parse(localStorage.getItem(MET_KEY)) || []; } catch { return []; } };
@@ -66,14 +67,14 @@ export class NamedNpcs {
       const hora = g.clock?.hour ?? 12;
       // sai quem ficou longe ou terminou o turno (um por vez)
       for (const [id, L] of this.live) {
-        if (Math.hypot(L.def.x - P.x, L.def.z - P.z) > NPC_TUNING.R_OUT || !onShift(L.def, hora)) { this._remove(id); break; }
+        if (hyp(L.def.x - P.x, L.def.z - P.z) > NPC_TUNING.R_OUT || !onShift(L.def, hora)) { this._remove(id); break; }
       }
       // entra o mais perto que ainda não está no mapa (um por vez)
       if (this.live.size < NPC_TUNING.MAX) {
         let best = null, bd = NPC_TUNING.R;
         for (const d of this.defs.values()) {
           if (d.none || this.live.has(d.id) || !onShift(d, hora)) continue;
-          const dd = Math.hypot(d.x - P.x, d.z - P.z);
+          const dd = hyp(d.x - P.x, d.z - P.z);
           if (dd < bd) { bd = dd; best = d; }
         }
         // espera as cores do rosto (lidas uma vez, em segundo plano) para o boneco já nascer igual ao retrato
@@ -84,7 +85,7 @@ export class NamedNpcs {
     this.near = null;
     if (!g.player.vehicle) {
       let bd = NPC_TUNING.TALK;
-      for (const L of this.live.values()) { const d = Math.hypot(L.ped.pos.x - P.x, L.ped.pos.z - P.z); if (d < bd) { bd = d; this.near = L; } }
+      for (const L of this.live.values()) { const d = hyp(L.ped.pos.x - P.x, L.ped.pos.z - P.z); if (d < bd) { bd = d; this.near = L; } }
     }
   }
 
@@ -93,10 +94,10 @@ export class NamedNpcs {
     // na calçada em frente ao lugar (rede de pedestres), um pouco de lado para não bloquear a porta
     let x = d.x, z = d.z;
     const s = g.pedGraph?.nearest(d.x, d.z);
-    if (s && Math.hypot(s.x - d.x, s.z - d.z) < 30) { x = s.x + ((d.seed % 7) - 3) * 0.35; z = s.z + (((d.seed >> 3) % 7) - 3) * 0.35; }
+    if (s && hyp(s.x - d.x, s.z - d.z) < 30) { x = s.x + ((d.seed % 7) - 3) * 0.35; z = s.z + (((d.seed >> 3) % 7) - 3) * 0.35; }
     if (g.streamer.insideBuilding?.(x, z) && s) { x = s.x; z = s.z; }
     // vários lugares no mesmo prédio: cada funcionário fica no seu canto (pelo menos 1,6 m um do outro)
-    const busy = (px, pz) => [...this.live.values()].some((L) => Math.hypot(L.ped.pos.x - px, L.ped.pos.z - pz) < 1.6);
+    const busy = (px, pz) => [...this.live.values()].some((L) => hyp(L.ped.pos.x - px, L.ped.pos.z - pz) < 1.6);
     if (busy(x, z)) {
       const x0 = x, z0 = z;
       search: for (const r of [1.8, 2.8, 3.8]) for (let k = 0; k < 8; k++) {

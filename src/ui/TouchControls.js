@@ -1,3 +1,4 @@
+import { hyp } from '../core/math.js';
 // Controles de toque para celular/tablet: joystick à esquerda, arrastar à direita gira a câmera,
 // botões de ação. Eles "apertam" as mesmas teclas do teclado (Input.virtual), então o jogo não muda.
 export const isTouchDevice = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
@@ -37,7 +38,7 @@ export class TouchControls {
   _stick(zone) {
     let id = null, ox = 0, oy = 0;
     const set = (dx, dy) => {
-      const R = 55, len = Math.min(1, Math.hypot(dx, dy) / R), a = Math.atan2(dy, dx);
+      const R = 55, len = Math.min(1, hyp(dx, dy) / R), a = Math.atan2(dy, dx);
       const x = Math.cos(a) * len, y = Math.sin(a) * len;
       Object.assign(this.input.axis, { x, y, active: len > 0.08 });
       this.knob.style.transform = `translate(${x * R}px, ${y * R}px)`;

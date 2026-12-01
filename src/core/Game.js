@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG, START, getSpawnOverride, getHour } from '../config.js';
 import { geocode } from '../map/Geocoder.js';
-import { nextFrame } from './math.js';
+import { nextFrame, hyp } from './math.js';
 import { Input } from './Input.js';
 import { Quality } from './Quality.js';
 import { Projection } from '../map/Projection.js';
@@ -49,6 +49,8 @@ import { setCarEnvMap, setCarLightsNight } from '../player/Vehicle.js';
 import { setFurnitureNight, updateTrafficLights } from '../map/StreetFurniture.js';
 
 // Orquestra tudo: mapa real em blocos, física, IA, missões, qualidade gráfica e o loop a cada quadro.
+const EMPTY = Object.freeze([]); // lista vazia compartilhada (não cria array novo)
+
 export class Game {
   async start() {
     const loading = document.getElementById('loading');
@@ -302,7 +304,15 @@ export class Game {
   }
 
   // veículos parados de eventos + ônibus: entram nas colisões e no "obstáculo à frente" do trânsito
-  extraCars() { return [...(this.cityEvents?.cars || []), ...(this.bus?.ok ? [this.bus] : [])]; }
+  /** Carros de eventos + ônibus, numa lista reaproveitada (refeita no lugar uma vez por quadro). */
+  extraCars() {
+    const L = (this.extraCarList ??= []);
+    L.length = 0;
+    const ev = this.cityEvents?.cars;
+    if (ev) for (let i = 0; i < ev.length; i++) L.push(ev[i]);
+    if (this.bus?.ok) L.push(this.bus);
+    return L;
+  }
 
   onNewDay(day) { this.hud.toast(`☀ Dia ${day} em Jundiaí`, '#ffd400'); this.save(); }
 
@@ -358,7 +368,7 @@ export class Game {
     if (!shop && START.lat) { const [sx, sz] = this.proj.toXZ(START.lon, START.lat); shop = { x: sx, z: sz, name: 'Dom Olívio', far: true }; }
     const x = shop ? shop.x : 0, z = shop ? shop.z : 0;
     // começou longe da loja (?lat=&lon= em outro bairro): não ergue o prédio no lugar errado; a missão aponta para lá
-    if (shop?.far && Math.hypot(x, z) > 600) {
+    if (shop?.far && hyp(x, z) > 600) {
       const n0 = this.pedGraph.nearest(0, 0), door = this._sidewalk(n0);
       this.dom = { name: 'Dom Olívio', x, z, found: false, spawn: { x: door.x, z: door.z }, door: { x, z } };
       return;
@@ -367,7 +377,7 @@ export class Game {
     let e = n.edges.reduce((a, b) => (b.len > (a?.len || 0) ? b : a), null);
     const o = e ? this.carGraph.nodes.get(e.to) : null;
     let dx = o ? o.x - n.x : 1, dz = o ? o.z - n.z : 0;
-    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const L = hyp(dx, dz) || 1; dx /= L; dz /= L;
     let nx = -dz, nz = dx; // normal da rua apontando para o lado da loja
     if ((x - n.x) * nx + (z - n.z) * nz < 0) { nx = -nx; nz = -nz; }
     const along0 = shop ? (x - n.x) * dx + (z - n.z) * dz : 0, h = Math.atan2(-nx, -nz);
@@ -403,8 +413,8 @@ export class Game {
   _nearestOnStreet(x, z, street, minDist = 0) {
     let best = null, bd = Infinity;
     for (const n of this.carGraph.nodesNear(x, z, 150)) {
-      const d = Math.hypot(n.x - x, n.z - z) - (n.edges.some((e) => street.test(e.name)) ? 60 : 0);
-      if (Math.hypot(n.x - x, n.z - z) >= minDist && d < bd) { bd = d; best = n; }
+      const d = hyp(n.x - x, n.z - z) - (n.edges.some((e) => street.test(e.name)) ? 60 : 0);
+      if (hyp(n.x - x, n.z - z) >= minDist && d < bd) { bd = d; best = n; }
     }
     return best || this.carGraph.nearest(x, z);
   }
@@ -425,33 +435,54 @@ export class Game {
     v.place(p.x, p.z, p.h);
   }
 
+  /**
+   * Contexto do quadro para trânsito e pedestres. O objeto e as suas funções são criados UMA vez;
+   * a cada quadro só os números são atualizados (antes eram um objeto e 4 funções novos por quadro).
+   */
   _ctx() {
     const P = this.player, p = P.pos;
-    return {
-      px: p.x, pz: p.z, speed: P.speed, inVehicle: !!P.vehicle, onFoot: !P.vehicle, playerVeh: P.vehicle,
-      lights: this.lights, wanted: this.wanted.level, hour: this.hour, night: this.night, time: this.time, events: this.events, parked: this.parked.concat(this.extraCars()),
-      visible: (x, z) => this.frustum.containsPoint(this._v.set(x, 1 + heightAt(x, z), z)) && Math.hypot(x - p.x, z - p.z) < 180,
+    const c = this._ctxObj ??= this._makeCtx();
+    c.px = p.x; c.pz = p.z; c.speed = P.speed; c.inVehicle = !!P.vehicle; c.onFoot = !P.vehicle; c.playerVeh = P.vehicle;
+    c.lights = this.lights; c.wanted = this.wanted.level; c.hour = this.hour; c.night = this.night; c.time = this.time; c.events = this.events;
+    // estacionados + carros de eventos/ônibus, numa lista reaproveitada
+    const L = c.parked, A = this.parked, E = this.extraCars();
+    L.length = 0;
+    for (let i = 0; i < A.length; i++) L.push(A[i]);
+    for (let i = 0; i < E.length; i++) L.push(E[i]);
+    return c;
+  }
+
+  _makeCtx() {
+    const P = this.player, TR = { x: 0, y: 0, z: 0 };
+    const c = {
+      px: 0, pz: 0, speed: 0, inVehicle: false, onFoot: true, playerVeh: null,
+      lights: null, wanted: 0, hour: 0, night: false, time: 0, events: null, parked: [],
+      visible: (x, z) => this.frustum.containsPoint(this._v.set(x, 1 + heightAt(x, z), z)) && hyp(x - c.px, z - c.pz) < 180,
       pushPlayer: (dx, dz) => {
         const v = P.vehicle;
         v.pos.x += dx;
         v.pos.z += dz;
-        this.phys.carBody.setTranslation({ x: v.pos.x, y: 0, z: v.pos.z }, true);
+        TR.x = v.pos.x; TR.y = 0; TR.z = v.pos.z;
+        this.phys.carBody.setTranslation(TR, true);
       },
-      onCrash: (c, rel) => {
+      onCrash: (car, rel) => {
+        const p = P.pos;
         this._event('crash', p.x, p.z);
-        this.particles.sparks((p.x + c.v.pos.x) / 2, 0.7, (p.z + c.v.pos.z) / 2, rel);
+        this.particles.sparks((p.x + car.v.pos.x) / 2, 0.7, (p.z + car.v.pos.z) / 2, rel);
         this.sound.crash(rel);
-        if (c.kind === 'traffic' && rel > 9) this.wanted.add(1, 'Colisão grave');
-        if (c.kind === 'police' && rel > 5) this.wanted.add(1, 'Bateu na viatura');
-        if (c.kind === 'target') c.v.health -= Math.max(0, rel - 5) * 7;
+        if (car.kind === 'traffic' && rel > 9) this.wanted.add(1, 'Colisão grave');
+        if (car.kind === 'police' && rel > 5) this.wanted.add(1, 'Bateu na viatura');
+        if (car.kind === 'target') car.v.health -= Math.max(0, rel - 5) * 7;
         if (rel > 8) P.health -= (rel - 8) * 2;
       },
-      onRunOver: (c, spd) => {
+      onRunOver: (car, spd) => {
+        const p = P.pos;
         P.health -= spd * 2.5;
         this._event('crash', p.x, p.z);
         this.hud.toast('Você foi atropelado!', '#ff8080');
       },
     };
+    return c;
   }
 
   _event(type, x, z) { this.events.push({ type, x, z, t: this.time }); }
@@ -469,7 +500,7 @@ export class Game {
     if (this.named.interact()) return;
     if (this.home.interact() || this.cityEvents.interact() || this._domSnack()) return;
     let best = null, bd = 3.6;
-    for (const v of this.parked) { const d = Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z); if (d < bd) { bd = d; best = v; } }
+    for (const v of this.parked) { const d = hyp(v.pos.x - P.pos.x, v.pos.z - P.pos.z); if (d < bd) { bd = d; best = v; } }
     if (best) {
       this.parked = this.parked.filter((v) => v !== best);
       P.enterVehicle(best);
@@ -490,7 +521,7 @@ export class Game {
     const keep = new Set([this.missions.d.car].filter(Boolean));
     while (this.parked.length > 6) {
       let far = null, fd = -1;
-      for (const v of this.parked) { const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z); if (!keep.has(v) && d > fd) { fd = d; far = v; } }
+      for (const v of this.parked) { const d = hyp(v.pos.x - p.x, v.pos.z - p.z); if (!keep.has(v) && d > fd) { fd = d; far = v; } }
       if (!far) break;
       this.scene.remove(far.mesh);
       this.parked = this.parked.filter((v) => v !== far);
@@ -502,7 +533,7 @@ export class Game {
     const m = this.bus.prompt() || this.quests.prompt() || this.missions.prompt() || this.named.prompt() || this.home.prompt() || this.cityEvents.prompt() || this._domSnackPrompt();
     if (m) return m;
     if (P.vehicle) return Math.abs(P.vehicle.speed) < 4 ? '[E] Sair do veículo' : '';
-    if (this.parked.some((v) => Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 3.6)) return '[E] Entrar no carro';
+    if (this.parked.some((v) => hyp(v.pos.x - P.pos.x, v.pos.z - P.pos.z) < 3.6)) return '[E] Entrar no carro';
     if (this.traffic.nearestCar(P.pos.x, P.pos.z, 4)) return '[E] Pegar este carro';
     return '';
   }
@@ -514,7 +545,7 @@ export class Game {
   }
 
   // lanche no Dom Olívio depois da primeira missão
-  _domNear() { return this.missions.i >= 1 && !this.player.vehicle && Math.hypot(this.player.pos.x - this.dom.x, this.player.pos.z - this.dom.z) < 3.5; }
+  _domNear() { return this.missions.i >= 1 && !this.player.vehicle && hyp(this.player.pos.x - this.dom.x, this.player.pos.z - this.dom.z) < 3.5; }
   _domSnackPrompt() { return this._domNear() ? `[E] Lanche no ${this.dom.name} (R$ 12,00)` : ''; }
   _domSnack() {
     if (!this._domNear()) return false;
@@ -556,7 +587,11 @@ export class Game {
     if (this.input.hit('F3')) this.prof.toggle();
     this.time += dt;
     const I = this.input, P = this.player;
-    this.events = this.events.filter((e) => this.time - e.t < 1);
+    { // eventos com mais de 1 s saem (compacta no próprio array, sem criar outro)
+      const E = this.events; let k = 0;
+      for (let i = 0; i < E.length; i++) if (this.time - E[i].t < 1) E[k++] = E[i];
+      E.length = k;
+    }
     this.quality.update(raw);
     if (I.hit('KeyG')) this.quality.cycle();
     if (I.hit('KeyM')) this.hud.toast(this.sound.toggleMute() ? 'Som desligado (M)' : 'Som ligado (M)');
@@ -634,16 +669,19 @@ export class Game {
     updateTrafficLights(this.time);
     let siren = null, sirenRel = 0, passBy = 99;
     for (const c of this.traffic.police()) if (c.chasing && c.active) {
-      const d = Math.hypot(c.v.pos.x - p.x, c.v.pos.z - p.z);
+      const d = hyp(c.v.pos.x - p.x, c.v.pos.z - p.z);
       if (siren === null || d < siren) { siren = d; sirenRel = ((this._sirD ?? d) - d) / Math.max(dt, 1e-3); }
     }
     this._sirD = siren;
-    for (const c of this.traffic.cars) if (c.active && c.spawned && Math.abs(c.v.speed) > 4) passBy = Math.min(passBy, Math.hypot(c.v.pos.x - p.x, c.v.pos.z - p.z));
+    for (const c of this.traffic.cars) if (c.active && c.spawned && Math.abs(c.v.speed) > 4) passBy = Math.min(passBy, hyp(c.v.pos.x - p.x, c.v.pos.z - p.z));
     if (I.hit('KeyR')) this.hud.toast(this.sound.toggleRadio() ? '📻 Rádio Jundiaí FM (R)' : '📻 Rádio desligado (R)', '#9fd3ff');
     const ax = I.axis;
-    this.sound.update({ driving: !!P.vehicle, carType: P.vehicle?.type, speed: P.vehicle?.speed || 0,
-      throttle: ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0, drift: Math.abs(P.vehicle?.lat || 0) + (I.down('Space') && P.vehicle ? 4 : 0),
-      horn: !!P.vehicle && I.down('KeyH'), siren, sirenRel, passBy, footSpeed: P.vehicle || this.bus.riding ? 0 : P.footSpeed, night: this.night, rain: this.clock.rain, festa: this.cityEvents.festaNear(), dt });
+    const S = (this._snd ??= {}); // estado do som, objeto reaproveitado (antes: objeto novo por quadro)
+    S.driving = !!P.vehicle; S.carType = P.vehicle?.type; S.speed = P.vehicle?.speed || 0;
+    S.throttle = ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0; S.drift = Math.abs(P.vehicle?.lat || 0) + (I.down('Space') && P.vehicle ? 4 : 0);
+    S.horn = !!P.vehicle && I.down('KeyH'); S.siren = siren; S.sirenRel = sirenRel; S.passBy = passBy;
+    S.footSpeed = P.vehicle || this.bus.riding ? 0 : P.footSpeed; S.night = this.night; S.rain = this.clock.rain; S.festa = this.cityEvents.festaNear(); S.dt = dt;
+    this.sound.update(S);
 
     // tarefas lentas do mundo, UMA por quadro em rodízio (antes eram todas juntas a cada 0,4 s e
     // davam um soluço de ~15 ms num celular). Cada uma ainda roda umas 10 vezes por segundo.
@@ -654,23 +692,29 @@ export class Game {
       () => this.streamer.updateLOD(p.x, p.z, this.quality.key === 'baixo' ? 220 : 330),
       () => { this._street = this.carGraph.streetName(p.x, p.z) || this.spawnInfo.name; },
       () => this.landmarks.update(p.x, p.z),
-      () => { this._lamps = this.nightLights.length ? this.streamer.nearbyLamps(p.x, p.z, this.nightLights.length) : []; },
+      () => { this._lamps = this.nightLights.length ? this.streamer.nearbyLamps(p.x, p.z, this.nightLights.length) : EMPTY; },
     ];
     this._slowI = ((this._slowI ?? -1) + 1) % slow.length;
     slow[this._slowI]();
 
     const M = this.missions;
     this.prof.mark('mundo');
-    this.hud.update(dt, {
-      title: M.title, objective: this.bustT > 0 ? `Polícia te cercando! Fuja! (${(3 - this.bustT).toFixed(1)} s)` : M.objective,
-      clock: `${this.clock.label} · Dia ${this.clock.day}${this.clock.rain > 0.15 ? ' · 🌧' : this.night ? ' · 🌙' : ' · ☀'}`, job: [this.jobs.line, this.quests.line].filter(Boolean).join('\n'),
-      timer: M.timer, stars: this.wanted.level, health: P.health, briefcase: P.hasBriefcase, groceries: P.hasGroceries, money: P.money,
-      speed: P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null,
-      street: this._street + (this.streamer.offline ? ' (cidade de teste)' : ''),
-      prompt: this.dead ? '' : this._prompt(),
-      perf: `Gráficos: ${this.quality.p.label}${this.quality.auto ? ' (auto)' : ''} · ${this.quality.fps} FPS · G muda` +
-        (this.streamer.pending ? ` · carregando ${this.streamer.pending} bloco(s) do mapa...` : ''),
-    });
+    this.hud.tick(dt);
+    // textos do HUD 10×/s num objeto reaproveitado (antes: objeto + ~10 textos novos a cada quadro)
+    if ((this._hudT = (this._hudT ?? 0) - dt) <= 0) {
+      this._hudT = 0.1;
+      const H = (this._hudS ??= {}), jl = this.jobs.line, ql = this.quests.line;
+      H.title = M.title; H.objective = this.bustT > 0 ? `Polícia te cercando! Fuja! (${(3 - this.bustT).toFixed(1)} s)` : M.objective;
+      H.clock = `${this.clock.label} · Dia ${this.clock.day}${this.clock.rain > 0.15 ? ' · 🌧' : this.night ? ' · 🌙' : ' · ☀'}`;
+      H.job = jl && ql ? jl + '\n' + ql : jl || ql || '';
+      H.timer = M.timer; H.stars = this.wanted.level; H.health = P.health; H.briefcase = P.hasBriefcase; H.groceries = P.hasGroceries; H.money = P.money;
+      H.speed = P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null;
+      H.street = this._street + (this.streamer.offline ? ' (cidade de teste)' : '');
+      H.prompt = this.dead ? '' : this._prompt();
+      H.perf = `Gráficos: ${this.quality.p.label}${this.quality.auto ? ' (auto)' : ''} · ${this.quality.fps} FPS · G muda` +
+        (this.streamer.pending ? ` · carregando ${this.streamer.pending} bloco(s) do mapa...` : '');
+      this.hud.content(H);
+    }
     if ((this._mmT -= dt) <= 0) {
       this._mmT = 0.12;
       const mk = [];
@@ -686,10 +730,10 @@ export class Game {
       mk.push(this.home.marker, ...this.cityEvents.markers(), ...this.bus.markers);
       this.hud.minimap(p.x, p.z, this.rig.yaw, P.vehicle ? P.vehicle.heading : P.heading, mk, this.carGraph);
     }
-    this.hud.bubbles(this.npc.bubbles().map((b) => ({ ...b, y: b.y + heightAt(b.x, b.z) })), this.camera);
+    this.hud.bubbles(this.npc, this.camera, heightAt);
     this.prof.mark('hud');
     this._updateBlobs();
-    const real = this.realCrowd.update(dt, [...this.npc.peds.slice(0, this.npc.active), ...this.npc.statics.filter((s) => s.named)], p.x, p.z);
+    const real = this.realCrowd.update(dt, this.npc.peds, this.npc.active, this.npc.statics, p.x, p.z);
     this.crowd.begin();
     this.npc.draw(this.crowd, real);
     this.domModel?.draw(this.crowd);
@@ -735,15 +779,15 @@ export class Game {
         this.headlight.intensity = 28 * k;
       } else this.headlight.intensity = 0;
     }
-    this.nightLights.forEach((L, i) => {
-      const lp = this._lamps?.[i];
+    for (let i = 0; i < this.nightLights.length; i++) {
+      const L = this.nightLights[i], lp = this._lamps?.[i];
       if (lp && k > 0.35) { L.position.set(lp[1], 6.2 + heightAt(lp[1], lp[2]), lp[2]); L.intensity = 45 * k; } else L.intensity = 0;
-    });
+    }
   }
 
   // Sombras simples (blob) embaixo de André e dos pedestres; carros só quando a sombra real está desligada.
   _updateBlobs() {
-    const B = this.blobs, P = this.player, p = P.pos, near = (o) => Math.hypot(o.x - p.x, o.z - p.z) < 70, carBlob = !this.sun.castShadow;
+    const B = this.blobs, P = this.player, p = P.pos, near = (o) => hyp(o.x - p.x, o.z - p.z) < 70, carBlob = !this.sun.castShadow;
     B.begin();
     if (P.vehicle) { if (carBlob) B.add(p.x, p.z, 2.4, 5.0, P.vehicle.heading); }
     else B.add(p.x, p.z, 0.9, 0.9, 0);
