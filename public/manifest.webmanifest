@@ -1,0 +1,29 @@
+{
+ "name": "Auto Theft Jundiaí",
+ "short_name": "Auto Theft",
+ "description": "Jogo de mundo aberto em Jundiaí-SP, com o mapa real.",
+ "lang": "pt-BR",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "landscape",
+ "background_color": "#0d0b22",
+ "theme_color": "#1b1640",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
