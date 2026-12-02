@@ -1,49 +1,324 @@
 {
-  "_sobre": "Lugares importantes de Jundiaí para o Guia, o GPS, as placas de turismo e as corridas de táxi. Só NOMES e textos: a posição vem do mapa em tempo de execução (Overture/OSM) ou do geocodificador (Nominatim/Photon), com cache. 'busca' é uma expressão regular (sem diferenciar maiúsculas) aplicada ao nome dos lugares do mapa; 'consultas' vão para o geocodificador quando o lugar ainda não apareceu no mapa carregado. Fontes dos textos: portal da Prefeitura de Jundiaí (jundiai.sp.gov.br, notícias de turismo e cultura) e guias de turismo (visitesaopaulo.com, Tribuna de Jundiaí).",
-  "lugares": [
-    { "id": "catedral", "nome": "Catedral Nossa Senhora do Desterro", "categoria": "Igreja", "busca": "catedral|desterro", "consultas": ["Catedral Nossa Senhora do Desterro, Jundiaí"], "placa": ["CATEDRAL", "N. SRA. DO DESTERRO"],
-      "texto": "A principal igreja católica da região, famosa pelos vitrais coloridos e pelas esculturas em madeira. Fica no coração do Centro Histórico." },
-    { "id": "solar", "nome": "Museu Solar do Barão", "categoria": "Museu", "busca": "solar do bar[ãa]o|museu hist[óo]rico e cultural", "consultas": ["Solar do Barão, Jundiaí", "Museu Histórico e Cultural de Jundiaí"], "placa": ["SOLAR DO BARÃO", "MUSEU HISTÓRICO"],
-      "texto": "Museu Histórico e Cultural de Jundiaí. O casarão é o símbolo da Rota do Centro Histórico, roteiro de 100 pontos com placas bilíngues." },
-    { "id": "polytheama", "nome": "Teatro Polytheama", "categoria": "Teatro", "busca": "polytheama", "consultas": ["Teatro Polytheama, Jundiaí"], "placa": ["TEATRO POLYTHEAMA", "CORREDOR CULTURAL"],
-      "texto": "Teatro centenário do Corredor Cultural da Rua Barão de Jundiaí, ao lado do Solar do Barão e da Pinacoteca." },
-    { "id": "pinacoteca", "nome": "Pinacoteca Diógenes Duarte Paes", "categoria": "Museu", "busca": "pinacoteca", "consultas": ["Pinacoteca Diógenes Duarte Paes, Jundiaí"], "placa": ["PINACOTECA", "DIÓGENES DUARTE PAES"],
-      "texto": "Museu de arte municipal do Corredor Cultural, no Centro. A visitação nos museus da cidade é gratuita." },
-    { "id": "galeria", "nome": "Galeria Fernanda Perracini Milani", "categoria": "Museu", "busca": "perracini", "consultas": ["Galeria Fernanda Perracini Milani, Jundiaí"], "placa": ["GALERIA", "F. PERRACINI MILANI"],
-      "texto": "Galeria de arte da prefeitura, com exposições de artistas da cidade e da região." },
-    { "id": "fepasa", "nome": "Complexo Fepasa (Espaço Expressa)", "categoria": "Cultura", "busca": "fepasa|espa[çc]o expressa|museu (da companhia paulista|dos ferrovi)", "consultas": ["Complexo Fepasa, Jundiaí", "Espaço Expressa, Jundiaí"], "placa": ["COMPLEXO FEPASA", "ESPAÇO EXPRESSA"],
-      "texto": "As antigas oficinas da ferrovia viraram o Espaço Expressa, com o Museu dos Ferroviários. Foi lá que a prefeitura lançou o selo da Rota do Centro Histórico." },
-    { "id": "argos", "nome": "Complexo Argos", "categoria": "Cultura", "busca": "\\bargos\\b|nelson foot", "consultas": ["Complexo Argos, Jundiaí", "Biblioteca Municipal Nelson Foot, Jundiaí"], "placa": ["COMPLEXO ARGOS", "BIBLIOTECA NELSON FOOT"],
-      "texto": "A antiga fábrica têxtil Argos hoje abriga a Biblioteca Municipal Prof. Nelson Foot. Ao lado fica a Vila Argos, construída para os operários da fábrica." },
-    { "id": "parque-cidade", "nome": "Parque da Cidade", "categoria": "Parque", "busca": "parque da cidade", "consultas": ["Parque da Cidade, Jundiaí"], "placa": ["PARQUE DA CIDADE", ""],
-      "texto": "Cartão-postal de Jundiaí: cerca de 500 mil m² de natureza, com lago, pistas de caminhada e muito lazer." },
-    { "id": "parque-uva", "nome": "Parque da Uva (Parque Comendador Antônio Carbonari)", "categoria": "Parque", "busca": "parque da uva|carbonari", "consultas": ["Parque Comendador Antônio Carbonari, Jundiaí", "Parque da Uva, Jundiaí"], "placa": ["PARQUE DA UVA", "FESTA DA UVA"],
-      "texto": "Casa da Festa da Uva, com entrada gratuita e a Vila do Vinho das adegas da cidade. Daqui saem passeios pelas rotas turísticas rurais." },
-    { "id": "rota-vinho", "nome": "Rota da Uva e do Vinho (Caxambu)", "categoria": "Rota rural", "busca": "caxambu|vin[ií]cola", "consultas": ["Caxambu, Jundiaí"], "placa": ["ROTA DA UVA", "E DO VINHO"],
-      "texto": "Os bairros rurais do Caxambu, da Toca e da Roseira têm adegas, sítios e restaurantes de roça. Em janeiro é tempo de vindima, a colheita da uva." },
-    { "id": "serra-japi", "nome": "Serra do Japi", "categoria": "Natureza", "busca": "serra do japi", "consultas": ["Serra do Japi, Jundiaí"], "placa": ["SERRA DO JAPI", "RESERVA BIOLÓGICA"],
-      "texto": "Grande área de Mata Atlântica preservada que abraça a cidade, um dos maiores símbolos naturais de Jundiaí." },
-    { "id": "jardim-botanico", "nome": "Jardim Botânico de Jundiaí", "categoria": "Parque", "busca": "jardim bot[âa]nico", "consultas": ["Jardim Botânico de Jundiaí"], "placa": ["JARDIM BOTÂNICO", ""],
-      "texto": "Área verde de lazer e educação ambiental, boa para caminhar e conhecer plantas da região." },
-    { "id": "ponte-torta", "nome": "Ponte Torta", "categoria": "Patrimônio", "busca": "ponte torta", "consultas": ["Ponte Torta, Jundiaí"], "placa": ["PONTE TORTA", "PATRIMÔNIO HISTÓRICO"],
-      "texto": "Ponte histórica de pedra sobre o rio Jundiaí, um dos patrimônios mais conhecidos da cidade." },
-    { "id": "paco", "nome": "Paço Municipal", "categoria": "Prédio público", "busca": "pa[çc]o municipal|prefeitura de jundia", "consultas": ["Paço Municipal de Jundiaí"], "placa": ["PAÇO MUNICIPAL", "PREFEITURA"],
-      "texto": "Sede da Prefeitura de Jundiaí." },
-    { "id": "estacao", "nome": "Estação Jundiaí", "categoria": "Transporte", "busca": "esta[çc][ãa]o (ferrovi[áa]ria )?(de )?jundia[ií]", "consultas": ["Estação Jundiaí, Jundiaí"], "placa": ["ESTAÇÃO JUNDIAÍ", "TRENS METROPOLITANOS"],
-      "texto": "Estação dos trens metropolitanos da Linha 7-Rubi, que liga Jundiaí a São Paulo." },
-    { "id": "mercadao", "nome": "Mercadão (Mercado Municipal)", "categoria": "Comércio", "busca": "mercad[ãa]o|mercado municipal", "consultas": ["Mercado Municipal de Jundiaí"], "placa": ["MERCADÃO", "MERCADO MUNICIPAL"],
-      "texto": "Mercado Municipal de Jundiaí, com frutas, queijos, temperos e pastel." },
-    { "id": "jundiai-shopping", "nome": "Jundiaí Shopping", "categoria": "Shopping", "busca": "jundia[ií] ?shopping", "consultas": ["Jundiaí Shopping"], "placa": ["JUNDIAÍSHOPPING", ""],
-      "texto": "Um dos grandes shoppings da cidade, com lojas, cinema e praça de alimentação." },
-    { "id": "maxi-shopping", "nome": "Maxi Shopping", "categoria": "Shopping", "busca": "maxi ?shopping", "consultas": ["Maxi Shopping Jundiaí"], "placa": ["MAXI SHOPPING", "JUNDIAÍ"],
-      "texto": "Shopping tradicional de Jundiaí, com lojas, serviços e praça de alimentação." },
-    { "id": "jayme-cintra", "nome": "Estádio Jayme Cintra", "categoria": "Esporte", "busca": "jayme cintra", "consultas": ["Estádio Jayme Cintra, Jundiaí"], "placa": ["ESTÁDIO JAYME CINTRA", "PAULISTA F.C."],
-      "texto": "Casa do Paulista Futebol Clube, o Galo da Japi." },
-    { "id": "sao-vicente", "nome": "Hospital São Vicente de Paulo", "categoria": "Saúde", "busca": "hospital s[ãa]o vicente", "consultas": ["Hospital São Vicente de Paulo, Jundiaí"], "placa": ["HOSPITAL", "SÃO VICENTE"],
-      "texto": "Um dos principais hospitais de Jundiaí." },
-    { "id": "terminal-vila-arens", "nome": "Terminal Vila Arens", "categoria": "Transporte", "busca": "terminal vila arens", "consultas": ["Terminal Vila Arens, Jundiaí"], "placa": ["TERMINAL", "VILA ARENS"],
-      "texto": "Um dos terminais de ônibus urbanos de Jundiaí." },
-    { "id": "sesc", "nome": "Sesc Jundiaí", "categoria": "Cultura", "busca": "\\bsesc\\b", "consultas": ["Sesc Jundiaí"], "placa": ["SESC", "JUNDIAÍ"],
-      "texto": "Centro de cultura, esporte e lazer, com programação para todas as idades." }
-  ]
+ "_sobre": "Lugares importantes de Jundiaí para o Guia, o GPS, as placas de turismo e as corridas de táxi. Só NOMES e textos: a posição vem do mapa em tempo de execução (Overture/OSM) ou do geocodificador (Nominatim/Photon), com cache. 'busca' é uma expressão regular do NOME OFICIAL (ancorada: '^...' evita 'Drogaria Catedral', 'Residencial Serra do Japi'); entre vários lugares que batem, vale o de nome mais curto; 'raio_min_km' (opcional) descarta pontos perto demais do Centro (áreas naturais grandes como a Serra do Japi); 'raio_km' (opcional) descarta homônimos mais longe que isso do Centro (dados com endereço errado). 'busca' original: (sem diferenciar maiúsculas) aplicada ao nome dos lugares do mapa; 'consultas' vão para o geocodificador quando o lugar ainda não apareceu no mapa carregado. Fontes dos textos: portal da Prefeitura de Jundiaí (jundiai.sp.gov.br, notícias de turismo e cultura) e guias de turismo (visitesaopaulo.com, Tribuna de Jundiaí).",
+ "lugares": [
+  {
+   "id": "catedral",
+   "nome": "Catedral Nossa Senhora do Desterro",
+   "categoria": "Igreja",
+   "busca": "^catedral (de )?nossa senhora do desterro|^catedral (diocesana )?de jundia",
+   "consultas": [
+    "Catedral Nossa Senhora do Desterro, Jundiaí"
+   ],
+   "placa": [
+    "CATEDRAL",
+    "N. SRA. DO DESTERRO"
+   ],
+   "texto": "A principal igreja católica da região, famosa pelos vitrais coloridos e pelas esculturas em madeira. Fica no coração do Centro Histórico."
+  },
+  {
+   "id": "solar",
+   "nome": "Museu Solar do Barão",
+   "categoria": "Museu",
+   "busca": "^solar do bar[ãa]o|^museu hist[óo]rico e cultural de jundia",
+   "consultas": [
+    "Solar do Barão, Jundiaí",
+    "Museu Histórico e Cultural de Jundiaí"
+   ],
+   "placa": [
+    "SOLAR DO BARÃO",
+    "MUSEU HISTÓRICO"
+   ],
+   "texto": "Museu Histórico e Cultural de Jundiaí. O casarão é o símbolo da Rota do Centro Histórico, roteiro de 100 pontos com placas bilíngues."
+  },
+  {
+   "id": "polytheama",
+   "nome": "Teatro Polytheama",
+   "categoria": "Teatro",
+   "busca": "^teatro polytheama",
+   "consultas": [
+    "Teatro Polytheama, Jundiaí"
+   ],
+   "placa": [
+    "TEATRO POLYTHEAMA",
+    "CORREDOR CULTURAL"
+   ],
+   "texto": "Teatro centenário do Corredor Cultural da Rua Barão de Jundiaí, ao lado do Solar do Barão e da Pinacoteca.",
+   "raio_km": 6
+  },
+  {
+   "id": "pinacoteca",
+   "nome": "Pinacoteca Diógenes Duarte Paes",
+   "categoria": "Museu",
+   "busca": "^pinacoteca",
+   "consultas": [
+    "Pinacoteca Diógenes Duarte Paes, Jundiaí"
+   ],
+   "placa": [
+    "PINACOTECA",
+    "DIÓGENES DUARTE PAES"
+   ],
+   "texto": "Museu de arte municipal do Corredor Cultural, no Centro. A visitação nos museus da cidade é gratuita."
+  },
+  {
+   "id": "galeria",
+   "nome": "Galeria Fernanda Perracini Milani",
+   "categoria": "Museu",
+   "busca": "perracini",
+   "consultas": [
+    "Galeria Fernanda Perracini Milani, Jundiaí"
+   ],
+   "placa": [
+    "GALERIA",
+    "F. PERRACINI MILANI"
+   ],
+   "texto": "Galeria de arte da prefeitura, com exposições de artistas da cidade e da região."
+  },
+  {
+   "id": "fepasa",
+   "nome": "Complexo Fepasa (Espaço Expressa)",
+   "categoria": "Cultura",
+   "busca": "^complexo (cultural )?fepasa|^espa[çc]o expressa|^museu (da companhia paulista|dos ferrovi)",
+   "consultas": [
+    "Complexo Fepasa, Jundiaí",
+    "Espaço Expressa, Jundiaí"
+   ],
+   "placa": [
+    "COMPLEXO FEPASA",
+    "ESPAÇO EXPRESSA"
+   ],
+   "texto": "As antigas oficinas da ferrovia viraram o Espaço Expressa, com o Museu dos Ferroviários. Foi lá que a prefeitura lançou o selo da Rota do Centro Histórico."
+  },
+  {
+   "id": "argos",
+   "nome": "Complexo Argos",
+   "categoria": "Cultura",
+   "busca": "^complexo argos|^biblioteca (municipal )?(jundia[ií] - )?prof\\.? nelson foot",
+   "consultas": [
+    "Complexo Argos, Jundiaí",
+    "Biblioteca Municipal Nelson Foot, Jundiaí"
+   ],
+   "placa": [
+    "COMPLEXO ARGOS",
+    "BIBLIOTECA NELSON FOOT"
+   ],
+   "texto": "A antiga fábrica têxtil Argos hoje abriga a Biblioteca Municipal Prof. Nelson Foot. Ao lado fica a Vila Argos, construída para os operários da fábrica."
+  },
+  {
+   "id": "parque-cidade",
+   "nome": "Parque da Cidade",
+   "categoria": "Parque",
+   "busca": "^parque da cidade( de jundia[ií])?$|^centro n[áa]utico do parque da cidade",
+   "consultas": [
+    "Parque da Cidade, Jundiaí"
+   ],
+   "placa": [
+    "PARQUE DA CIDADE",
+    ""
+   ],
+   "texto": "Cartão-postal de Jundiaí: cerca de 500 mil m² de natureza, com lago, pistas de caminhada e muito lazer.",
+   "raio_km": 6
+  },
+  {
+   "id": "parque-uva",
+   "nome": "Parque da Uva (Parque Comendador Antônio Carbonari)",
+   "categoria": "Parque",
+   "busca": "^parque (comendador ant[ôo]nio carbonari|da uva)",
+   "consultas": [
+    "Parque Comendador Antônio Carbonari, Jundiaí",
+    "Parque da Uva, Jundiaí"
+   ],
+   "placa": [
+    "PARQUE DA UVA",
+    "FESTA DA UVA"
+   ],
+   "texto": "Casa da Festa da Uva, com entrada gratuita e a Vila do Vinho das adegas da cidade. Daqui saem passeios pelas rotas turísticas rurais.",
+   "raio_km": 8
+  },
+  {
+   "id": "rota-vinho",
+   "nome": "Rota da Uva e do Vinho (Caxambu)",
+   "categoria": "Rota rural",
+   "busca": "^(adega e )?vin[ií]cola ",
+   "consultas": [
+    "Caxambu, Jundiaí"
+   ],
+   "placa": [
+    "ROTA DA UVA",
+    "E DO VINHO"
+   ],
+   "texto": "Os bairros rurais do Caxambu, da Toca e da Roseira têm adegas, sítios e restaurantes de roça. Em janeiro é tempo de vindima, a colheita da uva.",
+   "raio_km": 14
+  },
+  {
+   "id": "serra-japi",
+   "nome": "Serra do Japi",
+   "categoria": "Natureza",
+   "busca": "^serra do japi$|^reserva biol[óo]gica (municipal )?da serra do japi",
+   "consultas": [
+    "Serra do Japi, Jundiaí"
+   ],
+   "placa": [
+    "SERRA DO JAPI",
+    "RESERVA BIOLÓGICA"
+   ],
+   "texto": "Grande área de Mata Atlântica preservada que abraça a cidade, um dos maiores símbolos naturais de Jundiaí.",
+   "raio_km": 14,
+   "raio_min_km": 4
+  },
+  {
+   "id": "jardim-botanico",
+   "nome": "Jardim Botânico de Jundiaí",
+   "categoria": "Parque",
+   "busca": "^(parque )?jardim bot[âa]nico de jundia",
+   "consultas": [
+    "Jardim Botânico de Jundiaí"
+   ],
+   "placa": [
+    "JARDIM BOTÂNICO",
+    ""
+   ],
+   "texto": "Área verde de lazer e educação ambiental, boa para caminhar e conhecer plantas da região."
+  },
+  {
+   "id": "ponte-torta",
+   "nome": "Ponte Torta",
+   "categoria": "Patrimônio",
+   "busca": "^ponte torta",
+   "consultas": [
+    "Ponte Torta, Jundiaí"
+   ],
+   "placa": [
+    "PONTE TORTA",
+    "PATRIMÔNIO HISTÓRICO"
+   ],
+   "texto": "Ponte histórica de pedra sobre o rio Jundiaí, um dos patrimônios mais conhecidos da cidade."
+  },
+  {
+   "id": "paco",
+   "nome": "Paço Municipal",
+   "categoria": "Prédio público",
+   "busca": "^pa[çc]o municipal de jundia|^prefeitura de jundia[ií]$",
+   "consultas": [
+    "Paço Municipal de Jundiaí"
+   ],
+   "placa": [
+    "PAÇO MUNICIPAL",
+    "PREFEITURA"
+   ],
+   "texto": "Sede da Prefeitura de Jundiaí."
+  },
+  {
+   "id": "estacao",
+   "nome": "Estação Jundiaí",
+   "categoria": "Transporte",
+   "busca": "^esta[çc][ãa]o (ferrovi[áa]ria de )?jundia[ií]( cptm)?$",
+   "consultas": [
+    "Estação Jundiaí, Jundiaí"
+   ],
+   "placa": [
+    "ESTAÇÃO JUNDIAÍ",
+    "TRENS METROPOLITANOS"
+   ],
+   "texto": "Estação dos trens metropolitanos da Linha 7-Rubi, que liga Jundiaí a São Paulo."
+  },
+  {
+   "id": "mercadao",
+   "nome": "Mercadão (Mercado Municipal)",
+   "categoria": "Comércio",
+   "busca": "^mercado municipal( de jundia[ií])?$|^mercad[ãa]o (municipal|vila arens)$",
+   "consultas": [
+    "Mercado Municipal de Jundiaí"
+   ],
+   "placa": [
+    "MERCADÃO",
+    "MERCADO MUNICIPAL"
+   ],
+   "texto": "Mercado Municipal de Jundiaí, com frutas, queijos, temperos e pastel."
+  },
+  {
+   "id": "jundiai-shopping",
+   "nome": "Jundiaí Shopping",
+   "categoria": "Shopping",
+   "busca": "^(pra[çc]a )?jundia[ií] ?shopping( - jundia[ií])?$",
+   "consultas": [
+    "Jundiaí Shopping"
+   ],
+   "placa": [
+    "JUNDIAÍSHOPPING",
+    ""
+   ],
+   "texto": "Um dos grandes shoppings da cidade, com lojas, cinema e praça de alimentação.",
+   "raio_km": 6
+  },
+  {
+   "id": "maxi-shopping",
+   "nome": "Maxi Shopping",
+   "categoria": "Shopping",
+   "busca": "^maxi shopping( jundia[ií])?$",
+   "consultas": [
+    "Maxi Shopping Jundiaí"
+   ],
+   "placa": [
+    "MAXI SHOPPING",
+    "JUNDIAÍ"
+   ],
+   "texto": "Shopping tradicional de Jundiaí, com lojas, serviços e praça de alimentação."
+  },
+  {
+   "id": "jayme-cintra",
+   "nome": "Estádio Jayme Cintra",
+   "categoria": "Esporte",
+   "busca": "^est[áa]dio (doutor |dr\\.? )?jayme cintra",
+   "consultas": [
+    "Estádio Jayme Cintra, Jundiaí"
+   ],
+   "placa": [
+    "ESTÁDIO JAYME CINTRA",
+    "PAULISTA F.C."
+   ],
+   "texto": "Casa do Paulista Futebol Clube, o Galo da Japi."
+  },
+  {
+   "id": "sao-vicente",
+   "nome": "Hospital São Vicente de Paulo",
+   "categoria": "Saúde",
+   "busca": "^hospital s[ãa]o vicente( de paulo)?$",
+   "consultas": [
+    "Hospital São Vicente de Paulo, Jundiaí"
+   ],
+   "placa": [
+    "HOSPITAL",
+    "SÃO VICENTE"
+   ],
+   "texto": "Um dos principais hospitais de Jundiaí."
+  },
+  {
+   "id": "terminal-vila-arens",
+   "nome": "Terminal Vila Arens",
+   "categoria": "Transporte",
+   "busca": "^terminal (urbano )?vila arens",
+   "consultas": [
+    "Terminal Vila Arens, Jundiaí"
+   ],
+   "placa": [
+    "TERMINAL",
+    "VILA ARENS"
+   ],
+   "texto": "Um dos terminais de ônibus urbanos de Jundiaí."
+  },
+  {
+   "id": "sesc",
+   "nome": "Sesc Jundiaí",
+   "categoria": "Cultura",
+   "busca": "^sesc jundia[ií]$",
+   "consultas": [
+    "Sesc Jundiaí"
+   ],
+   "placa": [
+    "SESC",
+    "JUNDIAÍ"
+   ],
+   "texto": "Centro de cultura, esporte e lazer, com programação para todas as idades."
+  }
+ ]
 }

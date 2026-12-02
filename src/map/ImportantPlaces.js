@@ -2,6 +2,7 @@ import DATA from './LugaresJundiai.json';
 import { geocode } from './Geocoder.js';
 import { makeBeacon } from '../live/util.js';
 import { hyp } from '../core/math.js';
+import { CENTRO_JUNDIAI } from './BuildingHeights.js';
 
 /**
  * Lugares importantes de Jundiaí (LugaresJundiai.json): Guia, GPS, curiosidade ao chegar e destinos do táxi.
@@ -26,13 +27,24 @@ export class ImportantPlaces {
   get total() { return LUGARES.length; }
   byId(id) { return LUGARES.find((l) => l.id === id); }
 
-  /** Confere os lugares do mapa que chegaram desde a última vez (só os novos: barato). */
+  /**
+   * Confere os lugares do mapa que chegaram desde a última vez (só os novos: barato).
+   * Vários lugares podem bater (ex.: 'Praça Jundiaí Shopping' e 'Jundiaí Shopping'): vale o de NOME MAIS
+   * CURTO (o nome puro do lugar, não o de uma loja dentro dele), dentro do raio_km do Centro, se houver.
+   */
   scan() {
     const P = this.g.streamer.places;
+    if (!this._c) { const [x, z] = this.g.proj.toXZ(CENTRO_JUNDIAI.lon, CENTRO_JUNDIAI.lat); this._c = { x, z }; }
     for (; this._seen < P.length; this._seen++) {
       const p = P[this._seen];
       if (!p.name) continue;
-      for (const l of LUGARES) if (!this.pos.has(l.id) && l.re.test(p.name)) this.pos.set(l.id, { x: p.x, z: p.z, fonte: 'mapa' });
+      for (const l of LUGARES) {
+        if (!l.re.test(p.name)) continue;
+        const dc = hyp(p.x - this._c.x, p.z - this._c.z);
+        if ((l.raio_km && dc > l.raio_km * 1000) || (l.raio_min_km && dc < l.raio_min_km * 1000)) continue; // homônimo fora da faixa (dado errado)
+        const cur = this.pos.get(l.id);
+        if (!cur || cur.fonte !== 'mapa' || p.name.length < cur.nomeLen) this.pos.set(l.id, { x: p.x, z: p.z, fonte: 'mapa', nomeLen: p.name.length, nomeMapa: p.name });
+      }
     }
   }
 
