@@ -14,7 +14,13 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
-    dom.addEventListener('click', () => dom.requestPointerLock?.());
+    // Trava do ponteiro só com MOUSE de verdade. No celular (toque), em tela cheia o Chrome do Android pode
+    // aceitar a trava: aí todo toque ia para o canvas e o joystick/botões paravam de responder.
+    dom.addEventListener('pointerdown', (e) => { this._lastPointer = e.pointerType; });
+    dom.addEventListener('click', () => { if (this._lastPointer === 'mouse' && !matchMedia('(pointer: coarse)').matches) dom.requestPointerLock?.(); });
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement && this._lastPointer !== 'mouse') document.exitPointerLock?.(); // travou por toque: solta
+    });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement === dom) {
         this.dx += e.movementX;
@@ -22,7 +28,11 @@ export class Input {
       }
     });
   }
-  down(...codes) { return codes.some((c) => this.keys.has(c) || this.virtual.has(c)); }
+  /** Alguma das teclas (até 4) está apertada? Sem rest/some: chamado várias vezes por quadro, não aloca. */
+  down(a, b, c, d) {
+    const K = this.keys, V = this.virtual;
+    return K.has(a) || V.has(a) || (b !== undefined && (K.has(b) || V.has(b))) || (c !== undefined && (K.has(c) || V.has(c))) || (d !== undefined && (K.has(d) || V.has(d)));
+  }
   tap(code) { this.pressed.add(code); }
   hit(code) { return this.pressed.has(code); }
   endFrame() { this.pressed.clear(); this.dx = this.dy = 0; }

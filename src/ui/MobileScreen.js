@@ -65,3 +65,23 @@ export function installMobileScreen() {
   }, true);
   update();
 }
+
+/**
+ * Diagnóstico do toque: abra o jogo com ?debug=toque. Uma faixa no topo mostra, a cada toque, em que
+ * elemento ele caiu e o estado do jogo (trava do ponteiro, tela cheia, orientação, pausa, joystick).
+ * Serve para descobrir no celular real por que um toque "não responde".
+ */
+export function installTouchDebug() {
+  if (!/[?&]debug=toque\b/.test(location.search)) return;
+  const bar = document.createElement('pre');
+  bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:999;margin:0;padding:4px 6px;font:11px/1.3 monospace;background:#000c;color:#7f7;pointer-events:none;white-space:pre-wrap';
+  document.body.appendChild(bar);
+  let last = '-';
+  const name = (el) => (el ? (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '') || el.tagName : 'nada');
+  addEventListener('pointerdown', (e) => { last = `${e.pointerType} em ${name(e.target)} (${e.clientX | 0},${e.clientY | 0})`; }, true);
+  setInterval(() => {
+    const g = window.game, ax = g?.input?.axis;
+    bar.textContent = `toque: ${last}\ntrava: ${document.pointerLockElement ? 'SIM' : 'não'} · tela cheia: ${document.fullscreenElement ? 'sim' : 'não'} · ${innerWidth}×${innerHeight} ${matchMedia('(orientation: portrait)').matches ? 'em pé' : 'deitado'}` +
+      ` · pausado: ${g ? g.paused : '-'} · aviso: ${document.getElementById('rotate')?.classList.contains('show') ? 'sim' : 'não'} · joystick: ${ax ? `${ax.x.toFixed(2)},${ax.y.toFixed(2)} ${ax.active ? 'ativo' : ''}` : '-'}`;
+  }, 250);
+}
