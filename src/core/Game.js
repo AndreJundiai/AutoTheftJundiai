@@ -31,6 +31,8 @@ import { NamedNpcs } from '../npcs/NamedNpcs.js';
 import { resolveOnFoot, resolveParked } from '../systems/Collisions.js';
 import { Clock, RainFX } from '../live/Clock.js';
 import { Jobs } from '../live/Jobs.js';
+import { Taxi } from '../live/Taxi.js';
+import { ImportantPlaces } from '../map/ImportantPlaces.js';
 import { Home } from '../live/Home.js';
 import { CityEvents } from '../live/CityEvents.js';
 import { Bus } from '../live/Bus.js';
@@ -167,6 +169,9 @@ export class Game {
     this.scene.add(myCar.mesh);
     this.parked.push(myCar);
     this.phys.teleport(this.phys.carBody, myCar.pos.x, 0, myCar.pos.z, myCar.heading);
+    // um táxi estacionado perto do início: para trabalhar de taxista (T dentro dele)
+    const taxiNode = this.carGraph.randomInRing(myCar.pos.x, myCar.pos.z, 25, 70);
+    if (taxiNode) { const tx = new Vehicle(0xf2f2f2, false, 'taxi'); this.placeOnRoad(tx, taxiNode); this.scene.add(tx.mesh); this.parked.push(tx); this.startTaxi = tx; }
 
     this.blobs = new BlobShadows(this.scene);
     this.particles = new Particles(this.scene, isTouchDevice());
@@ -203,6 +208,8 @@ export class Game {
     this.clock = new Clock(this, urlHour !== null ? +urlHour : 7, 1);
     this.rainFx = new RainFX(this.scene, this.touch ? 500 : 1400);
     this.jobs = new Jobs(this);
+    this.places = new ImportantPlaces(this); // lugares importantes de Jundiaí: Guia, GPS, curiosidades
+    this.taxi = new Taxi(this); // trabalho de taxista (T dentro de um táxi)
     this.home = new Home(this);
     this.cityEvents = new CityEvents(this);
     this.bus = new Bus(this);
@@ -467,6 +474,7 @@ export class Game {
       },
       onCrash: (car, rel) => {
         const p = P.pos;
+        this.taxi.crash(rel);
         this._event('crash', p.x, p.z);
         this.particles.sparks((p.x + car.v.pos.x) / 2, 0.7, (p.z + car.v.pos.z) / 2, rel);
         this.sound.crash(rel);
@@ -604,6 +612,7 @@ export class Game {
       if (P.vehicle) {
         const imp = P.updateCar(dt, I), v = P.vehicle;
         if (imp > 6) {
+          this.taxi.crash(imp);
           this._event('crash', P.pos.x, P.pos.z); this.sound.crash(imp); if (imp > 12) P.health -= (imp - 12) * 2;
           const fx = Math.sin(v.heading), fz = Math.cos(v.heading), back = this._lastSpeed < 0 ? -1 : 1;
           this.particles.sparks(v.pos.x + fx * 2.2 * back, 0.6, v.pos.z + fz * 2.2 * back, imp, fx * back, fz * back);
@@ -630,7 +639,7 @@ export class Game {
     this.traffic.update(dt, ctx);
     resolveOnFoot(this);
     const parkedHit = resolveParked(this);
-    if (parkedHit > 3) { this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
+    if (parkedHit > 3) { this.taxi.crash(parkedHit); this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
     this.prof.mark('transito');
     for (const c of this.traffic.police()) if (c.chasing && c.active) this._event('siren', c.v.pos.x, c.v.pos.z);
     if (P.vehicle && Math.abs(P.vehicle.speed) > 3) {
@@ -650,6 +659,8 @@ export class Game {
     if ((this._saveT -= dt) <= 0) { this._saveT = 15; this.save(); }
     this.clock.update(dt);
     this.jobs.update(dt);
+    this.taxi.update(dt);
+    this.places.update(dt);
     this.cityEvents.update(dt);
     this.bus.update(dt);
     this.rainFx.update(dt, this.camera, this.clock.rain);
@@ -706,7 +717,8 @@ export class Game {
       const H = (this._hudS ??= {}), jl = this.jobs.line, ql = this.quests.line;
       H.title = M.title; H.objective = this.bustT > 0 ? `Polícia te cercando! Fuja! (${(3 - this.bustT).toFixed(1)} s)` : M.objective;
       H.clock = `${this.clock.label} · Dia ${this.clock.day}${this.clock.rain > 0.15 ? ' · 🌧' : this.night ? ' · 🌙' : ' · ☀'}`;
-      H.job = jl && ql ? jl + '\n' + ql : jl || ql || '';
+      const tl = this.taxi.line;
+      H.job = (jl || '') + (jl && (ql || tl) ? '\n' : '') + (ql || '') + (ql && tl ? '\n' : '') + (tl || '');
       H.timer = M.timer; H.stars = this.wanted.level; H.health = P.health; H.briefcase = P.hasBriefcase; H.groceries = P.hasGroceries; H.money = P.money;
       H.speed = P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null;
       H.street = this._street + (this.streamer.offline ? ' (cidade de teste)' : '');
@@ -726,6 +738,8 @@ export class Game {
       if (M.marker) mk.push({ x: M.marker.x, z: M.marker.z, color: M.marker.color, r: 9, edge: true });
       if (this.jobs.marker) mk.push(this.jobs.marker);
       if (this.quests.marker) mk.push(this.quests.marker);
+      if (this.taxi.marker) mk.push(this.taxi.marker);
+      if (this.places.marker) mk.push(this.places.marker);
       mk.unshift(...this.landmarks.markers(p.x, p.z)); // mercados e pontos turísticos (embaixo dos outros)
       mk.push(this.home.marker, ...this.cityEvents.markers(), ...this.bus.markers);
       this.hud.minimap(p.x, p.z, this.rig.yaw, P.vehicle ? P.vehicle.heading : P.heading, mk, this.carGraph);

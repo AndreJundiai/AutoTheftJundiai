@@ -18,6 +18,7 @@ export class TouchControls {
         <button data-hold="KeyH" class="t-mid t-horn">📯</button>
         <button data-tap="KeyJ" class="t-mid t-job">📦</button>
         <button data-tap="KeyK" class="t-mid t-quest">⭐</button>
+        <button data-tap="KeyT" class="t-mid t-taxi">🚕</button>
       </div>
       <div class="t-top">
         <button data-tap="KeyG">⚙</button>
@@ -30,6 +31,7 @@ export class TouchControls {
     this.horn = root.querySelector('.t-horn');
     this.job = root.querySelector('.t-job');
     this.jump = root.querySelector('.t-jump');
+    this.taxiBtn = root.querySelector('.t-taxi');
     this._stick(root.querySelector('.t-stick-zone'));
     this._look(root.querySelector('.t-look-zone'));
     for (const b of root.querySelectorAll('button')) this._button(b);
@@ -99,5 +101,6 @@ export class TouchControls {
     this.horn.style.display = inCar ? '' : 'none';
     this.job.style.display = this.game.jobs?.offer ? '' : 'none'; // aceitar entrega
     this.jump.textContent = inCar ? '⛔' : '⤒';
+    this.taxiBtn.style.display = this.game.player?.vehicle?.type === 'taxi' ? '' : 'none'; // só dentro de um táxi
   }
 }

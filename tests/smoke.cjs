@@ -262,6 +262,29 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
     check('NPCs com nome gerados nos lugares do mapa', nn.defs > 0 && nn.live > 0 && nn.live <= 8, `${nn.defs} NPCs conhecidos · ${nn.live} no mapa agora`);
     check('conversa com NPC (E)', !!nn.ok && /Falar com/.test(nn.prompt || '') && !!nn.bubble, `${nn.prompt} → "${nn.bubble}"`);
     check('rosto do NPC (Multiavatar) na conversa e na galeria', !!nn.face && nn.cards > 0, `rosto ${nn.face ? 'sim' : 'não'} · ${nn.cards} na galeria`);
+    // táxi: liga o taxímetro, pega o passageiro e leva até o destino (corrida paga)
+    const tx = await p.evaluate(() => {
+      const g = window.game, T = g.taxi, P = g.player;
+      if (g.quests.active) g.quests._end(false, 'teste');
+      g.wanted.set?.(0, ''); if (g.wanted.level) g.wanted.level = 0;
+      const car = g.startTaxi || g.parked.find((v) => v.type === 'taxi');
+      if (!car) return { erro: 'sem táxi estacionado' };
+      if (P.vehicle) P.exitVehicle(() => false);
+      P.enterVehicle(car); g.parked = g.parked.filter((v) => v !== car);
+      const move = (x, z) => { car.pos.x = x; car.pos.z = z; car.speed = 0; g.phys.teleport(g.phys.carBody, x, 0, z, car.heading); };
+      T.toggle();
+      for (let i = 0; i < 40 && T.state === 'livre'; i++) T.update(0.25);
+      if (T.state !== 'buscando') return { erro: 'nenhum passageiro', state: T.state };
+      const nome = T.pax.dest.nome;
+      move(T.pax.from.x + 2, T.pax.from.z); T.update(0.1);
+      if (T.state !== 'levando') return { erro: 'não embarcou', state: T.state };
+      const m0 = P.money;
+      move(T.pax.dest.x, T.pax.dest.z); T.update(0.1);
+      return { pago: +(P.money - m0).toFixed(2), corridas: T.done, nome, linha: T.line };
+    });
+    check('táxi: passageiro embarca e a corrida é paga', !tx.erro && tx.pago > 0 && tx.corridas === 1, tx.erro ? JSON.stringify(tx) : `R$ ${tx.pago} até ${tx.nome}`);
+    const gu = await p.evaluate(() => { const g = window.game; g.pause.guia(); const n = document.querySelectorAll('#guia .card').length; document.getElementById('guia').classList.remove('show'); return { n, total: g.places.total }; });
+    check('Guia de Jundiaí lista todos os lugares importantes', gu.n === gu.total && gu.total >= 20, `${gu.n}/${gu.total} lugares`);
     check('progresso salvo', await p.evaluate(() => !!localStorage.getItem('autotheft-save-v1')));
   } catch (e) {
     check('execução sem travar', false, e.message.split('\n')[0]);

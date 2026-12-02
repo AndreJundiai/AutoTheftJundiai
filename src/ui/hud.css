@@ -163,3 +163,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; fon
 @keyframes ms-rot { 0%, 25% { transform: rotate(0); } 55%, 100% { transform: rotate(-90deg); } }
 #fs-btn { position: fixed; z-index: 120; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%) translateY(46px); display: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid #fff5; background: #0008; color: #fff; font-size: 20px; line-height: 1; }
 #fs-btn.show { display: block; }
+
+/* ---- Guia de Jundiaí (menu de pausa) ---- */
+#guia { position: fixed; inset: 0; z-index: 200; background: #0b0f14; display: none; overflow: auto; padding: 22px 16px; color: #fff; font-family: inherit; }
+#guia.show { display: block; }
+#guia h2 { margin: 0 0 6px; font-size: 22px; }
+#guia .sub { opacity: .75; font-size: 13px; margin-bottom: 14px; }
+#guia .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+#guia .card { background: #ffffff12; border: 1px solid #fff2; border-left: 4px solid #a0632f; border-radius: 12px; padding: 12px; font-size: 13px; }
+#guia .card.ok { border-left-color: #4caf50; }
+#guia .card b { display: block; font-size: 15px; margin-bottom: 2px; }
+#guia .card .cat { opacity: .7; font-size: 12px; }
+#guia .card p { margin: 8px 0 10px; line-height: 1.4; }
+#guia .card button { padding: 8px 12px; border: 0; border-radius: 8px; background: #ff8c1a; color: #111; font-weight: 700; font-family: inherit; }
+#guia > button { margin-top: 16px; padding: 10px 18px; font-size: 15px; border-radius: 10px; border: 0; background: #ffd400; color: #111; font-weight: 700; }

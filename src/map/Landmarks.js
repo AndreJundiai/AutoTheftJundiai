@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signTexture } from '../render/ProceduralTextures.js';
 import { hyp } from '../core/math.js';
+import { LUGARES } from './ImportantPlaces.js';
 
 /**
  * Supermercados, atacadistas e pontos famosos de Jundiaí.
@@ -40,6 +41,8 @@ export const LANDMARKS = [
   { re: /serra do japi/i, text: 'SERRA DO JAPI', sub: 'RESERVA BIOLÓGICA' },
 ];
 
+// + todos os lugares importantes do Guia de Jundiaí (LugaresJundiai.json) ganham placa marrom de turismo
+for (const l of LUGARES) if (l.placa && !LANDMARKS.some((m) => m.re.source === l.re.source)) LANDMARKS.push({ re: l.re, text: l.placa[0], sub: l.placa[1] || '' });
 const SUPER = /supermarket|wholesale|convenience|greengrocer|mall|department_store/;
 
 function match(place) {
