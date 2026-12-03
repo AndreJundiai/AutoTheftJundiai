@@ -1,26 +1,44 @@
-# Versão C++ (cpp/): compila e roda o teste automático (roteiro entrar/dirigir/sair, zero alocação no laço).
+# Versão C++ (cpp/): compila, roda os testes e publica as versões de PC (Linux e Windows) na Release cpp-vN.
 name: C++
 
 on:
   push:
     branches: [main]
-    paths: ['cpp/**', '.github/workflows/cpp.yml']
+    paths: ['cpp/**', 'src/map/LugaresJundiai.json', 'public/models/**', '.github/workflows/cpp.yml']
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cpp-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Dependências (X11/OpenGL + tela virtual)
+      - name: Dependências (X11/OpenGL, curl, zlib, tela virtual)
         run: sudo apt-get update && sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libcurl4-openssl-dev zlib1g-dev xvfb
       - name: Compilar
         run: |
           cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
           cmake --build cpp/build -j
-      - name: Teste (roteiro + zero alocação)
+      - name: Testes (dados, roteiros, missões até o fim)
         working-directory: cpp/build
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure
+      - name: Empacotar
+        run: |
+          mkdir -p pacote/AutoTheftJundiai/assets/models
+          cp cpp/build/atj pacote/AutoTheftJundiai/
+          cp -r public/models/nathan pacote/AutoTheftJundiai/assets/models/
+          cp src/map/LugaresJundiai.json cpp/data/missoes.lua pacote/AutoTheftJundiai/assets/
+          tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: AutoTheftJundiai-cpp-linux.tar.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,3 +46,45 @@ jobs:
           path: |
             cpp/build/teste/*.png
             cpp/build/teste-mapa/*.png
+            cpp/build/teste-missoes/*.png
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: curl e zlib (vcpkg)
+        run: vcpkg install curl:x64-windows zlib:x64-windows
+      - name: Compilar (Visual Studio)
+        run: |
+          cmake -S cpp -B cpp/build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build cpp/build --config Release -j
+      - name: Teste dos dados do mapa (sem janela)
+        working-directory: cpp/build/Release
+        run: .\atj.exe --teste-dados
+      - name: Empacotar
+        shell: pwsh
+        run: |
+          $d = "pacote/AutoTheftJundiai"
+          New-Item -ItemType Directory -Force "$d/assets/models" | Out-Null
+          Copy-Item cpp/build/Release/*.exe, cpp/build/Release/*.dll $d
+          Copy-Item -Recurse public/models/nathan "$d/assets/models/"
+          Copy-Item src/map/LugaresJundiai.json, cpp/data/missoes.lua "$d/assets/"
+          Compress-Archive -Path $d -DestinationPath AutoTheftJundiai-cpp-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: AutoTheftJundiai-cpp-windows.zip
+
+  release:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Publicar Release cpp-vN
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Auto Theft Jundiaí C++ v${{ github.run_number }}" \
+            --notes "Versão C++ (raylib + Jolt + Lua) para PC. Linux: extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."

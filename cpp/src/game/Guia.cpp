@@ -17,6 +17,22 @@ std::string Guia::semAcento(const std::string &s) {
   return o;
 }
 
+std::string Guia::ascii(const std::string &s) {
+  static const char *de[] = {"á", "à", "â", "ã", "ä", "é", "ê", "è", "í", "ì", "ó", "ô", "õ", "ò", "ú", "ü", "ù", "ç", "Á", "À", "Â", "Ã", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú", "Ç", "²", "·", "–", "—"};
+  static const char para[] = "aaaaaeeeiioooouuucAAAAEEIOOOUC2.--";
+  std::string o; o.reserve(s.size());
+  for (std::size_t i = 0; i < s.size();) {
+    bool ok = false;
+    if ((unsigned char)s[i] >= 0xC0 && i + 1 < s.size())
+      for (int k = 0; k < 34; ++k) {
+        const std::size_t n = std::char_traits<char>::length(de[k]);
+        if (s.compare(i, n, de[k]) == 0) { o += para[k]; i += n; ok = true; break; }
+      }
+    if (!ok) { if ((unsigned char)s[i] < 0x80) o += s[i]; ++i; }
+  }
+  return o;
+}
+
 bool Guia::load(const std::string &path) {
   std::ifstream f(path);
   if (!f) { std::fprintf(stderr, "ATJ: nao achei %s\n", path.c_str()); return false; }
@@ -28,6 +44,7 @@ bool Guia::load(const std::string &path) {
     if (l.contains("placa") && l["placa"].is_array()) { L.placa1 = l["placa"][0].get<std::string>(); if (l["placa"].size() > 1) L.placa2 = l["placa"][1].get<std::string>(); }
     L.raioKm = l.value("raio_km", 0.f); L.raioMinKm = l.value("raio_min_km", 0.f);
     try { L.re = std::regex(semAcento(l.value("busca", "")), std::regex::icase | std::regex::ECMAScript); } catch (...) { continue; }
+    L.nomeAscii = ascii(L.nome); L.textoAscii = ascii(L.texto);
     lugares.push_back(std::move(L));
   }
   return !lugares.empty();

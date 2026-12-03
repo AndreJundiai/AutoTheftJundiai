@@ -116,3 +116,15 @@ void Peds::draw(const Material &mat) const {
     }
   }
 }
+
+void Peds::drawStatic(const Material &mat, float px, float py, float pz, float pyaw, int v, float aceno) const {
+  const Matrix base = MatrixMultiply(MatrixRotateY(pyaw), MatrixTranslate(px, py, pz));
+  const int sh = ((v % 6) + 6) % 6, pa = ((v / 6) % 4 + 4) % 4;
+  DrawMesh(torso[sh], mat, base);
+  for (int s = -1; s <= 1; s += 2) {
+    DrawMesh(legs[pa], mat, MatrixMultiply(MatrixTranslate(0.1f * float(s), 0.88f, 0), base));
+    // braço direito levantado acenando (passageiro chamando o táxi)
+    const float a = s > 0 && aceno > 0 ? -2.6f + std::sin(aceno * 8.f) * 0.3f : 0.f;
+    DrawMesh(arms[sh], mat, MatrixMultiply(MatrixMultiply(MatrixRotateZ(s > 0 ? -a * 0.0f : 0.f), MatrixRotateX(a)), MatrixMultiply(MatrixTranslate(0.28f * float(s), 1.44f, 0), base)));
+  }
+}

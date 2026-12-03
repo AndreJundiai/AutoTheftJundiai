@@ -37,9 +37,12 @@ public:
   int police() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i] && cop[i]; return n; }
   /** Viatura mais perto do ponto (distância), ou 1e9. */
   float nearestPolice(float x, float z) const;
+  /** Missões: põe um carro ALVO na rua perto de (x,z) fugindo até o nó `dest` (pelo A*). Devolve o índice ou -1. */
+  int spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest);
+  void removeAlvo(Physics &phys, int i) { if (i >= 0 && i < N) { alvo[i] = false; despawn(phys, i); } }
   // ---- componentes (arrays por carro) ----
-  std::array<bool, N> act{}, cop{};
-  std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{};
+  std::array<bool, N> act{}, cop{}, alvo{}, freio{}; // alvo: carro de missão · freio: a missão manda parar
+  std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{}, dest{};
   std::array<float, N> t{}, speed{}, x{}, z{}, y{}, yaw{}, pitch{}, wheelRot{}, repath{}, hitCD{};
   std::array<CarType, N> type{};
   std::array<JPH::BodyID, N> body{};

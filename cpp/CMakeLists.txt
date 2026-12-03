@@ -29,11 +29,21 @@ set(TARGET_HELLO_WORLD OFF CACHE BOOL "" FORCE)
 set(TARGET_PERFORMANCE_TEST OFF CACHE BOOL "" FORCE)
 set(TARGET_SAMPLES OFF CACHE BOOL "" FORCE)
 set(TARGET_VIEWER OFF CACHE BOOL "" FORCE)
+set(USE_STATIC_MSVC_RUNTIME_LIBRARY OFF CACHE BOOL "" FORCE) # mesmo runtime do jogo no Windows (/MD)
 FetchContent_Declare(JoltPhysics GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git GIT_TAG v5.2.0 GIT_SHALLOW TRUE SOURCE_SUBDIR Build)
 
 FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3 GIT_SHALLOW TRUE)
 set(JSON_BuildTests OFF CACHE INTERNAL "")
-FetchContent_MakeAvailable(raylib JoltPhysics json)
+# Lua 5.4 (roteiros das missões): o repositório oficial não tem CMakeLists, então a biblioteca é montada aqui
+FetchContent_Declare(lua GIT_REPOSITORY https://github.com/lua/lua.git GIT_TAG v5.4.7 GIT_SHALLOW TRUE SOURCE_SUBDIR sem-cmake)
+FetchContent_MakeAvailable(raylib JoltPhysics json lua)
+file(GLOB LUA_SRC ${lua_SOURCE_DIR}/l*.c)
+list(FILTER LUA_SRC EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
+add_library(lua_static STATIC ${LUA_SRC})
+target_include_directories(lua_static PUBLIC ${lua_SOURCE_DIR})
+if(UNIX)
+  target_compile_definitions(lua_static PRIVATE LUA_USE_POSIX)
+endif()
 # a textura do Nathan é JPEG; o raylib 6 vem com JPG desligado por padrão
 target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
 
@@ -56,13 +66,18 @@ add_executable(atj
   src/ai/RoadGraph.cpp
   src/ai/Traffic.cpp
   src/ai/Peds.cpp
+  src/game/PlacesIndex.cpp
+  src/game/Missions.cpp
+  src/game/Taxi.cpp
+  src/game/NamedNpcs.cpp
+  src/audio/Som.cpp
   src/tools/TesteDados.cpp
 )
 target_include_directories(atj PRIVATE src)
 find_package(Threads REQUIRED)
 find_package(CURL REQUIRED)
 find_package(ZLIB REQUIRED)
-target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json)
+target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
 endif()
@@ -70,7 +85,7 @@ if(NOT MSVC)
   target_compile_options(atj PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
 endif()
 # o modelo do Nathan e os dados vêm do jogo web (mesmo repositório)
-target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map")
+target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map" ATJ_MISSOES="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 enable_testing()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
@@ -84,3 +99,7 @@ add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/tes
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
 add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 32 ${CMAKE_BINARY_DIR}/teste-mapa)
 set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 600)
+# as 8 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-missoes)
+add_test(NAME missoes_ate_o_fim COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-missoes)
+set_tests_properties(missoes_ate_o_fim PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 1800)

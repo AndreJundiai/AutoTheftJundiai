@@ -1,0 +1,15 @@
+#pragma once
+/**
+ * Som 100% procedural (nenhum arquivo de áudio), como no jogo web: motor (harmônicos + ruído, rotação pela
+ * velocidade e acelerador), sirene brasileira de dois tons (volume pela distância da viatura), buzina e pancada
+ * nas batidas. O áudio roda na thread do raylib/miniaudio (callbacks); o jogo só troca números atômicos por
+ * quadro — sem alocação. Sem placa de som (servidor de testes), fica mudo sem erro.
+ */
+namespace Som {
+void init();
+void shutdown();
+/** Todo quadro: vel (m/s, 0 a pé), acelerador 0..1, dirigindo, distância da viatura mais perto em perseguição (m, <0 = nenhuma), buzina. */
+void update(float vel, float acel, bool dirigindo, float sirene, bool buzina);
+void batida(float intensidade); // 0..1
+bool ativo();
+}

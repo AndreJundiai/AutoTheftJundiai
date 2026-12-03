@@ -67,7 +67,7 @@ bool Traffic::spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool 
     const float ex = g.nodes[E.a].x + (g.nodes[E.b].x - g.nodes[E.a].x) * (tt / E.len), ez = g.nodes[E.a].z + (g.nodes[E.b].z - g.nodes[E.a].z) * (tt / E.len);
     for (int k = 0; k < N && livre; ++k) if (act[k] && std::hypot(x[k] - ex, z[k] - ez) < 12) livre = false;
     if (!livre) continue;
-    act[i] = true; cop[i] = police; edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt;
+    act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt;
     speed[i] = police ? 10 : 6; type[i] = police ? CarType::SEDAN : CarType(int(frand() * 5) % 5);
     mesh[i] = int(frand() * 6) % 6; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; wheelRot[i] = 0;
     return true;
@@ -145,6 +145,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   for (int i = 0; i < N; ++i) {
     if (!act[i]) continue;
     const float d = std::hypot(x[i] - px, z[i] - pz);
+    if (alvo[i]) continue; // o carro da missão só sai quando a missão manda
     if (d > 280.f || (cop[i] && w.level == 0 && d > 120.f)) despawn(phys, i);
   }
   // ---- andar ----
@@ -153,8 +154,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     hitCD[i] -= dt;
     const float d = std::hypot(x[i] - px, z[i] - pz);
     const RoadGraph::Edge &E = g.edges[std::size_t(edge[i])];
-    const bool chase = cop[i] && w.level > 0;
-    float target = chase ? 17.f : E.w >= 10 ? 13.f : E.w >= 8 ? 11.f : 8.5f;
+    const bool chase = (cop[i] && w.level > 0) || alvo[i]; // viatura atrás do jogador · alvo fugindo para o destino
+    float target = alvo[i] ? 14.f : chase ? 17.f : E.w >= 10 ? 13.f : E.w >= 8 ? 11.f : 8.5f;
     // obstáculo à frente: outros carros, o jogador (a pé ou de carro)
     const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]);
     float ahead = 99;
@@ -165,6 +166,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     for (int k = 0; k < N; ++k) if (k != i && act[k]) test(x[k], z[k]);
     if (!chase) test(px, pz);
     if (ahead < 5.f) target = 0; else if (ahead < 14.f) target = std::min(target, (ahead - 5.f) * 1.4f);
+    if (freio[i]) target = 0; // o jogador fechou o alvo
     // curva fechada no fim da aresta: reduz
     if (!chase && E.len - t[i] < 12.f) target = std::min(target, 7.f);
     speed[i] += std::clamp(target - speed[i], -9.f * dt, 4.f * dt);
@@ -173,7 +175,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     // viatura: caminho A* até o jogador (refeito a cada 1,5 s, com limite de iterações)
     if (chase && (repath[i] -= dt) <= 0) {
       repath[i] = 1.5f;
-      const int from = int(dir[i] > 0 ? E.b : E.a), to = g.nearestNode(px, pz);
+      const int from = int(dir[i] > 0 ? E.b : E.a), to = alvo[i] ? dest[i] : g.nearestNode(px, pz);
       pathLen[i] = g.astar(from, to, path[i].data(), PATH, 5000); pathPos[i] = pathLen[i] - 1; // caminho vem do fim para o começo
     }
     while (t[i] >= g.edges[std::size_t(edge[i])].len) {
@@ -194,13 +196,13 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     pose(i, g, ter);
     // viatura bem perto: sai da rua e vai direto no jogador
-    if (chase && d < 25.f) {
+    if (chase && !alvo[i] && d < 25.f) {
       const float vx = px - x[i], vz = pz - z[i], vl = std::sqrt(vx * vx + vz * vz) + 1e-6f;
       x[i] += vx / vl * std::min(speed[i] * dt, std::max(0.f, vl - 4.5f)); z[i] += vz / vl * std::min(speed[i] * dt, std::max(0.f, vl - 4.5f));
       yaw[i] = std::atan2(vx, vz); y[i] = ter.height(x[i], z[i]) + LIFT;
     }
     // batida do carro do jogador neste carro (o Jolt empurra; aqui vira evento para o procurado e o HUD)
-    if (cv >= 0 && hitCD[i] <= 0 && d < 3.4f && std::fabs(cv) > 6.f) {
+    if (cv >= 0 && hitCD[i] <= 0 && d < 3.4f && std::fabs(cv) > 6.f && !alvo[i]) {
       hitCD[i] = 1.5f;
       bus.push({Ev::Batida, std::fabs(cv), cop[i] ? 1.f : 0.f});
       if (cop[i]) w.add(1); else if (std::fabs(cv) > 11.f) w.add(1);
@@ -230,4 +232,17 @@ void Traffic::draw(const Material &mat, float simT) const {
       DrawMesh(flash ? sirenOff : sirenB, mat, MatrixMultiply(MatrixTranslate(0.3f, yb, -0.2f), M));
     }
   }
+}
+
+int Traffic::spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float px, float pz, int destNode) {
+  (void)phys;
+  int i = -1;
+  for (int k = 0; k < N && i < 0; ++k) if (!act[k]) i = k;
+  if (i < 0) { i = 0; for (int k = 0; k < N; ++k) if (!cop[k]) { i = k; break; } } // sem vaga: reaproveita um civil
+  float tt; const int e = g.nearestEdge(px, pz, tt, 120.f);
+  if (e < 0) return -1;
+  act[i] = true; cop[i] = false; alvo[i] = true; freio[i] = false; edge[i] = e; dir[i] = 1; t[i] = tt; speed[i] = 8;
+  type[i] = CarType::ESPORTIVO; mesh[i] = 0; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode;
+  pose(i, g, ter, true);
+  return i;
 }

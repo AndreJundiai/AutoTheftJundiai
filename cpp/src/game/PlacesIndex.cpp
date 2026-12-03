@@ -1,0 +1,51 @@
+#include "game/PlacesIndex.hpp"
+#include "map/MapConfig.hpp"
+#include "map/MVT.hpp"
+#include "map/PMTiles.hpp"
+#include <cmath>
+
+bool PlacesIndex::get(int i, float &x, float &z) const {
+  std::lock_guard<std::mutex> lk(m);
+  if (i < 0 || std::size_t(i) >= pos.size() || !pos[std::size_t(i)].ok) return false;
+  x = pos[std::size_t(i)].x; z = pos[std::size_t(i)].z;
+  return true;
+}
+int PlacesIndex::found() const { std::lock_guard<std::mutex> lk(m); int n = 0; for (const P &p : pos) n += p.ok; return n; }
+
+void PlacesIndex::run() {
+  PMTiles pm(MapConfig::overtureUrl("places"), "overture/places");
+  const int z = 14;
+  const int x0 = int(TileMath::lon2x(MapConfig::OESTE, z)), x1 = int(TileMath::lon2x(MapConfig::LESTE, z));
+  const int y0 = int(TileMath::lat2y(MapConfig::NORTE, z)), y1 = int(TileMath::lat2y(MapConfig::SUL, z));
+  total = (x1 - x0 + 1) * (y1 - y0 + 1);
+  float cxJ, czJ; proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cxJ, czJ);
+  std::vector<std::uint8_t> bytes; std::vector<MVT::Ring> pts; MVT::Tile t;
+  // do Centro para fora: os lugares mais usados aparecem primeiro
+  const int cx = int(TileMath::lon2x(MapConfig::CENTRO_LON, z)), cy = int(TileMath::lat2y(MapConfig::CENTRO_LAT, z));
+  for (int r = 0; r <= std::max(x1 - x0, y1 - y0) && !stop; ++r)
+    for (int tx = cx - r; tx <= cx + r && !stop; ++tx) for (int ty = cy - r; ty <= cy + r && !stop; ++ty) {
+      if (std::max(std::abs(tx - cx), std::abs(ty - cy)) != r || tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
+      ++done;
+      if (!pm.tile(z, tx, ty, bytes) || !MVT::decode(bytes, t)) continue;
+      const MVT::Layer *L = t.layer("place");
+      if (!L) continue;
+      for (const MVT::Feature &f : L->features) {
+        const MVT::Value *nm = L->prop(f, "@name");
+        if (f.type != 1 || !nm || nm->kind != MVT::Value::STR) continue;
+        const int i = guia.match(nm->s);
+        if (i < 0) continue;
+        MVT::geometry(f, pts);
+        if (pts.empty() || pts[0].empty()) continue;
+        const double lon = TileMath::x2lon(tx + double(pts[0][0].x) / L->extent, z), lat = TileMath::y2lat(ty + double(pts[0][0].y) / L->extent, z);
+        float x, zz; proj.toXZ(lon, lat, x, zz);
+        const Lugar &Lg = guia.lugares[std::size_t(i)];
+        const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;
+        if ((Lg.raioKm > 0 && dc > Lg.raioKm) || (Lg.raioMinKm > 0 && dc < Lg.raioMinKm)) continue;
+        std::lock_guard<std::mutex> lk(m);
+        P &p = pos[std::size_t(i)];
+        // nome mais curto vence (o lugar em si, não uma loja dentro dele); empate: mais perto do Centro
+        if (!p.ok || nm->s.size() < p.len || (nm->s.size() == p.len && dc < p.dc)) p = {true, x, zz, nm->s.size(), dc};
+      }
+    }
+  fin = true;
+}

@@ -84,6 +84,35 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   `LugaresJundiai.json` do jogo web, comparado sem acento).
 - Teste no mapa real: 26 carros, 36 pedestres, perseguição com 3 viaturas chegando a 10 m, 0 alocações no sistema.
 
+## Fase 4: missões em Lua (melhoradas), táxi, Guia e NPCs com nome — PRONTA
+
+- **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
+  cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
+  nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
+- **Missões melhores que as do jogo web**, todas em lugares reais do Guia: história original em 8 missões com
+  etapas variadas — entrar no carro, ir até, **corrida com pontos de passagem** (Corredor Cultural), **carga frágil**
+  (vinho da Rota da Uva até o Mercadão, quebra se bater), **perseguir e fechar** um esportivo que foge para a Estação,
+  **fugir da blitz**, **corridas de táxi**, **escolha com dois caminhos** (a maleta do Parque da Cidade: devolver no
+  Paço ou ficar com o dinheiro e fugir) e o **final** na Serra do Japi com tela de estatísticas. Falhou: recomeça.
+- **Índice dos lugares do Guia** (`game/PlacesIndex`): thread em segundo plano que acha cada lugar no município inteiro
+  (Overture places, com cache) — missões e GPS sabem onde fica um lugar antes do bloco dele carregar.
+- **Táxi** (`game/Taxi`, tecla **T** dentro do táxi): passageiro acenando na calçada, destino no Guia, taxímetro
+  (bandeirada + km; R$ 5,04/km bandeira 2 da Prefeitura), gorjeta, batida deixa bravo, com polícia ele desce.
+- **NPCs com nome** (`game/NamedNpcs`): funcionário de cada lugar real por perto (padeiro, frentista, caixa…), **E** conversa.
+- **Guia de Jundiaí** (tecla **G**): os 22 lugares, distância, curiosidade, marcar no GPS (coluna de luz); chegar perto mostra a curiosidade.
+
+## Fase 5: HUD, som, toque, jogo salvo e versões de PC — PRONTA (web/Android: ver abaixo)
+
+- **HUD:** missão e objetivo, ligação no celular, opções de escolha, estrelas, dinheiro, táxi, distância do destino,
+  diálogos, **minimapa** com as ruas reais girando com a câmera, viaturas piscando e o destino.
+- **Som procedural** (`audio/Som`): motor com câmbio, sirene brasileira de dois tons pela distância, buzina (H), batidas.
+- **Toque:** joystick + botões (E, freio, táxi, Guia) — liga sozinho com toque na tela ou com `ATJ_TOQUE=1`.
+- **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro e lugares visitados.
+- **Versões de PC no CI**: Linux (`.tar.gz`) e **Windows** (`.zip`, Visual Studio + vcpkg) na Release `cpp-vN`.
+- **Web e Android ainda não:** a versão web precisa de threads no navegador (exige os cabeçalhos COOP/COEP, que o
+  GitHub Pages não envia) e do `fetch` do Emscripten no lugar do libcurl; a Android precisa do NDK e de um curl
+  compilado para Android. O jogo publicado no Pages e no APK continua sendo o de JavaScript.
+
 ## Compilar e jogar
 
 Precisa de CMake ≥ 3.24, compilador C++20 e git (o CMake baixa raylib e Jolt).
@@ -95,7 +124,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair · WASD mover · Shift correr · Espaço freio de mão · mouse câmera
+# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão · T táxi · G Guia · H buzina · 1/2 escolha · mouse câmera
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 

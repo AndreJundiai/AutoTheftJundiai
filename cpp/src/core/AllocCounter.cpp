@@ -13,6 +13,14 @@
 #include <Jolt/Core/Memory.h>
 
 static std::atomic<std::uint64_t> gCount{0}, gPoolHits{0};
+#if defined(_WIN32)
+#include <malloc.h>
+static void *alignedAlloc(std::size_t a, std::size_t n) { return _aligned_malloc(n, a); }
+static void alignedFree(void *p) { _aligned_free(p); }
+#else
+static void *alignedAlloc(std::size_t a, std::size_t n) { return std::aligned_alloc(a, (n + a - 1) / a * a); }
+static void alignedFree(void *p) { std::free(p); }
+#endif
 static std::atomic<int> gTrace{0};
 
 static void traceOne() {
@@ -26,7 +34,7 @@ static void traceOne() {
 }
 static void *sysAlloc(std::size_t n, std::size_t align = 16) {
   ++gCount; traceOne();
-  return align <= 16 ? std::malloc(n ? n : 1) : std::aligned_alloc(align, (n + align - 1) / align * align);
+  return align <= 16 ? std::malloc(n ? n : 1) : alignedAlloc(align, n);
 }
 
 // ---------------- operator new global (contado) ----------------
@@ -71,7 +79,7 @@ void poolFree(void *p) {
   if (!p) return;
   unsigned char *blk = static_cast<unsigned char *>(p) - HDR;
   const std::uint32_t c = *reinterpret_cast<std::uint32_t *>(blk);
-  if (c == BIG) { std::free(blk); return; }
+  if (c == BIG) { alignedFree(blk); return; }
   std::lock_guard<std::mutex> lk(gPool.m);
   Free *f = reinterpret_cast<Free *>(blk); f->next = gPool.free[c]; gPool.free[c] = f;
 }
@@ -93,7 +101,7 @@ void joltAlignedFree(void *p) { poolFree(p); }
 
 namespace Alloc {
 void install() {
-  if (!gPool.arena) gPool.arena = static_cast<unsigned char *>(std::aligned_alloc(HDR, ARENA)); // a ÚNICA reserva grande
+  if (!gPool.arena) gPool.arena = static_cast<unsigned char *>(alignedAlloc(HDR, ARENA)); // a ÚNICA reserva grande
   JPH::Allocate = joltAlloc; JPH::Reallocate = joltRealloc; JPH::Free = joltFree;
   JPH::AlignedAllocate = joltAlignedAlloc; JPH::AlignedFree = joltAlignedFree;
 }

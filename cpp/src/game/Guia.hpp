@@ -10,6 +10,7 @@
  */
 struct Lugar {
   std::string id, nome, categoria, texto, placa1, placa2;
+  std::string nomeAscii, textoAscii; // sem acento (a fonte padrão do raylib só tem ASCII)
   std::regex re;
   float raioKm = 0, raioMinKm = 0;
 };
@@ -20,4 +21,5 @@ public:
   int match(const std::string &nome) const;
   std::vector<Lugar> lugares;
   static std::string semAcento(const std::string &s); // minúsculas ASCII
+  static std::string ascii(const std::string &s);     // tira o acento, mantém maiúsculas
 };

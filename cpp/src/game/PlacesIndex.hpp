@@ -1,0 +1,34 @@
+#pragma once
+#include "game/Guia.hpp"
+#include "map/Projection.hpp"
+#include <atomic>
+#include <mutex>
+#include <thread>
+#include <vector>
+/**
+ * Índice dos lugares do Guia no município INTEIRO, montado numa thread em segundo plano: varre os tiles de
+ * lugares do Overture (z14) que cobrem Jundiaí — com cache em disco, só baixa na 1ª vez — e escolhe, para cada
+ * lugar do Guia, o ponto de nome oficial mais curto dentro da faixa de distância do Centro (a mesma regra do jogo
+ * web). Missões, GPS e táxi perguntam aqui a posição de um lugar mesmo antes do bloco dele carregar.
+ */
+class PlacesIndex {
+public:
+  PlacesIndex(const Projection &p, const Guia &g) : proj(p), guia(g), pos(g.lugares.size()) {}
+  ~PlacesIndex() { stop = true; if (th.joinable()) th.join(); }
+  void start() { th = std::thread([this] { run(); }); }
+  /** Posição (metros locais) do lugar `i` do Guia, se já achado. */
+  bool get(int i, float &x, float &z) const;
+  int found() const;
+  float progress() const { return done.load() / float(total.load() > 0 ? total.load() : 1); }
+  bool finished() const { return fin.load(); }
+private:
+  struct P { bool ok = false; float x = 0, z = 0; std::size_t len = 0; float dc = 0; };
+  void run();
+  const Projection &proj;
+  const Guia &guia;
+  std::vector<P> pos;
+  mutable std::mutex m;
+  std::thread th;
+  std::atomic<bool> stop{false}, fin{false};
+  std::atomic<int> done{0}, total{0};
+};

@@ -85,3 +85,9 @@ void Vehicle::draw(Physics &phys, const Material &mat) const {
 }
 
 void Vehicle::unload() { UnloadMesh(bodyMesh); UnloadMesh(wheelMesh); }
+
+void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) {
+  auto &bi = phys.bodies();
+  bi.SetPositionAndRotation(body, RVec3(x, y, z), Quat::sRotation(Vec3::sAxisY(), heading), JPH::EActivation::Activate);
+  bi.SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
+}

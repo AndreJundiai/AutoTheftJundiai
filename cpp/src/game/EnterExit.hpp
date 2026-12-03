@@ -25,6 +25,8 @@ public:
   /** Um passo da máquina. `pressE` = apertou E neste quadro. Publica eventos no barramento. */
   void update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus);
   Vehicle *carro = nullptr; // carro em que está (ou entrando/saindo)
+  /** Coloca o jogador direto dentro do carro (testes). */
+  void forcar(Player &pl, Vehicle *v, EventBus<> &bus) { carro = v; estado = Estado::DIRIGINDO; pl.visible = false; bus.push({Ev::EntrouNoCarro}); }
 private:
   float t = 0;
   Vector3 de{}, para{}; // trajeto da animação de entrar/sair

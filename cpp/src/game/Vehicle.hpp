@@ -19,6 +19,8 @@ public:
   void drive(Physics &phys, const DriveInput &in);
   void draw(Physics &phys, const Material &mat) const;
   void unload();
+  /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
+  void teleport(Physics &phys, float x, float y, float z, float heading);
   Vector3 position(Physics &phys) const;
   Vector3 forward(Physics &phys) const;
   Vector3 right(Physics &phys) const;
