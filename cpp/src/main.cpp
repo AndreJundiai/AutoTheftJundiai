@@ -278,6 +278,7 @@ int main(int argc, char **argv) {
   const float scriptStart = testeMapa ? 1.2f : 0.5f; // no mapa: antes, duas fotos (vista do alto e os carros)
 
   if (dinheiroSalvo >= 0) dinheiro = dinheiroSalvo;
+  const bool rastrear = std::getenv("ATJ_RASTREAR") != nullptr; int nRastro = 0;
   while (!WindowShouldClose()) {
     const double t0 = GetTime();
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
@@ -599,10 +600,12 @@ int main(int argc, char **argv) {
       if (carregou) ++carregando;
       else {
         allocLoop += Alloc::count() - a0; poolLoop += Alloc::poolHits() - p0;
+        if (rastrear && Alloc::count() != a0 && nRastro++ < 25) std::printf("[aloc] quadro %d simT %.1f: %llu (missao %d etapa %d tipo %d, estado %d, taxi %d)\n", frames, simT, (unsigned long long)(Alloc::count() - a0), missoes.missao(), missoes.etapa(), missoes.tipoEtapa(), int(ee.estado), int(taxi.estado));
         if (!fotoNoQuadro) { cpuSum += cpu; cpuMax = std::max(cpuMax, cpu); ++medidos; }
       }
     }
-    if (frames == 200) Alloc::arm(4); // diagnóstico opcional (ATJ_RASTREAR=1)
+    { static const int qr = std::getenv("ATJ_RASTREAR_QUADRO") ? std::atoi(std::getenv("ATJ_RASTREAR_QUADRO")) : 200;
+      if (frames == qr) Alloc::arm(20); } // diagnóstico opcional (ATJ_RASTREAR=1): pilhas das alocações a partir do quadro qr
     fotoNoQuadro = false;
     if (teste && simT >= testeSeg) break;
     if (testeMissoes && missoes.terminou() && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }

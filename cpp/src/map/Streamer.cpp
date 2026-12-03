@@ -1,4 +1,5 @@
 #include "map/Streamer.hpp"
+#include "core/AllocCounter.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <algorithm>
@@ -18,6 +19,7 @@ Streamer::~Streamer() {
 }
 
 void Streamer::worker() {
+  Alloc::threadDeFundo();
   for (;;) {
     std::pair<int, int> k;
     {

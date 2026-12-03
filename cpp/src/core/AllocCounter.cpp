@@ -22,6 +22,8 @@ static void *alignedAlloc(std::size_t a, std::size_t n) { return std::aligned_al
 static void alignedFree(void *p) { std::free(p); }
 #endif
 static std::atomic<int> gTrace{0};
+// threads de carregamento (mapa, índice de lugares) não entram na conta: só o laço do jogo é medido
+static thread_local bool tFundo = false;
 
 static void traceOne() {
 #if defined(__linux__)
@@ -33,7 +35,7 @@ static void traceOne() {
 #endif
 }
 static void *sysAlloc(std::size_t n, std::size_t align = 16) {
-  ++gCount; traceOne();
+  if (!tFundo) { ++gCount; traceOne(); }
   return align <= 16 ? std::malloc(n ? n : 1) : alignedAlloc(align, n);
 }
 
@@ -105,6 +107,7 @@ void install() {
   JPH::Allocate = joltAlloc; JPH::Reallocate = joltRealloc; JPH::Free = joltFree;
   JPH::AlignedAllocate = joltAlignedAlloc; JPH::AlignedFree = joltAlignedFree;
 }
+void threadDeFundo() { tFundo = true; }
 std::uint64_t count() { return gCount.load(std::memory_order_relaxed); }
 std::uint64_t poolHits() { return gPoolHits.load(std::memory_order_relaxed); }
 void arm(int n) { if (std::getenv("ATJ_RASTREAR")) gTrace = n; }

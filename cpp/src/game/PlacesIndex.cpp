@@ -1,4 +1,5 @@
 #include "game/PlacesIndex.hpp"
+#include "core/AllocCounter.hpp"
 #include "map/MapConfig.hpp"
 #include "map/MVT.hpp"
 #include "map/PMTiles.hpp"
@@ -13,6 +14,7 @@ bool PlacesIndex::get(int i, float &x, float &z) const {
 int PlacesIndex::found() const { std::lock_guard<std::mutex> lk(m); int n = 0; for (const P &p : pos) n += p.ok; return n; }
 
 void PlacesIndex::run() {
+  Alloc::threadDeFundo();
   PMTiles pm(MapConfig::overtureUrl("places"), "overture/places");
   const int z = 14;
   const int x0 = int(TileMath::lon2x(MapConfig::OESTE, z)), x1 = int(TileMath::lon2x(MapConfig::LESTE, z));
