@@ -1,0 +1,28 @@
+# Versão C++ (cpp/): compila e roda o teste automático (roteiro entrar/dirigir/sair, zero alocação no laço).
+name: C++
+
+on:
+  push:
+    branches: [main]
+    paths: ['cpp/**', '.github/workflows/cpp.yml']
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependências (X11/OpenGL + tela virtual)
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev xvfb
+      - name: Compilar
+        run: |
+          cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build cpp/build -j
+      - name: Teste (roteiro + zero alocação)
+        working-directory: cpp/build
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-cpp
+          path: cpp/build/teste/*.png

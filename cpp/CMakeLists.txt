@@ -1,0 +1,62 @@
+# Auto Theft Jundiaí — versão C++ (fase 1: base jogável).
+# Dependências baixadas pelo CMake (FetchContent via git, versões fixas):
+#   raylib 6.2 (janela, desenho, modelo glTF do Nathan com animação interpolada) · Jolt Physics v5.2.0 (carro com rodas, personagem).
+cmake_minimum_required(VERSION 3.24)
+project(AutoTheftJundiaiCpp LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+
+include(FetchContent)
+set(FETCHCONTENT_QUIET OFF)
+
+# raylib
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 6.2 GIT_SHALLOW TRUE)
+
+# Jolt Physics (o CMakeLists dele fica em Build/)
+set(DOUBLE_PRECISION OFF CACHE BOOL "" FORCE)
+set(GENERATE_DEBUG_SYMBOLS OFF CACHE BOOL "" FORCE)
+set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
+set(ENABLE_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+set(CPP_RTTI_ENABLED ON CACHE BOOL "" FORCE)
+set(TARGET_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+set(TARGET_HELLO_WORLD OFF CACHE BOOL "" FORCE)
+set(TARGET_PERFORMANCE_TEST OFF CACHE BOOL "" FORCE)
+set(TARGET_SAMPLES OFF CACHE BOOL "" FORCE)
+set(TARGET_VIEWER OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(JoltPhysics GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git GIT_TAG v5.2.0 GIT_SHALLOW TRUE SOURCE_SUBDIR Build)
+
+FetchContent_MakeAvailable(raylib JoltPhysics)
+# a textura do Nathan é JPEG; o raylib 6 vem com JPG desligado por padrão
+target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
+
+add_executable(atj
+  src/main.cpp
+  src/core/AllocCounter.cpp
+  src/physics/Physics.cpp
+  src/world/World.cpp
+  src/game/Vehicle.cpp
+  src/game/Player.cpp
+  src/game/EnterExit.cpp
+)
+target_include_directories(atj PRIVATE src)
+target_link_libraries(atj PRIVATE raylib Jolt)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
+endif()
+if(NOT MSVC)
+  target_compile_options(atj PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
+endif()
+# o modelo do Nathan e os dados vêm do jogo web (mesmo repositório)
+target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public")
+
+enable_testing()
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
+# teste automático: roteiro andar → entrar no carro → dirigir → sair; falha se alocar no loop ou se a
+# troca de estado não acontecer. Precisa de tela (use xvfb-run num servidor sem monitor).
+add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/teste)

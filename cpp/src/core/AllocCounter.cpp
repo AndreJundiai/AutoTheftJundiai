@@ -1,0 +1,103 @@
+#include "core/AllocCounter.hpp"
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
+#include <cstdio>
+#include <mutex>
+#include <new>
+#if defined(__linux__)
+#include <execinfo.h>
+#include <unistd.h>
+#endif
+#include <Jolt/Jolt.h>
+#include <Jolt/Core/Memory.h>
+
+static std::atomic<std::uint64_t> gCount{0}, gPoolHits{0};
+static std::atomic<int> gTrace{0};
+
+static void traceOne() {
+#if defined(__linux__)
+  int left = gTrace.load();
+  if (left <= 0 || !gTrace.compare_exchange_strong(left, left - 1)) return;
+  void *fr[14]; const int n = backtrace(fr, 14);
+  const char sep[] = "--- alocacao no sistema:\n"; (void)!write(2, sep, sizeof sep - 1);
+  backtrace_symbols_fd(fr, n, 2);
+#endif
+}
+static void *sysAlloc(std::size_t n, std::size_t align = 16) {
+  ++gCount; traceOne();
+  return align <= 16 ? std::malloc(n ? n : 1) : std::aligned_alloc(align, (n + align - 1) / align * align);
+}
+
+// ---------------- operator new global (contado) ----------------
+void *operator new(std::size_t n) { if (void *p = sysAlloc(n)) return p; throw std::bad_alloc(); }
+void *operator new[](std::size_t n) { if (void *p = sysAlloc(n)) return p; throw std::bad_alloc(); }
+void operator delete(void *p) noexcept { std::free(p); }
+void operator delete[](void *p) noexcept { std::free(p); }
+void operator delete(void *p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void *p, std::size_t) noexcept { std::free(p); }
+
+// ---------------- pool do Jolt (arena + listas livres por classe de tamanho) ----------------
+namespace {
+constexpr std::size_t HDR = 64;                    // cabeçalho: guarda a classe; mantém o bloco alinhado a 64
+constexpr int MIN_SHIFT = 6, MAX_SHIFT = 20;       // classes 64 B … 1 MB
+constexpr int NCLASS = MAX_SHIFT - MIN_SHIFT + 1;
+constexpr std::size_t ARENA = 32u << 20;           // 32 MB reservados no início
+constexpr std::uint32_t BIG = 0xFFFFFFFFu;         // marca de bloco grande (fora do pool)
+struct Free { Free *next; };
+struct Pool {
+  unsigned char *arena = nullptr; std::size_t used = 0;
+  Free *free[NCLASS] = {};
+  std::mutex m; // o Jolt aloca das threads de física; travar um mutex não aloca
+} gPool;
+inline int classOf(std::size_t n) { int c = MIN_SHIFT; while ((std::size_t(1) << c) < n) ++c; return c - MIN_SHIFT; }
+
+void *poolAlloc(std::size_t n) {
+  const int c = classOf(n ? n : 1);
+  if (c < NCLASS) {
+    std::lock_guard<std::mutex> lk(gPool.m);
+    unsigned char *blk = nullptr;
+    if (Free *f = gPool.free[c]) { gPool.free[c] = f->next; blk = reinterpret_cast<unsigned char *>(f); }
+    else { const std::size_t sz = HDR + (std::size_t(1) << (c + MIN_SHIFT)); if (gPool.used + sz <= ARENA) { blk = gPool.arena + gPool.used; gPool.used += sz; } }
+    if (blk) { *reinterpret_cast<std::uint32_t *>(blk) = std::uint32_t(c); ++gPoolHits; return blk + HDR; }
+  }
+  // grande demais ou arena cheia: vai ao sistema (contado — não deve acontecer no laço)
+  unsigned char *blk = static_cast<unsigned char *>(sysAlloc(HDR + n, HDR));
+  *reinterpret_cast<std::uint32_t *>(blk) = BIG;
+  *reinterpret_cast<std::size_t *>(blk + 8) = n;
+  return blk + HDR;
+}
+void poolFree(void *p) {
+  if (!p) return;
+  unsigned char *blk = static_cast<unsigned char *>(p) - HDR;
+  const std::uint32_t c = *reinterpret_cast<std::uint32_t *>(blk);
+  if (c == BIG) { std::free(blk); return; }
+  std::lock_guard<std::mutex> lk(gPool.m);
+  Free *f = reinterpret_cast<Free *>(blk); f->next = gPool.free[c]; gPool.free[c] = f;
+}
+std::size_t poolSize(void *p) {
+  unsigned char *blk = static_cast<unsigned char *>(p) - HDR;
+  const std::uint32_t c = *reinterpret_cast<std::uint32_t *>(blk);
+  return c == BIG ? *reinterpret_cast<std::size_t *>(blk + 8) : std::size_t(1) << (c + MIN_SHIFT);
+}
+void *joltAlloc(std::size_t n) { return poolAlloc(n); }
+void joltFree(void *p) { poolFree(p); }
+void *joltRealloc(void *b, std::size_t, std::size_t n) {
+  void *q = poolAlloc(n);
+  if (b) { std::memcpy(q, b, std::min(poolSize(b), n)); poolFree(b); }
+  return q;
+}
+void *joltAlignedAlloc(std::size_t n, std::size_t a) { return a <= HDR ? poolAlloc(n) : sysAlloc(n, a); } // o pool já alinha a 64
+void joltAlignedFree(void *p) { poolFree(p); }
+}
+
+namespace Alloc {
+void install() {
+  if (!gPool.arena) gPool.arena = static_cast<unsigned char *>(std::aligned_alloc(HDR, ARENA)); // a ÚNICA reserva grande
+  JPH::Allocate = joltAlloc; JPH::Reallocate = joltRealloc; JPH::Free = joltFree;
+  JPH::AlignedAllocate = joltAlignedAlloc; JPH::AlignedFree = joltAlignedFree;
+}
+std::uint64_t count() { return gCount.load(std::memory_order_relaxed); }
+std::uint64_t poolHits() { return gPoolHits.load(std::memory_order_relaxed); }
+void arm(int n) { if (std::getenv("ATJ_RASTREAR")) gTrace = n; }
+}

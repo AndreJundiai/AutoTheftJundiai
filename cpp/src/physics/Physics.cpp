@@ -1,0 +1,42 @@
+#include "physics/Physics.hpp"
+#include <Jolt/RegisterTypes.h>
+#include <Jolt/Core/Factory.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <thread>
+
+using namespace JPH;
+
+Physics::Physics() {
+  if (!Allocate) RegisterDefaultAllocator(); // o jogo já instalou o pool (core/AllocCounter) antes
+  Factory::sInstance = new Factory();
+  RegisterTypes();
+  tempAlloc = std::make_unique<TempAllocatorImpl>(16 * 1024 * 1024);
+  const int threads = std::max(1, int(std::thread::hardware_concurrency()) - 1);
+  jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, threads);
+
+  // uma camada de broadphase por camada de objeto; estático não colide com estático
+  bpLayers = std::make_unique<BroadPhaseLayerInterfaceTable>(Layer::COUNT, 2);
+  bpLayers->MapObjectToBroadPhaseLayer(Layer::STATIC, BroadPhaseLayer(0));
+  bpLayers->MapObjectToBroadPhaseLayer(Layer::MOVING, BroadPhaseLayer(1));
+  pairFilter = std::make_unique<ObjectLayerPairFilterTable>(Layer::COUNT);
+  pairFilter->EnableCollision(Layer::MOVING, Layer::STATIC);
+  pairFilter->EnableCollision(Layer::MOVING, Layer::MOVING);
+  objVsBp = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(*bpLayers, 2, *pairFilter, Layer::COUNT);
+
+  sys.Init(/*bodies*/ 8192, /*mutexes*/ 0, /*pares*/ 8192, /*contatos*/ 4096, *bpLayers, *objVsBp, *pairFilter);
+  sys.SetGravity(Vec3(0, -9.81f, 0));
+}
+
+Physics::~Physics() {
+  UnregisterTypes();
+  delete Factory::sInstance;
+  Factory::sInstance = nullptr;
+}
+
+BodyID Physics::addStaticBox(Vec3 he, RVec3 c) {
+  BodyCreationSettings s(new BoxShape(he), c, Quat::sIdentity(), EMotionType::Static, Layer::STATIC);
+  return bodies().CreateAndAddBody(s, EActivation::DontActivate);
+}
+
+void Physics::step(float dt) { sys.Update(dt, 2, tempAlloc.get(), jobs.get()); }

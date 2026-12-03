@@ -3,3 +3,4 @@ dist/
 public/map/jundiai/
 .bake-cache/
 osm-cache/
+cpp/build/

@@ -1,0 +1,16 @@
+#pragma once
+#include <cstdint>
+/**
+ * Memória do jogo:
+ *  - conta TODA alocação no sistema (operator new do C++ + alocador do Jolt que caiu no malloc);
+ *  - dá ao Jolt um ALOCADOR DE POOL: arena de 32 MB reservada no início, com listas livres por tamanho
+ *    (64 B … 1 MB). O Jolt aloca a cada passo ao reorganizar a árvore de colisão (BroadPhase); com o pool,
+ *    esses pedidos reaproveitam blocos da arena e nada vem do sistema dentro do laço.
+ * Diretriz do projeto: proibido new/malloc em Update/Render → use pools e arenas.
+ */
+namespace Alloc {
+void install();                // liga o pool e o contador no Jolt (depois de criar o mundo físico)
+std::uint64_t count();         // alocações no SISTEMA (malloc/new) até agora — no laço deve ficar parado
+std::uint64_t poolHits();      // pedidos do Jolt atendidos pela arena (reaproveitamento, sem malloc)
+void arm(int n);               // diagnóstico: com ATJ_RASTREAR=1, imprime a pilha das próximas n alocações no sistema
+}
