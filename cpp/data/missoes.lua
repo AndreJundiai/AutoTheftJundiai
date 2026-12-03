@@ -67,42 +67,6 @@ missoes = {
     etapas = {
       { tipo = "entrar_carro", texto = "Entre num carro" },
       { tipo = "fugir", estrelas = 3, prazo = 240, texto = "Despiste a policia (3 estrelas)" },
-    },
-  },
-  {
-    id = "bandeirada", titulo = "Bandeirada", recompensa = 400,
-    ligacao = { de = "Cooperativa de Taxi", texto = "Falta motorista hoje. Pega o taxi branco e faz duas corridas pra gente?" },
-    etapas = {
-      { tipo = "entrar_carro", carro = "taxi", texto = "Entre no taxi branco (placa amarela no teto)" },
-      { tipo = "taxi", corridas = 2, texto = "Aperte T para ligar o taximetro e faca 2 corridas" },
-    },
-  },
-  {
-    id = "maleta", titulo = "A Maleta do Parque", recompensa = 0,
-    ligacao = { de = "Desconhecido", texto = "Tem uma maleta esquecida no Parque da Cidade. Quem chegar primeiro, leva." },
-    etapas = {
-      { tipo = "ir_ate", lugar = "parque-cidade", prazo = 360, texto = "Va ate o Parque da Cidade" },
-      { tipo = "escolha", texto = "Dentro da maleta: R$ 1.500 e um cracha da Prefeitura. E agora?",
-        opcoes = {
-          { texto = "1 - Devolver no Paco Municipal (honesto)", etapas = {
-              { tipo = "ir_ate", lugar = "paco", prazo = 360, texto = "Devolva a maleta no Paco Municipal" },
-              { tipo = "esperar", segundos = 3, texto = "Prefeitura: 'Obrigado, cidadao! Aqui uma recompensa.'" } } },
-          { texto = "2 - Ficar com o dinheiro (a policia vai atras)", etapas = {
-              { tipo = "fugir", estrelas = 2, prazo = 240, texto = "Ficou com a maleta: despiste a policia!" },
-              { tipo = "ir_ate", lugar = "jayme-cintra", prazo = 300, texto = "Esconda a maleta perto do Estadio Jayme Cintra" } } },
-        } },
-    },
-    ao_concluir = function()
-      if jogo.var.escolha == 1 then jogo.dinheiro(500); jogo.hud("Recompensa da Prefeitura: R$ 500")
-      else jogo.dinheiro(1500); jogo.hud("Ficou com R$ 1.500 (e a consciencia pesada)") end
-    end,
-  },
-  {
-    id = "final", titulo = "FINAL: O Mirante do Japi", recompensa = 2000,
-    ligacao = { de = "Tio Ze", texto = "Andre, voce virou lenda em Jundiai. Me encontra no alto da Serra do Japi pra ver o por do sol." },
-    etapas = {
-      { tipo = "entrar_carro", texto = "Pegue um carro" },
-      { tipo = "ir_ate", lugar = "serra-japi", prazo = 600, texto = "Suba ate a Serra do Japi" },
       { tipo = "fim" },
     },
   },

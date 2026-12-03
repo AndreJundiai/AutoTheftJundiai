@@ -89,11 +89,11 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **Missões melhores que as do jogo web**, todas em lugares reais do Guia: história original em 8 missões com
+- **Missões melhores que as do jogo web**, todas em lugares reais do Guia: história original em 5 missões com
   etapas variadas — entrar no carro, ir até, **corrida com pontos de passagem** (Corredor Cultural), **carga frágil**
-  (vinho da Rota da Uva até o Mercadão, quebra se bater), **perseguir e fechar** um esportivo que foge para a Estação,
-  **fugir da blitz**, **corridas de táxi**, **escolha com dois caminhos** (a maleta do Parque da Cidade: devolver no
-  Paço ou ficar com o dinheiro e fugir) e o **final** na Serra do Japi com tela de estatísticas. Falhou: recomeça.
+  (vinho da Rota da Uva até o Mercadão, quebra se bater), **perseguir e fechar** um esportivo que foge para a Estação
+  e **fugir da blitz**, que termina o jogo com a tela de estatísticas. Falhou: recomeça. O motor ainda aceita as etapas
+  `taxi` e `escolha` (dois caminhos) para missões novas; o táxi continua livre pela tecla T.
 - **Índice dos lugares do Guia** (`game/PlacesIndex`): thread em segundo plano que acha cada lugar no município inteiro
   (Overture places, com cache) — missões e GPS sabem onde fica um lugar antes do bloco dele carregar.
 - **Táxi** (`game/Taxi`, tecla **T** dentro do táxi): passageiro acenando na calçada, destino no Guia, taxímetro
@@ -124,7 +124,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão · T táxi · G Guia · H buzina · 1/2 escolha · mouse câmera
+# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão · T táxi · G Guia · H buzina · mouse câmera
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 
