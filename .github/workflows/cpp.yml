@@ -34,6 +34,7 @@ jobs:
           cp cpp/build/atj pacote/AutoTheftJundiai/
           cp -r public/models/nathan pacote/AutoTheftJundiai/assets/models/
           cp src/map/LugaresJundiai.json cpp/data/missoes.lua pacote/AutoTheftJundiai/assets/
+          cp -r cpp/data/fonts pacote/AutoTheftJundiai/assets/
           tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
       - uses: actions/upload-artifact@v4
         with:
@@ -69,6 +70,7 @@ jobs:
           Copy-Item cpp/build/Release/*.exe, cpp/build/Release/*.dll $d
           Copy-Item -Recurse public/models/nathan "$d/assets/models/"
           Copy-Item src/map/LugaresJundiai.json, cpp/data/missoes.lua "$d/assets/"
+          Copy-Item -Recurse cpp/data/fonts "$d/assets/"
           Compress-Archive -Path $d -DestinationPath AutoTheftJundiai-cpp-windows.zip
       - uses: actions/upload-artifact@v4
         with:

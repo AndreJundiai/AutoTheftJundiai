@@ -13,7 +13,7 @@
 #include <vector>
 
 /** Trecho de rua de carro (malha viária do trânsito e posição dos carros). */
-struct RoadPiece { float ax, az, bx, bz, w; };
+struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; }; // nome: índice em ChunkData::nomesRuas
 /** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
 struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; };
 class Guia;
@@ -28,10 +28,12 @@ struct ChunkData {
   static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
-  MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: LOD sem janelas (blocos longe)
+  MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: não usado (as janelas agora são do shader)
+  MeshData props;   // árvores e postes (geometria mesclada: um desenho por bloco)
   std::vector<PlaceInfo> places;
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
+  std::vector<std::string> nomesRuas;
   int nBuildings = 0, nRoads = 0;
   bool ok = false;
 };
@@ -45,10 +47,12 @@ public:
 private:
   using TileP = std::shared_ptr<const MVT::Tile>;
   TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
+  struct Obra; // dados temporários da montagem de um bloco (contornos de prédio, calçadas e árvores a pôr)
   void buildTerrain(ChunkData &c);
-  void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, std::vector<float> &cv, std::vector<std::uint32_t> &ci);
-  void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
-  void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water);
+  void buildSidewalksAndTrees(ChunkData &c, Obra &o);
+  void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
+  void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
+  void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o);
   void buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const;
   const Projection &proj;

@@ -43,19 +43,20 @@ void Streamer::upload(ChunkData &c) {
   Live L{};
   L.cx = c.cx; L.cz = c.cz; L.nBuildings = c.nBuildings; L.nRoads = c.nRoads;
   auto mk = [](const MeshData &d) { Model md{}; if (d.verts()) md = LoadModelFromMesh(d.upload()); return md; };
-  L.terrain = mk(c.terrain); L.roads = mk(c.roads); L.areas = mk(c.areas); L.buildings = mk(c.buildings); L.buildingsFar = mk(c.buildingsFar);
+  L.terrain = mk(c.terrain); L.roads = mk(c.roads); L.areas = mk(c.areas); L.buildings = mk(c.buildings); L.buildingsFar = mk(c.buildingsFar); L.props = mk(c.props);
   L.places = std::move(c.places);
   auto &bi = phys.bodies();
   if (c.groundShape) L.ground = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   if (c.buildShape) L.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   L.pieces = std::move(c.roadPieces);
+  L.nomesRuas = std::move(c.nomesRuas);
   live.push_back(std::move(L));
   ++version;
 }
 
 void Streamer::unload(std::size_t i) {
   Live &L = live[i];
-  for (Model *md : {&L.terrain, &L.roads, &L.areas, &L.buildings, &L.buildingsFar}) if (md->meshCount) UnloadModel(*md);
+  for (Model *md : {&L.terrain, &L.roads, &L.areas, &L.buildings, &L.buildingsFar, &L.props}) if (md->meshCount) UnloadModel(*md);
   auto &bi = phys.bodies();
   for (JPH::BodyID id : {L.ground, L.build}) if (!id.IsInvalid()) { bi.RemoveBody(id); bi.DestroyBody(id); }
   live.erase(live.begin() + std::ptrdiff_t(i));
@@ -139,9 +140,39 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
     if (dist > ChunkData::SIZE * 0.8f && (d.x * f.x + d.z * f.z) / dist < -0.35f) continue;
     // LOD: bloco longe da câmera desenha os prédios sem janelas (metade dos triângulos)
     const Model *pred = dist > 650.f && l.buildingsFar.meshCount ? &l.buildingsFar : &l.buildings;
-    for (const Model *md : {&l.terrain, &l.areas, &l.roads, pred}) {
+    const Model *arv = dist < 900.f ? &l.props : nullptr; // árvores e postes só nos blocos perto
+    for (const Model *md : {&l.terrain, &l.areas, &l.roads, pred, arv}) {
+      if (!md) continue;
       if (!md->meshCount) continue;
       md->materials[0].shader = fog;
+      DrawModel(*md, {0, 0, 0}, 1.f, WHITE);
+    }
+  }
+}
+
+const char *Streamer::nomeRua(float x, float z) const {
+  const char *best = nullptr; float bd = 25.f;
+  for (const Live &l : live) {
+    const float x0 = l.cx * ChunkData::SIZE, z0 = l.cz * ChunkData::SIZE;
+    if (x < x0 - 30 || x > x0 + ChunkData::SIZE + 30 || z < z0 - 30 || z > z0 + ChunkData::SIZE + 30) continue;
+    for (const RoadPiece &r : l.pieces) {
+      if (r.nome < 0) continue;
+      const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz;
+      const float t = l2 > 0 ? std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
+      const float d = std::hypot(x - (r.ax + vx * t), z - (r.az + vz * t));
+      if (d < bd) { bd = d; best = l.nomesRuas[std::size_t(r.nome)].c_str(); }
+    }
+  }
+  return best;
+}
+
+void Streamer::drawCasters(Vector3 foco, float r, const Shader &depth) const {
+  for (const Live &l : live) {
+    const float x0 = l.cx * ChunkData::SIZE, z0 = l.cz * ChunkData::SIZE;
+    if (foco.x + r < x0 || foco.x - r > x0 + ChunkData::SIZE || foco.z + r < z0 || foco.z - r > z0 + ChunkData::SIZE) continue;
+    for (const Model *md : {&l.buildings, &l.props}) {
+      if (!md->meshCount) continue;
+      md->materials[0].shader = depth;
       DrawModel(*md, {0, 0, 0}, 1.f, WHITE);
     }
   }

@@ -26,6 +26,8 @@ public:
   /** Pede/solta blocos em volta de (px, pz) e envia até 1 bloco pronto. Chamar todo quadro. */
   void update(float px, float pz);
   void draw(const Camera3D &cam, const Shader &fog) const;
+  /** Passada da sombra: só prédios e árvores perto de `foco` (raio r), com o shader de profundidade. */
+  void drawCasters(Vector3 foco, float r, const Shader &depth) const;
   /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
   void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
   void setGuia(const Guia *g) { builder.setGuia(g); }
@@ -37,6 +39,8 @@ public:
   bool loadBlocking(float px, float pz, float timeoutS);
   /** Ponto de rua mais perto (para pôr o carro na rua). */
   bool nearestRoad(float x, float z, Vector3 &pos, float &heading) const;
+  /** Nome da rua mais perto (até 25 m) ou nullptr. O texto vive enquanto o bloco estiver carregado. */
+  const char *nomeRua(float x, float z) const;
   float height(float x, float z) const { return ter.height(x, z); }
   int chunks() const { return int(live.size()); }
   int buildings() const { int n = 0; for (const Live &l : live) n += l.nBuildings; return n; }
@@ -46,10 +50,11 @@ public:
   bool busy = false; // este quadro enviou/descartou um bloco
 private:
   struct Live {
-    int cx, cz; Model terrain{}, roads{}, areas{}, buildings{}, buildingsFar{};
+    int cx, cz; Model terrain{}, roads{}, areas{}, buildings{}, buildingsFar{}, props{};
     std::vector<PlaceInfo> places;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;
+    std::vector<std::string> nomesRuas;
     int nBuildings = 0, nRoads = 0;
   };
   void worker();

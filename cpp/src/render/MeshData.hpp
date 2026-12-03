@@ -5,36 +5,47 @@
 #include <cstring>
 #include <vector>
 /**
- * Malha em memória (CPU), montada nas threads de carregamento: posições, normais e cores por vértice
- * (sem índices). A luz do sol é calculada AQUI, uma vez, e fica gravada na cor do vértice — no jogo o
- * shader só aplica a névoa: iluminação de graça por quadro. Vira Mesh do raylib na thread principal.
+ * Malha em memória (CPU), montada nas threads de carregamento: posições, normais, cores, UV e o MATERIAL de
+ * cada vértice (sem índices). O shader do mundo (render/Fog.hpp) desenha a superfície pelo material:
+ *   uv  = coordenadas em METROS (parede: ao longo × altura; rua: através 0..1 × ao longo; telhado: beiral × água)
+ *   inf = (material, parâmetro) — ver Mat abaixo. Material 0 = cor lisa (carros, pessoas, árvores).
+ * A luz (sol, céu, sombra) é do shader: muda com a hora do dia. Vira Mesh do raylib na thread principal.
  */
+namespace Mat { // materiais do shader do mundo (inf.x)
+constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VIDRO = 5, IGREJA = 6, MURO = 7,
+                TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18;
+}
 struct MeshData {
-  std::vector<float> pos, nrm;
+  std::vector<float> pos, nrm, uv, inf;
   std::vector<std::uint8_t> col;
+  float mat = Mat::LISO, param = 0; // material dos próximos triângulos
+  std::uint8_t alpha = 255;         // canal alfa dos próximos vértices (na rua: largura da pista ×10)
   static constexpr float SUN_X = 0.42f, SUN_Y = 0.78f, SUN_Z = 0.46f; // direção do sol (normalizada ~1)
   std::size_t verts() const { return pos.size() / 3; }
-  /** Cor com a luz do sol + céu (ambiente) para a normal n. */
-  static Color lit(Color c, float nx, float ny, float nz, float extra = 1.f) {
-    const float d = std::fmax(0.f, nx * SUN_X + ny * SUN_Y + nz * SUN_Z);
-    const float k = (0.50f + 0.62f * d + 0.08f * ny) * extra;
+  /** Cor base (albedo). A luz agora é do shader; `extra` escurece (oclusão gravada, ex.: pé da parede). */
+  static Color lit(Color c, float, float, float, float extra = 1.f) {
+    const float k = extra;
     auto ch = [&](unsigned char v) { const float f = v * k; return (unsigned char)(f > 255 ? 255 : f < 0 ? 0 : f); };
     return {ch(c.r), ch(c.g), ch(c.b), 255};
   }
   /** Triângulo a → b → c (anti-horário visto de fora); a normal sai do sentido. */
-  void tri(Vector3 a, Vector3 b, Vector3 c, Color col0, bool light = true) {
+  void tri(Vector3 a, Vector3 b, Vector3 c, Color col0, bool light = true) { static const Vector2 z{0, 0}; triUV(a, b, c, z, z, z, col0, light); }
+  /** Triângulo com UV (metros) por vértice. */
+  void triUV(Vector3 a, Vector3 b, Vector3 c, Vector2 ta, Vector2 tb, Vector2 tc, Color col0, bool light = true) {
     const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
     float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const float l = std::sqrt(nx * nx + ny * ny + nz * nz);
     if (l > 0) { nx /= l; ny /= l; nz /= l; }
     const Color cc = light ? lit(col0, nx, ny, nz) : col0;
+    for (const Vector2 &t : {ta, tb, tc}) { uv.insert(uv.end(), {t.x, t.y}); inf.insert(inf.end(), {mat, param}); }
     for (const Vector3 &p : {a, b, c}) {
       pos.insert(pos.end(), {p.x, p.y, p.z});
       nrm.insert(nrm.end(), {nx, ny, nz});
-      col.insert(col.end(), {cc.r, cc.g, cc.b, 255});
+      col.insert(col.end(), {cc.r, cc.g, cc.b, alpha});
     }
   }
   void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cc, bool light = true) { tri(a, b, c, cc, light); tri(a, c, d, cc, light); }
+  void quadUV(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, Color cc) { triUV(a, b, c, ta, tb, tc, cc); triUV(a, c, d, ta, tc, td, cc); }
   /** Quad com a face virada para FORA de `center` (para sólidos convexos: não depende da ordem dos vértices). */
   void quadOut(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cc, Vector3 center, bool light = true) {
     const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
@@ -56,6 +67,10 @@ struct MeshData {
     std::memcpy(m.normals, nrm.data(), nrm.size() * sizeof(float));
     m.colors = (unsigned char *)MemAlloc(unsigned(col.size()));
     std::memcpy(m.colors, col.data(), col.size());
+    m.texcoords = (float *)MemAlloc(unsigned(uv.size() * sizeof(float)));
+    std::memcpy(m.texcoords, uv.data(), uv.size() * sizeof(float));
+    m.texcoords2 = (float *)MemAlloc(unsigned(inf.size() * sizeof(float)));
+    std::memcpy(m.texcoords2, inf.data(), inf.size() * sizeof(float));
     UploadMesh(&m, false);
     return m;
   }

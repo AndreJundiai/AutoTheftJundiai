@@ -113,6 +113,27 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   GitHub Pages não envia) e do `fetch` do Emscripten no lugar do libcurl; a Android precisa do NDK e de um curl
   compilado para Android. O jogo publicado no Pages e no APK continua sendo o de JavaScript.
 
+## Visual igual ao do jogo JS (depois da fase 5)
+
+Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png`; fotos de todos os lugares do Guia em
+`docs/capturas/cpp/lugares-turisticos/` (geradas por `atj --fotos-lugares 3000 pasta`, do alto e ao nível da rua).
+
+- **Um shader para o mundo inteiro** (`render/Fog.hpp`), porte dos materiais do `WorldBuilder.js`: fachada por tipo de
+  prédio (casa com porta, janela e garagem; comércio com vitrine e toldo; galpão com portão; tijolo aparente; pele de
+  vidro; igreja com vitrais; janelas acesas à noite), telha cerâmica, laje, asfalto com faixas pintadas e faixa de
+  pedestre nas esquinas, calçada com mosaico português no Centro, grama, água com reflexo do céu e trilho com dormentes.
+- **Tipo de cada prédio pelos dados**: nome do prédio e lugares do Overture dentro dele (igreja, comércio, indústria,
+  Paço, shopping, estação); igrejas ganham duas torres com pináculo (a Catedral, as maiores); casas, telhado de quatro águas.
+- **Luz da hora do dia** (`render/Timecyc.hpp`, o mesmo timecyc do JS) e **sombra do sol** (`render/Shadow.hpp`, mapa
+  de profundidade 2048² seguindo a câmera); céu em degradê e neblina dourada.
+- **Filtro final** (`render/Post.hpp`): o mesmo "grade" do PostFX do JS (dourado nos claros, frio nas sombras, curva de
+  filme, granulação e vinheta).
+- **Ruas vivas**: calçada com meio-fio, árvores nas calçadas e nos parques, postes de luz nas avenidas (geometria
+  mesclada: um desenho por bloco).
+- **HUD como o do JS** (`render/Hud.hpp`): fonte Inter (OFL, `data/fonts`), relógio, estrelas, dinheiro "R$ 1.234,56",
+  minimapa redondo com o nome da rua, cartão do Guia com acentos, créditos dos dados. F3 mostra o painel técnico.
+- **PC fraco**: `ATJ_SOMBRA=0` desliga a sombra e `ATJ_FILTRO=0` o filtro final; `ATJ_HORA=18.5` fixa a hora.
+
 ## Compilar e jogar
 
 Precisa de CMake ≥ 3.24, compilador C++20 e git (o CMake baixa raylib e Jolt).
