@@ -41,20 +41,23 @@ void Streamer::upload(ChunkData &c) {
   Live L{};
   L.cx = c.cx; L.cz = c.cz; L.nBuildings = c.nBuildings; L.nRoads = c.nRoads;
   auto mk = [](const MeshData &d) { Model md{}; if (d.verts()) md = LoadModelFromMesh(d.upload()); return md; };
-  L.terrain = mk(c.terrain); L.roads = mk(c.roads); L.areas = mk(c.areas); L.buildings = mk(c.buildings);
+  L.terrain = mk(c.terrain); L.roads = mk(c.roads); L.areas = mk(c.areas); L.buildings = mk(c.buildings); L.buildingsFar = mk(c.buildingsFar);
+  L.places = std::move(c.places);
   auto &bi = phys.bodies();
   if (c.groundShape) L.ground = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   if (c.buildShape) L.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   L.pieces = std::move(c.roadPieces);
   live.push_back(std::move(L));
+  ++version;
 }
 
 void Streamer::unload(std::size_t i) {
   Live &L = live[i];
-  for (Model *md : {&L.terrain, &L.roads, &L.areas, &L.buildings}) if (md->meshCount) UnloadModel(*md);
+  for (Model *md : {&L.terrain, &L.roads, &L.areas, &L.buildings, &L.buildingsFar}) if (md->meshCount) UnloadModel(*md);
   auto &bi = phys.bodies();
   for (JPH::BodyID id : {L.ground, L.build}) if (!id.IsInvalid()) { bi.RemoveBody(id); bi.DestroyBody(id); }
   live.erase(live.begin() + std::ptrdiff_t(i));
+  ++version;
 }
 
 void Streamer::update(float px, float pz) {
@@ -132,10 +135,23 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
     const Vector3 d{cx - cam.position.x, 0, cz - cam.position.z};
     const float dist = std::sqrt(d.x * d.x + d.z * d.z);
     if (dist > ChunkData::SIZE * 0.8f && (d.x * f.x + d.z * f.z) / dist < -0.35f) continue;
-    for (const Model *md : {&l.terrain, &l.areas, &l.roads, &l.buildings}) {
+    // LOD: bloco longe da câmera desenha os prédios sem janelas (metade dos triângulos)
+    const Model *pred = dist > 650.f && l.buildingsFar.meshCount ? &l.buildingsFar : &l.buildings;
+    for (const Model *md : {&l.terrain, &l.areas, &l.roads, pred}) {
       if (!md->meshCount) continue;
       md->materials[0].shader = fog;
       DrawModel(*md, {0, 0, 0}, 1.f, WHITE);
     }
+  }
+}
+
+void Streamer::drawSigns(const Camera3D &cam, const Texture2D *tex, int nTex) const {
+  for (const Live &l : live) for (const PlaceInfo &p : l.places) {
+    if (p.lugar < 0 || p.lugar >= nTex) continue;
+    const float d = std::hypot(p.x - cam.position.x, p.z - cam.position.z);
+    if (d > 320.f) continue;
+    const float g = ter.height(p.x, p.z);
+    DrawCylinder({p.x, g, p.z}, 0.12f, 0.12f, 3.2f, 8, Color{90, 92, 96, 255});                      // poste
+    DrawBillboard(cam, tex[p.lugar], {p.x, g + 4.0f, p.z}, 3.6f, WHITE);                                // placa marrom com o nome
   }
 }

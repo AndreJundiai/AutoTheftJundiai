@@ -12,8 +12,11 @@
 #include <string>
 #include <vector>
 
-/** Trecho de rua de carro (para posicionar carros e, na fase 3, o trânsito). */
+/** Trecho de rua de carro (malha viária do trânsito e posição dos carros). */
 struct RoadPiece { float ax, az, bx, bz, w; };
+/** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
+struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; };
+class Guia;
 
 /**
  * Tudo de um bloco de mapa (quadrado de SIZE metros), montado numa THREAD DE CARREGAMENTO:
@@ -25,7 +28,8 @@ struct ChunkData {
   static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
-  MeshData terrain, roads, areas, buildings;
+  MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: LOD sem janelas (blocos longe)
+  std::vector<PlaceInfo> places;
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
   int nBuildings = 0, nRoads = 0;
@@ -36,6 +40,7 @@ struct ChunkData {
 class ChunkBuilder {
 public:
   ChunkBuilder(const Projection &p, Terrain &t);
+  void setGuia(const Guia *g) { guia = g; }
   bool build(ChunkData &c);
 private:
   using TileP = std::shared_ptr<const MVT::Tile>;
@@ -44,10 +49,12 @@ private:
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, std::vector<float> &cv, std::vector<std::uint32_t> &ci);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water);
+  void buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const;
   const Projection &proj;
   Terrain &ter;
-  PMTiles pmBuild, pmTrans, pmBase;
+  PMTiles pmBuild, pmTrans, pmBase, pmPlaces;
+  const Guia *guia = nullptr;
   std::map<std::string, TileP> cache; // tiles decodificados (os blocos vizinhos usam os mesmos)
   std::vector<std::string> cacheOrder;
   std::mutex cacheM;

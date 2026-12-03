@@ -1,0 +1,43 @@
+#pragma once
+#include "map/ChunkBuilder.hpp"
+#include <cstdint>
+#include <vector>
+
+/**
+ * Malha viária das ruas REAIS carregadas (trechos de RoadPiece dos blocos do mapa): nós nas pontas dos trechos
+ * (pontas iguais = mesmo nó, então os cruzamentos se ligam sozinhos) e arestas com a largura da via.
+ * Refeita só quando um bloco entra/sai (quadro de carregamento). Consultas e A* usam buffers PRÉ-ALOCADOS no
+ * rebuild: no laço do jogo nada aloca.
+ */
+class RoadGraph {
+public:
+  struct Node { float x, z; std::uint32_t first, count; }; // arestas em adj[first .. first+count)
+  struct Edge { std::uint32_t a, b; float len, w; };
+  std::vector<Node> nodes;
+  std::vector<Edge> edges;
+  std::vector<std::uint32_t> adj; // índices de aresta por nó
+
+  /** Reconstrói a partir de trechos (pode alocar: chamar só em quadro de carregamento). */
+  void build(const std::vector<const std::vector<RoadPiece> *> &pieces);
+  bool empty() const { return edges.empty(); }
+  /** Aresta mais perto de (x,z) e o ponto nela (t em metros desde o nó a). -1 se vazio. */
+  int nearestEdge(float x, float z, float &t, float maxDist = 1e9f) const;
+  /** Nó mais perto (grade espacial). */
+  int nearestNode(float x, float z) const;
+  /**
+   * A* de `from` até `to` (nós), no máximo `maxIt` iterações. Escreve o caminho (nós) em `out` (capacidade fixa,
+   * do fim para o começo) e devolve o tamanho; 0 se não achou. Sem alocação.
+   */
+  int astar(int from, int to, int *out, int outCap, int maxIt = 6000);
+  std::uint32_t version = 0; // muda a cada rebuild (quem guarda índices sabe que precisa reencaixar)
+private:
+  // grade espacial: células de 50 m → lista de nós
+  static constexpr float CELL = 50.f;
+  int gx0 = 0, gz0 = 0, gw = 0, gh = 0;
+  std::vector<std::uint32_t> cellStart, cellNodes;
+  // buffers do A* (do tamanho de nodes, alocados no build)
+  std::vector<float> gScore;
+  std::vector<int> cameFrom;
+  std::vector<std::uint32_t> stamp, heap;
+  std::uint32_t curStamp = 1;
+};

@@ -1,0 +1,23 @@
+#pragma once
+#include <regex>
+#include <string>
+#include <vector>
+/**
+ * Guia de Jundiaí em C++: lê o MESMO arquivo de dados do jogo web (src/map/LugaresJundiai.json): nome, categoria,
+ * busca (expressão regular do nome oficial), curiosidade e placa. Posição: sempre dos dados do mapa em tempo de
+ * execução (nada embutido). A comparação é sem acento e sem maiúsculas (std::regex trabalha em bytes; o JSON
+ * usa classes como [ãa], que viram [aa] depois de tirar o acento dos dois lados).
+ */
+struct Lugar {
+  std::string id, nome, categoria, texto, placa1, placa2;
+  std::regex re;
+  float raioKm = 0, raioMinKm = 0;
+};
+class Guia {
+public:
+  bool load(const std::string &jsonPath);
+  /** Índice do lugar cujo nome oficial bate com `nome`, ou -1. Seguro entre threads (só leitura). */
+  int match(const std::string &nome) const;
+  std::vector<Lugar> lugares;
+  static std::string semAcento(const std::string &s); // minúsculas ASCII
+};

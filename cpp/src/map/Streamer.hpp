@@ -26,6 +26,13 @@ public:
   /** Pede/solta blocos em volta de (px, pz) e envia até 1 bloco pronto. Chamar todo quadro. */
   void update(float px, float pz);
   void draw(const Camera3D &cam, const Shader &fog) const;
+  /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
+  void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
+  void setGuia(const Guia *g) { builder.setGuia(g); }
+  /** Todos os trechos de rua carregados (para a malha viária) — muda quando `version` muda. */
+  void roadLists(std::vector<const std::vector<RoadPiece> *> &out) const { out.clear(); for (const Live &l : live) out.push_back(&l.pieces); }
+  template <class F> void forEachPlace(F &&f) const { for (const Live &l : live) for (const PlaceInfo &p : l.places) f(p); }
+  std::uint32_t version = 0; // muda quando um bloco entra/sai
   /** Espera o bloco de (px, pz) ficar pronto (tela de carregamento). */
   bool loadBlocking(float px, float pz, float timeoutS);
   /** Ponto de rua mais perto (para pôr o carro na rua). */
@@ -39,7 +46,8 @@ public:
   bool busy = false; // este quadro enviou/descartou um bloco
 private:
   struct Live {
-    int cx, cz; Model terrain{}, roads{}, areas{}, buildings{};
+    int cx, cz; Model terrain{}, roads{}, areas{}, buildings{}, buildingsFar{};
+    std::vector<PlaceInfo> places;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;
     int nBuildings = 0, nRoads = 0;

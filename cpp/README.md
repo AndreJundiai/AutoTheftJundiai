@@ -69,6 +69,21 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   normais. O tempo de quadro aqui (~75 ms) é do desenho por software de ~800 mil triângulos; numa placa de vídeo comum
   isso é rápido. **LOD** (menos detalhe longe) e instancing de janelas ficam para a fase 3/5 (celular).
 
+## Fase 3: trânsito, pedestres, polícia, LOD e placas — PRONTA
+
+- **Malha viária** (`ai/RoadGraph`) das ruas reais carregadas: nós nas pontas (cruzamentos se ligam sozinhos), grade
+  espacial e **A\* sem alocação** (buffers criados no rebuild, que só acontece quando um bloco entra/sai).
+- **Trânsito em ECS** (`ai/Traffic`, um array por componente, pool de 26): mão direita, freia atrás de quem está na
+  frente, reduz nas curvas, escolhe o caminho nos cruzamentos; nasce fora da vista e some longe. Cada carro é um
+  **corpo cinemático** no Jolt (o seu carro bate neles de verdade). Os 5 modelos de carro em 6 cores.
+- **Polícia** (no mesmo pool): com estrelas, até 4 viaturas com giroflex perseguem pelo **A\*** e, perto, vão direto.
+  **Preso** se ficar 3 s parado com viatura colada (fiança de 10%); a polícia **perde o rastro** longe por 12 s.
+- **Pedestres em ECS** (`ai/Peds`, pool de 36): andam na calçada, fogem de carro rápido, **caem** se atropelados
+  (procurado +1). Boneco leve com braços e pernas balançando.
+- **LOD:** blocos longe desenham os prédios sem janelas. **Placas de turismo** nos lugares do Guia (o mesmo
+  `LugaresJundiai.json` do jogo web, comparado sem acento).
+- Teste no mapa real: 26 carros, 36 pedestres, perseguição com 3 viaturas chegando a 10 m, 0 alocações no sistema.
+
 ## Compilar e jogar
 
 Precisa de CMake ≥ 3.24, compilador C++20 e git (o CMake baixa raylib e Jolt).
@@ -97,7 +112,5 @@ salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (Ope
 
 ## Próximas fases
 
-3. **Trânsito, pedestres e polícia** em ECS (arrays por componente), nascendo só perto do jogador, com pools;
-   LOD dos blocos (menos detalhe longe) e lugares do Guia/placas.
 4. **Missões, táxi, Guia de Jundiaí, NPCs com nome**, lendo os mesmos JSON do jogo web; roteiros em Lua.
 5. **HUD completo, toque, som (miniaudio)** e builds: web (Emscripten → GitHub Pages), Android (NDK) e PC.

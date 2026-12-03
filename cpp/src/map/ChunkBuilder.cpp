@@ -1,6 +1,7 @@
 #include "map/ChunkBuilder.hpp"
 #include "map/MapConfig.hpp"
 #include "map/Triangulate.hpp"
+#include "game/Guia.hpp"
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <algorithm>
@@ -34,7 +35,8 @@ void roadStyle(const std::string &cls, float &w, int &rank, bool &car) {
 
 ChunkBuilder::ChunkBuilder(const Projection &p, Terrain &t)
     : proj(p), ter(t), pmBuild(MapConfig::overtureUrl("buildings"), "overture/buildings"),
-      pmTrans(MapConfig::overtureUrl("transportation"), "overture/transportation"), pmBase(MapConfig::overtureUrl("base"), "overture/base") {
+      pmTrans(MapConfig::overtureUrl("transportation"), "overture/transportation"), pmBase(MapConfig::overtureUrl("base"), "overture/base"),
+      pmPlaces(MapConfig::overtureUrl("places"), "overture/places") {
   proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cxJ, czJ);
 }
 
@@ -122,6 +124,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         const Vector3 &a = pts[i], &b = pts[(i + 1) % n];
         const Vector3 ab{a.x, base, a.z}, bb{b.x, base, b.z}, bt{b.x, top, b.z}, at{a.x, top, a.z};
         c.buildings.quad(ab, bb, bt, at, wall);
+        c.buildingsFar.quad(ab, bb, bt, at, wall);
         // colisão: as mesmas paredes
         const std::uint32_t k = std::uint32_t(cv.size() / 3);
         for (const Vector3 &q : {ab, bb, bt, at}) cv.insert(cv.end(), {q.x, q.y, q.z});
@@ -143,6 +146,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           const Tri::P &p0 = poly[tris[i]], &p1 = poly[tris[i + 1]], &p2 = poly[tris[i + 2]];
           const Vector3 A3{p0.x, top, p0.z}, B3{p1.x, top, p1.z}, C3{p2.x, top, p2.z};
           c.buildings.tri(A3, C3, B3, roof); // earcut devolve anti-horário: invertido = para cima
+          c.buildingsFar.tri(A3, C3, B3, roof);
           const std::uint32_t k = std::uint32_t(cv.size() / 3);
           for (const Vector3 &q : {A3, C3, B3}) cv.insert(cv.end(), {q.x, q.y, q.z});
           ci.insert(ci.end(), {k, k + 1, k + 2});
@@ -241,6 +245,30 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
   }
 }
 
+// ---------------- lugares com nome (Overture places): Guia (placas), táxi, NPCs, missões ----------------
+void ChunkBuilder::buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty) {
+  std::vector<MVT::Ring> pts; std::vector<Vector3> loc;
+  const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
+  for (const MVT::Feature &f : L.features) {
+    if (f.type != 1) continue;
+    const MVT::Value *nm = L.prop(f, "@name"), *conf = L.prop(f, "confidence");
+    if (!nm || nm->kind != MVT::Value::STR || (conf && conf->kind == MVT::Value::NUM && conf->d < 0.4)) continue;
+    MVT::geometry(f, pts);
+    if (pts.empty() || pts[0].empty()) continue;
+    toLocal(pts[0], L.extent, z, tx, ty, loc);
+    const float x = loc[0].x, zz = loc[0].z;
+    if (x < c.x0 || x >= x1 || zz < c.z0 || zz >= z1) continue;
+    int lugar = guia ? guia->match(nm->s) : -1;
+    if (lugar >= 0) { // faixa de distância do Centro (homônimos com endereço errado ficam de fora)
+      const auto &Lg = guia->lugares[std::size_t(lugar)];
+      const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;
+      if ((Lg.raioKm > 0 && dc > Lg.raioKm) || (Lg.raioMinKm > 0 && dc < Lg.raioMinKm)) lugar = -1;
+    }
+    const MVT::Value *cat = L.prop(f, "basic_category");
+    c.places.push_back({x, zz, lugar, nm->s, cat && cat->kind == MVT::Value::STR ? cat->s : std::string()});
+  }
+}
+
 bool ChunkBuilder::build(ChunkData &c) {
   c.x0 = c.cx * ChunkData::SIZE; c.z0 = c.cz * ChunkData::SIZE;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
@@ -256,6 +284,7 @@ bool ChunkBuilder::build(ChunkData &c) {
       if (z == 14) {
         if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, cv, ci);
         if (TileP t = tile(pmTrans, "t", 14, tx, ty)) if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty);
+        if (TileP t = tile(pmPlaces, "p", 14, tx, ty)) if (const MVT::Layer *L = t->layer("place")) buildPlaces(c, *L, 14, tx, ty);
       } else if (TileP t = tile(pmBase, "a", 13, tx, ty)) {
         if (const MVT::Layer *L = t->layer("land_use")) buildAreas(c, *L, 13, tx, ty, false);
         if (const MVT::Layer *L = t->layer("water")) buildAreas(c, *L, 13, tx, ty, true);

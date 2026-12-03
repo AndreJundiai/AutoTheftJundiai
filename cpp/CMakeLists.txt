@@ -31,7 +31,9 @@ set(TARGET_SAMPLES OFF CACHE BOOL "" FORCE)
 set(TARGET_VIEWER OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(JoltPhysics GIT_REPOSITORY https://github.com/jrouwe/JoltPhysics.git GIT_TAG v5.2.0 GIT_SHALLOW TRUE SOURCE_SUBDIR Build)
 
-FetchContent_MakeAvailable(raylib JoltPhysics)
+FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3 GIT_SHALLOW TRUE)
+set(JSON_BuildTests OFF CACHE INTERNAL "")
+FetchContent_MakeAvailable(raylib JoltPhysics json)
 # a textura do Nathan é JPEG; o raylib 6 vem com JPG desligado por padrão
 target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
 
@@ -50,13 +52,17 @@ add_executable(atj
   src/map/ChunkBuilder.cpp
   src/map/Streamer.cpp
   src/game/CarModels.cpp
+  src/game/Guia.cpp
+  src/ai/RoadGraph.cpp
+  src/ai/Traffic.cpp
+  src/ai/Peds.cpp
   src/tools/TesteDados.cpp
 )
 target_include_directories(atj PRIVATE src)
 find_package(Threads REQUIRED)
 find_package(CURL REQUIRED)
 find_package(ZLIB REQUIRED)
-target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads)
+target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
 endif()
@@ -64,7 +70,7 @@ if(NOT MSVC)
   target_compile_options(atj PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
 endif()
 # o modelo do Nathan e os dados vêm do jogo web (mesmo repositório)
-target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public")
+target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map")
 
 enable_testing()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
@@ -76,5 +82,5 @@ set_tests_properties(dados_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_B
 add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/teste)
 # o mesmo roteiro no MAPA REAL de Jundiaí (blocos em threads, relevo, ruas, prédios); usa o cache depois da 1ª vez
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
-add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 16 ${CMAKE_BINARY_DIR}/teste-mapa)
+add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 32 ${CMAKE_BINARY_DIR}/teste-mapa)
 set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 600)
