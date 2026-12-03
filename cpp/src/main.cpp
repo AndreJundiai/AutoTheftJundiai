@@ -156,7 +156,8 @@ int main(int argc, char **argv) {
   const bool testeCidade = argc >= 3 && std::strcmp(argv[1], "--teste") == 0;
   const bool testeMapa = argc >= 3 && std::strcmp(argv[1], "--teste-mapa") == 0;
   const bool testeMissoes = argc >= 3 && std::strcmp(argv[1], "--teste-missoes") == 0;
-  const bool teste = testeCidade || testeMapa || testeMissoes;
+  const bool testeFotos = argc >= 3 && std::strcmp(argv[1], "--fotos-lugares") == 0; // uma foto do alto de cada lugar do Guia
+  const bool teste = testeCidade || testeMapa || testeMissoes || testeFotos;
   const bool cidadeTeste = testeCidade || (argc >= 2 && std::strcmp(argv[1], "--cidade-teste") == 0);
   const float testeSeg = teste ? float(std::atof(argv[2])) : 0;
   const char *saida = argc >= 4 ? argv[3] : ".";
@@ -210,7 +211,7 @@ int main(int argc, char **argv) {
   PlacesIndex lugaresIdx(proj, guia);
   if (usaMapa) lugaresIdx.start();
   Missions missoes(guia, lugaresIdx);
-  const bool temMissoes = usaMapa && missoes.load(arquivo("missoes.lua", ATJ_MISSOES)) && !testeMapa;
+  const bool temMissoes = usaMapa && missoes.load(arquivo("missoes.lua", ATJ_MISSOES)) && !testeMapa && !testeFotos;
   Taxi taxi;
   NamedNpcs npcs;
   int alvoIdx = -1, alvoDest = -1;
@@ -278,6 +279,7 @@ int main(int argc, char **argv) {
   const float scriptStart = testeMapa ? 1.2f : 0.5f; // no mapa: antes, duas fotos (vista do alto e os carros)
 
   if (dinheiroSalvo >= 0) dinheiro = dinheiroSalvo;
+  int fotoI = 0; float fotoEspera = 0;
   const bool rastrear = std::getenv("ATJ_RASTREAR") != nullptr; int nRastro = 0;
   while (!WindowShouldClose()) {
     const double t0 = GetTime();
@@ -352,6 +354,22 @@ int main(int argc, char **argv) {
         else if (taxi.estado == Taxi::LEVANDO) levar(taxi.destX + 3, taxi.destZ + 3, 0);
       }
       else if (te == 7) tecla = 2; // escolhe ficar com a maleta (cobre a fuga + esconderijo)
+    }
+
+    // ---- --fotos-lugares: leva o carro até cada lugar do Guia, espera o bloco carregar e fotografa do alto ----
+    float fotoLX = 0, fotoLZ = 0; bool fotoLugarAgora = false;
+    if (testeFotos && usaMapa) {
+      if (ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
+      else {
+        while (fotoI < int(guia.lugares.size()) && !lugaresIdx.get(fotoI, fotoLX, fotoLZ) && lugaresIdx.finished()) ++fotoI;
+        if (fotoI >= int(guia.lugares.size())) break;
+        if (lugaresIdx.get(fotoI, fotoLX, fotoLZ)) {
+          const bool pronto = mapa->ready(fotoLX, fotoLZ);
+          ee.carro->teleport(phys, fotoLX + 4, mapa->height(fotoLX + 4, fotoLZ + 4) + 40.f, fotoLZ + 4, 0); // fica no alto, fora da foto
+          fotoEspera = pronto ? fotoEspera + dt : 0.f;
+          fotoLugarAgora = fotoEspera > 2.5f; // bloco pronto e vizinhos assentados
+        }
+      }
     }
 
     // ---- entrar/sair (máquina de estados) ----
@@ -489,6 +507,10 @@ int main(int argc, char **argv) {
       const Vector3 mid{roadPos.x - fx * 15, roadPos.y + 0.6f, roadPos.z - fz * 15};
       cam.target = mid; cam.position = {mid.x + rx * 9 + fx * 9, mid.y + 3.5f, mid.z + rz * 9 + fz * 9};
     }
+    if (fotoLugarAgora) { // mesmo enquadramento das capturas do jogo JS: de cima, a ~45°
+      const float h = mapa->height(fotoLX, fotoLZ);
+      cam.target = {fotoLX, h + 6, fotoLZ}; cam.position = {fotoLX + 55, h + 60, fotoLZ + 55};
+    }
     // teste: perseguição — câmera do alto mostrando a viatura mais perto e o jogador
     bool fotoPolicia = false;
     if (testeMapa && tPerseg > 0 && !shotPolicia && transito.police() > 0 && transito.nearestPolice(foco.x, foco.z) < 45.f) {
@@ -591,6 +613,11 @@ int main(int argc, char **argv) {
     if (teste && saiu && !shot2) { shot2 = true; screenshot(saida, "saiu.png"); fotoNoQuadro = true; if (testeMapa) { procurado.add(2); tPerseg = simT; } }
     if (testeMapa && tPerseg > 0) { maxPolicia = std::max(maxPolicia, transito.police()); minDistPolicia = std::min(minDistPolicia, transito.nearestPolice(foco.x, foco.z)); }
     if (testeMapa) { maxTransito = std::max(maxTransito, transito.active()); maxPedestres = std::max(maxPedestres, pedestres.active()); }
+    if (fotoLugarAgora) {
+      screenshot(saida, TextFormat("%02d-%s.png", fotoI + 1, guia.lugares[std::size_t(fotoI)].id.c_str()));
+      std::printf("foto %02d %s\n", fotoI + 1, guia.lugares[std::size_t(fotoI)].id.c_str()); std::fflush(stdout);
+      fotoNoQuadro = true; ++fotoI; fotoEspera = 0;
+    }
     if (fotoPolicia) { shotPolicia = true; screenshot(saida, "policia.png"); fotoNoQuadro = true; }
 
     // ---- medições do teste: quadros normais (sem bloco do mapa entrando/saindo) ----
