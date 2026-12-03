@@ -1,0 +1,55 @@
+#pragma once
+#include "map/MVT.hpp"
+#include "map/PMTiles.hpp"
+#include "map/Projection.hpp"
+#include "map/Terrain.hpp"
+#include "render/MeshData.hpp"
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Collision/Shape/Shape.h>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+/** Trecho de rua de carro (para posicionar carros e, na fase 3, o trânsito). */
+struct RoadPiece { float ax, az, bx, bz, w; };
+
+/**
+ * Tudo de um bloco de mapa (quadrado de SIZE metros), montado numa THREAD DE CARREGAMENTO:
+ * malhas na memória (com a luz do sol já nas cores) e formas de colisão do Jolt. A thread principal
+ * só envia as malhas à GPU e cria os corpos (barato) — ver map/Streamer.
+ */
+struct ChunkData {
+  static constexpr float SIZE = 800.f;
+  static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
+  int cx = 0, cz = 0;
+  float x0 = 0, z0 = 0;
+  MeshData terrain, roads, areas, buildings;
+  JPH::RefConst<JPH::Shape> groundShape, buildShape;
+  std::vector<RoadPiece> roadPieces;
+  int nBuildings = 0, nRoads = 0;
+  bool ok = false;
+};
+
+/** Monta blocos a partir do Overture (prédios, ruas, parques/água) e do relevo. Seguro para várias threads. */
+class ChunkBuilder {
+public:
+  ChunkBuilder(const Projection &p, Terrain &t);
+  bool build(ChunkData &c);
+private:
+  using TileP = std::shared_ptr<const MVT::Tile>;
+  TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
+  void buildTerrain(ChunkData &c);
+  void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, std::vector<float> &cv, std::vector<std::uint32_t> &ci);
+  void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
+  void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water);
+  void toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const;
+  const Projection &proj;
+  Terrain &ter;
+  PMTiles pmBuild, pmTrans, pmBase;
+  std::map<std::string, TileP> cache; // tiles decodificados (os blocos vizinhos usam os mesmos)
+  std::vector<std::string> cacheOrder;
+  std::mutex cacheM;
+  float cxJ = 0, czJ = 0; // Centro de Jundiaí (altura dos prédios)
+};

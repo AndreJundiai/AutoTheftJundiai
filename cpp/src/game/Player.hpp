@@ -18,6 +18,7 @@ public:
   void draw(float dt);
   void teleport(JPH::RVec3 pos);
   void unload();
+  void setShader(Shader s) { for (int i = 0; i < model.materialCount; ++i) model.materials[i].shader = s; }
   Vector3 position() const;
   float heading = 0, speed = 0;
   bool visible = true;

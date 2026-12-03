@@ -1,0 +1,56 @@
+#include "map/Terrain.hpp"
+#include "net/Http.hpp"
+#include "raylib.h"
+#include <cmath>
+#include <mutex>
+#include <string>
+
+static std::int64_t keyOf(int x, int y) { return (std::int64_t(x) << 32) | std::uint32_t(y); }
+
+bool Terrain::loadTile(int x, int y) {
+  { std::shared_lock lk(m); if (tiles.count(keyOf(x, y))) return true; }
+  const std::string name = std::to_string(Z) + "-" + std::to_string(x) + "-" + std::to_string(y) + ".png";
+  const std::string path = Http::cacheDir() + "/relevo/" + name;
+  std::vector<std::uint8_t> png;
+  if (!Http::readFile(path, png)) {
+    const std::string url = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/" + std::to_string(Z) + "/" + std::to_string(x) + "/" + std::to_string(y) + ".png";
+    if (Http::get(url, png) != 200 || png.empty()) return false;
+    Http::writeFile(path, png);
+  }
+  Image img = LoadImageFromMemory(".png", png.data(), int(png.size()));
+  if (!img.data) return false;
+  ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  auto h = std::make_shared<std::vector<float>>(std::size_t(img.width) * img.height);
+  const unsigned char *px = static_cast<const unsigned char *>(img.data);
+  for (std::size_t i = 0; i < h->size(); ++i) (*h)[i] = px[i * 4] * 256.f + px[i * 4 + 1] + px[i * 4 + 2] / 256.f - 32768.f;
+  UnloadImage(img);
+  std::unique_lock lk(m);
+  tiles[keyOf(x, y)] = std::move(h);
+  return true;
+}
+
+bool Terrain::ensure(float x0, float z0, float x1, float z1) {
+  double lonA, latA, lonB, latB;
+  proj.toLonLat(x0, z0, lonA, latA); proj.toLonLat(x1, z1, lonB, latB);
+  const int tx0 = int(TileMath::lon2x(std::min(lonA, lonB), Z)), tx1 = int(TileMath::lon2x(std::max(lonA, lonB), Z));
+  const int ty0 = int(TileMath::lat2y(std::max(latA, latB), Z)), ty1 = int(TileMath::lat2y(std::min(latA, latB), Z));
+  bool ok = true;
+  for (int x = tx0; x <= tx1; ++x) for (int y = ty0; y <= ty1; ++y) ok &= loadTile(x, y);
+  return ok;
+}
+
+float Terrain::height(float x, float z) const {
+  double lon, lat; proj.toLonLat(x, z, lon, lat);
+  const double fx = TileMath::lon2x(lon, Z) * 256.0 - 0.5, fy = TileMath::lat2y(lat, Z) * 256.0 - 0.5;
+  const int ix = int(std::floor(fx)), iy = int(std::floor(fy));
+  const float ax = float(fx - ix), ay = float(fy - iy);
+  std::shared_lock lk(m);
+  auto sample = [&](int px, int py) -> float {
+    const int tx = px >> 8, ty = py >> 8;
+    auto it = tiles.find(keyOf(tx, ty));
+    if (it == tiles.end()) return h0; // sem dado ainda: plano na altura da origem
+    return (*it->second)[std::size_t(py & 255) * 256 + std::size_t(px & 255)];
+  };
+  const float a = sample(ix, iy), b = sample(ix + 1, iy), c = sample(ix, iy + 1), d = sample(ix + 1, iy + 1);
+  return (a + (b - a) * ax) * (1 - ay) + (c + (d - c) * ax) * ay - h0;
+}

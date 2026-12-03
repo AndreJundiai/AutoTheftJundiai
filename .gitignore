@@ -4,3 +4,5 @@ public/map/jundiai/
 .bake-cache/
 osm-cache/
 cpp/build/
+cache-mapa/
+cpp/cache-mapa/

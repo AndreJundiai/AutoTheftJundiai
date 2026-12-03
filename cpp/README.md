@@ -49,15 +49,38 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 | `src/game/Player.*` | jogador a pé + Nathan animado |
 | `src/game/EnterExit.*` | máquina de estados entrar/sair |
 
+## Fase 2: mapa real de Jundiaí + modelos de carro — PRONTA
+
+- **Dados em tempo de execução, nada embutido:** leitor de **PMTiles v3** (porte do `PMTiles.js`) por HTTP Range com
+  libcurl, decodificador de **vector tiles (MVT/protobuf)** escrito à mão, **relevo real** (AWS Terrarium). Tudo vai
+  para o cache em disco (`cache-mapa/` ou `ATJ_CACHE`): área visitada abre sem internet.
+- **Mundo em blocos de 800 m** (`map/Streamer`): 3×3 blocos em volta de quem joga; **2 threads de carregamento**
+  baixam, decodificam e montam malhas + colisão; a thread principal envia **no máximo 1 bloco por quadro** e descarta
+  os longe; blocos atrás da câmera não são desenhados; **névoa** esconde a borda.
+- **Bloco** (`map/ChunkBuilder`): terreno 128×128 (malha + `HeightFieldShape` do Jolt), **prédios do contorno real**
+  (altura real do Overture quando existe; senão estimativa típica de Jundiaí), telhado triangulado (ear clipping),
+  janelas por andar, colisão `MeshShape`; **ruas** com largura por tipo acompanhando o relevo; **parques e água**.
+  A luz do sol fica gravada na cor dos vértices: zero custo de iluminação por quadro.
+- **5 modelos de carro** (`game/CarModels`): sedã, hatch, picape (caçamba aberta), táxi (placa no teto) e esportivo
+  (aerofólio) — carroceria chanfrada, para-brisa/vidro traseiro inclinados, colunas, faróis, lanternas, grade,
+  para-choques, retrovisores; rodas com pneu e aro de 5 raios girando com a suspensão do Jolt. Colisão em 2 caixas.
+- Começa no **Dom Olívio (Rua do Retiro)**, com os 5 carros estacionados na rua mais perto, na mão direita.
+- Medido (OpenGL por **software**, sem placa de vídeo): 12 blocos, 16 mil prédios, 0 alocações no sistema nos quadros
+  normais. O tempo de quadro aqui (~75 ms) é do desenho por software de ~800 mil triângulos; numa placa de vídeo comum
+  isso é rápido. **LOD** (menos detalhe longe) e instancing de janelas ficam para a fase 3/5 (celular).
+
 ## Compilar e jogar
 
 Precisa de CMake ≥ 3.24, compilador C++20 e git (o CMake baixa raylib e Jolt).
-Linux: `sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev`.
+Linux: `sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libcurl4-openssl-dev zlib1g-dev`.
+Windows: instale curl e zlib pelo vcpkg (`vcpkg install curl zlib`) e passe `-DCMAKE_TOOLCHAIN_FILE=.../vcpkg.cmake`.
 
 ```bash
 cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
-./cpp/build/atj            # E entrar/sair · WASD mover · Shift correr · Espaço freio de mão · mouse câmera
+./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
+./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
+# E entrar/sair · WASD mover · Shift correr · Espaço freio de mão · mouse câmera
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 
@@ -66,14 +89,15 @@ Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução ger
 ```bash
 cd cpp/build && ctest --output-on-failure          # num servidor sem monitor: xvfb-run -a ctest ...
 ```
-Roteiro: anda até o carro → entra → acelera, faz curva, freia → sai. **Reprova** se não entrar/sair, se o carro
+Três testes: `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
+teste) e `roteiro_mapa_real` (o mesmo roteiro no mapa real). Roteiro: anda até o carro → entra → acelera, faz curva, freia → sai. **Reprova** se não entrar/sair, se o carro
 andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laço**. Imprime tempo médio e pior quadro e
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,
 0 alocações no sistema, 18 blocos do pool reaproveitados por quadro (o Jolt).
 
 ## Próximas fases
 
-2. **Mapa real de Jundiaí:** leitor do Overture (PMTiles) e do OSM em C++, blocos montados em threads, relevo.
-3. **Trânsito, pedestres e polícia** em ECS (arrays por componente), nascendo só perto do jogador, com pools.
+3. **Trânsito, pedestres e polícia** em ECS (arrays por componente), nascendo só perto do jogador, com pools;
+   LOD dos blocos (menos detalhe longe) e lugares do Guia/placas.
 4. **Missões, táxi, Guia de Jundiaí, NPCs com nome**, lendo os mesmos JSON do jogo web; roteiros em Lua.
 5. **HUD completo, toque, som (miniaudio)** e builds: web (Emscripten → GitHub Pages), Android (NDK) e PC.

@@ -43,9 +43,20 @@ add_executable(atj
   src/game/Vehicle.cpp
   src/game/Player.cpp
   src/game/EnterExit.cpp
+  src/net/Http.cpp
+  src/map/PMTiles.cpp
+  src/map/MVT.cpp
+  src/map/Terrain.cpp
+  src/map/ChunkBuilder.cpp
+  src/map/Streamer.cpp
+  src/game/CarModels.cpp
+  src/tools/TesteDados.cpp
 )
 target_include_directories(atj PRIVATE src)
-target_link_libraries(atj PRIVATE raylib Jolt)
+find_package(Threads REQUIRED)
+find_package(CURL REQUIRED)
+find_package(ZLIB REQUIRED)
+target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
 endif()
@@ -59,4 +70,11 @@ enable_testing()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
 # teste automático: roteiro andar → entrar no carro → dirigir → sair; falha se alocar no loop ou se a
 # troca de estado não acontecer. Precisa de tela (use xvfb-run num servidor sem monitor).
+# dados do mapa real (Overture + relevo), sem janela; precisa de internet na 1ª vez (depois usa o cache)
+add_test(NAME dados_mapa_real COMMAND atj --teste-dados)
+set_tests_properties(dados_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa")
 add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/teste)
+# o mesmo roteiro no MAPA REAL de Jundiaí (blocos em threads, relevo, ruas, prédios); usa o cache depois da 1ª vez
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
+add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 16 ${CMAKE_BINARY_DIR}/teste-mapa)
+set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 600)

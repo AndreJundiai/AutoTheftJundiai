@@ -17,13 +17,13 @@ using JPH::IgnoreSingleBodyFilter;
 // porta do motorista: lado esquerdo do carro (lado = −1) ou direito (+1), no nível do chão
 Vector3 EnterExit::portaMotorista(Physics &phys, const Vehicle &v, float lado) {
   const Vector3 c = v.position(phys), r = v.right(phys), f = v.forward(phys);
-  return {c.x + r.x * lado * (Vehicle::halfW + 0.7f) + f.x * 0.3f, 0.05f, c.z + r.z * lado * (Vehicle::halfW + 0.7f) + f.z * 0.3f};
+  return {c.x + r.x * lado * (v.halfW() + 0.7f) + f.x * 0.3f, c.y - 0.1f, c.z + r.z * lado * (v.halfW() + 0.7f) + f.z * 0.3f}; // altura do carro (relevo)
 }
 
 // o lugar para sair está livre? raio do centro do carro até o ponto (ignorando o próprio carro)
 bool EnterExit::livre(Physics &phys, const Vehicle &v, Vector3 p) const {
   const Vector3 c = v.position(phys);
-  const RVec3 o(c.x, 0.9f, c.z);
+  const RVec3 o(c.x, c.y + 0.4f, c.z);
   const Vec3 d(p.x - c.x, 0, p.z - c.z);
   RRayCast ray{o, d};
   RayCastResult hit;
@@ -39,7 +39,8 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
     Vehicle *best = nullptr; float bd = tune.raioPorta;
     const Vector3 p = pl.position();
     for (int i = 0; i < nCars; ++i) {
-      const float d = Vector3Distance({p.x, 0, p.z}, portaMotorista(phys, *cars[i], -1));
+      const Vector3 door = portaMotorista(phys, *cars[i], -1);
+      const float d = std::hypot(p.x - door.x, p.z - door.z); // no plano (o relevo não conta)
       if (d < bd) { bd = d; best = cars[i]; }
     }
     if (!best) return;
@@ -69,7 +70,7 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
   case Estado::SAINDO: {
     t += dt;
     if (t >= tune.tempoSair) {
-      pl.teleport(RVec3(para.x, para.y, para.z));
+      pl.teleport(RVec3(para.x, para.y + 0.3f, para.z));
       pl.visible = true; estado = Estado::APE; carro = nullptr;
       bus.push({Ev::SaiuDoCarro});
     }

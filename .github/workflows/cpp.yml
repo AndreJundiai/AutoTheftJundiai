@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Dependências (X11/OpenGL + tela virtual)
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev xvfb
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libcurl4-openssl-dev zlib1g-dev xvfb
       - name: Compilar
         run: |
           cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
@@ -25,4 +25,6 @@ jobs:
         if: always()
         with:
           name: capturas-cpp
-          path: cpp/build/teste/*.png
+          path: |
+            cpp/build/teste/*.png
+            cpp/build/teste-mapa/*.png
