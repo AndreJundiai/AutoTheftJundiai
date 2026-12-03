@@ -197,7 +197,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     const int lug = cur.lugares[std::size_t(ponto)];
     if (!pos(lug, x, z)) { std::snprintf(objBuf, sizeof objBuf, "Corrida: localizando os pontos..."); t -= dt; break; }
     const float d = std::hypot(x - c.px, z - c.pz);
-    std::snprintf(objBuf, sizeof objBuf, "Corrida %d/%d: %s · %.0f m%s", ponto + 1, int(cur.lugares.size()), lug >= 0 ? guia.lugares[std::size_t(lug)].nome.c_str() : "?", d, tempo);
+    std::snprintf(objBuf, sizeof objBuf, "Corrida %d/%d: %s · %.0f m%s", ponto + 1, int(cur.lugares.size()), lug >= 0 ? guia.lugares[std::size_t(lug)].nomeAscii.c_str() : "?", d, tempo);
     if (d < cur.raio) { ++ponto; bus.push({Ev::Chegou, float(ponto)}); }
     break;
   }
