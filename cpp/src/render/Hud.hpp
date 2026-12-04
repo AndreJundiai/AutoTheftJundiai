@@ -17,7 +17,7 @@ inline Fontes load(const char *semibold, const char *bold) {
   int n = 0;
   for (int c = 32; c < 127; ++c) cps[n++] = c;
   for (int c = 160; c < 256; ++c) cps[n++] = c;
-  for (int c : {0x2605, 0x2606, 0x2192, 0x2022, 0x2014}) cps[n++] = c; // ★ ☆ → • —
+  for (int c : {0x2605, 0x2606, 0x2192, 0x2022, 0x2014, 0x2026, 0x2713}) cps[n++] = c; // ★ ☆ → • — … ✓
   Fontes f;
   f.reg = LoadFontEx(semibold, 40, cps, n);
   f.bold = LoadFontEx(bold, 48, cps, n);
@@ -44,7 +44,7 @@ inline void cartao(float x, float y, float w, float h, unsigned char a = 200) {
   DrawRectangleRoundedLinesEx({x, y, w, h}, std::fmin(0.5f, 14.f / std::fmin(w, h)), 8, 1.f, Color{255, 255, 255, 28});
 }
 /** Texto quebrado em linhas dentro da largura w. Devolve a altura usada. */
-inline float quebrar(const Font &f, const char *s, float x, float y, float w, float tam, Color c, bool desenhar = true) {
+inline float quebrar(const Font &f, const char *s, float x, float y, float w, float tam, Color c, bool desenhar = true, bool sombra = false) {
   char linha[512]; std::size_t nl = 0;
   float yy = y;
   const char *p = s;
@@ -56,12 +56,12 @@ inline float quebrar(const Font &f, const char *s, float x, float y, float w, fl
     if (nt) teste[nt++] = ' ';
     std::memcpy(teste + nt, p, lw); nt += lw; teste[nt] = 0;
     if (nl && largura(f, teste, tam) > w) { // não cabe: fecha a linha
-      linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, false);
+      linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, sombra);
       yy += tam * 1.22f; std::memcpy(linha, p, lw); nl = lw;
     } else { std::memcpy(linha, teste, nt); nl = nt; }
     p = *fim ? fim + 1 : fim;
   }
-  if (nl) { linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, false); yy += tam * 1.22f; }
+  if (nl) { linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, sombra); yy += tam * 1.22f; }
   return yy - y;
 }
 /** Estrela de 5 pontas (procurado). */

@@ -7,14 +7,8 @@
  *    lidos pelo fopen do raylib, que abre os assets; no PC em assets/ ao lado do executável ou no repositório.
  */
 namespace Plataforma {
-/** true no celular (Android). */
-constexpr bool celular() {
-#if defined(__ANDROID__)
-  return true;
-#else
-  return false;
-#endif
-}
+/** true no celular (Android) — ou no PC com ATJ_CELULAR=1, que imita a tela do celular (para comparar capturas). */
+bool celular();
 /** Pasta gravável, terminada em '/'. */
 const std::string &pastaGravavel();
 /** Caminho de um arquivo de dados (ver acima). `pastaRepo` é a pasta no repositório (só PC, jogo não empacotado). */

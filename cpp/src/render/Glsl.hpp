@@ -6,7 +6,7 @@
  */
 namespace Glsl {
 inline std::string fonte(const char *src) {
-#if defined(__ANDROID__)
+#if defined(ATJ_GLES) // Android, ou PC compilado com -DOPENGL_VERSION="ES 3.0" (mesmo caminho do celular)
   std::string s(src);
   const std::string pc = "#version 330";
   if (s.compare(0, pc.size(), pc) == 0) s.replace(0, pc.size(), "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;");

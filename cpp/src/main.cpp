@@ -55,9 +55,11 @@ int testeDados(); // tools/TesteDados.cpp
 static std::string arquivo(const char *nome, const char *pastaRepo) { return Plataforma::arquivoDados(nome, pastaRepo); }
 
 // Escala da interface: no celular a tela tem muitos pixels (ex.: 2400×1080) e o HUD foi desenhado para ~720 de altura;
-// o HUD é desenhado num espaço lógico (uiW × uiH) ampliado por gUi. No PC gUi = 1 (nada muda).
+// o HUD é desenhado num espaço lógico (uiW × uiH, ~400 de altura) ampliado por gUi. No PC gUi = 1 (nada muda).
 static float gUi = 1.f;
 static float uiW() { return float(GetScreenWidth()) / gUi; }
+/** Celular: o HUD do JS no celular é desenhado em px de CSS (~400 de altura num celular deitado); aqui é igual. */
+static float escalaUi() { return Plataforma::celular() ? std::fmax(1.f, float(GetScreenHeight()) / 400.f) : 1.f; }
 static float uiH() { return float(GetScreenHeight()) / gUi; }
 
 // Entrada de um quadro (teclado ou roteiro de teste): o resto do jogo não sabe de onde veio.
@@ -103,8 +105,8 @@ static bool cortaCirculo(Vector2 &p, Vector2 &q, Vector2 c, float R) {
   p = a; q = b; return true;
 }
 /** Minimapa REDONDO (como o do jogo JS): ruas reais girando com a câmera, viaturas piscando, alvo e destino. */
-static void minimapa(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT) {
-  const float R = 105.f, cx = 18 + R, cy = uiH() - 30.f - R;
+static void minimapa(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT,
+                     float cx, float cy, float R) {
   const float k = R / 240.f, cs = std::cos(yaw), sn = std::sin(yaw);
   auto tela = [&](float x, float z) { const float dx = x - px, dz = z - pz; return Vector2{cx + (dx * cs - dz * sn) * k, cy + (dx * sn + dz * cs) * k}; };
   const Vector2 C{cx, cy};
@@ -135,41 +137,92 @@ static void minimapa(const RoadGraph &g, const Traffic &tr, float px, float pz, 
   DrawRing(C, R, R + 3.5f, 0, 360, 48, Color{235, 235, 235, 255});
 }
 
-/** Controles de TOQUE (celular): joystick à esquerda, botões à direita. Ligados por ATJ_TOQUE=1 (ou quando há toque). */
-struct Toque { bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false; int camId = -1; Vector2 camAntes{}; };
+/**
+ * Controles de TOQUE no estilo do jogo JS no celular (src/ui/TouchControls.js + hud.css, "pointer: coarse"):
+ *  - joystick FLUTUANTE: nasce onde o dedo encosta na área da esquerda (42% × 62% de baixo); raio 55;
+ *  - arrastar o dedo no resto da tela gira a câmera;
+ *  - botões redondos à direita (grade como a do JS): E grande; FREIO e BUZINA só dirigindo; TÁXI; GUIA abaixo do minimapa.
+ * As posições ficam num lugar só (BotoesToque) para o desenho e o toque baterem. Medidas no espaço lógico (uiW × uiH).
+ */
+struct Toque {
+  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false;
+  int stickId = -1; Vector2 stickO{};        // dedo do joystick e onde encostou
+  int camId = -1; Vector2 camAntes{};        // dedo que gira a câmera
+  bool dirigindo = false;                    // muda os botões (freio e buzina só no carro)
+};
+struct BotoesToque { Vector2 e, freio, buzina, taxi, guia; float rE, rM, rT; };
+static BotoesToque botoesToque() {
+  const float W = uiW(), H = uiH();
+  BotoesToque b{};
+  b.rE = 39; b.rM = 29; b.rT = 21;                                   // 78, 58 e 42 px (como no JS)
+  const float col2 = W - 22 - b.rE, col1 = W - 22 - 2 * b.rE - 14 - b.rM;
+  b.e = {col2, H - 26 - b.rE};
+  b.taxi = {col1, H - 26 - b.rM};
+  b.freio = {col1, H - 26 - 2 * b.rM - 14 - b.rM};
+  b.buzina = {col1 - 2 * b.rM - 14, H - 26 - b.rM};                 // à esquerda do TÁXI (o alto da direita é do minimapa e do GUIA)
+  b.guia = {W - 14 - b.rT, 234 + b.rT};                              // abaixo do minimapa (topo, direita)
+  return b;
+}
+static bool dentro(Vector2 p, Vector2 c, float r) { const float dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy <= (r + 6) * (r + 6); }
 static void lerToque(Toque &tq, FrameInput &in) {
   const int n = GetTouchPointCount();
-  tq.jx = tq.jy = 0; bool eA = false, tA = false, gA = false; tq.freio = false;
   const float W = uiW(), H = uiH();
-  bool camViu = false;
+  const BotoesToque b = botoesToque();
+  bool eA = false, tA = false, gA = false, stickViu = false, camViu = false;
+  tq.freio = tq.buzina = false;
   for (int i = 0; i < n; ++i) {
     const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
-    if (p.x < W * 0.4f && p.y > H * 0.45f) { // joystick
-      const float cx = 150, cy = float(H) - 150, dx = (p.x - cx) / 90.f, dy = (p.y - cy) / 90.f;
-      tq.jx = std::fmax(-1.f, std::fmin(1.f, dx)); tq.jy = std::fmax(-1.f, std::fmin(1.f, dy));
-    } else if (p.x > W - 130 && p.y > H - 130) eA = true;
-    else if (p.x > W - 250 && p.y > H - 130) tq.freio = true;
-    else if (p.x > W - 130 && p.y > H - 250) tA = true;
-    else if (p.x > W - 130 && p.y < 120) gA = true;
-    else if (p.x > W * 0.4f) { // arrastar o dedo no lado direito gira a câmera
-      const int id = GetTouchPointId(i);
-      if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; }
-      if (id == tq.camId) { in.lookYaw = -(p.x - tq.camAntes.x) * 0.008f; in.lookPitch = (p.y - tq.camAntes.y) * 0.005f; tq.camAntes = p; camViu = true; }
+    const int id = GetTouchPointId(i);
+    if (id == tq.stickId) { stickViu = true; continue; } // segue no joystick mesmo saindo da área
+    if (id == tq.camId) { // segue girando a câmera
+      in.lookYaw = -(p.x - tq.camAntes.x) * 0.008f; in.lookPitch = (p.y - tq.camAntes.y) * 0.005f; tq.camAntes = p; camViu = true; continue;
     }
+    if (dentro(p, b.e, b.rE)) eA = true;
+    else if (tq.dirigindo && dentro(p, b.freio, b.rM)) tq.freio = true;
+    else if (tq.dirigindo && dentro(p, b.buzina, b.rM)) tq.buzina = true;
+    else if (dentro(p, b.taxi, b.rM)) tA = true;
+    else if (dentro(p, b.guia, b.rT)) gA = true;
+    else if (tq.stickId < 0 && p.x < W * 0.42f && p.y > H * 0.38f) { tq.stickId = id; tq.stickO = p; stickViu = true; }
+    else if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; camViu = true; }
   }
+  tq.jx = tq.jy = 0;
+  if (stickViu) {
+    for (int i = 0; i < n; ++i) if (GetTouchPointId(i) == tq.stickId) {
+      const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
+      const float dx = p.x - tq.stickO.x, dy = p.y - tq.stickO.y, d = std::sqrt(dx * dx + dy * dy), R = 55.f, k = d > R ? R / d : 1.f;
+      tq.jx = dx * k / R; tq.jy = dy * k / R;
+    }
+  } else tq.stickId = -1;
   if (!camViu) tq.camId = -1;
   tq.e = eA && !tq.e ? (in.pressE = true, true) : eA; // borda de subida = apertou
   in.fwd = -tq.jy; in.side = tq.jx; in.handbrake = in.handbrake || tq.freio;
+  in.run = in.run || (!tq.dirigindo && std::sqrt(tq.jx * tq.jx + tq.jy * tq.jy) > 0.95f); // joystick no limite = correr (como no JS)
   tq.t = tA; tq.g = gA;
 }
-static void desenharToque(const Toque &tq) {
-  const int W = int(uiW()), H = int(uiH());
-  DrawCircleLines(150, H - 150, 90, Color{255, 255, 255, 120});
-  DrawCircle(int(150 + tq.jx * 70), int(H - 150 + tq.jy * 70), 34, Color{255, 255, 255, 150});
-  DrawCircle(W - 65, H - 65, 52, Color{0, 0, 0, 120}); DrawText("E", W - 74, H - 80, 32, WHITE);
-  DrawCircle(W - 185, H - 65, 46, Color{0, 0, 0, 120}); DrawText("FREIO", W - 214, H - 72, 16, WHITE);
-  DrawCircle(W - 65, H - 185, 40, Color{0, 0, 0, 120}); DrawText("TAXI", W - 86, H - 192, 16, WHITE);
-  DrawCircle(W - 65, 60, 34, Color{0, 0, 0, 120}); DrawText("GUIA", W - 86, 52, 16, WHITE);
+/** Botão redondo do JS: fundo escuro translúcido, borda clara; amarelo enquanto apertado. */
+static void botao(const Font &f, Vector2 c, float r, const char *rot, float tam, bool apertado) {
+  DrawCircleV(c, r, apertado ? Color{255, 212, 0, 170} : Color{0, 0, 0, 102});
+  DrawRing(c, r - 2, r, 0, 360, 40, Color{255, 255, 255, 136});
+  const float lw = Hud::largura(f, rot, tam);
+  Hud::texto(f, rot, c.x - lw / 2, c.y - tam * 0.6f, tam, apertado ? Color{17, 17, 17, 255} : RAYWHITE, !apertado);
+}
+static void desenharToque(const Toque &tq, const Font &fb, bool soGuia) {
+  const float H = uiH();
+  const BotoesToque b = botoesToque();
+  if (soGuia) { botao(fb, b.guia, b.rT, "GUIA", 11, tq.g); return; } // Guia aberto: só o botão que fecha
+  // joystick: base de 120 px (no lugar do dedo, ou parada no canto com 55% de opacidade) e pino de 50 px
+  const bool ativo = tq.stickId >= 0;
+  const Vector2 c = ativo ? tq.stickO : Vector2{40 + 60, H - 40 - 60};
+  const unsigned char a = ativo ? 255 : 140;
+  DrawCircleV(c, 60, Color{255, 255, 255, (unsigned char)(26 * a / 255)});
+  DrawRing(c, 58, 60, 0, 360, 48, Color{255, 255, 255, (unsigned char)(85 * a / 255)});
+  const Vector2 k{c.x + tq.jx * 55, c.y + tq.jy * 55};
+  DrawCircleV({k.x, k.y + 2}, 25, Color{0, 0, 0, (unsigned char)(60 * a / 255)});
+  DrawCircleV(k, 25, Color{255, 255, 255, (unsigned char)(204 * a / 255)});
+  botao(fb, b.e, b.rE, "E", 30, tq.e);
+  if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); }
+  botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
+  botao(fb, b.guia, b.rT, "GUIA", 11, tq.g);
 }
 
 /** Jogo salvo (texto simples ao lado do executável; no celular, na pasta interna do app): missão, dinheiro e lugares visitados. */
@@ -194,7 +247,9 @@ int main(int argc, char **argv) {
   const char *saida = argc >= 4 ? argv[3] : ".";
 
   SetConfigFlags(FLAG_MSAA_4X_HINT | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
-  InitWindow(1280, 720, "Auto Theft Jundiai (C++)");
+  int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
+  if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
+  InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
   if (!teste) DisableCursor();
   Http::init();
   if (!teste) Som::init();
@@ -233,7 +288,16 @@ int main(int argc, char **argv) {
   bool usaMapa = !cidadeTeste;
   if (usaMapa) {
     // tela de carregamento: relevo da origem (altura 0 = ponto inicial) e o 1º bloco, sem travar a janela
-    BeginDrawing(); ClearBackground(SKY); DrawText("Carregando Jundiai (Overture Maps + relevo)...", 40, 40, 26, DARKGRAY); EndDrawing();
+    gUi = escalaUi();
+    // tela de carregamento com a fonte do jogo, no mesmo espaço lógico do HUD (legível no celular)
+    auto carregando = [&](const char *linha2) {
+      BeginDrawing(); ClearBackground(Color{11, 16, 32, 255}); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+      Hud::textoCentro(fontes.bold, "Carregando Jundiaí", uiW() / 2, uiH() * 0.38f, 26, Color{255, 212, 0, 255});
+      Hud::textoCentro(fontes.reg, "ruas, prédios e relevo (Overture Maps + AWS Terrain Tiles)", uiW() / 2, uiH() * 0.38f + 38, 15, RAYWHITE);
+      if (linha2) Hud::textoCentro(fontes.reg, linha2, uiW() / 2, uiH() * 0.38f + 64, 14, Color{200, 200, 200, 255});
+      EndMode2D(); EndDrawing();
+    };
+    carregando(nullptr);
     ter.ensure(-60, -60, 60, 60);
     ter.setOrigin();
     mapa = std::make_unique<Streamer>(phys, proj, ter, 2);
@@ -241,10 +305,7 @@ int main(int argc, char **argv) {
     const double t0 = GetTime();
     while (!mapa->ready(0, 0) && GetTime() - t0 < 120 && !WindowShouldClose()) {
       mapa->update(0, 0);
-      BeginDrawing(); ClearBackground(SKY);
-      DrawText("Carregando Jundiai (Overture Maps + relevo)...", 40, 40, 26, DARKGRAY);
-      DrawText(TextFormat("blocos prontos: %d · baixando: %d · %.0f s", mapa->chunks(), mapa->pending(), GetTime() - t0), 40, 80, 20, GRAY);
-      EndDrawing();
+      carregando(TextFormat("blocos prontos: %d · baixando: %d · %.0f s", mapa->chunks(), mapa->pending(), GetTime() - t0));
     }
     if (!mapa->ready(0, 0)) { TraceLog(LOG_WARNING, "ATJ: mapa real nao carregou (sem internet?) — usando a cidade de teste"); mapa.reset(); usaMapa = false; }
   }
@@ -259,6 +320,8 @@ int main(int argc, char **argv) {
   int alvoIdx = -1, alvoDest = -1;
   std::array<bool, 64> visitado{}; int nVisitados = 0;
   bool guiaAberto = false; int guiaSel = 0, gpsLugar = -1;
+  float guiaTopo = 0, guiaTopo0 = 0, guiaY0 = 0, guiaArrasto = 0;
+  if (std::getenv("ATJ_GUIA_ABERTO")) guiaAberto = true; // para capturas do Guia // rolagem do Guia (primeira linha visível; arrasto com o dedo)
   float dinheiro = 150.f, dinheiroSalvo = -1;
   Toque toque; toque.on = Plataforma::celular() || std::getenv("ATJ_TOQUE") != nullptr;
   // jogo salvo: missão, dinheiro e lugares visitados (não nos testes)
@@ -334,7 +397,7 @@ int main(int argc, char **argv) {
 
     // ---- entrada (teclado ou roteiro de teste) ----
     FrameInput in = teste ? FrameInput{} : keyboardInput();
-    if (Plataforma::celular()) { in.lookYaw = in.lookPitch = 0; gUi = std::fmax(1.f, float(GetScreenHeight()) / 720.f); }
+    if (Plataforma::celular()) { in.lookYaw = in.lookPitch = 0; gUi = escalaUi(); }
     if (teste && !testeMissoes) {
       if (ee.estado == Estado::APE && !entrou) { // anda até a porta do motorista e aperta E
         const Vector3 p = player.position(), c = car.position(phys), r = car.right(phys);
@@ -353,19 +416,35 @@ int main(int argc, char **argv) {
     }
     yaw += in.lookYaw; pitch = Clamp(pitch + in.lookPitch, 0.05f, 1.2f);
     int tecla = 0; bool teclaT = false;
+    toque.dirigindo = ee.estado == Estado::DIRIGINDO;
     if (!teste && (toque.on || GetTouchPointCount() > 1)) { toque.on = true; const bool tAntes = toque.t, gAntes = toque.g; lerToque(toque, in); if (toque.t && !tAntes) teclaT = true; if (toque.g && !gAntes) guiaAberto = !guiaAberto; }
     if (!teste) {
-      teclaT = IsKeyPressed(KEY_T);
+      teclaT = teclaT || IsKeyPressed(KEY_T); // o botão TÁXI do toque também vale
       if (IsKeyPressed(KEY_G)) guiaAberto = !guiaAberto;
       if (guiaAberto) {
         const int n = int(guia.lugares.size());
         if (IsKeyPressed(KEY_DOWN)) guiaSel = (guiaSel + 1) % n;
         if (IsKeyPressed(KEY_UP)) guiaSel = (guiaSel + n - 1) % n;
         if (IsKeyPressed(KEY_ENTER)) { gpsLugar = guiaSel; guiaAberto = false; }
-        if (toque.on && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { // tocou numa linha do Guia: marca no GPS
+        // linhas do Guia (as mesmas medidas do desenho): celular mais altas e com rolagem pelo dedo
+        const bool gc = Plataforma::celular();
+        const float gy0 = gc ? 74.f : 118.f, gh = gc ? 30.f : 22.f, gfim = gc ? uiH() - 24.f : uiH() - 130.f;
+        const int vis = std::max(1, int((gfim - gy0) / gh));
+        if (!toque.on) { // teclado: a seleção sempre visível
+          guiaTopo = float(std::max(int(guiaTopo), guiaSel - vis + 1));
+          if (guiaSel < int(guiaTopo)) guiaTopo = float(guiaSel);
+        }
+        if (toque.on) {
           const Vector2 m = Vector2Scale(GetMousePosition(), 1.f / gUi);
-          const int i = int((m.y - 116.f) / 22.f);
-          if (m.y >= 116.f && m.x > 50 && m.x < uiW() - 50 && i >= 0 && i < n && 118.f + i * 22.f <= uiH() - 130) { guiaSel = i; gpsLugar = i; guiaAberto = false; }
+          if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { guiaY0 = m.y; guiaTopo0 = guiaTopo; guiaArrasto = 0; }
+          if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+            guiaArrasto = std::fmax(guiaArrasto, std::fabs(m.y - guiaY0));
+            if (guiaArrasto > 8) guiaTopo = std::clamp(guiaTopo0 - (m.y - guiaY0) / gh, 0.f, float(std::max(0, n - vis)));
+          }
+          if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && guiaArrasto <= 8 && m.y >= gy0 && m.y < gy0 + vis * gh && m.x > 16 && m.x < uiW() - 70) { // tocou numa linha: marca no GPS
+            const int i = int(guiaTopo) + int((m.y - gy0) / gh);
+            if (i >= 0 && i < n) { guiaSel = i; gpsLugar = i; guiaAberto = false; }
+          }
         }
         in.fwd = in.side = 0; in.pressE = false; // menu aberto: o jogador fica parado
       }
@@ -634,27 +713,30 @@ int main(int argc, char **argv) {
     {
       const Font &FR = fontes.reg, &FB = fontes.bold;
       const int W = int(uiW()), H = int(uiH());
+      // celular: layout do JS no celular (hud.css, "pointer: coarse"); PC: layout do JS no PC
+      const bool cel = Plataforma::celular();
       const Vector3 pp = ee.estado == Estado::DIRIGINDO ? ee.carro->position(phys) : player.position();
       // relógio (topo, centro): hora do jogo · dia · sol/lua
       {
         const int hh = int(hora), mm = int((hora - hh) * 60.f);
         const char *rel = TextFormat("%02d:%02d  ·  Dia %d", hh, mm, dia);
-        const float lw = Hud::largura(FB, rel, 19) + 58;
-        Hud::cartao(W / 2.f - lw / 2, 10, lw, 32, 170);
-        Hud::texto(FB, rel, W / 2.f - lw / 2 + 14, 16, 19, RAYWHITE, false);
-        const float ix = W / 2.f + lw / 2 - 20, iy = 26;
+        const float tr = cel ? 14.f : 19.f, ch = cel ? 24.f : 32.f, y0 = cel ? H - 30.f - ch : 10.f; // celular: embaixo, no centro
+        const float lw = Hud::largura(FB, rel, tr) + (cel ? 44 : 58);
+        Hud::cartao(W / 2.f - lw / 2, y0, lw, ch, 170);
+        Hud::texto(FB, rel, W / 2.f - lw / 2 + (cel ? 10 : 14), y0 + (ch - tr) / 2 - 1, tr, RAYWHITE, false);
+        const float ix = W / 2.f + lw / 2 - (cel ? 15 : 20), iy = y0 + ch / 2;
         if (tc.night < 0.5f) { DrawCircleV({ix, iy}, 6.5f, Color{255, 214, 90, 255}); for (int k = 0; k < 8; ++k) { const float a = k * 0.785f; DrawLineEx({ix + std::cos(a) * 8.5f, iy + std::sin(a) * 8.5f}, {ix + std::cos(a) * 11.f, iy + std::sin(a) * 11.f}, 1.6f, Color{255, 214, 90, 255}); } }
         else { DrawCircleV({ix, iy}, 7.f, Color{230, 232, 240, 255}); DrawCircleV({ix + 3.5f, iy - 2.5f}, 6.f, Color{18, 20, 24, 255}); }
       }
       // procurado (estrelas) e dinheiro (topo, direita)
       for (int st = 0; st < 5; ++st) {
-        const float sx = W - 156 + st * 30.f, sy = 30;
-        Hud::estrela(sx + 1.5f, sy + 1.5f, 13, Color{0, 0, 0, 110});
+        const float er = cel ? 9.5f : 13.f, sx = cel ? W - 18 - er - (4 - st) * 24.f : W - 156 + st * 30.f, sy = cel ? 28.f : 30.f;
+        Hud::estrela(sx + 1.5f, sy + 1.5f, er, Color{0, 0, 0, 110});
         const bool on = st < procurado.level, pisca = on && procurado.semPolicia < 1.f && int(simT * 3) % 2;
-        Hud::estrela(sx, sy, 13, on ? (pisca ? Color{255, 255, 255, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
+        Hud::estrela(sx, sy, er, on ? (pisca ? Color{255, 255, 255, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
       }
-      { const char *rs = Hud::reais(dinheiro); Hud::texto(FB, rs, W - 22 - Hud::largura(FB, rs, 30), 52, 30, Color{120, 214, 96, 255}); }
-      Hud::texto(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), W - 22 - Hud::largura(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), 14), 90, 14, Color{220, 220, 220, 190});
+      { const char *rs = Hud::reais(dinheiro); const float tm = cel ? 22.f : 30.f; Hud::texto(FB, rs, W - (cel ? 18 : 22) - Hud::largura(FB, rs, tm), cel ? 44.f : 52.f, tm, Color{120, 214, 96, 255}); }
+      if (!cel) Hud::texto(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), W - 22 - Hud::largura(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), 14), 90, 14, Color{220, 220, 220, 190});
       // painel de depuração (F3)
       if (debugHud) {
         const char *est = ee.estado == Estado::APE ? "a pé" : ee.estado == Estado::ENTRANDO ? "entrando no carro" : ee.estado == Estado::DIRIGINDO ? "dirigindo" : "saindo do carro";
@@ -665,19 +747,37 @@ int main(int argc, char **argv) {
         if (mapa) Hud::texto(FR, TextFormat("trânsito %d (polícia %d) · pedestres %d · sombra %s", transito.active(), transito.police(), pedestres.active(), comSombra ? "sim" : "não"), 26, 128, 14, Color{200, 200, 200, 255}, false);
         Hud::texto(FR, "E entrar/sair · WASD · Shift correr · Espaço freio · T táxi · G Guia · H buzina", 26, 146, 13, LIGHTGRAY, false);
       }
-      // táxi e destino (esquerda, topo)
       float yEsq = debugHud ? 176.f : 56.f;
+      if (cel && temMissoes) { // #mission do JS: max 46vw, borda amarela à esquerda, título 15, objetivo 14
+        const char *ti = missoes.terminou() ? "FIM — Auto Theft Jundiaí" : TextFormat("Missão %d/%d — %s", std::min(missoes.missao() + 1, missoes.total()), missoes.total(), missoes.titulo());
+        const float mw = std::fmin(460.f, W * 0.46f), tw = mw - 28;
+        const float h1 = Hud::quebrar(FB, ti, 0, 0, tw, 15, WHITE, false), h2 = Hud::quebrar(FR, missoes.objetivo(), 0, 0, tw, 14, WHITE, false);
+        const float mh = h1 + h2 + 16;
+        Hud::cartao(18, 16, mw, mh, 140);
+        DrawRectangleRounded({18, 16, 4, mh}, 1.f, 4, Color{255, 212, 0, 255});
+        Hud::quebrar(FB, ti, 32, 22, tw, 15, Color{255, 212, 0, 255});
+        Hud::quebrar(FR, missoes.objetivo(), 32, 24 + h1, tw, 14, RAYWHITE);
+        yEsq = 16 + mh + 8;
+        const auto &op = missoes.opcoes();
+        for (std::size_t k = 0; k < op.size(); ++k) {
+          const float oh = Hud::quebrar(FR, op[k].c_str(), 0, 0, tw, 14, WHITE, false) + 12;
+          Hud::cartao(18, yEsq, mw, oh, 175); Hud::quebrar(FR, op[k].c_str(), 32, yEsq + 6, tw, 14, Color{255, 230, 160, 255}); yEsq += oh + 6;
+        }
+      }
+      // táxi e destino (esquerda, topo)
       if (taxi.linha()[0]) { const float lw = Hud::largura(FR, taxi.linha(), 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, taxi.linha(), 28, yEsq + 6, 16, Color{255, 240, 120, 255}, false); yEsq += 38; }
       if (temMarc) { const char *d = TextFormat("Destino: %.0f m", std::hypot(marcX - pp.x, marcZ - pp.z)); const float lw = Hud::largura(FR, d, 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, d, 28, yEsq + 6, 16, Color{255, 200, 120, 255}, false); }
       // missão: título + objetivo (topo, centro, abaixo do relógio)
-      if (temMissoes) {
+      if (temMissoes && (!cel || missoes.terminou())) {
         const char *ti = missoes.terminou() ? "FIM — Auto Theft Jundiaí" : TextFormat("Missão %d/%d · %s", std::min(missoes.missao() + 1, missoes.total()), missoes.total(), missoes.titulo());
         const float lw = std::fmax(Hud::largura(FB, ti, 20), Hud::largura(FR, missoes.objetivo(), 16)) + 40;
-        Hud::cartao(W / 2.f - lw / 2, 50, lw, 62, 185);
-        Hud::textoCentro(FB, ti, W / 2.f, 57, 20, Color{255, 212, 0, 255});
-        Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84, 16, RAYWHITE);
+        if (!cel) {
+          Hud::cartao(W / 2.f - lw / 2, 50, lw, 62, 185);
+          Hud::textoCentro(FB, ti, W / 2.f, 57, 20, Color{255, 212, 0, 255});
+          Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84, 16, RAYWHITE);
+        }
         const auto &op = missoes.opcoes();
-        for (std::size_t k = 0; k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + k * 40.f, 600, 34, 190); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
+        for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + k * 40.f, 600, 34, 190); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
         if (missoes.terminou()) { // tela final
           Hud::cartao(W / 2.f - 290, 130, 580, 220, 215);
           Hud::textoCentro(FB, "Você zerou Auto Theft Jundiaí!", W / 2.f, 148, 28, Color{255, 212, 0, 255});
@@ -689,15 +789,16 @@ int main(int argc, char **argv) {
       }
       // cartão da direita: ligação da missão ou curiosidade do Guia
       if (temMissoes && missoes.ligacaoT > 0) {
-        const float cw = 360, th = Hud::quebrar(FR, missoes.ligacaoTexto(), 0, 0, cw - 32, 16, WHITE, false);
-        Hud::cartao(W - cw - 18, 118, cw, th + 50, 210);
-        Hud::texto(FB, TextFormat("Ligação · %s", missoes.ligacaoDe()), W - cw - 2, 128, 18, Color{125, 230, 110, 255}, false);
-        Hud::quebrar(FR, missoes.ligacaoTexto(), W - cw - 2, 154, cw - 32, 16, Color{235, 235, 235, 255});
+        const float cw = cel ? std::fmin(420.f, W * 0.42f) : 360.f, tt = cel ? 14.f : 16.f, th = Hud::quebrar(FR, missoes.ligacaoTexto(), 0, 0, cw - 32, tt, WHITE, false);
+        const float x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - (th + 44) : 118.f;
+        Hud::cartao(x, y, cw, th + (cel ? 44 : 50), 210);
+        Hud::texto(FB, TextFormat("Ligação · %s", missoes.ligacaoDe()), x + 16, y + 10, cel ? 15 : 18, Color{125, 230, 110, 255}, false);
+        Hud::quebrar(FR, missoes.ligacaoTexto(), x + 16, y + (cel ? 32 : 36), cw - 32, tt, Color{235, 235, 235, 255});
       } else if (cardT > 0 && cardLugar >= 0) {
         const auto &Lg = guia.lugares[std::size_t(cardLugar)];
         const char *rod = TextFormat("(%d/%d lugares de Jundiaí visitados)", nVisitados, int(guia.lugares.size()));
-        const float cw = 330, t1 = Hud::quebrar(FB, Lg.nome.c_str(), 0, 0, cw - 54, 18, WHITE, false), t2 = Hud::quebrar(FR, Lg.texto.c_str(), 0, 0, cw - 32, 15, WHITE, false);
-        const float ch = t1 + t2 + 46, x = W - cw - 18, y = 118;
+        const float cw = cel ? std::fmin(420.f, W * 0.42f) : 330.f, t1 = Hud::quebrar(FB, Lg.nome.c_str(), 0, 0, cw - 54, 18, WHITE, false), t2 = Hud::quebrar(FR, Lg.texto.c_str(), 0, 0, cw - 32, 15, WHITE, false);
+        const float ch = t1 + t2 + 46, x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - ch : 118.f;
         Hud::cartao(x, y, cw, ch, 215);
         DrawCircleV({x + 22, y + 20}, 6.5f, Color{226, 60, 52, 255}); Hud::tri({x + 16.5f, y + 22}, {x + 22, y + 31}, {x + 27.5f, y + 22}, Color{226, 60, 52, 255}); DrawCircleV({x + 22, y + 20}, 2.4f, WHITE);
         Hud::quebrar(FB, Lg.nome.c_str(), x + 38, y + 10, cw - 54, 18, Color{125, 230, 110, 255});
@@ -705,47 +806,73 @@ int main(int argc, char **argv) {
         Hud::texto(FR, rod, x + 16, y + 20 + t1 + t2, 13, Color{190, 190, 190, 255}, false);
       }
       // aviso rápido (baixo, centro)
-      if (toastT > 0 && toast[0]) { const float lw = Hud::largura(FR, toast, 18) + 36; Hud::cartao(W / 2.f - lw / 2, H - 150, lw, 36, 200); Hud::textoCentro(FR, toast, W / 2.f, H - 142, 18, Color{150, 240, 130, 255}); }
+      if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão
+        const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = std::fmax(H * 0.18f, yEsq + 4);
+        Hud::quebrar(FB, toast, W / 2.f - lw / 2, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
+      else if (toastT > 0 && toast[0]) { const float lw = Hud::largura(FR, toast, 18) + 36; Hud::cartao(W / 2.f - lw / 2, H - 150, lw, 36, 200); Hud::textoCentro(FR, toast, W / 2.f, H - 142, 18, Color{150, 240, 130, 255}); }
       // diálogo com NPC / convite para falar
-      if (dialogoT > 0) { dialogoT -= dt; Hud::cartao(W / 2.f - 420, H - 104, 840, 60, 210); Hud::quebrar(FR, dialogo, W / 2.f - 404, H - 94, 808, 17, RAYWHITE); }
-      else if (ee.estado == Estado::APE) { const int k = npcs.perto(pp.x, pp.z); if (k >= 0) { const char *t = TextFormat("[E] Falar com %s", npcs.quem(k)); const float lw = Hud::largura(FR, t, 18) + 32; Hud::cartao(W / 2.f - lw / 2, H - 96, lw, 34, 200); Hud::textoCentro(FR, t, W / 2.f, H - 89, 18, RAYWHITE); } }
+      if (dialogoT > 0) {
+        dialogoT -= dt;
+        const float dw = cel ? std::fmin(420.f, W * 0.42f) : 840.f, dtm = cel ? 14.f : 17.f, dh = Hud::quebrar(FR, dialogo, 0, 0, dw - 32, dtm, WHITE, false) + 22;
+        const float dy = cel ? H - 64 - dh : H - 104.f;
+        Hud::cartao(W / 2.f - dw / 2, dy, dw, dh, 210); Hud::quebrar(FR, dialogo, W / 2.f - dw / 2 + 16, dy + 10, dw - 32, dtm, RAYWHITE);
+      }
+      else if (ee.estado == Estado::APE) { const int k = npcs.perto(pp.x, pp.z); if (k >= 0) { const char *t = TextFormat("[E] Falar com %s", npcs.quem(k)); const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, t, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, t, W / 2.f, yp + 7, tp, RAYWHITE); } }
       // menu do Guia de Jundiaí
       if (guiaAberto) {
-        Hud::cartao(40, 40, W - 80.f, H - 80.f, 235);
-        Hud::texto(FB, TextFormat("Guia de Jundiaí  (%d/%d visitados)", nVisitados, int(guia.lugares.size())), 64, 56, 24, Color{255, 212, 0, 255}, false);
-        Hud::texto(FR, toque.on ? "toque num lugar para marcar no GPS · GUIA fecha" : "setas escolhem · Enter marca no GPS · G fecha", 64, 88, 15, LIGHTGRAY, false);
-        for (int i = 0; i < int(guia.lugares.size()); ++i) {
+        // celular: tela cheia escura (#guia do JS), linhas de 30 px com rolagem; PC: cartão com a descrição embaixo
+        const float gy0 = cel ? 74.f : 118.f, gh = cel ? 30.f : 22.f, gfim = cel ? H - 24.f : H - 130.f, gt = cel ? 15.f : 16.f, gx = cel ? 22.f : 70.f;
+        if (cel) DrawRectangle(0, 0, W, H, Color{11, 15, 20, 245}); else Hud::cartao(40, 40, W - 80.f, H - 80.f, 235);
+        Hud::texto(FB, TextFormat("Guia de Jundiaí  (%d/%d visitados)", nVisitados, int(guia.lugares.size())), cel ? 22.f : 64.f, cel ? 16.f : 56.f, cel ? 22.f : 24.f, Color{255, 212, 0, 255}, false);
+        Hud::texto(FR, toque.on ? "arraste para rolar · toque num lugar para marcar no GPS · GUIA fecha" : "setas escolhem · Enter marca no GPS · G fecha", cel ? 22.f : 64.f, cel ? 46.f : 88.f, cel ? 13.f : 15.f, LIGHTGRAY, false);
+        const int t0 = int(guiaTopo);
+        for (int i = t0; i < int(guia.lugares.size()); ++i) {
           float lx, lz; const bool ok = lugaresIdx.get(i, lx, lz);
-          const float yy = 118.f + i * 22.f;
-          if (yy > H - 130) break;
-          if (i == guiaSel) DrawRectangleRounded({58, yy - 2, W - 116.f, 22}, 0.4f, 6, Color{255, 212, 0, 40});
-          Hud::texto(FR, TextFormat("%s  %s", visitado[std::size_t(i)] ? "✓" : "•", guia.lugares[std::size_t(i)].nome.c_str()), 70, yy, 16, i == guiaSel ? Color{255, 212, 0, 255} : RAYWHITE, false);
+          const float yy = gy0 + (i - t0) * gh;
+          if (yy + gh > gfim + 1) break;
+          if (cel) DrawRectangleRounded({gx - 8, yy + 1, W - 2 * gx - 50.f, gh - 4}, 0.35f, 6, i == gpsLugar ? Color{255, 140, 26, 60} : Color{255, 255, 255, 18});
+          else if (i == guiaSel) DrawRectangleRounded({58, yy - 2, W - 116.f, 22}, 0.4f, 6, Color{255, 212, 0, 40});
+          const float ty = cel ? yy + (gh - 4 - gt) / 2 : yy;
+          Hud::texto(FR, TextFormat("%s  %s", visitado[std::size_t(i)] ? "✓" : "•", guia.lugares[std::size_t(i)].nome.c_str()), gx, ty, gt, !cel && i == guiaSel ? Color{255, 212, 0, 255} : visitado[std::size_t(i)] ? Color{140, 220, 120, 255} : RAYWHITE, false);
           const char *dd = ok ? TextFormat("%.1f km", std::hypot(lx - pp.x, lz - pp.z) / 1000.f) : "procurando…";
-          Hud::texto(FR, dd, W - 90 - Hud::largura(FR, dd, 16), yy, 16, Color{200, 200, 200, 255}, false);
+          Hud::texto(FR, dd, (cel ? W - 2 * gx - 50.f + gx - 16 : W - 90.f) - Hud::largura(FR, dd, gt), ty, gt, Color{200, 200, 200, 255}, false);
         }
-        Hud::quebrar(FR, guia.lugares[std::size_t(guiaSel)].texto.c_str(), 64, H - 120.f, W - 140.f, 16, Color{200, 220, 255, 255});
+        if (!cel) Hud::quebrar(FR, guia.lugares[std::size_t(guiaSel)].texto.c_str(), 64, H - 120.f, W - 140.f, 16, Color{200, 220, 255, 255});
       }
       // minimapa redondo + nome da rua
-      if (grafo.edges.size() && !(testeMapa && (fotoAlto || fotoCarros || fotoPolicia))) {
+      const bool guiaTela = cel && guiaAberto; // celular: o Guia ocupa a tela; minimapa, rua e velocímetro saem
+      if (!guiaTela && grafo.edges.size() && !(testeMapa && (fotoAlto || fotoCarros || fotoPolicia))) {
         const float hd = ee.estado == Estado::DIRIGINDO ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
-        minimapa(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT);
+        if (cel) minimapa(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, W - 14 - 60.f, 104 + 60.f, 60.f); // topo, direita, 120 px
+        else minimapa(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f);
       }
-      if (mapa) {
+      if (mapa && !guiaTela) {
         if ((ruaT -= dt) <= 0) { ruaT = 0.5f; const char *n = mapa->nomeRua(foco.x, foco.z); std::snprintf(rua, sizeof rua, "%s", n ? n : "Jundiaí"); }
-        Hud::texto(FB, rua, 250, H - 62.f, 20, RAYWHITE);
+        if (cel) Hud::textoCentro(FB, rua, W / 2.f, H - 8 - 16.f, 14, RAYWHITE); // embaixo, no centro (abaixo do relógio)
+        else Hud::texto(FB, rua, 250, H - 62.f, 20, RAYWHITE);
+      }
+      if (cel && !guiaTela && ee.estado == Estado::DIRIGINDO) { // velocímetro (#speed do JS no celular)
+        const char *v = TextFormat("%d", int(std::fabs(ee.carro->speed(phys)) * 3.6f + 0.5f));
+        const float vw = Hud::largura(FB, v, 30), uw = Hud::largura(FR, " km/h", 12);
+        const float vx = W - 260.f; Hud::texto(FB, v, vx - vw - uw, H - 26 - 34.f, 30, RAYWHITE); Hud::texto(FR, " km/h", vx - uw, H - 26 - 18.f, 12, RAYWHITE);
       }
       // créditos dos dados (pequeno, rodapé)
-      Hud::texto(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles · Modelo humano \"Nathan Animated 003\" por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", 14, H - 18.f, 11, Color{230, 230, 230, 150}, false);
+      Hud::texto(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles · Modelo humano \"Nathan Animated 003\" por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", cel ? 18 : 14, H - (cel ? 10.f : 18.f), cel ? 7 : 11, Color{230, 230, 230, cel ? (unsigned char)120 : (unsigned char)150}, false);
     }
-    if (toque.on) desenharToque(toque);
+    if (toque.on) desenharToque(toque, fontes.bold, guiaAberto && Plataforma::celular());
     EndMode2D();
     EndDrawing();
 
     // ---- som (só números atômicos para a thread de áudio) ----
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
-                procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, !teste && IsKeyDown(KEY_H));
+                procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, !teste && (IsKeyDown(KEY_H) || toque.buzina));
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----
+    { // ATJ_FOTO_EM=2,12: capturas da tela nesses segundos do teste (tela-2.png, tela-12.png) — para comparar o HUD
+      static float fotoEm[8]; static int nFotoEm = -1, proxFoto = 0;
+      if (nFotoEm < 0) { nFotoEm = 0; if (const char *f = std::getenv("ATJ_FOTO_EM")) for (const char *q = f; *q && nFotoEm < 8;) { fotoEm[nFotoEm++] = float(std::atof(q)); while (*q && *q != ',') ++q; if (*q) ++q; } }
+      if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
+    }
     if (fotoAlto) { shotAlto = true; screenshot(saida, "mapa-alto.png"); fotoNoQuadro = true; }
     if (fotoCarros) { shotCarros = true; screenshot(saida, "carros.png"); fotoNoQuadro = true; }
     if (teste && !shot0 && simT > scriptStart + 1.1f && ee.estado == Estado::APE && !entrou) { shot0 = true; screenshot(saida, "andando.png"); fotoNoQuadro = true; }

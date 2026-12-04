@@ -126,10 +126,17 @@ diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
   certificados do aparelho, sem compilar TLS. As faixas de bytes do PMTiles pedem `Accept-Encoding: identity`.
 - **Arquivos:** dados do jogo (fontes, roteiro Lua, Guia, Nathan) dentro do APK, lidos pelo `fopen` do raylib, que abre os assets;
   cache do mapa e jogo salvo na pasta interna do app (`platform/Plataforma`).
-- **Tela:** a cena é desenhada em ~720 linhas e ampliada (menos pixels para o shader do mundo); o HUD é desenhado num
-  espaço de ~720 de altura e ampliado (`gUi`), para ficar do mesmo tamanho em qualquer tela.
-- **Toque:** joystick à esquerda, botões E / FREIO / TÁXI / GUIA, arrastar o dedo no lado direito gira a câmera,
-  tocar num lugar do Guia marca no GPS.
+- **Tela:** a cena é desenhada em ~720 linhas e ampliada (menos pixels para o shader do mundo).
+- **HUD igual ao do jogo JS no celular** (`src/ui/hud.css`, regras `pointer: coarse`): desenhado em ~400 px lógicos de
+  altura (o tamanho em px de CSS de um celular deitado) e ampliado (`gUi`). Missão no topo à esquerda (borda amarela),
+  estrelas e dinheiro no topo à direita, minimapa pequeno abaixo deles, relógio e rua embaixo no centro, ligação e
+  curiosidades do Guia embaixo no centro, aviso grande no alto, velocímetro dirigindo.
+- **Toque (como `src/ui/TouchControls.js`):** joystick flutuante (nasce onde o dedo encosta na área da esquerda;
+  no limite, corre), arrastar no resto da tela gira a câmera, botões redondos E, TÁXI, FREIO e BUZINA (só dirigindo)
+  e GUIA abaixo do minimapa. O Guia ocupa a tela, rola com o dedo e um toque marca o lugar no GPS.
+- **Conferir sem celular:** compile o PC com `-DOPENGL_VERSION="ES 3.0"` (mesmos shaders do celular) e rode com
+  `ATJ_CELULAR=1 ATJ_TELA=2340x1080` (tela e HUD de celular); `ATJ_FOTO_EM=1,9` tira capturas nesses segundos dos testes
+  e `ATJ_GUIA_ABERTO=1` abre o Guia. Capturas em `docs/capturas/cpp/celular/` (com a do jogo JS no celular para comparar).
 
 Compilar à mão (precisa do SDK e do NDK do Android):
 

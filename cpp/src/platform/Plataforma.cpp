@@ -5,7 +5,17 @@
 extern "C" struct android_app *GetAndroidApp(void); // do raylib (rcore_android.c)
 #endif
 
+#include <cstdlib>
+
 namespace Plataforma {
+bool celular() {
+#if defined(__ANDROID__)
+  return true;
+#else
+  static const bool c = std::getenv("ATJ_CELULAR") != nullptr;
+  return c;
+#endif
+}
 const std::string &pastaGravavel() {
   static const std::string p = [] {
 #if defined(__ANDROID__)
