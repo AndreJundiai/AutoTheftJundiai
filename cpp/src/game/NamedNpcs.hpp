@@ -3,7 +3,6 @@
 #include "map/Streamer.hpp"
 #include "raylib.h"
 #include <array>
-#include <string>
 
 class Peds;
 class Terrain;
@@ -22,12 +21,13 @@ public:
   int perto(float px, float pz) const;
   /** Próxima fala do NPC i (troca a cada conversa). */
   const char *falar(int i);
-  const char *quem(int i) const { return nome[i].c_str(); }
+  const char *quem(int i) const { return nome[i]; }
   void draw(const Peds &peds, const Material &mat) const;
   std::array<bool, N> act{};
   std::array<float, N> x{}, y{}, z{}, yaw{};
   std::array<int, N> variante{}, vez{}, prof{};
-  std::array<std::string, N> nome, chave; // chave: nome do lugar (quem já está no mapa)
+  char nome[N][160]{};  // texto fixo (sem alocação ao nascer)
+  char chave[N][96]{};  // nome do lugar (quem já está no mapa)
 private:
   float t = 0;
 };

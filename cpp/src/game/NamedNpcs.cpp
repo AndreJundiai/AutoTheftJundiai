@@ -3,6 +3,7 @@
 #include "game/Guia.hpp"
 #include "map/Terrain.hpp"
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace {
@@ -27,11 +28,18 @@ const Prof PROFS[] = {
 constexpr int NPROF = int(sizeof PROFS / sizeof PROFS[0]);
 unsigned hashS(const std::string &s) { unsigned h = 2166136261u; for (unsigned char c : s) { h ^= c; h *= 16777619u; } return h; }
 int profDe(const std::string &nomeLugar, const std::string &cat) {
-  const std::string k = Guia::semAcento(nomeLugar + " " + cat);
+  // "nome categoria" sem acento e minúsculo, num buffer fixo (nada aloca)
+  char k[256]; std::size_t n = Guia::semAcento(nomeLugar.data(), nomeLugar.size(), k, sizeof k);
+  if (n + 2 < sizeof k) { k[n++] = ' '; n += Guia::semAcento(cat.data(), cat.size(), k + n, sizeof k - n); }
+  k[n] = 0;
+  char alt[64];
   for (int i = 0; i < NPROF - 1; ++i) {
-    const char *p = PROFS[i].re;
-    // busca simples por alternativas separadas por '|' (sem std::regex: é chamado em lote ao nascer)
-    for (const char *a = p; *a;) { const char *b = std::strchr(a, '|'); const std::size_t n = b ? std::size_t(b - a) : std::strlen(a); if (n && k.find(std::string(a, n)) != std::string::npos) return i; a = b ? b + 1 : a + n; }
+    // busca simples por alternativas separadas por '|' (sem std::regex)
+    for (const char *a = PROFS[i].re; *a;) {
+      const char *b = std::strchr(a, '|'); const std::size_t L = b ? std::size_t(b - a) : std::strlen(a);
+      if (L && L < sizeof alt) { std::memcpy(alt, a, L); alt[L] = 0; if (std::strstr(k, alt)) return i; }
+      a = b ? b + 1 : a + L;
+    }
   }
   return NPROF - 1;
 }
@@ -48,7 +56,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
   mapa.forEachPlace([&](const PlaceInfo &p) {
     const float d = std::hypot(p.x - px, p.z - pz);
     if (d >= bd || p.nome.size() < 3) return;
-    for (int i = 0; i < N; ++i) if (act[i] && chave[i] == p.nome) return;
+    for (int i = 0; i < N; ++i) if (act[i] && std::strncmp(chave[i], p.nome.c_str(), sizeof chave[i] - 1) == 0) return;
     bd = d; best = &p;
   });
   int slot = -1;
@@ -68,9 +76,10 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
   prof[slot] = profDe(best->nome, best->categoria);
   const Prof &P = PROFS[prof[slot]];
   const int idade = 19 + int((h >> 8) % 50);
-  nome[slot] = std::string(idade >= 50 ? (mulher ? "Dona " : "Seu ") : "") + (mulher ? F[(h >> 3) % 16] : M[(h >> 3) % 16]) + (idade >= 50 ? "" : std::string(" ") + SOB[(h >> 12) % 14]) +
-               " - " + (mulher ? P.f : P.m) + " - " + Guia::ascii(best->nome);
-  chave[slot] = best->nome;
+  char lugar[96]; Guia::ascii(best->nome.data(), best->nome.size(), lugar, sizeof lugar);
+  if (idade >= 50) std::snprintf(nome[slot], sizeof nome[slot], "%s%s - %s - %s", mulher ? "Dona " : "Seu ", mulher ? F[(h >> 3) % 16] : M[(h >> 3) % 16], mulher ? P.f : P.m, lugar);
+  else std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", mulher ? F[(h >> 3) % 16] : M[(h >> 3) % 16], SOB[(h >> 12) % 14], mulher ? P.f : P.m, lugar);
+  std::snprintf(chave[slot], sizeof chave[slot], "%s", best->nome.c_str());
   act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0;
   return true;
 }

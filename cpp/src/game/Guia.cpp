@@ -1,36 +1,44 @@
 #include "game/Guia.hpp"
 #include <nlohmann/json.hpp>
+#include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 
-std::string Guia::semAcento(const std::string &s) {
-  // troca as letras acentuadas do português (UTF-8, 2 bytes) pela letra sem acento; o resto vai para minúscula
-  static const char *de[] = {"á", "à", "â", "ã", "ä", "é", "ê", "è", "í", "ì", "ó", "ô", "õ", "ò", "ú", "ü", "ù", "ç", "Á", "À", "Â", "Ã", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú", "Ç"};
-  static const char para[] = "aaaaaeeeiioooouuucaaaaeeiooouc";
-  std::string o; o.reserve(s.size());
-  for (std::size_t i = 0; i < s.size();) {
+namespace {
+const char *ACENTOS[] = {"á", "à", "â", "ã", "ä", "é", "ê", "è", "í", "ì", "ó", "ô", "õ", "ò", "ú", "ü", "ù", "ç", "Á", "À", "Â", "Ã", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú", "Ç", "²", "·", "–", "—"};
+const char SEM_ACENTO[] = "aaaaaeeeiioooouuucAAAAEEIOOOUC2.--";
+// troca acentos (UTF-8) pela letra simples; minusc: tudo minúsculo e só as 30 letras; senão também ², ·, –, —
+std::size_t converte(const char *s, std::size_t n, char *o, std::size_t cap, bool minusc) {
+  std::size_t k = 0;
+  const int nAc = minusc ? 30 : 34;
+  for (std::size_t i = 0; i < n && k + 1 < cap;) {
     bool ok = false;
-    if ((unsigned char)s[i] >= 0xC0 && i + 1 < s.size())
-      for (int k = 0; k < 30; ++k) if (s[i] == de[k][0] && s[i + 1] == de[k][1]) { o += para[k]; i += 2; ok = true; break; }
-    if (!ok) { o += char(std::tolower((unsigned char)s[i])); ++i; }
+    if ((unsigned char)s[i] >= 0xC0)
+      for (int a = 0; a < nAc; ++a) {
+        const std::size_t L = std::strlen(ACENTOS[a]);
+        if (i + L <= n && std::memcmp(s + i, ACENTOS[a], L) == 0) {
+          const char c = SEM_ACENTO[a]; o[k++] = minusc ? char(std::tolower((unsigned char)c)) : c; i += L; ok = true; break;
+        }
+      }
+    if (ok) continue;
+    if (minusc) o[k++] = char(std::tolower((unsigned char)s[i]));
+    else if ((unsigned char)s[i] < 0x80) o[k++] = s[i];
+    ++i;
   }
-  return o;
+  if (cap) o[k] = 0;
+  return k;
+}
 }
 
+std::size_t Guia::semAcento(const char *s, std::size_t n, char *out, std::size_t cap) { return converte(s, n, out, cap, true); }
+std::size_t Guia::ascii(const char *s, std::size_t n, char *out, std::size_t cap) { return converte(s, n, out, cap, false); }
+
+std::string Guia::semAcento(const std::string &s) {
+  std::string o(s.size() + 1, '\0'); o.resize(converte(s.data(), s.size(), o.data(), o.size(), true)); return o;
+}
 std::string Guia::ascii(const std::string &s) {
-  static const char *de[] = {"á", "à", "â", "ã", "ä", "é", "ê", "è", "í", "ì", "ó", "ô", "õ", "ò", "ú", "ü", "ù", "ç", "Á", "À", "Â", "Ã", "É", "Ê", "Í", "Ó", "Ô", "Õ", "Ú", "Ç", "²", "·", "–", "—"};
-  static const char para[] = "aaaaaeeeiioooouuucAAAAEEIOOOUC2.--";
-  std::string o; o.reserve(s.size());
-  for (std::size_t i = 0; i < s.size();) {
-    bool ok = false;
-    if ((unsigned char)s[i] >= 0xC0 && i + 1 < s.size())
-      for (int k = 0; k < 34; ++k) {
-        const std::size_t n = std::char_traits<char>::length(de[k]);
-        if (s.compare(i, n, de[k]) == 0) { o += para[k]; i += n; ok = true; break; }
-      }
-    if (!ok) { if ((unsigned char)s[i] < 0x80) o += s[i]; ++i; }
-  }
-  return o;
+  std::string o(s.size() + 1, '\0'); o.resize(converte(s.data(), s.size(), o.data(), o.size(), false)); return o;
 }
 
 bool Guia::load(const std::string &path) {

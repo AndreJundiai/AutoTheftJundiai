@@ -22,4 +22,7 @@ public:
   std::vector<Lugar> lugares;
   static std::string semAcento(const std::string &s); // minúsculas ASCII
   static std::string ascii(const std::string &s);     // tira o acento, mantém maiúsculas
+  /** Versões sem alocação (escrevem em out, até cap-1 bytes + '\0'); devolvem o tamanho escrito. */
+  static std::size_t semAcento(const char *s, std::size_t n, char *out, std::size_t cap);
+  static std::size_t ascii(const char *s, std::size_t n, char *out, std::size_t cap);
 };
