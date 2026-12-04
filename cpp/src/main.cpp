@@ -11,6 +11,7 @@
 //   atj --teste-dados      confere a leitura dos dados do mapa (sem janela)
 #include "raylib.h"
 #include "raymath.h"
+#include "rlgl.h"
 #include "core/AllocCounter.hpp"
 #include "core/EventBus.hpp"
 #include "physics/Physics.hpp"
@@ -21,6 +22,8 @@
 #include "map/Terrain.hpp"
 #include "render/Fog.hpp"
 #include "render/Post.hpp"
+#include "render/Gente.hpp"
+#include "ui/Titulo.hpp"
 #include "render/Hud.hpp"
 #include "render/Shadow.hpp"
 #include "render/Timecyc.hpp"
@@ -227,6 +230,18 @@ static void desenharToque(const Toque &tq, const Font &fb, bool soGuia) {
 
 /** Jogo salvo (texto simples ao lado do executável; no celular, na pasta interna do app): missão, dinheiro e lugares visitados. */
 static std::string arquivoSave() { return Plataforma::pastaGravavel() + "atj-save.txt"; }
+/** Opções do menu (qualidade 0..2 e som), ao lado do jogo salvo. */
+static std::string arquivoOpcoes() { return Plataforma::pastaGravavel() + "atj-opcoes.txt"; }
+static void lerOpcoes(int &qualidade, bool &som) {
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
+    int q = qualidade, s = som ? 1 : 0;
+    if (std::fscanf(f, "qualidade=%d som=%d", &q, &s) >= 1) { qualidade = q < 0 ? 0 : q > 2 ? 2 : q; som = s != 0; }
+    std::fclose(f);
+  }
+}
+static void gravarOpcoes(int qualidade, bool som) {
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d\n", qualidade, som ? 1 : 0); std::fclose(f); }
+}
 
 static void screenshot(const char *dir, const char *name) {
   Image im = LoadImageFromScreen();
@@ -246,28 +261,30 @@ int main(int argc, char **argv) {
   const float testeSeg = teste ? float(std::atof(argv[2])) : 0;
   const char *saida = argc >= 4 ? argv[3] : ".";
 
-  // Modo LEVE (celular, como o preset "baixo" do jogo JS no celular): cena em ~400 linhas, sem MSAA, sem sombra, neblina
-  // mais perto, blocos longe não desenhados, menos carros e pessoas. ATJ_LEVE=0 desliga; ATJ_LEVE=1 liga no PC.
-  const char *leveEnv = std::getenv("ATJ_LEVE");
-  const bool leve = leveEnv ? leveEnv[0] != '0' : Plataforma::celular();
-  SetConfigFlags((leve ? 0 : FLAG_MSAA_4X_HINT) | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
+  // ---- opções do menu (gravadas em atj-opcoes.txt): GRÁFICOS baixo/médio/alto e SOM ----
+  // baixo = como o preset "baixo" do jogo JS no celular (cena em ~400 linhas, sem sombra, neblina perto, menos gente);
+  // médio = padrão do celular (~560 linhas, sem sombra); alto = padrão do PC (tela cheia, sombra do sol).
+  // ATJ_LEVE=1 força o baixo e ATJ_LEVE=0 o alto (testes e comparação).
+  int qualidade = Plataforma::celular() ? 1 : 2; bool somLigado = true;
+  lerOpcoes(qualidade, somLigado);
+  if (const char *lv = std::getenv("ATJ_LEVE")) qualidade = lv[0] != '0' ? 0 : 2;
+  SetConfigFlags((qualidade < 2 ? 0 : FLAG_MSAA_4X_HINT) | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
   int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
   if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
   InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
-  if (!teste) DisableCursor();
   Http::init();
-  if (!teste) Som::init();
+  if (!teste) { Som::init(); Som::ligar(somLigado); }
 
   Alloc::install(); // pool do Jolt + contador: ANTES de criar o mundo físico (toda memória do Jolt vem da arena)
   Physics phys;
   const Color SKY{165, 196, 222, 255};
-  const Fog::State fog = Fog::load(SKY, leve ? 1.f / 330.f : 1.f / 520.f);
+  const Fog::State fog = Fog::load(SKY, 1.f / 520.f); // densidade da névoa: ver aplicarQualidade
   Material carMat = LoadMaterialDefault();
   carMat.shader = fog.sh;
   Material sombraMat = LoadMaterialDefault(); // carros na passada da sombra
   sombraMat.shader = fog.depth;
   Shadow::State sombra; Shadow::load(sombra);
-  const bool sombraOn = std::getenv("ATJ_SOMBRA") ? std::getenv("ATJ_SOMBRA")[0] != '0' : !leve;
+  bool sombraOn = true; float linhasCena = 0; // ver aplicarQualidade
   Post::State post; Post::load(post);
   const bool posOn = !(std::getenv("ATJ_FILTRO") && std::getenv("ATJ_FILTRO")[0] == '0'); // filtro de cor (PC fraco: ATJ_FILTRO=0)
   Hud::Fontes fontes = Hud::load(arquivo("fonts/Inter-SemiBold.otf", ATJ_MISSOES).c_str(), arquivo("fonts/Inter-Bold.otf", ATJ_MISSOES).c_str());
@@ -290,6 +307,20 @@ int main(int argc, char **argv) {
   std::unique_ptr<Streamer> mapa;
   World world;
   bool usaMapa = !cidadeTeste;
+  // ---- tela de título (fora dos testes): o mapa carrega por trás; JOGAR quando o primeiro bloco estiver pronto ----
+  const bool comTitulo = !teste && usaMapa;
+  Titulo::Estado tit; Titulo::iniciar(tit);
+  int missaoSave = -1; bool novoJogo = false;
+  if (char *txt = LoadFileText(arquivoSave().c_str())) { int m = -1; if (std::sscanf(txt, "missao=%d", &m) == 1) missaoSave = m; UnloadFileText(txt); }
+  auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
+    BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+    const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
+                                          qualidade == 0 ? "BAIXO" : qualidade == 1 ? "MÉDIO" : "ALTO", somLigado ? "LIGADO" : "DESLIGADO");
+    EndMode2D(); EndDrawing();
+    if (a == Titulo::Acao::QUALIDADE) { qualidade = (qualidade + 1) % 3; gravarOpcoes(qualidade, somLigado); }
+    if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(qualidade, somLigado); }
+    return a;
+  };
   if (usaMapa) {
     // tela de carregamento: relevo da origem (altura 0 = ponto inicial) e o 1º bloco, sem travar a janela
     gUi = escalaUi();
@@ -301,14 +332,46 @@ int main(int argc, char **argv) {
       if (linha2) Hud::textoCentro(fontes.reg, linha2, uiW() / 2, uiH() * 0.38f + 64, 14, Color{200, 200, 200, 255});
       EndMode2D(); EndDrawing();
     };
-    carregando(nullptr);
+    if (comTitulo) { EnableCursor(); quadroTitulo(0.02f, "relevo da cidade", false); } else carregando(nullptr);
     ter.ensure(-60, -60, 60, 60);
     ter.setOrigin();
     mapa = std::make_unique<Streamer>(phys, proj, ter, 2);
     mapa->setGuia(&guia);
-    if (leve) mapa->setDistancias(1000.f, 380.f, 520.f);
     const double t0 = GetTime();
-    while (!mapa->ready(0, 0) && GetTime() - t0 < 120 && !WindowShouldClose()) {
+    // título: fica até o jogador apertar JOGAR (sem prazo: no celular a 1ª vez pode levar minutos baixando o mapa)
+    bool jogar = false;
+    while (comTitulo && !jogar && !WindowShouldClose()) {
+      const bool pronto = mapa->ready(0, 0);
+      if (!pronto) mapa->update(0, 0);
+      const float seg = float(GetTime() - t0);
+      const float prog = pronto ? 1.f : std::min(0.95f, 0.05f + 0.9f * float(mapa->chunks()) / 9.f);
+      const char *txt = TextFormat("ruas, prédios e relevo de Jundiaí · blocos prontos: %d · baixando: %d · %.0f s%s", mapa->chunks(), mapa->pending(), seg,
+                                   seg > 90 ? " · internet lenta? continue esperando" : "");
+      Titulo::Acao a = quadroTitulo(prog, txt, pronto);
+      // ATJ_DEMO=pasta: capturas do título e da introdução e entra sozinho (conferir sem tocar na tela)
+      if (const char *demo = std::getenv("ATJ_DEMO")) {
+        static float tPronto = -1; static bool f0 = false;
+        if (!f0 && seg > 1.f) { f0 = true; screenshot(demo, "titulo-carregando.png"); }
+        if (pronto && tPronto < 0) tPronto = seg;
+        if (pronto && seg - tPronto > 2.f) { screenshot(demo, "titulo.png"); a = Titulo::Acao::JOGAR; }
+      }
+      if (a == Titulo::Acao::NOVO) { std::remove(arquivoSave().c_str()); novoJogo = true; missaoSave = -1; }
+      if (a == Titulo::Acao::JOGAR || a == Titulo::Acao::NOVO) {
+        jogar = true;
+        if (missaoSave < 0) { // jogo novo: introdução em cartelas (o mapa continua chegando por trás)
+          float ti = 0;
+          while (!WindowShouldClose()) {
+            mapa->update(0, 0);
+            BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+            bool fim = Titulo::intro(ti, fontes, uiW(), uiH(), std::min(GetFrameTime(), 0.05f));
+            EndMode2D(); EndDrawing();
+            if (const char *demo = std::getenv("ATJ_DEMO")) { static bool f1 = false; if (!f1 && ti > 1.4f) { f1 = true; screenshot(demo, "intro.png"); } if (ti > 2.f) fim = true; }
+            if (fim) break;
+          }
+        }
+      }
+    }
+    while (!comTitulo && !mapa->ready(0, 0) && GetTime() - t0 < 120 && !WindowShouldClose()) {
       mapa->update(0, 0);
       carregando(TextFormat("blocos prontos: %d · baixando: %d · %.0f s", mapa->chunks(), mapa->pending(), GetTime() - t0));
     }
@@ -330,7 +393,7 @@ int main(int argc, char **argv) {
   float dinheiro = 150.f, dinheiroSalvo = -1;
   Toque toque; toque.on = Plataforma::celular() || std::getenv("ATJ_TOQUE") != nullptr;
   // jogo salvo: missão, dinheiro e lugares visitados (não nos testes)
-  if (!teste && temMissoes) {
+  if (!teste && temMissoes && !novoJogo) {
     if (char *txt = LoadFileText(arquivoSave().c_str())) {
       int m = 0, vis = 0; float din = 0; unsigned long long bits = 0;
       if (std::sscanf(txt, "missao=%d dinheiro=%f visitados=%llu", &m, &din, &bits) >= 2) {
@@ -351,6 +414,7 @@ int main(int argc, char **argv) {
   const Vector3 pStart{roadPos.x + rx * -5.5f - fx * 3, 0, roadPos.z + rz * -5.5f - fz * 3};
   const float pY = usaMapa ? mapa->height(pStart.x, pStart.z) + 0.3f : 0.1f;
   player.create(phys, RVec3(pStart.x, pY, pStart.z), arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str());
+  player.usarShader(fog.sh);
   player.setShader(fog.sh);
   // fila de carros estacionados ao longo da rua: um de cada modelo
   const CarType tipos[] = {CarType::SEDAN, CarType::TAXI, CarType::PICAPE, CarType::HATCH, CarType::ESPORTIVO};
@@ -370,13 +434,29 @@ int main(int argc, char **argv) {
   RoadGraph grafo; std::uint32_t grafoVer = ~0u;
   std::vector<const std::vector<RoadPiece> *> listas; listas.reserve(32);
   Traffic transito; transito.init(phys);
-  if (leve) transito.limite = 12;
   Peds pedestres; pedestres.init();
-  if (leve) pedestres.limite = 14;
+  // ---- qualidade escolhida no título: resolução da cena, sombra, névoa, distâncias, população e gente de verdade ----
+  {
+    const char *sEnv = std::getenv("ATJ_SOMBRA");
+    sombraOn = sEnv ? sEnv[0] != '0' : qualidade == 2;
+    linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? 560.f : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
+    Fog::floatu(fog.sh, fog.locDensity, qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : 1.f / 520.f);
+    if (mapa) { if (qualidade == 0) mapa->setDistancias(1000.f, 380.f, 520.f); else if (qualidade == 1) mapa->setDistancias(1400.f, 500.f, 700.f); }
+    transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
+    pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
+  }
+  Gente gente;
+  if (!std::getenv("ATJ_SEM_GENTE") && gente.load(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), qualidade == 0 ? 2 : qualidade == 1 ? 3 : Plataforma::celular() ? 5 : 8, fog)) {
+    pedestres.gente = &gente; pedestres.fog = &fog;
+  }
+  if (!teste) DisableCursor();
   Wanted procurado;
   phys.sys.OptimizeBroadPhase();
 
   Camera3D cam{}; cam.up = {0, 1, 0}; cam.fovy = 65; cam.projection = CAMERA_PERSPECTIVE;
+  // plano próximo a 0,3 m (o padrão do raylib é 0,05): a precisão da profundidade ao longe melhora ~6× — sem
+  // "z-fighting" no asfalto e nas faixas; o longe vai a 2 km (a névoa já esconde antes disso)
+  rlSetClipPlanes(0.3, 2000.0);
   float yaw = roadH + PI * 0.5f, pitch = 0.32f, camDist = 5.5f;
   char toast[240] = ""; float toastT = 0;
   int cardLugar = -1; float cardT = 0; // cartão do Guia (curiosidade do lugar visitado)
@@ -695,13 +775,14 @@ int main(int argc, char **argv) {
       Shadow::end();
     }
     Shadow::bind(sombra, fog, comSombra);
-    if (posOn) Post::begin(post, leve ? std::fmin(1.f, 400.f / float(GetScreenHeight())) : 1.f); // leve: ~400 linhas, esticadas
+    if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f); // celular: menos linhas, esticadas
     ClearBackground(Timecyc::toColor(tc.horizon));
     DrawRectangleGradientV(0, 0, posOn ? post.w : GetScreenWidth(), (posOn ? post.h : GetScreenHeight()) / 2, Timecyc::toColor(tc.skyTop), Timecyc::toColor(tc.horizon)); // céu
     BeginMode3D(cam);
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     for (Vehicle *v : cars) v->draw(phys, carMat);
     transito.draw(carMat, simT);
+    gente.comecar(cam.position);
     pedestres.draw(carMat);
     if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
     taxi.draw(pedestres, carMat, simT);
@@ -868,18 +949,21 @@ int main(int argc, char **argv) {
       Hud::texto(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles · Modelo humano \"Nathan Animated 003\" por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", cel ? 18 : 14, H - (cel ? 10.f : 18.f), cel ? 7 : 11, Color{230, 230, 230, cel ? (unsigned char)120 : (unsigned char)150}, false);
     }
     if (toque.on) desenharToque(toque, fontes.bold, guiaAberto && Plataforma::celular());
-    if (leve || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
+    if (Plataforma::celular() || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
     EndMode2D();
     EndDrawing();
 
     // ---- som (só números atômicos para a thread de áudio) ----
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
                 procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, !teste && (IsKeyDown(KEY_H) || toque.buzina));
+    Som::ambiente(ee.estado == Estado::DIRIGINDO ? 0.f : player.speed, tc.night > 0.5f);
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----
     { // ATJ_FOTO_EM=2,12: capturas da tela nesses segundos do teste (tela-2.png, tela-12.png) — para comparar o HUD
       static float fotoEm[8]; static int nFotoEm = -1, proxFoto = 0;
       if (nFotoEm < 0) { nFotoEm = 0; if (const char *f = std::getenv("ATJ_FOTO_EM")) for (const char *q = f; *q && nFotoEm < 8;) { fotoEm[nFotoEm++] = float(std::atof(q)); while (*q && *q != ',') ++q; if (*q) ++q; } }
+      const char *demo = std::getenv("ATJ_DEMO");
+      if (demo && !teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(demo, TextFormat("jogo-%d.png", int(fotoEm[proxFoto]))); if (++proxFoto == nFotoEm) break; }
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
     if (fotoAlto) { shotAlto = true; screenshot(saida, "mapa-alto.png"); fotoNoQuadro = true; }
@@ -942,6 +1026,7 @@ int main(int argc, char **argv) {
   for (Vehicle &v : carros) v.unload();
   player.unload();
   if (!usaMapa) world.unload();
+  gente.unload();
   UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Hud::unload(fontes);
   Som::shutdown();
   Http::shutdown();

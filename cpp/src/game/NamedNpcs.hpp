@@ -26,6 +26,7 @@ public:
   std::array<bool, N> act{};
   std::array<float, N> x{}, y{}, z{}, yaw{};
   std::array<int, N> variante{}, vez{}, prof{};
+  std::array<bool, N> mulher{}; // o modelo realista (Nathan) é de homem: mulheres ficam no boneco, como no jogo JS
   char nome[N][160]{};  // texto fixo (sem alocação ao nascer)
   char chave[N][96]{};  // nome do lugar (quem já está no mapa)
 private:

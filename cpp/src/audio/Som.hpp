@@ -12,4 +12,8 @@ void shutdown();
 void update(float vel, float acel, bool dirigindo, float sirene, bool buzina);
 void batida(float intensidade); // 0..1
 bool ativo();
+/** A pé: passos (velocidade em m/s), ambiente da cidade e passarinhos de dia (como o jogo JS). */
+void ambiente(float pe, bool noite);
+/** Opção do menu: som ligado/desligado (volume geral). */
+void ligar(bool sim);
 }

@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "map/ChunkBuilder.hpp"
 #include "map/MapConfig.hpp"
 #include "map/Triangulate.hpp"
@@ -87,6 +88,7 @@ struct ChunkBuilder::Obra {
   struct Calcada { float ax, az, bx, bz, w; bool poste; };
   std::vector<Calcada> calcadas;                                      // ruas que ganham calçada + árvores
   std::vector<Vector3> arvoresParque;                                 // árvores sorteadas nos parques
+  std::vector<RoadPiece> pistas;  // pistas do bloco E dos vizinhos até 80 m da borda: calçada não atravessa rua de outro bloco
   bool dentroPredio(float x, float z) const {
     for (const Poly &q : predios) {
       if (x < q.x0 || x > q.x1 || z < q.z0 || z > q.z1) continue;
@@ -370,6 +372,7 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
     for (const MVT::Ring &ln : lines) { if (ln.size() < 2) continue; toLocal(ln, L.extent, z, tx, ty, pts); ++grau[chave(pts.front().x, pts.front().z)]; ++grau[chave(pts.back().x, pts.back().z)]; }
   }
   MeshData &R = c.roads;
+  int nRua = 0; // degrau de milímetros entre ruas da mesma categoria: sem "z-fighting" (blocos piscando) nas esquinas
   for (const MVT::Feature &f : L.features) {
     if (f.type != 2) continue;
     const MVT::Value *sub = L.prop(f, "subtype"), *cls = L.prop(f, "class"), *subcls = L.prop(f, "subclass");
@@ -377,11 +380,16 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
     if (str(sub, "rail")) { w = 3; rank = 0; car = false; mat = Mat::TRILHO; }
     else {
       if (!cls || cls->kind != MVT::Value::STR) continue;
-      roadStyle(str(subcls, "sidewalk") || str(subcls, "crosswalk") ? std::string("sidewalk") : cls->s, w, rank, car);
+      // calçada e faixa de pedestre do mapa: o jogo já desenha as suas (calçada com meio-fio; zebra no shader da rua).
+      // Desenhadas também, furavam o asfalto em blocos (o relevo é amostrado em pontos diferentes nas duas fitas).
+      if (str(subcls, "sidewalk") || str(subcls, "crosswalk")) continue;
+      roadStyle(cls->s, w, rank, car);
       if (w <= 0) continue;
       mat = car ? Mat::ASFALTO : Mat::CALCADA;
     }
-    const float lift = 0.10f + rank * 0.012f + (car ? 0.f : 0.03f);
+    // caminhos de pedestre ABAIXO das ruas (onde cruzam, a rua cobre; a faixa de pedestre é pintada pelo shader da rua)
+    // degraus de centímetros: o relevo inclina as fitas de modo diferente e milímetros não bastam (máx. 0,23 m < meio-fio 0,26 m)
+    const float lift = car ? 0.10f + rank * 0.015f + float(nRua++ % 5) * 0.01f : 0.04f;
     const int flag = !car ? 0 : rank >= 3 ? 2 : rank >= 1 ? 1 : 0;
     int nomeIdx = -1;
     if (car) if (const MVT::Value *nv = L.prop(f, "@name"); nv && nv->kind == MVT::Value::STR && !nv->s.empty()) {
@@ -396,6 +404,7 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
         const Vector3 &p = pts[i], &q = pts[i + 1];
         const float mx = (p.x + q.x) * 0.5f, mz = (p.z + q.z) * 0.5f;
+        if (car && mx >= c.x0 - 80 && mx < x1 + 80 && mz >= c.z0 - 80 && mz < z1 + 80) o.pistas.push_back({p.x, p.z, q.x, q.z, w, nomeIdx});
         if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue; // cada trecho pertence a um bloco só
         const float dx = q.x - p.x, dz = q.z - p.z, len = std::sqrt(dx * dx + dz * dz);
         if (len < 0.05f) continue;
@@ -431,8 +440,8 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   const int NG = int(ChunkData::SIZE / G) + 2;
   std::vector<std::vector<int>> grade(std::size_t(NG) * NG);
   auto cel = [&](float x, float z) { const int i = std::clamp(int((x - c.x0) / G), 0, NG - 1), j = std::clamp(int((z - c.z0) / G), 0, NG - 1); return std::size_t(j) * NG + i; };
-  for (std::size_t k = 0; k < c.roadPieces.size(); ++k) {
-    const RoadPiece &r = c.roadPieces[k];
+  for (std::size_t k = 0; k < o.pistas.size(); ++k) {
+    const RoadPiece &r = o.pistas[k];
     const float steps = std::max(1.f, std::hypot(r.bx - r.ax, r.bz - r.az) / (G * 0.5f));
     for (int s = 0; s <= int(steps); ++s) { const float t = s / steps; auto &v = grade[cel(r.ax + (r.bx - r.ax) * t, r.az + (r.bz - r.az) * t)]; if (v.empty() || v.back() != int(k)) v.push_back(int(k)); }
   }
@@ -441,7 +450,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     for (int j = j0 - 1; j <= j0 + 1; ++j) for (int i = i0 - 1; i <= i0 + 1; ++i) {
       if (i < 0 || j < 0 || i >= NG || j >= NG) continue;
       for (int k : grade[std::size_t(j) * NG + i]) {
-        const RoadPiece &r = c.roadPieces[std::size_t(k)];
+        const RoadPiece &r = o.pistas[std::size_t(k)];
         const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz;
         const float t = l2 > 0 ? std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
         if (std::hypot(x - (r.ax + vx * t), z - (r.az + vz * t)) < r.w * 0.5f + pad) return true;

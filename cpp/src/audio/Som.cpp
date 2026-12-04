@@ -5,7 +5,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0};
+std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
 std::uint32_t ruido = 22222u;
@@ -31,6 +31,9 @@ void cbMotor(void *buf, unsigned int frames) {
 // EFEITOS: sirene brasileira (dois tons alternando ~2×/s), buzina (dois tons), pancada (ruído que decai)
 void cbEfeitos(void *buf, unsigned int frames) {
   static float t = 0, p1 = 0, p2 = 0, h1 = 0, h2 = 0, bat = 0;
+  // ambiente: ruído grave filtrado (cidade ao longe); passos: estalo curto de ruído; passarinho: piado em varredura
+  static float amb1 = 0, amb2 = 0, passoFase = 0, passoEnv = 0, passoLp = 0, passaroT = 2.f, pioT = -1, pioF = 0, pioPh = 0;
+  static int pios = 0;
   float *o = static_cast<float *>(buf);
   const float sv = aSirene.load(), bz = aBuzina.load();
   const float nb = aBatida.exchange(0.f); if (nb > bat) bat = nb;
@@ -40,6 +43,30 @@ void cbEfeitos(void *buf, unsigned int frames) {
     if (sv > 0) { const float f = std::fmod(t, 0.5f) < 0.25f ? 960.f : 770.f; p1 += f / RATE; if (p1 > 1) p1 -= 1; s += (p1 < 0.5f ? 0.6f : -0.6f) * sv * 0.25f; }
     if (bz > 0) { h1 += 400.f / RATE; h2 += 500.f / RATE; if (h1 > 1) h1 -= 1; if (h2 > 1) h2 -= 1; s += ((h1 < 0.5f ? 0.5f : -0.5f) + (h2 < 0.5f ? 0.5f : -0.5f)) * 0.18f; }
     if (bat > 0.001f) { p2 += 55.f / RATE; s += (noise() * 0.7f + std::sin(p2 * 6.2832f) * 0.6f) * bat * 0.6f; bat *= 0.9993f; }
+    // ---- cidade ao longe (dois passa-baixas em série no ruído) ----
+    const float va = aAmb.load(std::memory_order_relaxed);
+    amb1 += (noise() - amb1) * 0.02f; amb2 += (amb1 - amb2) * 0.05f;
+    s += amb2 * va * 3.2f;
+    // ---- passos ----
+    const float pe = aPe.load(std::memory_order_relaxed);
+    if (pe > 0.5f) {
+      passoFase += (pe > 5.f ? 3.2f : 1.9f) / RATE;
+      if (passoFase >= 1.f) { passoFase -= 1.f; passoEnv = pe > 5.f ? 1.f : 0.7f; }
+    }
+    if (passoEnv > 0.001f) { passoLp += (noise() - passoLp) * 0.35f; s += passoLp * passoEnv * 0.35f; passoEnv *= 0.9985f; }
+    // ---- passarinho (de dia): 2 a 4 piados que descem de tom ----
+    if (aPassaro.load(std::memory_order_relaxed) > 0.5f) {
+      if ((passaroT -= 1.f / RATE) <= 0) { passaroT = 2.f + (noise() * 0.5f + 0.5f) * 6.f; pios = 2 + int((noise() * 0.5f + 0.5f) * 3.f); pioT = 0; pioF = 2600.f + noise() * 600.f; }
+      if (pios > 0 && pioT >= 0) {
+        pioT += 1.f / RATE;
+        const float dur = 0.09f;
+        if (pioT < dur) {
+          const float f = pioF * (1.f + 0.35f * (1.f - pioT / dur));
+          pioPh += f / RATE; if (pioPh > 1) pioPh -= 1;
+          s += std::sin(pioPh * 6.2832f) * std::sin(3.14159f * pioT / dur) * 0.035f;
+        } else if (pioT > dur + 0.06f) { --pios; pioT = 0; pioF *= 0.94f; }
+      }
+    }
     o[i] = s;
   }
 }
@@ -66,4 +93,9 @@ void update(float vel, float acel, bool dirigindo, float sirene, bool buzina) {
   aBuzina = buzina ? 1.f : 0.f;
 }
 void batida(float k) { if (ok) aBatida = std::fmin(1.f, k); }
+void ambiente(float pe, bool noite) {
+  if (!ok) return;
+  aPe = pe; aAmb = noite ? 0.03f : 0.055f; aPassaro = noite || pe < 0 ? 0.f : 1.f;
+}
+void ligar(bool sim) { if (ok) SetMasterVolume(sim ? 1.f : 0.f); }
 }

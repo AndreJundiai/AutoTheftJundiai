@@ -80,7 +80,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
   if (idade >= 50) std::snprintf(nome[slot], sizeof nome[slot], "%s%s - %s - %s", mulher ? "Dona " : "Seu ", mulher ? F[(h >> 3) % 16] : M[(h >> 3) % 16], mulher ? P.f : P.m, lugar);
   else std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", mulher ? F[(h >> 3) % 16] : M[(h >> 3) % 16], SOB[(h >> 12) % 14], mulher ? P.f : P.m, lugar);
   std::snprintf(chave[slot], sizeof chave[slot], "%s", best->nome.c_str());
-  act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0;
+  act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0; this->mulher[slot] = mulher;
   return true;
 }
 
@@ -93,5 +93,5 @@ int NamedNpcs::perto(float px, float pz) const {
 const char *NamedNpcs::falar(int i) { const Prof &P = PROFS[prof[i]]; return P.falas[(vez[i]++) % 4]; }
 
 void NamedNpcs::draw(const Peds &peds, const Material &mat) const {
-  for (int i = 0; i < N; ++i) if (act[i]) peds.drawStatic(mat, x[i], y[i], z[i], yaw[i], variante[i]);
+  for (int i = 0; i < N; ++i) if (act[i]) peds.drawStatic(mat, x[i], y[i], z[i], yaw[i], variante[i], 0.f, !mulher[i]);
 }

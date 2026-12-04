@@ -82,7 +82,9 @@ inline int classOf(std::size_t n) { int c = MIN_SHIFT; while ((std::size_t(1) <<
 
 void *poolAlloc(std::size_t n) {
   const int c = classOf(n ? n : 1);
-  if (c < NCLASS) {
+  // threads de carregamento (formas de colisão dos prédios etc.) vão direto ao sistema: não gastam a arena, que fica
+  // só para o laço do jogo. Antes o mapa esgotava a arena e, depois, a física no laço caía no malloc (teste intermitente).
+  if (c < NCLASS && !tFundo) {
     std::lock_guard<std::mutex> lk(gPool.m);
     unsigned char *blk = nullptr;
     if (Free *f = gPool.free[c]) { gPool.free[c] = f->next; blk = reinterpret_cast<unsigned char *>(f); }

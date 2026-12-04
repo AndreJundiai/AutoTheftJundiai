@@ -1,4 +1,5 @@
 #pragma once
+#include "render/Fog.hpp"
 #include "ai/RoadGraph.hpp"
 #include "ai/Traffic.hpp"
 #include "core/EventBus.hpp"
@@ -6,6 +7,7 @@
 #include <array>
 
 class Terrain;
+class Gente;
 
 /**
  * PEDESTRES em estilo ECS (arrays por pedestre, pool fixo): andam pela calçada das ruas reais (ao lado da faixa),
@@ -24,8 +26,10 @@ public:
   /** (cx,cz,cv): carro do jogador (cv < 0 = a pé). */
   void update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv, Vector3 camF);
   void draw(const Material &mat) const;
+  /** Gente de verdade (Nathan) para os mais perto da câmera; nulo = só bonecos. `alcance` em metros. */
+  Gente *gente = nullptr; const Fog::State *fog = nullptr; float alcance = 35.f;
   /** Pessoa parada (passageiro do táxi, NPC com nome): mesmo boneco, cores pela variação. */
-  void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0) const;
+  void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true) const;
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   std::array<bool, N> act{};
   std::array<State, N> state{};

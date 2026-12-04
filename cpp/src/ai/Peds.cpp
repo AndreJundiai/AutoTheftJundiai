@@ -2,6 +2,7 @@
 #include "map/Terrain.hpp"
 #include "raymath.h"
 #include "render/MeshData.hpp"
+#include "render/Gente.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -103,8 +104,29 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
 }
 
 void Peds::draw(const Material &mat) const {
+  // os mais perto da câmera (de pé) vão para o Nathan: escolha dos k mais perto sem alocar (inserção ordenada)
+  int perto[Gente::MAX]; float dPerto[Gente::MAX]; int np = 0;
+  if (gente && fog && gente->pronto()) {
+    const int lim = gente->vagasLivres() > 2 ? gente->vagasLivres() - 1 : gente->vagasLivres(); // 1 vaga fica para quem tem nome
+    for (int i = 0; i < N && lim > 0; ++i) {
+      if (!act[i] || state[i] == CAIDO || !gente->cabe(x[i], z[i], alcance)) continue;
+      const float d = gente->dist2(x[i], z[i]);
+      if (np == lim && d >= dPerto[np - 1]) continue;
+      int k = np < lim ? np++ : np - 1;
+      while (k > 0 && dPerto[k - 1] > d) { dPerto[k] = dPerto[k - 1]; perto[k] = perto[k - 1]; --k; }
+      dPerto[k] = d; perto[k] = i;
+    }
+    for (int k = 0; k < np; ++k) {
+      const int i = perto[k];
+      gente->desenhar(*fog, x[i], y[i], z[i], yaw[i], phase[i] * Gente::QUADROS_POR_FASE, shirt[i] * 4 + pants[i] + i * 9);
+    }
+    gente->fim(*fog);
+  }
   for (int i = 0; i < N; ++i) {
     if (!act[i]) continue;
+    bool real = false;
+    for (int k = 0; k < np && !real; ++k) real = perto[k] == i;
+    if (real) continue;
     // caído: deitado de costas
     const Matrix base = state[i] == CAIDO ? MatrixMultiply(MatrixMultiply(MatrixRotateX(-PI * 0.5f), MatrixRotateY(yaw[i])), MatrixTranslate(x[i], y[i] + 0.15f, z[i]))
                                           : MatrixMultiply(MatrixRotateY(yaw[i]), MatrixTranslate(x[i], y[i], z[i]));
@@ -117,7 +139,13 @@ void Peds::draw(const Material &mat) const {
   }
 }
 
-void Peds::drawStatic(const Material &mat, float px, float py, float pz, float pyaw, int v, float aceno) const {
+void Peds::drawStatic(const Material &mat, float px, float py, float pz, float pyaw, int v, float aceno, bool real) const {
+  // parado e sem acenar: Nathan de pé (quadro neutro), se houver vaga e estiver perto
+  if (real && aceno <= 0 && gente && fog && gente->pronto() && gente->cabe(px, pz, alcance)) {
+    gente->desenhar(*fog, px, py, pz, pyaw, 2.f, v);
+    gente->fim(*fog);
+    return;
+  }
   const Matrix base = MatrixMultiply(MatrixRotateY(pyaw), MatrixTranslate(px, py, pz));
   const int sh = ((v % 6) + 6) % 6, pa = ((v / 6) % 4 + 4) % 4;
   DrawMesh(torso[sh], mat, base);

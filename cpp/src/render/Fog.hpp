@@ -33,9 +33,12 @@ uniform vec3 camPos; uniform vec3 fogColor; uniform float fogDensity;
 uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 ambSky; uniform vec3 ambGround; uniform vec3 skyRefl;
 uniform float night; uniform float time; uniform vec2 centro;
 uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel;
+uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants; // gente de verdade (render/Gente): w = liga; xyz = tom de pele
 out vec4 finalColor;
 
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// step suavizado pela derivada na tela: faixas pintadas e juntas sem serrilhado (sobretudo vistas de lado)
+float aas(float e, float x) { float w = (fwidth(x) + fwidth(e)) * 0.75 + 1e-4; return smoothstep(e - w, e + w, x); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y);
@@ -62,6 +65,20 @@ void main() {
     vec4 t = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
     if (t.a < 0.05) discard;
     c = t.rgb;
+    if (uRecolor.w > 0.5) { // Nathan recolorido (porte do shader do RealHuman.js; limiares medidos em espaço linear)
+      vec3 L = pow(c, vec3(2.2));
+      float mx = max(L.r, max(L.g, L.b)), mn = min(L.r, min(L.g, L.b));
+      float sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
+      float bright = smoothstep(0.22, 0.36, mx);
+      float skin = step(L.b * 1.15, L.r) * step(0.15, sat) * step(0.1, mx);
+      float blueish = step(L.r * 1.08, L.b) * (1.0 - bright);
+      float whiteish = bright * step(L.r, L.b + 0.03);
+      float shade = dot(L, vec3(0.333));
+      vec3 r = mix(L, uPants * (0.55 + shade * 2.0), blueish * (1.0 - skin));
+      r = mix(r, uShirt * (0.4 + shade * 1.3), whiteish * (1.0 - skin) * (1.0 - blueish));
+      r = mix(r, min(L * uRecolor.xyz, vec3(1.0)), skin * (1.0 - blueish));
+      c = pow(max(r, vec3(0.0)), vec3(1.0 / 2.2));
+    }
   } else if (m < 7.5) {
     // ---------------- FACHADAS (porte do wallMaterial do JS) ----------------
     float zn = m - 1.0, hTop = fragInf.y;
@@ -143,23 +160,23 @@ void main() {
     if (flag > 0.5) {
       float cc, lane = 0.0;
       if (flag > 1.5) {
-        cc = step(abs(d * w - 0.12), 0.06);                                  // eixo amarelo duplo contínuo
-        lane = step(abs(d - 0.25), 0.03) * step(0.5, fract(uv.y / 6.0));    // divisória branca tracejada
-      } else cc = step(d * w, 0.07) * step(0.45, fract(uv.y / 8.0));         // eixo amarelo tracejado
-      float e = step(w * 0.5 - 0.35, d * w) * step(d * w, w * 0.5 - 0.22);   // bordas brancas contínuas
-      float zebra = 0.0, zone = crossA * step(0.8, uv.y) * step(uv.y, 3.8) + crossB * step(len - 3.8, uv.y) * step(uv.y, len - 0.8);
-      zebra = clamp(zone, 0.0, 1.0) * step(0.5, fract(uv.x / 0.9)) * step(0.35, uv.x) * step(uv.x, w - 0.35);
+        cc = aas(abs(d * w - 0.12), 0.06);                                  // eixo amarelo duplo contínuo
+        lane = aas(abs(d - 0.25) * w, 0.07) * aas(0.5, fract(uv.y / 6.0)); // divisória branca tracejada (14 cm de largura)
+      } else cc = aas(d * w, 0.07) * aas(0.45, fract(uv.y / 8.0));         // eixo amarelo tracejado
+      float e = aas(w * 0.5 - 0.35, d * w) * aas(d * w, w * 0.5 - 0.22);   // bordas brancas contínuas
+      float zebra = 0.0, zone = crossA * aas(4.6, uv.y) * aas(uv.y, 7.4) + crossB * aas(len - 7.4, uv.y) * aas(uv.y, len - 4.6); // zebra fora da rua que cruza
+      zebra = clamp(zone, 0.0, 1.0) * aas(0.5, fract(uv.x / 0.9)) * aas(0.35, uv.x) * aas(uv.x, w - 0.35);
       cc *= 1.0 - clamp(zone, 0.0, 1.0); lane *= 1.0 - clamp(zone, 0.0, 1.0);
       c = mix(c, vec3(0.85, 0.62, 0.08), cc * wear);
       c = mix(c, vec3(0.84), max(max(e, lane), zebra) * wear);
     }
   } else if (m < 13.5) { // CALÇADA: placas de concreto; no Centro, mosaico português em ondas
     vec2 g = fract(P.xz / 1.2);
-    float junta = step(0.96, max(g.x, g.y));
+    float junta = aas(0.96, max(g.x, g.y));
     c = vec3(0.66, 0.64, 0.6) * (0.88 + 0.12 * hh(floor(P.xz / 1.2))) * (1.0 - 0.25 * junta) * (0.92 + 0.08 * vnoise(P.xz * 3.0));
     float centro2 = 1.0 - smoothstep(700.0, 900.0, distance(P.xz, centro));
     float stone = 0.82 + hh(floor(P.xz * 9.0)) * 0.18;
-    float wave = step(0.5, fract((P.x + sin(P.z * 0.55) * 1.4) * 0.28));
+    float wave = aas(0.5, fract((P.x + sin(P.z * 0.55) * 1.4) * 0.28));
     c = mix(c, mix(vec3(0.08), vec3(0.88, 0.86, 0.82), wave) * stone, centro2);
   } else if (m < 14.5) { // GRAMA: manchas claras/secas e escuras
     float n1 = vnoise(P.xz * 0.045), n2 = vnoise(P.xz * 0.6), n3 = hh(floor(P.xz * 4.0));
@@ -208,6 +225,7 @@ struct State {
   Shader sh{}, depth{};
   int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbSky = -1, locAmbGround = -1, locSkyRefl = -1;
   int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1;
+  int locRecolor = -1, locShirt = -1, locPants = -1;
 };
 inline State load(Color sky, float density) {
   State s; s.sh = LoadShaderFromMemory(Glsl::fonte(VS).c_str(), Glsl::fonte(FS).c_str());
@@ -219,6 +237,8 @@ inline State load(Color sky, float density) {
   s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbSky = L("ambSky"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
   s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel");
+  s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
+  { const float r0[4] = {1, 1, 1, 0}; SetShaderValue(s.sh, s.locRecolor, r0, SHADER_UNIFORM_VEC4); }
   const float c[3] = {sky.r / 255.f, sky.g / 255.f, sky.b / 255.f};
   SetShaderValue(s.sh, s.locFogCol, c, SHADER_UNIFORM_VEC3);
   SetShaderValue(s.sh, s.locDensity, &density, SHADER_UNIFORM_FLOAT);

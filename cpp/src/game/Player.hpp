@@ -22,6 +22,8 @@ public:
   Vector3 position() const;
   float heading = 0, speed = 0;
   bool visible = true;
+  /** Liga o shader do mundo no Nathan do jogador (luz do sol e névoa como o resto da cena). */
+  void usarShader(const Shader &sh) { for (int i = 0; i < model.materialCount; ++i) model.materials[i].shader = sh; }
 private:
   JPH::Ref<JPH::CharacterVirtual> ch;
   JPH::CharacterVirtual::ExtendedUpdateSettings upd;

@@ -72,6 +72,7 @@ set(ATJ_SRC
   src/ai/RoadGraph.cpp
   src/ai/Traffic.cpp
   src/ai/Peds.cpp
+  src/render/Gente.cpp
   src/game/PlacesIndex.cpp
   src/game/Missions.cpp
   src/game/Taxi.cpp

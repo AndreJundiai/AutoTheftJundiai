@@ -5,6 +5,8 @@
  * Imagem final no estilo do jogo JS (porte do GradeShader de src/render/PostFX.js, num passe só):
  * cores dessaturadas puxadas para o dourado nos claros e para o frio nas sombras, curva de filme em S,
  * leve aberração cromática nas bordas, granulação de película e vinheta.
+ * Antes do filtro, FXAA (suaviza o serrilhado das faixas pintadas e das bordas dos prédios: a textura da cena não
+ * tem MSAA e, no celular, é desenhada em menos linhas e ampliada).
  * A cena 3D é desenhada numa RenderTexture (criada uma vez; refeita só se a janela mudar de tamanho).
  */
 namespace Post {
@@ -13,10 +15,26 @@ in vec2 fragTexCoord; in vec4 fragColor;
 uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes;
 out vec4 finalColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// FXAA (versão compacta do algoritmo de Timothy Lottes), em texels da textura da cena
+vec3 fxaa(vec2 uv) {
+  vec2 px = 1.0 / uRes; const vec3 L = vec3(0.299, 0.587, 0.114);
+  vec3 cM = texture(texture0, uv).rgb;
+  float nw = dot(texture(texture0, uv + vec2(-1.0, -1.0) * px).rgb, L), ne = dot(texture(texture0, uv + vec2(1.0, -1.0) * px).rgb, L);
+  float sw = dot(texture(texture0, uv + vec2(-1.0, 1.0) * px).rgb, L), se = dot(texture(texture0, uv + vec2(1.0, 1.0) * px).rgb, L);
+  float m = dot(cM, L);
+  float lo = min(m, min(min(nw, ne), min(sw, se))), hi = max(m, max(max(nw, ne), max(sw, se)));
+  if (hi - lo < max(0.0312, hi * 0.125)) return cM; // sem borda: nada a fazer
+  vec2 dir = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se));
+  float red = max((nw + ne + sw + se) * 0.03125, 1.0 / 128.0);
+  dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), vec2(-8.0), vec2(8.0)) * px;
+  vec3 a = 0.5 * (texture(texture0, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture(texture0, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+  vec3 b = a * 0.5 + 0.25 * (texture(texture0, uv - dir * 0.5).rgb + texture(texture0, uv + dir * 0.5).rgb);
+  float lb = dot(b, L);
+  return (lb < lo || lb > hi) ? a : b;
+}
 void main() {
   vec2 uv = fragTexCoord;
-  vec2 d = (uv - 0.5) * 0.0035;
-  vec3 c = vec3(texture(texture0, uv + d).r, texture(texture0, uv).g, texture(texture0, uv - d).b);
+  vec3 c = fxaa(uv);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 iv = mix(vec3(l), c, 0.72);
   iv *= vec3(1.07, 1.0, 0.86);

@@ -126,10 +126,21 @@ diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
   certificados do aparelho, sem compilar TLS. As faixas de bytes do PMTiles pedem `Accept-Encoding: identity`.
 - **Arquivos:** dados do jogo (fontes, roteiro Lua, Guia, Nathan) dentro do APK, lidos pelo `fopen` do raylib, que abre os assets;
   cache do mapa e jogo salvo na pasta interna do app (`platform/Plataforma`).
-- **Modo leve (padrão no celular, como o preset "baixo" do jogo JS):** cena em ~400 linhas ampliada, sem MSAA, sem
-  sombra, neblina mais perto, blocos a mais de 1 km não desenhados (prédios sem janelas a partir de 380 m, árvores até
-  520 m), no máximo 12 carros civis e 14 pedestres, e contador de fps no alto. `ATJ_LEVE=1` liga no PC, `ATJ_LEVE=0` desliga.
-  Medido na emulação do celular (2340×1080, renderização por software): quadro médio de 188 ms → 69 ms.
+- **Tela de título igual à do jogo JS** (`ui/Titulo.hpp`, porte do `TitleScreen.js`): pôr do sol, serra, silhueta da
+  cidade, rua com faróis, logo e menu JOGAR/CONTINUAR (missão N), NOVO JOGO, GRÁFICOS, SOM e CRÉDITOS. O mapa carrega
+  por trás, com barra de progresso e sem prazo: antes, se o mapa demorasse mais de 2 minutos (1ª vez no celular), o jogo
+  caía na cidade de teste, que não tem missões. Jogo novo: introdução em cartelas. Opções em `atj-opcoes.txt`.
+- **GRÁFICOS baixo / médio / alto** (padrão: médio no celular, alto no PC). Baixo = preset "baixo" do JS (cena em ~400
+  linhas, névoa perto, blocos até 1 km, 12 carros e 14 pedestres); médio = ~560 linhas, sem sombra, 18 carros e 22
+  pedestres; alto = tela cheia com sombra do sol. Contador de fps no alto (celular). `ATJ_LEVE=1` força o baixo.
+- **Gente de verdade** (`render/Gente`, porte do `RealCrowd`/`RealHuman` do JS): os pedestres mais perto (até 35 m) e
+  os NPCs com nome (homens) usam o modelo realista Nathan, com camiseta, calça e pele recoloridas no shader do mundo;
+  os de longe continuam no boneco. Vagas: 2 / 3 / 5 no celular (baixo / médio / alto), 8 no PC.
+- **Imagem:** FXAA no filtro final; faixas pintadas suavizadas pela derivada (`aas`); divisória tracejada com 14 cm
+  (era proporcional à largura da rua e virava blocos claros); faixa de pedestre fora da rua que cruza; calçada não
+  atravessa rua de bloco vizinho; plano próximo da câmera a 0,3 m (profundidade mais precisa ao longe).
+- **Som a pé:** ambiente da cidade, passos e passarinhos de dia (antes só havia motor, buzina e sirene).
+- **Conferir sem tocar:** `ATJ_DEMO=pasta ATJ_FOTO_EM=10,30` captura o título, a introdução e o jogo e sai sozinho.
 - **HUD igual ao do jogo JS no celular** (`src/ui/hud.css`, regras `pointer: coarse`): desenhado em ~400 px lógicos de
   altura (o tamanho em px de CSS de um celular deitado) e ampliado (`gUi`). Missão no topo à esquerda (borda amarela),
   estrelas e dinheiro no topo à direita, minimapa pequeno abaixo deles, relógio e rua embaixo no centro, ligação e
