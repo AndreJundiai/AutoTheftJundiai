@@ -36,8 +36,24 @@ static void traceOne() {
   backtrace_symbols_fd(fr, n, 2);
 #endif
 }
+// Diagnóstico automático (ATJ_RASTREAR=1): guarda a pilha das primeiras alocações de CADA quadro em buffers fixos;
+// o laço chama quadroNovo() no começo e mostrarQuadro() só se aquele quadro contou alocação (o teste reprova).
+static bool gGuardar = false;
+#if defined(ATJ_RASTRO)
+constexpr int NP = 12, NF = 16;
+static void *gPilha[NP][NF]; static int gTam[NP]; static int gNum = 0;
+static thread_local bool tDentro = false;
+#endif
+static void guardar() {
+#if defined(ATJ_RASTRO)
+  if (!gGuardar || tDentro || gNum >= NP) return;
+  tDentro = true; // o backtrace pode alocar na 1ª chamada: não entra em si mesmo
+  gTam[gNum] = backtrace(gPilha[gNum], NF); ++gNum;
+  tDentro = false;
+#endif
+}
 static void *sysAlloc(std::size_t n, std::size_t align = 16) {
-  if (!tFundo) { ++gCount; traceOne(); }
+  if (!tFundo) { ++gCount; traceOne(); guardar(); }
   return align <= 16 ? std::malloc(n ? n : 1) : alignedAlloc(align, n);
 }
 
@@ -113,4 +129,19 @@ void threadDeFundo() { tFundo = true; }
 std::uint64_t count() { return gCount.load(std::memory_order_relaxed); }
 std::uint64_t poolHits() { return gPoolHits.load(std::memory_order_relaxed); }
 void arm(int n) { if (std::getenv("ATJ_RASTREAR")) gTrace = n; }
+void quadroNovo() {
+  static const bool ligado = std::getenv("ATJ_RASTREAR") != nullptr;
+  gGuardar = ligado;
+#if defined(ATJ_RASTRO)
+  gNum = 0;
+#endif
+}
+void mostrarQuadro() {
+#if defined(ATJ_RASTRO)
+  for (int i = 0; i < gNum; ++i) {
+    const char sep[] = "--- alocacao no quadro:\n"; (void)!write(2, sep, sizeof sep - 1);
+    backtrace_symbols_fd(gPilha[i], gTam[i], 2);
+  }
+#endif
+}
 }

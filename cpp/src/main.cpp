@@ -391,6 +391,7 @@ int main(int argc, char **argv) {
   const bool rastrear = std::getenv("ATJ_RASTREAR") != nullptr; int nRastro = 0;
   while (!WindowShouldClose()) {
     const double t0 = GetTime();
+    Alloc::quadroNovo();
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
     const float dt = teste ? STEP : std::min(GetFrameTime(), 0.05f);
     simT += dt;
@@ -896,6 +897,7 @@ int main(int argc, char **argv) {
       else {
         allocLoop += Alloc::count() - a0; poolLoop += Alloc::poolHits() - p0;
         if (rastrear && Alloc::count() != a0 && nRastro++ < 25) std::printf("[aloc] quadro %d simT %.1f: %llu (missao %d etapa %d tipo %d, estado %d, taxi %d)\n", frames, simT, (unsigned long long)(Alloc::count() - a0), missoes.missao(), missoes.etapa(), missoes.tipoEtapa(), int(ee.estado), int(taxi.estado));
+        if (rastrear && Alloc::count() != a0 && nRastro <= 25) { std::fflush(stdout); Alloc::mostrarQuadro(); }
         if (!fotoNoQuadro) { cpuSum += cpu; cpuMax = std::max(cpuMax, cpu); ++medidos; }
       }
     }

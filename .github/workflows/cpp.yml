@@ -27,7 +27,8 @@ jobs:
           cmake --build cpp/build -j
       - name: Testes (dados, roteiros, missões até o fim)
         working-directory: cpp/build
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure
+        # ATJ_RASTREAR=1: se um quadro alocar, o teste mostra a pilha de quem alocou (para corrigir sem adivinhar)
+        run: ATJ_RASTREAR=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure
       - name: Empacotar
         run: |
           mkdir -p pacote/AutoTheftJundiai/assets/models
