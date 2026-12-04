@@ -101,7 +101,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **NPCs com nome** (`game/NamedNpcs`): funcionário de cada lugar real por perto (padeiro, frentista, caixa…), **E** conversa.
 - **Guia de Jundiaí** (tecla **G**): os 22 lugares, distância, curiosidade, marcar no GPS (coluna de luz); chegar perto mostra a curiosidade.
 
-## Fase 5: HUD, som, toque, jogo salvo e versões de PC — PRONTA (web/Android: ver abaixo)
+## Fase 5: HUD, som, toque, jogo salvo e versões de PC — PRONTA (Android: ver "Versão Android")
 
 - **HUD:** missão e objetivo, ligação no celular, opções de escolha, estrelas, dinheiro, táxi, distância do destino,
   diálogos, **minimapa** com as ruas reais girando com a câmera, viaturas piscando e o destino.
@@ -109,9 +109,37 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Toque:** joystick + botões (E, freio, táxi, Guia) — liga sozinho com toque na tela ou com `ATJ_TOQUE=1`.
 - **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro e lugares visitados.
 - **Versões de PC no CI**: Linux (`.tar.gz`) e **Windows** (`.zip`, Visual Studio + vcpkg) na Release `cpp-vN`.
-- **Web e Android ainda não:** a versão web precisa de threads no navegador (exige os cabeçalhos COOP/COEP, que o
-  GitHub Pages não envia) e do `fetch` do Emscripten no lugar do libcurl; a Android precisa do NDK e de um curl
-  compilado para Android. O jogo publicado no Pages e no APK continua sendo o de JavaScript.
+- **Web ainda não:** a versão web precisa de threads no navegador (exige os cabeçalhos COOP/COEP, que o
+  GitHub Pages não envia) e do `fetch` do Emscripten no lugar do libcurl. O jogo publicado no Pages é o de JavaScript.
+
+## Versão Android (APK)
+
+O CI compila a mesma base com o NDK (arm64-v8a, Android 8.0+, OpenGL ES 3.0) e publica
+`AutoTheftJundiai-cpp.apk` na Release `cpp-vN`, ao lado das versões de PC. O pacote é `br.jundiai.autotheft.cpp`,
+diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
+
+- **Sem Java e sem Gradle:** `NativeActivity` + `libatj.so`; o raylib (plataforma Android) chama o `main()`.
+  O APK é montado por `android/empacotar.sh` (aapt2 → zipalign → apksigner), com o manifesto em `android/AndroidManifest.xml`.
+- **OpenGL ES 3.0:** os shaders continuam escritos uma vez só (GLSL 330); `render/Glsl.hpp` troca o cabeçalho para
+  `#version 300 es` ao carregar. O raylib 6.2 pedia sempre um contexto ES 2 no Android: `cmake/patch-raylib.cmake` corrige.
+- **Rede:** no lugar do libcurl, o HTTP do próprio Android (`java.net.HttpURLConnection` por JNI, em `net/Http.cpp`):
+  certificados do aparelho, sem compilar TLS. As faixas de bytes do PMTiles pedem `Accept-Encoding: identity`.
+- **Arquivos:** dados do jogo (fontes, roteiro Lua, Guia, Nathan) dentro do APK, lidos pelo `fopen` do raylib, que abre os assets;
+  cache do mapa e jogo salvo na pasta interna do app (`platform/Plataforma`).
+- **Tela:** a cena é desenhada em ~720 linhas e ampliada (menos pixels para o shader do mundo); o HUD é desenhado num
+  espaço de ~720 de altura e ampliado (`gUi`), para ficar do mesmo tamanho em qualquer tela.
+- **Toque:** joystick à esquerda, botões E / FREIO / TÁXI / GUIA, arrastar o dedo no lado direito gira a câmera,
+  tocar num lugar do Guia marca no GPS.
+
+Compilar à mão (precisa do SDK e do NDK do Android):
+
+```bash
+cmake -S cpp -B cpp/build-android -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
+cmake --build cpp/build-android --target atj -j
+KS=~/.android/debug.keystore KS_ALIAS=androiddebugkey KS_PASS=android \
+  bash cpp/android/empacotar.sh cpp/build-android/libatj.so atj.apk
+```
 
 ## Visual igual ao do jogo JS (depois da fase 5)
 
@@ -163,4 +191,4 @@ salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (Ope
 ## Próximas fases
 
 4. **Missões, táxi, Guia de Jundiaí, NPCs com nome**, lendo os mesmos JSON do jogo web; roteiros em Lua.
-5. **HUD completo, toque, som (miniaudio)** e builds: web (Emscripten → GitHub Pages), Android (NDK) e PC.
+5. **HUD completo, toque, som (miniaudio)** e builds: PC e Android (NDK) prontos; falta a web (Emscripten → GitHub Pages).

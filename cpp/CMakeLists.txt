@@ -15,7 +15,13 @@ set(FETCHCONTENT_QUIET OFF)
 # raylib
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 6.2 GIT_SHALLOW TRUE)
+FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 6.2 GIT_SHALLOW TRUE
+  PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/patch-raylib.cmake)
+# Android (toolchain do NDK, ver android/README.md): raylib na plataforma Android com OpenGL ES 3.0
+if(ANDROID)
+  set(PLATFORM "Android" CACHE STRING "" FORCE)
+  set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
+endif()
 
 # Jolt Physics (o CMakeLists dele fica em Build/)
 set(DOUBLE_PRECISION OFF CACHE BOOL "" FORCE)
@@ -47,7 +53,7 @@ endif()
 # a textura do Nathan é JPEG; o raylib 6 vem com JPG desligado por padrão
 target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
 
-add_executable(atj
+set(ATJ_SRC
   src/main.cpp
   src/core/AllocCounter.cpp
   src/physics/Physics.cpp
@@ -72,12 +78,26 @@ add_executable(atj
   src/game/NamedNpcs.cpp
   src/audio/Som.cpp
   src/tools/TesteDados.cpp
+  src/platform/Plataforma.cpp
 )
+if(ANDROID)
+  # no celular o jogo é uma biblioteca (libatj.so) aberta pela NativeActivity; o raylib chama o main()
+  add_library(atj SHARED ${ATJ_SRC})
+else()
+  add_executable(atj ${ATJ_SRC})
+endif()
 target_include_directories(atj PRIVATE src)
 find_package(Threads REQUIRED)
-find_package(CURL REQUIRED)
 find_package(ZLIB REQUIRED)
-target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static)
+if(ANDROID)
+  # HTTP pelo próprio Android (JNI → HttpURLConnection): sem curl; zlib vem do NDK
+  target_include_directories(atj PRIVATE ${ANDROID_NDK}/sources/android/native_app_glue)
+  target_link_options(atj PRIVATE -u ANativeActivity_onCreate)
+  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static android log EGL GLESv3)
+else()
+  find_package(CURL REQUIRED)
+  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
 endif()
@@ -87,6 +107,7 @@ endif()
 # o modelo do Nathan e os dados vêm do jogo web (mesmo repositório)
 target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map" ATJ_MISSOES="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
+if(NOT ANDROID) # os testes rodam no PC (precisam de tela e do executável)
 enable_testing()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
 # teste automático: roteiro andar → entrar no carro → dirigir → sair; falha se alocar no loop ou se a
@@ -103,3 +124,4 @@ set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-missoes)
 add_test(NAME missoes_ate_o_fim COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-missoes)
 set_tests_properties(missoes_ate_o_fim PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 1800)
+endif()

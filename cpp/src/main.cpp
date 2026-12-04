@@ -36,6 +36,7 @@
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
 #include "net/Http.hpp"
+#include "platform/Plataforma.hpp"
 #include "audio/Som.hpp"
 #include <algorithm>
 #include <cmath>
@@ -50,11 +51,14 @@ using JPH::RVec3;
 
 int testeDados(); // tools/TesteDados.cpp
 
-/** Arquivo de dados: primeiro em assets/ ao lado do executável (jogo empacotado), senão na pasta do repositório. */
-static std::string arquivo(const char *nome, const char *pastaRepo) {
-  const std::string pac = std::string(GetApplicationDirectory()) + "assets/" + nome;
-  return FileExists(pac.c_str()) ? pac : std::string(pastaRepo) + "/" + nome;
-}
+/** Arquivo de dados: no PC em assets/ ao lado do executável (jogo empacotado) ou na pasta do repositório; no celular, dentro do APK. */
+static std::string arquivo(const char *nome, const char *pastaRepo) { return Plataforma::arquivoDados(nome, pastaRepo); }
+
+// Escala da interface: no celular a tela tem muitos pixels (ex.: 2400×1080) e o HUD foi desenhado para ~720 de altura;
+// o HUD é desenhado num espaço lógico (uiW × uiH) ampliado por gUi. No PC gUi = 1 (nada muda).
+static float gUi = 1.f;
+static float uiW() { return float(GetScreenWidth()) / gUi; }
+static float uiH() { return float(GetScreenHeight()) / gUi; }
 
 // Entrada de um quadro (teclado ou roteiro de teste): o resto do jogo não sabe de onde veio.
 struct FrameInput { float fwd = 0, side = 0; bool run = false, pressE = false, handbrake = false; float lookYaw = 0, lookPitch = 0; };
@@ -100,7 +104,7 @@ static bool cortaCirculo(Vector2 &p, Vector2 &q, Vector2 c, float R) {
 }
 /** Minimapa REDONDO (como o do jogo JS): ruas reais girando com a câmera, viaturas piscando, alvo e destino. */
 static void minimapa(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT) {
-  const float R = 105.f, cx = 18 + R, cy = GetScreenHeight() - 30.f - R;
+  const float R = 105.f, cx = 18 + R, cy = uiH() - 30.f - R;
   const float k = R / 240.f, cs = std::cos(yaw), sn = std::sin(yaw);
   auto tela = [&](float x, float z) { const float dx = x - px, dz = z - pz; return Vector2{cx + (dx * cs - dz * sn) * k, cy + (dx * sn + dz * cs) * k}; };
   const Vector2 C{cx, cy};
@@ -132,13 +136,14 @@ static void minimapa(const RoadGraph &g, const Traffic &tr, float px, float pz, 
 }
 
 /** Controles de TOQUE (celular): joystick à esquerda, botões à direita. Ligados por ATJ_TOQUE=1 (ou quando há toque). */
-struct Toque { bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false; };
+struct Toque { bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false; int camId = -1; Vector2 camAntes{}; };
 static void lerToque(Toque &tq, FrameInput &in) {
   const int n = GetTouchPointCount();
   tq.jx = tq.jy = 0; bool eA = false, tA = false, gA = false; tq.freio = false;
-  const int W = GetScreenWidth(), H = GetScreenHeight();
+  const float W = uiW(), H = uiH();
+  bool camViu = false;
   for (int i = 0; i < n; ++i) {
-    const Vector2 p = GetTouchPosition(i);
+    const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
     if (p.x < W * 0.4f && p.y > H * 0.45f) { // joystick
       const float cx = 150, cy = float(H) - 150, dx = (p.x - cx) / 90.f, dy = (p.y - cy) / 90.f;
       tq.jx = std::fmax(-1.f, std::fmin(1.f, dx)); tq.jy = std::fmax(-1.f, std::fmin(1.f, dy));
@@ -146,13 +151,19 @@ static void lerToque(Toque &tq, FrameInput &in) {
     else if (p.x > W - 250 && p.y > H - 130) tq.freio = true;
     else if (p.x > W - 130 && p.y > H - 250) tA = true;
     else if (p.x > W - 130 && p.y < 120) gA = true;
+    else if (p.x > W * 0.4f) { // arrastar o dedo no lado direito gira a câmera
+      const int id = GetTouchPointId(i);
+      if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; }
+      if (id == tq.camId) { in.lookYaw = -(p.x - tq.camAntes.x) * 0.008f; in.lookPitch = (p.y - tq.camAntes.y) * 0.005f; tq.camAntes = p; camViu = true; }
+    }
   }
+  if (!camViu) tq.camId = -1;
   tq.e = eA && !tq.e ? (in.pressE = true, true) : eA; // borda de subida = apertou
   in.fwd = -tq.jy; in.side = tq.jx; in.handbrake = in.handbrake || tq.freio;
   tq.t = tA; tq.g = gA;
 }
 static void desenharToque(const Toque &tq) {
-  const int W = GetScreenWidth(), H = GetScreenHeight();
+  const int W = int(uiW()), H = int(uiH());
   DrawCircleLines(150, H - 150, 90, Color{255, 255, 255, 120});
   DrawCircle(int(150 + tq.jx * 70), int(H - 150 + tq.jy * 70), 34, Color{255, 255, 255, 150});
   DrawCircle(W - 65, H - 65, 52, Color{0, 0, 0, 120}); DrawText("E", W - 74, H - 80, 32, WHITE);
@@ -161,8 +172,8 @@ static void desenharToque(const Toque &tq) {
   DrawCircle(W - 65, 60, 34, Color{0, 0, 0, 120}); DrawText("GUIA", W - 86, 52, 16, WHITE);
 }
 
-/** Jogo salvo (texto simples ao lado do executável): missão, dinheiro e lugares visitados. */
-static std::string arquivoSave() { return std::string(GetApplicationDirectory()) + "atj-save.txt"; }
+/** Jogo salvo (texto simples ao lado do executável; no celular, na pasta interna do app): missão, dinheiro e lugares visitados. */
+static std::string arquivoSave() { return Plataforma::pastaGravavel() + "atj-save.txt"; }
 
 static void screenshot(const char *dir, const char *name) {
   Image im = LoadImageFromScreen();
@@ -249,7 +260,7 @@ int main(int argc, char **argv) {
   std::array<bool, 64> visitado{}; int nVisitados = 0;
   bool guiaAberto = false; int guiaSel = 0, gpsLugar = -1;
   float dinheiro = 150.f, dinheiroSalvo = -1;
-  Toque toque; toque.on = std::getenv("ATJ_TOQUE") != nullptr;
+  Toque toque; toque.on = Plataforma::celular() || std::getenv("ATJ_TOQUE") != nullptr;
   // jogo salvo: missão, dinheiro e lugares visitados (não nos testes)
   if (!teste && temMissoes) {
     if (char *txt = LoadFileText(arquivoSave().c_str())) {
@@ -323,6 +334,7 @@ int main(int argc, char **argv) {
 
     // ---- entrada (teclado ou roteiro de teste) ----
     FrameInput in = teste ? FrameInput{} : keyboardInput();
+    if (Plataforma::celular()) { in.lookYaw = in.lookPitch = 0; gUi = std::fmax(1.f, float(GetScreenHeight()) / 720.f); }
     if (teste && !testeMissoes) {
       if (ee.estado == Estado::APE && !entrou) { // anda até a porta do motorista e aperta E
         const Vector3 p = player.position(), c = car.position(phys), r = car.right(phys);
@@ -350,6 +362,11 @@ int main(int argc, char **argv) {
         if (IsKeyPressed(KEY_DOWN)) guiaSel = (guiaSel + 1) % n;
         if (IsKeyPressed(KEY_UP)) guiaSel = (guiaSel + n - 1) % n;
         if (IsKeyPressed(KEY_ENTER)) { gpsLugar = guiaSel; guiaAberto = false; }
+        if (toque.on && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { // tocou numa linha do Guia: marca no GPS
+          const Vector2 m = Vector2Scale(GetMousePosition(), 1.f / gUi);
+          const int i = int((m.y - 116.f) / 22.f);
+          if (m.y >= 116.f && m.x > 50 && m.x < uiW() - 50 && i >= 0 && i < n && 118.f + i * 22.f <= uiH() - 130) { guiaSel = i; gpsLugar = i; guiaAberto = false; }
+        }
         in.fwd = in.side = 0; in.pressE = false; // menu aberto: o jogador fica parado
       }
       if (IsKeyPressed(KEY_ONE)) tecla = 1;
@@ -591,9 +608,9 @@ int main(int argc, char **argv) {
       Shadow::end();
     }
     Shadow::bind(sombra, fog, comSombra);
-    if (posOn) Post::begin(post);
+    if (posOn) Post::begin(post, Plataforma::celular() ? std::fmin(1.f, 720.f / float(GetScreenHeight())) : 1.f);
     ClearBackground(Timecyc::toColor(tc.horizon));
-    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight() / 2, Timecyc::toColor(tc.skyTop), Timecyc::toColor(tc.horizon)); // céu
+    DrawRectangleGradientV(0, 0, posOn ? post.w : GetScreenWidth(), (posOn ? post.h : GetScreenHeight()) / 2, Timecyc::toColor(tc.skyTop), Timecyc::toColor(tc.horizon)); // céu
     BeginMode3D(cam);
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     for (Vehicle *v : cars) v->draw(phys, carMat);
@@ -612,10 +629,11 @@ int main(int argc, char **argv) {
     player.draw(dt);
     EndMode3D();
     if (posOn) Post::end(post, simT);
+    BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi}); // HUD no espaço lógico (ver gUi)
     // ================= HUD (estilo do jogo JS: Inter, cartões escuros, relógio, estrelas, minimapa redondo) =================
     {
       const Font &FR = fontes.reg, &FB = fontes.bold;
-      const int W = GetScreenWidth(), H = GetScreenHeight();
+      const int W = int(uiW()), H = int(uiH());
       const Vector3 pp = ee.estado == Estado::DIRIGINDO ? ee.carro->position(phys) : player.position();
       // relógio (topo, centro): hora do jogo · dia · sol/lua
       {
@@ -695,7 +713,7 @@ int main(int argc, char **argv) {
       if (guiaAberto) {
         Hud::cartao(40, 40, W - 80.f, H - 80.f, 235);
         Hud::texto(FB, TextFormat("Guia de Jundiaí  (%d/%d visitados)", nVisitados, int(guia.lugares.size())), 64, 56, 24, Color{255, 212, 0, 255}, false);
-        Hud::texto(FR, "setas escolhem · Enter marca no GPS · G fecha", 64, 88, 15, LIGHTGRAY, false);
+        Hud::texto(FR, toque.on ? "toque num lugar para marcar no GPS · GUIA fecha" : "setas escolhem · Enter marca no GPS · G fecha", 64, 88, 15, LIGHTGRAY, false);
         for (int i = 0; i < int(guia.lugares.size()); ++i) {
           float lx, lz; const bool ok = lugaresIdx.get(i, lx, lz);
           const float yy = 118.f + i * 22.f;
@@ -720,6 +738,7 @@ int main(int argc, char **argv) {
       Hud::texto(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles · Modelo humano \"Nathan Animated 003\" por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", 14, H - 18.f, 11, Color{230, 230, 230, 150}, false);
     }
     if (toque.on) desenharToque(toque);
+    EndMode2D();
     EndDrawing();
 
     // ---- som (só números atômicos para a thread de áudio) ----

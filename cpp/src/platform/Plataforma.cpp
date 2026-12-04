@@ -1,0 +1,30 @@
+#include "platform/Plataforma.hpp"
+#include "raylib.h"
+#if defined(__ANDROID__)
+#include <android_native_app_glue.h>
+extern "C" struct android_app *GetAndroidApp(void); // do raylib (rcore_android.c)
+#endif
+
+namespace Plataforma {
+const std::string &pastaGravavel() {
+  static const std::string p = [] {
+#if defined(__ANDROID__)
+    const char *d = GetAndroidApp()->activity->internalDataPath;
+    return std::string(d ? d : ".") + "/";
+#else
+    return std::string(GetApplicationDirectory());
+#endif
+  }();
+  return p;
+}
+
+std::string arquivoDados(const char *nome, const char *pastaRepo) {
+#if defined(__ANDROID__)
+  (void)pastaRepo;
+  return nome; // caminho relativo = arquivo dentro do APK (assets/)
+#else
+  const std::string pac = std::string(GetApplicationDirectory()) + "assets/" + nome;
+  return FileExists(pac.c_str()) ? pac : std::string(pastaRepo) + "/" + nome;
+#endif
+}
+}

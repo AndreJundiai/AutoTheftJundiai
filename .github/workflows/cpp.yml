@@ -1,4 +1,4 @@
-# Versão C++ (cpp/): compila, roda os testes e publica as versões de PC (Linux e Windows) na Release cpp-vN.
+# Versão C++ (cpp/): compila, roda os testes e publica as versões de PC (Linux e Windows) e Android (APK) na Release cpp-vN.
 name: C++
 
 on:
@@ -77,8 +77,46 @@ jobs:
           name: windows
           path: AutoTheftJundiai-cpp-windows.zip
 
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Compilar a libatj.so (NDK, arm64-v8a, OpenGL ES 3.0)
+        run: |
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          echo "NDK: $NDK"
+          cmake -S cpp -B cpp/build-android -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
+          cmake --build cpp/build-android --target atj -j
+          echo "ANDROID_NDK=$NDK" >> "$GITHUB_ENV"
+      - name: Chave de assinatura
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            { echo "KS=$RUNNER_TEMP/release.keystore"; echo "KS_ALIAS=$KEY_ALIAS"; echo "KS_PASS=$KEYSTORE_PASSWORD"; } >> "$GITHUB_ENV"
+            echo "::add-mask::$KEYSTORE_PASSWORD"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -alias androiddebugkey -storepass android -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            { echo "KS=$RUNNER_TEMP/debug.keystore"; echo "KS_ALIAS=androiddebugkey"; echo "KS_PASS=android"; } >> "$GITHUB_ENV"
+          fi
+      - name: Empacotar o APK
+        run: bash cpp/android/empacotar.sh cpp/build-android/libatj.so AutoTheftJundiai-cpp.apk ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: AutoTheftJundiai-cpp.apk
+
   release:
-    needs: [linux, windows]
+    needs: [linux, windows, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -86,7 +124,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip \
+          gh release create "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip android/*.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Auto Theft Jundiaí C++ v${{ github.run_number }}" \
-            --notes "Versão C++ (raylib + Jolt + Lua) para PC. Linux: extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."
+            --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; precisa de OpenGL ES 3.0 e celular de 64 bits). Linux: extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."

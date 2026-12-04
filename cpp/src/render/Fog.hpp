@@ -1,6 +1,7 @@
 #pragma once
 #include "raylib.h"
 #include "raymath.h"
+#include "render/Glsl.hpp"
 /**
  * SHADER DO MUNDO (um só para mapa, carros, pessoas e árvores — compilado uma vez na abertura).
  * Porte para GLSL 330 dos materiais do jogo JS (src/map/WorldBuilder.js):
@@ -209,7 +210,7 @@ struct State {
   int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1;
 };
 inline State load(Color sky, float density) {
-  State s; s.sh = LoadShaderFromMemory(VS, FS);
+  State s; s.sh = LoadShaderFromMemory(Glsl::fonte(VS).c_str(), Glsl::fonte(FS).c_str());
   s.sh.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(s.sh, "matModel");
   s.sh.locs[SHADER_LOC_VERTEX_TEXCOORD02] = GetShaderLocationAttrib(s.sh, "vertexTexCoord2");
   s.sh.locs[SHADER_LOC_VERTEX_NORMAL] = GetShaderLocationAttrib(s.sh, "vertexNormal");
@@ -222,7 +223,7 @@ inline State load(Color sky, float density) {
   SetShaderValue(s.sh, s.locFogCol, c, SHADER_UNIFORM_VEC3);
   SetShaderValue(s.sh, s.locDensity, &density, SHADER_UNIFORM_FLOAT);
   const float zero = 0; SetShaderValue(s.sh, s.locShadowOn, &zero, SHADER_UNIFORM_FLOAT);
-  s.depth = LoadShaderFromMemory(VS_DEPTH, FS_DEPTH);
+  s.depth = LoadShaderFromMemory(Glsl::fonte(VS_DEPTH).c_str(), Glsl::fonte(FS_DEPTH).c_str());
   return s;
 }
 inline void vec3u(const Shader &sh, int loc, Vector3 v) { const float p[3] = {v.x, v.y, v.z}; SetShaderValue(sh, loc, p, SHADER_UNIFORM_VEC3); }

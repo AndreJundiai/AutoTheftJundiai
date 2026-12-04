@@ -5,7 +5,8 @@
 #include <cstdio>
 #include <mutex>
 #include <new>
-#if defined(__linux__)
+#if defined(__linux__) && !defined(__ANDROID__) // Android: sem execinfo (o rastreamento é só para os testes no PC)
+#define ATJ_RASTRO 1
 #include <execinfo.h>
 #include <unistd.h>
 #endif
@@ -18,7 +19,8 @@ static std::atomic<std::uint64_t> gCount{0}, gPoolHits{0};
 static void *alignedAlloc(std::size_t a, std::size_t n) { return _aligned_malloc(n, a); }
 static void alignedFree(void *p) { _aligned_free(p); }
 #else
-static void *alignedAlloc(std::size_t a, std::size_t n) { return std::aligned_alloc(a, (n + a - 1) / a * a); }
+// posix_memalign: existe em todo Android (aligned_alloc só a partir da API 28)
+static void *alignedAlloc(std::size_t a, std::size_t n) { void *p = nullptr; return posix_memalign(&p, a, n ? n : 1) == 0 ? p : nullptr; }
 static void alignedFree(void *p) { std::free(p); }
 #endif
 static std::atomic<int> gTrace{0};
@@ -26,7 +28,7 @@ static std::atomic<int> gTrace{0};
 static thread_local bool tFundo = false;
 
 static void traceOne() {
-#if defined(__linux__)
+#if defined(ATJ_RASTRO)
   int left = gTrace.load();
   if (left <= 0 || !gTrace.compare_exchange_strong(left, left - 1)) return;
   void *fr[14]; const int n = backtrace(fr, 14);
