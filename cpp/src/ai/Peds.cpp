@@ -56,7 +56,7 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
       edge[i] = e; dir[i] = 1; t[i] = tt;
     }
   }
-  if ((spawnT -= dt) <= 0) { spawnT = 0.25f; for (int i = 0; i < N; ++i) if (!act[i]) { spawn(i, g, px, pz, camF); break; } }
+  if ((spawnT -= dt) <= 0 && active() < limite) { spawnT = 0.25f; for (int i = 0; i < N; ++i) if (!act[i]) { spawn(i, g, px, pz, camF); break; } }
   const bool driving = cv >= 0;
   for (int i = 0; i < N; ++i) {
     if (!act[i]) continue;

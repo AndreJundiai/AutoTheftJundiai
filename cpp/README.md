@@ -126,7 +126,10 @@ diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
   certificados do aparelho, sem compilar TLS. As faixas de bytes do PMTiles pedem `Accept-Encoding: identity`.
 - **Arquivos:** dados do jogo (fontes, roteiro Lua, Guia, Nathan) dentro do APK, lidos pelo `fopen` do raylib, que abre os assets;
   cache do mapa e jogo salvo na pasta interna do app (`platform/Plataforma`).
-- **Tela:** a cena é desenhada em ~720 linhas e ampliada (menos pixels para o shader do mundo).
+- **Modo leve (padrão no celular, como o preset "baixo" do jogo JS):** cena em ~400 linhas ampliada, sem MSAA, sem
+  sombra, neblina mais perto, blocos a mais de 1 km não desenhados (prédios sem janelas a partir de 380 m, árvores até
+  520 m), no máximo 12 carros civis e 14 pedestres, e contador de fps no alto. `ATJ_LEVE=1` liga no PC, `ATJ_LEVE=0` desliga.
+  Medido na emulação do celular (2340×1080, renderização por software): quadro médio de 188 ms → 69 ms.
 - **HUD igual ao do jogo JS no celular** (`src/ui/hud.css`, regras `pointer: coarse`): desenhado em ~400 px lógicos de
   altura (o tamanho em px de CSS de um celular deitado) e ampliado (`gUi`). Missão no topo à esquerda (borda amarela),
   estrelas e dinheiro no topo à direita, minimapa pequeno abaixo deles, relógio e rua embaixo no centro, ligação e

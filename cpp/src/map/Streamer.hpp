@@ -31,6 +31,9 @@ public:
   /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
   void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
   void setGuia(const Guia *g) { builder.setGuia(g); }
+  /** Distâncias de desenho (centro do bloco à câmera): além de `longe` o bloco não é desenhado; além de `lod`, prédios sem
+   *  janelas; árvores e postes só até `props`. PC: 1e9/650/900; celular: menos (modo leve). */
+  void setDistancias(float longe, float lod, float props) { distLonge = longe; distLod = lod; distProps = props; }
   /** Todos os trechos de rua carregados (para a malha viária) — muda quando `version` muda. */
   void roadLists(std::vector<const std::vector<RoadPiece> *> &out) const { out.clear(); for (const Live &l : live) out.push_back(&l.pieces); }
   template <class F> void forEachPlace(F &&f) const { for (const Live &l : live) for (const PlaceInfo &p : l.places) f(p); }
@@ -76,5 +79,6 @@ private:
   std::vector<std::thread> threads;
   std::atomic<int> inFlight{0};
   bool stop = false;
+  float distLonge = 1e9f, distLod = 650.f, distProps = 900.f;
   static constexpr int RADIUS = 1; // 3×3 blocos
 };

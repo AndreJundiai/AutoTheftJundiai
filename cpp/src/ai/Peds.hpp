@@ -16,6 +16,8 @@ class Terrain;
 class Peds {
 public:
   static constexpr int N = 36;
+  /** Quantas pessoas no máximo (celular: menos). */
+  int limite = N;
   enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO };
   void init();
   void unload();

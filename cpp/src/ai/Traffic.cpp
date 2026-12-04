@@ -136,8 +136,9 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   const int wantCop = w.level > 0 ? std::min(MAX_POLICE, w.level + 1) : 0;
   if ((spawnT -= dt) <= 0) {
     spawnT = 0.35f;
+    const bool police = nCop < wantCop;
+    if (police || active() - nCop < limite)
     for (int i = 0; i < N; ++i) if (!act[i]) { // no máximo 1 por vez
-      const bool police = nCop < wantCop;
       if (spawn(i, g, px, pz, camF, police, police ? 90.f : 90.f, police ? 160.f : 230.f)) pose(i, g, ter, true);
       break;
     }

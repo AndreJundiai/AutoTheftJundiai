@@ -28,6 +28,8 @@ struct Wanted {
 class Traffic {
 public:
   static constexpr int N = 26, MAX_POLICE = 4, PATH = 96;
+  /** Quantos carros civis no máximo (celular: menos; a polícia e o alvo de missão não contam). */
+  int limite = N;
   void init(Physics &phys);
   void unload();
   /** dt do quadro. (px,pz): jogador; (cx,cz,cv): carro do jogador (cv = velocidade, ou -1 a pé); camF: frente da câmera. */

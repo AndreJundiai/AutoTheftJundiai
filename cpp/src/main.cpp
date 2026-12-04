@@ -246,7 +246,11 @@ int main(int argc, char **argv) {
   const float testeSeg = teste ? float(std::atof(argv[2])) : 0;
   const char *saida = argc >= 4 ? argv[3] : ".";
 
-  SetConfigFlags(FLAG_MSAA_4X_HINT | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
+  // Modo LEVE (celular, como o preset "baixo" do jogo JS no celular): cena em ~400 linhas, sem MSAA, sem sombra, neblina
+  // mais perto, blocos longe não desenhados, menos carros e pessoas. ATJ_LEVE=0 desliga; ATJ_LEVE=1 liga no PC.
+  const char *leveEnv = std::getenv("ATJ_LEVE");
+  const bool leve = leveEnv ? leveEnv[0] != '0' : Plataforma::celular();
+  SetConfigFlags((leve ? 0 : FLAG_MSAA_4X_HINT) | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
   int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
   if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
   InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
@@ -257,13 +261,13 @@ int main(int argc, char **argv) {
   Alloc::install(); // pool do Jolt + contador: ANTES de criar o mundo físico (toda memória do Jolt vem da arena)
   Physics phys;
   const Color SKY{165, 196, 222, 255};
-  const Fog::State fog = Fog::load(SKY, 1.f / 520.f);
+  const Fog::State fog = Fog::load(SKY, leve ? 1.f / 330.f : 1.f / 520.f);
   Material carMat = LoadMaterialDefault();
   carMat.shader = fog.sh;
   Material sombraMat = LoadMaterialDefault(); // carros na passada da sombra
   sombraMat.shader = fog.depth;
   Shadow::State sombra; Shadow::load(sombra);
-  const bool sombraOn = !(std::getenv("ATJ_SOMBRA") && std::getenv("ATJ_SOMBRA")[0] == '0');
+  const bool sombraOn = std::getenv("ATJ_SOMBRA") ? std::getenv("ATJ_SOMBRA")[0] != '0' : !leve;
   Post::State post; Post::load(post);
   const bool posOn = !(std::getenv("ATJ_FILTRO") && std::getenv("ATJ_FILTRO")[0] == '0'); // filtro de cor (PC fraco: ATJ_FILTRO=0)
   Hud::Fontes fontes = Hud::load(arquivo("fonts/Inter-SemiBold.otf", ATJ_MISSOES).c_str(), arquivo("fonts/Inter-Bold.otf", ATJ_MISSOES).c_str());
@@ -302,6 +306,7 @@ int main(int argc, char **argv) {
     ter.setOrigin();
     mapa = std::make_unique<Streamer>(phys, proj, ter, 2);
     mapa->setGuia(&guia);
+    if (leve) mapa->setDistancias(1000.f, 380.f, 520.f);
     const double t0 = GetTime();
     while (!mapa->ready(0, 0) && GetTime() - t0 < 120 && !WindowShouldClose()) {
       mapa->update(0, 0);
@@ -365,7 +370,9 @@ int main(int argc, char **argv) {
   RoadGraph grafo; std::uint32_t grafoVer = ~0u;
   std::vector<const std::vector<RoadPiece> *> listas; listas.reserve(32);
   Traffic transito; transito.init(phys);
+  if (leve) transito.limite = 12;
   Peds pedestres; pedestres.init();
+  if (leve) pedestres.limite = 14;
   Wanted procurado;
   phys.sys.OptimizeBroadPhase();
 
@@ -688,7 +695,7 @@ int main(int argc, char **argv) {
       Shadow::end();
     }
     Shadow::bind(sombra, fog, comSombra);
-    if (posOn) Post::begin(post, Plataforma::celular() ? std::fmin(1.f, 720.f / float(GetScreenHeight())) : 1.f);
+    if (posOn) Post::begin(post, leve ? std::fmin(1.f, 400.f / float(GetScreenHeight())) : 1.f); // leve: ~400 linhas, esticadas
     ClearBackground(Timecyc::toColor(tc.horizon));
     DrawRectangleGradientV(0, 0, posOn ? post.w : GetScreenWidth(), (posOn ? post.h : GetScreenHeight()) / 2, Timecyc::toColor(tc.skyTop), Timecyc::toColor(tc.horizon)); // céu
     BeginMode3D(cam);
@@ -861,6 +868,7 @@ int main(int argc, char **argv) {
       Hud::texto(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles · Modelo humano \"Nathan Animated 003\" por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", cel ? 18 : 14, H - (cel ? 10.f : 18.f), cel ? 7 : 11, Color{230, 230, 230, cel ? (unsigned char)120 : (unsigned char)150}, false);
     }
     if (toque.on) desenharToque(toque, fontes.bold, guiaAberto && Plataforma::celular());
+    if (leve || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
     EndMode2D();
     EndDrawing();
 

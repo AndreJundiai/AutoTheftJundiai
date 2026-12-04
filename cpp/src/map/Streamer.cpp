@@ -138,9 +138,10 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
     const Vector3 d{cx - cam.position.x, 0, cz - cam.position.z};
     const float dist = std::sqrt(d.x * d.x + d.z * d.z);
     if (dist > ChunkData::SIZE * 0.8f && (d.x * f.x + d.z * f.z) / dist < -0.35f) continue;
+    if (dist > distLonge) continue;
     // LOD: bloco longe da câmera desenha os prédios sem janelas (metade dos triângulos)
-    const Model *pred = dist > 650.f && l.buildingsFar.meshCount ? &l.buildingsFar : &l.buildings;
-    const Model *arv = dist < 900.f ? &l.props : nullptr; // árvores e postes só nos blocos perto
+    const Model *pred = dist > distLod && l.buildingsFar.meshCount ? &l.buildingsFar : &l.buildings;
+    const Model *arv = dist < distProps ? &l.props : nullptr; // árvores e postes só nos blocos perto
     for (const Model *md : {&l.terrain, &l.areas, &l.roads, pred, arv}) {
       if (!md) continue;
       if (!md->meshCount) continue;
