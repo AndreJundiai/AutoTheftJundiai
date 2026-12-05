@@ -1,0 +1,88 @@
+#pragma once
+#include "raylib.h"
+#include <cmath>
+#include <string>
+#include <vector>
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Body/BodyID.h>
+
+class Physics;
+struct RoadPiece;
+
+/**
+ * EMPÓRIO DOM OLÍVIO — Rua do Retiro, Jundiaí (porte do src/map/DomOlivio.js do jogo web).
+ *
+ * Exterior: caixa grande e baixa de painéis cinza-claros com juntas em "V", platibanda branca, marquise vermelha
+ * em duas fachadas com vitrine embaixo, letreiro "EMPÓRIO / DOM / olivio" nas duas fachadas, jardim vertical na
+ * quina, sebe sobre muro de pedra junto à calçada e estacionamentos dos dois lados com palmeiras.
+ * Interior (entra-se a pé pelo vão da porta): piso cerâmico, teto com luminárias, gôndolas com produtos,
+ * hortifruti, padaria, açougue, geladeiras de bebidas e 6 caixas.
+ *
+ * Coordenadas locais: x ao longo da rua, +z aponta para a rua; a fachada fica em z = 0 e o prédio ocupa z ∈ [−D, 0].
+ * Toda a geometria vem de código, numa textura-atlas gerada na hora (sem arquivos novos): 3 malhas (fora, dentro,
+ * vidro) = 3 desenhos por quadro.
+ */
+namespace DomCfg {
+constexpr float W = 80, D = 50, H = 12, IH = 7.2f, LOT = 30, SET = 16; // largura, fundo, altura, pé-direito, estacionamento, recuo
+}
+
+/** Onde o Dom fica: centro da fachada (x,z), giro h (local +z → rua) e altura do piso y. */
+struct DomPose {
+  bool ok = false;
+  float x = 0, z = 0, h = 0, y = 0;
+  float c = 1, s = 0; // cos/sen do giro (consulta de altura do relevo chama isto muitas vezes)
+  void girar(float a) { h = a; c = std::cos(a); s = std::sin(a); }
+  /** Ponto local → mundo. */
+  void mundo(float lx, float lz, float &wx, float &wz) const {
+    wx = x + lx * c + lz * s; wz = z - lx * s + lz * c;
+  }
+  /** Mundo → local. */
+  void local(float wx, float wz, float &lx, float &lz) const {
+    const float dx = wx - x, dz = wz - z;
+    lx = dx * c - dz * s; lz = dx * s + dz * c;
+  }
+  /** Dentro da área do Dom + estacionamentos (os prédios genéricos do mapa saem daí)? `pad` alarga. */
+  bool naArea(float wx, float wz, float pad = 0) const {
+    if (!ok) return false;
+    float lx, lz; local(wx, wz, lx, lz);
+    return std::fabs(lx) < DomCfg::W / 2 + DomCfg::LOT + 2 + pad && lz > -DomCfg::D - 8 - pad && lz < DomCfg::SET - 4.5f + pad;
+  }
+  /** Distância (m) até a área nivelada (0 dentro): o relevo em volta é suavizado. */
+  float foraDaArea(float wx, float wz) const {
+    float lx, lz; local(wx, wz, lx, lz);
+    const float dx = std::fmax(0.f, std::fabs(lx) - (DomCfg::W / 2 + DomCfg::LOT + 2));
+    const float dz = std::fmax(0.f, std::fmax(-DomCfg::D - 8 - lz, lz - (DomCfg::SET - 4)));
+    return std::sqrt(dx * dx + dz * dz);
+  }
+  /**
+   * Acha o lugar: o trecho da Rua do Retiro (nome com "Retiro") mais perto de (sx,sz), a loja recuada SET metros
+   * do eixo, do lado de (sx,sz), e desliza ao longo da rua até nenhuma outra rua atravessar o prédio (como o JS).
+   */
+  static DomPose achar(const std::vector<RoadPiece> &pistas, const std::vector<std::string> &nomes, float sx, float sz);
+};
+
+class DomOlivio {
+public:
+  /** Monta malhas, textura e colisão (fora do laço: aloca à vontade). `fonte` desenha o letreiro e as placas. */
+  bool build(const DomPose &p, Physics &phys, const Shader &fog, const Font &fonte);
+  void unload(Physics &phys);
+  /** Desenha as partes opacas (interior só perto da câmera). */
+  void draw(Vector3 cam) const;
+  /** Vitrine de vidro: depois de tudo o que é opaco (transparente). */
+  void drawVidro(Vector3 cam) const;
+  /** Passada da sombra (só o exterior). */
+  void drawCasters(const Shader &depth) const;
+  bool pronto() const { return pose.ok && fora.meshCount > 0; }
+  const DomPose &onde() const { return pose; }
+  /** Pontos de jogo no mundo: caixa (onde se paga), porta e onde o André começa (com o giro da câmera). */
+  void caixa(float &x, float &z) const { pose.mundo(7.4f, -6.7f, x, z); }
+  void porta(float &x, float &z) const { pose.mundo(0, 2.5f, x, z); }
+  void inicio(float &x, float &z) const { pose.mundo(-2, DomCfg::SET - 9.5f, x, z); }
+  /** Giro (yaw da câmera) para o André começar olhando a fachada. */
+  float giroOlhandoLoja() const { return pose.h; }
+private:
+  DomPose pose;
+  Model fora{}, dentro{}, vidro{};
+  Texture2D atlas{};
+  std::vector<JPH::BodyID> corpos;
+};

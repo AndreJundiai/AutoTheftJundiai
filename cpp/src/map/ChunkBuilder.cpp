@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
 #include "map/MapConfig.hpp"
@@ -244,6 +245,11 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       float mx = 0, mz = 0; for (const Vector3 &p : pts) { mx += p.x; mz += p.z; }
       mx /= float(pts.size()); mz /= float(pts.size());
       if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue; // o prédio é do bloco onde fica o centro
+      if (dom.ok) { // área do Dom Olívio: o prédio modelado (world/DomOlivio) fica no lugar dos genéricos
+        bool fora = !dom.naArea(mx, mz, 2.f);
+        for (const Vector3 &p : pts) if (dom.naArea(p.x, p.z, -3.f)) fora = false;
+        if (!fora) continue;
+      }
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
       float A = Tri::area(poly);
       if (A > 0) { std::reverse(pts.begin(), pts.end()); std::reverse(poly.begin(), poly.end()); A = -A; } // horário: paredes para fora
@@ -435,6 +441,16 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
 
 // ---------------- calçadas com meio-fio, árvores e postes (depois de todos os prédios e ruas do bloco) ----------------
 void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
+  if (dom.ok) { // a área do Dom conta como prédio: árvore e poste não nascem no estacionamento
+    Obra::Poly q{1e9f, 1e9f, -1e9f, -1e9f, {}};
+    const float hx = DomCfg::W / 2 + DomCfg::LOT + 2, za = -DomCfg::D - 8, zb = DomCfg::SET - 7.f;
+    const float cantos[4][2] = {{-hx, za}, {hx, za}, {hx, zb}, {-hx, zb}};
+    for (const auto &k : cantos) {
+      float wx, wz; dom.mundo(k[0], k[1], wx, wz);
+      q.p.push_back({wx, wz}); q.x0 = std::min(q.x0, wx); q.z0 = std::min(q.z0, wz); q.x1 = std::max(q.x1, wx); q.z1 = std::max(q.z1, wz);
+    }
+    o.predios.push_back(std::move(q));
+  }
   // grade das pistas do bloco: a calçada de uma rua não pode cobrir o asfalto de outra (esquinas)
   constexpr float G = 25.f;
   const int NG = int(ChunkData::SIZE / G) + 2;
@@ -589,6 +605,27 @@ void ChunkBuilder::buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx,
     const MVT::Value *cat = L.prop(f, "basic_category");
     c.places.push_back({x, zz, lugar, nm->s, cat && cat->kind == MVT::Value::STR ? cat->s : std::string()});
   }
+}
+
+DomPose ChunkBuilder::acharDom(float sx, float sz) {
+  ChunkData c; // rascunho: só as ruas de uma janela de 800 m em volta do ponto
+  c.x0 = sx - ChunkData::SIZE / 2; c.z0 = sz - ChunkData::SIZE / 2;
+  const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
+  ter.ensure(sx - 200, sz - 200, sx + 200, sz + 200);
+  double lonA, latA, lonB, latB;
+  proj.toLonLat(sx - 200, sz + 200, lonA, latA); proj.toLonLat(sx + 200, sz - 200, lonB, latB);
+  Obra o;
+  const int tx0 = int(TileMath::lon2x(lonA, 14)), tx1 = int(TileMath::lon2x(lonB, 14)), ty0 = int(TileMath::lat2y(latB, 14)), ty1 = int(TileMath::lat2y(latA, 14));
+  for (int tx = tx0; tx <= tx1; ++tx) for (int ty = ty0; ty <= ty1; ++ty)
+    if (TileP t = tile(pmTrans, "t", 14, tx, ty)) if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty, o);
+  (void)x1; (void)z1;
+  DomPose p = DomPose::achar(o.pistas, c.nomesRuas, sx, sz);
+  if (p.ok) {
+    p.y = ter.heightNatural(p.x, p.z);
+    ter.nivelar(p);
+    dom = p;
+  }
+  return p;
 }
 
 bool ChunkBuilder::build(ChunkData &c) {

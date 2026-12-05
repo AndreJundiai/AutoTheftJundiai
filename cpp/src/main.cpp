@@ -24,6 +24,8 @@
 #include "render/Post.hpp"
 #include "render/Gente.hpp"
 #include "ui/Titulo.hpp"
+#include "world/DomOlivio.hpp"
+#include <future>
 #include "render/Hud.hpp"
 #include "render/Shadow.hpp"
 #include "render/Timecyc.hpp"
@@ -311,6 +313,7 @@ int main(int argc, char **argv) {
   const bool comTitulo = !teste && usaMapa;
   Titulo::Estado tit; Titulo::iniciar(tit);
   int missaoSave = -1; bool novoJogo = false;
+  std::future<DomPose> domFut; DomPose domPose;
   if (char *txt = LoadFileText(arquivoSave().c_str())) { int m = -1; if (std::sscanf(txt, "missao=%d", &m) == 1) missaoSave = m; UnloadFileText(txt); }
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
@@ -337,12 +340,19 @@ int main(int argc, char **argv) {
     ter.setOrigin();
     mapa = std::make_unique<Streamer>(phys, proj, ter, 2);
     mapa->setGuia(&guia);
+    // Dom Olívio: acha o lugar pelas ruas (baixa o tile de ruas na 1ª vez) ANTES dos blocos de perto, que já saem com
+    // o relevo nivelado e sem os prédios genéricos ali. Numa thread: o título continua respondendo.
+    domFut = std::async(std::launch::async, [&] { Alloc::threadDeFundo(); return mapa->acharDom(0, 0); });
+    auto domPronto = [&] {
+      if (domFut.valid() && domFut.wait_for(std::chrono::seconds(0)) == std::future_status::ready) domPose = domFut.get();
+      return !domFut.valid();
+    };
     const double t0 = GetTime();
     // título: fica até o jogador apertar JOGAR (sem prazo: no celular a 1ª vez pode levar minutos baixando o mapa)
     bool jogar = false;
     while (comTitulo && !jogar && !WindowShouldClose()) {
-      const bool pronto = mapa->ready(0, 0);
-      if (!pronto) mapa->update(0, 0);
+      const bool pronto = domPronto() && mapa->ready(0, 0);
+      if (!pronto && domPronto()) mapa->update(0, 0);
       const float seg = float(GetTime() - t0);
       const float prog = pronto ? 1.f : std::min(0.95f, 0.05f + 0.9f * float(mapa->chunks()) / 9.f);
       const char *txt = TextFormat("ruas, prédios e relevo de Jundiaí · blocos prontos: %d · baixando: %d · %.0f s%s", mapa->chunks(), mapa->pending(), seg,
@@ -361,7 +371,7 @@ int main(int argc, char **argv) {
         if (missaoSave < 0) { // jogo novo: introdução em cartelas (o mapa continua chegando por trás)
           float ti = 0;
           while (!WindowShouldClose()) {
-            mapa->update(0, 0);
+            if (domPronto()) mapa->update(0, 0);
             BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
             bool fim = Titulo::intro(ti, fontes, uiW(), uiH(), std::min(GetFrameTime(), 0.05f));
             EndMode2D(); EndDrawing();
@@ -371,6 +381,7 @@ int main(int argc, char **argv) {
         }
       }
     }
+    if (domFut.valid()) { domFut.wait(); domPronto(); } // testes: sem título, espera aqui
     while (!comTitulo && !mapa->ready(0, 0) && GetTime() - t0 < 120 && !WindowShouldClose()) {
       mapa->update(0, 0);
       carregando(TextFormat("blocos prontos: %d · baixando: %d · %.0f s", mapa->chunks(), mapa->pending(), GetTime() - t0));
@@ -407,11 +418,25 @@ int main(int argc, char **argv) {
   char dialogo[200] = ""; float dialogoT = 0;
 
   // ---- jogador e carros (na rua mais perto do início, mão direita) ----
+  // Empório Dom Olívio (prédio modelado, como no jogo web): o André começa na frente da loja; os carros ficam
+  // estacionados na Rua do Retiro, em frente
+  DomOlivio dom;
+  if (usaMapa && domPose.ok) {
+    static int cpsDom[256]; int nc = 0;
+    for (int ch = 32; ch < 127; ++ch) cpsDom[nc++] = ch;
+    for (int ch = 160; ch < 256; ++ch) cpsDom[nc++] = ch;
+    Font fd = LoadFontEx(arquivo("fonts/Inter-Bold.otf", ATJ_MISSOES).c_str(), 150, cpsDom, nc);
+    dom.build(domPose, phys, fog.sh, fd);
+    UnloadFont(fd);
+  }
+  float domX = 0, domZ = 0;
+  if (dom.pronto()) { float lx, lz; domPose.mundo(0, DomCfg::SET, lx, lz); domX = lx; domZ = lz; } // rua em frente à porta
   Vector3 roadPos{4, 0, 0}; float roadH = 0;
-  if (usaMapa && !mapa->nearestRoad(0, 0, roadPos, roadH)) roadPos = {4, mapa->height(4, 0), 0};
+  if (usaMapa && !mapa->nearestRoad(domX, domZ, roadPos, roadH)) roadPos = {4, mapa->height(4, 0), 0};
   const float fx = std::sin(roadH), fz = std::cos(roadH), rx = fz, rz = -fx; // frente e direita do carro
   Player player;
-  const Vector3 pStart{roadPos.x + rx * -5.5f - fx * 3, 0, roadPos.z + rz * -5.5f - fz * 3};
+  Vector3 pStart{roadPos.x + rx * -5.5f - fx * 3, 0, roadPos.z + rz * -5.5f - fz * 3};
+  if (dom.pronto()) dom.inicio(pStart.x, pStart.z);
   const float pY = usaMapa ? mapa->height(pStart.x, pStart.z) + 0.3f : 0.1f;
   player.create(phys, RVec3(pStart.x, pY, pStart.z), arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str());
   player.usarShader(fog.sh);
@@ -434,6 +459,24 @@ int main(int argc, char **argv) {
   RoadGraph grafo; std::uint32_t grafoVer = ~0u;
   std::vector<const std::vector<RoadPiece> *> listas; listas.reserve(32);
   Traffic transito; transito.init(phys);
+  // pontos de jogo do roteiro (caixa do Dom, porta, casa) e pontos sorteados na rua (etapas com `distancia`)
+  {
+    float cx = pStart.x, cz = pStart.z, px2 = pStart.x, pz2 = pStart.z;
+    if (dom.pronto()) { dom.caixa(cx, cz); dom.porta(px2, pz2); }
+    missoes.definirPonto("caixa", cx, cz); missoes.definirPonto("dom", px2, pz2); missoes.definirPonto("casa", pStart.x, pStart.z);
+    missoes.pontoUd = &grafo;
+    missoes.pontoNaRua = [](void *ud, float x, float z, float dist, float &ox, float &oz) {
+      const RoadGraph &g = *static_cast<const RoadGraph *>(ud);
+      if (g.empty()) return false;
+      const float alvo = dist * 0.8f; // pelas ruas anda-se ~25% a mais que em linha reta
+      float best = 1e9f;
+      for (const RoadGraph::Node &n : g.nodes) {
+        const float d = std::hypot(n.x - x, n.z - z), sc = std::fabs(d - alvo) - (n.count >= 3 ? 25.f : 0.f); // prefere esquina
+        if (sc < best) { best = sc; ox = n.x; oz = n.z; }
+      }
+      return best < alvo * 0.5f;
+    };
+  }
   Peds pedestres; pedestres.init();
   // ---- qualidade escolhida no título: resolução da cena, sombra, névoa, distâncias, população e gente de verdade ----
   {
@@ -457,7 +500,8 @@ int main(int argc, char **argv) {
   // plano próximo a 0,3 m (o padrão do raylib é 0,05): a precisão da profundidade ao longe melhora ~6× — sem
   // "z-fighting" no asfalto e nas faixas; o longe vai a 2 km (a névoa já esconde antes disso)
   rlSetClipPlanes(0.3, 2000.0);
-  float yaw = roadH + PI * 0.5f, pitch = 0.32f, camDist = 5.5f;
+  float yaw = dom.pronto() ? dom.giroOlhandoLoja() : roadH + PI * 0.5f, pitch = 0.32f, camDist = 5.5f, camDbg = 0;
+  if (const char *cv = std::getenv("ATJ_CAMERA")) { float d = camDist, p = pitch, gy = 0; std::sscanf(cv, "%f,%f,%f", &d, &p, &gy); camDbg = d; pitch = p; yaw += gy; } // capturas: distância, inclinação, giro extra
   char toast[240] = ""; float toastT = 0;
   int cardLugar = -1; float cardT = 0; // cartão do Guia (curiosidade do lugar visitado)
   char rua[96] = "Jundiaí"; float ruaT = 0;
@@ -503,6 +547,7 @@ int main(int argc, char **argv) {
       }
     }
     yaw += in.lookYaw; pitch = Clamp(pitch + in.lookPitch, 0.05f, 1.2f);
+    bool eQuadro = in.pressE; // E deste quadro (a missão do caixa também usa)
     int tecla = 0; bool teclaT = false;
     toque.dirigindo = ee.estado == Estado::DIRIGINDO;
     if (!teste && (toque.on || GetTouchPointCount() > 1)) { toque.on = true; const bool tAntes = toque.t, gAntes = toque.g; lerToque(toque, in); if (toque.t && !tAntes) teclaT = true; if (toque.g && !gAntes) guiaAberto = !guiaAberto; }
@@ -560,6 +605,11 @@ int main(int argc, char **argv) {
       };
       if (segurarT > 0) segurarT -= dt; // depois de pousar, espera parar
       else if (te == 0 && !meu) ee.forcar(player, missoes.pedeTaxi() ? &carros[1] : &carros[0], bus);
+      else if ((te == 10 || (te == 1 && missoes.pedeAPe())) && meu) in.pressE = true; // sai do carro: esta etapa é a pé
+      else if ((te == 10 || (te == 1 && missoes.pedeAPe())) && ee.estado == Estado::APE) { // vai a pé até o ponto (e paga no caixa)
+        float mx, mz;
+        if (missoes.marcador(mx, mz)) { player.teleport(RVec3(mx + 0.5f, mapa->height(mx, mz) + 0.4f, mz + 0.5f)); segurarT = 0.5f; if (te == 10) eQuadro = true; }
+      }
       else if ((te == 1 || te == 3) && meu) { float mx, mz; if (missoes.marcador(mx, mz)) levar(mx + 3, mz + 3, 0); }
       else if (te == 4 && meu && alvoIdx >= 0) { // encosta atrás do fujão
         const float hx = std::sin(transito.yaw[std::size_t(alvoIdx)]), hz = std::cos(transito.yaw[std::size_t(alvoIdx)]);
@@ -647,6 +697,7 @@ int main(int argc, char **argv) {
       if (temMissoes) {
         MissionCtx mc; mc.px = cp.x; mc.pz = cp.z; mc.dirigindo = dirigindo; mc.tipoCarro = dirigindo ? int(ee.carro->type) : -1;
         mc.vel = dirigindo ? std::fabs(cv) : player.speed; mc.procurado = procurado.level; mc.corridasTaxi = taxi.corridas; mc.tecla = tecla;
+        mc.e = eQuadro && ee.estado == Estado::APE;
         if (alvoIdx >= 0 && transito.act[std::size_t(alvoIdx)] && transito.alvo[std::size_t(alvoIdx)]) {
           mc.alvoIdx = alvoIdx; mc.alvoX = transito.x[std::size_t(alvoIdx)]; mc.alvoZ = transito.z[std::size_t(alvoIdx)];
           if (alvoDest >= 0) mc.alvoChegou = std::hypot(mc.alvoX - grafo.nodes[std::size_t(alvoDest)].x, mc.alvoZ - grafo.nodes[std::size_t(alvoDest)].z) < 25.f;
@@ -655,6 +706,7 @@ int main(int argc, char **argv) {
         missoes.update(mc, cmd, dt, bus);
         if (cmd.setProcurado >= 0) { procurado = Wanted{}; procurado.level = cmd.setProcurado; }
         dinheiro += cmd.dinheiro;
+        if (cmd.aviso) { std::snprintf(toast, sizeof toast, "%s · R$ %.2f", cmd.aviso, double(-cmd.dinheiro)); toastT = 4; }
         if (cmd.removerAlvo && alvoIdx >= 0) { transito.removeAlvo(phys, alvoIdx); alvoIdx = -1; }
         if (cmd.spawnAlvo) { // o fujão sai 60 m à frente, na rua, e corre para o destino
           alvoDest = grafo.nearestNode(cmd.alvoAteX, cmd.alvoAteZ);
@@ -716,6 +768,7 @@ int main(int argc, char **argv) {
       maxSpeed = std::max(maxSpeed, std::fabs(car.speed(phys)) * 3.6f);
       maxDist = std::max(maxDist, Vector3Distance(car.position(phys), carStart));
     } else { target = player.position(); target.y += 1.5f; camDist = 5.5f; }
+    if (camDbg > 0) camDist = camDbg;
     cam.target = target;
     cam.position = {target.x + std::sin(yaw) * std::cos(pitch) * camDist, target.y + std::sin(pitch) * camDist, target.z + std::cos(yaw) * std::cos(pitch) * camDist};
     if (usaMapa) { const float g = mapa->height(cam.position.x, cam.position.z) + 0.5f; if (cam.position.y < g) cam.position.y = g; } // não entra no morro
@@ -770,6 +823,7 @@ int main(int argc, char **argv) {
       const Vector3 fc = Vector3Add(cam.target, Vector3Scale(fw, 60.f));
       Shadow::begin(sombra, fc, sunDir);
       mapa->drawCasters(fc, Shadow::AREA * 0.75f, fog.depth);
+      dom.drawCasters(fog.depth);
       for (Vehicle *v : cars) v->draw(phys, sombraMat);
       transito.draw(sombraMat, simT);
       Shadow::end();
@@ -780,6 +834,7 @@ int main(int argc, char **argv) {
     DrawRectangleGradientV(0, 0, posOn ? post.w : GetScreenWidth(), (posOn ? post.h : GetScreenHeight()) / 2, Timecyc::toColor(tc.skyTop), Timecyc::toColor(tc.horizon)); // céu
     BeginMode3D(cam);
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
+    dom.draw(cam.position);
     for (Vehicle *v : cars) v->draw(phys, carMat);
     transito.draw(carMat, simT);
     gente.comecar(cam.position);
@@ -795,6 +850,7 @@ int main(int argc, char **argv) {
       if (tem) { const float h = mapa ? mapa->height(bx, bz) : 0; DrawCylinder({bx, h, bz}, 1.6f, 1.6f, 70.f, 12, bc); marcX = bx; marcZ = bz; temMarc = true; } else temMarc = false;
     }
     player.draw(dt);
+    dom.drawVidro(cam.position);
     EndMode3D();
     if (posOn) Post::end(post, simT);
     BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi}); // HUD no espaço lógico (ver gUi)

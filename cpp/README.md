@@ -64,7 +64,12 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **5 modelos de carro** (`game/CarModels`): sedã, hatch, picape (caçamba aberta), táxi (placa no teto) e esportivo
   (aerofólio) — carroceria chanfrada, para-brisa/vidro traseiro inclinados, colunas, faróis, lanternas, grade,
   para-choques, retrovisores; rodas com pneu e aro de 5 raios girando com a suspensão do Jolt. Colisão em 2 caixas.
-- Começa no **Dom Olívio (Rua do Retiro)**, com os 5 carros estacionados na rua mais perto, na mão direita.
+- Começa no **Empório Dom Olívio (Rua do Retiro)**, na frente da loja, com os 5 carros estacionados na rua em frente.
+  O prédio é modelado como no jogo web (`world/DomOlivio`, porte do `src/map/DomOlivio.js`): fachada de painéis com
+  o "V", marquise vermelha, letreiro EMPÓRIO/DOM/olivio nas duas fachadas, vitrine, jardim vertical, muro de pedra
+  com sebe, estacionamentos com palmeiras e o interior (gôndolas, hortifruti, padaria, açougue, bebidas e 6 caixas).
+  O lugar é achado pelas ruas antes de os blocos de perto carregarem (`ChunkBuilder::acharDom`): o relevo ali fica
+  nivelado e os prédios genéricos saem da área. Tudo numa textura-atlas gerada em código: 3 desenhos por quadro.
 - Medido (OpenGL por **software**, sem placa de vídeo): 12 blocos, 16 mil prédios, 0 alocações no sistema nos quadros
   normais. O tempo de quadro aqui (~75 ms) é do desenho por software de ~800 mil triângulos; numa placa de vídeo comum
   isso é rápido. **LOD** (menos detalhe longe) e instancing de janelas ficam para a fase 3/5 (celular).
@@ -89,11 +94,13 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **Missões melhores que as do jogo web**, todas em lugares reais do Guia: história original em 5 missões com
-  etapas variadas — entrar no carro, ir até, **corrida com pontos de passagem** (Corredor Cultural), **carga frágil**
-  (vinho da Rota da Uva até o Mercadão, quebra se bater), **perseguir e fechar** um esportivo que foge para a Estação
-  e **fugir da blitz**, que termina o jogo com a tela de estatísticas. Falhou: recomeça. O motor ainda aceita as etapas
-  `taxi` e `escolha` (dois caminhos) para missões novas; o táxi continua livre pela tecla T.
+- **A mesma história do jogo web** (`src/systems/MissionManager.js`), 8 missões: **Compras no Dom** (entrar no Dom
+  Olívio a pé e pagar no caixa com E), O Recado na Esquina (a pé), Entrega Sob Pressão (com viatura no meio do
+  caminho), Interceptação Estratégica (fechar o carro alvo), Corrida na Avenida (pontos de controle), Fuga da Blitz,
+  O Carro do Chefe (3 batidas fortes e falha) e Acerto de Contas (perseguir, despistar e voltar para casa), que
+  termina com a tela de estatísticas. Falhou: recomeça. Etapas novas no motor: `comprar` (caixa da loja), `ir_ate`
+  com `distancia` (ponto sorteado na malha viária a N metros) e `a_pe`; pontos de jogo "caixa", "dom" e "casa".
+  O motor ainda aceita `taxi` e `escolha` (dois caminhos); o táxi continua livre pela tecla T.
 - **Índice dos lugares do Guia** (`game/PlacesIndex`): thread em segundo plano que acha cada lugar no município inteiro
   (Overture places, com cache) — missões e GPS sabem onde fica um lugar antes do bloco dele carregar.
 - **Táxi** (`game/Taxi`, tecla **T** dentro do táxi): passageiro acenando na calçada, destino no Guia, taxímetro

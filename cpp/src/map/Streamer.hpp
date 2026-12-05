@@ -31,6 +31,8 @@ public:
   /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
   void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
   void setGuia(const Guia *g) { builder.setGuia(g); }
+  /** Lugar do Dom Olívio (ver ChunkBuilder::acharDom): antes do 1º update. */
+  DomPose acharDom(float sx, float sz) { return builder.acharDom(sx, sz); }
   /** Distâncias de desenho (centro do bloco à câmera): além de `longe` o bloco não é desenhado; além de `lod`, prédios sem
    *  janelas; árvores e postes só até `props`. PC: 1e9/650/900; celular: menos (modo leve). */
   void setDistancias(float longe, float lod, float props) { distLonge = longe; distLod = lod; distProps = props; }

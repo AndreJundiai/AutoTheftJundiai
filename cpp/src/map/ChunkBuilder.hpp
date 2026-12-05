@@ -4,6 +4,7 @@
 #include "map/Projection.hpp"
 #include "map/Terrain.hpp"
 #include "render/MeshData.hpp"
+#include "world/DomOlivio.hpp"
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <map>
@@ -44,6 +45,9 @@ public:
   ChunkBuilder(const Projection &p, Terrain &t);
   void setGuia(const Guia *g) { guia = g; }
   bool build(ChunkData &c);
+  /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
+   *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
+  DomPose acharDom(float sx, float sz);
 private:
   using TileP = std::shared_ptr<const MVT::Tile>;
   TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
@@ -63,4 +67,5 @@ private:
   std::vector<std::string> cacheOrder;
   std::mutex cacheM;
   float cxJ = 0, czJ = 0; // Centro de Jundiaí (altura dos prédios)
+  DomPose dom;            // área do Dom Olívio (sem prédios genéricos, árvores nem postes)
 };

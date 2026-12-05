@@ -39,4 +39,9 @@ BodyID Physics::addStaticBox(Vec3 he, RVec3 c) {
   return bodies().CreateAndAddBody(s, EActivation::DontActivate);
 }
 
+BodyID Physics::addStaticBox(Vec3 he, RVec3 c, float yaw) {
+  BodyCreationSettings s(new BoxShape(he), c, Quat::sRotation(Vec3::sAxisY(), yaw), EMotionType::Static, Layer::STATIC);
+  return bodies().CreateAndAddBody(s, EActivation::DontActivate);
+}
+
 void Physics::step(float dt) { sys.Update(dt, 2, tempAlloc.get(), jobs.get()); }

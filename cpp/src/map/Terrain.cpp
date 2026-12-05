@@ -40,6 +40,15 @@ bool Terrain::ensure(float x0, float z0, float x1, float z1) {
 }
 
 float Terrain::height(float x, float z) const {
+  const float h = heightNatural(x, z);
+  if (!planoOn.load(std::memory_order_relaxed)) return h;
+  const float d = plano.foraDaArea(x, z);
+  if (d >= 14.f) return h;
+  const float k = d / 14.f, s = k * k * (3 - 2 * k); // suave
+  return plano.y + (h - plano.y) * s;
+}
+
+float Terrain::heightNatural(float x, float z) const {
   double lon, lat; proj.toLonLat(x, z, lon, lat);
   const double fx = TileMath::lon2x(lon, Z) * 256.0 - 0.5, fy = TileMath::lat2y(lat, Z) * 256.0 - 0.5;
   const int ix = int(std::floor(fx)), iy = int(std::floor(fy));

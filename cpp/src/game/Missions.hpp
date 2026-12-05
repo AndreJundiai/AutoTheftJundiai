@@ -19,6 +19,7 @@ struct MissionCtx {
   float alvoX = 0, alvoZ = 0;
   bool alvoChegou = false;     // o alvo chegou ao destino
   int tecla = 0;               // 1/2 apertado neste quadro (escolha)
+  bool e = false;              // E apertado neste quadro (pagar no caixa)
 };
 
 /** O que a missão pede ao jogo (lido pelo laço depois do update). */
@@ -27,6 +28,8 @@ struct MissionCmd {
   float dinheiro = 0;          // somar
   bool spawnAlvo = false; float alvoDeX = 0, alvoDeZ = 0, alvoAteX = 0, alvoAteZ = 0;
   bool removerAlvo = false, freioAlvo = false;
+  bool usouE = false;          // a missão usou o E deste quadro (não entra em carro nem fala com NPC)
+  const char *aviso = nullptr; // texto curto para o HUD (ex.: compra paga)
 };
 
 /**
@@ -45,6 +48,12 @@ public:
   void update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus);
   void onEvent(const Event &e, MissionCmd &cmd);
   void pularEtapa(); // testes
+  /** Ponto de jogo com nome (ex.: "caixa", "dom", "casa") que o roteiro usa como `lugar`. */
+  void definirPonto(const char *id, float x, float z);
+  struct Ponto { std::string id; float x, z; };
+  /** Quem acha um ponto de rua a ~`dist` m de (x,z) (etapas com `distancia`): o jogo liga na malha viária. */
+  bool (*pontoNaRua)(void *ud, float x, float z, float dist, float &ox, float &oz) = nullptr;
+  void *pontoUd = nullptr;
   /** Começa na missão m (jogo salvo). */
   void comecarEm(int m) { if (m >= 0 && m < nMissoes) { mi = m; iniciada = false; pausa = 1; } if (m >= nMissoes) fim = true; }
   // ---- para o HUD ----
@@ -60,19 +69,22 @@ public:
   bool emPausa() const { return pausa > 0; }
   bool mudou = false; // trocou de etapa/missão neste quadro (leu o roteiro: o teste de memória ignora este quadro)
   int missao() const { return mi; }
-  /** Tipo da etapa atual: 0 entrar 1 ir 2 esperar 3 corrida 4 perseguir 5 fugir 6 taxi 7 escolha 8 fim 9 nada. */
+  /** Tipo da etapa atual: 0 entrar 1 ir 2 esperar 3 corrida 4 perseguir 5 fugir 6 taxi 7 escolha 8 fim 9 nada 10 comprar. */
   int tipoEtapa() const { return iniciada && pausa <= 0 ? int(cur.tipo) : 9; }
   bool pedeTaxi() const { return cur.carro == "taxi"; }
+  bool pedeAPe() const { return cur.aPe; }
   int total() const { return nMissoes; }
   int etapa() const { return si; }
   // estatísticas (tela final)
   int batidas = 0, atropelamentos = 0, prisoes = 0;
   float tempoTotal = 0, ganho = 0;
 private:
-  enum Tipo { ENTRAR, IR, ESPERAR, CORRIDA, PERSEGUIR, FUGIR, TAXI, ESCOLHA, FIM, NADA };
+  enum Tipo { ENTRAR, IR, ESPERAR, CORRIDA, PERSEGUIR, FUGIR, TAXI, ESCOLHA, FIM, NADA, COMPRAR };
   struct Etapa {
     Tipo tipo = NADA; std::string texto, carro; std::vector<int> lugares; float prazo = 0, raio = 18, segundos = 0, carga = 0;
     int estrelas = 0, corridas = 0; std::vector<std::string> opcoes;
+    float distancia = 0, custo = 0; bool aPe = false;   // ponto a N m pela rua · preço da compra · só a pé
+    bool temPonto = false; float ptX = 0, ptZ = 0;      // ponto sorteado na rua (distancia)
   };
   void startMissao(MissionCmd &cmd, EventBus<> &bus);
   void startEtapa(MissionCmd &cmd, EventBus<> &bus);
@@ -81,6 +93,9 @@ private:
   void lerEtapa();
   void callLua(const char *fn, const char *ev = nullptr, float a = 0, float b = 0);
   bool pos(int lugar, float &x, float &z) const;
+  bool destino(float &x, float &z) const; // 1º lugar da etapa ou o ponto sorteado
+  std::vector<Ponto> pontos;
+  float ultX = 0, ultZ = 0; // última posição do jogador (para sortear pontos a N m)
   static int l_hud(lua_State *L); static int l_ligacao(lua_State *L); static int l_falhar(lua_State *L);
   static int l_dinheiro(lua_State *L); static int l_procurado(lua_State *L); static int l_dano(lua_State *L);
   const Guia &guia;
