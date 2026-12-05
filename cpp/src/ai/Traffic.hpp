@@ -42,6 +42,12 @@ public:
   /** Missões: põe um carro ALVO na rua perto de (x,z) fugindo até o nó `dest` (pelo A*). Devolve o índice ou -1. */
   int spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest);
   void removeAlvo(Physics &phys, int i) { if (i >= 0 && i < N) { alvo[i] = false; despawn(phys, i); } }
+  /** Carro civil mais perto de (x,z) até `raio` m (para roubar com E), ou -1. Viatura e alvo de missão não contam. */
+  int civilPerto(float x, float z, float raio) const;
+  /** Malha da carroceria do carro i (o carro roubado fica com a mesma cor). */
+  const Mesh *malha(int i) const { return cop[i] ? &policeMesh : &bodies[int(type[i])][mesh[i]]; }
+  /** Tira o carro i do trânsito (ele vira o carro do jogador). */
+  void roubar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) despawn(phys, i); }
   // ---- componentes (arrays por carro) ----
   std::array<bool, N> act{}, cop{}, alvo{}, freio{}; // alvo: carro de missão · freio: a missão manda parar
   std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{}, dest{};

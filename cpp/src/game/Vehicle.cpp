@@ -80,7 +80,7 @@ Vector3 Vehicle::right(Physics &phys) const { return toRl(phys.bodies().GetRotat
 float Vehicle::speed(Physics &phys) const { return phys.bodies().GetLinearVelocity(body).Dot(phys.bodies().GetRotation(body).RotateAxisZ()); }
 
 void Vehicle::draw(Physics &phys, const Material &mat) const {
-  DrawMesh(bodyMesh, mat, toRlMatrix(phys.bodies().GetWorldTransform(body)));
+  DrawMesh(malhaEmprestada ? *malhaEmprestada : bodyMesh, mat, toRlMatrix(phys.bodies().GetWorldTransform(body)));
   for (unsigned i = 0; i < 4; ++i) DrawMesh(wheelMesh, mat, toRlMatrix(vc->GetWheelWorldTransform(i, Vec3::sAxisY(), Vec3::sAxisX())));
 }
 

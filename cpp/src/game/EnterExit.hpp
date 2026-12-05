@@ -12,7 +12,7 @@
 enum class Estado { APE, ENTRANDO, DIRIGINDO, SAINDO };
 
 struct EnterExitTuning {
-  float raioPorta = 2.6f;      // m da porta do motorista para poder entrar
+  float raioPorta = 3.4f;      // m de qualquer porta da frente para poder entrar (no celular é difícil acertar)
   float velMaxEntrar = 4.0f;   // m/s: carro andando mais rápido que isso não dá para entrar
   float velMaxSair = 3.0f;     // m/s para sair
   float tempoEntrar = 0.6f, tempoSair = 0.5f;
@@ -30,6 +30,10 @@ public:
 private:
   float t = 0;
   Vector3 de{}, para{}; // trajeto da animação de entrar/sair
+  float ladoEntrada = -1;
   static Vector3 portaMotorista(Physics &phys, const Vehicle &v, float lado);
   bool livre(Physics &phys, const Vehicle &v, Vector3 p) const;
+public:
+  /** Distância (m) do jogador até a porta mais perto (esquerda ou direita) do carro. */
+  static float distPorta(Physics &phys, const Vehicle &v, Vector3 p, float *lado = nullptr);
 };

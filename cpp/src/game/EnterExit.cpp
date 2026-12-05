@@ -31,6 +31,19 @@ bool EnterExit::livre(Physics &phys, const Vehicle &v, Vector3 p) const {
   return !phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, {}, ignore);
 }
 
+float EnterExit::distPorta(Physics &phys, const Vehicle &v, Vector3 p, float *lado) {
+  float best = 1e9f;
+  for (float l : {-1.f, 1.f}) {
+    const Vector3 door = portaMotorista(phys, v, l);
+    const float d = std::hypot(p.x - door.x, p.z - door.z);
+    if (d < best) { best = d; if (lado) *lado = l; }
+  }
+  // perto do carro (frente, trás, em cima do capô) também vale: o centro a menos de 2,6 m
+  const Vector3 c = v.position(phys);
+  const float dc = std::hypot(p.x - c.x, p.z - c.z) - 0.8f;
+  return std::fmin(best, dc);
+}
+
 void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus) {
   switch (estado) {
   case Estado::APE: {
@@ -38,15 +51,15 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
     // carro mais perto da porta do motorista
     Vehicle *best = nullptr; float bd = tune.raioPorta;
     const Vector3 p = pl.position();
+    float bl = -1;
     for (int i = 0; i < nCars; ++i) {
-      const Vector3 door = portaMotorista(phys, *cars[i], -1);
-      const float d = std::hypot(p.x - door.x, p.z - door.z); // no plano (o relevo não conta)
-      if (d < bd) { bd = d; best = cars[i]; }
+      float lado; const float d = distPorta(phys, *cars[i], p, &lado); // as duas portas da frente (o relevo não conta)
+      if (d < bd) { bd = d; best = cars[i]; bl = lado; }
     }
     if (!best) return;
     if (std::fabs(best->speed(phys)) > tune.velMaxEntrar) { bus.push({Ev::EntradaRecusada, best->speed(phys)}); return; }
     carro = best; estado = Estado::ENTRANDO; t = 0;
-    de = p; para = portaMotorista(phys, *best, -1);
+    de = p; para = portaMotorista(phys, *best, bl); ladoEntrada = bl;
     return;
   }
   case Estado::ENTRANDO: {

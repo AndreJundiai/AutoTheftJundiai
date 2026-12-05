@@ -188,22 +188,40 @@ void arvore(MeshData &m, float x, float y, float z, float esc, float var) {
   const Vector3 ctr{x, y + th * 0.5f, z};
   m.quadOut(t0, t1, u1, u0, tronco, ctr); m.quadOut(t1, t2, u2, u1, tronco, ctr); m.quadOut(t2, t3, u3, u2, tronco, ctr); m.quadOut(t3, t0, u0, u3, tronco, ctr);
   const Color copa{(unsigned char)(52 + var * 30), (unsigned char)(98 + var * 34), (unsigned char)(44 + var * 14), 255};
-  const float r = 2.1f * esc, cy = y + th + 1.3f * esc;
-  Vector3 top{x, cy + 1.9f * esc, z}, bot{x, y + th - 0.2f * esc, z}, ring[6];
-  for (int i = 0; i < 6; ++i) { const float a = i * 1.0471976f + var * 3.f; ring[i] = {x + std::cos(a) * r * (0.85f + 0.3f * std::fabs(std::sin(a * 3 + var * 9))), cy, z + std::sin(a) * r}; }
-  const Vector3 cc{x, cy, z};
-  for (int i = 0; i < 6; ++i) {
-    const Vector3 &a = ring[i], &b = ring[(i + 1) % 6];
-    // os triângulos saem do centro da copa: a ordem certa é a que deixa a normal para fora
-    auto out = [&](Vector3 p, Vector3 q, Vector3 r2, Color col) {
-      const float ux = q.x - p.x, uy = q.y - p.y, uz = q.z - p.z, vx = r2.x - p.x, vy = r2.y - p.y, vz = r2.z - p.z;
-      const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-      const float mx = (p.x + q.x + r2.x) / 3 - cc.x, my = (p.y + q.y + r2.y) / 3 - cc.y, mz = (p.z + q.z + r2.z) / 3 - cc.z;
-      if (nx * mx + ny * my + nz * mz >= 0) m.tri(p, q, r2, col); else m.tri(p, r2, q, col);
-    };
-    out(a, b, top, copa);
-    out(a, b, bot, Color{(unsigned char)(copa.r * 0.8f), (unsigned char)(copa.g * 0.8f), (unsigned char)(copa.b * 0.8f), 255});
-  }
+  // copa arredondada: 2 bolhas achatadas (esferas facetadas de 4 faixas × 7 gomos), uma maior e outra deslocada,
+  // como as copas do jogo web (antes era um losango); a de baixo mais escura (sombra da própria copa)
+  const float r = 2.0f * esc, cy = y + th + 1.2f * esc;
+  auto bolha = [&](float bx, float by, float bz, float rr, float ry, Color col) {
+    constexpr int NL = 4, NG = 7;
+    Vector3 P[NL + 1][NG];
+    for (int a = 0; a <= NL; ++a) {
+      const float th2 = 3.14159265f * a / NL, sy = std::cos(th2), sr = std::sin(th2);
+      for (int g = 0; g < NG; ++g) {
+        const float ph = 6.2831853f * g / NG + var * 5.f;
+        const float k = 0.88f + 0.24f * std::fabs(std::sin(ph * 2.f + a + var * 7.f)); // irregular
+        P[a][g] = {bx + std::cos(ph) * sr * rr * k, by + sy * ry * (a == 0 || a == NL ? 1.f : k), bz + std::sin(ph) * sr * rr * k};
+      }
+    }
+    const Vector3 cc{bx, by, bz};
+    for (int a = 0; a < NL; ++a)
+      for (int g = 0; g < NG; ++g) {
+        const int h = (g + 1) % NG;
+        const float sh = 0.78f + 0.22f * (1.f - float(a) / NL); // embaixo mais escuro
+        const Color c2{(unsigned char)(col.r * sh), (unsigned char)(col.g * sh), (unsigned char)(col.b * sh), 255};
+        auto out = [&](Vector3 p, Vector3 q, Vector3 r2) {
+          const float ux = q.x - p.x, uy = q.y - p.y, uz = q.z - p.z, vx = r2.x - p.x, vy = r2.y - p.y, vz = r2.z - p.z;
+          const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          const float mx = (p.x + q.x + r2.x) / 3 - cc.x, my = (p.y + q.y + r2.y) / 3 - cc.y, mz = (p.z + q.z + r2.z) / 3 - cc.z;
+          if (nx * mx + ny * my + nz * mz >= 0) m.tri(p, q, r2, c2); else m.tri(p, r2, q, c2);
+        };
+        if (a > 0) out(P[a][g], P[a][h], P[a + 1][g]);
+        if (a < NL - 1) out(P[a][h], P[a + 1][h], P[a + 1][g]);
+      }
+  };
+  bolha(x, cy, z, r, 1.55f * esc, copa);
+  const float a2 = var * 11.f;
+  bolha(x + std::cos(a2) * r * 0.45f, cy + 0.9f * esc, z + std::sin(a2) * r * 0.45f, r * 0.7f, 1.15f * esc,
+        Color{(unsigned char)std::min(255.f, copa.r * 1.08f), (unsigned char)std::min(255.f, copa.g * 1.08f), (unsigned char)std::min(255.f, copa.b * 1.05f), 255});
 }
 /** Poste de luz: haste + braço + luminária (acende à noite no shader). */
 void poste(MeshData &m, float x, float y, float z, float dx, float dz) {

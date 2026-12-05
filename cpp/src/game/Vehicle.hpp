@@ -28,6 +28,8 @@ public:
   float halfW() const { return carSpec(type).halfW; }
   JPH::BodyID body;
   CarType type = CarType::SEDAN;
+  /** Malha emprestada (carro roubado do trânsito: mesma cor); nullptr = a própria. */
+  const Mesh *malhaEmprestada = nullptr;
 private:
   JPH::Ref<JPH::VehicleConstraint> vc;
   Mesh bodyMesh{}, wheelMesh{};

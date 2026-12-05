@@ -26,6 +26,9 @@
 #include "ui/Titulo.hpp"
 #include "world/DomOlivio.hpp"
 #include <future>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include "render/Hud.hpp"
 #include "render/Shadow.hpp"
 #include "render/Timecyc.hpp"
@@ -589,7 +592,20 @@ int main(int argc, char **argv) {
       const Vector3 pp = player.position();
       const int k = npcs.perto(pp.x, pp.z);
       bool portaPerto = false;
-      for (Vehicle *v : cars) if (Vector3Distance(v->position(phys), pp) < 3.2f) portaPerto = true;
+      for (Vehicle *v : cars) if (EnterExit::distPorta(phys, *v, pp) < ee.tune.raioPorta) portaPerto = true;
+      // roubar um carro do trânsito (estilo GTA): o carro estacionado do mesmo modelo assume o lugar e a cor dele
+      // (pool fixo: nada é criado no laço) e o carro some do trânsito
+      const int ti = portaPerto || !mapa ? -1 : transito.civilPerto(pp.x, pp.z, 4.5f);
+      if (ti >= 0) {
+        for (Vehicle &v : carros)
+          if (v.type == transito.type[std::size_t(ti)]) {
+            v.teleport(phys, transito.x[std::size_t(ti)], transito.y[std::size_t(ti)] + 0.4f, transito.z[std::size_t(ti)], transito.yaw[std::size_t(ti)]);
+            v.malhaEmprestada = transito.malha(ti);
+            transito.roubar(phys, ti);
+            portaPerto = true;
+            break;
+          }
+      }
       if (k >= 0 && !portaPerto) { std::snprintf(dialogo, sizeof dialogo, "%s: \"%s\"", npcs.quem(k), npcs.falar(k)); dialogoT = 6; in.pressE = false; }
     }
 
@@ -771,6 +787,15 @@ int main(int argc, char **argv) {
     if (camDbg > 0) camDist = camDbg;
     cam.target = target;
     cam.position = {target.x + std::sin(yaw) * std::cos(pitch) * camDist, target.y + std::sin(pitch) * camDist, target.z + std::cos(yaw) * std::cos(pitch) * camDist};
+    { // câmera não atravessa parede: raio do alvo até a câmera só contra o que é estático (prédios, muros, chão)
+      const JPH::RRayCast ray{JPH::RVec3(target.x, target.y, target.z), JPH::Vec3(cam.position.x - target.x, cam.position.y - target.y, cam.position.z - target.z)};
+      JPH::RayCastResult hit;
+      const JPH::SpecifiedObjectLayerFilter soEstatico(Layer::STATIC);
+      if (phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, soEstatico)) {
+        const float k = std::max(0.08f, hit.mFraction - 0.3f / std::max(camDist, 0.5f)); // 30 cm antes da parede
+        cam.position = {target.x + (cam.position.x - target.x) * k, target.y + (cam.position.y - target.y) * k, target.z + (cam.position.z - target.z) * k};
+      }
+    }
     if (usaMapa) { const float g = mapa->height(cam.position.x, cam.position.z) + 0.5f; if (cam.position.y < g) cam.position.y = g; } // não entra no morro
     // teste no mapa: duas fotos antes do roteiro (vista do alto e a fila de carros)
     bool fotoAlto = false, fotoCarros = false;

@@ -247,3 +247,13 @@ int Traffic::spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float px
   pose(i, g, ter, true);
   return i;
 }
+
+int Traffic::civilPerto(float px, float pz, float raio) const {
+  int best = -1; float bd = raio;
+  for (int i = 0; i < N; ++i) {
+    if (!act[i] || cop[i] || alvo[i]) continue;
+    const float d = std::hypot(x[i] - px, z[i] - pz);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
