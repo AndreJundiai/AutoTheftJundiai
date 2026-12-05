@@ -21,6 +21,10 @@ FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git
 if(ANDROID)
   set(PLATFORM "Android" CACHE STRING "" FORCE)
   set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
+  # Release de produção (skill cpp-android-build): -O3 e uma seção por função/dado em TUDO — jogo, raylib, Jolt,
+  # Lua — para o --gc-sections do link cortar o código morto das dependências também.
+  string(APPEND CMAKE_C_FLAGS_RELEASE   " -O3 -ffunction-sections -fdata-sections")
+  string(APPEND CMAKE_CXX_FLAGS_RELEASE " -O3 -ffunction-sections -fdata-sections")
 endif()
 
 # Jolt Physics (o CMakeLists dele fica em Build/)
@@ -98,6 +102,19 @@ if(ANDROID)
   # HTTP pelo próprio Android (JNI → HttpURLConnection): sem curl; zlib vem do NDK
   target_include_directories(atj PRIVATE ${ANDROID_NDK}/sources/android/native_app_glue)
   target_link_options(atj PRIVATE -u ANativeActivity_onCreate)
+  # Símbolos ocultos como numa DLL do Windows: a NativeActivity só procura ANativeActivity_onCreate (JNIEXPORT no
+  # native_app_glue, mantido pelo -u acima). Código morto fora, sem tabela de símbolos/debug, e ELF alinhado a
+  # páginas de 16 KB (exigência do Android 15+ / Google Play).
+  set_target_properties(atj PROPERTIES CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+  target_link_options(atj PRIVATE $<$<CONFIG:Release>:-Wl,--gc-sections> $<$<CONFIG:Release>:-Wl,--strip-all> -Wl,-z,max-page-size=16384)
+  # LTO no código do jogo (equivalente ao /GL + /LTCG do Release do Windows)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT atj_ipo OUTPUT atj_ipo_msg LANGUAGES CXX)
+  if(atj_ipo)
+    set_property(TARGET atj PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+  else()
+    message(STATUS "LTO indisponível no Android: ${atj_ipo_msg}")
+  endif()
   target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static android log EGL GLESv3)
 else()
   find_package(CURL REQUIRED)
