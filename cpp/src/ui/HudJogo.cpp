@@ -1,0 +1,185 @@
+#include "ui/HudJogo.hpp"
+#include "ui/Escala.hpp"
+#include "ui/Minimapa.hpp"
+#include "ui/Toque.hpp"
+#include "physics/Physics.hpp"
+#include "game/Player.hpp"
+#include "game/Vehicle.hpp"
+#include "game/EnterExit.hpp"
+#include "game/Missions.hpp"
+#include "game/Taxi.hpp"
+#include "game/Guia.hpp"
+#include "game/PlacesIndex.hpp"
+#include "game/NamedNpcs.hpp"
+#include "map/Streamer.hpp"
+#include "ai/Traffic.hpp"
+#include "ai/Peds.hpp"
+#include "ai/RoadGraph.hpp"
+#include "render/Timecyc.hpp"
+#include "platform/Plataforma.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace HudJogo {
+void desenhar(const Ctx &c) {
+  // nomes iguais aos do laço do jogo (o desenho veio de lá sem mudar)
+  const Hud::Fontes &fontes = c.fontes; Physics &phys = c.phys; const Player &player = c.player; const EnterExit &ee = c.ee;
+  const Streamer *mapa = c.mapa; const Traffic &transito = c.transito; const Peds &pedestres = c.pedestres; const RoadGraph &grafo = c.grafo;
+  const Missions &missoes = c.missoes; const Taxi &taxi = c.taxi; const Guia &guia = c.guia; const PlacesIndex &lugaresIdx = c.lugaresIdx;
+  const NamedNpcs &npcs = c.npcs; const Wanted &procurado = c.procurado; const Timecyc::Amostra &tc = c.tc; const Toque &toque = c.toque;
+  const std::array<bool, 64> &visitado = c.visitado;
+  const float hora = c.hora, simT = c.simT, dt = c.dt, dinheiro = c.dinheiro, yaw = c.yaw, marcX = c.marcX, marcZ = c.marcZ, cardT = c.cardT, toastT = c.toastT, guiaTopo = c.guiaTopo;
+  const int dia = c.dia, nVisitados = c.nVisitados, cardLugar = c.cardLugar, guiaSel = c.guiaSel, gpsLugar = c.gpsLugar;
+  const bool debugHud = c.debugHud, comSombra = c.comSombra, temMissoes = c.temMissoes, temMarc = c.temMarc, guiaAberto = c.guiaAberto;
+  const char *toast = c.toast; const char *dialogo = c.dialogo; float &dialogoT = c.dialogoT; char *rua = c.rua; float &ruaT = c.ruaT;
+  const Vector3 foco = c.foco;
+  const Font &FR = fontes.reg, &FB = fontes.bold;
+  const int W = int(Ui::uiW()), H = int(Ui::uiH());
+  // celular: layout do JS no celular (hud.css, "pointer: coarse"); PC: layout do JS no PC
+  const bool cel = Plataforma::celular();
+  const Vector3 pp = ee.estado == Estado::DIRIGINDO ? ee.carro->position(phys) : player.position();
+  // relógio (topo, centro): hora do jogo · dia · sol/lua
+  {
+    const int hh = int(hora), mm = int((hora - hh) * 60.f);
+    const char *rel = TextFormat("%02d:%02d  ·  Dia %d", hh, mm, dia);
+    const float tr = cel ? 14.f : 19.f, ch = cel ? 24.f : 32.f, y0 = cel ? H - 30.f - ch : 10.f; // celular: embaixo, no centro
+    const float lw = Hud::largura(FB, rel, tr) + (cel ? 44 : 58);
+    Hud::cartao(W / 2.f - lw / 2, y0, lw, ch, 170);
+    Hud::texto(FB, rel, W / 2.f - lw / 2 + (cel ? 10 : 14), y0 + (ch - tr) / 2 - 1, tr, RAYWHITE, false);
+    const float ix = W / 2.f + lw / 2 - (cel ? 15 : 20), iy = y0 + ch / 2;
+    if (tc.night < 0.5f) { DrawCircleV({ix, iy}, 6.5f, Color{255, 214, 90, 255}); for (int k = 0; k < 8; ++k) { const float a = k * 0.785f; DrawLineEx({ix + std::cos(a) * 8.5f, iy + std::sin(a) * 8.5f}, {ix + std::cos(a) * 11.f, iy + std::sin(a) * 11.f}, 1.6f, Color{255, 214, 90, 255}); } }
+    else { DrawCircleV({ix, iy}, 7.f, Color{230, 232, 240, 255}); DrawCircleV({ix + 3.5f, iy - 2.5f}, 6.f, Color{18, 20, 24, 255}); }
+  }
+  // procurado (estrelas) e dinheiro (topo, direita)
+  for (int st = 0; st < 5; ++st) {
+    const float er = cel ? 9.5f : 13.f, sx = cel ? W - 18 - er - (4 - st) * 24.f : W - 156 + st * 30.f, sy = cel ? 28.f : 30.f;
+    Hud::estrela(sx + 1.5f, sy + 1.5f, er, Color{0, 0, 0, 110});
+    const bool on = st < procurado.level, pisca = on && procurado.semPolicia < 1.f && int(simT * 3) % 2;
+    Hud::estrela(sx, sy, er, on ? (pisca ? Color{255, 255, 255, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
+  }
+  { const char *rs = Hud::reais(dinheiro); const float tm = cel ? 22.f : 30.f; Hud::texto(FB, rs, W - (cel ? 18 : 22) - Hud::largura(FB, rs, tm), cel ? 44.f : 52.f, tm, Color{120, 214, 96, 255}); }
+  if (!cel) Hud::texto(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), W - 22 - Hud::largura(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), 14), 90, 14, Color{220, 220, 220, 190});
+  // painel de depuração (F3)
+  if (debugHud) {
+    const char *est = ee.estado == Estado::APE ? "a pé" : ee.estado == Estado::ENTRANDO ? "entrando no carro" : ee.estado == Estado::DIRIGINDO ? "dirigindo" : "saindo do carro";
+    Hud::cartao(14, 56, 430, 110, 190);
+    Hud::texto(FB, "Auto Theft Jundiaí (C++ · raylib + Jolt)", 26, 64, 17, Color{255, 212, 0, 255}, false);
+    Hud::texto(FR, TextFormat("Estado: %s   Velocidade: %.0f km/h", est, ee.estado == Estado::DIRIGINDO ? std::fabs(ee.carro->speed(phys)) * 3.6f : player.speed * 3.6f), 26, 88, 15, RAYWHITE, false);
+    if (mapa) Hud::texto(FR, TextFormat("Mapa: %d blocos · %d prédios · %d ruas · baixando %d", mapa->chunks(), mapa->buildings(), mapa->roads(), mapa->pending()), 26, 108, 14, Color{190, 230, 190, 255}, false);
+    if (mapa) Hud::texto(FR, TextFormat("trânsito %d (polícia %d) · pedestres %d · sombra %s", transito.active(), transito.police(), pedestres.active(), comSombra ? "sim" : "não"), 26, 128, 14, Color{200, 200, 200, 255}, false);
+    Hud::texto(FR, "E entrar/sair · WASD · Shift correr · Espaço freio · T táxi · G Guia · H buzina", 26, 146, 13, LIGHTGRAY, false);
+  }
+  float yEsq = debugHud ? 176.f : 56.f;
+  if (cel && temMissoes) { // #mission do JS: max 46vw, borda amarela à esquerda, título 15, objetivo 14
+    const char *ti = missoes.terminou() ? "FIM — Auto Theft Jundiaí" : TextFormat("Missão %d/%d — %s", std::min(missoes.missao() + 1, missoes.total()), missoes.total(), missoes.titulo());
+    const float mw = std::fmin(460.f, W * 0.46f), tw = mw - 28;
+    const float h1 = Hud::quebrar(FB, ti, 0, 0, tw, 15, WHITE, false), h2 = Hud::quebrar(FR, missoes.objetivo(), 0, 0, tw, 14, WHITE, false);
+    const float mh = h1 + h2 + 16;
+    Hud::cartao(18, 16, mw, mh, 140);
+    DrawRectangleRounded({18, 16, 4, mh}, 1.f, 4, Color{255, 212, 0, 255});
+    Hud::quebrar(FB, ti, 32, 22, tw, 15, Color{255, 212, 0, 255});
+    Hud::quebrar(FR, missoes.objetivo(), 32, 24 + h1, tw, 14, RAYWHITE);
+    yEsq = 16 + mh + 8;
+    const auto &op = missoes.opcoes();
+    for (std::size_t k = 0; k < op.size(); ++k) {
+      const float oh = Hud::quebrar(FR, op[k].c_str(), 0, 0, tw, 14, WHITE, false) + 12;
+      Hud::cartao(18, yEsq, mw, oh, 175); Hud::quebrar(FR, op[k].c_str(), 32, yEsq + 6, tw, 14, Color{255, 230, 160, 255}); yEsq += oh + 6;
+    }
+  }
+  // táxi e destino (esquerda, topo)
+  if (taxi.linha()[0]) { const float lw = Hud::largura(FR, taxi.linha(), 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, taxi.linha(), 28, yEsq + 6, 16, Color{255, 240, 120, 255}, false); yEsq += 38; }
+  if (temMarc) { const char *d = TextFormat("Destino: %.0f m", std::hypot(marcX - pp.x, marcZ - pp.z)); const float lw = Hud::largura(FR, d, 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, d, 28, yEsq + 6, 16, Color{255, 200, 120, 255}, false); }
+  // missão: título + objetivo (topo, centro, abaixo do relógio)
+  if (temMissoes && (!cel || missoes.terminou())) {
+    const char *ti = missoes.terminou() ? "FIM — Auto Theft Jundiaí" : TextFormat("Missão %d/%d · %s", std::min(missoes.missao() + 1, missoes.total()), missoes.total(), missoes.titulo());
+    const float lw = std::fmax(Hud::largura(FB, ti, 20), Hud::largura(FR, missoes.objetivo(), 16)) + 40;
+    if (!cel) {
+      Hud::cartao(W / 2.f - lw / 2, 50, lw, 62, 185);
+      Hud::textoCentro(FB, ti, W / 2.f, 57, 20, Color{255, 212, 0, 255});
+      Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84, 16, RAYWHITE);
+    }
+    const auto &op = missoes.opcoes();
+    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + k * 40.f, 600, 34, 190); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
+    if (missoes.terminou()) { // tela final
+      Hud::cartao(W / 2.f - 290, 130, 580, 220, 215);
+      Hud::textoCentro(FB, "Você zerou Auto Theft Jundiaí!", W / 2.f, 148, 28, Color{255, 212, 0, 255});
+      Hud::textoCentro(FR, TextFormat("Tempo: %d min  ·  Ganhou: %s", int(missoes.tempoTotal / 60), Hud::reais(missoes.ganho)), W / 2.f, 200, 18, RAYWHITE);
+      Hud::textoCentro(FR, TextFormat("Batidas: %d  ·  Atropelamentos: %d  ·  Prisões: %d", missoes.batidas, missoes.atropelamentos, missoes.prisoes), W / 2.f, 230, 18, RAYWHITE);
+      Hud::textoCentro(FR, TextFormat("Lugares do Guia visitados: %d/%d  ·  Corridas de táxi: %d", nVisitados, int(guia.lugares.size()), taxi.corridas), W / 2.f, 260, 18, RAYWHITE);
+      Hud::textoCentro(FR, "Modo livre: continue explorando Jundiaí", W / 2.f, 306, 16, LIGHTGRAY);
+    }
+  }
+  // cartão da direita: ligação da missão ou curiosidade do Guia
+  if (temMissoes && missoes.ligacaoT > 0) {
+    const float cw = cel ? std::fmin(420.f, W * 0.42f) : 360.f, tt = cel ? 14.f : 16.f, th = Hud::quebrar(FR, missoes.ligacaoTexto(), 0, 0, cw - 32, tt, WHITE, false);
+    const float x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - (th + 44) : 118.f;
+    Hud::cartao(x, y, cw, th + (cel ? 44 : 50), 210);
+    Hud::texto(FB, TextFormat("Ligação · %s", missoes.ligacaoDe()), x + 16, y + 10, cel ? 15 : 18, Color{125, 230, 110, 255}, false);
+    Hud::quebrar(FR, missoes.ligacaoTexto(), x + 16, y + (cel ? 32 : 36), cw - 32, tt, Color{235, 235, 235, 255});
+  } else if (cardT > 0 && cardLugar >= 0) {
+    const auto &Lg = guia.lugares[std::size_t(cardLugar)];
+    const char *rod = TextFormat("(%d/%d lugares de Jundiaí visitados)", nVisitados, int(guia.lugares.size()));
+    const float cw = cel ? std::fmin(420.f, W * 0.42f) : 330.f, t1 = Hud::quebrar(FB, Lg.nome.c_str(), 0, 0, cw - 54, 18, WHITE, false), t2 = Hud::quebrar(FR, Lg.texto.c_str(), 0, 0, cw - 32, 15, WHITE, false);
+    const float ch = t1 + t2 + 46, x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - ch : 118.f;
+    Hud::cartao(x, y, cw, ch, 215);
+    DrawCircleV({x + 22, y + 20}, 6.5f, Color{226, 60, 52, 255}); Hud::tri({x + 16.5f, y + 22}, {x + 22, y + 31}, {x + 27.5f, y + 22}, Color{226, 60, 52, 255}); DrawCircleV({x + 22, y + 20}, 2.4f, WHITE);
+    Hud::quebrar(FB, Lg.nome.c_str(), x + 38, y + 10, cw - 54, 18, Color{125, 230, 110, 255});
+    Hud::quebrar(FR, Lg.texto.c_str(), x + 16, y + 16 + t1, cw - 32, 15, Color{235, 235, 235, 255});
+    Hud::texto(FR, rod, x + 16, y + 20 + t1 + t2, 13, Color{190, 190, 190, 255}, false);
+  }
+  // aviso rápido (baixo, centro)
+  if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão
+    const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = std::fmax(H * 0.18f, yEsq + 4);
+    Hud::quebrar(FB, toast, W / 2.f - lw / 2, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
+  else if (toastT > 0 && toast[0]) { const float lw = Hud::largura(FR, toast, 18) + 36; Hud::cartao(W / 2.f - lw / 2, H - 150, lw, 36, 200); Hud::textoCentro(FR, toast, W / 2.f, H - 142, 18, Color{150, 240, 130, 255}); }
+  // diálogo com NPC / convite para falar
+  if (dialogoT > 0) {
+    dialogoT -= dt;
+    const float dw = cel ? std::fmin(420.f, W * 0.42f) : 840.f, dtm = cel ? 14.f : 17.f, dh = Hud::quebrar(FR, dialogo, 0, 0, dw - 32, dtm, WHITE, false) + 22;
+    const float dy = cel ? H - 64 - dh : H - 104.f;
+    Hud::cartao(W / 2.f - dw / 2, dy, dw, dh, 210); Hud::quebrar(FR, dialogo, W / 2.f - dw / 2 + 16, dy + 10, dw - 32, dtm, RAYWHITE);
+  }
+  else if (ee.estado == Estado::APE) { const int k = npcs.perto(pp.x, pp.z); if (k >= 0) { const char *t = TextFormat("[E] Falar com %s", npcs.quem(k)); const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, t, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, t, W / 2.f, yp + 7, tp, RAYWHITE); } }
+  // menu do Guia de Jundiaí
+  if (guiaAberto) {
+    // celular: tela cheia escura (#guia do JS), linhas de 30 px com rolagem; PC: cartão com a descrição embaixo
+    const float gy0 = cel ? 74.f : 118.f, gh = cel ? 30.f : 22.f, gfim = cel ? H - 24.f : H - 130.f, gt = cel ? 15.f : 16.f, gx = cel ? 22.f : 70.f;
+    if (cel) DrawRectangle(0, 0, W, H, Color{11, 15, 20, 245}); else Hud::cartao(40, 40, W - 80.f, H - 80.f, 235);
+    Hud::texto(FB, TextFormat("Guia de Jundiaí  (%d/%d visitados)", nVisitados, int(guia.lugares.size())), cel ? 22.f : 64.f, cel ? 16.f : 56.f, cel ? 22.f : 24.f, Color{255, 212, 0, 255}, false);
+    Hud::texto(FR, toque.on ? "arraste para rolar · toque num lugar para marcar no GPS · GUIA fecha" : "setas escolhem · Enter marca no GPS · G fecha", cel ? 22.f : 64.f, cel ? 46.f : 88.f, cel ? 13.f : 15.f, LIGHTGRAY, false);
+    const int t0 = int(guiaTopo);
+    for (int i = t0; i < int(guia.lugares.size()); ++i) {
+      float lx, lz; const bool ok = lugaresIdx.get(i, lx, lz);
+      const float yy = gy0 + (i - t0) * gh;
+      if (yy + gh > gfim + 1) break;
+      if (cel) DrawRectangleRounded({gx - 8, yy + 1, W - 2 * gx - 50.f, gh - 4}, 0.35f, 6, i == gpsLugar ? Color{255, 140, 26, 60} : Color{255, 255, 255, 18});
+      else if (i == guiaSel) DrawRectangleRounded({58, yy - 2, W - 116.f, 22}, 0.4f, 6, Color{255, 212, 0, 40});
+      const float ty = cel ? yy + (gh - 4 - gt) / 2 : yy;
+      Hud::texto(FR, TextFormat("%s  %s", visitado[std::size_t(i)] ? "✓" : "•", guia.lugares[std::size_t(i)].nome.c_str()), gx, ty, gt, !cel && i == guiaSel ? Color{255, 212, 0, 255} : visitado[std::size_t(i)] ? Color{140, 220, 120, 255} : RAYWHITE, false);
+      const char *dd = ok ? TextFormat("%.1f km", std::hypot(lx - pp.x, lz - pp.z) / 1000.f) : "procurando…";
+      Hud::texto(FR, dd, (cel ? W - 2 * gx - 50.f + gx - 16 : W - 90.f) - Hud::largura(FR, dd, gt), ty, gt, Color{200, 200, 200, 255}, false);
+    }
+    if (!cel) Hud::quebrar(FR, guia.lugares[std::size_t(guiaSel)].texto.c_str(), 64, H - 120.f, W - 140.f, 16, Color{200, 220, 255, 255});
+  }
+  // minimapa redondo + nome da rua
+  const bool guiaTela = cel && guiaAberto; // celular: o Guia ocupa a tela; minimapa, rua e velocímetro saem
+  if (!guiaTela && grafo.edges.size() && !c.escondeMinimapa) {
+    const float hd = ee.estado == Estado::DIRIGINDO ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
+    if (cel) Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, W - 14 - 60.f, 104 + 60.f, 60.f); // topo, direita, 120 px
+    else Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f);
+  }
+  if (mapa && !guiaTela) {
+    if ((ruaT -= dt) <= 0) { ruaT = 0.5f; const char *n = mapa->nomeRua(foco.x, foco.z); std::snprintf(rua, c.ruaCap, "%s", n ? n : "Jundiaí"); }
+    if (cel) Hud::textoCentro(FB, rua, W / 2.f, H - 8 - 16.f, 14, RAYWHITE); // embaixo, no centro (abaixo do relógio)
+    else Hud::texto(FB, rua, 250, H - 62.f, 20, RAYWHITE);
+  }
+  if (cel && !guiaTela && ee.estado == Estado::DIRIGINDO) { // velocímetro (#speed do JS no celular)
+    const char *v = TextFormat("%d", int(std::fabs(ee.carro->speed(phys)) * 3.6f + 0.5f));
+    const float vw = Hud::largura(FB, v, 30), uw = Hud::largura(FR, " km/h", 12);
+    const float vx = W - 260.f; Hud::texto(FB, v, vx - vw - uw, H - 26 - 34.f, 30, RAYWHITE); Hud::texto(FR, " km/h", vx - uw, H - 26 - 18.f, 12, RAYWHITE);
+  }
+  // créditos dos dados (pequeno, rodapé)
+  Hud::texto(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles · Modelo humano \"Nathan Animated 003\" por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", cel ? 18 : 14, H - (cel ? 10.f : 18.f), cel ? 7 : 11, Color{230, 230, 230, cel ? (unsigned char)120 : (unsigned char)150}, false);
+}
+}

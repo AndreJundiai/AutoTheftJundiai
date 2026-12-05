@@ -1,0 +1,327 @@
+Auto Theft Jundiai (C++) dev — 2026-12-05 20:28:49 — PC
+[    0.00] INFO  ATJ: log em <repo>/cpp/build/logs/atj-20261205-202849.log
+[    0.00] INFO  Initializing raylib 6.2
+[    0.00] INFO  Platform backend: DESKTOP (GLFW)
+[    0.00] INFO  Supported raylib modules:
+[    0.00] INFO      > rcore:..... loaded (mandatory)
+[    0.00] INFO      > rlgl:...... loaded (mandatory)
+[    0.00] INFO      > rshapes:... loaded (optional)
+[    0.00] INFO      > rtextures:. loaded (optional)
+[    0.00] INFO      > rtext:..... loaded (optional)
+[    0.00] INFO      > rmodels:... loaded (optional)
+[    0.00] INFO      > raudio:.... loaded (optional)
+[    0.01] INFO  DISPLAY: Trying to enable MSAA x4
+[    0.05] INFO  DISPLAY: Trying to enable VSYNC
+[    0.05] INFO  DISPLAY: Device initialized successfully 
+[    0.05] INFO      > Display size: 1280 x 1024
+[    0.05] INFO      > Screen size:  1280 x 720
+[    0.05] INFO      > Render size:  1280 x 720
+[    0.05] INFO      > Viewport offsets: 0, 0
+[    0.05] INFO  GLAD: OpenGL extensions loaded successfully
+[    0.05] INFO  GL: Supported extensions count: 229
+[    0.05] INFO  GL: OpenGL device information:
+[    0.05] INFO      > Vendor:   Mesa
+[    0.05] INFO      > Renderer: llvmpipe (LLVM 20.1.2, 256 bits)
+[    0.05] INFO      > Version:  4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+[    0.05] INFO      > GLSL:     4.50
+[    0.05] INFO  GL: VAO extension detected, VAO functions loaded successfully
+[    0.05] INFO  GL: NPOT textures extension detected, full NPOT textures supported
+[    0.05] INFO  GL: DXT compressed textures supported
+[    0.05] INFO  GL: ETC2/EAC compressed textures supported
+[    0.05] INFO  PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+[    0.05] INFO  TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+[    0.05] INFO  TEXTURE: [ID 1] Default texture loaded successfully
+[    0.05] INFO  SHADER: [ID 1] Vertex shader compiled successfully
+[    0.05] INFO  SHADER: [ID 2] Fragment shader compiled successfully
+[    0.05] INFO  SHADER: [ID 3] Program shader loaded successfully
+[    0.05] INFO  SHADER: [ID 3] Default shader loaded successfully
+[    0.05] INFO  RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+[    0.05] INFO  RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+[    0.05] INFO  RLGL: Default OpenGL state initialized successfully
+[    0.05] INFO  TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+[    0.05] INFO  FONT: Default font loaded successfully (224 glyphs)
+[    0.05] INFO  SYSTEM: Working Directory: <repo>/cpp/build
+[    0.06] AVISO AUDIO: Failed to initialize playback device
+[    0.06] AVISO ATJ: sem placa de som — jogo mudo
+[    0.06] INFO  SHADER: [ID 4] Vertex shader compiled successfully
+[    0.06] INFO  SHADER: [ID 5] Fragment shader compiled successfully
+[    0.06] INFO  SHADER: [ID 6] Program shader loaded successfully
+[    0.06] INFO  SHADER: [ID 4] Vertex shader compiled successfully
+[    0.06] INFO  SHADER: [ID 5] Fragment shader compiled successfully
+[    0.06] INFO  SHADER: [ID 7] Program shader loaded successfully
+[    0.07] INFO  TEXTURE: Depth texture loaded successfully
+[    0.07] INFO  TEXTURE: [ID 4] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+[    0.07] INFO  VAO: [ID 2] Mesh uploaded successfully to VRAM (GPU)
+[    0.07] INFO  SHADER: [ID 4] Fragment shader compiled successfully
+[    0.07] INFO  SHADER: [ID 5] Program shader loaded successfully
+[    0.07] INFO  FILEIO: [<repo>/cpp/data/fonts/Inter-SemiBold.otf] File loaded successfully
+[    0.08] INFO  TEXTURE: [ID 5] Texture loaded successfully (1024x512 | GRAY_ALPHA | 1 mipmaps)
+[    0.08] INFO  FONT: Data loaded successfully (40 pixel size | 198 glyphs)
+[    0.08] INFO  FILEIO: [<repo>/cpp/data/fonts/Inter-Bold.otf] File loaded successfully
+[    0.08] AVISO FONT: [0x007c] Glyph height is bigger than requested font size: 49 > 48
+[    0.08] INFO  TEXTURE: [ID 6] Texture loaded successfully (1024x512 | GRAY_ALPHA | 1 mipmaps)
+[    0.08] INFO  FONT: Data loaded successfully (48 pixel size | 198 glyphs)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 7] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 8] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 9] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 10] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 11] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 12] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 13] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  TEXTURE: [ID 14] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 15] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 16] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 17] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  TEXTURE: [ID 18] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 19] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 20] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 21] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 22] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  TEXTURE: [ID 23] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 24] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 25] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 26] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 27] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 28] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  TEXTURE: [ID 29] Texture loaded successfully (512x512 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  VAO: [ID 3] Mesh uploaded successfully to VRAM (GPU)
+[    0.09] INFO  VAO: [ID 4] Mesh uploaded successfully to VRAM (GPU)
+[    0.09] INFO  ATJ: NPCs: 15 profissoes, 36+32 nomes
+[    0.09] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.09] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.09] INFO      > Meshes count: 1
+[    0.09] INFO      > Materials count: 1 (+1 default)
+[    0.09] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.09] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.12] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.13] INFO  TEXTURE: [ID 30] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.13] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.13] INFO  VAO: [ID 5] Mesh uploaded successfully to VRAM (GPU)
+[    0.13] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.13] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.14] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Loaded animation: Take 001 | Frames: 135 | Duration: 2.233333s
+[    0.14] INFO  ATJ: Nathan Y-up, altura do modelo 186.91, escala 0.0095, animacoes 1, ossos do modelo 89, malhas 1
+[    0.14] INFO  ATJ: animacao 0 'Take 001': 135 quadros, 89 ossos
+[    0.14] INFO  ATJ: malha 0: 12216 vertices, pesos sim, animVertices nao
+[    0.14] INFO  VAO: [ID 6] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 7] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 8] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 9] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 10] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 11] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 12] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 13] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 14] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 15] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 16] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 17] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 18] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 19] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 20] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 21] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 22] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 23] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 24] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 25] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 26] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 27] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 28] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 29] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 30] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 31] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 32] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 33] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 34] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 35] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 36] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 37] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 38] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 39] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 40] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 41] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 42] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 43] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 44] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 45] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 46] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 47] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 48] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 49] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 50] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 51] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 52] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 53] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 54] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 55] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 56] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 57] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 58] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 59] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 60] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 61] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 62] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 63] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 64] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 65] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 66] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 67] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 68] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 69] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  VAO: [ID 70] Mesh uploaded successfully to VRAM (GPU)
+[    0.14] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.14] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.15] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Loaded animation: Take 001 | Frames: 135 | Duration: 2.233333s
+[    0.15] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.15] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.15] INFO      > Meshes count: 1
+[    0.15] INFO      > Materials count: 1 (+1 default)
+[    0.15] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.15] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.17] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.19] INFO  TEXTURE: [ID 31] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.19] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.19] INFO  VAO: [ID 71] Mesh uploaded successfully to VRAM (GPU)
+[    0.19] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.19] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.19] INFO      > Meshes count: 1
+[    0.19] INFO      > Materials count: 1 (+1 default)
+[    0.19] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.19] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.21] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.23] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.23] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.23] INFO  VAO: [ID 72] Mesh uploaded successfully to VRAM (GPU)
+[    0.23] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.23] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.23] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.23] INFO      > Meshes count: 1
+[    0.23] INFO      > Materials count: 1 (+1 default)
+[    0.23] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.23] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.25] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.26] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.26] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.26] INFO  VAO: [ID 73] Mesh uploaded successfully to VRAM (GPU)
+[    0.26] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.26] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.26] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.26] INFO      > Meshes count: 1
+[    0.26] INFO      > Materials count: 1 (+1 default)
+[    0.27] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.27] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.29] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.30] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.30] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.30] INFO  VAO: [ID 74] Mesh uploaded successfully to VRAM (GPU)
+[    0.30] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.30] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.31] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.31] INFO      > Meshes count: 1
+[    0.31] INFO      > Materials count: 1 (+1 default)
+[    0.31] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.31] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.33] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.34] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.34] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.34] INFO  VAO: [ID 75] Mesh uploaded successfully to VRAM (GPU)
+[    0.35] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.35] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.35] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.35] INFO      > Meshes count: 1
+[    0.35] INFO      > Materials count: 1 (+1 default)
+[    0.35] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.35] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.37] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.38] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.38] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.39] INFO  VAO: [ID 76] Mesh uploaded successfully to VRAM (GPU)
+[    0.39] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.39] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.39] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.39] INFO      > Meshes count: 1
+[    0.39] INFO      > Materials count: 1 (+1 default)
+[    0.39] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.39] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.41] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.43] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.43] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.43] INFO  VAO: [ID 77] Mesh uploaded successfully to VRAM (GPU)
+[    0.43] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.43] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    0.43] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    0.43] INFO      > Meshes count: 1
+[    0.43] INFO      > Materials count: 1 (+1 default)
+[    0.43] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    0.43] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    0.46] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.47] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    0.47] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    0.47] INFO  VAO: [ID 78] Mesh uploaded successfully to VRAM (GPU)
+[    0.47] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    0.48] INFO  ATJ: gente de verdade: 8 vagas
+[    0.48] INFO  TEXTURE: [ID 32] Texture loaded successfully (1280x720 | R8G8B8A8 | 1 mipmaps)
+[    0.48] INFO  TEXTURE: [ID 1] Depth renderbuffer loaded successfully (32 bits)
+[    0.48] INFO  FBO: [ID 2] Framebuffer object created successfully
+
+*** TRAVAMENTO: SIGSEGV (acesso invalido a memoria) ***
+./atj(+0x10a65c)[0x55c8d651a65c]
+/lib/x86_64-linux-gnu/libc.so.6(+0x45330)[0x7f7a30445330]
+/lib/x86_64-linux-gnu/libc.so.6(+0x98e4f)[0x7f7a30498e4f]
+/lib/x86_64-linux-gnu/libc.so.6(pthread_cond_wait+0x20d)[0x7f7a3049b8cd]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x599edd)[0x7f7a2cd99edd]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x86317b)[0x7f7a2d06317b]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x85e3a8)[0x7f7a2d05e3a8]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x863766)[0x7f7a2d063766]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x86384c)[0x7f7a2d06384c]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x8984f8)[0x7f7a2d0984f8]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x404214)[0x7f7a2cc04214]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x18b371)[0x7f7a2c98b371]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x315696)[0x7f7a2cb15696]
+/lib/x86_64-linux-gnu/libgallium-25.2.8-0ubuntu0.24.04.5.so(+0x316b5e)[0x7f7a2cb16b5e]
+./atj(rlDrawRenderBatch+0xb18)[0x55c8d65cb938]
+./atj(EndShaderMode+0x2b)[0x55c8d65d8c7b]
+./atj(main+0x4cb3)[0x55c8d6504ad3]
+/lib/x86_64-linux-gnu/libc.so.6(+0x2a1ca)[0x7f7a3042a1ca]
+/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x8b)[0x7f7a3042a28b]
+./atj(_start+0x25)[0x55c8d65122a5]

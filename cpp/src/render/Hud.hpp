@@ -1,6 +1,7 @@
 #pragma once
 #include "raylib.h"
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 /**
@@ -16,7 +17,7 @@ inline Fontes load(const char *semibold, const char *bold) {
   static int cps[256 + 8];
   int n = 0;
   for (int c = 32; c < 127; ++c) cps[n++] = c;
-  for (int c = 160; c < 256; ++c) cps[n++] = c;
+  for (int c = 160; c < 256; ++c) if (c != 0xAD) cps[n++] = c; // 0xAD (hífen invisível) não existe na Inter
   for (int c : {0x2605, 0x2606, 0x2192, 0x2022, 0x2014, 0x2026, 0x2713, 0x25B6}) cps[n++] = c; // ★ ☆ → • — … ✓ ▶
   Fontes f;
   f.reg = LoadFontEx(semibold, 40, cps, n);

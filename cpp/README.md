@@ -190,6 +190,17 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   minimapa redondo com o nome da rua, cartão do Guia com acentos, créditos dos dados. F3 mostra o painel técnico.
 - **PC fraco**: `ATJ_SOMBRA=0` desliga a sombra e `ATJ_FILTRO=0` o filtro final; `ATJ_HORA=18.5` fixa a hora.
 
+## Logs (pasta `logs/`) e organização do código
+
+- Cada partida grava `logs/atj-<data>.log` (PC: ao lado do executável; celular: `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
+  avisos, erros, trocas de estado das missões, desempenho a cada 60 s, travadas e, se o jogo cair, o sinal e a pilha.
+  Código em `src/core/Log.*`. Os logs coletados e a análise de cada rodada ficam em `logs/` na raiz do repositório
+  (`logs/ANALISE.md`).
+- Módulos: laço em `main.cpp`; câmera `core/CameraRig`; entrada `core/Entrada`; HUD `ui/HudJogo`; minimapa
+  `ui/Minimapa`; toque `ui/Toque`; escala da interface `ui/Escala`. Textos de NPC em dados (`src/npcs/profissoes.json`,
+  o mesmo do jogo JS); roteiro das missões em `data/missoes.lua`, com estado por missão (`NAO_INICIADA`,
+  `EM_ANDAMENTO`, `CONCLUIDA`) no `game/Missions`.
+
 ## Compilar e jogar
 
 Precisa de CMake ≥ 3.24, compilador C++20 e git (o CMake baixa raylib e Jolt).

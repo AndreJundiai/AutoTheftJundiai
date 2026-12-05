@@ -1,4 +1,5 @@
 #include "game/Guia.hpp"
+#include "raylib.h"
 #include <nlohmann/json.hpp>
 #include <cctype>
 #include <cstdio>
@@ -43,7 +44,7 @@ std::string Guia::ascii(const std::string &s) {
 
 bool Guia::load(const std::string &path) {
   std::ifstream f(path);
-  if (!f) { std::fprintf(stderr, "ATJ: nao achei %s\n", path.c_str()); return false; }
+  if (!f) { TraceLog(LOG_ERROR, "ATJ: nao achei %s", path.c_str()); return false; }
   const nlohmann::json j = nlohmann::json::parse(f, nullptr, false);
   if (j.is_discarded() || !j.contains("lugares")) return false;
   for (const auto &l : j["lugares"]) {

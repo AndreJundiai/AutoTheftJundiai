@@ -16,6 +16,11 @@ test('profissão pelo tipo de lugar', () => {
   assert.equal(professionFor('pharmacy', 'farmacia', 'Drogasil'), 'farmaceutico');
   assert.equal(professionFor('bank', 'banco', 'Itaú'), 'seguranca');
   assert.equal(professionFor('building', null, 'Casa'), null);
+  // regressão: "barbearia" contém "bar" e "Barbosa" também — não são bar
+  assert.equal(professionFor('hairdresser', 'comercio', 'Barbearia do Zé'), 'barbeiro');
+  assert.equal(professionFor('', 'comercio', 'Barbearia Central'), 'barbeiro');
+  assert.equal(professionFor('clothes', 'comercio', 'Loja Barbosa'), 'vendedor');
+  assert.equal(professionFor('bar', 'comercio', 'Bar do Alemão'), 'garcom');
 });
 
 test('centenas de lugares geram centenas de NPCs diferentes', () => {

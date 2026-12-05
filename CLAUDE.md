@@ -5,6 +5,7 @@
 - Jogo web (Vite 5, JavaScript, three.js, Rapier). Android: Capacitor (`android/`). PC: Electron (`desktop/`).
 - Mapa só em tempo de execução (Overture Maps → OpenStreetMap → OpenFreeMap, com cache local); nada de dados geográficos embutidos.
 - Arquitetura: seguir a skill `diretor-projeto` (`.claude/skills/diretor-projeto/SKILL.md`) em todo pedido — diagnóstico, plano e código modular, sem arquivos soltos nem lógica duplicada.
+- **Logs (pedido do dono):** o jogo C++ grava `logs/atj-<data>.log` (ver `logs/README.md`). Logs coletados ou recebidos vão para `logs/coletados/` ou `logs/recebidos/`; cada rodada de análise (o que apareceu e o que foi corrigido) é registrada em `logs/ANALISE.md`, para ir aprimorando o jogo.
 - Estabilidade: seguir a skill `health-guard` (`.claude/skills/health-guard/SKILL.md`) em toda tarefa longa — leitura com `head`/`tail`, parar após 2 falhas iguais, servidores em background com timeout, `/compact` depois de muitas leituras, `Glob`/`Grep` em vez de `find`/`grep`.
 - **Diretrizes de desempenho (pedido do dono — valem para todo código novo ou alterado; o motor é JavaScript/three.js, então elas são aplicadas no equivalente web):**
   1. **Arquitetura orientada a dados:** sistemas novos guardam o estado em arrays (de preferência `Float32Array`/`Int32Array` indexados por entidade) e processam em laço contínuo, no estilo ECS (componentes = arrays, sistemas = funções). Nada de herança profunda; composição sobre classe.

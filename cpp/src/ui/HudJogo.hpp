@@ -1,0 +1,39 @@
+#pragma once
+#include "raylib.h"
+#include "render/Hud.hpp"
+#include <array>
+#include <memory>
+
+class Physics; class Player; class EnterExit; class Streamer; class Traffic; class Peds; class Missions; class Taxi;
+class Guia; class PlacesIndex; class NamedNpcs; class RoadGraph; struct Wanted; struct Toque;
+namespace Timecyc { struct Amostra; }
+
+/**
+ * HUD DO JOGO (estilo do jogo JS: fonte Inter, cartões escuros, relógio, estrelas, dinheiro, missão, ligação,
+ * cartão do Guia, diálogo com NPC, menu do Guia, minimapa redondo, nome da rua, velocímetro e créditos).
+ * Só desenha: lê o estado do jogo pelo contexto e não muda nada do jogo (só os relógios do próprio HUD:
+ * tempo do diálogo e a troca do nome da rua). No celular segue o layout do JS no celular (hud.css, "pointer: coarse").
+ * Sem alocação: textos em buffers fixos / TextFormat.
+ */
+namespace HudJogo {
+/** Tudo que o HUD lê de um quadro (referências: nada é copiado). */
+struct Ctx {
+  const Hud::Fontes &fontes;
+  Physics &phys; const Player &player; const EnterExit &ee; // phys: as consultas do Jolt pedem referência não-const
+  const Streamer *mapa; const Traffic &transito; const Peds &pedestres; const RoadGraph &grafo;
+  const Missions &missoes; const Taxi &taxi; const Guia &guia; const PlacesIndex &lugaresIdx; const NamedNpcs &npcs;
+  const Wanted &procurado; const Timecyc::Amostra &tc; const Toque &toque;
+  const std::array<bool, 64> &visitado;
+  float hora; int dia; float simT, dt, dinheiro, yaw;
+  bool debugHud, comSombra, temMissoes, temMarc; float marcX, marcZ;
+  int nVisitados, cardLugar; float cardT;
+  const char *toast; float toastT;
+  const char *dialogo; float &dialogoT;
+  bool guiaAberto; float guiaTopo; int guiaSel, gpsLugar;
+  Vector3 foco;
+  bool escondeMinimapa; // capturas do teste (vista do alto) sem o minimapa
+  char *rua; std::size_t ruaCap; float &ruaT;
+};
+/** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */
+void desenhar(const Ctx &c);
+}

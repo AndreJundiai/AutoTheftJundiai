@@ -1,4 +1,5 @@
 #include "game/Missions.hpp"
+#include "raylib.h"
 #include "game/Guia.hpp"
 #include "game/PlacesIndex.hpp"
 #include <cmath>
@@ -32,11 +33,24 @@ bool Missions::load(const std::string &path) {
   luaL_setfuncs(L, fns, 0);
   lua_newtable(L); lua_setfield(L, -2, "var");
   lua_setglobal(L, "jogo");
-  if (luaL_dofile(L, path.c_str()) != LUA_OK) { std::fprintf(stderr, "ATJ: erro no Lua: %s\n", lua_tostring(L, -1)); lua_pop(L, 1); return false; }
+  if (luaL_dofile(L, path.c_str()) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua: %s", lua_tostring(L, -1)); lua_pop(L, 1); return false; }
   lua_getglobal(L, "missoes");
   nMissoes = lua_istable(L, -1) ? int(lua_rawlen(L, -1)) : 0;
   lua_pop(L, 1);
+  if (int(estados.size()) != nMissoes) estados.assign(std::size_t(nMissoes), Estado::NAO_INICIADA); // recarga (falha) mantém
   return nMissoes > 0;
+}
+
+void Missions::marcar(int m, Estado e) {
+  if (m < 0 || m >= int(estados.size()) || estados[std::size_t(m)] == e) return;
+  TraceLog(LOG_INFO, "ATJ: missao %d/%d: %s -> %s", m + 1, nMissoes, nomeEstado(estados[std::size_t(m)]), nomeEstado(e));
+  estados[std::size_t(m)] = e;
+}
+
+void Missions::comecarEm(int m) {
+  for (int i = 0; i < nMissoes; ++i) estados[std::size_t(i)] = i < m ? Estado::CONCLUIDA : Estado::NAO_INICIADA; // jogo salvo
+  if (m >= 0 && m < nMissoes) { mi = m; iniciada = false; pausa = 1; }
+  if (m >= nMissoes) fim = true;
 }
 
 bool Missions::pos(int lugar, float &x, float &z) const {
@@ -97,7 +111,7 @@ void Missions::callLua(const char *fn, const char *ev, float a, float b) {
   if (lua_isfunction(L, -1)) {
     int na = 0;
     if (ev) { lua_pushstring(L, ev); lua_pushnumber(L, a); lua_pushnumber(L, b); na = 3; }
-    if (lua_pcall(L, na, 0, 0) != LUA_OK) { std::fprintf(stderr, "ATJ: erro no Lua (%s): %s\n", fn, lua_tostring(L, -1)); lua_pop(L, 1); }
+    if (lua_pcall(L, na, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua (%s): %s", fn, lua_tostring(L, -1)); lua_pop(L, 1); }
     lua_pop(L, 2);
   } else lua_pop(L, 3);
 }
@@ -105,6 +119,7 @@ void Missions::callLua(const char *fn, const char *ev, float a, float b) {
 void Missions::startMissao(MissionCmd &cmd, EventBus<> &bus) {
   (void)cmd;
   iniciada = true; si = 0; dano = 0;
+  marcar(mi, Estado::EM_ANDAMENTO);
   lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, mi + 1);
   lua_getfield(L, -1, "titulo"); tit = lua_isstring(L, -1) ? lua_tostring(L, -1) : "Missao"; lua_pop(L, 1);
   lua_getfield(L, -1, "ligacao");
@@ -139,6 +154,7 @@ void Missions::concluirEtapa(MissionCmd &cmd, EventBus<> &bus) {
   mudou = true;
   cmd.dinheiro += rec; ganho += rec;
   bus.push({Ev::MissaoOk, float(mi), rec});
+  marcar(mi, Estado::CONCLUIDA);
   ++mi; iniciada = false; pausa = 5;
   if (mi >= nMissoes) fim = true;
 }
@@ -148,6 +164,8 @@ void Missions::falhar(const char *motivo, EventBus<> &bus) {
   falha = motivo; falhou = false;
   std::snprintf(objBuf, sizeof objBuf, "MISSAO FALHOU: %s", motivo);
   bus.push({Ev::MissaoFalhou, float(mi)});
+  TraceLog(LOG_INFO, "ATJ: missao %d falhou: %s", mi + 1, motivo);
+  marcar(mi, Estado::NAO_INICIADA); // recomeça do zero
   // recomeça a missão do zero (recarrega o roteiro: desfaz etapas inseridas por uma escolha)
   const int keep = mi; const float ganhoAntes = ganho; const int b = batidas, a = atropelamentos, p = prisoes; const float tt = tempoTotal;
   load(gPath);
@@ -256,7 +274,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str());
     if (c.tecla >= 1 && c.tecla <= int(cur.opcoes.size())) {
       lua_getglobal(L, "__escolher"); lua_pushinteger(L, mi + 1); lua_pushinteger(L, si + 1); lua_pushinteger(L, c.tecla);
-      if (lua_pcall(L, 3, 0, 0) != LUA_OK) { std::fprintf(stderr, "ATJ: erro no Lua (__escolher): %s\n", lua_tostring(L, -1)); lua_pop(L, 1); }
+      if (lua_pcall(L, 3, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua (__escolher): %s", lua_tostring(L, -1)); lua_pop(L, 1); }
       concluirEtapa(cmd, bus);
     }
     break;
@@ -273,7 +291,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     } else std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m", cur.texto.c_str(), d);
     break;
   }
-  case FIM: fim = true; break;
+  case FIM: if (!fim) marcar(mi, Estado::CONCLUIDA); fim = true; break;
   case NADA: concluirEtapa(cmd, bus); break;
   }
 }

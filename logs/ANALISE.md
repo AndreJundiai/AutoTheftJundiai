@@ -1,0 +1,46 @@
+# Análise dos logs — histórico de aprimoramentos
+
+Cada rodada: quais logs foram lidos, o que apareceu e o que foi feito. A rodada mais nova fica em cima.
+
+---
+
+## Rodada 1 — 2026-12-05 (primeiros logs, versão C++ depois da cpp-v19)
+
+**Logs lidos** (`coletados/`):
+- `2026-12-05-1-antes-demo-celular.log`: celular emulado (2340×1080), parado na frente do Dom Olívio, 80 s.
+- `2026-12-05-1-antes-teste-missoes.log`: roteiro automático das 8 missões. Resultado: APROVADO, 0 alocações no laço.
+- `2026-12-05-1-antes-teste-mapa.log`: mapa real, dirigir, sair do carro, perseguição. Resultado: APROVADO.
+- `2026-12-05-2-teste-do-pegador-de-travamento.log`: falha forçada (SIGSEGV) para conferir que o log registra o travamento.
+- `2026-12-05-3-depois-*.log`: os mesmos testes depois das correções. Os dois passaram (as 8 missões chegam a `CONCLUIDA`), com 0 erros, e sobraram só os avisos normais listados abaixo.
+
+### Bugs encontrados e corrigidos
+
+| # | O que apareceu | Causa | Correção |
+|---|---|---|---|
+| 1 | O próprio log derrubava o jogo ao fechar (código 139, SIGSEGV) | O log pedia a hora ao raylib (`GetTime`) depois de a janela fechar; isso gerava um erro, que chamava o log de novo, sem fim | Relógio próprio no `core/Log.cpp` + proteção contra reentrada |
+| 2 | (achado ao separar a câmera) Dirigindo um carro roubado ou estacionado, o mapa, o trânsito, os NPCs e o minimapa ficavam presos onde estava o **primeiro** carro | `foco` usava `car` (sempre o carro nº 0) em vez do carro que está sendo dirigido | `foco = ee.carro->position()` em `main.cpp` |
+| 3 | (achado ao portar as falas) "Barbearia" e "Loja Barbosa" viravam **garçom** no jogo JS | O teste de bar era `/bar/` e vinha antes do de barbearia | Barbearia antes; "bar" só como palavra inteira. Teste de regressão em `tests/unit/npc-generator.test.mjs` |
+| 4 | Aviso `FONT: Requested codepoints glyphs found: [198/199]` | O caractere 0xAD (hífen invisível) não existe na fonte Inter | Fica fora da lista de caracteres (`render/Hud.hpp` e letreiro do Dom) |
+| 5 | Aviso `FILEIO: atj-save.txt Failed to open` em toda primeira partida | Lia o jogo salvo sem ver se ele existia | Confere com `FileExists` antes |
+
+### Avisos que são normais (não precisam de correção)
+
+- `MODEL: Indices data converted from u32 to u16, possible loss of data`: o raylib usa índices de 16 bits. O
+  Nathan tem 12.216 vértices (limite: 65.535), então **nada se perde**. O modelo não fica feio por causa disso.
+- `FONT: [0x007c] Glyph height is bigger than requested font size: 49 > 48`: a barra "|" é 1 px mais alta; não aparece.
+- `AUDIO: Failed to initialize playback device` / `sem placa de som`: só no servidor de testes (não tem placa de som).
+- `quadro travou ~350 ms` no começo e `8 fps`: o servidor desenha sem placa de vídeo (renderização por software).
+  No celular de verdade o número que importa é a linha `desempenho:` a cada 60 s.
+
+### Também nesta rodada (organização pedida)
+- `main.cpp` de 1.149 para ~830 linhas: câmera em `core/CameraRig`, HUD em `ui/HudJogo`, minimapa em
+  `ui/Minimapa`, controles de toque em `ui/Toque`, escala da interface em `ui/Escala`, entrada em `core/Entrada`.
+- Falas e profissões dos NPCs saíram do código: `src/npcs/profissoes.json`, lido pelo jogo JS **e** pelo C++
+  (agora com acentos e com `{local}`, `{rua}`, `{jogador}` trocados de verdade).
+- Missões com estado explícito (`NAO_INICIADA`, `EM_ANDAMENTO`, `CONCLUIDA`) no gerenciador, no C++ e no JS, e
+  cada troca vai para o log.
+
+### Para a próxima rodada
+- **Mandar um log do celular de verdade** (pasta `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
+  mostra a placa de vídeo, o FPS real e se o APK novo (LTO + símbolos ocultos) abriu os arquivos do APK.
+- Conferir a linha `desempenho:` no celular. Se ficar abaixo de 30 fps no Médio, ajustar a qualidade padrão.

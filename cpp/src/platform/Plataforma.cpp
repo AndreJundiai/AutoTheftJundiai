@@ -28,6 +28,18 @@ const std::string &pastaGravavel() {
   return p;
 }
 
+const std::string &pastaExterna() {
+#if defined(__ANDROID__)
+  static const std::string p = [] {
+    const char *d = GetAndroidApp()->activity->externalDataPath;
+    return d ? std::string(d) + "/" : pastaGravavel();
+  }();
+  return p;
+#else
+  return pastaGravavel();
+#endif
+}
+
 std::string arquivoDados(const char *nome, const char *pastaRepo) {
 #if defined(__ANDROID__)
   (void)pastaRepo;

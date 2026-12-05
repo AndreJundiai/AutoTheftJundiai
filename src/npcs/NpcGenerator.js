@@ -7,46 +7,21 @@
  * NPCs feitos à mão ficam em `npcs.json` (mesma estrutura; veja `docs/NPCS.md`) e têm prioridade.
  */
 
-const M = ['José', 'João', 'Antônio', 'Francisco', 'Carlos', 'Paulo', 'Pedro', 'Lucas', 'Marcos', 'Luiz', 'Gabriel', 'Rafael', 'Daniel', 'Marcelo', 'Bruno', 'Eduardo', 'Felipe', 'Rodrigo', 'Gustavo', 'Thiago', 'Sérgio', 'Roberto', 'Wagner', 'Valdir', 'Cláudio', 'Fábio', 'Renato', 'Leandro', 'Diego', 'Matheus', 'Benedito', 'Osvaldo', 'Juninho', 'Edson', 'Reginaldo', 'Anderson'];
-const F = ['Maria', 'Ana', 'Francisca', 'Antônia', 'Adriana', 'Juliana', 'Márcia', 'Fernanda', 'Patrícia', 'Aline', 'Sandra', 'Camila', 'Amanda', 'Bruna', 'Jéssica', 'Letícia', 'Vanessa', 'Cristina', 'Simone', 'Débora', 'Tatiane', 'Rosângela', 'Luciana', 'Neide', 'Cida', 'Solange', 'Larissa', 'Beatriz', 'Vera', 'Rita', 'Kelly', 'Elaine'];
-const SOBRENOMES = ['Silva', 'Santos', 'Oliveira', 'Souza', 'Rodrigues', 'Ferreira', 'Alves', 'Pereira', 'Lima', 'Gomes', 'Ribeiro', 'Carvalho', 'Almeida', 'Lopes', 'Barbosa', 'Martins', 'Rocha', 'Moreira', 'Bertoni', 'Pellicciari', 'Mazzola', 'Fontana', 'Bonfiglioli', 'Zambon', 'Carletti', 'Marchi'];
+import DADOS from './profissoes.json' with { type: 'json' };
+
+// Nomes e profissões ficam em dados (profissoes.json), lidos também pela versão C++ (cpp/src/game/NamedNpcs.cpp).
+const M = DADOS.nomes.m;
+const F = DADOS.nomes.f;
+const SOBRENOMES = DADOS.nomes.sobrenomes;
 
 /**
- * Profissão por tipo de lugar. `look`: uniforme (cores 0xRRGGBB). `turno`: 'dia' (7h–19h), 'noite' (17h–2h) ou 'sempre'.
- * `falas`: frases da profissão; {local}, {rua}, {nome} e {jogador} são trocados na hora.
+ * Profissão por tipo de lugar (de profissoes.json). `look`: uniforme (cores 0xRRGGBB; no JSON "#RRGGBB").
+ * `turno`: 'dia' (7h–19h), 'noite' (17h–2h) ou 'sempre'. `falas`: frases da profissão; {local}, {rua}, {nome} e
+ * {jogador} são trocados na hora.
  */
-export const PROFISSOES = {
-  padeiro: { m: 'padeiro', f: 'padeira', turno: 'dia', look: { shirt: 0xf4f1ea, pants: 0xf4f1ea, longSleeve: false }, falas: [
-    'O pão francês sai quentinho às seis e às quatro da tarde, {jogador}.', 'Quer um pingado? Aqui na {local} é o melhor da {rua}.', 'Acordo às três da manhã pra sovar a massa. Jundiaí acorda cedo!', 'Leva um sonho de creme, saiu agora.'] },
-  caixa: { m: 'operador de caixa', f: 'operadora de caixa', turno: 'dia', look: { shirt: 0xc62828, pants: 0x1c1c1c }, falas: [
-    'Vai querer CPF na nota?', 'Fila tá grande hoje, dia de pagamento.', 'O {local} tá com promoção de uva Niágara, aproveita.', 'Passa no débito ou no crédito?'] },
-  frentista: { m: 'frentista', f: 'frentista', turno: 'sempre', look: { shirt: 0xef6c00, pants: 0x283593 }, falas: [
-    'Completa? Gasolina ou etanol?', 'Cuidado na Anhanguera, {jogador}, a polícia tá parando todo mundo.', 'Calibro o pneu pra você, é rapidinho.', 'Já viu o preço do combustível hoje? Tá de chorar.'] },
-  farmaceutico: { m: 'farmacêutico', f: 'farmacêutica', turno: 'sempre', look: { shirt: 0xffffff, pants: 0x37474f, longSleeve: true }, falas: [
-    'Precisa de receita pra esse aí, viu?', 'Tem genérico mais barato, quer?', 'Tá com cara de quem dormiu pouco, {jogador}.', 'Aferição de pressão é de graça aqui na {local}.'] },
-  garcom: { m: 'garçom', f: 'garçonete', turno: 'noite', look: { shirt: 0x111111, pants: 0x111111, longSleeve: true }, falas: [
-    'Mesa pra um? Senta aí que eu já trago o cardápio.', 'O torresmo da casa é famoso na {rua}.', 'Hoje tem jogo, vai lotar mais tarde.', 'Uma gelada pra acompanhar?'] },
-  seguranca: { m: 'segurança', f: 'segurança', turno: 'dia', look: { shirt: 0x263238, pants: 0x111111, longSleeve: true }, falas: [
-    'Circulando, por favor.', 'Tô de olho em você, rapaz.', 'Agência abre às dez.', 'Sem capacete aqui dentro, tá?'] },
-  enfermeiro: { m: 'enfermeiro', f: 'enfermeira', turno: 'sempre', look: { shirt: 0x80cbc4, pants: 0x80cbc4 }, falas: [
-    'Plantão de doze horas, tô morto.', 'Se machucou? Aguarda a triagem.', 'Dirige com cuidado, a gente vê cada coisa aqui...', 'Lava a mão, {jogador}!'] },
-  policial: { m: 'policial', f: 'policial', turno: 'sempre', look: { shirt: 0x37474f, pants: 0x263238, longSleeve: true }, falas: [
-    'Documento, por favor.', 'Tudo tranquilo por aqui, cidadão?', 'Tem muito carro sendo roubado na {rua}. Fica esperto.', 'Não me dá motivo, hein.'] },
-  vendedor: { m: 'vendedor', f: 'vendedora', turno: 'dia', look: { shirt: 0x1565c0, pants: 0x212121 }, falas: [
-    'Posso ajudar? Tá tudo em promoção na {local}.', 'Parcelo em dez vezes sem juros.', 'Chegou coisa nova ontem, dá uma olhada.', 'Movimento tá fraco hoje, viu.'] },
-  cozinheiro: { m: 'cozinheiro', f: 'cozinheira', turno: 'noite', look: { shirt: 0xfafafa, pants: 0x424242 }, falas: [
-    'Hoje tem virado à paulista.', 'A cozinha da {local} fecha às onze.', 'Prova esse molho aqui, receita da nonna.', 'Sem tempo pra conversa, pedido saindo!'] },
-  professor: { m: 'professor', f: 'professora', turno: 'dia', look: { shirt: 0x6d4c41, pants: 0x3e2723, longSleeve: true }, falas: [
-    'Os alunos tão impossíveis hoje.', 'Estudou, {jogador}? Nunca é tarde.', 'Reunião de pais às sete.', 'A biblioteca da {local} tá aberta pra comunidade.'] },
-  zelador: { m: 'zelador', f: 'zeladora', turno: 'dia', look: { shirt: 0x558b2f, pants: 0x33691e }, falas: [
-    'Cuidado que o chão tá molhado.', 'Ninguém respeita o horário do lixo.', 'O síndico vive reclamando de mim.', 'Já viu a vista lá de cima da Serra do Japi?'] },
-  aposentado: { m: 'aposentado', f: 'aposentada', turno: 'dia', look: { shirt: 0xbcaaa4, pants: 0x5d4037 }, falas: [
-    'No meu tempo Jundiaí era só parreira de uva.', 'Já jogou dominó na praça? Senta aí.', 'Esses jovens dirigem que nem loucos.', 'A Festa da Uva de antigamente era outra coisa.'] },
-  mecanico: { m: 'mecânico', f: 'mecânica', turno: 'dia', look: { shirt: 0x1a237e, pants: 0x1a237e, longSleeve: true }, falas: [
-    'Esse barulho aí é a suspensão, {jogador}.', 'Traz que eu dou uma olhada, sem compromisso.', 'Peça tá cara, viu.', 'Carro roubado eu não mexo, nem vem.'] },
-  barbeiro: { m: 'barbeiro', f: 'cabeleireira', turno: 'dia', look: { shirt: 0x212121, pants: 0x212121 }, falas: [
-    'Degradê ou na tesoura?', 'Senta que é sua vez.', 'Ouvi falar que tem uma blitz na avenida.', 'Barba feita, vida nova.'] },
-};
+const cor = (c) => (typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c);
+export const PROFISSOES = Object.fromEntries(Object.entries(DADOS.profissoes).map(([k, p]) =>
+  [k, { ...p, look: { ...p.look, shirt: cor(p.look.shirt), pants: cor(p.look.pants) } }]));
 
 /** Profissão pela categoria/tipo do lugar (etiquetas do OSM ou do Overture). */
 export function professionFor(kind = '', cat = '', name = '') {
@@ -58,11 +33,11 @@ export function professionFor(kind = '', cat = '', name = '') {
   if (cat === 'hospital' || /clinic|dentist|doctor|hospital/.test(k)) return 'enfermeiro';
   if (cat === 'delegacia' || /police/.test(k)) return 'policial';
   if (cat === 'banco' || /bank|atm/.test(k)) return 'seguranca';
-  if (/bar|pub|nightclub|choperia|boteco/.test(k + ' ' + n)) return 'garcom';
+  if (/hairdresser|barber|beauty|salao|barbearia/.test(k + ' ' + n)) return 'barbeiro'; // antes do bar ("barbearia" contém "bar")
+  if (/\bbar\b|pub|nightclub|choperia|boteco/.test(k + ' ' + n)) return 'garcom'; // palavra inteira: "Barbosa" não é bar
   if (/restaurant|cafe|fast_food|food|pizz|lanch|cantina/.test(k + ' ' + n)) return /restaurant|pizz|cantina/.test(k + ' ' + n) ? 'cozinheiro' : 'garcom';
   if (/school|college|university|escola|emeb|colegio|faculdade/.test(k + ' ' + n)) return 'professor';
   if (/car_repair|automotive|mecanica|auto ?center|borracharia/.test(k + ' ' + n)) return 'mecanico';
-  if (/hairdresser|barber|beauty|salao|barbearia/.test(k + ' ' + n)) return 'barbeiro';
   if (cat === 'parque' || cat === 'praca' || cat === 'monumento') return 'aposentado';
   if (cat === 'industria' || cat === 'armazem') return 'zelador';
   if (cat === 'comercio' || /shop|store|clothes|shoes|electronics|hardware|furniture/.test(k)) return 'vendedor';

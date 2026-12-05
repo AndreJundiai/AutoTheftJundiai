@@ -60,6 +60,11 @@ target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
 set(ATJ_SRC
   src/main.cpp
   src/core/AllocCounter.cpp
+  src/core/Log.cpp
+  src/core/CameraRig.cpp
+  src/ui/Minimapa.cpp
+  src/ui/Toque.cpp
+  src/ui/HudJogo.cpp
   src/physics/Physics.cpp
   src/world/World.cpp
   src/game/Vehicle.cpp
@@ -127,7 +132,9 @@ if(NOT MSVC)
   target_compile_options(atj PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
 endif()
 # o modelo do Nathan e os dados vêm do jogo web (mesmo repositório)
-target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map" ATJ_MISSOES="${CMAKE_CURRENT_SOURCE_DIR}/data")
+set(ATJ_VERSAO "dev" CACHE STRING "versao gravada nos logs (o CI passa cpp-vN)")
+target_compile_definitions(atj PRIVATE ATJ_VERSAO="${ATJ_VERSAO}")
+target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map" ATJ_NPCS="${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs" ATJ_MISSOES="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 if(NOT ANDROID) # os testes rodam no PC (precisam de tela e do executável)
 enable_testing()

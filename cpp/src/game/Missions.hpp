@@ -42,6 +42,9 @@ struct MissionCmd {
  */
 class Missions {
 public:
+  /** Estado de cada missão, guardado aqui no gerenciador (nunca no código de um NPC). */
+  enum class Estado : unsigned char { NAO_INICIADA, EM_ANDAMENTO, CONCLUIDA };
+  static const char *nomeEstado(Estado e) { return e == Estado::CONCLUIDA ? "CONCLUIDA" : e == Estado::EM_ANDAMENTO ? "EM_ANDAMENTO" : "NAO_INICIADA"; }
   Missions(const Guia &g, const PlacesIndex &pi) : guia(g), places(pi) {}
   ~Missions();
   bool load(const std::string &path);
@@ -55,7 +58,9 @@ public:
   bool (*pontoNaRua)(void *ud, float x, float z, float dist, float &ox, float &oz) = nullptr;
   void *pontoUd = nullptr;
   /** Começa na missão m (jogo salvo). */
-  void comecarEm(int m) { if (m >= 0 && m < nMissoes) { mi = m; iniciada = false; pausa = 1; } if (m >= nMissoes) fim = true; }
+  void comecarEm(int m);
+  /** Estado da missão m (0..total-1). */
+  Estado estado(int m) const { return m >= 0 && m < int(estados.size()) ? estados[std::size_t(m)] : Estado::NAO_INICIADA; }
   // ---- para o HUD ----
   const char *titulo() const;
   const char *objetivo() const { return objBuf; }
@@ -95,6 +100,8 @@ private:
   bool pos(int lugar, float &x, float &z) const;
   bool destino(float &x, float &z) const; // 1º lugar da etapa ou o ponto sorteado
   std::vector<Ponto> pontos;
+  std::vector<Estado> estados; // um por missão
+  void marcar(int m, Estado e); // muda o estado e registra no log
   float ultX = 0, ultZ = 0; // última posição do jogador (para sortear pontos a N m)
   static int l_hud(lua_State *L); static int l_ligacao(lua_State *L); static int l_falhar(lua_State *L);
   static int l_dinheiro(lua_State *L); static int l_procurado(lua_State *L); static int l_dano(lua_State *L);

@@ -286,10 +286,15 @@ const MISSIONS = [
   },
 ];
 
+/** Estado de cada missão, guardado no gerenciador (nunca no código de um NPC). */
+export const ESTADO = Object.freeze({ NAO_INICIADA: 'NAO_INICIADA', EM_ANDAMENTO: 'EM_ANDAMENTO', CONCLUIDA: 'CONCLUIDA' });
+
 export class MissionManager {
   constructor(game) {
     this.g = game;
     this.i = 0;
+    /** estados[i]: NAO_INICIADA → EM_ANDAMENTO → CONCLUIDA (falhar volta para NAO_INICIADA e recomeça). */
+    this.estados = MISSIONS.map(() => ESTADO.NAO_INICIADA);
     this.d = {};
     this.timer = null;
     this.marker = null;
@@ -306,9 +311,13 @@ export class MissionManager {
   get title() { return this.i < MISSIONS.length ? `Missão ${this.i + 1}/${MISSIONS.length} — ${MISSIONS[this.i].title}` : 'Missões concluídas'; }
   get current() { return MISSIONS[this.i]; }
   get count() { return MISSIONS.length; }
+  /** Estado da missão i. */
+  estado(i) { return this.estados[i] ?? ESTADO.NAO_INICIADA; }
 
   start(i) {
     this.i = i;
+    for (let k = 0; k < this.estados.length; k++) if (k < i) this.estados[k] = ESTADO.CONCLUIDA; // jogo salvo / próxima
+    if (i < this.estados.length) this.estados[i] = ESTADO.EM_ANDAMENTO;
     this.d = {};
     this.timer = null;
     this.failed = false;
@@ -320,6 +329,7 @@ export class MissionManager {
   setMarker(x, z, color) { this.marker = { x, z, color }; }
   complete() {
     const reward = MISSION_TUNING.reward[this.i] || 0;
+    this.estados[this.i] = ESTADO.CONCLUIDA;
     this.g.player.money += reward;
     this.g.hud.toast(`MISSÃO CONCLUÍDA  +${brl(reward)}`, '#7dff7d');
     this.g.sound?.missionDone();
@@ -332,6 +342,7 @@ export class MissionManager {
   fail(reason) {
     if (this.pending || this.i >= MISSIONS.length) return;
     this.failed = true;
+    this.estados[this.i] = ESTADO.NAO_INICIADA; // recomeça do zero
     this.g.hud.toast(`MISSÃO FALHOU: ${reason}`, '#ff5050');
     this.g.sound?.missionFail();
     this.current.cleanup(this);

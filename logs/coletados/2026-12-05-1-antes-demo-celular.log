@@ -1,0 +1,526 @@
+Auto Theft Jundiai (C++) dev — 2026-12-05 20:06:12 — celular
+[    0.00] INFO  ATJ: log em <repo>/cpp/build/logs/atj-20261205-200612.log
+[    0.00] INFO  Initializing raylib 6.2
+[    0.00] INFO  Platform backend: DESKTOP (GLFW)
+[    0.00] INFO  Supported raylib modules:
+[    0.00] INFO      > rcore:..... loaded (mandatory)
+[    0.00] INFO      > rlgl:...... loaded (mandatory)
+[    0.00] INFO      > rshapes:... loaded (optional)
+[    0.00] INFO      > rtextures:. loaded (optional)
+[    0.00] INFO      > rtext:..... loaded (optional)
+[    0.00] INFO      > rmodels:... loaded (optional)
+[    0.00] INFO      > raudio:.... loaded (optional)
+[    0.05] INFO  DISPLAY: Trying to enable VSYNC
+[    0.05] INFO  DISPLAY: Device initialized successfully 
+[    0.05] INFO      > Display size: 2340 x 1080
+[    0.05] INFO      > Screen size:  2340 x 1080
+[    0.05] INFO      > Render size:  2340 x 1080
+[    0.05] INFO      > Viewport offsets: 0, 0
+[    0.05] INFO  GLAD: OpenGL extensions loaded successfully
+[    0.05] INFO  GL: Supported extensions count: 229
+[    0.05] INFO  GL: OpenGL device information:
+[    0.05] INFO      > Vendor:   Mesa
+[    0.05] INFO      > Renderer: llvmpipe (LLVM 20.1.2, 256 bits)
+[    0.05] INFO      > Version:  4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5
+[    0.05] INFO      > GLSL:     4.50
+[    0.05] INFO  GL: VAO extension detected, VAO functions loaded successfully
+[    0.05] INFO  GL: NPOT textures extension detected, full NPOT textures supported
+[    0.05] INFO  GL: DXT compressed textures supported
+[    0.05] INFO  GL: ETC2/EAC compressed textures supported
+[    0.05] INFO  PLATFORM: DESKTOP (GLFW - X11): Initialized successfully
+[    0.05] INFO  TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+[    0.05] INFO  TEXTURE: [ID 1] Default texture loaded successfully
+[    0.05] INFO  SHADER: [ID 1] Vertex shader compiled successfully
+[    0.05] INFO  SHADER: [ID 2] Fragment shader compiled successfully
+[    0.06] INFO  SHADER: [ID 3] Program shader loaded successfully
+[    0.06] INFO  SHADER: [ID 3] Default shader loaded successfully
+[    0.06] INFO  RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+[    0.06] INFO  RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+[    0.06] INFO  RLGL: Default OpenGL state initialized successfully
+[    0.06] INFO  TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+[    0.06] INFO  FONT: Default font loaded successfully (224 glyphs)
+[    0.06] INFO  SYSTEM: Working Directory: <repo>/cpp/build
+[    0.06] AVISO AUDIO: Failed to initialize playback device
+[    0.06] AVISO ATJ: sem placa de som — jogo mudo
+[    0.06] INFO  SHADER: [ID 4] Vertex shader compiled successfully
+[    0.06] INFO  SHADER: [ID 5] Fragment shader compiled successfully
+[    0.07] INFO  SHADER: [ID 6] Program shader loaded successfully
+[    0.07] INFO  SHADER: [ID 4] Vertex shader compiled successfully
+[    0.07] INFO  SHADER: [ID 5] Fragment shader compiled successfully
+[    0.07] INFO  SHADER: [ID 7] Program shader loaded successfully
+[    0.07] INFO  TEXTURE: Depth texture loaded successfully
+[    0.07] INFO  TEXTURE: [ID 4] Texture loaded successfully (64x64 | R8G8B8A8 | 1 mipmaps)
+[    0.07] INFO  VAO: [ID 2] Mesh uploaded successfully to VRAM (GPU)
+[    0.07] INFO  SHADER: [ID 4] Fragment shader compiled successfully
+[    0.07] INFO  SHADER: [ID 5] Program shader loaded successfully
+[    0.07] INFO  FILEIO: [<repo>/cpp/data/fonts/Inter-SemiBold.otf] File loaded successfully
+[    0.08] AVISO FONT: Requested codepoints glyphs found: [198/199]
+[    0.08] INFO  TEXTURE: [ID 5] Texture loaded successfully (1024x512 | GRAY_ALPHA | 1 mipmaps)
+[    0.08] INFO  FONT: Data loaded successfully (40 pixel size | 198 glyphs)
+[    0.08] INFO  FILEIO: [<repo>/cpp/data/fonts/Inter-Bold.otf] File loaded successfully
+[    0.08] AVISO FONT: [0x007c] Glyph height is bigger than requested font size: 49 > 48
+[    0.08] AVISO FONT: Requested codepoints glyphs found: [198/199]
+[    0.08] INFO  TEXTURE: [ID 6] Texture loaded successfully (1024x512 | GRAY_ALPHA | 1 mipmaps)
+[    0.08] INFO  FONT: Data loaded successfully (48 pixel size | 198 glyphs)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 7] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 8] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 9] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 10] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 11] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 12] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 13] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  TEXTURE: [ID 14] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 15] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 16] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.08] INFO  TEXTURE: [ID 17] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  TEXTURE: [ID 18] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.08] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.08] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 19] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 20] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 21] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 22] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  TEXTURE: [ID 23] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 24] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 25] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 26] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 27] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] INFO  IMAGE: Text scaled by factor: 4.600000
+[    0.09] INFO  IMAGE: Text scaled by factor: 2.600000
+[    0.09] INFO  TEXTURE: [ID 28] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
+[    0.09] AVISO FILEIO: [<repo>/cpp/build/atj-save.txt] Failed to open text file
+[    0.12] INFO  IMAGE: Data loaded successfully (256x256 | R8G8B8 | 1 mipmaps)
+[    0.13] INFO  ATJ: Dom Olivio: rua escolhida 'Rua do Retiro' (-34 m)
+[    0.24] INFO  IMAGE: Data loaded successfully (256x256 | R8G8B8 | 1 mipmaps)
+[    0.27] INFO  VAO: [ID 3] Mesh uploaded successfully to VRAM (GPU)
+[    0.28] INFO  VAO: [ID 4] Mesh uploaded successfully to VRAM (GPU)
+[    0.28] INFO  VAO: [ID 5] Mesh uploaded successfully to VRAM (GPU)
+[    0.28] INFO  VAO: [ID 6] Mesh uploaded successfully to VRAM (GPU)
+[    0.30] INFO  VAO: [ID 7] Mesh uploaded successfully to VRAM (GPU)
+[    0.38] INFO  IMAGE: Data loaded successfully (256x256 | R8G8B8 | 1 mipmaps)
+[    0.55] INFO  IMAGE: Data loaded successfully (256x256 | R8G8B8 | 1 mipmaps)
+[    1.30] INFO  FILEIO: [/tmp/claude-0/r1/titulo-carregando.png] File saved successfully
+[    1.30] INFO  FILEIO: [/tmp/claude-0/r1/titulo-carregando.png] Image exported successfully
+[    2.53] INFO  FILEIO: [/tmp/claude-0/r1/titulo.png] File saved successfully
+[    2.53] INFO  FILEIO: [/tmp/claude-0/r1/titulo.png] Image exported successfully
+[    2.54] INFO  VAO: [ID 8] Mesh uploaded successfully to VRAM (GPU)
+[    2.54] INFO  VAO: [ID 9] Mesh uploaded successfully to VRAM (GPU)
+[    2.54] INFO  VAO: [ID 10] Mesh uploaded successfully to VRAM (GPU)
+[    2.54] INFO  VAO: [ID 11] Mesh uploaded successfully to VRAM (GPU)
+[    2.56] INFO  VAO: [ID 12] Mesh uploaded successfully to VRAM (GPU)
+[    2.57] INFO  VAO: [ID 13] Mesh uploaded successfully to VRAM (GPU)
+[    2.57] INFO  VAO: [ID 14] Mesh uploaded successfully to VRAM (GPU)
+[    2.57] INFO  VAO: [ID 15] Mesh uploaded successfully to VRAM (GPU)
+[    2.57] INFO  VAO: [ID 16] Mesh uploaded successfully to VRAM (GPU)
+[    2.58] INFO  VAO: [ID 17] Mesh uploaded successfully to VRAM (GPU)
+[    2.58] INFO  VAO: [ID 18] Mesh uploaded successfully to VRAM (GPU)
+[    2.59] INFO  VAO: [ID 19] Mesh uploaded successfully to VRAM (GPU)
+[    2.59] INFO  VAO: [ID 20] Mesh uploaded successfully to VRAM (GPU)
+[    2.59] INFO  VAO: [ID 21] Mesh uploaded successfully to VRAM (GPU)
+[    2.61] INFO  VAO: [ID 22] Mesh uploaded successfully to VRAM (GPU)
+[    2.61] INFO  VAO: [ID 23] Mesh uploaded successfully to VRAM (GPU)
+[    2.62] INFO  VAO: [ID 24] Mesh uploaded successfully to VRAM (GPU)
+[    2.62] INFO  VAO: [ID 25] Mesh uploaded successfully to VRAM (GPU)
+[    2.62] INFO  VAO: [ID 26] Mesh uploaded successfully to VRAM (GPU)
+[    2.64] INFO  VAO: [ID 27] Mesh uploaded successfully to VRAM (GPU)
+[    2.65] INFO  VAO: [ID 28] Mesh uploaded successfully to VRAM (GPU)
+[    2.65] INFO  VAO: [ID 29] Mesh uploaded successfully to VRAM (GPU)
+[    2.65] INFO  VAO: [ID 30] Mesh uploaded successfully to VRAM (GPU)
+[    2.65] INFO  VAO: [ID 31] Mesh uploaded successfully to VRAM (GPU)
+[    2.67] INFO  VAO: [ID 32] Mesh uploaded successfully to VRAM (GPU)
+[    2.68] INFO  VAO: [ID 33] Mesh uploaded successfully to VRAM (GPU)
+[    2.68] INFO  VAO: [ID 34] Mesh uploaded successfully to VRAM (GPU)
+[    2.68] INFO  VAO: [ID 35] Mesh uploaded successfully to VRAM (GPU)
+[    2.68] INFO  VAO: [ID 36] Mesh uploaded successfully to VRAM (GPU)
+[    2.70] INFO  VAO: [ID 37] Mesh uploaded successfully to VRAM (GPU)
+[    2.71] INFO  VAO: [ID 38] Mesh uploaded successfully to VRAM (GPU)
+[    2.71] INFO  VAO: [ID 39] Mesh uploaded successfully to VRAM (GPU)
+[    2.71] INFO  VAO: [ID 40] Mesh uploaded successfully to VRAM (GPU)
+[    2.72] INFO  VAO: [ID 41] Mesh uploaded successfully to VRAM (GPU)
+[    2.73] INFO  VAO: [ID 42] Mesh uploaded successfully to VRAM (GPU)
+[    2.74] INFO  VAO: [ID 43] Mesh uploaded successfully to VRAM (GPU)
+[    2.74] INFO  VAO: [ID 44] Mesh uploaded successfully to VRAM (GPU)
+[    2.74] INFO  VAO: [ID 45] Mesh uploaded successfully to VRAM (GPU)
+[    2.74] INFO  VAO: [ID 46] Mesh uploaded successfully to VRAM (GPU)
+[    2.76] INFO  VAO: [ID 47] Mesh uploaded successfully to VRAM (GPU)
+[    4.04] INFO  FILEIO: [/tmp/claude-0/r1/intro.png] File saved successfully
+[    4.04] INFO  FILEIO: [/tmp/claude-0/r1/intro.png] Image exported successfully
+[    4.60] AVISO FILEIO: [<repo>/cpp/build/atj-save.txt] Failed to open text file
+[    4.60] INFO  FILEIO: [<repo>/cpp/data/fonts/Inter-Bold.otf] File loaded successfully
+[    4.60] AVISO FONT: Requested codepoints glyphs found: [190/191]
+[    4.61] INFO  TEXTURE: [ID 29] Texture loaded successfully (2048x2048 | GRAY_ALPHA | 1 mipmaps)
+[    4.61] INFO  FONT: Data loaded successfully (150 pixel size | 190 glyphs)
+[    4.62] INFO  IMAGE: Text scaled by factor: 0.226667
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.386667
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.253333
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.253333
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.253333
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.253333
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.253333
+[    4.63] INFO  IMAGE: Text scaled by factor: 0.253333
+[    4.63] INFO  TEXTURE: [ID 30] Texture loaded successfully (1024x1024 | R8G8B8A8 | 1 mipmaps)
+[    4.63] INFO  VAO: [ID 48] Mesh uploaded successfully to VRAM (GPU)
+[    4.63] INFO  VAO: [ID 49] Mesh uploaded successfully to VRAM (GPU)
+[    4.63] INFO  VAO: [ID 50] Mesh uploaded successfully to VRAM (GPU)
+[    4.63] INFO  ATJ: Dom Olivio em (42, 54), giro 2.08: 2176 + 7802 + 8 triangulos, 36 colisores
+[    4.63] INFO  TEXTURE: [ID 29] Unloaded texture data from VRAM (GPU)
+[    4.63] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    4.63] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    4.63] INFO      > Meshes count: 1
+[    4.63] INFO      > Materials count: 1 (+1 default)
+[    4.63] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    4.63] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    4.66] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.67] INFO  TEXTURE: [ID 29] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.67] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    4.67] INFO  VAO: [ID 51] Mesh uploaded successfully to VRAM (GPU)
+[    4.67] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    4.67] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    4.68] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Loaded animation: Take 001 | Frames: 135 | Duration: 2.233333s
+[    4.68] INFO  ATJ: Nathan Y-up, altura do modelo 186.91, escala 0.0095, animacoes 1, ossos do modelo 89, malhas 1
+[    4.68] INFO  ATJ: animacao 0 'Take 001': 135 quadros, 89 ossos
+[    4.68] INFO  ATJ: malha 0: 12216 vertices, pesos sim, animVertices nao
+[    4.68] INFO  VAO: [ID 52] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 53] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 54] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 55] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 56] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 57] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 58] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 59] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 60] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 61] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 62] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 63] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 64] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 65] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 66] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 67] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 68] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 69] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 70] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 71] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 72] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 73] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 74] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 75] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 76] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 77] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 78] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 79] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 80] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 81] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 82] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 83] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 84] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 85] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 86] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 87] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 88] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 89] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 90] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 91] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 92] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 93] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 94] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 95] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 96] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 97] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 98] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 99] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 100] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 101] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 102] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 103] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 104] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 105] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 106] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 107] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 108] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 109] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 110] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 111] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 112] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 113] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 114] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 115] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  VAO: [ID 116] Mesh uploaded successfully to VRAM (GPU)
+[    4.68] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    4.68] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    4.68] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Loaded animation: Take 001 | Frames: 135 | Duration: 2.233333s
+[    4.68] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    4.68] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    4.68] INFO      > Meshes count: 1
+[    4.68] INFO      > Materials count: 1 (+1 default)
+[    4.69] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    4.69] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    4.71] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.72] INFO  TEXTURE: [ID 31] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.72] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    4.72] INFO  VAO: [ID 117] Mesh uploaded successfully to VRAM (GPU)
+[    4.72] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    4.72] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    4.72] INFO      > Meshes count: 1
+[    4.72] INFO      > Materials count: 1 (+1 default)
+[    4.72] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    4.72] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    4.74] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.76] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.76] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    4.76] INFO  VAO: [ID 118] Mesh uploaded successfully to VRAM (GPU)
+[    4.76] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    4.76] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
+[    4.76] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully
+[    4.76] INFO      > Meshes count: 1
+[    4.76] INFO      > Materials count: 1 (+1 default)
+[    4.76] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.bin] File loaded successfully
+[    4.76] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/textures/rp_nathan_animated_003_mat_baseColor.jpeg] File loaded successfully
+[    4.78] INFO  IMAGE: Data loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.79] INFO  TEXTURE: [ID 32] Texture loaded successfully (2048x2048 | R8G8B8 | 1 mipmaps)
+[    4.79] AVISO MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Indices data converted from u32 to u16, possible loss of data
+[    4.79] INFO  VAO: [ID 119] Mesh uploaded successfully to VRAM (GPU)
+[    4.79] INFO  TEXTURE: [ID 32] Unloaded texture data from VRAM (GPU)
+[    4.79] INFO  ATJ: gente de verdade: 3 vagas
+[    4.81] INFO  TEXTURE: [ID 32] Texture loaded successfully (1213x560 | R8G8B8A8 | 1 mipmaps)
+[    4.81] INFO  TEXTURE: [ID 1] Depth renderbuffer loaded successfully (32 bits)
+[    4.81] INFO  FBO: [ID 2] Framebuffer object created successfully
+[    4.95] AVISO ATJ: quadro travou 351 ms (normal 21 ms, a pe)
+[   60.12] INFO  ATJ: desempenho: 8 fps medio, pior quadro 351 ms (a pe)
+[  104.85] INFO  FILEIO: [/tmp/claude-0/r1/jogo-40.png] File saved successfully
+[  104.85] INFO  FILEIO: [/tmp/claude-0/r1/jogo-40.png] Image exported successfully
+[  104.85] INFO  VAO: [ID 62] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 63] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 64] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 65] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 66] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 67] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 69] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 70] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 71] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 72] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 73] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 74] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 76] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 77] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 78] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 79] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 80] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 81] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 83] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 84] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 85] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 86] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 87] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 88] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 90] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 91] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 92] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 93] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 94] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 95] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 68] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 75] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 82] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 89] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 96] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 97] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 98] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 99] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 100] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 101] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 103] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 105] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 107] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 109] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 111] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 102] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 104] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 106] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 108] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 110] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 112] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 113] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 114] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 115] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 116] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 7] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 8] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 9] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 10] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 11] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 12] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 13] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 14] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 15] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 16] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 17] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 18] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 19] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 20] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 21] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 22] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 23] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 24] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 25] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 26] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 27] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  TEXTURE: [ID 28] Unloaded texture data from VRAM (GPU)
+[  104.85] INFO  VAO: [ID 43] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 44] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 45] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 46] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 47] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 38] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 39] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 40] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 41] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 42] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 33] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 34] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 35] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 36] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 37] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 28] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 29] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 30] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 31] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 32] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 23] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 24] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 25] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 26] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 27] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 18] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 19] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 20] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 21] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 22] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 13] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 14] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 15] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 16] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 17] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 8] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 9] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 10] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 11] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 12] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 3] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 4] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 5] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 6] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.85] INFO  VAO: [ID 7] Unloaded vertex array data from VRAM (GPU)
+[  104.85] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.86] INFO  VAO: [ID 52] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 53] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 54] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 55] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 56] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 57] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 58] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 59] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 60] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 61] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 51] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.86] INFO  VAO: [ID 117] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.86] INFO  VAO: [ID 118] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.86] INFO  VAO: [ID 119] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  MODEL: Unloaded model (and meshes) from RAM and VRAM
+[  104.86] INFO  SHADER: [ID 6] Unloaded shader program data from VRAM (GPU)
+[  104.86] INFO  SHADER: [ID 7] Unloaded shader program data from VRAM (GPU)
+[  104.86] INFO  FBO: [ID 2] Unloaded framebuffer from VRAM (GPU)
+[  104.86] INFO  SHADER: [ID 5] Unloaded shader program data from VRAM (GPU)
+[  104.86] INFO  FBO: [ID 1] Unloaded framebuffer from VRAM (GPU)
+[  104.86] INFO  VAO: [ID 2] Unloaded vertex array data from VRAM (GPU)
+[  104.86] INFO  TEXTURE: [ID 4] Unloaded texture data from VRAM (GPU)
+[  104.86] INFO  TEXTURE: [ID 5] Unloaded texture data from VRAM (GPU)
+[  104.86] INFO  TEXTURE: [ID 6] Unloaded texture data from VRAM (GPU)
+[  104.86] INFO  TEXTURE: [ID 2] Unloaded texture data from VRAM (GPU)
+[  104.86] INFO  SHADER: [ID 3] Default shader unloaded successfully
+[  104.86] INFO  TEXTURE: [ID 1] Default texture unloaded successfully
+[  104.87] INFO  Window closed successfully
+--- fim: 13 aviso(s), 0 erro(s), 8 travada(s) (pior quadro 351 ms)

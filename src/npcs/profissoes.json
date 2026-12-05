@@ -1,0 +1,190 @@
+{
+  "_sobre": "Profissoes dos NPCs com nome (uniforme, turno e falas) e nomes brasileiros. Lido pelo jogo JS (src/npcs/NpcGenerator.js) e pelo C++ (cpp/src/game/NamedNpcs.cpp). Nas falas, {local}, {rua}, {nome} e {jogador} sao trocados na hora. Cores em #RRGGBB.",
+  "nomes": {
+    "m": ["José", "João", "Antônio", "Francisco", "Carlos", "Paulo", "Pedro", "Lucas", "Marcos", "Luiz", "Gabriel", "Rafael", "Daniel", "Marcelo", "Bruno", "Eduardo", "Felipe", "Rodrigo", "Gustavo", "Thiago", "Sérgio", "Roberto", "Wagner", "Valdir", "Cláudio", "Fábio", "Renato", "Leandro", "Diego", "Matheus", "Benedito", "Osvaldo", "Juninho", "Edson", "Reginaldo", "Anderson"],
+    "f": ["Maria", "Ana", "Francisca", "Antônia", "Adriana", "Juliana", "Márcia", "Fernanda", "Patrícia", "Aline", "Sandra", "Camila", "Amanda", "Bruna", "Jéssica", "Letícia", "Vanessa", "Cristina", "Simone", "Débora", "Tatiane", "Rosângela", "Luciana", "Neide", "Cida", "Solange", "Larissa", "Beatriz", "Vera", "Rita", "Kelly", "Elaine"],
+    "sobrenomes": ["Silva", "Santos", "Oliveira", "Souza", "Rodrigues", "Ferreira", "Alves", "Pereira", "Lima", "Gomes", "Ribeiro", "Carvalho", "Almeida", "Lopes", "Barbosa", "Martins", "Rocha", "Moreira", "Bertoni", "Pellicciari", "Mazzola", "Fontana", "Bonfiglioli", "Zambon", "Carletti", "Marchi"]
+  },
+  "profissoes": {
+    "padeiro": {
+      "m": "padeiro",
+      "f": "padeira",
+      "turno": "dia",
+      "look": { "shirt": "#f4f1ea", "pants": "#f4f1ea", "longSleeve": false },
+      "falas": [
+        "O pão francês sai quentinho às seis e às quatro da tarde, {jogador}.",
+        "Quer um pingado? Aqui na {local} é o melhor da {rua}.",
+        "Acordo às três da manhã pra sovar a massa. Jundiaí acorda cedo!",
+        "Leva um sonho de creme, saiu agora."
+      ]
+    },
+    "caixa": {
+      "m": "operador de caixa",
+      "f": "operadora de caixa",
+      "turno": "dia",
+      "look": { "shirt": "#c62828", "pants": "#1c1c1c" },
+      "falas": [
+        "Vai querer CPF na nota?",
+        "Fila tá grande hoje, dia de pagamento.",
+        "O {local} tá com promoção de uva Niágara, aproveita.",
+        "Passa no débito ou no crédito?"
+      ]
+    },
+    "frentista": {
+      "m": "frentista",
+      "f": "frentista",
+      "turno": "sempre",
+      "look": { "shirt": "#ef6c00", "pants": "#283593" },
+      "falas": [
+        "Completa? Gasolina ou etanol?",
+        "Cuidado na Anhanguera, {jogador}, a polícia tá parando todo mundo.",
+        "Calibro o pneu pra você, é rapidinho.",
+        "Já viu o preço do combustível hoje? Tá de chorar."
+      ]
+    },
+    "farmaceutico": {
+      "m": "farmacêutico",
+      "f": "farmacêutica",
+      "turno": "sempre",
+      "look": { "shirt": "#ffffff", "pants": "#37474f", "longSleeve": true },
+      "falas": [
+        "Precisa de receita pra esse aí, viu?",
+        "Tem genérico mais barato, quer?",
+        "Tá com cara de quem dormiu pouco, {jogador}.",
+        "Aferição de pressão é de graça aqui na {local}."
+      ]
+    },
+    "garcom": {
+      "m": "garçom",
+      "f": "garçonete",
+      "turno": "noite",
+      "look": { "shirt": "#111111", "pants": "#111111", "longSleeve": true },
+      "falas": [
+        "Mesa pra um? Senta aí que eu já trago o cardápio.",
+        "O torresmo da casa é famoso na {rua}.",
+        "Hoje tem jogo, vai lotar mais tarde.",
+        "Uma gelada pra acompanhar?"
+      ]
+    },
+    "seguranca": {
+      "m": "segurança",
+      "f": "segurança",
+      "turno": "dia",
+      "look": { "shirt": "#263238", "pants": "#111111", "longSleeve": true },
+      "falas": [
+        "Circulando, por favor.",
+        "Tô de olho em você, rapaz.",
+        "Agência abre às dez.",
+        "Sem capacete aqui dentro, tá?"
+      ]
+    },
+    "enfermeiro": {
+      "m": "enfermeiro",
+      "f": "enfermeira",
+      "turno": "sempre",
+      "look": { "shirt": "#80cbc4", "pants": "#80cbc4" },
+      "falas": [
+        "Plantão de doze horas, tô morto.",
+        "Se machucou? Aguarda a triagem.",
+        "Dirige com cuidado, a gente vê cada coisa aqui...",
+        "Lava a mão, {jogador}!"
+      ]
+    },
+    "policial": {
+      "m": "policial",
+      "f": "policial",
+      "turno": "sempre",
+      "look": { "shirt": "#37474f", "pants": "#263238", "longSleeve": true },
+      "falas": [
+        "Documento, por favor.",
+        "Tudo tranquilo por aqui, cidadão?",
+        "Tem muito carro sendo roubado na {rua}. Fica esperto.",
+        "Não me dá motivo, hein."
+      ]
+    },
+    "vendedor": {
+      "m": "vendedor",
+      "f": "vendedora",
+      "turno": "dia",
+      "look": { "shirt": "#1565c0", "pants": "#212121" },
+      "falas": [
+        "Posso ajudar? Tá tudo em promoção na {local}.",
+        "Parcelo em dez vezes sem juros.",
+        "Chegou coisa nova ontem, dá uma olhada.",
+        "Movimento tá fraco hoje, viu."
+      ]
+    },
+    "cozinheiro": {
+      "m": "cozinheiro",
+      "f": "cozinheira",
+      "turno": "noite",
+      "look": { "shirt": "#fafafa", "pants": "#424242" },
+      "falas": [
+        "Hoje tem virado à paulista.",
+        "A cozinha da {local} fecha às onze.",
+        "Prova esse molho aqui, receita da nonna.",
+        "Sem tempo pra conversa, pedido saindo!"
+      ]
+    },
+    "professor": {
+      "m": "professor",
+      "f": "professora",
+      "turno": "dia",
+      "look": { "shirt": "#6d4c41", "pants": "#3e2723", "longSleeve": true },
+      "falas": [
+        "Os alunos tão impossíveis hoje.",
+        "Estudou, {jogador}? Nunca é tarde.",
+        "Reunião de pais às sete.",
+        "A biblioteca da {local} tá aberta pra comunidade."
+      ]
+    },
+    "zelador": {
+      "m": "zelador",
+      "f": "zeladora",
+      "turno": "dia",
+      "look": { "shirt": "#558b2f", "pants": "#33691e" },
+      "falas": [
+        "Cuidado que o chão tá molhado.",
+        "Ninguém respeita o horário do lixo.",
+        "O síndico vive reclamando de mim.",
+        "Já viu a vista lá de cima da Serra do Japi?"
+      ]
+    },
+    "aposentado": {
+      "m": "aposentado",
+      "f": "aposentada",
+      "turno": "dia",
+      "look": { "shirt": "#bcaaa4", "pants": "#5d4037" },
+      "falas": [
+        "No meu tempo Jundiaí era só parreira de uva.",
+        "Já jogou dominó na praça? Senta aí.",
+        "Esses jovens dirigem que nem loucos.",
+        "A Festa da Uva de antigamente era outra coisa."
+      ]
+    },
+    "mecanico": {
+      "m": "mecânico",
+      "f": "mecânica",
+      "turno": "dia",
+      "look": { "shirt": "#1a237e", "pants": "#1a237e", "longSleeve": true },
+      "falas": [
+        "Esse barulho aí é a suspensão, {jogador}.",
+        "Traz que eu dou uma olhada, sem compromisso.",
+        "Peça tá cara, viu.",
+        "Carro roubado eu não mexo, nem vem."
+      ]
+    },
+    "barbeiro": {
+      "m": "barbeiro",
+      "f": "cabeleireira",
+      "turno": "dia",
+      "look": { "shirt": "#212121", "pants": "#212121" },
+      "falas": [
+        "Degradê ou na tesoura?",
+        "Senta que é sua vez.",
+        "Ouvi falar que tem uma blitz na avenida.",
+        "Barba feita, vida nova."
+      ]
+    }
+  }
+}

@@ -11,6 +11,8 @@ namespace Plataforma {
 bool celular();
 /** Pasta gravável, terminada em '/'. */
 const std::string &pastaGravavel();
+/** Pasta que o dono do celular enxerga pelo USB (Android/data/<pacote>/files/), terminada em '/'; no PC = pastaGravavel. */
+const std::string &pastaExterna();
 /** Caminho de um arquivo de dados (ver acima). `pastaRepo` é a pasta no repositório (só PC, jogo não empacotado). */
 std::string arquivoDados(const char *nome, const char *pastaRepo);
 }
