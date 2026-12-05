@@ -25,6 +25,7 @@
 #include "render/Gente.hpp"
 #include "ui/Titulo.hpp"
 #include "world/DomOlivio.hpp"
+#include "render/Manchas.hpp"
 #include <future>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -289,6 +290,7 @@ int main(int argc, char **argv) {
   Material sombraMat = LoadMaterialDefault(); // carros na passada da sombra
   sombraMat.shader = fog.depth;
   Shadow::State sombra; Shadow::load(sombra);
+  Manchas::State manchas; Manchas::load(manchas);
   bool sombraOn = true; float linhasCena = 0; // ver aplicarQualidade
   Post::State post; Post::load(post);
   const bool posOn = !(std::getenv("ATJ_FILTRO") && std::getenv("ATJ_FILTRO")[0] == '0'); // filtro de cor (PC fraco: ATJ_FILTRO=0)
@@ -484,7 +486,7 @@ int main(int argc, char **argv) {
   // ---- qualidade escolhida no título: resolução da cena, sombra, névoa, distâncias, população e gente de verdade ----
   {
     const char *sEnv = std::getenv("ATJ_SOMBRA");
-    sombraOn = sEnv ? sEnv[0] != '0' : qualidade == 2;
+    sombraOn = sEnv ? sEnv[0] != '0' : qualidade >= 1; // como o JS: sombra do sol no Médio e no Alto
     linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? 560.f : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
     Fog::floatu(fog.sh, fog.locDensity, qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : 1.f / 520.f);
     if (mapa) { if (qualidade == 0) mapa->setDistancias(1000.f, 380.f, 520.f); else if (qualidade == 1) mapa->setDistancias(1400.f, 500.f, 700.f); }
@@ -499,11 +501,11 @@ int main(int argc, char **argv) {
   Wanted procurado;
   phys.sys.OptimizeBroadPhase();
 
-  Camera3D cam{}; cam.up = {0, 1, 0}; cam.fovy = 65; cam.projection = CAMERA_PERSPECTIVE;
+  Camera3D cam{}; cam.up = {0, 1, 0}; cam.fovy = 70; cam.projection = CAMERA_PERSPECTIVE;
   // plano próximo a 0,3 m (o padrão do raylib é 0,05): a precisão da profundidade ao longe melhora ~6× — sem
   // "z-fighting" no asfalto e nas faixas; o longe vai a 2 km (a névoa já esconde antes disso)
   rlSetClipPlanes(0.3, 2000.0);
-  float yaw = dom.pronto() ? dom.giroOlhandoLoja() : roadH + PI * 0.5f, pitch = 0.32f, camDist = 5.5f, camDbg = 0;
+  float yaw = dom.pronto() ? dom.giroOlhandoLoja() : roadH + PI * 0.5f, pitch = 0.35f, camDist = 4.2f, camDbg = 0, camOcioso = 0;
   if (const char *cv = std::getenv("ATJ_CAMERA")) { float d = camDist, p = pitch, gy = 0; std::sscanf(cv, "%f,%f,%f", &d, &p, &gy); camDbg = d; pitch = p; yaw += gy; } // capturas: distância, inclinação, giro extra
   char toast[240] = ""; float toastT = 0;
   int cardLugar = -1; float cardT = 0; // cartão do Guia (curiosidade do lugar visitado)
@@ -773,17 +775,31 @@ int main(int argc, char **argv) {
     toastT -= dt; cardT -= dt;
     if (IsKeyPressed(KEY_F3)) debugHud = !debugHud;
 
-    // ---- câmera em terceira pessoa (atrás do carro ao dirigir) ----
+    // ---- câmera em terceira pessoa (porte do CameraRig.js do jogo web) ----
+    // a pé: 4,2 m, mira no ombro (1,55 m); no carro: 8 m + 0,08 × velocidade e, 1 s sem mexer na câmera, ela volta
+    // sozinha para trás do carro (pitch 0,28); o campo de visão abre com a velocidade (70° + 0,35 × m/s)
     Vector3 target;
+    camOcioso = (in.lookYaw != 0 || in.lookPitch != 0) ? 0.f : camOcioso + dt;
+    float vCarro = 0;
     if (ee.estado == Estado::DIRIGINDO) {
-      target = ee.carro->position(phys); target.y += 1.4f; camDist = 7.5f;
-      const Vector3 f = ee.carro->forward(phys);
-      const float want = std::atan2(-f.x, -f.z); // câmera atrás do carro, girando junto
-      float diff = want - yaw; while (diff > PI) diff -= 2 * PI; while (diff < -PI) diff += 2 * PI;
-      yaw += diff * std::min(1.f, 3.f * dt);
+      target = ee.carro->position(phys); target.y += 1.2f;
+      vCarro = std::fabs(ee.carro->speed(phys));
+      if (camOcioso > 1.f) {
+        const Vector3 f = ee.carro->forward(phys);
+        const float want = std::atan2(-f.x, -f.z); // atrás do carro
+        float diff = want - yaw; while (diff > PI) diff -= 2 * PI; while (diff < -PI) diff += 2 * PI;
+        yaw += diff * std::min(1.f, 2.5f * dt);
+        pitch += (0.28f - pitch) * std::min(1.f, 2.f * dt);
+      }
       maxSpeed = std::max(maxSpeed, std::fabs(car.speed(phys)) * 3.6f);
       maxDist = std::max(maxDist, Vector3Distance(car.position(phys), carStart));
-    } else { target = player.position(); target.y += 1.5f; camDist = 5.5f; }
+    } else { target = player.position(); target.y += 1.55f; }
+    {
+      const float wantD = ee.estado == Estado::DIRIGINDO ? 8.f + vCarro * 0.08f : 4.2f;
+      camDist += (wantD - camDist) * std::min(1.f, 3.f * dt);
+      const float fov = 70.f + vCarro * 0.35f;
+      cam.fovy += (fov - cam.fovy) * std::min(1.f, 3.f * dt);
+    }
     if (camDbg > 0) camDist = camDbg;
     cam.target = target;
     cam.position = {target.x + std::sin(yaw) * std::cos(pitch) * camDist, target.y + std::sin(pitch) * camDist, target.z + std::cos(yaw) * std::cos(pitch) * camDist};
@@ -860,6 +876,18 @@ int main(int argc, char **argv) {
     BeginMode3D(cam);
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     dom.draw(cam.position);
+    { // sombra de contato embaixo de pessoas e carros (como o BlobShadows do JS)
+      auto chao = [&](float x, float z) { return mapa ? mapa->height(x, z) : 0.f; };
+      Manchas::begin();
+      if (ee.estado == Estado::APE) { const Vector3 pp = player.position(); Manchas::add(manchas, pp.x, chao(pp.x, pp.z), pp.z, 0.95f, 0.95f, 0); }
+      for (int i = 0; i < Peds::N; ++i)
+        if (pedestres.act[std::size_t(i)] && Vector3Distance(cam.position, Vector3{pedestres.x[std::size_t(i)], cam.position.y, pedestres.z[std::size_t(i)]}) < 90.f)
+          Manchas::add(manchas, pedestres.x[std::size_t(i)], chao(pedestres.x[std::size_t(i)], pedestres.z[std::size_t(i)]), pedestres.z[std::size_t(i)], 0.85f, 0.85f, 0);
+      for (int i = 0; i < Traffic::N; ++i)
+        if (transito.act[std::size_t(i)]) Manchas::add(manchas, transito.x[std::size_t(i)], chao(transito.x[std::size_t(i)], transito.z[std::size_t(i)]), transito.z[std::size_t(i)], 2.3f, 4.9f, transito.yaw[std::size_t(i)]);
+      for (Vehicle *v : cars) { const Vector3 c = v->position(phys), f = v->forward(phys); Manchas::add(manchas, c.x, chao(c.x, c.z), c.z, 2.3f, 4.9f, std::atan2(f.x, f.z)); }
+      Manchas::end();
+    }
     for (Vehicle *v : cars) v->draw(phys, carMat);
     transito.draw(carMat, simT);
     gente.comecar(cam.position);
@@ -1108,7 +1136,7 @@ int main(int argc, char **argv) {
   player.unload();
   if (!usaMapa) world.unload();
   gente.unload();
-  UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Hud::unload(fontes);
+  UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
   Som::shutdown();
   Http::shutdown();
   CloseWindow();
