@@ -15,6 +15,7 @@
 #include "core/AllocCounter.hpp"
 #include "core/EventBus.hpp"
 #include "core/Log.hpp"
+#include "core/Perfil.hpp"
 #include "physics/Physics.hpp"
 #include "world/World.hpp"
 #include "map/MapConfig.hpp"
@@ -383,9 +384,11 @@ int main(int argc, char **argv) {
   while (!WindowShouldClose()) {
     const double t0 = GetTime();
     Alloc::quadroNovo();
+    Perfil::inicio();
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
     const float dt = teste ? STEP : std::min(GetFrameTime(), 0.05f);
     if (!teste) Log::quadro(GetFrameTime(), t0, ee.estado == Estado::APE ? "a pe" : "dirigindo");
+    { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[256]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
     simT += dt;
 
     // ---- entrada (teclado ou roteiro de teste) ----
@@ -519,6 +522,7 @@ int main(int argc, char **argv) {
     // ---- entrar/sair (máquina de estados) ----
     ee.update(phys, player, cars, 5, in.pressE, dt, bus);
 
+    Perfil::marca(Perfil::ENTRADA);
     // ---- comandos para o carro ou para o jogador, e física em passo fixo ----
     DriveInput drv{};
     if (ee.estado == Estado::DIRIGINDO) { drv.throttle = std::max(0.f, in.fwd); drv.brake = std::max(0.f, -in.fwd); drv.steer = in.side; drv.handbrake = in.handbrake ? 1.f : 0.f; }
@@ -538,11 +542,13 @@ int main(int argc, char **argv) {
       acc -= STEP;
     }
 
+    Perfil::marca(Perfil::FISICA);
     // ---- mapa: pede/solta blocos em volta de quem está jogando (threads fazem o trabalho pesado) ----
     const Vector3 foco = ee.estado == Estado::DIRIGINDO && ee.carro ? ee.carro->position(phys) : player.position(); // o carro que está sendo dirigido (não só o primeiro)
     if (mapa) mapa->update(foco.x, foco.z);
     // malha viária refeita só quando um bloco entrou/saiu (quadro de carregamento)
     if (mapa && mapa->version != grafoVer) { grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); mapa->busy = true; }
+    Perfil::marca(Perfil::MAPA);
     {
       const Vector3 camF = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
       const bool dirigindo = ee.estado == Estado::DIRIGINDO;
@@ -601,6 +607,7 @@ int main(int argc, char **argv) {
         }
     }
 
+    Perfil::marca(Perfil::IA);
     // ---- eventos → HUD (o HUD não conhece a máquina de estados) ----
     bus.drain([&](const Event &e) {
       if (temMissoes) { MissionCmd c2; missoes.onEvent(e, c2); }
@@ -685,6 +692,7 @@ int main(int argc, char **argv) {
     Fog::floatu(fog.sh, fog.locNight, tc.night);
     Fog::floatu(fog.sh, fog.locTime, simT);
 
+    Perfil::marca(Perfil::CAMERA);
     // ---- desenho ----
     BeginDrawing();
     // sombra do sol: prédios, árvores e carros perto da câmera, vistos do sol (mapa de profundidade)
@@ -699,6 +707,7 @@ int main(int argc, char **argv) {
       transito.draw(sombraMat, simT);
       Shadow::end();
     }
+    Perfil::marca(Perfil::SOMBRA);
     Shadow::bind(sombra, fog, comSombra);
     if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f); // celular: menos linhas, esticadas
     ClearBackground(Timecyc::toColor(tc.horizon));
@@ -736,6 +745,7 @@ int main(int argc, char **argv) {
     dom.drawVidro(cam.position);
     EndMode3D();
     if (posOn) Post::end(post, simT);
+    Perfil::marca(Perfil::CENA);
     BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi}); // HUD no espaço lógico (ver gUi)
     { // ================= HUD (ui/HudJogo) =================
       const HudJogo::Ctx hc{fontes, phys, player, ee, mapa.get(), transito, pedestres, grafo, missoes, taxi, guia, lugaresIdx, npcs,
@@ -747,7 +757,9 @@ int main(int argc, char **argv) {
     if (toque.on) ToqueUi::desenhar(toque, fontes.bold, guiaAberto && Plataforma::celular());
     if (Plataforma::celular() || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
     EndMode2D();
+    Perfil::marca(Perfil::HUD);
     EndDrawing();
+    Perfil::marca(Perfil::TELA);
 
     // ---- som (só números atômicos para a thread de áudio) ----
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
@@ -802,6 +814,7 @@ int main(int argc, char **argv) {
     std::printf("\n=== TESTE (C++%s) ===\n", testeMapa ? ", mapa real de Jundiai" : ", cidade de teste");
     if (mapa) std::printf("mapa: %d blocos · %d prédios · %d ruas (quadros com bloco entrando/saindo: %d)\n", mapa->chunks(), mapa->buildings(), mapa->roads(), carregando);
     std::printf("quadros: %d · tempo médio do quadro: %.2f ms · pior: %.2f ms\n", frames, cpuSum / medidos, cpuMax);
+    { static char pb[256]; std::printf("%s\n", Perfil::linha(pb, sizeof pb)); }
     std::printf("entrou no carro: %s · saiu do carro: %s · velocidade máx: %.0f km/h · distância do carro: %.1f m\n", entrou ? "sim" : "NAO", saiu ? "sim" : "NAO", maxSpeed, maxDist);
     std::printf("alocações no SISTEMA nos quadros normais (depois do aquecimento): %llu · blocos do pool reaproveitados: %.1f por quadro\n", (unsigned long long)allocLoop, double(poolLoop) / medidos);
     const bool mapaOk = !testeMapa || (mapa && mapa->buildings() > 500 && mapa->roads() > 100);
