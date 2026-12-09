@@ -1,4 +1,5 @@
 #include "game/Player.hpp"
+#include "render/ModeloGltf.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
@@ -36,7 +37,7 @@ void Player::create(Physics &phys, RVec3 pos, const char *path) {
   s.mSupportingVolume = Plane(Vec3::sAxisY(), -R);
   ch = new CharacterVirtual(&s, pos, Quat::sIdentity(), 0, &phys.sys);
 
-  model = LoadModel(path);
+  model = ModeloGltf::carregar(path); // textura certa também no Android (ver ModeloGltf.hpp)
   anims = LoadModelAnimations(path, &animCount);
   // normaliza para 1,78 m com os pés em y = 0 (o glTF pode vir em cm e/ou com Z para cima)
   const BoundingBox bb = GetModelBoundingBox(model);

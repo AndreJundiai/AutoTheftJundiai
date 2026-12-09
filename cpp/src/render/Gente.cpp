@@ -1,4 +1,5 @@
 #include "render/Gente.hpp"
+#include "render/ModeloGltf.hpp"
 #include "raymath.h"
 #include "rlgl.h"
 #include <cmath>
@@ -28,7 +29,7 @@ bool Gente::load(const char *path, int vagas, const Fog::State &fog) {
   anims = LoadModelAnimations(path, &animCount);
   if (!anims || animCount == 0) return false;
   for (int k = 0; k < vagas; ++k) {
-    mod[k] = LoadModel(path);
+    mod[k] = ModeloGltf::carregar(path); // textura certa também no Android (ver ModeloGltf.hpp)
     if (mod[k].meshCount == 0) break;
     for (int m = 0; m < mod[k].materialCount; ++m) {
       mod[k].materials[m].shader = fog.sh;

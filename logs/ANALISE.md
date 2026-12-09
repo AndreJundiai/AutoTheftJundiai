@@ -72,3 +72,12 @@ O que apareceu e o que foi corrigido:
 ### Para a próxima rodada
 - Animação dos personagens na placa de vídeo (GPU skinning) — começada no ramo `agente-gente`, não terminada.
 - Ainda falta um log do celular de verdade para ver o FPS real com estas mudanças.
+
+## Rodada 3 — 2026-12-09 (captura do celular: NPC branco)
+
+Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no Android, 4 fps).
+- **Personagem branco** → no Android a textura do Nathan não abria: o raylib monta o caminho com `./` na
+  frente (`GetDirectoryPath`) e o `AAssetManager` não aceita `./`. Corrigido em `render/ModeloGltf.cpp`: se
+  um material ficou sem textura, ela é lida de novo pelo caminho do APK (log: `textura do modelo carregada
+  pelo caminho do APK`). Vale para o Nathan e para os pedestres. No PC nada muda.
+- **4 fps e quadrados pretos chuviscados nas paredes** → ainda sem causa; falta o log do aparelho.
