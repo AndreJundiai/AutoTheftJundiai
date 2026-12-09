@@ -19,6 +19,14 @@ struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; }; // nome: índice e
 struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; };
 class Guia;
 
+/** Tipo de um pedaço de malha do bloco (ordem de desenho: chão, depois prédios, depois árvores/postes). */
+namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, TIPOS = 3; }
+/**
+ * Pedaço de malha de UMA célula do bloco (grade CELULAS×CELULAS de 200 m), montado na thread de carregamento:
+ * a caixa (AABB) serve para o recorte pela câmera, pela névoa e pela sombra — só se desenha o que aparece.
+ */
+struct PecaMalha { std::uint8_t tipo = Peca::SOLO; BoundingBox caixa{}; MeshData malha; };
+
 /**
  * Tudo de um bloco de mapa (quadrado de SIZE metros), montado numa THREAD DE CARREGAMENTO:
  * malhas na memória (com a luz do sol já nas cores) e formas de colisão do Jolt. A thread principal
@@ -27,10 +35,15 @@ class Guia;
 struct ChunkData {
   static constexpr float SIZE = 800.f;
   static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
+  static constexpr int CELULAS = 4; // células de desenho por lado (4×4 de 200 m): recorte fino sem muitos desenhos
+  static constexpr int MAX_VERTS = 65535; // vértices por pedaço (múltiplo de 3; cabe em índice de 16 bits se um dia indexar)
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
   MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: não usado (as janelas agora são do shader)
-  MeshData props;   // árvores e postes (geometria mesclada: um desenho por bloco)
+  MeshData props;   // árvores e postes (geometria mesclada)
+  // malhas acima já divididas por célula (ChunkBuilder::build as esvazia depois): é isso que vai para a GPU
+  std::vector<PecaMalha> pecas;
+  float msMontagem = 0; // tempo da montagem na thread (log)
   std::vector<PlaceInfo> places;
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
@@ -48,7 +61,20 @@ public:
   /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
   DomPose acharDom(float sx, float sz);
+  /** Camadas de `prebaixar`: 0 relevo, 1 lugares, 2 prédios, 3 ruas, 4 áreas (uma tarefa por camada). */
+  static constexpr int CAMADAS = 5;
+  /** Só BAIXA (para o cache em disco) os tiles de uma camada que cobrem o retângulo — enquanto o acharDom roda,
+   *  os blocos de perto já vão chegando da rede. Thread de carregamento. */
+  void prebaixar(float x0, float z0, float x1, float z1, int camada);
 private:
+  /** Chama fn(tx, ty) para cada tile do zoom z que cobre o retângulo (metros locais). */
+  template <class F> void paraCadaTile(float x0, float z0, float x1, float z1, int z, F &&fn) const {
+    double lonA, latA, lonB, latB;
+    proj.toLonLat(x0, z1, lonA, latA); proj.toLonLat(x1, z0, lonB, latB); // canto sudoeste e nordeste
+    const int tx0 = int(TileMath::lon2x(lonA, z)), tx1 = int(TileMath::lon2x(lonB, z));
+    const int ty0 = int(TileMath::lat2y(latB, z)), ty1 = int(TileMath::lat2y(latA, z));
+    for (int tx = tx0; tx <= tx1; ++tx) for (int ty = ty0; ty <= ty1; ++ty) fn(tx, ty);
+  }
   using TileP = std::shared_ptr<const MVT::Tile>;
   TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
   struct Obra; // dados temporários da montagem de um bloco (contornos de prédio, calçadas e árvores a pôr)

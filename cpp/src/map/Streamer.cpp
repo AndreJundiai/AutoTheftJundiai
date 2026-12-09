@@ -1,5 +1,6 @@
 #include "map/Streamer.hpp"
 #include "core/AllocCounter.hpp"
+#include "render/Frustum.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <algorithm>
@@ -8,6 +9,9 @@
 
 Streamer::Streamer(Physics &p, const Projection &proj, Terrain &t, int n) : phys(p), ter(t), builder(proj, t) {
   live.reserve(32); requested.reserve(32);
+  mat = LoadMaterialDefault();
+  if (n <= 0) n = std::min(4, std::max(2, int(std::thread::hardware_concurrency()) - 2)); // deixa núcleos para o jogo
+  TraceLog(LOG_INFO, "ATJ: mapa com %d threads de carregamento", n);
   for (int i = 0; i < n; ++i) threads.emplace_back([this] { worker(); });
 }
 
@@ -15,58 +19,113 @@ Streamer::~Streamer() {
   { std::lock_guard<std::mutex> lk(m); stop = true; }
   cv.notify_all();
   for (std::thread &t : threads) t.join();
+  live.push_back(std::move(novo)); // bloco que estava chegando (talvez sem malhas/corpos): sai junto com os outros
   while (!live.empty()) unload(live.size() - 1);
+  MemFree(mat.maps); // não UnloadMaterial: ele descarregaria o shader da névoa, que é do jogo
 }
 
 void Streamer::worker() {
   Alloc::threadDeFundo();
   for (;;) {
-    std::pair<int, int> k;
+    std::pair<int, int> k{};
+    Prebaixa pb{};
+    bool monta = false;
     {
       std::unique_lock<std::mutex> lk(m);
-      cv.wait(lk, [&] { return stop || !todo.empty(); });
+      cv.wait(lk, [&] { return stop || !todo.empty() || !baixar.empty(); });
       if (stop) return;
-      k = todo.front(); todo.pop_front();
+      if (!todo.empty()) { // o bloco mais perto do jogador primeiro (ele pode ter andado desde o pedido)
+        auto best = todo.begin();
+        int bd = 1 << 30;
+        for (auto it = todo.begin(); it != todo.end(); ++it) {
+          const int dx = it->first - alvoCx, dz = it->second - alvoCz, d = dx * dx + dz * dz;
+          if (d < bd) { bd = d; best = it; }
+        }
+        k = *best; todo.erase(best); monta = true;
+      } else { pb = baixar.front(); baixar.pop_front(); }
     }
+    if (!monta) { builder.prebaixar(pb.x0, pb.z0, pb.x1, pb.z1, pb.camada); continue; }
     auto c = std::make_unique<ChunkData>();
     c->cx = k.first; c->cz = k.second;
-    builder.build(*c); // baixa (ou lê do cache), decodifica e monta — longe da thread principal
+    const auto t0 = std::chrono::steady_clock::now();
+    builder.build(*c); // baixa (ou lê do cache), decodifica, monta e divide em células — longe da thread principal
+    c->msMontagem = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::lock_guard<std::mutex> lk(m);
     prontos.push_back(std::move(c));
   }
 }
 
+void Streamer::prebaixar(float px, float pz) {
+  const int pcx = int(std::floor(px / ChunkData::SIZE)), pcz = int(std::floor(pz / ChunkData::SIZE));
+  const float x0 = (pcx - RADIUS) * ChunkData::SIZE - 20, z0 = (pcz - RADIUS) * ChunkData::SIZE - 20;
+  const float x1 = (pcx + RADIUS + 1) * ChunkData::SIZE + 20, z1 = (pcz + RADIUS + 1) * ChunkData::SIZE + 20;
+  { std::lock_guard<std::mutex> lk(m); for (int k = 0; k < ChunkBuilder::CAMADAS; ++k) baixar.push_back({x0, z0, x1, z1, k}); }
+  cv.notify_all();
+}
+
 bool Streamer::isLive(int cx, int cz) const { for (const Live &l : live) if (l.cx == cx && l.cz == cz) return true; return false; }
 bool Streamer::isRequested(int cx, int cz) const { for (const auto &r : requested) if (r.first == cx && r.second == cz) return true; return false; }
 
-void Streamer::upload(ChunkData &c) {
-  Live L{};
-  L.cx = c.cx; L.cz = c.cz; L.nBuildings = c.nBuildings; L.nRoads = c.nRoads;
-  auto mk = [](const MeshData &d) { Model md{}; if (d.verts()) md = LoadModelFromMesh(d.upload()); return md; };
-  L.terrain = mk(c.terrain); L.roads = mk(c.roads); L.areas = mk(c.areas); L.buildings = mk(c.buildings); L.buildingsFar = mk(c.buildingsFar); L.props = mk(c.props);
-  L.places = std::move(c.places);
-  auto &bi = phys.bodies();
-  if (c.groundShape) L.ground = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
-  if (c.buildShape) L.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
-  L.pieces = std::move(c.roadPieces);
-  L.nomesRuas = std::move(c.nomesRuas);
-  live.push_back(std::move(L));
-  ++version;
+void Streamer::integrar() {
+  ChunkData &c = *entrando;
+  busy = true; ++quadrosEntrando;
+  switch (etapa) {
+  case Etapa::MALHAS: { // envia pedaços à GPU até gastar o orçamento do quadro (pelo menos 1)
+    const auto t0 = std::chrono::steady_clock::now();
+    while (proxPeca < c.pecas.size()) {
+      PecaMalha &p = c.pecas[proxPeca++];
+      if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo});
+      p.malha = MeshData{}; // solta a cópia da CPU já
+      if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > ORCAMENTO_MS) break;
+    }
+    if (proxPeca >= c.pecas.size()) etapa = Etapa::CORPOS;
+    break;
+  }
+  case Etapa::CORPOS: { // corpos estáticos do Jolt (chão e prédios) num quadro só deles
+    auto &bi = phys.bodies();
+    if (c.groundShape) novo.ground = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+    if (c.buildShape) novo.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+    etapa = Etapa::ENTRA;
+    break;
+  }
+  case Etapa::ENTRA: { // o bloco entra: ruas e lugares (a malha viária é refeita por quem vê `version` mudar)
+    novo.places = std::move(c.places);
+    novo.pieces = std::move(c.roadPieces);
+    novo.nomesRuas = std::move(c.nomesRuas);
+    TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
+    if (!primeiroPronto) {
+      primeiroPronto = true;
+      TraceLog(LOG_INFO, "ATJ: primeiro bloco pronto em %.1f s", double(std::chrono::duration<float>(std::chrono::steady_clock::now() - criado).count()));
+    }
+    live.push_back(std::move(novo));
+    novo = Live{};
+    entrando.reset();
+    ++version;
+    break;
+  }
+  }
 }
 
 void Streamer::unload(std::size_t i) {
   Live &L = live[i];
-  for (Model *md : {&L.terrain, &L.roads, &L.areas, &L.buildings, &L.buildingsFar, &L.props}) if (md->meshCount) UnloadModel(*md);
+  for (PecaGPU &pc : L.pecas) UnloadMesh(pc.malha);
   auto &bi = phys.bodies();
   for (JPH::BodyID id : {L.ground, L.build}) if (!id.IsInvalid()) { bi.RemoveBody(id); bi.DestroyBody(id); }
   live.erase(live.begin() + std::ptrdiff_t(i));
   ++version;
 }
 
+void Streamer::pedir(int cx, int cz) {
+  requested.push_back({cx, cz});
+  { std::lock_guard<std::mutex> lk(m); todo.push_back({cx, cz}); }
+  ++inFlight; cv.notify_one(); busy = true;
+}
+
 void Streamer::update(float px, float pz) {
   busy = false;
   const int pcx = int(std::floor(px / ChunkData::SIZE)), pcz = int(std::floor(pz / ChunkData::SIZE));
-  // pede os blocos que faltam (os mais perto primeiro)
+  if (pcx != alvoCx || pcz != alvoCz) { std::lock_guard<std::mutex> lk(m); alvoCx = pcx; alvoCz = pcz; } // só quando muda de bloco
+  // pede os blocos que faltam (os mais perto primeiro; as threads também escolhem o mais perto da fila)
   for (int r = 0; r <= RADIUS; ++r)
     for (int dx = -r; dx <= r; ++dx) for (int dz = -r; dz <= r; ++dz) {
       if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
@@ -75,23 +134,30 @@ void Streamer::update(float px, float pz) {
       bool esperando = false;
       for (const Falha &f : falhas) if (f.cx == cx && f.cz == cz && GetTime() < f.ate) esperando = true;
       if (esperando) continue;
-      requested.push_back({cx, cz});
-      { std::lock_guard<std::mutex> lk(m); todo.push_back({cx, cz}); }
-      ++inFlight; cv.notify_one(); busy = true;
+      pedir(cx, cz);
     }
-  // envia 1 bloco pronto por quadro
-  std::unique_ptr<ChunkData> c;
-  { std::lock_guard<std::mutex> lk(m); if (!prontos.empty()) { c = std::move(prontos.front()); prontos.pop_front(); } }
-  if (c) {
-    requested.erase(std::remove(requested.begin(), requested.end(), std::make_pair(c->cx, c->cz)), requested.end());
-    --inFlight;
-    const bool near = std::max(std::abs(c->cx - pcx), std::abs(c->cz - pcz)) <= RADIUS + 1;
-    if (c->ok && near && !isLive(c->cx, c->cz)) upload(*c);
-    if (!c->ok) { // sem internet e sem cache: espera antes de pedir de novo (não fica martelando a rede)
-      falhas.erase(std::remove_if(falhas.begin(), falhas.end(), [&](const Falha &f) { return f.cx == c->cx && f.cz == c->cz; }), falhas.end());
-      falhas.push_back({c->cx, c->cz, GetTime() + 10.0});
+  // chegada: continua o bloco que está entrando, ou pega o próximo pronto
+  if (entrando) integrar();
+  else {
+    std::unique_ptr<ChunkData> c;
+    { std::lock_guard<std::mutex> lk(m); if (!prontos.empty()) { c = std::move(prontos.front()); prontos.pop_front(); } }
+    if (c) {
+      requested.erase(std::remove(requested.begin(), requested.end(), std::make_pair(c->cx, c->cz)), requested.end());
+      --inFlight;
+      const bool near = std::max(std::abs(c->cx - pcx), std::abs(c->cz - pcz)) <= RADIUS + 1;
+      if (c->ok && near && !isLive(c->cx, c->cz)) {
+        novo = Live{};
+        novo.cx = c->cx; novo.cz = c->cz; novo.nBuildings = c->nBuildings; novo.nRoads = c->nRoads;
+        novo.pecas.reserve(c->pecas.size());
+        entrando = std::move(c); proxPeca = 0; etapa = Etapa::MALHAS; quadrosEntrando = 0;
+        integrar();
+      }
+      if (c && !c->ok) { // sem internet e sem cache: espera antes de pedir de novo (não fica martelando a rede)
+        falhas.erase(std::remove_if(falhas.begin(), falhas.end(), [&](const Falha &f) { return f.cx == c->cx && f.cz == c->cz; }), falhas.end());
+        falhas.push_back({c->cx, c->cz, GetTime() + 10.0});
+      }
+      busy = true;
     }
-    busy = true;
   }
   // descarta 1 bloco longe por quadro
   for (std::size_t i = 0; i < live.size(); ++i)
@@ -131,23 +197,19 @@ bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading) const
 }
 
 void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
-  const Vector3 f = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
-  for (const Live &l : live) {
-    // descarta blocos inteiros atrás da câmera (o centro bem atrás e longe)
-    const float cx = (l.cx + 0.5f) * ChunkData::SIZE, cz = (l.cz + 0.5f) * ChunkData::SIZE;
-    const Vector3 d{cx - cam.position.x, 0, cz - cam.position.z};
-    const float dist = std::sqrt(d.x * d.x + d.z * d.z);
-    if (dist > ChunkData::SIZE * 0.8f && (d.x * f.x + d.z * f.z) / dist < -0.35f) continue;
-    if (dist > distLonge) continue;
-    // LOD: bloco longe da câmera desenha os prédios sem janelas (metade dos triângulos)
-    const Model *pred = dist > distLod && l.buildingsFar.meshCount ? &l.buildingsFar : &l.buildings;
-    const Model *arv = dist < distProps ? &l.props : nullptr; // árvores e postes só nos blocos perto
-    for (const Model *md : {&l.terrain, &l.areas, &l.roads, pred, arv}) {
-      if (!md) continue;
-      if (!md->meshCount) continue;
-      md->materials[0].shader = fog;
-      DrawModel(*md, {0, 0, 0}, 1.f, WHITE);
-    }
+  Frustum fr; fr.daCameraAtual(); // dentro do BeginMode3D(cam): pirâmide da câmera do jogo
+  mat.shader = fog;
+  const Matrix id = MatrixIdentity();
+  // por tipo (chão → prédios → árvores) para manter a ordem de desenho de antes entre todos os blocos
+  for (std::uint8_t tipo = 0; tipo < Peca::TIPOS; ++tipo) {
+    const float lim = tipo == Peca::PROPS ? distProps : distLonge, lim2 = lim * lim;
+    for (const Live &l : live)
+      for (const PecaGPU &pc : l.pecas) {
+        if (pc.tipo != tipo) continue;
+        if (distancia2Caixa(cam.position, pc.caixa) > lim2) continue; // além da névoa (ponto mais perto da célula)
+        if (!fr.contem(pc.caixa)) continue;                           // fora da câmera
+        DrawMesh(pc.malha, mat, id);
+      }
   }
 }
 
@@ -168,15 +230,20 @@ const char *Streamer::nomeRua(float x, float z) const {
 }
 
 void Streamer::drawCasters(Vector3 foco, float r, const Shader &depth) const {
-  for (const Live &l : live) {
-    const float x0 = l.cx * ChunkData::SIZE, z0 = l.cz * ChunkData::SIZE;
-    if (foco.x + r < x0 || foco.x - r > x0 + ChunkData::SIZE || foco.z + r < z0 || foco.z - r > z0 + ChunkData::SIZE) continue;
-    for (const Model *md : {&l.buildings, &l.props}) {
-      if (!md->meshCount) continue;
-      md->materials[0].shader = depth;
-      DrawModel(*md, {0, 0, 0}, 1.f, WHITE);
+  Frustum fr; fr.daCameraAtual(); // dentro do BeginMode3D da câmera do sol: o que cabe no mapa de sombra
+  mat.shader = depth;
+  const Matrix id = MatrixIdentity();
+  const float r2 = r * r;
+  for (const Live &l : live)
+    for (const PecaGPU &pc : l.pecas) {
+      if (pc.tipo == Peca::SOLO) continue; // o chão só recebe sombra
+      const BoundingBox &b = pc.caixa;
+      const float dx = foco.x < b.min.x ? b.min.x - foco.x : foco.x > b.max.x ? foco.x - b.max.x : 0.f;
+      const float dz = foco.z < b.min.z ? b.min.z - foco.z : foco.z > b.max.z ? foco.z - b.max.z : 0.f;
+      if (dx * dx + dz * dz > r2) continue; // longe da área da sombra
+      if (!fr.contem(b)) continue;
+      DrawMesh(pc.malha, mat, id);
     }
-  }
 }
 
 void Streamer::drawSigns(const Camera3D &cam, const Texture2D *tex, int nTex) const {

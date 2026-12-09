@@ -3,6 +3,7 @@
 #include "physics/Physics.hpp"
 #include "raylib.h"
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <deque>
@@ -14,28 +15,39 @@
 /**
  * Mundo em blocos (streaming), como nos jogos de mundo aberto:
  *  - blocos de 800 m numa grade; os 3×3 em volta do jogador ficam carregados (a névoa esconde o resto);
- *  - 2 THREADS de carregamento baixam/decodificam os dados e montam malhas + formas de colisão;
- *  - a thread principal envia NO MÁXIMO 1 bloco por quadro à GPU e ao Jolt (sem soluço) e descarta os longe;
- *  - desenho só dos blocos na frente da câmera.
+ *  - 2 a 4 THREADS de carregamento (conforme os núcleos) baixam/decodificam os dados e montam malhas + formas de
+ *    colisão, os blocos mais perto do jogador primeiro; cada bloco sai dividido em células de 200 m (ChunkData::pecas);
+ *  - a chegada de um bloco é espalhada por vários quadros (sem soluço): malhas à GPU com orçamento de tempo por
+ *    quadro, os corpos do Jolt num quadro, e só no quadro seguinte o bloco entra (a malha viária é refeita aí);
+ *  - desenho só das células dentro da pirâmide da câmera e aquém da névoa opaca; sombra só das células na área dela.
  * Os quadros em que um bloco entra/sai alocam (é carregamento, não o laço do jogo): `busy` avisa o teste.
  */
 class Streamer {
 public:
-  Streamer(Physics &phys, const Projection &proj, Terrain &ter, int threads = 2);
+  /** `threads` = 0: min(4, max(2, núcleos − 2)) threads de carregamento. */
+  Streamer(Physics &phys, const Projection &proj, Terrain &ter, int threads = 0);
   ~Streamer();
   /** Pede/solta blocos em volta de (px, pz) e envia até 1 bloco pronto. Chamar todo quadro. */
   void update(float px, float pz);
   void draw(const Camera3D &cam, const Shader &fog) const;
-  /** Passada da sombra: só prédios e árvores perto de `foco` (raio r), com o shader de profundidade. */
+  /** Passada da sombra (dentro do BeginMode3D da câmera do sol): só as células de prédios e árvores dentro da área
+   *  da sombra (pirâmide da câmera do sol e raio r em volta de `foco`), com o shader de profundidade. */
   void drawCasters(Vector3 foco, float r, const Shader &depth) const;
   /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
   void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
   void setGuia(const Guia *g) { builder.setGuia(g); }
   /** Lugar do Dom Olívio (ver ChunkBuilder::acharDom): antes do 1º update. */
   DomPose acharDom(float sx, float sz) { return builder.acharDom(sx, sz); }
-  /** Distâncias de desenho (centro do bloco à câmera): além de `longe` o bloco não é desenhado; além de `lod`, prédios sem
-   *  janelas; árvores e postes só até `props`. PC: 1e9/650/900; celular: menos (modo leve). */
-  void setDistancias(float longe, float lod, float props) { distLonge = longe; distLod = lod; distProps = props; }
+  /** Começa a baixar (só para o cache em disco) os dados dos 3×3 blocos em volta de (px, pz) — chamar logo antes do
+   *  acharDom: a rede trabalha enquanto ele roda e a montagem dos blocos depois só lê do disco. */
+  void prebaixar(float px, float pz);
+  /** Névoa opaca (f >= NEVOA_OPACA) para a densidade do shader: 1 − exp(−(d·dens)²) = F → d = √(−ln(1−F)) / dens. */
+  static float distanciaOpaca(float densidade) { return std::sqrt(-std::log(1.f - NEVOA_OPACA)) / densidade; }
+  /** Distâncias de desenho derivadas da névoa (do ponto mais perto da célula à câmera): nada além da névoa opaca;
+   *  árvores e postes até FRACAO_PROPS dela (lá a névoa já cobre ~85%: somem sem "estalo"). */
+  void setNevoa(float densidade) { distLonge = distanciaOpaca(densidade); distProps = distLonge * FRACAO_PROPS; }
+  static constexpr float NEVOA_OPACA = 0.995f;  // fração da névoa a partir da qual nada aparece
+  static constexpr float FRACAO_PROPS = 0.6f;   // árvores/postes: fração da distância opaca
   /** Todos os trechos de rua carregados (para a malha viária) — muda quando `version` muda. */
   void roadLists(std::vector<const std::vector<RoadPiece> *> &out) const { out.clear(); for (const Live &l : live) out.push_back(&l.pieces); }
   template <class F> void forEachPlace(F &&f) const { for (const Live &l : live) for (const PlaceInfo &p : l.places) f(p); }
@@ -52,10 +64,13 @@ public:
   int roads() const { int n = 0; for (const Live &l : live) n += l.nRoads; return n; }
   int pending() const { return inFlight.load(); }
   bool ready(float px, float pz) const { return isLive(int(std::floor(px / ChunkData::SIZE)), int(std::floor(pz / ChunkData::SIZE))); }
-  bool busy = false; // este quadro enviou/descartou um bloco
+  bool busy = false; // este quadro pediu, enviou (parte de) ou descartou um bloco
 private:
+  /** Pedaço já na GPU: malha, caixa e tipo (Peca::SOLO/PREDIOS/PROPS). Dado simples, percorrido em laço. */
+  struct PecaGPU { Mesh malha{}; BoundingBox caixa{}; std::uint8_t tipo = 0; };
   struct Live {
-    int cx, cz; Model terrain{}, roads{}, areas{}, buildings{}, buildingsFar{}, props{};
+    int cx, cz;
+    std::vector<PecaGPU> pecas;
     std::vector<PlaceInfo> places;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;
@@ -65,8 +80,10 @@ private:
   void worker();
   bool isLive(int cx, int cz) const;
   bool isRequested(int cx, int cz) const;
-  void upload(ChunkData &c);
+  /** Avança a chegada do bloco em `entrando` (uma etapa por quadro; malhas com orçamento de tempo). */
+  void integrar();
   void unload(std::size_t i);
+  void pedir(int cx, int cz); // põe na fila das threads (sob o mutex)
   Physics &phys;
   Terrain &ter;
   ChunkBuilder builder;
@@ -74,13 +91,27 @@ private:
   std::vector<std::pair<int, int>> requested; // pedidos ainda não enviados à GPU
   struct Falha { int cx, cz; double ate; };
   std::vector<Falha> falhas; // blocos que falharam (sem internet): só tenta de novo depois de 10 s
-  std::deque<std::pair<int, int>> todo;        // fila para as threads
+  std::deque<std::pair<int, int>> todo;        // fila para as threads (cada thread pega o mais perto de alvo)
+  struct Prebaixa { float x0, z0, x1, z1; int camada; };
+  std::deque<Prebaixa> baixar;                 // tarefas de prebaixar (só depois da fila de montagem)
+  int alvoCx = 0, alvoCz = 0;                  // bloco do jogador (sob o mutex): ordena a fila
   std::deque<std::unique_ptr<ChunkData>> prontos; // prontos para enviar
   std::mutex m;
   std::condition_variable cv;
   std::vector<std::thread> threads;
   std::atomic<int> inFlight{0};
   bool stop = false;
-  float distLonge = 1e9f, distLod = 650.f, distProps = 900.f;
+  float distLonge = 1e9f, distProps = 900.f;
+  // chegada em etapas (ver integrar): bloco pronto da thread, o Live sendo montado e onde parou
+  enum class Etapa : std::uint8_t { MALHAS, CORPOS, ENTRA };
+  std::unique_ptr<ChunkData> entrando;
+  Live novo{};
+  std::size_t proxPeca = 0;
+  Etapa etapa = Etapa::MALHAS;
+  int quadrosEntrando = 0;
+  mutable Material mat{}; // material único dos pedaços (o shader troca: névoa no desenho, profundidade na sombra)
+  std::chrono::steady_clock::time_point criado = std::chrono::steady_clock::now();
+  bool primeiroPronto = false;
+  static constexpr float ORCAMENTO_MS = 4.f; // tempo máximo de envio de malhas à GPU por quadro
   static constexpr int RADIUS = 1; // 3×3 blocos
 };
