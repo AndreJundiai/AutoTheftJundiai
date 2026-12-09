@@ -44,3 +44,31 @@ Cada rodada: quais logs foram lidos, o que apareceu e o que foi feito. A rodada 
 - **Mandar um log do celular de verdade** (pasta `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
   mostra a placa de vídeo, o FPS real e se o APK novo (LTO + símbolos ocultos) abriu os arquivos do APK.
 - Conferir a linha `desempenho:` no celular. Se ficar abaixo de 30 fps no Médio, ajustar a qualidade padrão.
+
+## Rodada 2 — 2026-12-09 (desempenho: mapa, protagonista e trânsito)
+
+Medidor por seção (`core/Perfil.hpp`) no teste `--teste-mapa 60` (alto, 1280×720, desenho por software no servidor):
+
+| | Antes | Depois |
+|---|---|---|
+| Quadro médio | ~235 ms | 154 ms |
+| Sombra | ~14 ms | 5 ms |
+| Cena | ~195 ms | 115 ms |
+| Física + IA | < 1,6 ms | igual |
+
+O que apareceu e o que foi corrigido:
+- **Cena desenhava quase todo o 3×3 de blocos** (recorte só por bloco de 800 m): blocos divididos em células
+  de 200 m com recorte pela câmera (`render/Frustum.hpp`) e pela névoa; sombra só das células perto.
+- **Bloco novo travava o quadro 10–20 ms**: chegada em etapas (malhas com orçamento de 4 ms, corpos, depois
+  grafo de ruas); mais threads de montagem e bloco mais perto primeiro; tiles baixados durante `acharDom`.
+- **Sombra 2048 em todo aparelho**: 1024 no médio e baixo.
+- **Protagonista "lento"**: velocidade seguia uma curva exponencial (0,3 s para correr, 0,5 s para parar) e o
+  joystick de toque não tinha zona morta e só corria na borda exata. Agora rampa linear (0,17 s / 0,13 s),
+  zona morta de 12%, corrida a partir de 85%, eixos separados dirigindo (`AjustePe`, `AjusteJoystick`).
+- **Câmbio do Jolt cortava a força ~0,8 s por marcha**: `AjusteCambio` com troca de 0,12 s.
+- **Trânsito**: carros longe (>110 m) atualizam a cada 4 quadros; fora da câmera não são desenhados.
+- ctest 4/4, 0 alocações no laço.
+
+### Para a próxima rodada
+- Animação dos personagens na placa de vídeo (GPU skinning) — começada no ramo `agente-gente`, não terminada.
+- Ainda falta um log do celular de verdade para ver o FPS real com estas mudanças.
