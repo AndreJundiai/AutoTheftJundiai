@@ -55,6 +55,9 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   }
   auto *ctl = new JPH::WheeledVehicleControllerSettings;
   ctl->mEngine.mMaxTorque = t == CarType::ESPORTIVO ? 620.f : t == CarType::PICAPE ? 520.f : 420.f;
+  ctl->mTransmission.mSwitchTime = AJUSTE_CAMBIO.troca;
+  ctl->mTransmission.mClutchReleaseTime = AJUSTE_CAMBIO.embreagem;
+  ctl->mTransmission.mSwitchLatency = AJUSTE_CAMBIO.espera;
   ctl->mDifferentials.resize(1);
   ctl->mDifferentials[0].mLeftWheel = 3; ctl->mDifferentials[0].mRightWheel = 2; // tração traseira
   vs.mController = ctl;

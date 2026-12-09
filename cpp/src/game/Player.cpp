@@ -55,19 +55,35 @@ void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(V
 Vector3 Player::position() const { RVec3 p = ch->GetPosition(); return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
 
 void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
-  const float target = in.run ? 6.0f : 3.2f;
-  // aceleração suave (não vai de 0 a 100% num quadro), como no jogo web
-  const float k = std::min(1.f, 10.f * dt);
-  vx += (in.mx * target - vx) * k;
-  vz += (in.mz * target - vz) * k;
+  const AjustePe &a = ajuste;
+  // velocidade pedida: direção × curva do empurrão (correr ignora a deflexão, como no JS)
+  const float m = std::min(1.f, std::sqrt(in.mx * in.mx + in.mz * in.mz));
+  float alvo = 0;
+  if (m > 1e-3f) alvo = in.run ? a.correr : a.andarMin + (a.andar - a.andarMin) * m;
+  const float dx = m > 1e-3f ? in.mx / m : 0.f, dz = m > 1e-3f ? in.mz / m : 0.f;
+  const float wx = dx * alvo, wz = dz * alvo;
+  // rampa linear até a velocidade pedida: acelera na mesma direção, freia (mais forte) para parar ou virar
+  const float ex = wx - vx, ez = wz - vz, el = std::sqrt(ex * ex + ez * ez);
+  if (el > 1e-5f) {
+    const bool ganhando = (wx * vx + wz * vz) >= (vx * vx + vz * vz) - 1e-4f; // só cresce na direção atual
+    const float passo = (ganhando ? a.acelerar : a.frear) * dt;
+    if (el <= passo) { vx = wx; vz = wz; }
+    else { vx += ex * (passo / el); vz += ez * (passo / el); }
+  }
   Vec3 v(vx, ch->GetLinearVelocity().GetY(), vz);
   if (ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround) v.SetY(0);
-  else v.SetY(v.GetY() - 9.81f * dt);
+  else v.SetY(v.GetY() - a.gravidade * dt);
   ch->SetLinearVelocity(v);
-  ch->ExtendedUpdate(dt, Vec3(0, -9.81f, 0), upd, phys.sys.GetDefaultBroadPhaseLayerFilter(Layer::MOVING),
+  ch->ExtendedUpdate(dt, Vec3(0, -a.gravidade, 0), upd, phys.sys.GetDefaultBroadPhaseLayerFilter(Layer::MOVING),
                      phys.sys.GetDefaultLayerFilter(Layer::MOVING), {}, {}, phys.temp());
   speed = std::sqrt(vx * vx + vz * vz);
-  if (speed > 0.25f) heading = std::atan2(vx, vz);
+  // rumo: segue o comando (resposta imediata); sem comando, a velocidade que sobrou
+  float qx = dx, qz = dz;
+  if (m <= 1e-3f) { if (speed <= a.paradoAbaixo) return; qx = vx; qz = vz; }
+  float d = std::atan2(qx, qz) - heading;
+  while (d > PI) d -= 2 * PI;
+  while (d < -PI) d += 2 * PI;
+  heading += d * std::min(1.f, a.giro * dt);
 }
 
 void Player::draw(float dt) {
@@ -75,7 +91,7 @@ void Player::draw(float dt) {
   if (animCount > 0) {
     const ModelAnimation &a = anims[walkAnim];
     // passo acompanha a velocidade; parado = quadro neutro
-    if (speed > 0.2f) animFrame += dt * 30.f * (speed / 1.4f);
+    if (speed > ajuste.paradoAbaixo) animFrame += dt * 30.f * (speed / 1.4f);
     else animFrame = 2; // parado: quadro neutro logo depois da pose de montagem (o quadro 0 é de braços abertos)
     UpdateModelAnimation(model, a, ANIM_FRAME_ARG(std::fmod(animFrame, float(ANIM_FRAMES(a)))));
   }

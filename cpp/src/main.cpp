@@ -704,7 +704,7 @@ int main(int argc, char **argv) {
       mapa->drawCasters(fc, Shadow::AREA * 0.75f, fog.depth);
       dom.drawCasters(fog.depth);
       for (Vehicle *v : cars) v->draw(phys, sombraMat);
-      transito.draw(sombraMat, simT);
+      transito.drawSombra(sombraMat, fc, Shadow::AREA * 0.75f, cam.position);
       Shadow::end();
     }
     Perfil::marca(Perfil::SOMBRA);
@@ -728,7 +728,7 @@ int main(int argc, char **argv) {
       Manchas::end();
     }
     for (Vehicle *v : cars) v->draw(phys, carMat);
-    transito.draw(carMat, simT);
+    transito.draw(carMat, simT, cam);
     gente.comecar(cam.position);
     pedestres.draw(carMat);
     if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));

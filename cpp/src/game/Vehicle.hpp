@@ -4,6 +4,18 @@
 #include "physics/Physics.hpp"
 #include <Jolt/Physics/Vehicle/VehicleConstraint.h>
 
+/**
+ * AJUSTE DO CÂMBIO (dados). O padrão do Jolt corta o motor 0,5 s a cada troca de marcha e ainda solta a
+ * embreagem em 0,3 s: de 0 a 80 km/h são umas três trocas, ~2 s sem força — o carro parecia "preso". Câmbio
+ * automático de jogo: troca rápida e embreagem firme. O torque máximo continua o de cada modelo.
+ */
+struct AjusteCambio {
+  float troca = 0.12f;      // s sem torque durante a troca (Jolt: 0,5)
+  float embreagem = 0.12f;  // s para a embreagem voltar a pegar tudo (Jolt: 0,3)
+  float espera = 0.3f;      // s mínimos entre duas trocas (Jolt: 0,5)
+};
+inline constexpr AjusteCambio AJUSTE_CAMBIO{};
+
 /** Comandos do motorista (vêm do teclado, do joystick de toque ou da IA). Separado da física. */
 struct DriveInput { float throttle = 0, steer = 0, brake = 0, handbrake = 0; };
 

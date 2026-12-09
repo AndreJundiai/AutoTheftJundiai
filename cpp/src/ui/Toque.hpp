@@ -3,16 +3,33 @@
 #include "core/Entrada.hpp"
 /**
  * Controles de TOQUE no estilo do jogo JS no celular (src/ui/TouchControls.js + hud.css, "pointer: coarse"):
- *  - joystick FLUTUANTE: nasce onde o dedo encosta na área da esquerda (42% × 62% de baixo); raio 55;
+ *  - joystick FLUTUANTE: nasce onde o dedo encosta na área da esquerda (42% × 62% de baixo); raio 55 (AjusteJoystick);
  *  - arrastar o dedo no resto da tela gira a câmera;
  *  - botões redondos à direita (grade como a do JS): E grande; FREIO e BUZINA só dirigindo; TÁXI; GUIA abaixo do minimapa.
  * As posições ficam num lugar só (BotoesToque) para o desenho e o toque baterem. Medidas no espaço lógico (uiW × uiH).
  */
+/**
+ * AJUSTE DO JOYSTICK DE TOQUE (dados). O de antes era linear desde o centro, sem zona morta, e só corria com o
+ * dedo a 95% do raio: meio empurrão dava 1,6 m/s (metade do andar) e correr exigia acertar a borda exata.
+ * Agora: zona morta pequena no centro, a deflexão útil vai da zona morta até `cheio` (andar no máximo / volante
+ * todo / acelerador todo) e dali até a borda é correr. Dirigindo, cada eixo tem a sua zona morta para virar
+ * sem frear e acelerar sem virar sem querer.
+ */
+struct AjusteJoystick {
+  float raio = 55.f;        // px lógicos: deslocamento do pino até a borda (o desenho usa o mesmo)
+  float zonaMorta = 0.12f;  // fração do raio parada no centro (tremida do dedo)
+  float cheio = 0.80f;      // fração do raio que já dá 100% (andar máximo, volante e acelerador todos)
+  float correrA = 0.85f;    // fração do raio a partir da qual corre (a pé)
+  float zonaEixo = 0.15f;   // dirigindo: zona morta de cada eixo (acelerador × volante)
+  float arrasta = 1.0f;     // dedo além da borda puxa a base junto (1 = sim): voltar o dedo inverte na hora
+};
+
 struct Toque {
   bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false;
   int stickId = -1; Vector2 stickO{};        // dedo do joystick e onde encostou
   int camId = -1; Vector2 camAntes{};        // dedo que gira a câmera
   bool dirigindo = false;                    // muda os botões (freio e buzina só no carro)
+  AjusteJoystick ajuste;
 };
 /** Onde fica cada botão (o desenho e o toque usam o mesmo lugar). */
 struct BotoesToque { Vector2 e, freio, buzina, taxi, guia; float rE, rM, rT; };

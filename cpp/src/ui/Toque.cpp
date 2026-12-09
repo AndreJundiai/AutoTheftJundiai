@@ -20,6 +20,11 @@ BotoesToque botoes() {
   return b;
 }
 static bool dentro(Vector2 p, Vector2 c, float r) { const float dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy <= (r + 6) * (r + 6); }
+/** Zona morta de um eixo, reescalada (a saída ainda vai de 0 a ±1). */
+static float eixo(float v, float zona) {
+  const float a = std::fabs(v);
+  return a <= zona ? 0.f : std::copysign(std::fmin(1.f, (a - zona) / (1.f - zona)), v);
+}
 void ler(Toque &tq, FrameInput &in) {
   const int n = GetTouchPointCount();
   const float W = uiW(), H = uiH();
@@ -42,17 +47,33 @@ void ler(Toque &tq, FrameInput &in) {
     else if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; camViu = true; }
   }
   tq.jx = tq.jy = 0;
+  const AjusteJoystick &aj = tq.ajuste;
+  float ux = 0, uy = 0, bruto = 0; // direção do dedo (unitária) e deflexão bruta (0..1)
   if (stickViu) {
     for (int i = 0; i < n; ++i) if (GetTouchPointId(i) == tq.stickId) {
       const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
-      const float dx = p.x - tq.stickO.x, dy = p.y - tq.stickO.y, d = std::sqrt(dx * dx + dy * dy), R = 55.f, k = d > R ? R / d : 1.f;
-      tq.jx = dx * k / R; tq.jy = dy * k / R;
+      float dx = p.x - tq.stickO.x, dy = p.y - tq.stickO.y;
+      float d = std::sqrt(dx * dx + dy * dy);
+      const float R = aj.raio;
+      if (d > R && aj.arrasta > 0) { // base flutuante segue o dedo: o pino fica na borda e voltar responde na hora
+        tq.stickO.x += dx * (1.f - R / d); tq.stickO.y += dy * (1.f - R / d);
+        dx = p.x - tq.stickO.x; dy = p.y - tq.stickO.y; d = R;
+      }
+      const float k = d > R ? R / d : 1.f;
+      tq.jx = dx * k / R; tq.jy = dy * k / R; // posição do pino (desenho)
+      bruto = std::fmin(1.f, d / R);
+      if (d > 1e-3f) { ux = dx / d; uy = dy / d; }
     }
   } else tq.stickId = -1;
+  // curva: zona morta → 0, `cheio` → 1 (o que sobra até a borda é correr)
+  const float m = Clamp((bruto - aj.zonaMorta) / (aj.cheio - aj.zonaMorta), 0.f, 1.f);
   if (!camViu) tq.camId = -1;
   tq.e = eA && !tq.e ? (in.pressE = true, true) : eA; // borda de subida = apertou
-  in.fwd = -tq.jy; in.side = tq.jx; in.handbrake = in.handbrake || tq.freio;
-  in.run = in.run || (!tq.dirigindo && std::sqrt(tq.jx * tq.jx + tq.jy * tq.jy) > 0.95f); // joystick no limite = correr (como no JS)
+  if (tq.dirigindo) { // cada eixo com a sua zona morta, reescalado para chegar a 100%
+    in.fwd = eixo(-uy * m, aj.zonaEixo); in.side = eixo(ux * m, aj.zonaEixo);
+  } else { in.fwd = -uy * m; in.side = ux * m; }
+  in.handbrake = in.handbrake || tq.freio;
+  in.run = in.run || (!tq.dirigindo && bruto >= aj.correrA); // joystick perto da borda = correr (como no JS)
   tq.t = tA; tq.g = gA;
 }
 /** Botão redondo do JS: fundo escuro translúcido, borda clara; amarelo enquanto apertado. */
@@ -72,7 +93,7 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   const unsigned char a = ativo ? 255 : 140;
   DrawCircleV(c, 60, Color{255, 255, 255, (unsigned char)(26 * a / 255)});
   DrawRing(c, 58, 60, 0, 360, 48, Color{255, 255, 255, (unsigned char)(85 * a / 255)});
-  const Vector2 k{c.x + tq.jx * 55, c.y + tq.jy * 55};
+  const Vector2 k{c.x + tq.jx * tq.ajuste.raio, c.y + tq.jy * tq.ajuste.raio};
   DrawCircleV({k.x, k.y + 2}, 25, Color{0, 0, 0, (unsigned char)(60 * a / 255)});
   DrawCircleV(k, 25, Color{255, 255, 255, (unsigned char)(204 * a / 255)});
   botao(fb, b.e, b.rE, "E", 30, tq.e);
