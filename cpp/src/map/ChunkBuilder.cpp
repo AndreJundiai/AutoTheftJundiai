@@ -30,6 +30,63 @@ void roadStyle(const std::string &cls, float &w, int &rank, bool &car) {
   for (const R &r : T) if (cls == r.c) { w = r.w; rank = r.r; car = r.car; return; }
   w = 0; rank = 0; car = false;
 }
+
+/** Junta `b` no fim de `a` (mesma ordem dos triângulos: o chão sai terreno → áreas → ruas, como antes). */
+void anexar(MeshData &a, const MeshData &b) {
+  a.pos.insert(a.pos.end(), b.pos.begin(), b.pos.end()); a.nrm.insert(a.nrm.end(), b.nrm.begin(), b.nrm.end());
+  a.uv.insert(a.uv.end(), b.uv.begin(), b.uv.end()); a.inf.insert(a.inf.end(), b.inf.begin(), b.inf.end());
+  a.col.insert(a.col.end(), b.col.begin(), b.col.end());
+}
+
+/**
+ * Divide a sopa de triângulos `m` pelas células do bloco (o centro de cada triângulo decide a célula) e cria um
+ * pedaço por célula — mais de um se passar de MAX_VERTS. A caixa de cada pedaço cobre TODOS os seus vértices, então
+ * um prédio que atravessa a divisa entra inteiro nas caixas das duas células (o recorte nunca abre buraco).
+ * Roda na thread de carregamento (aloca à vontade); a ordem dos triângulos dentro da célula é preservada.
+ */
+void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, std::vector<PecaMalha> &out) {
+  const std::size_t nTri = m.verts() / 3;
+  if (!nTri) return;
+  constexpr int N = ChunkData::CELULAS;
+  constexpr float LADO = ChunkData::SIZE / N;
+  std::vector<std::uint8_t> cel(nTri);
+  int conta[N * N] = {};
+  for (std::size_t t = 0; t < nTri; ++t) {
+    const float *p = &m.pos[t * 9];
+    const float cx = (p[0] + p[3] + p[6]) * (1.f / 3.f), cz = (p[2] + p[5] + p[8]) * (1.f / 3.f);
+    const int ix = std::clamp(int(std::floor((cx - x0) / LADO)), 0, N - 1), iz = std::clamp(int(std::floor((cz - z0) / LADO)), 0, N - 1);
+    cel[t] = std::uint8_t(iz * N + ix);
+    ++conta[cel[t]];
+  }
+  constexpr std::size_t MAX_TRI = ChunkData::MAX_VERTS / 3;
+  for (int c = 0; c < N * N; ++c) {
+    std::size_t resta = std::size_t(conta[c]), t = 0;
+    while (resta) {
+      const std::size_t n = std::min(resta, MAX_TRI);
+      PecaMalha pc; pc.tipo = tipo;
+      MeshData &d = pc.malha;
+      d.pos.reserve(n * 9); d.nrm.reserve(n * 9); d.uv.reserve(n * 6); d.inf.reserve(n * 6); d.col.reserve(n * 12);
+      Vector3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+      for (std::size_t k = 0; k < n; ++t) {
+        if (cel[t] != c) continue;
+        d.pos.insert(d.pos.end(), m.pos.begin() + std::ptrdiff_t(t * 9), m.pos.begin() + std::ptrdiff_t(t * 9 + 9));
+        d.nrm.insert(d.nrm.end(), m.nrm.begin() + std::ptrdiff_t(t * 9), m.nrm.begin() + std::ptrdiff_t(t * 9 + 9));
+        d.uv.insert(d.uv.end(), m.uv.begin() + std::ptrdiff_t(t * 6), m.uv.begin() + std::ptrdiff_t(t * 6 + 6));
+        d.inf.insert(d.inf.end(), m.inf.begin() + std::ptrdiff_t(t * 6), m.inf.begin() + std::ptrdiff_t(t * 6 + 6));
+        d.col.insert(d.col.end(), m.col.begin() + std::ptrdiff_t(t * 12), m.col.begin() + std::ptrdiff_t(t * 12 + 12));
+        for (int v = 0; v < 3; ++v) {
+          const float *p = &m.pos[t * 9 + std::size_t(v) * 3];
+          lo = {std::min(lo.x, p[0]), std::min(lo.y, p[1]), std::min(lo.z, p[2])};
+          hi = {std::max(hi.x, p[0]), std::max(hi.y, p[1]), std::max(hi.z, p[2])};
+        }
+        ++k;
+      }
+      pc.caixa = {lo, hi};
+      out.push_back(std::move(pc));
+      resta -= n;
+    }
+  }
+}
 }
 
 ChunkBuilder::ChunkBuilder(const Projection &p, Terrain &t)
@@ -646,19 +703,24 @@ DomPose ChunkBuilder::acharDom(float sx, float sz) {
   return p;
 }
 
+void ChunkBuilder::prebaixar(float x0, float z0, float x1, float z1, int camada) {
+  std::vector<std::uint8_t> bytes; // só baixa para o cache em disco (sem decodificar): a montagem lê de lá depois
+  switch (camada) {
+  case 0: ter.ensure(x0, z0, x1, z1); break;
+  case 1: paraCadaTile(x0, z0, x1, z1, 14, [&](int tx, int ty) { pmPlaces.tile(14, tx, ty, bytes); }); break;
+  case 2: paraCadaTile(x0, z0, x1, z1, 14, [&](int tx, int ty) { pmBuild.tile(14, tx, ty, bytes); }); break;
+  case 3: paraCadaTile(x0, z0, x1, z1, 14, [&](int tx, int ty) { pmTrans.tile(14, tx, ty, bytes); }); break;
+  default: paraCadaTile(x0, z0, x1, z1, 13, [&](int tx, int ty) { pmBase.tile(13, tx, ty, bytes); }); break;
+  }
+}
+
 bool ChunkBuilder::build(ChunkData &c) {
   c.x0 = c.cx * ChunkData::SIZE; c.z0 = c.cz * ChunkData::SIZE;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
   ter.ensure(c.x0 - 20, c.z0 - 20, x1 + 20, z1 + 20);
   buildTerrain(c);
-  double lonA, latA, lonB, latB;
-  proj.toLonLat(c.x0, z1, lonA, latA); proj.toLonLat(x1, c.z0, lonB, latB); // canto sudoeste e nordeste
   Obra o;
-  auto faixa = [&](int z, auto &&fn) {
-    const int tx0 = int(TileMath::lon2x(lonA, z)), tx1 = int(TileMath::lon2x(lonB, z));
-    const int ty0 = int(TileMath::lat2y(latB, z)), ty1 = int(TileMath::lat2y(latA, z));
-    for (int tx = tx0; tx <= tx1; ++tx) for (int ty = ty0; ty <= ty1; ++ty) fn(tx, ty);
-  };
+  auto faixa = [&](int z, auto &&fn) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); };
   // 1º os lugares (dizem o que é cada prédio), 2º prédios, ruas e áreas, 3º calçadas e árvores
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmPlaces, "p", 14, tx, ty)) if (const MVT::Layer *L = t->layer("place")) buildPlaces(c, *L, 14, tx, ty); });
   faixa(14, [&](int tx, int ty) {
@@ -681,6 +743,13 @@ bool ChunkBuilder::build(ChunkData &c) {
     auto r = JPH::MeshShapeSettings(V, I).Create();
     if (r.IsValid()) c.buildShape = r.Get();
   }
+  // divide as malhas em células de 200 m (recorte fino no desenho e na sombra) e solta as malhas inteiras
+  MeshData solo = std::move(c.terrain);
+  anexar(solo, c.areas); anexar(solo, c.roads);
+  particionar(solo, Peca::SOLO, c.x0, c.z0, c.pecas);
+  particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, c.pecas);
+  particionar(c.props, Peca::PROPS, c.x0, c.z0, c.pecas);
+  c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {};
   c.ok = c.groundShape != nullptr;
   return c.ok;
 }

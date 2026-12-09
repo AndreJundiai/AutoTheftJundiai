@@ -197,7 +197,8 @@ int main(int argc, char **argv) {
     if (comTitulo) { EnableCursor(); quadroTitulo(0.02f, "relevo da cidade", false); } else carregando(nullptr);
     ter.ensure(-60, -60, 60, 60);
     ter.setOrigin();
-    mapa = std::make_unique<Streamer>(phys, proj, ter, 2);
+    mapa = std::make_unique<Streamer>(phys, proj, ter); // threads conforme os núcleos
+    mapa->prebaixar(0, 0); // a rede já baixa os 3×3 blocos enquanto o acharDom roda
     mapa->setGuia(&guia);
     // Dom Olívio: acha o lugar pelas ruas (baixa o tile de ruas na 1ª vez) ANTES dos blocos de perto, que já saem com
     // o relevo nivelado e sem os prédios genéricos ali. Numa thread: o título continua respondendo.
@@ -343,8 +344,10 @@ int main(int argc, char **argv) {
     const char *sEnv = std::getenv("ATJ_SOMBRA");
     sombraOn = sEnv ? sEnv[0] != '0' : qualidade >= 1; // como o JS: sombra do sol no Médio e no Alto
     linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? 560.f : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
-    Fog::floatu(fog.sh, fog.locDensity, qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : 1.f / 520.f);
-    if (mapa) { if (qualidade == 0) mapa->setDistancias(1000.f, 380.f, 520.f); else if (qualidade == 1) mapa->setDistancias(1400.f, 500.f, 700.f); }
+    const float nevoa = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : 1.f / 520.f;
+    Fog::floatu(fog.sh, fog.locDensity, nevoa);
+    if (mapa) mapa->setNevoa(nevoa); // distâncias de desenho = névoa opaca (nada some antes de a névoa cobrir)
+    if (qualidade < 2 && sombra.res != Shadow::RES_CELULAR) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, Shadow::RES_CELULAR); }
     transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
     pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
   }
