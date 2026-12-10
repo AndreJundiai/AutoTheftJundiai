@@ -34,6 +34,10 @@ float gMedia = 0;           // média móvel do tempo de quadro (s)
 double gUltResumo = 0; int gQuadros = 0; double gSomaDt = 0; float gPiorJanela = 0;
 int gFd = -1;               // descritor do arquivo para o pegador de falhas (só funções seguras em sinal)
 bool gDentro = false;      // proteção contra reentrada (um erro dentro do próprio log)
+// tela de diagnóstico: placa de vídeo (fixas) + anel das últimas linhas importantes
+constexpr int DIAG_GL = 6, DIAG_ANEL = 16, DIAG_COL = 150;
+char gDiagGl[DIAG_GL][DIAG_COL]; int gNGl = 0;
+char gDiagAnel[DIAG_ANEL][DIAG_COL]; int gNAnel = 0, gIniAnel = 0;
 const auto gInicio = std::chrono::steady_clock::now(); // relógio próprio: o GetTime do raylib não vale antes do InitWindow nem depois do CloseWindow
 
 const char *nomeNivel(int n) {
@@ -48,6 +52,16 @@ void gravar(int nivel, const char *msg) {
   if (gDentro) return;
   gDentro = true;
   if (nivel >= LOG_WARNING) { if (nivel == LOG_WARNING) ++gAvisos; else ++gErros; }
+  // guarda para a tela de diagnóstico (cópia em memória fixa)
+  if (std::strncmp(msg, "    > ", 6) == 0) { // raylib: "    > Vendor: / Renderer: / Version: / GLSL:" (placa de vídeo)
+    if (gNGl < DIAG_GL && (std::strstr(msg, "Vendor") || std::strstr(msg, "Renderer") || std::strstr(msg, "Version") || std::strstr(msg, "GLSL")))
+      std::snprintf(gDiagGl[gNGl++], DIAG_COL, "%s", msg + 6);
+  } else if (std::strstr(msg, "possible loss of data")) { // aviso inofensivo do raylib (índices u32→u16 do Nathan)
+  } else if (nivel >= LOG_WARNING || std::strncmp(msg, "ATJ:", 4) == 0 || std::strncmp(msg, "DISPLAY:", 8) == 0) {
+    const int k = (gIniAnel + gNAnel) % DIAG_ANEL;
+    std::snprintf(gDiagAnel[k], DIAG_COL, "%s%s", nivel >= LOG_ERROR ? "ERRO " : nivel == LOG_WARNING ? "AVISO " : "", msg);
+    if (gNAnel < DIAG_ANEL) ++gNAnel; else gIniAnel = (gIniAnel + 1) % DIAG_ANEL;
+  }
   const double t = std::chrono::duration<double>(std::chrono::steady_clock::now() - gInicio).count(); // s desde o início
   if (gArq) {
     std::fprintf(gArq, "[%8.2f] %s %s\n", t, nomeNivel(nivel), msg);
@@ -174,4 +188,11 @@ void quadro(float dt, double agora, const char *onde) {
 const char *arquivo() { return gCaminho; }
 int avisos() { return gAvisos; }
 int erros() { return gErros; }
+int nDiag() { return gNGl + gNAnel; }
+const char *diag(int i) {
+  if (i < 0) return "";
+  if (i < gNGl) return gDiagGl[i];
+  i -= gNGl;
+  return i < gNAnel ? gDiagAnel[(gIniAnel + i) % DIAG_ANEL] : "";
+}
 }

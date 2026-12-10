@@ -26,4 +26,11 @@ void quadro(float dt, double agora, const char *onde);
 const char *arquivo();
 int avisos();
 int erros();
+/**
+ * Linhas para a tela de DIAGNÓSTICO no jogo (o arquivo de log fica numa pasta escondida no Android 11+):
+ * as linhas da placa de vídeo (GL:) e as últimas linhas importantes (avisos, erros, desempenho, perfil, ATJ).
+ * Memória fixa; ler não aloca.
+ */
+int nDiag();
+const char *diag(int i);
 }

@@ -370,6 +370,7 @@ int main(int argc, char **argv) {
   int cardLugar = -1; float cardT = 0; // cartão do Guia (curiosidade do lugar visitado)
   char rua[96] = "Jundiaí"; float ruaT = 0;
   bool debugHud = std::getenv("ATJ_DEBUG") != nullptr; int dia = 1;
+  bool diagOn = std::getenv("ATJ_DIAG") != nullptr; // tela de diagnóstico (toque no "fps" no celular, F4 no PC)
 
   const float STEP = 1.f / 60.f;
   float acc = 0, simT = 0;
@@ -759,6 +760,24 @@ int main(int argc, char **argv) {
     }
     if (toque.on) ToqueUi::desenhar(toque, fontes.bold, guiaAberto && Plataforma::celular());
     if (Plataforma::celular() || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
+    { // ---- DIAGNÓSTICO: no Android 11+ a pasta do log fica escondida; aqui o jogador vê (e tira print) do essencial ----
+      const Vector2 m = Vector2Scale(GetMousePosition(), 1.f / gUi);
+      if (IsKeyPressed(KEY_F4) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && m.y < 24.f && std::fabs(m.x - uiW() * 0.5f) < 40.f)) diagOn = !diagOn;
+      if (diagOn) {
+        const float x = 8.f, w = uiW() - 16.f, tam = 8.f, lh = 9.5f;
+        const int n = Log::nDiag();
+        Hud::cartao(x, 26.f, w, 46.f + lh * float(n), 225);
+        float y = 31.f;
+        Hud::texto(fontes.bold, "DIAGNOSTICO - tire um print e mande (toque no fps para fechar)", x + 6, y, 9, Color{255, 212, 0, 255}, false); y += 12.f;
+        Hud::texto(fontes.reg, TextFormat("versao %s | tela %dx%d | qualidade %d | %d fps | quadro %.1f ms", ATJ_VERSAO, GetScreenWidth(), GetScreenHeight(), qualidade, GetFPS(), double(GetFrameTime() * 1000.f)), x + 6, y, tam, WHITE, false); y += lh;
+        { static char pb[256]; Hud::texto(fontes.reg, Perfil::linha(pb, sizeof pb), x + 6, y, tam, Color{160, 220, 255, 255}, false); } y += lh + 3.f;
+        for (int i = 0; i < n; ++i, y += lh) {
+          const char *l = Log::diag(i);
+          const Color c = l[0] == 'E' && l[1] == 'R' ? Color{255, 110, 110, 255} : l[0] == 'A' && l[1] == 'V' ? Color{255, 200, 90, 255} : Color{220, 220, 220, 255};
+          Hud::texto(fontes.reg, l, x + 6, y, tam, c, false);
+        }
+      }
+    }
     EndMode2D();
     Perfil::marca(Perfil::HUD);
     EndDrawing();
