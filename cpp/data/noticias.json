@@ -1,0 +1,150 @@
+{
+  "_sobre": "Notícias reais de Jundiaí que viram cenas no jogo (live/Noticias). Só tipo + lugar + manchete; nomes de pessoas não são usados. Fontes públicas em tempo real; dá para acrescentar mais aqui sem mexer no código. Notícias com vítimas fatais ou crimes contra pessoas (lista 'excluir') ficam de fora por respeito às vítimas.",
+  "atualizarMinutos": 10,
+  "idadeMaximaHoras": 48,
+  "maxEventos": 8,
+  "fontes": [
+    {
+      "nome": "Google Notícias",
+      "url": "https://news.google.com/rss/search?q=Jundia%C3%AD+(acidente+OR+batida+OR+roubo+OR+assalto+OR+furto+OR+tr%C3%A2nsito+OR+congestionamento+OR+inc%C3%AAndio+OR+alagamento+OR+pol%C3%ADcia)+when:2d&hl=pt-BR&gl=BR&ceid=BR:pt-419"
+    },
+    {
+      "nome": "g1 Campinas e região",
+      "url": "https://g1.globo.com/rss/g1/sp/campinas-regiao/"
+    }
+  ],
+  "cidade": [
+    "jundiaí",
+    "jundiai",
+    "jj:"
+  ],
+  "foraDaCidade": [
+    "itupeva",
+    "várzea paulista",
+    "campo limpo",
+    "louveira",
+    "itatiba",
+    "cajamar",
+    "cabreúva",
+    "jarinu"
+  ],
+  "excluir": [
+    "estupr",
+    "abuso",
+    "criança",
+    "crianças",
+    "menor de idade",
+    "bebê",
+    "morre",
+    "morte",
+    "morto",
+    "morta",
+    "mortos",
+    "óbito",
+    "homicídio",
+    "feminicídio",
+    "assassin",
+    "suicíd",
+    "violência doméstica",
+    "contra a ex",
+    "bárbaro",
+    "corpo de",
+    "sequestr",
+    "cárcere",
+    "matar",
+    "matou",
+    "mata ",
+    "facad",
+    "esfaque",
+    "ex-companheir",
+    "ex-mulher",
+    "ex-namorad",
+    "agred",
+    "agress",
+    "tortur",
+    "baleado",
+    "ferido a tiro"
+  ],
+  "tipos": [
+    {
+      "id": "acidente",
+      "rotulo": "Acidente",
+      "palavras": [
+        "acidente",
+        "batida",
+        "colisão",
+        "capota",
+        "atropel",
+        "tomba",
+        "engavetamento"
+      ]
+    },
+    {
+      "id": "roubo",
+      "rotulo": "Ocorrência policial",
+      "palavras": [
+        "roubo",
+        "assalto",
+        "furto",
+        "criminoso",
+        "suspeito",
+        "preso",
+        "polícia",
+        "tiroteio",
+        "perseguição",
+        "refém"
+      ]
+    },
+    {
+      "id": "transito",
+      "rotulo": "Trânsito",
+      "palavras": [
+        "trânsito",
+        "congestionamento",
+        "interdição",
+        "interditad",
+        "lentidão",
+        "obra",
+        "bloqueio"
+      ]
+    },
+    {
+      "id": "alagamento",
+      "rotulo": "Alagamento",
+      "palavras": [
+        "alagamento",
+        "alagad",
+        "enchente",
+        "chuva forte",
+        "temporal",
+        "queda de árvore"
+      ]
+    },
+    {
+      "id": "incendio",
+      "rotulo": "Incêndio",
+      "palavras": [
+        "incêndio",
+        "fogo",
+        "bombeiros",
+        "chamas"
+      ]
+    }
+  ],
+  "prefixosLugar": [
+    "rua",
+    "avenida",
+    "av.",
+    "rodovia",
+    "estrada",
+    "praça",
+    "marginal",
+    "viaduto",
+    "bairro",
+    "vila",
+    "jardim",
+    "parque",
+    "centro"
+  ],
+  "geocodificar": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&viewbox=-47.05,-23.05,-46.75,-23.35&bounded=1&q="
+}

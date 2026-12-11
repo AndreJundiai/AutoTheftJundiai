@@ -30,6 +30,8 @@
 #include "ui/Minimapa.hpp"
 #include "ui/Toque.hpp"
 #include "ui/HudJogo.hpp"
+#include "live/Noticias.hpp"
+#include "live/CenaReal.hpp"
 #include "core/Entrada.hpp"
 #include "core/CameraRig.hpp"
 #include "world/DomOlivio.hpp"
@@ -251,6 +253,10 @@ int main(int argc, char **argv) {
   if (!usaMapa) world.build(phys);
   // ---- fase 4: índice dos lugares do Guia (thread), missões em Lua, táxi, NPCs com nome ----
   PlacesIndex lugaresIdx(proj, guia);
+  // ---- notícias reais de Jundiaí → cenas no mapa (thread própria; nos testes só com ATJ_NOTICIAS=1) ----
+  Live::Noticias noticias;
+  if (!teste || std::getenv("ATJ_NOTICIAS")) noticias.iniciar(arquivo("noticias.json", ATJ_MISSOES), proj);
+  Minimapa::Ponto ptsNoticias[Live::MAX_EVENTOS]; int nPtsNoticias = 0;
   if (usaMapa) lugaresIdx.start();
   Missions missoes(guia, lugaresIdx);
   const bool temMissoes = usaMapa && missoes.load(arquivo("missoes.lua", ATJ_MISSOES)) && !testeMapa && !testeFotos;
@@ -611,6 +617,21 @@ int main(int argc, char **argv) {
         }
     }
 
+    { // notícias reais: a thread publicou lista nova? (cópia sem alocar)
+      int novas = 0;
+      if (noticias.sincronizar(novas)) {
+        Log::info("ATJ: noticias reais: %d na cidade (%d novas)", noticias.n, novas);
+        for (int i = 0; i < noticias.n; ++i) Log::info("ATJ: noticia %s | %s | %s", noticias.eventos[std::size_t(i)].rotulo, noticias.eventos[std::size_t(i)].localExato ? noticias.eventos[std::size_t(i)].lugar : "local aproximado", noticias.eventos[std::size_t(i)].titulo);
+        if (novas > 0 && noticias.n > 0) {
+          const Live::EventoReal &e = noticias.eventos[0];
+          std::snprintf(toast, sizeof toast, "Notícia real em Jundiaí — %s: %s", e.rotulo, e.titulo);
+          toastT = 7;
+        }
+        if (std::getenv("ATJ_NOTICIA_AQUI")) // teste visual: traz as cenas para perto do jogador (anel de 25 m)
+          for (int i = 0; i < noticias.n; ++i) { const float a = float(i) * 0.785f; noticias.eventos[std::size_t(i)].x = foco.x + std::cos(a) * 25.f; noticias.eventos[std::size_t(i)].z = foco.z + std::sin(a) * 25.f; noticias.eventos[std::size_t(i)].tipo = Live::TipoEvento(i % int(Live::TipoEvento::N)); }
+        nPtsNoticias = CenaReal::pontos(noticias, ptsNoticias, Live::MAX_EVENTOS);
+      }
+    }
     Perfil::marca(Perfil::IA);
     // ---- eventos → HUD (o HUD não conhece a máquina de estados) ----
     bus.drain([&](const Event &e) {
@@ -738,6 +759,7 @@ int main(int argc, char **argv) {
     if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
     taxi.draw(pedestres, carMat, simT);
     npcs.draw(pedestres, carMat);
+    CenaReal::desenhar3D(noticias, cam.position, simT, mapa ? +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); } : nullptr, mapa.get());
     { // coluna de luz no destino (missão > táxi > GPS do Guia)
       float bx, bz; bool tem = temMissoes && missoes.marcador(bx, bz);
       Color bc{255, 212, 0, 110};
@@ -755,8 +777,9 @@ int main(int argc, char **argv) {
       const HudJogo::Ctx hc{fontes, phys, player, ee, mapa.get(), transito, pedestres, grafo, missoes, taxi, guia, lugaresIdx, npcs,
                             procurado, tc, toque, visitado, hora, dia, simT, dt, dinheiro, yaw, debugHud, comSombra, temMissoes, temMarc,
                             marcX, marcZ, nVisitados, cardLugar, cardT, toast, toastT, dialogo, dialogoT, guiaAberto, guiaTopo, guiaSel,
-                            gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT};
+                            gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, ptsNoticias, nPtsNoticias};
       HudJogo::desenhar(hc);
+      CenaReal::desenharCartao(noticias, foco.x, foco.z, fontes, uiW(), uiH());
     }
     if (toque.on) ToqueUi::desenhar(toque, fontes.bold, guiaAberto && Plataforma::celular());
     if (Plataforma::celular() || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
@@ -860,6 +883,7 @@ int main(int argc, char **argv) {
   gente.unload();
   UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
   Som::shutdown();
+  noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)
   Http::shutdown();
   CloseWindow();
   Log::encerrar();

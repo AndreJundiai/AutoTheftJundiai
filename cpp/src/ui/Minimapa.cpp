@@ -26,7 +26,7 @@ bool cortaCirculo(Vector2 &p, Vector2 &q, Vector2 c, float R) {
 }
 /** Minimapa REDONDO (como o do jogo JS): ruas reais girando com a câmera, viaturas piscando, alvo e destino. */
 void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT,
-                     float cx, float cy, float R) {
+                     float cx, float cy, float R, const Ponto *pontos, int nPontos) {
   const float k = R / 240.f, cs = std::cos(yaw), sn = std::sin(yaw);
   auto tela = [&](float x, float z) { const float dx = x - px, dz = z - pz; return Vector2{cx + (dx * cs - dz * sn) * k, cy + (dx * sn + dz * cs) * k}; };
   const Vector2 C{cx, cy};
@@ -44,6 +44,14 @@ void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float y
     const Vector2 p = tela(tr.x[std::size_t(i)], tr.z[std::size_t(i)]);
     if (std::hypot(p.x - cx, p.y - cy) > R - 5) continue;
     DrawCircleV(p, 4.5f, tr.alvo[std::size_t(i)] ? Color{255, 160, 0, 255} : pisca ? Color{255, 50, 50, 255} : Color{60, 100, 255, 255});
+  }
+  for (int i = 0; i < nPontos; ++i) { // notícias reais: losango piscando devagar, preso na borda
+    Vector2 p = tela(pontos[i].x, pontos[i].z);
+    const float dx = p.x - cx, dy = p.y - cy, d = std::sqrt(dx * dx + dy * dy), Rm = R - 7;
+    if (d > Rm) { p.x = cx + dx / d * Rm; p.y = cy + dy / d * Rm; }
+    const float r = 5.f + (int(simT * 2) % 2 ? 1.f : 0.f);
+    DrawPoly(p, 4, r + 1.5f, 0, Color{20, 20, 20, 255});
+    DrawPoly(p, 4, r, 0, pontos[i].c);
   }
   if (temMarc) {
     Vector2 p = tela(mx, mz);

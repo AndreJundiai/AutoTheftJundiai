@@ -1,4 +1,5 @@
 #pragma once
+#include "ui/Minimapa.hpp"
 #include "raylib.h"
 #include "render/Hud.hpp"
 #include <array>
@@ -33,6 +34,7 @@ struct Ctx {
   Vector3 foco;
   bool escondeMinimapa; // capturas do teste (vista do alto) sem o minimapa
   char *rua; std::size_t ruaCap; float &ruaT;
+  const Minimapa::Ponto *pontos = nullptr; int nPontos = 0; // notícias reais no minimapa
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */
 void desenhar(const Ctx &c);

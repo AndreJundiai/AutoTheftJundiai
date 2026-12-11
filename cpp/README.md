@@ -231,3 +231,14 @@ salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (Ope
 
 4. **Missões, táxi, Guia de Jundiaí, NPCs com nome**, lendo os mesmos JSON do jogo web; roteiros em Lua.
 5. **HUD completo, toque, som (miniaudio)** e builds: PC e Android (NDK) prontos; falta a web (Emscripten → GitHub Pages).
+
+## Notícias reais de Jundiaí no mapa (`src/live/`)
+
+- `live/Noticias` — thread própria: a cada 10 min baixa os feeds de `data/noticias.json` (Google Notícias e g1),
+  fica com as manchetes de Jundiaí, classifica (acidente, ocorrência policial, trânsito, alagamento, incêndio),
+  acha a rua ou o bairro citado e converte para o jogo pelo Nominatim (OpenStreetMap), com cache em disco.
+  Mortes e crimes contra pessoas (lista `excluir`) ficam de fora. Sem internet, nada aparece e o jogo segue igual.
+- `live/CenaReal` — a cena de cada notícia (carros batidos, cones, giroflex, fita, água, fogo), o feixe de luz, os
+  losangos no minimapa e o cartão com a manchete e a fonte quando o jogador chega perto.
+- Fontes e palavras-chave ficam no JSON: para acrescentar uma fonte, é só pôr a URL do RSS em `fontes`.
+- Testes: desligado (rede); `ATJ_NOTICIAS=1` liga, `ATJ_NOTICIA_AQUI=1` traz as cenas para perto do jogador.

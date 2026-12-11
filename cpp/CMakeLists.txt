@@ -83,6 +83,8 @@ set(ATJ_SRC
   src/ai/Peds.cpp
   src/render/Gente.cpp
   src/render/ModeloGltf.cpp
+  src/live/Noticias.cpp
+  src/live/CenaReal.cpp
   src/world/DomOlivio.cpp
   src/game/PlacesIndex.cpp
   src/game/Missions.cpp
