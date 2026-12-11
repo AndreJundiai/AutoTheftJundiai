@@ -41,6 +41,7 @@ struct Config {
   std::vector<std::string> cidade, foraDaCidade, excluir, prefixos;
   std::vector<Tipo> tipos;
   std::string geocodificar;
+  std::vector<std::pair<std::string, std::string>> lugaresPorPalavra; // palavra (minúsculas) → lugar
 };
 
 TipoEvento tipoDeId(const std::string &s) {
@@ -73,6 +74,8 @@ bool lerConfig(const std::string &caminho, Config &c) {
     c.tipos.push_back(std::move(tp));
   }
   c.geocodificar = j.value("geocodificar", "");
+  if (j.contains("lugaresPorPalavra") && j["lugaresPorPalavra"].is_object())
+    for (const auto &[k, v] : j["lugaresPorPalavra"].items()) if (k[0] != '_' && v.is_string()) c.lugaresPorPalavra.emplace_back(k, v.get<std::string>());
   return !c.fontes.empty();
 }
 
@@ -322,7 +325,7 @@ void Noticias::laco() {
   std::string ultimoResumo;
 
   while (true) {
-    struct Cand { std::time_t quando; EventoReal ev; std::string desc; };
+    struct Cand { std::time_t quando; EventoReal ev; std::string desc, link; };
     std::vector<Cand> cands;
     int lidas = 0, daCidade = 0, semLugar = 0;
     for (const auto &[nomeFonte, url] : cfg.fontes) {
@@ -364,7 +367,7 @@ void Noticias::laco() {
           if (tipo) break;
         }
         if (!tipo) continue;
-        Cand c{quando, {}, desc};
+        Cand c{quando, {}, desc, tag(x, p, fim, "link")};
         c.ev.tipo = tipo->id;
         c.ev.id = fnv1a(tl);
         copiar(c.ev.titulo, titulo);
@@ -382,6 +385,21 @@ void Noticias::laco() {
       { std::lock_guard<std::mutex> l(mx_); if (parar_) return; }
       std::string lugar = acharLugar(c.ev.titulo, cfg.prefixos);
       if (lugar.empty()) lugar = acharLugar(c.desc, cfg.prefixos); // o lugar às vezes só aparece no resumo
+      if (lugar.empty() && c.link.find("g1.globo.com") != std::string::npos) { // g1: lê o texto da matéria
+        std::vector<std::uint8_t> pg;
+        if (Http::get(c.link, pg) == 200) {
+          std::string tx;
+          tx.reserve(pg.size() / 3);
+          bool dentro = false; // tira as tags HTML (fica só o texto)
+          for (std::uint8_t ch : pg) { if (ch == '<') { dentro = true; tx += ' '; } else if (ch == '>') dentro = false; else if (!dentro) tx += char(ch); }
+          const std::size_t a = tx.find("Jundia"); // começa perto da primeira menção à cidade (pula o menu)
+          if (a != std::string::npos) lugar = acharLugar(tx.substr(a > 600 ? a - 600 : 0, 12000), cfg.prefixos);
+        }
+      }
+      if (lugar.empty()) { // palavra que aponta um lugar conhecido (rodovia, estação, centro...)
+        const std::string tl2 = minusculas(std::string(c.ev.titulo) + " " + c.desc);
+        for (const auto &[pal, lug] : cfg.lugaresPorPalavra) if (tl2.find(pal) != std::string::npos) { lugar = lug; break; }
+      }
       double lon = 0, lat = 0;
       if (!lugar.empty() && geo.achar(cfg.geocodificar, lugar, lon, lat)) {
         proj_.toXZ(lon, lat, c.ev.x, c.ev.z);

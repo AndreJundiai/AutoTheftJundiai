@@ -25,15 +25,6 @@ void giroflex(float x, float y, float z, float simT, float fase) {
   DrawCube({x + 0.35f, y, z}, 0.5f, 0.18f, 0.25f, a ? Color{20, 20, 90, 255} : Color{40, 90, 255, 255});
 }
 
-/** Carro simples (caixa + cabine) girado `ang` graus em torno de Y. */
-void carro(float x, float y, float z, float ang, Color c) {
-  rlPushMatrix();
-  rlTranslatef(x, y, z);
-  rlRotatef(ang, 0, 1, 0);
-  DrawCube({0, 0.55f, 0}, 1.8f, 0.7f, 4.2f, c);
-  DrawCube({0, 1.1f, -0.2f}, 1.6f, 0.55f, 2.2f, Color{40, 50, 60, 255});
-  rlPopMatrix();
-}
 } // namespace
 
 Color cor(Live::TipoEvento t) {
@@ -59,17 +50,13 @@ void desenhar3D(const Live::Noticias &n, Vector3 cam, float simT, AlturaFn altur
     const float fase = float(e.id % 97u) * 0.01f;
     switch (e.tipo) {
     case Live::TipoEvento::Acidente:
-      carro(e.x - 1.2f, y, e.z, 25.f, Color{150, 20, 25, 255});
-      carro(e.x + 1.6f, y, e.z + 2.4f, -70.f, Color{200, 200, 205, 255});
+      // os carros batidos e a viatura são carros DE VERDADE do trânsito (live/Acontecimentos); aqui só os cones
       for (int k = 0; k < 6; ++k) { const float a = float(k) * 1.047f; cone(e.x + std::cos(a) * 6.f, y, e.z + std::sin(a) * 6.f); }
       DrawCylinder({e.x - 5.f, y, e.z - 3.f}, 0.06f, 0.06f, 2.2f, 6, Color{60, 60, 60, 255});
       giroflex(e.x - 5.f, y + 2.3f, e.z - 3.f, simT, fase);
       break;
     case Live::TipoEvento::Roubo:
-      carro(e.x - 3.f, y, e.z, 90.f, Color{230, 230, 235, 255});
-      giroflex(e.x - 3.f, y + 1.5f, e.z, simT, fase);
-      carro(e.x + 4.f, y, e.z + 3.f, 10.f, Color{230, 230, 235, 255});
-      giroflex(e.x + 4.f, y + 1.5f, e.z + 3.f, simT, fase + 0.1f);
+      // a fuga e as viaturas são carros de verdade (live/Acontecimentos); aqui fica a fita onde começou
       for (int k = 0; k < 4; ++k) { // fita zebrada amarela em volta (quadrado de 14 m)
         const float a = float(k) * 1.5708f, ca = std::cos(a), sa = std::sin(a);
         DrawCube({e.x + ca * 7.f, y + 1.f, e.z + sa * 7.f}, std::fabs(sa) * 14.f + 0.05f, 0.08f, std::fabs(ca) * 14.f + 0.05f, Color{255, 220, 0, 255});

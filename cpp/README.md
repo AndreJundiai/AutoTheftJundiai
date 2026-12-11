@@ -240,5 +240,9 @@ salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (Ope
   Mortes e crimes contra pessoas (lista `excluir`) ficam de fora. Sem internet, nada aparece e o jogo segue igual.
 - `live/CenaReal` — a cena de cada notícia (carros batidos, cones, giroflex, fita, água, fogo), o feixe de luz, os
   losangos no minimapa e o cartão com a manchete e a fonte quando o jogador chega perto.
+- `live/Acontecimentos` — perto do jogador a notícia ACONTECE com os sistemas do jogo: acidente = carros do trânsito
+  batidos e parados + viatura; polícia = carro em fuga com duas viaturas perseguindo pela malha; trânsito/alagamento/
+  incêndio = zonas de lentidão (engarrafamento). Longe, tudo é desfeito. O lugar vem da manchete, do texto da matéria
+  (g1) ou de `lugaresPorPalavra` (rodovia, estação, centro...); sem nada disso, "local aproximado".
 - Fontes e palavras-chave ficam no JSON: para acrescentar uma fonte, é só pôr a URL do RSS em `fontes`.
 - Testes: desligado (rede); `ATJ_NOTICIAS=1` liga, `ATJ_NOTICIA_AQUI=1` traz as cenas para perto do jogador.

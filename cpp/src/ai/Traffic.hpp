@@ -69,6 +69,20 @@ public:
   int civilPerto(float x, float z, float raio) const;
   /** Malha da carroceria do carro i (o carro roubado fica com a mesma cor). */
   const Mesh *malha(int i) const { return cop[i] ? &policeMesh : &bodies[int(type[i])][mesh[i]]; }
+  // ---- acontecimentos (notícias reais, live/Acontecimentos): carros encenados no trânsito de verdade ----
+  /** Carro PARADO no ponto (x,z) da rua mais perto (acidente, viatura no local). `giro` (rad) torce o carro
+   *  em relação à rua (batida); `lado` (m) desloca para o lado. Fica até `liberar`. Devolve o índice ou -1. */
+  int spawnParado(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, bool police, float giro, float lado, float frente);
+  /** Carro em FUGA a partir de (x,z) até o nó `dest` (pelo A*), rápido. Devolve o índice ou -1. */
+  int spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest);
+  /** Viatura que nasce perto de (x,z) e persegue o carro `alvoCarro` (sirene ligada). Devolve o índice ou -1. */
+  int spawnPerseguidor(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int alvoCarro);
+  /** Tira do trânsito um carro encenado. */
+  void liberar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) { cena[i] = false; persegue[i] = -1; despawn(phys, i); } }
+  /** Zonas de lentidão (trânsito, alagamento, acidente): quem passa a até `raio` m anda no máximo a `vmax` m/s. */
+  static constexpr int MAX_ZONAS = 8;
+  void zona(int k, float x, float z, float raio, float vmax) { if (k >= 0 && k < MAX_ZONAS) { zx[k] = x; zz[k] = z; zr[k] = raio; zv[k] = vmax; } }
+  void semZona(int k) { if (k >= 0 && k < MAX_ZONAS) zr[k] = 0; }
   /** Tira o carro i do trânsito (ele vira o carro do jogador). */
   void roubar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) despawn(phys, i); }
   // ---- componentes (arrays por carro) ----
@@ -76,6 +90,10 @@ public:
   std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{}, dest{};
   std::array<float, N> t{}, speed{}, x{}, z{}, y{}, yaw{}, pitch{}, wheelRot{}, repath{}, hitCD{};
   std::array<float, N> dtAcum{}; // dt desde a última atualização completa (LOD de longe)
+  std::array<bool, N> cena{};      // encenado por um acontecimento: não some pela distância (quem criou libera)
+  std::array<bool, N> parado{};    // encenado parado (acidente / viatura no local): não anda
+  std::array<bool, N> fuga{};      // fugindo (persegue o destino pelo A*, rápido)
+  std::array<int, N> persegue{};   // viatura atrás do carro de índice persegue[i] (-1 = ninguém)
   std::array<CarType, N> type{};
   std::array<JPH::BodyID, N> body{};
   std::array<std::array<int, PATH>, N> path{};
@@ -88,6 +106,8 @@ private:
   Mesh bodies[5][6]{}, policeMesh{}, wheels[5]{}, sirenR{}, sirenB{}, sirenOff{};
   std::uint32_t graphVersion = 0, rng = 12345;
   float spawnT = 0;
+  float zx[MAX_ZONAS]{}, zz[MAX_ZONAS]{}, zr[MAX_ZONAS]{}, zv[MAX_ZONAS]{};
+  int vaga() const; // índice livre (ou um civil comum para reaproveitar), -1 se não houver
   std::uint32_t quadro = 0; // conta os quadros (escalona o LOD de atualização entre os carros)
   float frand() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) * (1.f / 16777216.f); }
 };

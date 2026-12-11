@@ -146,5 +146,21 @@
     "parque",
     "centro"
   ],
-  "geocodificar": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&viewbox=-47.05,-23.05,-46.75,-23.35&bounded=1&q="
+  "geocodificar": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&viewbox=-47.05,-23.05,-46.75,-23.35&bounded=1&q=",
+  "lugaresPorPalavra": {
+    "_sobre": "Quando a manchete não cita rua, palavras que apontam um lugar conhecido de Jundiaí (usado antes do 'local aproximado').",
+    "anhanguera": "Rodovia Anhanguera",
+    "bandeirantes": "Rodovia dos Bandeirantes",
+    "rodovia": "Rodovia Anhanguera",
+    "dom gabriel": "Rodovia Dom Gabriel Paulino Bueno Couto",
+    "serra do japi": "Serra do Japi",
+    "rodoviária": "Terminal Rodoviário de Jundiaí",
+    "estação": "Estação Jundiaí",
+    "comércio": "Rua Barão de Jundiaí",
+    "centro": "Centro",
+    "shopping": "Maxi Shopping Jundiaí",
+    "hospital": "Hospital São Vicente de Paulo",
+    "terminal": "Terminal Vila Arens",
+    "parque da cidade": "Parque da Cidade"
+  }
 }

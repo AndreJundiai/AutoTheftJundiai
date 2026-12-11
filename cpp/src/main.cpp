@@ -32,6 +32,7 @@
 #include "ui/HudJogo.hpp"
 #include "live/Noticias.hpp"
 #include "live/CenaReal.hpp"
+#include "live/Acontecimentos.hpp"
 #include "core/Entrada.hpp"
 #include "core/CameraRig.hpp"
 #include "world/DomOlivio.hpp"
@@ -257,6 +258,7 @@ int main(int argc, char **argv) {
   Live::Noticias noticias;
   if (!teste || std::getenv("ATJ_NOTICIAS")) noticias.iniciar(arquivo("noticias.json", ATJ_MISSOES), proj);
   Minimapa::Ponto ptsNoticias[Live::MAX_EVENTOS]; int nPtsNoticias = 0;
+  Live::Acontecimentos acontecimentos; // as notícias acontecendo de verdade (trânsito, polícia) perto do jogador
   if (usaMapa) lugaresIdx.start();
   Missions missoes(guia, lugaresIdx);
   const bool temMissoes = usaMapa && missoes.load(arquivo("missoes.lua", ATJ_MISSOES)) && !testeMapa && !testeFotos;
@@ -565,6 +567,7 @@ int main(int argc, char **argv) {
       const Vector3 cp = dirigindo ? ee.carro->position(phys) : player.position();
       const float cv = dirigindo ? ee.carro->speed(phys) : -1.f;
       if (mapa) {
+        acontecimentos.update(noticias, phys, transito, grafo, ter, foco.x, foco.z, dt);
         transito.update(phys, grafo, ter, procurado, bus, dt, foco.x, foco.z, cv, camF, simT);
         pedestres.update(grafo, ter, procurado, bus, dt, foco.x, foco.z, cp.x, cp.z, cv, camF);
       }
@@ -630,6 +633,7 @@ int main(int argc, char **argv) {
         if (std::getenv("ATJ_NOTICIA_AQUI")) // teste visual: traz as cenas para perto do jogador (anel de 25 m)
           for (int i = 0; i < noticias.n; ++i) { const float a = float(i) * 0.785f; noticias.eventos[std::size_t(i)].x = foco.x + std::cos(a) * 25.f; noticias.eventos[std::size_t(i)].z = foco.z + std::sin(a) * 25.f; noticias.eventos[std::size_t(i)].tipo = Live::TipoEvento(i % int(Live::TipoEvento::N)); }
         nPtsNoticias = CenaReal::pontos(noticias, ptsNoticias, Live::MAX_EVENTOS);
+        acontecimentos.reiniciar(phys, transito); // lista nova: o que estiver perto acorda de novo
       }
     }
     Perfil::marca(Perfil::IA);
