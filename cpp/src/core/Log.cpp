@@ -20,6 +20,8 @@
 #include <unistd.h>
 #elif defined(_WIN32)
 #include <io.h>
+#else
+#include <unistd.h> // navegador (Emscripten) e outros POSIX
 #endif
 
 namespace {

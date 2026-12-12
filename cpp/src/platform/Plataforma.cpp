@@ -4,6 +4,9 @@
 #include <android_native_app_glue.h>
 extern "C" struct android_app *GetAndroidApp(void); // do raylib (rcore_android.c)
 #endif
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
 
 #include <cstdlib>
 
@@ -11,6 +14,10 @@ namespace Plataforma {
 bool celular() {
 #if defined(__ANDROID__)
   return true;
+#elif defined(__EMSCRIPTEN__)
+  // navegador: celular/tablet = tela de toque sem mouse fino (a página define Module.atjCelular)
+  static const bool c = std::getenv("ATJ_CELULAR") != nullptr || EM_ASM_INT({ return (Module.atjCelular ? 1 : 0); }) != 0;
+  return c;
 #else
   static const bool c = std::getenv("ATJ_CELULAR") != nullptr;
   return c;
@@ -21,6 +28,8 @@ const std::string &pastaGravavel() {
 #if defined(__ANDROID__)
     const char *d = GetAndroidApp()->activity->internalDataPath;
     return std::string(d ? d : ".") + "/";
+#elif defined(__EMSCRIPTEN__)
+    return std::string("/salvo/"); // IndexedDB do navegador (IDBFS, montado pela página)
 #else
     return std::string(GetApplicationDirectory());
 #endif
@@ -44,6 +53,9 @@ std::string arquivoDados(const char *nome, const char *pastaRepo) {
 #if defined(__ANDROID__)
   (void)pastaRepo;
   return nome; // caminho relativo = arquivo dentro do APK (assets/)
+#elif defined(__EMSCRIPTEN__)
+  (void)pastaRepo;
+  return std::string("/assets/") + nome; // pacote de dados baixado junto com o jogo (--preload-file)
 #else
   const std::string pac = std::string(GetApplicationDirectory()) + "assets/" + nome;
   return FileExists(pac.c_str()) ? pac : std::string(pastaRepo) + "/" + nome;

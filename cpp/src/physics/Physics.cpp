@@ -12,7 +12,11 @@ Physics::Physics() {
   Factory::sInstance = new Factory();
   RegisterTypes();
   tempAlloc = std::make_unique<TempAllocatorImpl>(16 * 1024 * 1024);
+#if defined(__EMSCRIPTEN__)
+  const int threads = 2; // navegador: cada thread é um Web Worker do pool fixo (ver CMakeLists, PTHREAD_POOL_SIZE)
+#else
   const int threads = std::max(1, int(std::thread::hardware_concurrency()) - 1);
+#endif
   jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, threads);
 
   // uma camada de broadphase por camada de objeto; estático não colide com estático

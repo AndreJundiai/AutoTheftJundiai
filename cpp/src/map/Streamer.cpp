@@ -11,6 +11,9 @@ Streamer::Streamer(Physics &p, const Projection &proj, Terrain &t, int n) : phys
   live.reserve(32); requested.reserve(32);
   mat = LoadMaterialDefault();
   if (n <= 0) n = std::min(4, std::max(2, int(std::thread::hardware_concurrency()) - 2)); // deixa núcleos para o jogo
+#if defined(__EMSCRIPTEN__)
+  n = std::min(n, 3); // navegador: pool fixo de Web Workers
+#endif
   TraceLog(LOG_INFO, "ATJ: mapa com %d threads de carregamento", n);
   for (int i = 0; i < n; ++i) threads.emplace_back([this] { worker(); });
 }

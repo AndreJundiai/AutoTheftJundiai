@@ -1,0 +1,33 @@
+# Versão C++ no navegador (WebAssembly)
+
+Publicada pelo `.github/workflows/pages.yml` em https://andrejundiai.github.io/AutoTheftJundiai/cpp/
+(o jogo JavaScript continua na raiz do site).
+
+## Compilar aqui
+
+```sh
+git clone https://github.com/emscripten-core/emsdk.git && cd emsdk && ./emsdk install 4.0.10 && ./emsdk activate 4.0.10 && source ./emsdk_env.sh
+emcmake cmake -S cpp -B cpp/build-web -DCMAKE_BUILD_TYPE=Release
+cmake --build cpp/build-web -j
+```
+
+A pasta `cpp/build-web/` fica pronta para servir (`index.html`, `coi-sw.js`, `atj.js`, `atj.wasm`, `atj.data`).
+Precisa de HTTPS ou `localhost`, por causa do service worker.
+
+## Como funciona
+
+- **Laço do jogo:** o mesmo `while` do PC; o Asyncify devolve o controle ao navegador a cada quadro (raylib, `WindowShouldClose`).
+- **Gráficos:** WebGL 2 = OpenGL ES 3.0, os mesmos shaders do Android (`ATJ_GLES`).
+- **Threads** (mapa, física, notícias): Web Workers com memória compartilhada. O navegador só libera isso numa
+  página isolada (COOP/COEP); como o GitHub Pages não manda esses cabeçalhos, o `coi-sw.js` (service worker)
+  os acrescenta. Na primeira visita a página recarrega uma vez.
+- **Internet:** `net/Http.cpp` usa o fetch do navegador, síncrono, só nas threads de carregamento. O cache é
+  o cache HTTP do navegador (sem cópia em disco).
+- **Jogo salvo e opções:** pasta `/salvo/` no IndexedDB (IDBFS), gravada a cada 5 s pela página.
+- **Dados** (modelo do Nathan, fontes, Lua, Guia, NPCs): pacote `atj.data`, montado em `/assets/`.
+
+## Limites conhecidos
+
+- **Notícias reais:** o Google Notícias e o g1 não permitem leitura por outra página (CORS). Para funcionar no
+  navegador falta uma tarefa do GitHub Actions que publique as notícias em JSON junto do site.
+- Navegadores sem `SharedArrayBuffer` (aba anônima em alguns, navegadores antigos) mostram um aviso e não abrem o jogo.

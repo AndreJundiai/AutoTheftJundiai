@@ -27,6 +27,23 @@ if(ANDROID)
   string(APPEND CMAKE_CXX_FLAGS_RELEASE " -O3 -ffunction-sections -fdata-sections")
 endif()
 
+# Navegador (WebAssembly, Emscripten — ver web/README.md): raylib na plataforma Web com WebGL 2 (= OpenGL ES 3.0).
+# Tudo (jogo e dependências) compila com -pthread: as threads do mapa, da física e das notícias viram Web Workers.
+if(EMSCRIPTEN)
+  set(PLATFORM "Web" CACHE STRING "" FORCE)
+  set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
+  string(APPEND CMAKE_C_FLAGS " -pthread")
+  string(APPEND CMAKE_CXX_FLAGS " -pthread")
+  string(APPEND CMAKE_EXE_LINKER_FLAGS " -pthread")
+  # zlib compilada aqui mesmo (como a Lua): não depende do download das "ports" do Emscripten
+  FetchContent_Declare(zlib GIT_REPOSITORY https://github.com/madler/zlib.git GIT_TAG v1.3.1 GIT_SHALLOW TRUE SOURCE_SUBDIR sem-cmake)
+  FetchContent_MakeAvailable(zlib)
+  file(GLOB ZLIB_SRC ${zlib_SOURCE_DIR}/*.c)
+  add_library(zlib_static STATIC ${ZLIB_SRC})
+  target_include_directories(zlib_static PUBLIC ${zlib_SOURCE_DIR})
+  target_compile_definitions(zlib_static PRIVATE HAVE_UNISTD_H)
+endif()
+
 # Jolt Physics (o CMakeLists dele fica em Build/)
 set(DOUBLE_PRECISION OFF CACHE BOOL "" FORCE)
 set(GENERATE_DEBUG_SYMBOLS OFF CACHE BOOL "" FORCE)
@@ -106,8 +123,34 @@ if(ANDROID OR OPENGL_VERSION STREQUAL "ES 3.0")
   target_compile_definitions(atj PRIVATE ATJ_GLES=1) # shaders "#version 300 es" (ver render/Glsl.hpp)
 endif()
 find_package(Threads REQUIRED)
+if(EMSCRIPTEN)
+  # os dados do jogo vão num pacote (atj.data) montado em /assets
+  set(ATJ_WEB_DADOS ${CMAKE_BINARY_DIR}/web-dados)
+  file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan DESTINATION ${ATJ_WEB_DADOS}/models)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
+            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json DESTINATION ${ATJ_WEB_DADOS})
+  set_target_properties(atj PROPERTIES SUFFIX ".js")
+  target_link_options(atj PRIVATE
+    -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFETCH=1
+    # o laço do jogo é um while() comum: o Asyncify devolve o controle ao navegador a cada quadro (raylib)
+    -sASYNCIFY=1 -sASYNCIFY_IGNORE_INDIRECT=1 -sASYNCIFY_STACK_SIZE=65536
+    -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sMAXIMUM_MEMORY=2147483648
+    -sSTACK_SIZE=4194304 -sDEFAULT_PTHREAD_STACK_SIZE=2097152 -sPTHREAD_POOL_SIZE=8
+    -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
+    -sEXPORTED_RUNTIME_METHODS=FS,IDBFS -sENVIRONMENT=web,worker
+    --preload-file ${ATJ_WEB_DADOS}@/assets)
+  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static)
+  target_compile_definitions(atj PRIVATE ATJ_GLES=1)
+  # página e service worker ao lado do atj.js (pasta pronta para publicar)
+  add_custom_command(TARGET atj POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
+    ${CMAKE_CURRENT_SOURCE_DIR}/web/index.html ${CMAKE_CURRENT_SOURCE_DIR}/web/coi-sw.js ${CMAKE_BINARY_DIR})
+else()
 find_package(ZLIB REQUIRED)
-if(ANDROID)
+endif()
+if(EMSCRIPTEN)
+elseif(ANDROID)
   # HTTP pelo próprio Android (JNI → HttpURLConnection): sem curl; zlib vem do NDK
   target_include_directories(atj PRIVATE ${ANDROID_NDK}/sources/android/native_app_glue)
   target_link_options(atj PRIVATE -u ANativeActivity_onCreate)
@@ -129,7 +172,7 @@ else()
   find_package(CURL REQUIRED)
   target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static)
 endif()
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
 endif()
 if(NOT MSVC)
@@ -140,7 +183,7 @@ set(ATJ_VERSAO "dev" CACHE STRING "versao gravada nos logs (o CI passa cpp-vN)")
 target_compile_definitions(atj PRIVATE ATJ_VERSAO="${ATJ_VERSAO}")
 target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map" ATJ_NPCS="${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs" ATJ_MISSOES="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
-if(NOT ANDROID) # os testes rodam no PC (precisam de tela e do executável)
+if(NOT ANDROID AND NOT EMSCRIPTEN) # os testes rodam no PC (precisam de tela e do executável)
 enable_testing()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
 # teste automático: roteiro andar → entrar no carro → dirigir → sair; falha se alocar no loop ou se a

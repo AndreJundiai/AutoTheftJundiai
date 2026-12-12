@@ -17,6 +17,10 @@ extern "C" struct android_app *GetAndroidApp(void); // do raylib (rcore_android.
 // threads de carregamento) usamos o fopen original: o embrulho usa TextFormat, que não é seguro entre threads.
 extern "C" FILE *__real_fopen(const char *, const char *);
 static FILE *abrir(const char *p, const char *m) { return __real_fopen(p, m); }
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten/fetch.h>
+#include <emscripten/threading.h>
+static FILE *abrir(const char *p, const char *m) { return std::fopen(p, m); }
 #else
 #include <curl/curl.h>
 static FILE *abrir(const char *p, const char *m) { return std::fopen(p, m); }
@@ -105,6 +109,40 @@ const std::string &cacheDir() {
   static const std::string d = [] { const char *v = std::getenv("ATJ_CACHE"); return v ? std::string(v) : Plataforma::pastaGravavel() + "cache-mapa"; }();
   return d;
 }
+#elif defined(__EMSCRIPTEN__)
+// ======================================================================================================
+// Navegador (WebAssembly): fetch do próprio navegador, SÍNCRONO — permitido porque get() só roda nas threads
+// de carregamento (Web Workers), nunca na thread principal. O cache HTTP do navegador guarda as respostas.
+// ======================================================================================================
+void init() {}
+void shutdown() {}
+
+long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
+  out.clear();
+  if (emscripten_is_main_browser_thread()) return 0; // fetch síncrono travaria a página
+  emscripten_fetch_attr_t a;
+  emscripten_fetch_attr_init(&a);
+  std::snprintf(a.requestMethod, sizeof a.requestMethod, "GET");
+  a.attributes = EMSCRIPTEN_FETCH_LOAD_TO_MEMORY | EMSCRIPTEN_FETCH_SYNCHRONOUS | EMSCRIPTEN_FETCH_REPLACE;
+  a.timeoutMSecs = 60000;
+  char range[80];
+  const char *hdr[] = {"Range", range, nullptr};
+  if (len > 0) {
+    std::snprintf(range, sizeof range, "bytes=%llu-%llu", (unsigned long long)start, (unsigned long long)(start + len - 1));
+    a.requestHeaders = hdr;
+  }
+  emscripten_fetch_t *f = emscripten_fetch(&a, url.c_str());
+  if (!f) return 0;
+  const long code = f->status;
+  if (code >= 200 && code < 300 && f->numBytes > 0) out.assign(reinterpret_cast<const std::uint8_t *>(f->data), reinterpret_cast<const std::uint8_t *>(f->data) + f->numBytes);
+  emscripten_fetch_close(f);
+  return code;
+}
+
+const std::string &cacheDir() {
+  static const std::string d = Plataforma::pastaGravavel() + "cache-mapa";
+  return d;
+}
 #else
 void init() { curl_global_init(CURL_GLOBAL_DEFAULT); }
 void shutdown() { curl_global_cleanup(); }
@@ -142,7 +180,15 @@ const std::string &cacheDir() {
 }
 #endif
 
+#if defined(__EMSCRIPTEN__)
+// no navegador o cache em disco seria só uma cópia em memória (MEMFS): quem guarda é o cache HTTP do navegador
+static bool semCache(const std::string &path) { return path.compare(0, cacheDir().size(), cacheDir()) == 0; }
+#else
+static bool semCache(const std::string &) { return false; }
+#endif
+
 bool readFile(const std::string &path, std::vector<std::uint8_t> &out) {
+  if (semCache(path)) return false;
   FILE *f = abrir(path.c_str(), "rb");
   if (!f) return false;
   out.clear();
@@ -152,6 +198,7 @@ bool readFile(const std::string &path, std::vector<std::uint8_t> &out) {
   return true;
 }
 void writeFile(const std::string &path, const std::vector<std::uint8_t> &data) {
+  if (semCache(path)) return;
   std::error_code ec;
   std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
   const std::string tmp = path + ".tmp";

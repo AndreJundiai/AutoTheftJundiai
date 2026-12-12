@@ -81,3 +81,13 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
   um material ficou sem textura, ela é lida de novo pelo caminho do APK (log: `textura do modelo carregada
   pelo caminho do APK`). Vale para o Nathan e para os pedestres. No PC nada muda.
 - **4 fps e quadrados pretos chuviscados nas paredes** → ainda sem causa; falta o log do aparelho.
+
+## Rodada 4 — versão C++ no navegador (2026-12-12)
+
+- **O que apareceu:** primeira execução da versão C++ compilada para WebAssembly, no Chromium sem GPU (SwiftShader).
+  A página isolou sozinha pelo service worker (`crossOriginIsolated = true`), o mapa montou os blocos em ~1 s cada e
+  a partida começou normalmente (missão 1, minimapa, HUD): `logs/coletados/2026-12-12-cpp-no-navegador.png`.
+  Os 2 FPS e os avisos "quadro travou" vêm do renderizador por software do servidor; não medem o desempenho real.
+- **O que foi corrigido para rodar:** `Log.cpp` sem `unistd.h` fora do Linux/Android; zlib compilada do git (o
+  download das "ports" do Emscripten é bloqueado no ambiente de teste); threads limitadas ao pool de Web Workers.
+- **Falta:** notícias reais no navegador (CORS) e medir FPS num aparelho com GPU.

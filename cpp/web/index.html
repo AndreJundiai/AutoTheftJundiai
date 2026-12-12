@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Auto Theft Jundiaí — versão C++</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #e8e8ea; font-family: system-ui, sans-serif; overflow: hidden; }
+  #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+  #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b0d12; text-align: center; padding: 16px; }
+  #carga h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  #carga p { margin: 0; font-size: 14px; opacity: .8; max-width: 520px; }
+  #barra { width: min(420px, 80vw); height: 8px; background: #23262f; border-radius: 4px; overflow: hidden; }
+  #barra div { height: 100%; width: 0; background: #f2b632; transition: width .2s; }
+  #erro { color: #ff8a80; }
+  a { color: #f2b632; }
+</style>
+</head>
+<body>
+<canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<div id="carga">
+  <h1>Auto Theft Jundiaí</h1>
+  <p id="estado">Preparando…</p>
+  <div id="barra"><div></div></div>
+  <p style="font-size:12px">Versão C++ compilada para o navegador (WebAssembly). O mapa de Jundiaí é baixado enquanto você joga.</p>
+</div>
+<script>
+// 1) Threads no navegador exigem página "isolada" (COOP/COEP). O GitHub Pages não manda esses cabeçalhos,
+//    então o service worker coi-sw.js os acrescenta — e a página recarrega uma vez na primeira visita.
+const estado = (t, erro) => { const e = document.getElementById('estado'); e.textContent = t; if (erro) e.id = 'erro'; };
+const barra = (f) => { document.querySelector('#barra div').style.width = Math.round(f * 100) + '%'; };
+
+async function isolar() {
+  if (window.crossOriginIsolated) return true;
+  if (!('serviceWorker' in navigator)) return false;
+  if (sessionStorage.getItem('atj-recarregou')) return false; // já tentou: não fica em laço
+  estado('Ativando threads do navegador (a página vai recarregar uma vez)…');
+  await navigator.serviceWorker.register('coi-sw.js');
+  await navigator.serviceWorker.ready;
+  sessionStorage.setItem('atj-recarregou', '1');
+  location.reload();
+  return new Promise(() => {});
+}
+
+function iniciar() {
+  const canvas = document.getElementById('canvas');
+  const toque = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  window.Module = {
+    canvas,
+    atjCelular: toque, // Plataforma::celular() no navegador
+    preRun: [() => {
+      // jogo salvo e opções ficam no IndexedDB (pasta /salvo/)
+      FS.mkdir('/salvo');
+      FS.mount(IDBFS, {}, '/salvo');
+      addRunDependency('salvo');
+      FS.syncfs(true, () => removeRunDependency('salvo'));
+    }],
+    postRun: [() => {
+      document.getElementById('carga').style.display = 'none';
+      canvas.focus();
+      // grava o /salvo no IndexedDB de tempos em tempos e ao sair
+      const gravar = () => FS.syncfs(false, () => {});
+      setInterval(gravar, 5000);
+      addEventListener('pagehide', gravar);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) gravar(); });
+    }],
+    setStatus: (t) => {
+      const m = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(t || '');
+      if (m) { barra(+m[1] / +m[2]); estado('Baixando dados do jogo…'); }
+      else if (t) estado(t);
+    },
+    print: (t) => console.log(t),
+    printErr: (t) => console.warn(t),
+    onAbort: (w) => estado('O jogo parou: ' + w, true),
+  };
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); estado('O navegador perdeu o WebGL — recarregue a página.', true); document.getElementById('carga').style.display = 'flex'; });
+  const s = document.createElement('script');
+  s.src = 'atj.js';
+  s.onerror = () => estado('Não foi possível baixar o jogo (atj.js).', true);
+  document.body.appendChild(s);
+}
+
+(async () => {
+  if (!(await isolar())) {
+    estado('Este navegador não liberou as threads (SharedArrayBuffer). Use Chrome, Edge ou Firefox atualizados, fora da aba anônima.', true);
+    return;
+  }
+  estado('Baixando o jogo…');
+  iniciar();
+})();
+</script>
+</body>
+</html>

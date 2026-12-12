@@ -246,3 +246,8 @@ salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (Ope
   (g1) ou de `lugaresPorPalavra` (rodovia, estação, centro...); sem nada disso, "local aproximado".
 - Fontes e palavras-chave ficam no JSON: para acrescentar uma fonte, é só pôr a URL do RSS em `fontes`.
 - Testes: desligado (rede); `ATJ_NOTICIAS=1` liga, `ATJ_NOTICIA_AQUI=1` traz as cenas para perto do jogador.
+
+## No navegador (WebAssembly)
+
+A mesma versão C++ roda no navegador em https://andrejundiai.github.io/AutoTheftJundiai/cpp/ (publicada pelo
+workflow do GitHub Pages). Como compilar e como funciona: `web/README.md`.

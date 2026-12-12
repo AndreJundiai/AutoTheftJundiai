@@ -1,6 +1,7 @@
 # Publica o jogo no GitHub Pages a cada push na main: https://andrejundiai.github.io/AutoTheftJundiai/
 # O build usa caminhos relativos (vite base './'), então funciona no subcaminho /AutoTheftJundiai/.
 # O mapa é baixado em tempo de execução (Overture/OSM/OpenFreeMap, com CORS liberado) e fica no IndexedDB do navegador.
+# A versão C++ (cpp/) vai junto, compilada para WebAssembly (Emscripten), em .../AutoTheftJundiai/cpp/.
 name: GitHub Pages
 
 on:
@@ -29,6 +30,16 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # versão C++ no navegador (WebAssembly): cpp/web/README.md
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.10
+      - name: Versão C++ para o navegador (WebAssembly)
+        run: |
+          emcmake cmake -S cpp -B cpp/build-web -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=web-v${{ github.run_number }}
+          cmake --build cpp/build-web -j
+          mkdir -p dist/cpp
+          cp cpp/build-web/index.html cpp/build-web/coi-sw.js cpp/build-web/atj.js cpp/build-web/atj.wasm cpp/build-web/atj.data dist/cpp/
       # liga o Pages (fonte: GitHub Actions) se ainda estiver desligado
       - uses: actions/configure-pages@v5
         with:
