@@ -70,6 +70,8 @@ FetchContent_Declare(recastnavigation GIT_REPOSITORY https://github.com/recastna
 set(RECASTNAVIGATION_DEMO OFF CACHE BOOL "" FORCE)
 set(RECASTNAVIGATION_TESTS OFF CACHE BOOL "" FORCE)
 set(RECASTNAVIGATION_EXAMPLES OFF CACHE BOOL "" FORCE)
+# o CMakeLists do Recast 1.6 pede cmake_minimum_required(3.0), que o CMake 4 (CI do Windows e do navegador) recusa
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
 FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation)
 file(GLOB LUA_SRC ${lua_SOURCE_DIR}/l*.c)
 list(FILTER LUA_SRC EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
