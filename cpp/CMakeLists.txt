@@ -32,8 +32,10 @@ endif()
 if(EMSCRIPTEN)
   set(PLATFORM "Web" CACHE STRING "" FORCE)
   set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
-  string(APPEND CMAKE_C_FLAGS " -pthread")
-  string(APPEND CMAKE_CXX_FLAGS " -pthread")
+  # -msimd128: SIMD do WebAssembly (todos os navegadores atuais) — Jolt e o jogo usam vetores de 4 floats
+  string(APPEND CMAKE_C_FLAGS " -pthread -msimd128")
+  string(APPEND CMAKE_CXX_FLAGS " -pthread -msimd128")
+  set(USE_WASM_SIMD ON CACHE BOOL "" FORCE)
   string(APPEND CMAKE_EXE_LINKER_FLAGS " -pthread")
   # zlib compilada aqui mesmo (como a Lua): não depende do download das "ports" do Emscripten
   FetchContent_Declare(zlib GIT_REPOSITORY https://github.com/madler/zlib.git GIT_TAG v1.3.1 GIT_SHALLOW TRUE SOURCE_SUBDIR sem-cmake)

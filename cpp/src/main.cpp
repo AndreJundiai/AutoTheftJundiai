@@ -128,7 +128,11 @@ int main(int argc, char **argv) {
   // baixo = como o preset "baixo" do jogo JS no celular (cena em ~400 linhas, sem sombra, neblina perto, menos gente);
   // médio = padrão do celular (~560 linhas, sem sombra); alto = padrão do PC (tela cheia, sombra do sol).
   // ATJ_LEVE=1 força o baixo e ATJ_LEVE=0 o alto (testes e comparação).
+#if defined(__EMSCRIPTEN__)
+  int qualidade = 1; bool somLigado = true; // navegador: começa no MÉDIO (sem sombra) — o WebGL custa mais por desenho
+#else
   int qualidade = Plataforma::celular() ? 1 : 2; bool somLigado = true;
+#endif
   lerOpcoes(qualidade, somLigado);
   if (const char *lv = std::getenv("ATJ_LEVE")) qualidade = lv[0] != '0' ? 0 : 2;
   SetConfigFlags((qualidade < 2 ? 0 : FLAG_MSAA_4X_HINT) | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);

@@ -52,3 +52,25 @@ if(NOT novo STREQUAL txt)
   file(WRITE "${arq}" "${novo}")
   message(STATUS "raylib: toque = clique no navegador (patch aplicado)")
 endif()
+
+# Navegador: entre um quadro e outro o raylib dormia 12 ms fixos (emscripten_sleep), o que limita e engasga o
+# quadro. Agora espera o próximo requestAnimationFrame: o quadro fica no ritmo da tela (vsync), sem espera extra.
+file(READ "${arq}" txt)
+set(novo "${txt}")
+if(NOT txt MATCHES "atjEsperarQuadro")
+  string(REPLACE "bool WindowShouldClose(void)
+{"
+"EM_ASYNC_JS(void, atjEsperarQuadro, (), { await new Promise((r) => requestAnimationFrame(() => r())); });
+bool WindowShouldClose(void)
+{" novo "${novo}")
+  string(REPLACE "    emscripten_sleep(12);
+
+    return false;" "    atjEsperarQuadro(); // ATJ: próximo quadro da tela
+
+    return false;" novo "${novo}")
+endif()
+if(NOT novo STREQUAL txt)
+  file(WRITE "${arq}" "${novo}")
+  message(STATUS "raylib: quadro no ritmo do requestAnimationFrame (patch aplicado)")
+endif()
+
