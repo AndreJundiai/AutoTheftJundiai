@@ -680,12 +680,26 @@ int main(int argc, char **argv) {
                  usaMapa ? +[](const void *m, float x, float z) { return static_cast<const Streamer *>(m)->height(x, z); } : nullptr, mapa.get());
     }
     // teste no mapa: duas fotos antes do roteiro (vista do alto e a fila de carros)
-    bool fotoAlto = false, fotoCarros = false;
+    bool fotoAlto = false, fotoCarros = false, fotoNoticiaAgora = false;
     if (testeMapa && !shotAlto && simT > 0.4f) { fotoAlto = true; cam.target = {roadPos.x, roadPos.y, roadPos.z}; cam.position = {roadPos.x + 170, roadPos.y + 130, roadPos.z + 170}; }
     else if (testeMapa && !shotCarros && simT > 0.8f) {
       fotoCarros = true;
       const Vector3 mid{roadPos.x - fx * 15, roadPos.y + 0.6f, roadPos.z - fz * 15};
       cam.target = mid; cam.position = {mid.x + rx * 9 + fx * 9, mid.y + 3.5f, mid.z + rz * 9 + fz * 9};
+    }
+    // teste: foto de cada notícia acontecendo (ATJ_FOTO_NOTICIAS=segundos): câmera do alto olhando para a cena
+    static int fotoNoticia = -1; static float fotoNoticiaT = 0;
+    if (testeMapa && std::getenv("ATJ_FOTO_NOTICIAS") && simT >= float(std::atof(std::getenv("ATJ_FOTO_NOTICIAS"))) && fotoNoticia < Live::MAX_EVENTOS && simT >= fotoNoticiaT) {
+      fotoNoticiaT = simT + 0.6f;
+      do { ++fotoNoticia; } while (fotoNoticia < Live::MAX_EVENTOS && !acontecimentos.ativo(fotoNoticia));
+      if (fotoNoticia < Live::MAX_EVENTOS) {
+        const Live::EventoReal &ev = noticias.eventos[std::size_t(fotoNoticia)];
+        const int c0 = acontecimentos.carro(fotoNoticia, 0);
+        Vector3 alvoF{ev.x, mapa ? mapa->height(ev.x, ev.z) : 0.f, ev.z};
+        if (ev.tipo == Live::TipoEvento::Roubo && c0 >= 0 && transito.act[std::size_t(c0)]) alvoF = {transito.x[std::size_t(c0)], transito.y[std::size_t(c0)], transito.z[std::size_t(c0)]};
+        cam.target = alvoF; cam.position = {alvoF.x + 11.f, alvoF.y + 24.f, alvoF.z + 11.f}; // do alto (acima dos telhados)
+        fotoNoticiaAgora = true;
+      }
     }
     if (fotoLugarAgora) { // mesmo enquadramento das capturas do jogo JS: de cima, a ~45°
       const float h = mapa->height(fotoLX, fotoLZ);
@@ -823,6 +837,7 @@ int main(int argc, char **argv) {
       if (demo && !teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(demo, TextFormat("jogo-%d.png", int(fotoEm[proxFoto]))); if (++proxFoto == nFotoEm) break; }
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
+    if (fotoNoticiaAgora) { screenshot(saida, TextFormat("noticia-%d-%d.png", fotoNoticia, int(noticias.eventos[std::size_t(fotoNoticia)].tipo))); fotoNoQuadro = true; fotoNoticiaAgora = false; }
     if (fotoAlto) { shotAlto = true; screenshot(saida, "mapa-alto.png"); fotoNoQuadro = true; }
     if (fotoCarros) { shotCarros = true; screenshot(saida, "carros.png"); fotoNoQuadro = true; }
     if (teste && !shot0 && simT > scriptStart + 1.1f && ee.estado == Estado::APE && !entrou) { shot0 = true; screenshot(saida, "andando.png"); fotoNoQuadro = true; }

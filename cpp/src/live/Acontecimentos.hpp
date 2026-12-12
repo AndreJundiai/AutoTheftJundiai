@@ -33,6 +33,9 @@ public:
   void update(const Noticias &n, Physics &phys, Traffic &tr, RoadGraph &g, const Terrain &ter, float px, float pz, float dt);
   /** Quantos estão acontecendo agora (perto do jogador). */
   int ativos() const;
+  /** O acontecimento da vaga k está acontecendo? E o índice no Traffic do carro j dele (-1 = nenhum). */
+  bool ativo(int k) const { return k >= 0 && k < MAX_EVENTOS && e_[k].on; }
+  int carro(int k, int j) const { return ativo(k) && j >= 0 && j < 4 ? e_[k].carros[j] : -1; }
 
 private:
   struct Estado {
