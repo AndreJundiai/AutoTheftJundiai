@@ -8,7 +8,9 @@
 #include <cmath>
 
 namespace {
-constexpr Color CORES[6] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {150, 152, 158, 255}, {20, 20, 22, 255}, {120, 30, 40, 255}};
+// cores das ruas brasileiras: muito branco, prata e preto, e algumas cores vivas
+constexpr Color CORES[Traffic::N_CORES] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {150, 152, 158, 255}, {20, 20, 22, 255}, {120, 30, 40, 255},
+                                           {236, 236, 232, 255}, {178, 182, 188, 255}, {214, 176, 40, 255}, {46, 96, 62, 255}, {196, 178, 140, 255}};
 constexpr float LIFT = 0.55f; // altura do centro do carro acima do chão
 float laneOffset(float w) { return std::max(1.6f, w * 0.25f); }
 Mesh boxMesh(Vector3 h, Color c) { // caixinha do giroflex (cor fixa, "acesa": sem sombra)
@@ -23,8 +25,8 @@ Mesh boxMesh(Vector3 h, Color c) { // caixinha do giroflex (cor fixa, "acesa": s
 }
 
 void Traffic::init(Physics &phys) {
-  for (int ty = 0; ty < 5; ++ty) {
-    for (int c = 0; c < 6; ++c) bodies[ty][c] = makeCarBodyMesh(CarType(ty), CORES[c]);
+  for (int ty = 0; ty < N_TIPOS_CARRO; ++ty) {
+    for (int c = 0; c < N_CORES; ++c) bodies[ty][c] = makeCarBodyMesh(CarType(ty), CORES[c]);
     wheels[ty] = makeWheelMesh(carSpec(CarType(ty)).wheelR, 0.22f);
   }
   policeMesh = makeCarBodyMesh(CarType::SEDAN, Color{235, 235, 238, 255});
@@ -68,8 +70,8 @@ bool Traffic::spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool 
     for (int k = 0; k < N && livre; ++k) if (act[k] && std::hypot(x[k] - ex, z[k] - ez) < 12) livre = false;
     if (!livre) continue;
     act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt;
-    speed[i] = police ? 10 : 6; type[i] = police ? CarType::SEDAN : CarType(int(frand() * 5) % 5);
-    mesh[i] = int(frand() * 6) % 6; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; wheelRot[i] = 0; dtAcum[i] = 0;
+    speed[i] = police ? 10 : 6; type[i] = police ? CarType::SEDAN : CarType(int(frand() * N_TIPOS_CARRO) % N_TIPOS_CARRO);
+    mesh[i] = int(frand() * N_CORES) % N_CORES; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; wheelRot[i] = 0; dtAcum[i] = 0;
     return true;
   }
   return false;
@@ -313,7 +315,7 @@ int Traffic::spawnParado(Physics &phys, RoadGraph &g, const Terrain &ter, float 
   const RoadGraph::Edge &E = g.edges[std::size_t(e)];
   act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = true; cena[i] = true; parado[i] = true; fuga[i] = false; persegue[i] = -1;
   edge[i] = e; dir[i] = 1; t[i] = std::clamp(tt + frente, 0.f, E.len); speed[i] = 0;
-  type[i] = CarType(int(frand() * 4.99f)); mesh[i] = int(frand() * 5.99f); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dtAcum[i] = 0;
+  type[i] = CarType(int(frand() * (N_TIPOS_CARRO - 0.01f))); mesh[i] = int(frand() * (N_CORES - 0.01f)); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);
   const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]);
   x[i] += fz * lado; z[i] -= fx * lado; // para o lado (direita da rua)
@@ -330,7 +332,7 @@ int Traffic::spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float px
   if (act[i]) despawn(phys, i);
   act[i] = true; cop[i] = false; alvo[i] = false; freio[i] = false; cena[i] = true; parado[i] = false; fuga[i] = true; persegue[i] = -1;
   edge[i] = e; dir[i] = 1; t[i] = tt; speed[i] = 10;
-  type[i] = CarType::ESPORTIVO; mesh[i] = int(frand() * 5.99f); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
+  type[i] = CarType::ESPORTIVO; mesh[i] = int(frand() * (N_CORES - 0.01f)); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);
   return i;
 }

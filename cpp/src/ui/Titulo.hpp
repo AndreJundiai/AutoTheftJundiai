@@ -195,7 +195,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
     Hud::textoCentro(FB, "Auto Theft Jundiaí — protótipo de fã, sem ligação com Rockstar Games.", W / 2, y0, tam, RAYWHITE);
     Hud::textoCentro(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles", W / 2, y0 + 27, tam * 0.85f, RAYWHITE);
     Hud::textoCentro(FR, "Versão C++: raylib · Jolt Physics · Lua", W / 2, y0 + 50, tam * 0.85f, RAYWHITE);
-    Hud::textoCentro(FR, "Modelo humano “Nathan Animated 003” por Renderpeople (CC-BY 4.0) · Fonte Inter (OFL)", W / 2, y0 + 73, tam * 0.85f, RAYWHITE);
+    Hud::textoCentro(FR, "Modelo humano “Nathan Animated 003” por Renderpeople (CC-BY 4.0) · Pessoas da rua: “Scitizia” (CC0) · Fonte Inter (OFL)", W / 2, y0 + 73, tam * 0.85f, RAYWHITE);
     const Rectangle b{W / 2 - 60, y0 + 104, 120, 34};
     DrawRectangleRounded(b, 0.3f, 6, RAYWHITE);
     Hud::textoCentro(FB, "VOLTAR", W / 2, b.y + 9, 15, hex(0x111111));

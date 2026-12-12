@@ -8,6 +8,7 @@
 
 class Terrain;
 class Gente;
+class Multidao;
 
 /**
  * PEDESTRES em estilo ECS (arrays por pedestre, pool fixo): andam pela calçada das ruas reais (ao lado da faixa),
@@ -28,8 +29,11 @@ public:
   void draw(const Material &mat) const;
   /** Gente de verdade (Nathan) para os mais perto da câmera; nulo = só bonecos. `alcance` em metros. */
   Gente *gente = nullptr; const Fog::State *fog = nullptr; float alcance = 35.f;
+  /** Pessoas variadas com esqueleto na GPU (render/Multidao): quando existe, desenha TODOS os pedestres (no lugar
+   *  do Nathan e dos bonecos). Nulo = jeito antigo. */
+  Multidao *multidao = nullptr;
   /** Pessoa parada (passageiro do táxi, NPC com nome): mesmo boneco, cores pela variação. */
-  void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true) const;
+  void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true, int genero = -1) const;
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   std::array<bool, N> act{};
   std::array<State, N> state{};

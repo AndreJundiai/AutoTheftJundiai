@@ -91,3 +91,21 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 - **O que foi corrigido para rodar:** `Log.cpp` sem `unistd.h` fora do Linux/Android; zlib compilada do git (o
   download das "ports" do Emscripten é bloqueado no ambiente de teste); threads limitadas ao pool de Web Workers.
 - **Falta:** notícias reais no navegador (CORS) e medir FPS num aparelho com GPU.
+
+## Rodada 5 — "jogo lento, NPCs ruins, cidade sem vida" (2026-12-12)
+
+- **O que o dono relatou:** no navegador do PC o jogo abre mas está lento; as pessoas são ruins (só o Nathan,
+  repetido, e bonecos de caixa ao longe); pouca variedade de pessoas e carros.
+- **Causas encontradas:**
+  - navegador: o raylib Web dormia 12 ms fixos a cada quadro (`emscripten_sleep(12)`), sem SIMD, gráfico ALTO;
+  - pessoas: cada Nathan perto da câmera era animado NA CPU e a malha inteira reenviada à placa a cada quadro
+    (caro no celular e no navegador); ao longe, bonecos de caixa.
+- **Corrigido:**
+  - quadro no ritmo do `requestAnimationFrame`, WebAssembly SIMD, navegador começa no MÉDIO;
+  - `render/Multidao`: 28 pessoas diferentes (pacote "Scitizia: pessoas", CC0) com esqueleto animado NA GPU
+    (19 ossos, 1 draw call por pessoa) — andam, correm fugindo, ficam paradas respirando, acenam para o táxi,
+    caem quando atropeladas; NPCs com nome usam modelo do gênero certo. O Nathan fica só para o protagonista.
+  - trânsito: SUV e furgão novos e 11 cores (antes 5 tipos × 6 cores).
+- **Evidência:** `logs/coletados/2026-12-12-pessoas-variadas.png`, `logs/coletados/2026-12-12-furgao-no-transito.png`.
+  Teste do mapa real: 0 alocações no laço, APROVADO.
+- **Falta:** medir o FPS no PC e no celular do dono (painel F4); bugs que o dono ainda vai mandar em print.

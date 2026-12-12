@@ -173,5 +173,5 @@ const char *NamedNpcs::falar(int i) {
 }
 
 void NamedNpcs::draw(const Peds &peds, const Material &mat) const {
-  for (int i = 0; i < N; ++i) if (act[i]) peds.drawStatic(mat, x[i], y[i], z[i], yaw[i], variante[i], 0.f, !mulher[i]);
+  for (int i = 0; i < N; ++i) if (act[i]) peds.drawStatic(mat, x[i], y[i], z[i], yaw[i], variante[i], 0.f, !mulher[i], mulher[i] ? 1 : 0);
 }

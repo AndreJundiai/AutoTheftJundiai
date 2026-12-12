@@ -17,13 +17,21 @@
 namespace Fog {
 inline const char *VS = R"(#version 330
 in vec3 vertexPosition; in vec2 vertexTexCoord; in vec2 vertexTexCoord2; in vec3 vertexNormal; in vec4 vertexColor;
+in vec4 vertexBoneIndices; in vec4 vertexBoneWeights; // pessoas da rua (render/Multidao): esqueleto animado na GPU
 uniform mat4 mvp; uniform mat4 matModel;
+uniform mat4 boneMatrices[24]; uniform float uSkin; // uSkin = 1 só enquanto a Multidao desenha
 out vec2 fragTexCoord; out vec2 fragInf; out vec4 fragColor; out vec3 fragPos; out vec3 fragNormal;
 void main() {
   fragTexCoord = vertexTexCoord; fragInf = vertexTexCoord2; fragColor = vertexColor;
-  fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
-  fragNormal = mat3(matModel) * vertexNormal;
-  gl_Position = mvp * vec4(vertexPosition, 1.0);
+  vec4 p = vec4(vertexPosition, 1.0); vec3 n = vertexNormal;
+  if (uSkin > 0.5) {
+    mat4 sk = vertexBoneWeights.x * boneMatrices[int(vertexBoneIndices.x)] + vertexBoneWeights.y * boneMatrices[int(vertexBoneIndices.y)]
+            + vertexBoneWeights.z * boneMatrices[int(vertexBoneIndices.z)] + vertexBoneWeights.w * boneMatrices[int(vertexBoneIndices.w)];
+    p = sk * p; n = mat3(sk) * n;
+  }
+  fragPos = (matModel * p).xyz;
+  fragNormal = mat3(matModel) * n;
+  gl_Position = mvp * p;
 })";
 
 inline const char *FS = R"(#version 330
@@ -226,6 +234,9 @@ struct State {
   int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbSky = -1, locAmbGround = -1, locSkyRefl = -1;
   int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1;
   int locRecolor = -1, locShirt = -1, locPants = -1;
+  // esqueleto na GPU: o raylib acha estes locais sozinho, mas eles ficam FORA de sh.locs (senão o Nathan, que usa
+  // este shader com animação na CPU, deixaria de ser animado); a Multidao usa uma cópia dos locs com eles
+  int locSkin = -1, locBoneIds = -1, locBoneWeights = -1, locBoneMatrices = -1;
 };
 inline State load(Color sky, float density) {
   State s; s.sh = LoadShaderFromMemory(Glsl::fonte(VS).c_str(), Glsl::fonte(FS).c_str());
@@ -238,6 +249,12 @@ inline State load(Color sky, float density) {
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
   s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel");
   s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
+  s.locSkin = L("uSkin");
+  s.locBoneIds = GetShaderLocationAttrib(s.sh, "vertexBoneIndices");
+  s.locBoneWeights = GetShaderLocationAttrib(s.sh, "vertexBoneWeights");
+  s.locBoneMatrices = L("boneMatrices");
+  s.sh.locs[SHADER_LOC_VERTEX_BONEIDS] = -1; s.sh.locs[SHADER_LOC_VERTEX_BONEWEIGHTS] = -1; s.sh.locs[SHADER_LOC_MATRIX_BONETRANSFORMS] = -1;
+  { const float z0 = 0; SetShaderValue(s.sh, s.locSkin, &z0, SHADER_UNIFORM_FLOAT); }
   { const float r0[4] = {1, 1, 1, 0}; SetShaderValue(s.sh, s.locRecolor, r0, SHADER_UNIFORM_VEC4); }
   const float c[3] = {sky.r / 255.f, sky.g / 255.f, sky.b / 255.f};
   SetShaderValue(s.sh, s.locFogCol, c, SHADER_UNIFORM_VEC3);

@@ -46,6 +46,7 @@ struct AjusteTransito {
  */
 class Traffic {
 public:
+  static constexpr int N_CORES = 11; // cores de carroceria (ai/Traffic.cpp, CORES)
   static constexpr int N = 26, MAX_POLICE = 4, PATH = 96;
   /** Quantos carros civis no máximo (celular: menos; a polícia e o alvo de missão não contam). */
   int limite = N;
@@ -103,7 +104,7 @@ private:
   void desenharCarro(int i, const Material &mat, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
   int nextEdge(const RoadGraph &g, int i) const;
-  Mesh bodies[5][6]{}, policeMesh{}, wheels[5]{}, sirenR{}, sirenB{}, sirenOff{};
+  Mesh bodies[N_TIPOS_CARRO][N_CORES]{}, policeMesh{}, wheels[N_TIPOS_CARRO]{}, sirenR{}, sirenB{}, sirenOff{};
   std::uint32_t graphVersion = 0, rng = 12345;
   float spawnT = 0;
   float zx[MAX_ZONAS]{}, zz[MAX_ZONAS]{}, zr[MAX_ZONAS]{}, zv[MAX_ZONAS]{};

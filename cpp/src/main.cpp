@@ -25,6 +25,7 @@
 #include "render/Fog.hpp"
 #include "render/Post.hpp"
 #include "render/Gente.hpp"
+#include "render/Multidao.hpp"
 #include "ui/Titulo.hpp"
 #include "ui/Escala.hpp"
 #include "ui/Minimapa.hpp"
@@ -363,8 +364,11 @@ int main(int argc, char **argv) {
     transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
     pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
   }
+  // pessoas da rua: 28 modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
+  Multidao multidao;
+  if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
   Gente gente;
-  if (!std::getenv("ATJ_SEM_GENTE") && gente.load(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), qualidade == 0 ? 2 : qualidade == 1 ? 3 : Plataforma::celular() ? 5 : 8, fog)) {
+  if (!multidao.pronto() && !std::getenv("ATJ_SEM_GENTE") && gente.load(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), qualidade == 0 ? 2 : qualidade == 1 ? 3 : Plataforma::celular() ? 5 : 8, fog)) {
     pedestres.gente = &gente; pedestres.fog = &fog;
   }
   if (!teste) DisableCursor();
@@ -705,6 +709,33 @@ int main(int argc, char **argv) {
         fotoNoticiaAgora = true;
       }
     }
+    // teste: pessoas da rua (ATJ_FOTO_PESSOAS=segundos) — câmera ao nível da rua olhando o pedestre mais perto
+    static int fotoPessoa = 0; static float fotoPessoaT = 0; bool fotoPessoaAgora = false;
+    if (testeMapa && std::getenv("ATJ_FOTO_PESSOAS") && simT >= float(std::atof(std::getenv("ATJ_FOTO_PESSOAS"))) && fotoPessoa < 3 && simT >= fotoPessoaT) {
+      int melhor = -1; float dm = 1e9f;
+      for (int i = 0; i < Peds::N; ++i) {
+        if (!pedestres.act[std::size_t(i)]) continue;
+        const float dx = pedestres.x[std::size_t(i)] - foco.x, dz = pedestres.z[std::size_t(i)] - foco.z, d = dx * dx + dz * dz + float((i * 37 + fotoPessoa * 101) % 13);
+        if (d < dm) { dm = d; melhor = i; }
+      }
+      fotoPessoaT = simT + 2.f;
+      int carroNovo = -1; // a 3ª foto mostra um SUV ou furgão do trânsito, se houver
+      for (int i = 0; i < Traffic::N && fotoPessoa == 2; ++i)
+        if (transito.act[std::size_t(i)] && !transito.cop[std::size_t(i)] && int(transito.type[std::size_t(i)]) >= int(CarType::SUV)) { carroNovo = i; break; }
+      if (carroNovo >= 0) {
+        const std::size_t i = std::size_t(carroNovo);
+        const float yw = transito.yaw[i] + 0.9f;
+        cam.target = {transito.x[i], transito.y[i] + 0.6f, transito.z[i]};
+        cam.position = {transito.x[i] + std::sin(yw) * 8.f, transito.y[i] + 3.f, transito.z[i] + std::cos(yw) * 8.f};
+        fotoPessoaAgora = true;
+      } else if (melhor >= 0) {
+        const std::size_t i = std::size_t(melhor);
+        const float yw = pedestres.yaw[i] + 0.6f;
+        cam.target = {pedestres.x[i], pedestres.y[i] + 1.0f, pedestres.z[i]};
+        cam.position = {pedestres.x[i] + std::sin(yw) * 6.f, pedestres.y[i] + 2.4f, pedestres.z[i] + std::cos(yw) * 6.f};
+        fotoPessoaAgora = true;
+      }
+    }
     if (fotoLugarAgora) { // mesmo enquadramento das capturas do jogo JS: de cima, a ~45°
       const float h = mapa->height(fotoLX, fotoLZ);
       if (fotoFase == 0) { cam.target = {fotoLX, h + 6, fotoLZ}; cam.position = {fotoLX + 55, h + 60, fotoLZ + 55}; }
@@ -841,6 +872,7 @@ int main(int argc, char **argv) {
       if (demo && !teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(demo, TextFormat("jogo-%d.png", int(fotoEm[proxFoto]))); if (++proxFoto == nFotoEm) break; }
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
+    if (fotoPessoaAgora) { screenshot(saida, TextFormat("pessoas-%d.png", fotoPessoa++)); fotoNoQuadro = true; }
     if (fotoNoticiaAgora) { screenshot(saida, TextFormat("noticia-%d-%d.png", fotoNoticia, int(noticias.eventos[std::size_t(fotoNoticia)].tipo))); fotoNoQuadro = true; fotoNoticiaAgora = false; }
     if (fotoAlto) { shotAlto = true; screenshot(saida, "mapa-alto.png"); fotoNoQuadro = true; }
     if (fotoCarros) { shotCarros = true; screenshot(saida, "carros.png"); fotoNoQuadro = true; }
@@ -904,6 +936,7 @@ int main(int argc, char **argv) {
   player.unload();
   if (!usaMapa) world.unload();
   gente.unload();
+  multidao.unload();
   UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
   Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)

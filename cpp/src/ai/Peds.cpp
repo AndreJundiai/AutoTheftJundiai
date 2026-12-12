@@ -1,4 +1,5 @@
 #include "ai/Peds.hpp"
+#include "render/Multidao.hpp"
 #include "map/Terrain.hpp"
 #include "raymath.h"
 #include "render/MeshData.hpp"
@@ -104,6 +105,18 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
 }
 
 void Peds::draw(const Material &mat) const {
+  if (multidao && multidao->pronto()) { // pessoas variadas, todas com esqueleto na GPU
+    multidao->comecar();
+    constexpr float INV_2PI = 0.15915494f; // phase anda 2π por passada completa (ver o balanço dos bonecos abaixo)
+    for (int i = 0; i < N; ++i) {
+      if (!act[i]) continue;
+      const int t = multidao->tipo(shirt[i] * 4 + pants[i] + i * 7);
+      if (state[i] == CAIDO) { multidao->desenhar(t, Multidao::PARADO, 0.f, x[i], y[i], z[i], yaw[i], true); continue; }
+      multidao->desenhar(t, state[i] == FUGINDO ? Multidao::CORRER : Multidao::ANDAR, phase[i] * INV_2PI, x[i], y[i], z[i], yaw[i]);
+    }
+    multidao->fim();
+    return;
+  }
   // os mais perto da câmera (de pé) vão para o Nathan: escolha dos k mais perto sem alocar (inserção ordenada)
   int perto[Gente::MAX]; float dPerto[Gente::MAX]; int np = 0;
   if (gente && fog && gente->pronto()) {
@@ -139,7 +152,15 @@ void Peds::draw(const Material &mat) const {
   }
 }
 
-void Peds::drawStatic(const Material &mat, float px, float py, float pz, float pyaw, int v, float aceno, bool real) const {
+void Peds::drawStatic(const Material &mat, float px, float py, float pz, float pyaw, int v, float aceno, bool real, int genero) const {
+  if (multidao && multidao->pronto()) { // parado respirando, ou acenando (passageiro chamando o táxi)
+    multidao->comecar();
+    const int t = multidao->tipo(v, genero);
+    if (aceno > 0) multidao->desenhar(t, Multidao::ACENAR, aceno / 1.6f, px, py, pz, pyaw);
+    else multidao->desenhar(t, Multidao::PARADO, float(GetTime()) / 3.2f + float(v & 7) * 0.13f, px, py, pz, pyaw);
+    multidao->fim();
+    return;
+  }
   // parado e sem acenar: Nathan de pé (quadro neutro), se houver vaga e estiver perto
   if (real && aceno <= 0 && gente && fog && gente->pronto() && gente->cabe(px, pz, alcance)) {
     gente->desenhar(*fog, px, py, pz, pyaw, 2.f, v);

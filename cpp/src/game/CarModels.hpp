@@ -7,7 +7,8 @@
  * Espaço do carro: x = direita, y = cima, z = frente; origem no centro da caixa de colisão.
  * A luz fica gravada nas cores (sem custo por quadro); cada carro é 1 malha = 1 draw call (+ 4 rodas).
  */
-enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, COUNT };
+enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, COUNT };
+constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
 
 struct CarSpec {
   const char *nome;
