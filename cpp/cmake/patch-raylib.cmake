@@ -8,3 +8,47 @@ if(NOT novo STREQUAL txt)
   file(WRITE "${arq}" "${novo}")
   message(STATUS "raylib: contexto EGL ES 3 no Android (patch aplicado)")
 endif()
+
+# Navegador (Emscripten): o toque na tela não vira clique (o raylib só move o "mouse"), então os botões do
+# menu — que esperam o botão esquerdo — não respondiam no celular. Igual ao Android: um dedo = botão esquerdo.
+# Toque rápido (apertou e soltou entre dois quadros): a soltura fica para o quadro seguinte, senão o clique se perde.
+set(arq "src/platforms/rcore_web.c")
+file(READ "${arq}" txt)
+set(novo "${txt}")
+if(NOT txt MATCHES "atjSoltarDepois") # só uma vez (o patch pode rodar de novo)
+string(REPLACE
+"    // Update mouse position when single touch detected
+    if (CORE.Input.Touch.pointCount == 1)
+    {"
+"    // ATJ: um dedo = botão esquerdo do mouse (como no Android)
+    if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) { CORE.Input.Mouse.currentButtonState[MOUSE_BUTTON_LEFT] = 1; atjSoltarDepois = 0; }
+    else if ((eventType == EMSCRIPTEN_EVENT_TOUCHEND) || (eventType == EMSCRIPTEN_EVENT_TOUCHCANCEL))
+    {
+        if ((CORE.Input.Mouse.previousButtonState[MOUSE_BUTTON_LEFT] == 0) && (CORE.Input.Mouse.currentButtonState[MOUSE_BUTTON_LEFT] == 1)) atjSoltarDepois = 1; // quadro ainda não viu o toque
+        else CORE.Input.Mouse.currentButtonState[MOUSE_BUTTON_LEFT] = 0;
+    }
+
+    // Update mouse position when single touch detected
+    if (CORE.Input.Touch.pointCount == 1)
+    {" novo "${txt}")
+string(REPLACE
+"    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++) CORE.Input.Mouse.previousButtonState[i] = CORE.Input.Mouse.currentButtonState[i];
+"
+"    for (int i = 0; i < MAX_MOUSE_BUTTONS; i++) CORE.Input.Mouse.previousButtonState[i] = CORE.Input.Mouse.currentButtonState[i];
+    if (atjSoltarDepois) { CORE.Input.Mouse.currentButtonState[MOUSE_BUTTON_LEFT] = 0; CORE.Input.Touch.currentTouchState[MOUSE_BUTTON_LEFT] = 0; atjSoltarDepois = 0; } // ATJ: toque rápido
+" novo "${novo}")
+string(REPLACE
+"    CORE.Input.Mouse.currentButtonState[button] = action;
+    CORE.Input.Touch.currentTouchState[button] = action;"
+"    // ATJ: soltou antes de um quadro ver o aperto (clique ou toque rápido): solta no quadro seguinte
+    if ((action == 0) && (button == MOUSE_BUTTON_LEFT) && (CORE.Input.Mouse.currentButtonState[button] == 1) && (CORE.Input.Mouse.previousButtonState[button] == 0)) atjSoltarDepois = 1;
+    else { CORE.Input.Mouse.currentButtonState[button] = action; CORE.Input.Touch.currentTouchState[button] = action; }" novo "${novo}")
+string(REPLACE
+"static EM_BOOL EmscriptenResizeCallback(int eventType, const EmscriptenUiEvent *event, void *userData);"
+"static EM_BOOL EmscriptenResizeCallback(int eventType, const EmscriptenUiEvent *event, void *userData);
+static int atjSoltarDepois = 0; // ATJ: soltura de toque adiada para o próximo quadro" novo "${novo}")
+endif()
+if(NOT novo STREQUAL txt)
+  file(WRITE "${arq}" "${novo}")
+  message(STATUS "raylib: toque = clique no navegador (patch aplicado)")
+endif()

@@ -14,10 +14,15 @@
   #barra div { height: 100%; width: 0; background: #f2b632; transition: width .2s; }
   #erro { color: #ff8a80; }
   a { color: #f2b632; }
+  /* celular em pé: o jogo é na horizontal (como o APK) */
+  #girar { display: none; position: fixed; inset: 0; z-index: 10; background: #0b0d12; align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 24px; font-size: 18px; }
+  #girar span { font-size: 56px; display: inline-block; transform: rotate(90deg); }
+  @media (orientation: portrait) and (pointer: coarse) { #girar { display: flex; } }
 </style>
 </head>
 <body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+<div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small style="opacity:.7">toque aqui para tela cheia</small></div>
 <div id="carga">
   <h1>Auto Theft Jundiaí</h1>
   <p id="estado">Preparando…</p>
@@ -78,6 +83,16 @@ function iniciar() {
   s.src = 'atj.js';
   s.onerror = () => estado('Não foi possível baixar o jogo (atj.js).', true);
   document.body.appendChild(s);
+}
+
+// celular: no primeiro toque, tela cheia e trava na horizontal (o navegador só deixa depois de um toque)
+async function telaCheia() {
+  try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+}
+if (matchMedia('(pointer: coarse)').matches) {
+  addEventListener('touchend', telaCheia, { passive: true });
+  document.getElementById('girar').addEventListener('click', telaCheia);
 }
 
 (async () => {
