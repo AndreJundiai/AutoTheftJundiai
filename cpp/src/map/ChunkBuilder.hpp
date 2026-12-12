@@ -5,6 +5,8 @@
 #include "map/Terrain.hpp"
 #include "render/MeshData.hpp"
 #include "world/DomOlivio.hpp"
+#include "world/Interiores.hpp"
+#include "world/Parques.hpp"
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <map>
@@ -16,11 +18,11 @@
 /** Trecho de rua de carro (malha viária do trânsito e posição dos carros). */
 struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; }; // nome: índice em ChunkData::nomesRuas
 /** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
-struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; };
+struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; }; // interior: o prédio dele é explorável (world/Interiores)
 class Guia;
 
 /** Tipo de um pedaço de malha do bloco (ordem de desenho: chão, depois prédios, depois árvores/postes). */
-namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, TIPOS = 3; }
+namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, TIPOS = 4; } // INTERIOR: um por prédio aberto, só de perto
 /**
  * Pedaço de malha de UMA célula do bloco (grade CELULAS×CELULAS de 200 m), montado na thread de carregamento:
  * a caixa (AABB) serve para o recorte pela câmera, pela névoa e pela sombra — só se desenha o que aparece.
@@ -45,6 +47,8 @@ struct ChunkData {
   std::vector<PecaMalha> pecas;
   float msMontagem = 0; // tempo da montagem na thread (log)
   std::vector<PlaceInfo> places;
+  std::vector<ParqueInfo> parques;      // parques vivos do bloco (pista, bancos, praça)
+  std::vector<InteriorInfo> interiores; // prédios abertos do bloco (pontos de jogo; a malha vai em `pecas`)
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
   std::vector<std::string> nomesRuas;
@@ -57,6 +61,10 @@ class ChunkBuilder {
 public:
   ChunkBuilder(const Projection &p, Terrain &t);
   void setGuia(const Guia *g) { guia = g; }
+  /** Tipos de interior (só leitura depois de carregado): prédios de lugares perto do Dom viram exploráveis. */
+  void setInteriores(const CatalogoInteriores *c) { interiores = c; }
+  /** Parques vivos (só leitura depois de carregado): áreas verdes grandes perto do Dom ganham pista, bancos e gente. */
+  void setParques(const CatalogoParques *c) { parques = c; }
   bool build(ChunkData &c);
   /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
@@ -83,12 +91,17 @@ private:
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o);
+  /** Toldo, letreiro e rampa da porta de um prédio explorável (malha dos prédios + colisão). */
+  void fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float chaoRua,
+                     const std::vector<Vector3> &pts);
   void buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const;
   const Projection &proj;
   Terrain &ter;
   PMTiles pmBuild, pmTrans, pmBase, pmPlaces;
   const Guia *guia = nullptr;
+  const CatalogoInteriores *interiores = nullptr;
+  const CatalogoParques *parques = nullptr;
   std::map<std::string, TileP> cache; // tiles decodificados (os blocos vizinhos usam os mesmos)
   std::vector<std::string> cacheOrder;
   std::mutex cacheM;

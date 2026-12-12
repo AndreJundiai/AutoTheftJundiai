@@ -4,7 +4,7 @@ name: C++
 on:
   push:
     branches: [main]
-    paths: ['cpp/**', 'src/map/LugaresJundiai.json', 'src/npcs/profissoes.json', 'public/models/**', '.github/workflows/cpp.yml']
+    paths: ['cpp/**', 'src/map/LugaresJundiai.json', 'src/map/interiores.json', 'src/map/parques.json', 'src/npcs/profissoes.json', 'public/models/**', '.github/workflows/cpp.yml']
   workflow_dispatch:
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
           mkdir -p pacote/AutoTheftJundiai/assets/models
           cp cpp/build/atj pacote/AutoTheftJundiai/
           cp -r public/models/nathan public/models/pessoas pacote/AutoTheftJundiai/assets/models/
-          cp src/map/LugaresJundiai.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json pacote/AutoTheftJundiai/assets/
+          cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json pacote/AutoTheftJundiai/assets/
           cp -r cpp/data/fonts pacote/AutoTheftJundiai/assets/
           tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
       - uses: actions/upload-artifact@v4
@@ -71,7 +71,7 @@ jobs:
           Copy-Item cpp/build/Release/*.exe, cpp/build/Release/*.dll $d
           Copy-Item -Recurse public/models/nathan "$d/assets/models/"
           Copy-Item -Recurse public/models/pessoas "$d/assets/models/"
-          Copy-Item src/map/LugaresJundiai.json, src/npcs/profissoes.json, cpp/data/missoes.lua, cpp/data/noticias.json "$d/assets/"
+          Copy-Item src/map/LugaresJundiai.json, src/map/interiores.json, src/map/parques.json, src/npcs/profissoes.json, cpp/data/missoes.lua, cpp/data/noticias.json "$d/assets/"
           Copy-Item -Recurse cpp/data/fonts "$d/assets/"
           Compress-Archive -Path $d -DestinationPath AutoTheftJundiai-cpp-windows.zip
       - uses: actions/upload-artifact@v4

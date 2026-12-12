@@ -57,6 +57,8 @@
 #include "game/PlacesIndex.hpp"
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
+#include "game/Interiores.hpp"
+#include "game/ParqueVivo.hpp"
 #include "net/Http.hpp"
 #include "platform/Plataforma.hpp"
 #include "audio/Som.hpp"
@@ -165,6 +167,10 @@ int main(int argc, char **argv) {
   // ---- Guia de Jundiaí (mesmo JSON do jogo web) e placas de turismo ----
   Guia guia;
   guia.load(arquivo("LugaresJundiai.json", ATJ_DATA));
+  Interiores interiores; // prédios exploráveis perto do Dom (tipos em src/map/interiores.json)
+  if (!interiores.carregar(arquivo("interiores.json", ATJ_DATA))) TraceLog(LOG_WARNING, "ATJ: interiores.json não encontrado: prédios fechados");
+  ParqueVivo parques; // parques vivos perto do Dom (src/map/parques.json): pista, bancos e gente
+  if (!parques.carregar(arquivo("parques.json", ATJ_DATA))) TraceLog(LOG_WARNING, "ATJ: parques.json não encontrado: parques sem gente");
   std::vector<Texture2D> signTex;
   // a fonte padrão do raylib não tem acentos: placa em MAIÚSCULAS sem acento (ex.: ESTACAO JUNDIAI)
   auto placa = [](const std::string &t) { std::string u = Guia::semAcento(t); for (char &ch : u) ch = char(std::toupper((unsigned char)ch)); return u; };
@@ -209,6 +215,8 @@ int main(int argc, char **argv) {
     mapa = std::make_unique<Streamer>(phys, proj, ter); // threads conforme os núcleos
     mapa->prebaixar(0, 0); // a rede já baixa os 3×3 blocos enquanto o acharDom roda
     mapa->setGuia(&guia);
+    if (!interiores.catalogo().tipos.empty()) mapa->setInteriores(&interiores.catalogo());
+    mapa->setParques(&parques.catalogo());
     // Dom Olívio: acha o lugar pelas ruas (baixa o tile de ruas na 1ª vez) ANTES dos blocos de perto, que já saem com
     // o relevo nivelado e sem os prédios genéricos ali. Numa thread: o título continua respondendo.
     domFut = std::async(std::launch::async, [&] { Alloc::threadDeFundo(); return mapa->acharDom(0, 0); });
@@ -277,6 +285,7 @@ int main(int argc, char **argv) {
   float guiaTopo = 0, guiaTopo0 = 0, guiaY0 = 0, guiaArrasto = 0;
   if (std::getenv("ATJ_GUIA_ABERTO")) guiaAberto = true; // para capturas do Guia // rolagem do Guia (primeira linha visível; arrasto com o dedo)
   float dinheiro = 150.f, dinheiroSalvo = -1;
+  float vida = 100.f; // batidas machucam; farmácia, padaria e restaurantes (world/Interiores) recuperam
   Toque toque; toque.on = Plataforma::celular() || std::getenv("ATJ_TOQUE") != nullptr;
   // jogo salvo: missão, dinheiro e lugares visitados (não nos testes)
   if (!teste && temMissoes && !novoJogo) {
@@ -472,6 +481,11 @@ int main(int argc, char **argv) {
       if (IsKeyPressed(KEY_TWO)) tecla = 2;
     }
     // E perto de um NPC com nome (a pé e sem porta de carro perto): conversa em vez de entrar no carro
+    // E na frente do balcão/caixa eletrônico de um prédio explorável: compra (ou saque) antes de tudo
+    if (in.pressE && ee.estado == Estado::APE) {
+      const Vector3 pp = player.position();
+      if (interiores.usar(pp.x, pp.z, dinheiro, vida, dialogo, sizeof dialogo)) { dialogoT = 5; in.pressE = false; }
+    }
     if (in.pressE && ee.estado == Estado::APE) {
       const Vector3 pp = player.position();
       const int k = npcs.perto(pp.x, pp.z);
@@ -594,6 +608,7 @@ int main(int argc, char **argv) {
       }
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
       if (mapa && npcs.update(dt, foco.x, foco.z, *mapa, grafo, ter)) mapa->busy = true;
+      if (mapa) { interiores.update(dt, foco.x, foco.z, *mapa); parques.update(dt, foco.x, foco.z, hora, *mapa); }
       // táxi
       const bool noTaxi = dirigindo && ee.carro->type == CarType::TAXI;
       if (teclaT) taxi.toggle(noTaxi, bus);
@@ -649,10 +664,15 @@ int main(int argc, char **argv) {
       }
     }
     Perfil::marca(Perfil::IA);
+    if (vida <= 0) { // desmaio: pronto-socorro cobra e devolve com meia vida (sem morte nem recomeço)
+      vida = 60.f;
+      const float conta = std::fmin(80.f, dinheiro); dinheiro -= conta;
+      std::snprintf(toast, sizeof toast, "Você se machucou feio e foi atendido no pronto-socorro: R$ %.0f", double(conta)); toastT = 5;
+    }
     // ---- eventos → HUD (o HUD não conhece a máquina de estados) ----
     bus.drain([&](const Event &e) {
       if (temMissoes) { MissionCmd c2; missoes.onEvent(e, c2); }
-      if (e.type == Ev::Batida) taxi.batida();
+      if (e.type == Ev::Batida) { taxi.batida(); vida -= std::clamp((e.a - 5.f) * 2.2f, 0.f, 45.f); } // batida forte machuca
       switch (e.type) {
       case Ev::MissaoOk: {
         std::snprintf(toast, sizeof toast, "MISSÃO CONCLUÍDA! + R$ %.0f", e.b);
@@ -714,6 +734,47 @@ int main(int argc, char **argv) {
       }
     }
     // teste: pessoas da rua (ATJ_FOTO_PESSOAS=segundos) — câmera ao nível da rua olhando o pedestre mais perto
+    // teste: prédios exploráveis (ATJ_FOTO_INTERIORES=segundos) — para até 4 tipos diferentes: fachada e lado de dentro
+    static int fotoInt = 0; static float fotoIntT = 0; bool fotoIntAgora = false;
+    if (testeMapa && mapa && std::getenv("ATJ_FOTO_INTERIORES") && simT >= float(std::atof(std::getenv("ATJ_FOTO_INTERIORES"))) && fotoInt < 8 && simT >= fotoIntT) {
+      const InteriorInfo *esc[4]{}; int ne = 0;
+      if (fotoInt == 0) mapa->forEachInterior([&](const InteriorInfo &in) { TraceLog(LOG_INFO, "ATJ: interior: %s (%s) a %.0f m", in.nome.c_str(), interiores.catalogo().tipos[std::size_t(in.tipo)].id.c_str(), double(std::hypot(in.cx - foco.x, in.cz - foco.z))); });
+      for (const char *qual : {"farmacia", "padaria", "lanchonete", "mercado", "banco", "bar", "restaurante", "loja"}) // um de cada tipo
+        mapa->forEachInterior([&](const InteriorInfo &in) {
+          if (ne >= 4 || interiores.catalogo().tipos[std::size_t(in.tipo)].id != qual) return;
+          for (int k = 0; k < ne; ++k) if (esc[k]->tipo == in.tipo) return;
+          esc[ne++] = &in;
+        });
+      fotoIntT = simT + 1.5f;
+      if (fotoInt / 2 < ne) {
+        const InteriorInfo &in = *esc[fotoInt / 2];
+        const float ix = in.portaX - in.foraX, iz = in.portaZ - in.foraZ, il = std::hypot(ix, iz) + 1e-3f, nx = ix / il, nz = iz / il;
+        if (fotoInt % 2 == 0) { cam.position = {in.portaX - nx * 9.f + nz * 2.5f, in.chaoY + 3.6f, in.portaZ - nz * 9.f - nx * 2.5f}; cam.target = {in.portaX, in.chaoY + 2.f, in.portaZ}; }
+        else { cam.position = {in.portaX + nx * 0.7f, in.chaoY + 2.3f, in.portaZ + nz * 0.7f}; cam.target = {in.portaX + nx * 7.f, in.chaoY + 0.9f, in.portaZ + nz * 7.f}; }
+        interiores.update(0.f, in.portaX + nx * 2.f, in.portaZ + nz * 2.f, *mapa); // gente dentro deste prédio
+        fotoIntAgora = true;
+      } else fotoInt = 8;
+    }
+    // teste: parque vivo (ATJ_FOTO_PARQUE=segundos) — vista da praça e da pista do parque mais perto
+    static int fotoPq = 0; static float fotoPqT = 0; bool fotoPqAgora = false;
+    if (testeMapa && mapa && std::getenv("ATJ_FOTO_PARQUE") && simT >= float(std::atof(std::getenv("ATJ_FOTO_PARQUE"))) && fotoPq < 3 && simT >= fotoPqT) {
+      const ParqueInfo *pq = nullptr; float bd = 1e9f;
+      mapa->forEachParque([&](const ParqueInfo &p) {
+        if (fotoPq == 0) TraceLog(LOG_INFO, "ATJ: parque: '%s'%s a %.0f m, pista %.0f m, %d bancos", p.nome.c_str(), p.especial ? " (especial)" : "", double(std::hypot(p.cx - foco.x, p.cz - foco.z)), double(p.acum[p.nPista]), p.nBancos);
+        const float d = std::hypot(p.cx - foco.x, p.cz - foco.z) - (p.especial ? 1e6f : 0.f); // o especial primeiro
+        if (d < bd) { bd = d; pq = &p; }
+      });
+      fotoPqT = simT + 1.5f;
+      if (pq) {
+        const float hy = mapa->height(pq->pracaX, pq->pracaZ);
+        if (fotoPq == 0) { cam.target = {pq->pracaX, hy + 2.f, pq->pracaZ}; cam.position = {pq->pracaX + 22.f, hy + 12.f, pq->pracaZ + 22.f}; }
+        else { float yw; const Vector2 a = pq->naPista(fotoPq == 1 ? 10.f : pq->acum[pq->nPista] * 0.5f, yw);
+               cam.position = {a.x - std::sin(yw) * 7.f + std::cos(yw) * 3.f, mapa->height(a.x, a.y) + 2.6f, a.y - std::cos(yw) * 7.f - std::sin(yw) * 3.f};
+               cam.target = {a.x + std::sin(yw) * 8.f, mapa->height(a.x, a.y) + 1.f, a.y + std::cos(yw) * 8.f}; }
+        parques.update(0.f, pq->pracaX, pq->pracaZ, 15.5f, *mapa);
+        fotoPqAgora = true;
+      } else fotoPq = 3;
+    }
     static int fotoPessoa = 0; static float fotoPessoaT = 0; bool fotoPessoaAgora = false;
     if (testeMapa && std::getenv("ATJ_FOTO_PESSOAS") && simT >= float(std::atof(std::getenv("ATJ_FOTO_PESSOAS"))) && fotoPessoa < 3 && simT >= fotoPessoaT) {
       int melhor = -1; float dm = 1e9f;
@@ -816,6 +877,8 @@ int main(int argc, char **argv) {
     if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
     taxi.draw(pedestres, carMat, simT);
     npcs.draw(pedestres, carMat);
+    interiores.draw(pedestres, carMat, npcs, cam.position);
+    if (mapa) parques.draw(pedestres, carMat, *mapa, cam.position);
     CenaReal::desenhar3D(noticias, cam.position, simT, mapa ? +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); } : nullptr, mapa.get());
     { // coluna de luz no destino (missão > táxi > GPS do Guia)
       float bx, bz; bool tem = temMissoes && missoes.marcador(bx, bz);
@@ -834,7 +897,9 @@ int main(int argc, char **argv) {
       const HudJogo::Ctx hc{fontes, phys, player, ee, mapa.get(), transito, pedestres, grafo, missoes, taxi, guia, lugaresIdx, npcs,
                             procurado, tc, toque, visitado, hora, dia, simT, dt, dinheiro, yaw, debugHud, comSombra, temMissoes, temMarc,
                             marcX, marcZ, nVisitados, cardLugar, cardT, toast, toastT, dialogo, dialogoT, guiaAberto, guiaTopo, guiaSel,
-                            gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, ptsNoticias, nPtsNoticias};
+                            gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, ptsNoticias, nPtsNoticias,
+                            vida, ee.estado == Estado::APE ? interiores.dica(player.position().x, player.position().z) : nullptr,
+                            interiores.dentroDe() ? interiores.dentroDe() : parques.dentroDe(), interiores.dentroDe() ? interiores.tipoDentro() : "Parque"};
       HudJogo::desenhar(hc);
       CenaReal::desenharCartao(noticias, foco.x, foco.z, fontes, uiW(), uiH());
     }
@@ -877,6 +942,8 @@ int main(int argc, char **argv) {
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
     if (fotoPessoaAgora) { screenshot(saida, TextFormat("pessoas-%d.png", fotoPessoa++)); fotoNoQuadro = true; }
+    if (fotoIntAgora) { screenshot(saida, TextFormat("interior-%d.png", fotoInt++)); fotoNoQuadro = true; }
+    if (fotoPqAgora) { screenshot(saida, TextFormat("parque-%d.png", fotoPq++)); fotoNoQuadro = true; }
     if (fotoNoticiaAgora) { screenshot(saida, TextFormat("noticia-%d-%d.png", fotoNoticia, int(noticias.eventos[std::size_t(fotoNoticia)].tipo))); fotoNoQuadro = true; fotoNoticiaAgora = false; }
     if (fotoAlto) { shotAlto = true; screenshot(saida, "mapa-alto.png"); fotoNoQuadro = true; }
     if (fotoCarros) { shotCarros = true; screenshot(saida, "carros.png"); fotoNoQuadro = true; }

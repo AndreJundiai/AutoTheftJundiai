@@ -51,6 +51,13 @@ public:
   /** Todos os trechos de rua carregados (para a malha viária) — muda quando `version` muda. */
   void roadLists(std::vector<const std::vector<RoadPiece> *> &out) const { out.clear(); for (const Live &l : live) out.push_back(&l.pieces); }
   template <class F> void forEachPlace(F &&f) const { for (const Live &l : live) for (const PlaceInfo &p : l.places) f(p); }
+  /** Prédios exploráveis carregados (world/Interiores). */
+  template <class F> void forEachInterior(F &&f) const { for (const Live &l : live) for (const InteriorInfo &p : l.interiores) f(p); }
+  /** Parques vivos carregados (world/Parques). */
+  template <class F> void forEachParque(F &&f) const { for (const Live &l : live) for (const ParqueInfo &p : l.parques) f(p); }
+  void setParques(const CatalogoParques *c) { builder.setParques(c); }
+  /** Tipos de interior para os blocos montados daqui em diante. */
+  void setInteriores(const CatalogoInteriores *c) { builder.setInteriores(c); }
   std::uint32_t version = 0; // muda quando um bloco entra/sai
   /** Espera o bloco de (px, pz) ficar pronto (tela de carregamento). */
   bool loadBlocking(float px, float pz, float timeoutS);
@@ -72,6 +79,8 @@ private:
     int cx, cz;
     std::vector<PecaGPU> pecas;
     std::vector<PlaceInfo> places;
+    std::vector<InteriorInfo> interiores;
+    std::vector<ParqueInfo> parques;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;
     std::vector<std::string> nomesRuas;
@@ -102,6 +111,7 @@ private:
   std::atomic<int> inFlight{0};
   bool stop = false;
   float distLonge = 1e9f, distProps = 900.f;
+  static constexpr float DIST_INTERIOR = 60.f; // interior de prédio: só desenha com a câmera perto (o resto é escondido pelas paredes)
   // chegada em etapas (ver integrar): bloco pronto da thread, o Live sendo montado e onde parou
   enum class Etapa : std::uint8_t { MALHAS, CORPOS, ENTRA };
   std::unique_ptr<ChunkData> entrando;

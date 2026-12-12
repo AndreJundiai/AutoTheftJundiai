@@ -131,3 +131,38 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 - 36 pedestres no máximo.
 
 **Captura:** `coletados/2026-12-12-pedestres-recast-detour.png`.
+
+## Rodada 7 — lugares da região explorados e Parque da Uva vivo (2026-12-12)
+
+**Pedido:** "na região do Dom Olívio, cria interiores exploráveis conforme as coisas que existem: o Parque da Uva, o prédio da Caixa, os restaurantes, as farmácias, tudo na região — sensação de cidade viva". Decisões do dono: entrar **dentro do prédio real**; compra/serviço, atendente, clientes e o Parque da Uva vivo.
+
+**O que mudou:**
+- `world/Interiores` (thread de carregamento) monta cada prédio aberto:
+  - porta recortada na fachada mais perto da rua, com rampa até o piso;
+  - toldo e letreiro na cor da marca;
+  - piso, paredes internas com faixa da marca, teto com lâmpadas (material próprio: luz das lâmpadas, sem sombra do telhado);
+  - móveis conforme o layout (gôndolas, mesas com cadeiras, vitrine de pães, guichês e caixas eletrônicos) e colisão.
+  - Cada interior é uma malha própria, desenhada só a menos de 60 m e fora da sombra.
+- Tipos em dados: `src/map/interiores.json` (palavras, cores, layout, ação e preço, número de clientes, lista de exclusão).
+- `game/Interiores`:
+  - clientes animados pela hora (na fila, sentados, andando entre as gôndolas);
+  - atendente genérico quando falta o NPC com nome;
+  - "[E] comprar…" na frente do caixa: recupera a vida, ou saca R$ 100 no banco com tempo de espera.
+- Vida: batidas fortes machucam; com a vida em 0, o pronto-socorro cobra até R$ 80. Barra embaixo do dinheiro.
+- `NamedNpcs`: o funcionário com nome do lugar fica atrás do balcão do interior.
+- `world/Parques` + `game/ParqueVivo` + `src/map/parques.json`:
+  - pista de caminhada, bancos, postes e quiosques nas áreas verdes grandes;
+  - no Parque da Uva, também o pavilhão e o monumento do cacho de uva;
+  - gente caminhando, correndo, sentada e na praça, mais de dia.
+
+**Medido (`--teste-mapa`, nativo):**
+- 108 prédios exploráveis na região, entre eles Banco do Brasil, Santander (agência Parque da Uva), Sicredi, Rede Farmavida, Teju Bakery, Soul Good Bakery, Bar Hebling, Fritz Cervejaria e Cafés Pagliaroni.
+- 0 alocações no sistema nos quadros normais.
+- O modo de fotos (`ATJ_FOTO_INTERIORES`) conta alocações do driver de vídeo por software (recompila um shader quando a câmera pula): fica fora do ctest.
+
+**Erro corrigido na rodada:** a classificação misturava as categorias de todos os lugares do prédio (uma clínica virou lanchonete, uma loja de colchões virou bar). Agora usa só o lugar de dentro do prédio, com lista de exclusão.
+
+- Parques: 12 áreas verdes da região viraram parques vivos, entre elas o Parque da Uva (especial: pista de 1 km, 24 bancos, pavilhão e monumento), a Praça da Bandeira, a Praça Floriano Peixoto e a pista de atletismo. O cemitério fica de fora.
+- Tempo médio do quadro no teste (renderização por software): 107,5 ms antes, 106,6 ms depois. Sem piora.
+
+**Capturas:** `coletados/2026-12-12-interiores-exploraveis.png`, `coletados/2026-12-12-parque-da-uva-vivo.png`.

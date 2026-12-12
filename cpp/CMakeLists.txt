@@ -106,6 +106,10 @@ set(ATJ_SRC
   src/ai/Traffic.cpp
   src/ai/Peds.cpp
   src/ai/NavCalcadas.cpp
+  src/world/Interiores.cpp
+  src/game/Interiores.cpp
+  src/world/Parques.cpp
+  src/game/ParqueVivo.cpp
   src/render/Gente.cpp
   src/render/Multidao.cpp
   src/render/ModeloGltf.cpp
@@ -138,7 +142,7 @@ if(EMSCRIPTEN)
   file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas DESTINATION ${ATJ_WEB_DADOS}/models)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
             ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
   target_link_options(atj PRIVATE

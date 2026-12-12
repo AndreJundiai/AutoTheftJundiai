@@ -207,8 +207,10 @@ void main() {
     c = mix(c, vec3(0.55, 0.55, 0.58), rail);
   } else if (m < 17.5) { // luminária do poste: acende à noite
     c = vc; emis = vec3(1.0, 0.86, 0.6) * night * 2.2;
-  } else { // meio-fio
+  } else if (m < 18.5) { // meio-fio
     c = vec3(0.72, 0.71, 0.68) * (0.9 + 0.1 * hh(floor(P.xz * 3.0)));
+  } else { // INTERIOR (19) e lâmpada do teto (20): cor do vértice
+    c = vc;
   }
 
   // ---------------- LUZ: sol (com sombra) + céu/chão ----------------
@@ -216,6 +218,9 @@ void main() {
   float nd = max(dot(N, sunDir), 0.0);
   vec3 amb = mix(ambGround, ambSky, N.y * 0.5 + 0.5);
   vec3 col = c * (amb + sunCol * nd * sh) + emis;
+  if (m > 18.5) { // dentro dos prédios: luz branca-quente das lâmpadas, de cima, sem sol nem sombra do telhado
+    col = m > 19.5 ? c * 1.35 : c * (vec3(1.0, 0.97, 0.9) * (0.72 + 0.28 * (N.y * 0.5 + 0.5)));
+  }
   if (refl > 0.0) { vec3 v = normalize(camPos - P); float fr = pow(1.0 - max(dot(v, N), 0.0), 2.0); col = mix(col, skyRefl * 0.9, refl * (0.3 + 0.7 * fr)); }
   float d = length(P - camPos) * fogDensity;
   float f = clamp(1.0 - exp(-d * d), 0.0, 1.0);

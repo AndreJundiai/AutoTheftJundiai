@@ -35,6 +35,9 @@ struct Ctx {
   bool escondeMinimapa; // capturas do teste (vista do alto) sem o minimapa
   char *rua; std::size_t ruaCap; float &ruaT;
   const Minimapa::Ponto *pontos = nullptr; int nPontos = 0; // notícias reais no minimapa
+  float vida = 100.f;                 // 0..100 (barra embaixo do dinheiro)
+  const char *dicaAcao = nullptr;     // "[E] comprar…" dentro de um prédio explorável
+  const char *lugarDentro = nullptr, *tipoDentro = nullptr; // nome e tipo do lugar em que o jogador está
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */
 void desenhar(const Ctx &c);

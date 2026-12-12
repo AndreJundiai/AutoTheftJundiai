@@ -19,7 +19,7 @@ mkdir -p "$T/res/mipmap-xxxhdpi" "$T/assets/models" "$T/apk/lib/arm64-v8a"
 # ícone e dados do jogo (os mesmos do pacote de PC)
 cp "$RAIZ/public/icons/icon-192.png" "$T/res/mipmap-xxxhdpi/icone.png"
 cp -r "$RAIZ/public/models/nathan" "$RAIZ/public/models/pessoas" "$T/assets/models/"
-cp "$RAIZ/src/map/LugaresJundiai.json" "$RAIZ/src/npcs/profissoes.json" "$RAIZ/cpp/data/missoes.lua" "$RAIZ/cpp/data/noticias.json" "$T/assets/"
+cp "$RAIZ/src/map/LugaresJundiai.json" "$RAIZ/src/map/interiores.json" "$RAIZ/src/map/parques.json" "$RAIZ/src/npcs/profissoes.json" "$RAIZ/cpp/data/missoes.lua" "$RAIZ/cpp/data/noticias.json" "$T/assets/"
 cp -r "$RAIZ/cpp/data/fonts" "$T/assets/"
 
 "$BT/aapt2" compile --dir "$T/res" -o "$T/res.zip"

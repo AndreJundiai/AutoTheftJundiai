@@ -1,0 +1,81 @@
+{
+  "_sobre": "Interiores exploráveis dos lugares reais (Overture places) perto do Empório Dom Olívio. O prédio do mapa ganha porta na fachada virada para a rua e o térreo é mobiliado conforme o tipo. 'palavras' casam com a categoria e o nome do lugar (sem acento, minúsculo), sempre no começo de uma palavra (as de até 3 letras, como 'bar', precisam ser a palavra inteira); a ordem importa (o primeiro que casar vence). 'layout': prateleiras | mesas | atendimento | vitrine. 'acao.efeito': vida (recupera a vida) | dinheiro (soma 'valor' em R$). Cores em #rrggbb.",
+  "raio_m": 900,
+  "area_min_m2": 35,
+  "area_max_m2": 3500,
+  "excluir": ["aplicativo", "delivery_service", "software", "clinic", "clinica", "medical", "medico", "doctor", "dentist", "odonto", "hospital", "health", "saude", "gym", "fitness", "academia", "crossfit", "fight", "luta", "consult", "corretora", "insurance", "seguros", "lawyer", "advoc", "contab", "accountant", "real_estate", "imobili", "school", "escola", "colegio", "church", "igreja", "office", "escritorio", "veterin", "beauty", "salao", "barber", "nail", "estetica", "spa", "hotel", "motel", "dra", "dr"],
+  "tipos": [
+    {
+      "id": "banco", "nome": "Banco",
+      "palavras": ["caixa economica", "bank", "banco", "atm", "loterica", "lottery"],
+      "layout": "atendimento",
+      "piso": "#d9d4c8", "parede": "#f2f2ee", "destaque": "#1d5fa8", "balcao": "#e9e4da", "detalhe": "#f39a1e",
+      "produtos": ["#1d5fa8", "#f39a1e", "#ffffff"],
+      "acao": { "texto": "sacar R$ 100 no caixa eletrônico", "preco": 0, "efeito": "dinheiro", "valor": 100, "espera_s": 120, "msg": "Saque feito. Confira o dinheiro antes de sair da agência!" },
+      "clientes": 7
+    },
+    {
+      "id": "farmacia", "nome": "Farmácia",
+      "palavras": ["pharmacy", "chemist", "farmacia", "drogaria", "drogasil", "droga raia", "drogao", "formula", "manipulacao", "suplement", "supplement"],
+      "layout": "prateleiras",
+      "piso": "#e9ecea", "parede": "#f6f8f7", "destaque": "#1f9a52", "balcao": "#ffffff", "detalhe": "#d23a3a",
+      "produtos": ["#e04040", "#3a7bd5", "#f0c030", "#ffffff", "#5cb85c", "#f08cc0"],
+      "acao": { "texto": "comprar remédio e curativo", "preco": 25, "efeito": "vida", "valor": 100, "msg": "Remédio tomado e curativo feito: vida cheia de novo." },
+      "clientes": 5
+    },
+    {
+      "id": "padaria", "nome": "Padaria",
+      "palavras": ["bakery", "padaria", "panificadora", "panifica", "confeitaria"],
+      "layout": "vitrine",
+      "piso": "#c9b49a", "parede": "#f3e6d0", "destaque": "#8a4b20", "balcao": "#e8dcc6", "detalhe": "#d79b45",
+      "produtos": ["#c98a3e", "#e0b26a", "#8a5226", "#f2dfb4", "#b5652a"],
+      "acao": { "texto": "pedir pão na chapa e pingado", "preco": 12, "efeito": "vida", "valor": 35, "msg": "Pão na chapa com pingado: recuperou um pouco da vida." },
+      "clientes": 7
+    },
+    {
+      "id": "restaurante", "nome": "Restaurante",
+      "palavras": ["restaurant", "restaurante", "pizz", "cantina", "churrasc", "steakhouse", "sushi", "japanese", "italian", "brazilian_restaurant", "buffet", "self service"],
+      "layout": "mesas",
+      "piso": "#8e6a4c", "parede": "#efe2cf", "destaque": "#9c2f2a", "balcao": "#6b4a32", "detalhe": "#f1d48a",
+      "produtos": ["#ffffff", "#c0392b", "#f1c40f", "#27ae60"],
+      "acao": { "texto": "almoçar o prato feito", "preco": 32, "efeito": "vida", "valor": 70, "msg": "PF caprichado: arroz, feijão, bife e salada. Vida recuperada." },
+      "clientes": 12
+    },
+    {
+      "id": "lanchonete", "nome": "Lanchonete",
+      "palavras": ["fast_food", "lanchonete", "lanches", "burger", "hamburg", "pastel", "cafe", "coffee", "cafeteria", "acai", "sorvete", "ice_cream", "sandwich", "food"],
+      "layout": "mesas",
+      "piso": "#d8d2c4", "parede": "#fff4dc", "destaque": "#e5672a", "balcao": "#e0d6c0", "detalhe": "#2e8b57",
+      "produtos": ["#e5672a", "#f4c430", "#ffffff", "#7a3b1e"],
+      "acao": { "texto": "comer um lanche com suco", "preco": 22, "efeito": "vida", "valor": 50, "msg": "X-salada e suco de laranja: bem melhor agora." },
+      "clientes": 10
+    },
+    {
+      "id": "bar", "nome": "Bar",
+      "palavras": ["bar", "pub", "boteco", "choperia", "cervejaria", "brewery", "nightclub", "adega"],
+      "layout": "mesas",
+      "piso": "#6e6258", "parede": "#d9c7a6", "destaque": "#b5341f", "balcao": "#5a3b26", "detalhe": "#e3b23c",
+      "produtos": ["#e3b23c", "#2c5f2d", "#7a2e1f", "#ffffff"],
+      "acao": { "texto": "pedir porção de mandioca e guaraná", "preco": 28, "efeito": "vida", "valor": 45, "msg": "Mandioca frita e guaraná gelado. Recuperou a vida." },
+      "clientes": 12
+    },
+    {
+      "id": "mercado", "nome": "Mercado",
+      "palavras": ["supermarket", "grocery", "convenience", "mercado", "mercearia", "atacad", "hortifruti", "emporio", "wholesale"],
+      "layout": "prateleiras",
+      "piso": "#e2e0d8", "parede": "#f4f3ee", "destaque": "#c62828", "balcao": "#efefef", "detalhe": "#2e7d32",
+      "produtos": ["#c62828", "#f9a825", "#2e7d32", "#1565c0", "#ffffff", "#6d4c41"],
+      "acao": { "texto": "comprar uma fruta e água", "preco": 8, "efeito": "vida", "valor": 25, "msg": "Banana e água gelada: um fôlego a mais." },
+      "clientes": 7
+    },
+    {
+      "id": "loja", "nome": "Loja",
+      "palavras": ["clothing", "clothes", "shoe", "boutique", "fashion", "store", "shop", "loja", "magazine", "calcados", "papelaria", "electronics", "celular", "otica", "optician", "presentes", "variedades"],
+      "layout": "prateleiras",
+      "piso": "#d6d0c8", "parede": "#faf7f2", "destaque": "#5b3a8c", "balcao": "#efe9e0", "detalhe": "#d4a017",
+      "produtos": ["#5b3a8c", "#c2185b", "#00897b", "#f57c00", "#ffffff", "#37474f"],
+      "acao": { "texto": "comprar um boné", "preco": 40, "efeito": "vida", "valor": 10, "msg": "Boné novo! Visual de quem conhece Jundiaí." },
+      "clientes": 4
+    }
+  ]
+}

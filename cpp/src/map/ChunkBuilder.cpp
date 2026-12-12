@@ -302,6 +302,56 @@ void poste(MeshData &m, float x, float y, float z, float dx, float dz) {
 }
 }
 
+// ---------------- fachada de prédio explorável: toldo e letreiro na cor da marca e rampa até o piso ----------------
+void ChunkBuilder::fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float chaoRua,
+                                 const std::vector<Vector3> &pts) {
+  const float L = std::hypot(b.x - a.x, b.z - a.z);
+  const float ex = (b.x - a.x) / L, ez = (b.z - a.z) / L;
+  float ox = ez, oz = -ex; // para fora (contorno horário: dentro é (ez,−ex)… confere com o contorno)
+  {
+    const float mx = a.x + ex * portaU, mz = a.z + ez * portaU;
+    bool in = false;
+    for (std::size_t i = 0, n = pts.size(), j = n - 1; i < n; j = i++)
+      if ((pts[i].z > mz + oz * 0.5f) != (pts[j].z > mz + oz * 0.5f) &&
+          mx + ox * 0.5f < (pts[j].x - pts[i].x) * (mz + oz * 0.5f - pts[i].z) / (pts[j].z - pts[i].z) + pts[i].x) in = !in;
+    if (in) { ox = -ox; oz = -oz; }
+  }
+  const float cx = a.x + ex * portaU, cz = a.z + ez * portaU;
+  auto P = [&](float u, float w, float y) { return Vector3{cx + ex * u + ox * w, y, cz + ez * u + oz * w}; };
+  const float meia = std::min(L * 0.5f - 0.15f, InteriorGeo::PORTA_L * 0.5f + 1.2f);
+  M.mat = Mat::LISO; M.param = 0;
+  // toldo inclinado (visto dos dois lados)
+  const float yT = chaoY + 2.85f, yB = chaoY + 2.5f;
+  M.quad2(P(-meia, 0.02f, yT), P(meia, 0.02f, yT), P(meia, 1.15f, yB), P(-meia, 1.15f, yB), t.destaque);
+  M.quad2(P(-meia, 1.15f, yB), P(meia, 1.15f, yB), P(meia, 1.15f, yB - 0.25f), P(-meia, 1.15f, yB - 0.25f), t.detalhe); // babado
+  // letreiro na parede (se o prédio for alto o bastante)
+  if (top > chaoY + 3.9f) {
+    const Vector3 c3 = P(0, 0.06f, chaoY + 3.3f);
+    const float hy = 0.32f, hw = 0.06f;
+    const Vector3 q[8] = {P(-meia, 0, chaoY + 3.3f - hy), P(meia, 0, chaoY + 3.3f - hy), P(meia, hw * 2, chaoY + 3.3f - hy), P(-meia, hw * 2, chaoY + 3.3f - hy),
+                          P(-meia, 0, chaoY + 3.3f + hy), P(meia, 0, chaoY + 3.3f + hy), P(meia, hw * 2, chaoY + 3.3f + hy), P(-meia, hw * 2, chaoY + 3.3f + hy)};
+    const int fc[5][4] = {{4, 5, 6, 7}, {0, 1, 5, 4}, {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7}};
+    for (const auto &k : fc) M.quadOut(q[k[0]], q[k[1]], q[k[2]], q[k[3]], t.destaque, c3);
+    M.quadOut(P(-meia * 0.8f, 0.125f, chaoY + 3.22f), P(meia * 0.8f, 0.125f, chaoY + 3.22f), P(meia * 0.8f, 0.125f, chaoY + 3.38f), P(-meia * 0.8f, 0.125f, chaoY + 3.38f),
+              t.detalhe, P(0, -1.f, chaoY + 3.3f));
+  }
+  // rampa da calçada até o piso (o piso fica acima do ponto mais alto do terreno sob o prédio)
+  const float h = chaoY - chaoRua;
+  if (h > 0.08f) {
+    const float comp = std::clamp(h * 3.f, 0.8f, 4.5f), hw = InteriorGeo::PORTA_L * 0.5f + 0.25f;
+    const Color cz2{168, 166, 160, 255};
+    const Vector3 t0 = P(-hw, 0, chaoY), t1 = P(hw, 0, chaoY), t2 = P(hw, comp, chaoRua - 0.05f), t3 = P(-hw, comp, chaoRua - 0.05f);
+    M.quadOut(t0, t1, t2, t3, cz2, Vector3{(t0.x + t2.x) * 0.5f, chaoRua - 5.f, (t0.z + t2.z) * 0.5f});
+    for (float s : {-1.f, 1.f}) { // laterais
+      const Vector3 s0 = P(s * hw, 0, chaoY), s1 = P(s * hw, comp, chaoRua - 0.05f), s2 = P(s * hw, comp, chaoRua - 0.6f), s3 = P(s * hw, 0, chaoRua - 0.6f);
+      M.quadOut(s0, s1, s2, s3, Color{142, 140, 135, 255}, P(0, comp * 0.5f, chaoRua));
+    }
+    const std::uint32_t k = std::uint32_t(o.cv.size() / 3);
+    for (const Vector3 &q : {t0, t1, t2, t3}) o.cv.insert(o.cv.end(), {q.x, q.y, q.z});
+    o.ci.insert(o.ci.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
+  }
+}
+
 // ---------------- prédios: contorno real, tipo pela vizinhança (lugares), fachada no shader, telhado de telha ----------------
 void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o) {
   std::vector<MVT::Ring> rings; std::vector<Vector3> pts; std::vector<Tri::P> poly; std::vector<std::uint32_t> tris;
@@ -335,7 +385,9 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       // ---- o que é o prédio: nome do próprio prédio ou de um lugar (Overture places) dentro dele ----
       std::string nome; { const MVT::Value *nv = L.prop(f, "@name"); if (nv && nv->kind == MVT::Value::STR) nome = Guia::semAcento(nv->s); }
       std::string cats; int lugarGuia = -1;
-      for (const PlaceInfo &pl : c.places) {
+      int lugarDentro = -1, tipoLugar = -1; // lugar (e tipo) do interior explorável, se houver
+      for (std::size_t pi = 0; pi < c.places.size(); ++pi) {
+        const PlaceInfo &pl = c.places[pi];
         if (pl.x < bp.x0 - 6 || pl.x > bp.x1 + 6 || pl.z < bp.z0 - 6 || pl.z > bp.z1 + 6) continue;
         Obra tmp; tmp.predios.push_back(bp);
         const bool dentro = tmp.dentroPredio(pl.x, pl.z);
@@ -343,6 +395,11 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         if (!dentro && std::hypot(pl.x - mx, pl.z - mz) > 30.f) continue; // lugar do Guia: o prédio mais perto (até 30 m)
         cats += ' '; cats += pl.categoria; cats += ' '; cats += Guia::semAcento(pl.nome);
         if (pl.lugar >= 0) lugarGuia = pl.lugar;
+        // interior: o 1º lugar DENTRO do prédio cujo tipo (só dele: categoria + nome) está em interiores.json
+        if (dentro && lugarDentro < 0 && interiores && dom.ok) {
+          const int ti = interiores->tipoDe(pl.categoria + ' ' + Guia::semAcento(pl.nome));
+          if (ti >= 0) { lugarDentro = int(pi); tipoLugar = ti; }
+        }
       }
       const std::string tudo = nome + " " + cats;
       const std::string gid = lugarGuia >= 0 && guia ? guia->lugares[std::size_t(lugarGuia)].id : std::string();
@@ -380,17 +437,72 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       float gmin = 1e9f, gmax = -1e9f;
       for (Vector3 &p : pts) { p.y = ter.height(p.x, p.z); gmin = std::min(gmin, p.y); gmax = std::max(gmax, p.y); }
       const float base = gmin - 2.f, top = gmax + H;
+      // ---- prédio explorável? (lugar real perto do Dom, de um tipo de interiores.json) ----
+      int portaAresta = -1; float portaU = 0, chaoY = 0;
+      if (interiores && dom.ok && lugarDentro >= 0 && !igreja && area >= interiores->areaMin && area <= interiores->areaMax &&
+          std::hypot(mx - dom.x, mz - dom.z) < interiores->raio) {
+        const int tipoInt = tipoLugar;
+        // porta: aresta (com espaço para o vão) cujo meio fica mais perto do leito de uma rua
+        float bd = 30.f;
+        for (std::size_t i = 0, n = pts.size(); tipoInt >= 0 && i < n; ++i) {
+          const Vector3 &a = pts[i], &b = pts[(i + 1) % n];
+          const float Lq = std::hypot(b.x - a.x, b.z - a.z);
+          if (Lq < InteriorGeo::PORTA_L + 1.4f) continue;
+          const float qx = (a.x + b.x) * 0.5f, qz = (a.z + b.z) * 0.5f;
+          for (const RoadPiece &r : c.roadPieces) {
+            const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz;
+            const float tq = l2 > 0 ? std::clamp(((qx - r.ax) * vx + (qz - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
+            const float d = std::hypot(qx - (r.ax + vx * tq), qz - (r.az + vz * tq)) - r.w * 0.5f;
+            if (d < bd) { bd = d; portaAresta = int(i); portaU = Lq * 0.5f; }
+          }
+        }
+        if (portaAresta >= 0) {
+          const Vector3 &a = pts[std::size_t(portaAresta)], &b = pts[(std::size_t(portaAresta) + 1) % pts.size()];
+          const float px = a.x + (b.x - a.x) * 0.5f, pz = a.z + (b.z - a.z) * 0.5f;
+          chaoY = gmax + 0.12f;
+          const float tetoY = std::min(chaoY + 3.4f, top - 0.3f);
+          const float degrau = chaoY - ter.height(px, pz);
+          MalhaInterior mi; InteriorInfo info;
+          const std::size_t cv0 = o.cv.size(), ci0 = o.ci.size();
+          if (tetoY - chaoY < 2.7f || degrau > 1.6f ||
+              !InteriorGeo::montar(*interiores, tipoInt, pts, portaAresta, portaU, chaoY, tetoY, std::uint32_t(seed), mi, o.cv, o.ci, info)) {
+            o.cv.resize(cv0); o.ci.resize(ci0); portaAresta = -1;
+          } else {
+            info.nome = c.places[std::size_t(lugarDentro)].nome;
+            c.places[std::size_t(lugarDentro)].interior = true;
+            c.interiores.push_back(std::move(info));
+            PecaMalha pc; pc.tipo = Peca::INTERIOR; pc.caixa = mi.caixa; pc.malha = std::move(mi.malha);
+            c.pecas.push_back(std::move(pc));
+            fachadaAberta(M, o, interiores->tipos[std::size_t(tipoInt)], a, b, portaU, chaoY, top, ter.height(px, pz), pts);
+          }
+        }
+      }
       // ---- paredes (com coordenadas em metros para o shader da fachada) ----
       M.mat = float(1 + int(zona)); M.param = top - gmin;
       const std::size_t n = pts.size();
       float u = 0;
       for (std::size_t i = 0; i < n; ++i) {
         const Vector3 &a = pts[i], &b = pts[(i + 1) % n];
-        u += wallQuad(M, a, b, base, top, gmin, u, wall);
-        const Vector3 ab{a.x, base, a.z}, bb{b.x, base, b.z}, bt{b.x, top, b.z}, at{a.x, top, a.z};
-        const std::uint32_t k = std::uint32_t(o.cv.size() / 3);
-        for (const Vector3 &q : {ab, bb, bt, at}) o.cv.insert(o.cv.end(), {q.x, q.y, q.z});
-        o.ci.insert(o.ci.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
+        // parede (visual + colisão) de a→b entre y0 e y1, com o u da fachada continuando ao longo do contorno
+        auto parede = [&](Vector3 pa, Vector3 pb, float y0, float y1, float uu) {
+          wallQuad(M, pa, pb, y0, y1, gmin, uu, wall);
+          const Vector3 ab{pa.x, y0, pa.z}, bb{pb.x, y0, pb.z}, bt{pb.x, y1, pb.z}, at{pa.x, y1, pa.z};
+          const std::uint32_t k = std::uint32_t(o.cv.size() / 3);
+          for (const Vector3 &q : {ab, bb, bt, at}) o.cv.insert(o.cv.end(), {q.x, q.y, q.z});
+          o.ci.insert(o.ci.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
+        };
+        const float Lw = std::hypot(b.x - a.x, b.z - a.z);
+        if (int(i) == portaAresta && Lw > 0.01f) { // fachada com o vão da porta
+          const float d0 = portaU - InteriorGeo::PORTA_L * 0.5f, d1 = portaU + InteriorGeo::PORTA_L * 0.5f;
+          const Vector3 p0{a.x + (b.x - a.x) * d0 / Lw, 0, a.z + (b.z - a.z) * d0 / Lw}, p1{a.x + (b.x - a.x) * d1 / Lw, 0, a.z + (b.z - a.z) * d1 / Lw};
+          parede(a, p0, base, top, u); parede(p1, b, base, top, u + d1);
+          parede(p0, p1, chaoY + InteriorGeo::PORTA_H, top, u + d0); // verga
+          parede(p0, p1, base, chaoY, u + d0);                       // degrau (abaixo do piso)
+          u += Lw;
+        } else {
+          parede(a, b, base, top, u);
+          u += Lw;
+        }
       }
       // ---- telhado ----
       const bool pitched = zona == CASA && floors <= 2 && !real && area > 25 && area < 320 && n <= 6 && convexo(pts);
@@ -612,13 +724,14 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
   c.areas.mat = water ? Mat::AGUA : Mat::GRAMA;
   for (const MVT::Feature &f : L.features) {
     if (f.type != 3) continue;
-    bool mata = false;
+    bool mata = false, cemiterio = false;
     if (!water) {
       const MVT::Value *sub = L.prop(f, "subtype"), *cls = L.prop(f, "class");
       const std::string k = (sub && sub->kind == MVT::Value::STR ? sub->s : "") + "/" + (cls && cls->kind == MVT::Value::STR ? cls->s : "");
       if (k.find("park") == std::string::npos && k.find("grass") == std::string::npos && k.find("recreation") == std::string::npos &&
           k.find("garden") == std::string::npos && k.find("cemetery") == std::string::npos && k.find("forest") == std::string::npos && k.find("wood") == std::string::npos) continue;
       mata = k.find("forest") != std::string::npos || k.find("wood") != std::string::npos;
+      cemiterio = k.find("cemetery") != std::string::npos;
     }
     MVT::geometry(f, rings);
     for (const MVT::Ring &r : rings) {
@@ -626,6 +739,34 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       toLocal(r, L.extent, z, tx, ty, pts);
       pts.pop_back();
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
+      // ---- parque vivo (world/Parques): área verde grande perto do Dom, montada pelo bloco onde fica o centro ----
+      if (!water && !mata && parques && dom.ok && pts.size() >= 3 && !cemiterio) {
+        float pcx = 0, pcz = 0; for (const Vector3 &p : pts) { pcx += p.x; pcz += p.z; }
+        pcx /= float(pts.size()); pcz /= float(pts.size());
+        const float areaP = std::fabs(Tri::area(poly));
+        if (areaP >= parques->areaMin && pcx >= c.x0 && pcx < x1 && pcz >= c.z0 && pcz < z1 && std::hypot(pcx - dom.x, pcz - dom.z) < parques->raio) {
+          std::string nomeA; { const MVT::Value *nv = L.prop(f, "@name"); if (nv && nv->kind == MVT::Value::STR) nomeA = nv->s; }
+          const std::string nomeS = Guia::semAcento(nomeA);
+          int esp = nomeS.find("cemiterio") != std::string::npos ? -2 : -1; // -2: cemitério não vira parque
+          for (std::size_t e = 0; esp == -1 && e < parques->especiais.size(); ++e) {
+            const ParqueEspecial &pe = parques->especiais[e];
+            for (const std::string &w : pe.palavras) if (!nomeS.empty() && nomeS.find(w) != std::string::npos) esp = int(e);
+            for (const PlaceInfo &pl : c.places) // ou um lugar do Guia com esse id dentro da área
+              if (esp < 0 && pl.lugar >= 0 && guia && guia->lugares[std::size_t(pl.lugar)].id == pe.lugar) {
+                bool in = false;
+                for (std::size_t i = 0, n = pts.size(), j = n - 1; i < n; j = i++)
+                  if ((pts[i].z > pl.z) != (pts[j].z > pl.z) && pl.x < (pts[j].x - pts[i].x) * (pl.z - pts[i].z) / (pts[j].z - pts[i].z) + pts[i].x) in = !in;
+                if (in) esp = int(e);
+              }
+          }
+          ParqueInfo pinfo;
+          const std::size_t cv0 = o.cv.size(), ci0 = o.ci.size();
+          if (esp != -2 && ParqueGeo::montar(*parques, ter, pts, esp, std::uint32_t(pcx * 7 + pcz * 13), c.props, o.cv, o.ci, pinfo)) {
+            if (pinfo.nome.empty()) pinfo.nome = nomeA;
+            c.parques.push_back(std::move(pinfo));
+          } else { o.cv.resize(cv0); o.ci.resize(ci0); }
+        }
+      }
       tris.clear();
       if (!Tri::earcut(poly, tris)) continue;
       for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {
@@ -723,10 +864,9 @@ bool ChunkBuilder::build(ChunkData &c) {
   auto faixa = [&](int z, auto &&fn) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); };
   // 1º os lugares (dizem o que é cada prédio), 2º prédios, ruas e áreas, 3º calçadas e árvores
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmPlaces, "p", 14, tx, ty)) if (const MVT::Layer *L = t->layer("place")) buildPlaces(c, *L, 14, tx, ty); });
-  faixa(14, [&](int tx, int ty) {
-    if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, o);
-    if (TileP t = tile(pmTrans, "t", 14, tx, ty)) if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty, o);
-  });
+  // ruas antes dos prédios: a porta dos prédios exploráveis fica na fachada virada para a rua mais perto
+  faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmTrans, "t", 14, tx, ty)) if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty, o); });
+  faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, o); });
   faixa(13, [&](int tx, int ty) {
     if (TileP t = tile(pmBase, "a", 13, tx, ty)) {
       if (const MVT::Layer *L = t->layer("land_use")) buildAreas(c, *L, 13, tx, ty, false, o);

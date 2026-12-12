@@ -59,6 +59,19 @@ void desenhar(const Ctx &c) {
     Hud::estrela(sx, sy, er, on ? (pisca ? Color{255, 255, 255, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
   }
   { const char *rs = Hud::reais(dinheiro); const float tm = cel ? 22.f : 30.f; Hud::texto(FB, rs, W - (cel ? 18 : 22) - Hud::largura(FB, rs, tm), cel ? 44.f : 52.f, tm, Color{120, 214, 96, 255}); }
+  { // vida: barra embaixo do dinheiro (vermelha quando baixa)
+    const float bw = cel ? 110.f : 150.f, bh = cel ? 7.f : 9.f, bx = W - (cel ? 18 : 22) - bw, by = cel ? 90.f : 112.f; // abaixo da linha do FPS/F3
+    const float v = std::fmax(0.f, std::fmin(1.f, c.vida / 100.f));
+    DrawRectangleRounded({bx - 2, by - 2, bw + 4, bh + 4}, 0.5f, 6, Color{0, 0, 0, 150});
+    DrawRectangleRounded({bx, by, bw * v, bh}, 0.5f, 6, v < 0.3f ? Color{226, 64, 52, 255} : Color{232, 88, 96, 255});
+  }
+  // nome do lugar em que o jogador entrou (prédio explorável)
+  if (c.lugarDentro) {
+    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), Hud::largura(FR, c.tipoDentro, ts)) + 36, yp = cel ? 52.f : 62.f;
+    Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + ts + 20, 190);
+    Hud::textoCentro(FB, c.lugarDentro, W / 2.f, yp + 7, tp, Color{255, 212, 0, 255});
+    Hud::textoCentro(FR, c.tipoDentro, W / 2.f, yp + 11 + tp, ts, LIGHTGRAY);
+  }
   if (!cel) Hud::texto(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), W - 22 - Hud::largura(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), 14), 90, 14, Color{220, 220, 220, 190});
   // painel de depuração (F3)
   if (debugHud) {
@@ -140,6 +153,7 @@ void desenhar(const Ctx &c) {
     const float dy = cel ? H - 64 - dh : H - 104.f;
     Hud::cartao(W / 2.f - dw / 2, dy, dw, dh, 210); Hud::quebrar(FR, dialogo, W / 2.f - dw / 2 + 16, dy + 10, dw - 32, dtm, RAYWHITE);
   }
+  else if (ee.estado == Estado::APE && c.dicaAcao) { const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, c.dicaAcao, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, c.dicaAcao, W / 2.f, yp + 7, tp, Color{150, 240, 130, 255}); }
   else if (ee.estado == Estado::APE) { const int k = npcs.perto(pp.x, pp.z); if (k >= 0) { const char *t = TextFormat("[E] Falar com %s", npcs.quem(k)); const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, t, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, t, W / 2.f, yp + 7, tp, RAYWHITE); } }
   // menu do Guia de Jundiaí
   if (guiaAberto) {

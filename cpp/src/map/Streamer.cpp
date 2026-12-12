@@ -93,6 +93,8 @@ void Streamer::integrar() {
   }
   case Etapa::ENTRA: { // o bloco entra: ruas e lugares (a malha viária é refeita por quem vê `version` mudar)
     novo.places = std::move(c.places);
+    novo.interiores = std::move(c.interiores);
+    novo.parques = std::move(c.parques);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
     TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
@@ -205,7 +207,7 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
   const Matrix id = MatrixIdentity();
   // por tipo (chão → prédios → árvores) para manter a ordem de desenho de antes entre todos os blocos
   for (std::uint8_t tipo = 0; tipo < Peca::TIPOS; ++tipo) {
-    const float lim = tipo == Peca::PROPS ? distProps : distLonge, lim2 = lim * lim;
+    const float lim = tipo == Peca::PROPS ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
     for (const Live &l : live)
       for (const PecaGPU &pc : l.pecas) {
         if (pc.tipo != tipo) continue;
@@ -239,7 +241,7 @@ void Streamer::drawCasters(Vector3 foco, float r, const Shader &depth) const {
   const float r2 = r * r;
   for (const Live &l : live)
     for (const PecaGPU &pc : l.pecas) {
-      if (pc.tipo == Peca::SOLO) continue; // o chão só recebe sombra
+      if (pc.tipo == Peca::SOLO || pc.tipo == Peca::INTERIOR) continue; // o chão só recebe sombra; o interior tem luz própria
       const BoundingBox &b = pc.caixa;
       const float dx = foco.x < b.min.x ? b.min.x - foco.x : foco.x > b.max.x ? foco.x - b.max.x : 0.f;
       const float dz = foco.z < b.min.z ? b.min.z - foco.z : foco.z > b.max.z ? foco.z - b.max.z : 0.f;

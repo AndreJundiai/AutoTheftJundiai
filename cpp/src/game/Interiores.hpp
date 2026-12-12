@@ -1,0 +1,53 @@
+#pragma once
+#include "world/Interiores.hpp"
+#include "raylib.h"
+#include <cstdint>
+#include <string>
+
+class Streamer;
+class Peds;
+class Multidao;
+class NamedNpcs;
+
+/**
+ * Vida dentro dos PRÉDIOS EXPLORÁVEIS (o prédio, os móveis e a colisão vêm prontos do mapa: world/Interiores).
+ *
+ * - Clientes: cada interior perto do jogador ganha gente nas vagas montadas com ele (na fila, sentada comendo,
+ *   andando entre as gôndolas), animada pela hora do jogo — sem estado por pessoa, nada aloca.
+ * - Atendente: o NPC com nome do lugar (game/NamedNpcs) fica atrás do balcão; sem NPC, um atendente genérico.
+ * - Ação: na frente do balcão (ou do caixa eletrônico) aparece "[E] comprar…" com o preço de interiores.json;
+ *   comprar desconta o dinheiro e recupera a vida (ou saca dinheiro, com tempo de espera).
+ */
+class Interiores {
+public:
+  /** Lê os tipos de interiores.json (fora do laço). */
+  bool carregar(const std::string &caminho) { return cat.carregar(caminho); }
+  const CatalogoInteriores &catalogo() const { return cat; }
+  /** A cada quadro: escolhe os interiores perto do jogador (até K) e em qual ele está. */
+  void update(float dt, float px, float pz, const Streamer &mapa);
+  /** Clientes e atendente genérico dos interiores ativos (só com a câmera perto). */
+  void draw(const Peds &peds, const Material &mat, const NamedNpcs &npcs, Vector3 cam) const;
+  /** Texto da ação disponível onde o jogador está (ou nullptr). Buffer interno (válido até a próxima chamada). */
+  const char *dica(float px, float pz) const;
+  /** Faz a ação (E). Mexe no dinheiro e na vida; escreve a mensagem em `msg`. Devolve true se fez algo. */
+  bool usar(float px, float pz, float &dinheiro, float &vida, char *msg, std::size_t cap);
+  /** Nome do lugar em que o jogador está (ou nullptr). */
+  const char *dentroDe() const { return dentro ? dentro->nome.c_str() : nullptr; }
+  /** Tipo (nome genérico: "Farmácia") do lugar em que o jogador está (ou nullptr). */
+  const char *tipoDentro() const { return dentro ? cat.tipos[std::size_t(dentro->tipo)].nome.c_str() : nullptr; }
+  int carregados() const { return nCarregados; }
+
+private:
+  static constexpr int K = 4;          // interiores com gente ao mesmo tempo
+  static constexpr float RAIO = 45.f;  // distância do jogador ao prédio para ter gente dentro
+  int acaoDe(float px, float pz) const;
+  CatalogoInteriores cat;
+  const InteriorInfo *ativo[K]{};
+  int nAtivos = 0, nCarregados = 0;
+  const InteriorInfo *dentro = nullptr;
+  float t = 0;
+  // tempo de espera por lugar (saque): semente do interior → hora em que libera
+  struct Espera { std::uint32_t sem = 0; float ate = 0; };
+  Espera espera[16]{};
+  mutable char buf[160]{};
+};

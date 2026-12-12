@@ -1,0 +1,20 @@
+{
+  "_sobre": "Parques vivos perto do Empório Dom Olívio: as áreas verdes reais (Overture land_use) maiores que 'area_min_m2' ganham pista de caminhada, bancos, postes, quiosques e gente (correndo, caminhando, sentada). Os 'especiais' (achados pelo nome da área ou por um lugar do Guia dentro dela) ganham também pavilhão e monumento. 'pessoas_dia' vale das 7h às 19h; 'pessoas_noite' no resto.",
+  "raio_m": 1600,
+  "area_min_m2": 5000,
+  "recuo_pista_m": 9,
+  "banco_a_cada_m": 16,
+  "pista_cor": "#b0604e",
+  "pessoas_dia": 22,
+  "pessoas_noite": 6,
+  "especiais": [
+    {
+      "nome": "Parque da Uva",
+      "lugar": "parque-uva",
+      "palavras": ["parque da uva", "carbonari"],
+      "monumento": "uva",
+      "pavilhao": true,
+      "pessoas_dia": 48
+    }
+  ]
+}

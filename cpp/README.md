@@ -11,6 +11,8 @@ O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a v
 - **carro com física de verdade** (Jolt `WheeledVehicleController`: 4 rodas com suspensão, motor, câmbio, diferencial traseiro, freio de mão);
 - **entrar e sair do carro** como máquina de estados (estilo GTA), desacoplada por **barramento de eventos**;
 - **pedestres com navegação de verdade** (Recast & Detour): malha das calçadas montada numa thread a partir das ruas reais; cada pedestre é um agente do DetourCrowd, atravessa na esquina e desvia dos outros e do jogador (`src/ai/NavCalcadas`);
+- **prédios exploráveis** perto do Empório Dom Olívio (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, mercado e loja ganha porta na fachada virada para a rua, toldo e letreiro na cor da marca e o térreo mobiliado (balcão, gôndolas, mesas, guichês, caixas eletrônicos), com atendente, clientes e compra que recupera a vida (ou saque no banco);
+- **parques vivos** (`src/world/Parques`, `src/game/ParqueVivo`, dados em `src/map/parques.json`): as áreas verdes grandes ganham pista de caminhada, bancos, postes e quiosques; o Parque da Uva ganha também o pavilhão e o monumento do cacho de uva. Gente caminhando, correndo, sentada e na praça conforme a hora;
 - **zero alocação no sistema dentro do laço**, provado pelo teste (o Jolt usa um **pool/arena** de 32 MB reservado no início).
 
 ### Arquitetura (sistemas separados, comunicação por eventos)

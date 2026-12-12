@@ -13,7 +13,8 @@
  */
 namespace Mat { // materiais do shader do mundo (inf.x)
 constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VIDRO = 5, IGREJA = 6, MURO = 7,
-                TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18;
+                TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18,
+                INTERIOR = 19, LUZ_INTERIOR = 20; // interiores: luz das lâmpadas (sem sol nem sombra do telhado)
 }
 struct MeshData {
   std::vector<float> pos, nrm, uv, inf;

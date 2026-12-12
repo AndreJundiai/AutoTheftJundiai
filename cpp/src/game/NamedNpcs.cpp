@@ -124,6 +124,15 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
     nx = qx + vx / vl * (E.w * 0.5f + 1.6f); nz = qz + vz / vl * (E.w * 0.5f + 1.6f);
     yaw[slot] = std::atan2(-vx, -vz); // de frente para a rua
   }
+  // prédio explorável (world/Interiores): o funcionário fica atrás do balcão, no piso do interior
+  float ny = -1e9f;
+  if (best->interior) {
+    float bi = 60.f;
+    mapa.forEachInterior([&](const InteriorInfo &in) {
+      const float d = std::hypot(in.cx - best->x, in.cz - best->z);
+      if (d < bi && in.nome == best->nome) { bi = d; nx = in.atX; nz = in.atZ; ny = in.chaoY; yaw[slot] = in.atYaw; }
+    });
+  }
   const int pr = profissaoDe(best->nome, best->categoria);
   if (pr < 0) return mudou;
   const unsigned h = hashS(best->nome);
@@ -142,7 +151,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
   if (idade >= 50) std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", mulher ? "Dona" : "Seu", pn.c_str(), mulher ? P.f.c_str() : P.m.c_str(), best->nome.c_str());
   else std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", pn.c_str(), sob.c_str(), mulher ? P.f.c_str() : P.m.c_str(), best->nome.c_str());
   std::snprintf(chave[slot], sizeof chave[slot], "%s", best->nome.c_str());
-  act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0; this->mulher[slot] = mulher;
+  act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ny > -1e8f ? ny : ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0; this->mulher[slot] = mulher;
   return true;
 }
 
