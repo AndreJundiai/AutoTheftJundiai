@@ -65,7 +65,12 @@ FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GI
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 # Lua 5.4 (roteiros das missões): o repositório oficial não tem CMakeLists, então a biblioteca é montada aqui
 FetchContent_Declare(lua GIT_REPOSITORY https://github.com/lua/lua.git GIT_TAG v5.4.7 GIT_SHALLOW TRUE SOURCE_SUBDIR sem-cmake)
-FetchContent_MakeAvailable(raylib JoltPhysics json lua)
+# Recast & Detour (zlib): malha de navegação das calçadas e multidão com desvio (DetourCrowd) — ai/NavCalcadas
+FetchContent_Declare(recastnavigation GIT_REPOSITORY https://github.com/recastnavigation/recastnavigation.git GIT_TAG v1.6.0 GIT_SHALLOW TRUE)
+set(RECASTNAVIGATION_DEMO OFF CACHE BOOL "" FORCE)
+set(RECASTNAVIGATION_TESTS OFF CACHE BOOL "" FORCE)
+set(RECASTNAVIGATION_EXAMPLES OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation)
 file(GLOB LUA_SRC ${lua_SOURCE_DIR}/l*.c)
 list(FILTER LUA_SRC EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
 add_library(lua_static STATIC ${LUA_SRC})
@@ -100,6 +105,7 @@ set(ATJ_SRC
   src/ai/RoadGraph.cpp
   src/ai/Traffic.cpp
   src/ai/Peds.cpp
+  src/ai/NavCalcadas.cpp
   src/render/Gente.cpp
   src/render/Multidao.cpp
   src/render/ModeloGltf.cpp
@@ -144,7 +150,7 @@ if(EMSCRIPTEN)
     -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
     -sEXPORTED_RUNTIME_METHODS=FS,IDBFS -sENVIRONMENT=web,worker
     --preload-file ${ATJ_WEB_DADOS}@/assets)
-  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static)
+  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static Recast Detour DetourCrowd)
   target_compile_definitions(atj PRIVATE ATJ_GLES=1)
   # página e service worker ao lado do atj.js (pasta pronta para publicar)
   add_custom_command(TARGET atj POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
@@ -170,10 +176,10 @@ elseif(ANDROID)
   else()
     message(STATUS "LTO indisponível no Android: ${atj_ipo_msg}")
   endif()
-  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static android log EGL GLESv3)
+  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static Recast Detour DetourCrowd android log EGL GLESv3)
 else()
   find_package(CURL REQUIRED)
-  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static)
+  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static Recast Detour DetourCrowd)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)

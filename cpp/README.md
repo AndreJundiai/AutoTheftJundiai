@@ -10,6 +10,7 @@ O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a v
 - **Nathan** (o mesmo modelo glTF do jogo web) andando com animação interpolada, sobre o `CharacterVirtual` do Jolt;
 - **carro com física de verdade** (Jolt `WheeledVehicleController`: 4 rodas com suspensão, motor, câmbio, diferencial traseiro, freio de mão);
 - **entrar e sair do carro** como máquina de estados (estilo GTA), desacoplada por **barramento de eventos**;
+- **pedestres com navegação de verdade** (Recast & Detour): malha das calçadas montada numa thread a partir das ruas reais; cada pedestre é um agente do DetourCrowd, atravessa na esquina e desvia dos outros e do jogador (`src/ai/NavCalcadas`);
 - **zero alocação no sistema dentro do laço**, provado pelo teste (o Jolt usa um **pool/arena** de 32 MB reservado no início).
 
 ### Arquitetura (sistemas separados, comunicação por eventos)

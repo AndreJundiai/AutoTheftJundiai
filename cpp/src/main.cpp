@@ -50,6 +50,7 @@
 #include "game/EnterExit.hpp"
 #include "game/Guia.hpp"
 #include "ai/RoadGraph.hpp"
+#include "ai/NavCalcadas.hpp"
 #include "ai/Traffic.hpp"
 #include "ai/Peds.hpp"
 #include "game/Missions.hpp"
@@ -352,6 +353,8 @@ int main(int argc, char **argv) {
     };
   }
   Peds pedestres; pedestres.init();
+  NavCalcadas calcadas; // calçadas navegáveis (Recast & Detour) para a multidão
+  if (!std::getenv("ATJ_SEM_NAVMESH")) pedestres.nav = &calcadas;
   // ---- qualidade escolhida no título: resolução da cena, sombra, névoa, distâncias, população e gente de verdade ----
   {
     const char *sEnv = std::getenv("ATJ_SOMBRA");
@@ -568,6 +571,7 @@ int main(int argc, char **argv) {
     if (mapa) mapa->update(foco.x, foco.z);
     // malha viária refeita só quando um bloco entrou/saiu (quadro de carregamento)
     if (mapa && mapa->version != grafoVer) { grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); mapa->busy = true; }
+    if (pedestres.nav && calcadas.update(grafo, foco.x, foco.z) && mapa) mapa->busy = true;
     Perfil::marca(Perfil::MAPA);
     {
       const Vector3 camF = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
@@ -714,7 +718,7 @@ int main(int argc, char **argv) {
     if (testeMapa && std::getenv("ATJ_FOTO_PESSOAS") && simT >= float(std::atof(std::getenv("ATJ_FOTO_PESSOAS"))) && fotoPessoa < 3 && simT >= fotoPessoaT) {
       int melhor = -1; float dm = 1e9f;
       for (int i = 0; i < Peds::N; ++i) {
-        if (!pedestres.act[std::size_t(i)]) continue;
+        if (!pedestres.act[std::size_t(i)] || pedestres.state[std::size_t(i)] == Peds::CAIDO) continue; // quem está andando
         const float dx = pedestres.x[std::size_t(i)] - foco.x, dz = pedestres.z[std::size_t(i)] - foco.z, d = dx * dx + dz * dz + float((i * 37 + fotoPessoa * 101) % 13);
         if (d < dm) { dm = d; melhor = i; }
       }
@@ -732,7 +736,7 @@ int main(int argc, char **argv) {
         const std::size_t i = std::size_t(melhor);
         const float yw = pedestres.yaw[i] + 0.6f;
         cam.target = {pedestres.x[i], pedestres.y[i] + 1.0f, pedestres.z[i]};
-        cam.position = {pedestres.x[i] + std::sin(yw) * 6.f, pedestres.y[i] + 2.4f, pedestres.z[i] + std::cos(yw) * 6.f};
+        cam.position = {pedestres.x[i] + std::sin(yw) * 9.f, pedestres.y[i] + 3.2f, pedestres.z[i] + std::cos(yw) * 9.f}; // aberto: mostra a calçada e quem está em volta
         fotoPessoaAgora = true;
       }
     }
@@ -929,6 +933,7 @@ int main(int argc, char **argv) {
     }
     std::printf("%s\n", code == 0 ? "APROVADO" : "REPROVADO");
   }
+  calcadas.parar();
   transito.unload(); pedestres.unload();
   for (Texture2D &t : signTex) UnloadTexture(t);
   mapa.reset();

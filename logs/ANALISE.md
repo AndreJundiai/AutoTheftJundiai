@@ -109,3 +109,25 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 - **Evidência:** `logs/coletados/2026-12-12-pessoas-variadas.png`, `logs/coletados/2026-12-12-furgao-no-transito.png`.
   Teste do mapa real: 0 alocações no laço, APROVADO.
 - **Falta:** medir o FPS no PC e no celular do dono (painel F4); bugs que o dono ainda vai mandar em print.
+
+## Rodada 6 — bibliotecas sugeridas e pedestres com navegação (2026-12-12)
+
+**Pedido:** "instala todas essas bibliotecas" (Godot, O3DE, raylib, TORSION, VDrift, Jolt, Recast & Detour, simulações de multidão em Unity, San Andreas Unity).
+
+**Avaliação:**
+- raylib e Jolt já são a base da versão C++.
+- Godot e O3DE são motores inteiros: trocar significaria reescrever o jogo.
+- TORSION, as simulações de multidão e San Andreas Unity são projetos Unity (C#): não entram num jogo C++. Servem só de estudo.
+- VDrift é GPL: copiar código obrigaria o jogo inteiro a virar GPL.
+- **Recast & Detour (zlib) entrou.**
+
+**O que mudou:**
+- `src/ai/NavCalcadas`: malha de navegação só das calçadas (as duas faixas de cada rua real, passando da esquina para virar faixa de pedestre). Montada numa thread em ladrilhos de 51 m, num quadrado de 800 m em volta do jogador; refeita quando as ruas mudam ou o jogador se afasta 150 m.
+- `Peds`: cada pedestre é um agente do DetourCrowd. A malha viária só escolhe o próximo destino (fim da quadra, às vezes do outro lado da rua); o Detour faz o caminho, atravessa na esquina e desvia dos outros e do jogador a pé. Quando fogem de carro, continuam na calçada.
+
+**Medido (`--teste-mapa`, nativo):**
+- malha montada em 150–280 ms na thread, 135–226 ladrilhos;
+- 0 alocações no sistema nos quadros normais;
+- 36 pedestres no máximo.
+
+**Captura:** `coletados/2026-12-12-pedestres-recast-detour.png`.

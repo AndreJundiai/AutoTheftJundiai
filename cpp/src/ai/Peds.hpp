@@ -9,12 +9,16 @@
 class Terrain;
 class Gente;
 class Multidao;
+class NavCalcadas;
 
 /**
  * PEDESTRES em estilo ECS (arrays por pedestre, pool fixo): andam pela calçada das ruas reais (ao lado da faixa),
  * escolhem o caminho nas esquinas, FOGEM de carro rápido por perto e CAEM se forem atropelados (procurado +1).
  * Boneco leve (tronco/cabeça + pernas e braços que balançam), em 6×4 combinações de cor (malhas prontas).
  * Só existem perto do jogador; nada aloca no laço.
+ * Com as CALÇADAS NAVEGÁVEIS prontas (ai/NavCalcadas, Recast & Detour), cada pedestre vira um agente do
+ * DetourCrowd: a malha viária só escolhe o próximo destino (fim da quadra, às vezes do outro lado da rua) e o
+ * Detour faz o caminho pela calçada, atravessa na esquina e desvia dos outros e do jogador a pé.
  */
 class Peds {
 public:
@@ -32,6 +36,8 @@ public:
   /** Pessoas variadas com esqueleto na GPU (render/Multidao): quando existe, desenha TODOS os pedestres (no lugar
    *  do Nathan e dos bonecos). Nulo = jeito antigo. */
   Multidao *multidao = nullptr;
+  /** Calçadas navegáveis (Recast/Detour); nulo ou ainda montando = andam sobre a linha da calçada (jeito antigo). */
+  NavCalcadas *nav = nullptr;
   /** Pessoa parada (passageiro do táxi, NPC com nome): mesmo boneco, cores pela variação. */
   void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true, int genero = -1) const;
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
@@ -41,6 +47,18 @@ public:
   std::array<float, N> t{}, x{}, z{}, y{}, yaw{}, speed{}, phase{}, timer{};
 private:
   bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF);
+  /** Põe o pedestre i na multidão do Detour (no ponto mais perto da calçada) e manda ir ao fim da quadra. */
+  bool entrarNaMalha(int i, const RoadGraph &g);
+  /** Destino: ponta da calçada no fim da aresta atual (lado `side`). */
+  void mirar(int i, const RoadGraph &g);
+  /** Chegou ao fim da aresta: escolhe a próxima na esquina (às vezes troca de calçada = atravessa). */
+  void proximaAresta(int i, const RoadGraph &g);
+  void sairDaMalha(int i);
+  void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv);
+  std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
+  std::array<float, N> alvoX{}, alvoZ{};
+  std::uint32_t navVer = 0;
+  int agJogador = -1;               // o jogador a pé também é agente (os outros desviam dele)
   Mesh torso[6]{}, legs[4]{}, arms[6]{};
   std::uint32_t graphVersion = 0, rng = 777;
   float spawnT = 0;
