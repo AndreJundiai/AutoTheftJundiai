@@ -166,3 +166,34 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 - Tempo médio do quadro no teste (renderização por software): 107,5 ms antes, 106,6 ms depois. Sem piora.
 
 **Capturas:** `coletados/2026-12-12-interiores-exploraveis.png`, `coletados/2026-12-12-parque-da-uva-vivo.png`.
+
+## Rodada 8 — mapa de partida estilo app de mapa (2026-12-15)
+
+**Pedido:** antes de jogar, um mapa "com sabor de app de mapa", feito com o mapa do próprio jogo, para indicar um endereço e começar lá.
+
+**O que mudou:**
+- `ui/MapaInicio`: tela depois do JOGAR.
+  - Barra de busca, lista de resultados, alfinete vermelho e cartão com o endereço, a distância do Dom e o botão JOGAR AQUI.
+  - Arrastar, pinça, roda do mouse e botões + e −; toque duplo aproxima.
+  - No celular, teclado na tela (o raylib não abre o do sistema).
+  - Sem escolher nada, começa no Dom Olívio como antes; a seta volta ao título.
+- `map/MapaTiles` + `render/Pintor`: ladrilhos desenhados por software numa thread, com os mesmos PMTiles e o mesmo cache em disco do mapa 3D (Overture Maps):
+  - ruas por categoria, com borda e nome escrito ao longo da rua;
+  - prédios, água e parques;
+  - a thread principal só copia a imagem pronta para uma das 40 texturas já criadas.
+- `map/Endereco`: busca numa thread.
+  - Lugares do Guia, mais o geocodificador do OpenStreetMap (1 pedido por segundo).
+  - Endereços do Overture (tema addresses: rua, número e CEP de cada imóvel de Jundiaí) para o ponto exato do número, que o OpenStreetMap quase nunca tem.
+  - O toque no mapa mostra o endereço mais perto (até 60 m), senão o nome da rua.
+- `main.cpp`: o mapa 3D carrega no ponto escolhido; o André aparece na calçada do lado do endereço e os carros ficam estacionados na rua.
+  - O "Novo jogo" só apaga o jogo salvo depois da escolha (voltar do mapa não perde nada).
+  - O índice dos lugares do Guia começa já no título (o mapa mostra os lugares).
+- Estilo e busca em dados: `cpp/data/mapa.json` (cores, larguras, classes do Overture, geocodificador, limites).
+
+**Medido (nativo, tela virtual):**
+- "Rua do Retiro 663": achou o número; o jogo começou a 249 m do Dom, na Rua do Retiro.
+- "Rua Barão de Teffé 261": o OpenStreetMap só tinha a rua; o número veio do Overture, com o CEP 13208-760. O jogo começou lá, com os carros na rua.
+- Toque no mapa: "Rua Augusto Trevisan, s/n · CEP 13209-135".
+- Os testes automáticos não passam pelo título; a tela de mapa só existe antes do laço do jogo.
+
+**Capturas:** `coletados/2026-12-15-mapa-partida-busca.png`, `coletados/2026-12-15-mapa-partida-escolhido.png`, `coletados/2026-12-15-mapa-partida-no-jogo.png`.

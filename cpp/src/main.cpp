@@ -55,6 +55,7 @@
 #include "ai/Peds.hpp"
 #include "game/Missions.hpp"
 #include "game/PlacesIndex.hpp"
+#include "ui/MapaInicio.hpp"
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
 #include "game/Interiores.hpp"
@@ -179,6 +180,11 @@ int main(int argc, char **argv) {
   // ---- mundo: mapa real em blocos (padrão) ou cidade de teste ----
   Projection proj(MapConfig::INICIO_LON, MapConfig::INICIO_LAT);
   Terrain ter(proj);
+  // índice dos lugares do Guia na cidade inteira (thread): já no título, para o mapa de partida mostrar os lugares
+  PlacesIndex lugaresIdx(proj, guia);
+  if (!cidadeTeste) lugaresIdx.start();
+  // ponto de partida: o Dom Olívio (0, 0) ou o endereço escolhido no mapa de partida (ui/MapaInicio)
+  bool inicioPadrao = true; float inicioX = 0, inicioZ = 0; char inicioNome[96] = "";
   { float cx, cz; proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cx, cz); const float cc[2] = {cx, cz}; SetShaderValue(fog.sh, fog.locCentro, cc, SHADER_UNIFORM_VEC2); } // mosaico português no Centro
   std::unique_ptr<Streamer> mapa;
   World world;
@@ -242,13 +248,37 @@ int main(int argc, char **argv) {
         if (pronto && tPronto < 0) tPronto = seg;
         if (pronto && seg - tPronto > 2.f) { screenshot(demo, "titulo.png"); a = Titulo::Acao::JOGAR; }
       }
-      if (a == Titulo::Acao::NOVO) { std::remove(arquivoSave().c_str()); novoJogo = true; missaoSave = -1; }
       if (a == Titulo::Acao::JOGAR || a == Titulo::Acao::NOVO) {
+        // mapa de partida (estilo app de mapa, com os dados do jogo): escolher o endereço onde começar
+        bool voltar = false;
+        {
+          MapaInicio::Tela tela(fontes, guia, lugaresIdx, proj, arquivo("mapa.json", ATJ_MISSOES).c_str());
+          while (!WindowShouldClose()) {
+            if (domPronto()) mapa->update(0, 0); // o bloco do Dom continua chegando por trás
+            BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+            const MapaInicio::Acao am = tela.quadro(uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f));
+            EndMode2D(); EndDrawing();
+            if (const char *demo = std::getenv("ATJ_DEMO")) if (const char *f = tela.fotoPedida()) screenshot(demo, f);
+            if (am == MapaInicio::Acao::VOLTAR) { voltar = true; break; }
+            if (am == MapaInicio::Acao::JOGAR) {
+              inicioPadrao = tela.padrao();
+              if (!inicioPadrao) {
+                proj.toXZ(tela.lon(), tela.lat(), inicioX, inicioZ);
+                std::snprintf(inicioNome, sizeof inicioNome, "%s", tela.nome());
+                mapa->prebaixar(inicioX, inicioZ); // a rede já baixa os blocos de lá durante a introdução
+                TraceLog(LOG_INFO, "ATJ: partida em %s (%.5f, %.5f) = %.0f, %.0f m", inicioNome, tela.lat(), tela.lon(), inicioX, inicioZ);
+              }
+              break;
+            }
+          }
+        }
+        if (voltar) continue; // de volta ao título (nada apagado)
+        if (a == Titulo::Acao::NOVO) { std::remove(arquivoSave().c_str()); novoJogo = true; missaoSave = -1; }
         jogar = true;
         if (missaoSave < 0) { // jogo novo: introdução em cartelas (o mapa continua chegando por trás)
           float ti = 0;
           while (!WindowShouldClose()) {
-            if (domPronto()) mapa->update(0, 0);
+            if (domPronto()) mapa->update(inicioX, inicioZ);
             BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
             bool fim = Titulo::intro(ti, fontes, uiW(), uiH(), std::min(GetFrameTime(), 0.05f));
             EndMode2D(); EndDrawing();
@@ -263,17 +293,22 @@ int main(int argc, char **argv) {
       mapa->update(0, 0);
       carregando(TextFormat("blocos prontos: %d · baixando: %d · %.0f s", mapa->chunks(), mapa->pending(), GetTime() - t0));
     }
-    if (!mapa->ready(0, 0)) { TraceLog(LOG_WARNING, "ATJ: mapa real nao carregou (sem internet?) — usando a cidade de teste"); mapa.reset(); usaMapa = false; }
+    // partida escolhida no mapa: espera o bloco de lá (o do Dom já chegou no título)
+    while (comTitulo && !inicioPadrao && !mapa->ready(inicioX, inicioZ) && !WindowShouldClose()) {
+      mapa->update(inicioX, inicioZ);
+      const double seg = GetTime() - t0;
+      carregando(TextFormat("indo para %s · blocos prontos: %d · baixando: %d", inicioNome, mapa->chunks(), mapa->pending()));
+      if (seg > 600) { TraceLog(LOG_WARNING, "ATJ: o bloco da partida escolhida não chegou: começa no Dom"); inicioPadrao = true; inicioX = inicioZ = 0; }
+    }
+    if (!mapa->ready(0, 0) && !(!inicioPadrao && mapa->ready(inicioX, inicioZ))) { TraceLog(LOG_WARNING, "ATJ: mapa real nao carregou (sem internet?) — usando a cidade de teste"); mapa.reset(); usaMapa = false; }
   }
   if (!usaMapa) world.build(phys);
   // ---- fase 4: índice dos lugares do Guia (thread), missões em Lua, táxi, NPCs com nome ----
-  PlacesIndex lugaresIdx(proj, guia);
   // ---- notícias reais de Jundiaí → cenas no mapa (thread própria; nos testes só com ATJ_NOTICIAS=1) ----
   Live::Noticias noticias;
   if (!teste || std::getenv("ATJ_NOTICIAS")) noticias.iniciar(arquivo("noticias.json", ATJ_MISSOES), proj);
   Minimapa::Ponto ptsNoticias[Live::MAX_EVENTOS]; int nPtsNoticias = 0;
   Live::Acontecimentos acontecimentos; // as notícias acontecendo de verdade (trânsito, polícia) perto do jogador
-  if (usaMapa) lugaresIdx.start();
   Missions missoes(guia, lugaresIdx);
   const bool temMissoes = usaMapa && missoes.load(arquivo("missoes.lua", ATJ_MISSOES)) && !testeMapa && !testeFotos;
   Taxi taxi;
@@ -315,12 +350,16 @@ int main(int argc, char **argv) {
   }
   float domX = 0, domZ = 0;
   if (dom.pronto()) { float lx, lz; domPose.mundo(0, DomCfg::SET, lx, lz); domX = lx; domZ = lz; } // rua em frente à porta
+  const bool noEndereco = usaMapa && !inicioPadrao; // partida escolhida no mapa de partida
+  if (noEndereco) { domX = inicioX; domZ = inicioZ; }
   Vector3 roadPos{4, 0, 0}; float roadH = 0;
-  if (usaMapa && !mapa->nearestRoad(domX, domZ, roadPos, roadH)) roadPos = {4, mapa->height(4, 0), 0};
+  if (usaMapa && !mapa->nearestRoad(domX, domZ, roadPos, roadH)) roadPos = {domX + 4, mapa->height(domX + 4, domZ), domZ};
   const float fx = std::sin(roadH), fz = std::cos(roadH), rx = fz, rz = -fx; // frente e direita do carro
   Player player;
-  Vector3 pStart{roadPos.x + rx * -5.5f - fx * 3, 0, roadPos.z + rz * -5.5f - fz * 3};
-  if (dom.pronto()) dom.inicio(pStart.x, pStart.z);
+  // na frente do Dom: a calçada da esquerda (a da loja); num endereço: a calçada do lado do endereço
+  const float lado = noEndereco ? ((inicioX - roadPos.x) * rx + (inicioZ - roadPos.z) * rz >= 0 ? 1.f : -1.f) : -1.f;
+  Vector3 pStart{roadPos.x + rx * 5.5f * lado - fx * 3, 0, roadPos.z + rz * 5.5f * lado - fz * 3};
+  if (dom.pronto() && !noEndereco) dom.inicio(pStart.x, pStart.z);
   const float pY = usaMapa ? mapa->height(pStart.x, pStart.z) + 0.3f : 0.1f;
   player.create(phys, RVec3(pStart.x, pY, pStart.z), arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str());
   player.usarShader(fog.sh);

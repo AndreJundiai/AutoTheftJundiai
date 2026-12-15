@@ -1,0 +1,51 @@
+{
+  "_comentario": "Tela de mapa antes de jogar (ui/MapaInicio): cores no estilo de mapa de celular, larguras das ruas em pixels (no zoom 15; dobram a cada nível) e a busca de endereço. Mesmos dados do jogo: Overture Maps (ruas, prédios, água, parques e endereços com número) e o geocodificador do OpenStreetMap.",
+  "zoom_min": 11,
+  "zoom_max": 18,
+  "zoom_inicial": 15.5,
+  "limite": { "oeste": -47.05, "sul": -23.33, "leste": -46.8, "norte": -23.07 },
+  "geocodificar": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&countrycodes=br&viewbox=-47.05,-23.05,-46.75,-23.35&bounded=1&q=",
+  "sufixo_busca": ", Jundiaí, SP",
+  "raio_endereco_m": 60,
+  "cores": {
+    "fundo": "#f2efe9",
+    "urbano": "#ece9e3",
+    "parque": "#c6e8c2",
+    "mata": "#b9dcb0",
+    "agua": "#a2cbf6",
+    "agua_borda": "#8ab8ea",
+    "predio": "#e2ddd5",
+    "predio_borda": "#d3ccc1",
+    "rua": "#ffffff",
+    "rua_borda": "#d9d6d0",
+    "avenida": "#ffffff",
+    "avenida_borda": "#c9c5bd",
+    "principal": "#fde293",
+    "principal_borda": "#ecc46a",
+    "rodovia": "#f8c86c",
+    "rodovia_borda": "#d9a441",
+    "trilho": "#b3aea6",
+    "pedestre": "#e9e5de",
+    "texto_rua": "#5f6368",
+    "pino": "#ea4335",
+    "azul": "#1a73e8"
+  },
+  "larguras": {
+    "pedestre": 1.2,
+    "rua": 3.4,
+    "avenida": 4.8,
+    "principal": 5.6,
+    "rodovia": 6.8,
+    "trilho": 1.4,
+    "borda": 0.9
+  },
+  "classes": {
+    "rodovia": ["motorway", "trunk", "motorway_link", "trunk_link"],
+    "principal": ["primary", "primary_link"],
+    "avenida": ["secondary", "tertiary", "secondary_link", "tertiary_link"],
+    "rua": ["residential", "unclassified", "living_street", "service", "unknown"],
+    "pedestre": ["footway", "pedestrian", "path", "steps", "cycleway", "track", "sidewalk", "crosswalk", "bridleway"],
+    "parque": ["park", "garden", "grass", "recreation_ground", "pitch", "playground", "golf_course", "cemetery", "meadow", "village_green", "nature_reserve", "protected", "zoo", "camp_site", "dog_park", "plaza"],
+    "mata": ["forest", "wood", "shrub", "wetland", "scrub", "orchard", "vineyard", "grassland"]
+  }
+}
