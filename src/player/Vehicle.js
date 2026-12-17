@@ -29,12 +29,20 @@ export const CAR_TYPES = Object.keys(TYPES);
 // Lataria + faróis/lanternas numa malha só (1 draw call por carro): as luzes são vértices com aGlow = 1,
 // que o shader acende como emissivo (mais forte à noite, brilhando no bloom).
 const LIGHT_K = { value: 0.9 };
+const GLASS_K = { value: 1 };
 const BODY_MAT = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x666666, reflectivity: 0.35, combine: THREE.MixOperation });
 BODY_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uLightK = LIGHT_K;
+  sh.uniforms.uGlassK = GLASS_K;
   sh.vertexShader = 'attribute float aGlow;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvGlow = aGlow;');
-  sh.fragmentShader = 'uniform float uLightK;\nvarying float vGlow;\n' + sh.fragmentShader
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * vGlow * uLightK;');
+  sh.fragmentShader = 'uniform float uLightK, uGlassK;\nvarying float vGlow;\n' + sh.fragmentShader
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * max(vGlow,0.0) * uLightK;')
+    .replace('#include <envmap_fragment>', `#include <envmap_fragment>
+      if (vGlow < -0.5) {
+        vec3 reflectionDir = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+        float sky = smoothstep(-0.2, 0.55, reflectionDir.y);
+        outgoingLight = mix(outgoingLight, mix(vec3(0.018,0.026,0.035), vec3(0.22,0.34,0.46),sky) * uGlassK, 0.67);
+      }`);
 };
 const BAR = new THREE.BoxGeometry(0.55, 0.14, 0.3);
 let WET = 0; // 0 = seco, 1 = chuva forte
@@ -73,6 +81,7 @@ export function setCarLightsNight(k) {
   BODY_MAT.shininess = 60 + 30 * WET;
   BEAM_MAT.visible = on;
   BEAM_MAT.uniforms.uI.value = fade;
+  GLASS_K.value = 1 - 0.78 * k;
   LIGHT_K.value = 0.9 + 1.7 * fade;
 }
 const beamCache = new Map();
@@ -167,7 +176,7 @@ function carGeometry(color, type, police) {
   const t = TYPES[type], L = t.lift;
   const parts = [
     paint(extrudeSide(bodyShape(t), 1.8, 0.06), color),
-    paint(extrudeSide(cabinShape(t), 1.56, 0.04), 0x0c1118),
+    paint(extrudeSide(cabinShape(t), 1.56, 0.04), 0x0c1118, -1),
     paint(extrudeSide(roofShape(t), 1.52, 0.02), color),
     paint(box(1.58, t.roof - t.belt - 0.06, 0.09, 0, (t.roof + t.belt) / 2, (t.roofRear + t.roofFront) / 2 - 0.1), color), // coluna B
     paint(box(1.0, 0.14, 0.04, 0, 0.6 + L, t.front + 0.04), 0x161616), // grade
@@ -210,10 +219,25 @@ function carGeometry(color, type, police) {
     parts.push(paint(box(0.72, 0.2, 0.3, 0, t.roof + 0.14, (t.roofRear + t.roofFront) / 2), 0xffd200, 0.6));
     for (const x of [0.912, -0.912]) for (let k = 0; k < 10; k++) parts.push(paint(box(0.012, 0.07, 0.18, x, 0.72 + L + (k % 2) * 0.07, -0.9 + k * 0.18), k % 2 ? 0x111111 : 0xf2f2f2));
   }
+  // Molduras dos vidros, soleiras e grade integradas à malha estática.
+  for (const side of [-1, 1]) {
+    const span = t.cabinFront - t.cabinRear;
+    parts.push(paint(box(0.032, 0.035, span, side * 0.81, t.belt, (t.cabinRear + t.cabinFront) / 2), 0xafb7bc));
+    for (const front of [true, false]) {
+      const base = front ? t.cabinFront - 0.05 : t.cabinRear + 0.05;
+      const top = front ? t.roofFront : t.roofRear;
+      const dy = t.roof - t.belt, dz = top - base;
+      const pillar = new THREE.BoxGeometry(0.072, hyp(dy,dz), 0.078);
+      pillar.rotateX(Math.atan2(dz,dy)).translate(side * 0.777, t.belt + dy / 2, (base + top) / 2);
+      parts.push(paint(pillar, color));
+    }
+    parts.push(paint(box(0.02, 0.55, 0.018, side * 0.907, t.belt - 0.3, (t.roofRear + t.roofFront) / 2 - 0.1), 0x232329));
+  }
+  for (let i = 0; i < 3; i++) parts.push(paint(box(0.79, 0.016, 0.02, 0, 0.56 + L + i * 0.045, t.front + 0.097), 0x9aa4a8));
   // faróis e lanternas entram na mesma malha (aGlow = 1)
   parts.push(
-    paint(box(0.36, 0.12, 0.05, -0.6, t.hood - 0.1, t.front - 0.06), 0xfff2c0, 1), paint(box(0.36, 0.12, 0.05, 0.6, t.hood - 0.1, t.front - 0.06), 0xfff2c0, 1),
-    paint(box(0.34, 0.12, 0.05, -0.62, t.trunk - 0.12, t.rear - 0.01), 0xff1a1a, 1), paint(box(0.34, 0.12, 0.05, 0.62, t.trunk - 0.12, t.rear - 0.01), 0xff1a1a, 1),
+    paint(box(0.36, 0.12, 0.05, -0.6, t.hood - 0.1, t.front + 0.058), 0xfff2c0, 1), paint(box(0.36, 0.12, 0.05, 0.6, t.hood - 0.1, t.front + 0.058), 0xfff2c0, 1),
+    paint(box(0.34, 0.12, 0.05, -0.62, t.trunk - 0.12, t.rear - 0.065), 0xa41518, 1), paint(box(0.34, 0.12, 0.05, 0.62, t.trunk - 0.12, t.rear - 0.065), 0xa41518, 1),
   );
   // Últimos vértices reservados às rodas para trocar de modo sem copiar buffers.
   const count = parts.reduce((n, part) => n + part.attributes.position.count, 0);
@@ -222,7 +246,7 @@ function carGeometry(color, type, police) {
   const chassis = new THREE.BufferGeometry();
   for (const name in body.attributes) chassis.setAttribute(name, body.attributes[name]);
   chassis.setDrawRange(0, count);
-  const stops = mergeGeometries([-0.62, 0.62].map(x => box(0.35, 0.12, 0.025, x, t.trunk - 0.12, t.rear - 0.045)));
+  const stops = mergeGeometries([-0.62, 0.62].map(x => box(0.35, 0.12, 0.025, x, t.trunk - 0.12, t.rear - 0.097)));
   const out = { body, chassis, stops, roof: t.roof };
   cache.set(key, out);
   return out;
