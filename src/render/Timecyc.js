@@ -39,6 +39,7 @@ export function sampleTimecyc(hour) {
 export function sunDirection(hour) {
   const night = hour < 6 || hour >= 19;
   const elev = THREE.MathUtils.degToRad(night ? 35 : Math.max(6, 72 * Math.sin((Math.PI * (hour - 6)) / 12)));
-  const azim = THREE.MathUtils.degToRad(hour < 12 ? 80 : -80);
+  // Trajetória contínua para evitar a inversão instantânea das sombras ao meio-dia.
+  const azim = THREE.MathUtils.degToRad(80 - 160 * (hour - 6) / 13);
   return new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - elev, azim);
 }

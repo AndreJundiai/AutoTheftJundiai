@@ -70,12 +70,13 @@ export class HUD {
     this._set('mission-title', 'text', s.title);
     this._set('objective', 'text', s.objective);
     this._set('timer', 'text', s.timer != null ? `${Math.floor(s.timer / 60)}:${String(Math.floor(s.timer % 60)).padStart(2, '0')}` : '');
+    this._set('search', 'text', s.search ? `Em busca · ${s.search}s` : '');
     if (this._stars !== s.stars) { this._stars = s.stars; this._set('stars', 'html', [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'on' : 'off'}">★</span>`).join('')); }
     this._set('health-bar', 'width', `${Math.max(0, s.health)}%`);
     this._set('briefcase', 'display', s.briefcase ? 'block' : 'none');
     this._set('groceries', 'display', s.groceries ? 'block' : 'none');
     this._set('money', 'text', `R$ ${(s.money ?? 0).toFixed(2).replace('.', ',')}`);
-    this._set('speed', 'html', s.speed != null ? `${s.speed}<small> km/h</small>` : '');
+    this._set('speed', 'html', s.speed != null ? `<small class="gear">${s.gear < 0 ? 'R' : 'D' + s.gear}</small> ${s.speed}<small> km/h</small><i class="rev"><b style="width:${Math.round(s.rpm / 68)}%"></b></i>` : '');
     this._set('street', 'text', s.street);
     this._set('clock', 'text', s.clock || '');
     this._set('job', 'text', s.job || '');

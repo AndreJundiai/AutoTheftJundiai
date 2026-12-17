@@ -11,7 +11,10 @@ export const ROADW = { motorway: 14, trunk: 12, primary: 11, secondary: 10, tert
 export const DRIVABLE = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential',
   'living_street', 'service', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link']);
 export const SPEEDS = { motorway: 25, trunk: 20, primary: 15, secondary: 13, tertiary: 12, residential: 9, unclassified: 9, living_street: 5, service: 6 };
-export const uniforms = { uCentro: { value: new THREE.Vector2(0, 0) }, uNight: { value: 0 }, uSky: { value: new THREE.Color(0x9fb8d0) }, uWet: { value: 0.35 }, uTime: { value: 0 } };
+export const uniforms = {
+  uCarLight: { value: new THREE.Vector4() },
+  uCarPower: { value: new THREE.Vector2() },
+  uCentro: { value: new THREE.Vector2(0, 0) }, uNight: { value: 0 }, uSky: { value: new THREE.Color(0x9fb8d0) }, uWet: { value: 0.35 }, uTime: { value: 0 } };
 
 // Zonas da fachada (binfo.x): o shader desenha cada uma de um jeito
 export const Z = { CASA: 0, COMERCIO: 1, INDUSTRIA: 2, TIJOLO: 3, VIDRO: 4, IGREJA: 5, MURO: 6, PORTAO: 7 };
@@ -120,7 +123,14 @@ function wallMaterial(far = false) {
           }
           c *= 1.0 - 0.3 * (1.0 - step(0.35, vWuv.y)); // rodapé
         }
-        c = mix(c, glass, win);
+        // Moldura, travessas e persianas com alturas distintas por apartamento.
+        float blind = step(0.52 + 0.5 * hh(floor(cell) + vColor.gr * 13.0), fw.y) * upper;
+        float frame = max(1.0 - smoothstep(0.009, 0.019, abs(fw.x - 0.5)),
+                          1.0 - smoothstep(0.009, 0.02, abs(fw.y - 0.67))) * upper;
+        glass = mix(glass, vec3(0.42,0.39,0.34) * (0.8 + 0.2 * step(0.5,fract(fw.y*23.0))), blind);
+        c = mix(c, mix(glass, vec3(0.048,0.055,0.06), frame), win);
+        win *= (1.0 - frame) * (1.0 - blind * 0.75);
+        c *= 0.68 + 0.32 * smoothstep(0.0, 1.55, vWuv.y);
         if (zn < 3.5) c *= 1.0 - 0.28 * step(vB.y - 0.45, vWuv.y); // platibanda no topo
         diffuseColor.rgb = c;
         vec3 roomLight = texture2D(emissiveMap, (floor(cell) + 0.5) / 16.0).rgb;
@@ -158,7 +168,9 @@ function roadMaterial() {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.uniforms.uSky = uniforms.uSky;
     sh.uniforms.uWet = uniforms.uWet;
-    sh.fragmentShader = 'uniform vec3 uSky;\nuniform float uWet;\nvarying vec2 vWuv;\nvarying float vFlag;\nvarying vec3 vWp;\n' + HASH + sh.fragmentShader
+    sh.uniforms.uCarLight = uniforms.uCarLight;
+    sh.uniforms.uCarPower = uniforms.uCarPower;
+    sh.fragmentShader = 'uniform vec4 uCarLight; uniform vec2 uCarPower; uniform vec3 uSky;\nuniform float uWet;\nvarying vec2 vWuv;\nvarying float vFlag;\nvarying vec3 vWp;\n' + HASH + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= 0.94 + hh(floor(vWp.xz*0.6))*0.08;
         if (vWuv.x >= 0.0 && vFlag > 0.5) {
@@ -175,12 +187,23 @@ function roadMaterial() {
         }
         // poças: manchas suaves onde o asfalto escurece e reflete o céu (mais forte olhando rasante)
         vec2 pc = vWp.xz * 0.12;
-        float pn = mix(hh(floor(pc)), hh(floor(pc) + 1.0), 0.5) * 0.6 + hh(floor(vWp.xz * 0.35)) * 0.4;
-        float puddle = smoothstep(0.62, 0.78, pn) * uWet;
+        vec2 baseCell = floor(pc), blend = smoothstep(vec2(0.0), vec2(1.0), fract(pc));
+        float pn = mix(mix(hh(baseCell), hh(baseCell + vec2(1,0)), blend.x),
+                       mix(hh(baseCell + vec2(0,1)), hh(baseCell + 1.0), blend.x), blend.y);
+        float puddle = (0.16 + 0.84 * smoothstep(0.46, 0.72, pn)) * uWet;
         diffuseColor.rgb *= 1.0 - puddle * 0.45;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float fres = pow(1.0 - abs(dot(normalize(-vViewPosition), normal)), 4.0);
-        totalEmissiveRadiance += uSky * puddle * (0.12 + 0.6 * fres);`);
+        totalEmissiveRadiance += uSky * puddle * (0.12 + 0.6 * fres);
+        // Rastros de luz no piso molhado, alinhados com cada par de lâmpadas.
+        vec2 offsetCar = vWp.xz - uCarLight.xy;
+        float longitudinal = dot(offsetCar, uCarLight.zw);
+        float transverse = abs(dot(offsetCar, vec2(uCarLight.w, -uCarLight.z)));
+        float lampDist = max(0.0, abs(longitudinal) - 2.0);
+        float streak = 1.0 - smoothstep(0.0, 0.24 + lampDist * 0.19, abs(transverse - 0.62));
+        vec3 tail = vec3(1.0, 0.018, 0.004) * uCarPower.y * (1.0 - smoothstep(0.0, 4.2, lampDist));
+        vec3 head = vec3(0.87, 0.83, 0.64) * uCarPower.x * (1.0 - smoothstep(0.0, 10.0, lampDist));
+        totalEmissiveRadiance += mix(tail, head, step(0.0, longitudinal)) * streak * (0.15 + puddle) * step(1.8, abs(longitudinal));`);
   };
   return m;
 }

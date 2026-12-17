@@ -73,7 +73,7 @@ export class Bus {
     this.seg = 0; this.t = 0; this.speed = 0; this.dwell = 0; this.heading = 0; this.at = null;
     this.pos = this.mesh.position;
     this._place(true);
-    this.halfLen = 4.6; this.radius = 1.25; // colisão (cápsula comprida)
+    this.roof = 3.2; this.halfLen = 4.6; this.radius = 1.25; // colisão (cápsula comprida)
   }
 
   _pose() {
