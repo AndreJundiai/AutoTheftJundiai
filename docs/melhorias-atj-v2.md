@@ -49,3 +49,18 @@ A execução em software não mede FPS ou memória em hardware real. Permanecem 
 A rodada local passou nos sete arquivos de testes e no build do Vite. O smoke com a mesma configuração de renderização reduzida acima passou em 40/40 verificações. No mapa de teste o sedã atingiu 49,0 e 58,5 km/h em dois segundos entre os rumos extremos. A diferença entre 30 e 120 FPS permaneceu em 0,000 m na precisão exibida. O smoke também verifica erros de compilação de shaders do Three.js.
 
 O ruído das nuvens usa uma textura compartilhada de 128 × 128. Os rastros usam um buffer circular com 128 segmentos no toque e 256 nos demais dispositivos. A simulação continua cinemática, com aproximações para a suspensão e impulsos entre veículos. Não há deformação da carroceria nem simulação de articulações humanas. As medições locais não permitem inferir FPS em hardware real.
+
+### Controles e comparação de condução
+
+O teste em Chromium com toque emulado a 915 × 412 percorreu o joystick, a rotação da câmera, a entrada no carro e a aceleração. A comparação de retângulos do HUD com todos os botões visíveis passou nas larguras de 568, 640, 740, 915 e 1024 pixels em paisagem. Corrigimos sobreposições e reduzimos a fumaça de arrancada perto da câmera.
+
+Ensaio em Node com driveArcade a 60 Hz, piso plano seco e movimento livre simulado. A primeira coluna mede a velocidade depois de 3 s de aceleração. A segunda mede a distância desde 72 km/h até cair abaixo de 0,1 m/s com o freio de serviço.
+
+| Modelo | Velocidade (km/h) | Frenagem (m) |
+| --- | ---: | ---: |
+| Todos na revisão 948c86b | 75,03 | 8,71 |
+| Cupê | 92,00 | 11,86 |
+| Sedã | 71,42 | 13,48 |
+| Furgão | 50,84 | 16,94 |
+
+No mesmo ambiente, a mediana de sete lotes de 45 mil atualizações do sedã passou de 0,87 para 2,22 microssegundos por quadro, incluindo a atualização das rodas na nova versão. O ensaio isola a condução e exclui o custo da consulta ao Rapier, do trânsito e do desenho pela GPU. A medição varia com a carga da máquina.

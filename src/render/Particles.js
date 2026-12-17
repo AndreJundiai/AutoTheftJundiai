@@ -16,10 +16,12 @@ varying float vAlpha;
 varying vec3 vColor;
 uniform float uScale;
 void main() {
+  // Evita que uma partícula junto à lente cubra toda a carroceria.
   vAlpha = aAlpha;
   vColor = aColor;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * uScale / max(0.1, -mv.z);
+  vAlpha *= smoothstep(0.65, 3.8, -mv.z);
+  gl_PointSize = min(0.36 * uScale, aSize * uScale / max(0.1, -mv.z));
   gl_Position = projectionMatrix * mv;
 }`;
 const FRAG = `
@@ -119,7 +121,7 @@ export class Particles {
     this.smokePool.spawn(
       x + (Math.random() - 0.5) * 0.3, 0.25, z + (Math.random() - 0.5) * 0.3,
       vx * 0.15 + (Math.random() - 0.5) * 1.2, 0.5 + Math.random() * 0.7, vz * 0.15 + (Math.random() - 0.5) * 1.2,
-      0.8 + Math.random() * 0.5, 1.4 + Math.random() * 1.2 * k, 2.2 + k * 1.6, 0.32 + 0.25 * k, tone, tone, tone * 1.02);
+      0.48 + Math.random() * 0.35, 0.65 + Math.random() * 0.9 * k, 1.25 + k * 0.9, 0.10 + 0.14 * k, tone, tone, tone * 1.02);
   }
 
   /** Explosão de faíscas no ponto do impacto. power = velocidade do choque (m/s). */
@@ -145,9 +147,9 @@ export class Particles {
     if (slip > 2.2 && spd > 5) k = Math.min(1, (slip - 2.2) / 5);                   // derrapagem / drift
     if (hand && spd > 6) k = Math.max(k, Math.min(1, spd / 20));                     // freio de mão
     if (brake > 0.5 && v.speed > 12) k = Math.max(k, 0.55);                          // freada brusca
-    if (throttle > 0.5 && v.speed > 0.3 && v.speed < 7) k = Math.max(k, 0.45);       // arrancada
+    if (throttle > 0.85 && v.speed > 0.3 && v.speed < 4) k = Math.max(k, 0.2);       // arrancada
     if (k <= 0) { this._acc = 0; return 0; }
-    this._acc += dt * (25 + 45 * k);
+    this._acc += dt * (8 + 42 * k);
     const fx = Math.sin(v.heading), fz = Math.cos(v.heading), rx = -fz, rz = fx;
     const vx = fx * v.speed, vz = fz * v.speed;
     while (this._acc >= 1) {
