@@ -258,6 +258,8 @@ export class Vehicle {
     this.resetDynamics();
   }
   resetDynamics() {
+    this.gear = 1; this.rpm = 850;
+    this.shiftTime = this.yawRate = this.roll = this.pitch = this.rollSpeed = this.pitchSpeed = 0;
     this._acc = this.steer = this.load = this.spring = this.springSpeed = this.roadSpeed = 0;
     const body = this.mesh.userData.body;
     body.position.y = body.rotation.x = body.rotation.z = 0;
@@ -287,17 +289,17 @@ export function driveArcade(v, dt, input, phys) {
   const brk = ax.active ? Math.max(0, ax.y * 1.25 - 0.1) : input.down('KeyS', 'ArrowDown') ? 1 : 0;
   const steerIn = ax.active ? -ax.x : (input.down('KeyA', 'ArrowLeft') ? 1 : 0) - (input.down('KeyD', 'ArrowRight') ? 1 : 0);
   v._acc = (v._acc || 0) + dt;
-  let dx = 0, dz = 0, n = 0, yawSum = 0;
-  const v0 = v.speed;
+  let dx = 0, dz = 0, n = 0;
+
   while (v._acc >= STEP && n < MAX_STEPS) {
     sampleRoad(v, v.pos.x + dx, v.pos.z + dz, heightAt);
-    yawSum += stepCar(v, STEP, Math.min(1, thr), Math.min(1, brk), steerIn, hand, WET);
+    stepCar(v, STEP, Math.min(1, thr), Math.min(1, brk), steerIn, hand, WET);
     dx += v.vx * STEP; dz += v.vz * STEP;
     v._acc -= STEP; n++;
   }
   if (n === MAX_STEPS) v._acc = 0; // quadro muito lento: descarta o atraso em vez de acumular
   if (!n) return 0;
-  const T = n * STEP;
+
   // colisão: um movimento só, com o total dos sub-passos
   phys.carBody.setNextKinematicRotation(quatY(v.heading, CAR_Q));
   CAR_D.x = dx; CAR_D.y = 0; CAR_D.z = dz;
@@ -307,14 +309,9 @@ export function driveArcade(v, dt, input, phys) {
   if (wl > 0.02 && ml < wl * 0.55) { impact = Math.abs(v.speed); v.speed *= -0.25; v.lat *= 0.3; }
   v.pos.set(res.pos.x, 0, res.pos.z);
   v.mesh.rotation.y = v.heading;
-  // suspensão visual: mergulha na freada, empina na arrancada e inclina nas curvas
-  const longAcc = (v.speed - v0) / T, yawRate = yawSum / T;
   const body = v.mesh.userData.body;
-  if (body) {
-    body.position.y = v.spring;
-    const k = 1 - Math.exp(-T * 8);
-    body.rotation.x += (clamp(-longAcc * 0.0045, -0.05, 0.05) - body.rotation.x) * k;
-    body.rotation.z += (clamp(yawRate * Math.abs(v.speed) * 0.0032, -0.06, 0.06) - body.rotation.z) * k;
-  }
+  body.position.y = v.spring;
+  body.rotation.x = v.pitch;
+  body.rotation.z = v.roll;
   return impact;
 }

@@ -693,6 +693,7 @@ export class Game {
     if (I.hit('KeyR')) this.hud.toast(this.sound.toggleRadio() ? '📻 Rádio Jundiaí FM (R)' : '📻 Rádio desligado (R)', '#9fd3ff');
     const ax = I.axis;
     const S = (this._snd ??= {}); // estado do som, objeto reaproveitado (antes: objeto novo por quadro)
+    S.gear = P.vehicle?.gear; S.rpm = P.vehicle?.rpm;
     S.driving = !!P.vehicle; S.carType = P.vehicle?.type; S.speed = P.vehicle?.speed || 0;
     S.throttle = ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0; S.drift = Math.abs(P.vehicle?.lat || 0) + (I.down('Space') && P.vehicle ? 4 : 0);
     S.horn = !!P.vehicle && I.down('KeyH'); S.siren = siren; S.sirenRel = sirenRel; S.passBy = passBy;
@@ -725,6 +726,7 @@ export class Game {
       const tl = this.taxi.line;
       H.job = (jl || '') + (jl && (ql || tl) ? '\n' : '') + (ql || '') + (ql && tl ? '\n' : '') + (tl || '');
       H.timer = M.timer; H.stars = this.wanted.level; H.health = P.health; H.briefcase = P.hasBriefcase; H.groceries = P.hasGroceries; H.money = P.money;
+      H.gear = P.vehicle?.gear; H.rpm = P.vehicle?.rpm;
       H.speed = P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null;
       H.street = this._street + (this.streamer.offline ? ' (cidade de teste)' : '');
       H.prompt = this.dead ? '' : this._prompt();
