@@ -1,3 +1,4 @@
+import { TyreTracks } from '../render/TyreTracks.js';
 import * as THREE from 'three';
 import { CONFIG, START, getSpawnOverride, getHour } from '../config.js';
 import { geocode } from '../map/Geocoder.js';
@@ -176,6 +177,8 @@ export class Game {
     if (taxiNode) { const tx = new Vehicle(0xf2f2f2, false, 'taxi'); this.placeOnRoad(tx, taxiNode); this.scene.add(tx.mesh); this.parked.push(tx); this.startTaxi = tx; }
 
     this.blobs = new BlobShadows(this.scene);
+    this.tracks = new TyreTracks(this.scene, isTouchDevice() ? 128 : 256);
+    this.tyreInput = { throttle: 0, brake: 0, hand: false, wet: 0 };
     this.particles = new Particles(this.scene, isTouchDevice());
     this.particles.resize(innerHeight, this.camera.fov);
     this.landmarks = new Landmarks(this);
@@ -623,15 +626,13 @@ export class Game {
           const fx = Math.sin(v.heading), fz = Math.cos(v.heading), back = this._lastSpeed < 0 ? -1 : 1;
           this.particles.sparks(v.pos.x + fx * 2.2 * back, 0.6, v.pos.z + fz * 2.2 * back, imp, fx * back, fz * back);
         }
-        if (v) {
-          const ax = I.axis;
-          this.particles.tyres(v, dt, {
-            throttle: ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0,
-            brake: ax.active ? Math.max(0, ax.y) : I.down('KeyS', 'ArrowDown') ? 1 : 0,
-            hand: I.down('Space'), wet: this.clock?.rain || 0,
-          });
-          this._lastSpeed = v.speed;
-        }
+        const tyres = this.tyreInput, ax = I.axis;
+        tyres.throttle = ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0;
+        tyres.brake = ax.active ? Math.max(0, ax.y) : I.down('KeyS', 'ArrowDown') ? 1 : 0;
+        tyres.hand = I.down('Space');
+        tyres.wet = this.clock.rain;
+        this.slip = this.particles.tyres(v, dt, tyres);
+        this._lastSpeed = v.speed;
       } else if (!this.bus.riding) P.updateFoot(dt, I, this.rig.yaw);
       if (I.hit('KeyJ')) this.jobs.accept();
     }
@@ -648,6 +649,7 @@ export class Game {
     resolveOnFoot(this);
     const parkedHit = resolveParked(this);
     if (parkedHit > 3) { this.taxi.crash(parkedHit); this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); this.rig.impact(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
+    this.tracks.update(dt, P.vehicle, this.dead ? 0 : this.slip);
     this.prof.mark('transito');
     for (const c of this.traffic.police()) if (c.chasing && c.active) this._event('siren', c.v.pos.x, c.v.pos.z);
     if (P.vehicle && Math.abs(P.vehicle.speed) > 3) {

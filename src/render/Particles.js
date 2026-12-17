@@ -152,7 +152,7 @@ export class Particles {
     const vx = fx * v.speed, vz = fz * v.speed;
     while (this._acc >= 1) {
       this._acc -= 1;
-      for (const side of [0.82, -0.82]) this.smoke(v.pos.x + rx * side - fx * 1.35, v.pos.z + rz * side - fz * 1.35, vx, vz, k, wet);
+      for (let side = 0.82; side >= -0.82; side -= 1.64) this.smoke(v.pos.x + rx * side - fx * 1.35, v.pos.z + rz * side - fz * 1.35, vx, vz, k, wet);
     }
     return k;
   }
