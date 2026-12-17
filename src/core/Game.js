@@ -161,6 +161,8 @@ export class Game {
     this.spawnPoint = this.dom.spawn;
     this.player = new Player(this.scene, this.phys, this.spawnPoint.x, this.spawnPoint.z);
     this.rig = new CameraRig(this.camera, this.phys);
+    // Enquadra a entrada do mercado no eixo da loja, independentemente da rua.
+    this.rig.yaw = Math.atan2(this.spawnPoint.x - this.dom.door.x, this.spawnPoint.z - this.dom.door.z);
     this.rig.heightAt = heightAt; // a câmera sobe e desce com o terreno
     this.heightAt = heightAt; // console e testes
     this.parked = [];
