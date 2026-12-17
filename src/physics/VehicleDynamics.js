@@ -1,0 +1,51 @@
+import { clamp } from '../core/math.js';
+
+// Eixos locais +Z (frente) e -X (lateral). Mesmas medidas dos quatro pneus da malha.
+export function sampleRoad(v, x, z, height) {
+  const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  const ax = fx * 1.35, az = fz * 1.35, lx = -fz * 0.82, lz = fx * 0.82;
+  const fl = height(x + ax + lx, z + az + lz), fr = height(x + ax - lx, z + az - lz);
+  const bl = height(x - ax + lx, z - az + lz), br = height(x - ax - lx, z - az - lz);
+  v.grade = clamp((fl + fr - bl - br) / 5.4, -0.6, 0.6);
+  v.bank = clamp((fl + bl - fr - br) / 3.28, -0.6, 0.6);
+}
+
+function brake(speed, delta) {
+  return speed - Math.sign(speed) * Math.min(Math.abs(speed), delta);
+}
+
+export function stepCar(v, dt, thr, brk, steerIn, hand, wet) {
+  const normal = 1 / Math.sqrt(1 + v.grade ** 2 + v.bank ** 2);
+  const grip = normal * (1 - 0.38 * wet);
+  const before = v.speed;
+  const braking = (thr && before < -0.1) || (brk && before > 0.1);
+  const drive = braking ? 0 : thr * (11 - 10 * before / 36) - brk * 7;
+  v.speed += (drive * grip - 9.81 * normal * v.grade) * dt;
+  const resistance = 0.45 + before * before * 0.0015;
+  const decel = braking ? 22 * Math.max(thr, brk) : 0;
+  v.speed = clamp(brake(v.speed, dt * (resistance + grip * Math.max(decel, hand ? 12 : 0))), -9, 36);
+
+  const acc = (v.speed - before) / dt;
+  v.load += (clamp(acc / 18, -1, 1) - v.load) * 6 * dt;
+  v.steer += (steerIn - v.steer) * (steerIn === 0 ? 7 : 4.5) * dt;
+  const speed = Math.abs(v.speed);
+  const turn = clamp(v.speed / 6, -1, 1) / ((1 + speed * 0.025) * (1 + speed * 0.012));
+  const yawRate = v.steer * 1.7 * turn * grip * (hand ? 1.5 : 1) * (1 - 0.22 * v.load);
+  v.heading += yawRate * dt;
+  const lateral = yawRate * speed * (hand ? 0.35 : 0.1) - 9.81 * normal * v.bank;
+  v.lat = brake(v.lat + lateral * dt, (hand ? 0.1 : 1.8) * grip * dt);
+  v.lat *= Math.exp(-(hand ? 1.2 : 6) * grip * (1 - 0.3 * Math.max(0, v.load)) * dt);
+  if (hand && !drive && !v.speed) v.lat = brake(v.lat, 9.81 * dt);
+
+  // Mola amortecida relativa ao piso. O shader já aplica a altitude absoluta.
+  const vertical = v.speed * v.grade + v.lat * v.bank;
+  v.springSpeed += v.roadSpeed - vertical;
+  v.roadSpeed = vertical;
+  v.springSpeed -= (360 * v.spring + 30 * v.springSpeed) * dt;
+  v.spring = clamp(v.spring + v.springSpeed * dt, -0.065, 0.065);
+  const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  const forward = v.speed / Math.sqrt(1 + v.grade ** 2);
+  v.vx = fx * forward - fz * v.lat;
+  v.vz = fz * forward + fx * v.lat;
+  return yawRate * dt;
+}

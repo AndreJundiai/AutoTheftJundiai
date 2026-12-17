@@ -1,3 +1,4 @@
+import { sampleRoad, stepCar } from '../physics/VehicleDynamics.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, quatY, hyp } from '../core/math.js';
@@ -251,8 +252,14 @@ export class Vehicle {
     this.vz = 0;
     this.police = police;
     this.health = 100;
+    this.resetDynamics();
   }
-  place(x, z, h) { this.pos.set(x, 0, z); this.heading = h; this.mesh.rotation.y = h; this.speed = this.lat = 0; }
+  resetDynamics() {
+    this._acc = this.steer = this.load = this.spring = this.springSpeed = this.roadSpeed = 0;
+    const body = this.mesh.userData.body;
+    body.position.y = body.rotation.x = body.rotation.z = 0;
+  }
+  place(x, z, h) { this.resetDynamics(); this.pos.set(x, 0, z); this.heading = h; this.mesh.rotation.y = h; this.speed = this.lat = 0; }
   siren(on, t) {
     const s = this.mesh.userData.siren;
     if (!s) return;
@@ -280,11 +287,9 @@ export function driveArcade(v, dt, input, phys) {
   let dx = 0, dz = 0, n = 0, yawSum = 0;
   const v0 = v.speed;
   while (v._acc >= STEP && n < MAX_STEPS) {
-    // ladeira: inclinação da rua sob o carro (frente − traseira), medida a cada sub-passo
-    const px = v.pos.x + dx, pz = v.pos.z + dz, fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-    v.grade = (heightAt(px + fx * 2, pz + fz * 2) - heightAt(px - fx * 2, pz - fz * 2)) / 4;
-    const d = stepCar(v, STEP, thr, brk, steerIn, hand);
-    dx += d[0]; dz += d[1]; yawSum += d[2];
+    sampleRoad(v, v.pos.x + dx, v.pos.z + dz, heightAt);
+    yawSum += stepCar(v, STEP, Math.min(1, thr), Math.min(1, brk), steerIn, hand, WET);
+    dx += v.vx * STEP; dz += v.vz * STEP;
     v._acc -= STEP; n++;
   }
   if (n === MAX_STEPS) v._acc = 0; // quadro muito lento: descarta o atraso em vez de acumular
@@ -303,39 +308,10 @@ export function driveArcade(v, dt, input, phys) {
   const longAcc = (v.speed - v0) / T, yawRate = yawSum / T;
   const body = v.mesh.userData.body;
   if (body) {
-    const k = Math.min(1, T * 8);
+    body.position.y = v.spring;
+    const k = 1 - Math.exp(-T * 8);
     body.rotation.x += (clamp(-longAcc * 0.0045, -0.05, 0.05) - body.rotation.x) * k;
     body.rotation.z += (clamp(yawRate * Math.abs(v.speed) * 0.0032, -0.06, 0.06) - body.rotation.z) * k;
   }
   return impact;
-}
-
-// Um sub-passo da dinâmica. Retorna [dx, dz, dYaw].
-function stepCar(v, dt, thr, brk, steerIn, hand) {
-  // volante gira aos poucos e volta ao centro sozinho
-  v.steer = (v.steer || 0) + (steerIn - (v.steer || 0)) * Math.min(1, (steerIn === 0 ? 7 : 4.5) * dt);
-  const steer = v.steer, before = v.speed;
-  const MAX = 36, REV = -9;
-  if (thr) v.speed += (v.speed < 0 ? 22 : 10 * (1 - v.speed / MAX) + 1) * Math.min(1, thr) * dt;
-  if (brk) v.speed -= (v.speed > 0.5 ? 22 : 7) * Math.min(1, brk) * dt;
-  if (!thr && !brk) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 3 * dt);
-  if (hand) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 8 * dt);
-  // gravidade na ladeira: subindo perde velocidade, descendo embala (freio de mão segura o carro parado)
-  const g = 9.81 * clamp(v.grade || 0, -0.35, 0.35) * 0.55;
-  if (!(hand && Math.abs(v.speed) < 1)) v.speed -= g * dt;
-  v.speed = clamp(v.speed, REV, MAX);
-  // transferência de peso: freando, o peso vai para a frente (mais aderência para virar);
-  // acelerando, vai para trás (a traseira solta mais fácil)
-  const acc = (v.speed - before) / dt;
-  v.load = (v.load || 0) + (clamp(acc / 18, -1, 1) - (v.load || 0)) * Math.min(1, 6 * dt);
-  const grip = clamp(Math.abs(v.speed) / 6, 0, 1) / (1 + Math.abs(v.speed) * 0.025);
-  const yawRate = steer * 1.7 * grip * (v.speed < 0 ? -1 : 1) * (hand ? 1.5 : 1) * (1 - 0.22 * v.load) / (1 + Math.abs(v.speed) * 0.012);
-  v.heading += yawRate * dt;
-  v.lat += yawRate * Math.abs(v.speed) * (hand ? 0.35 : 0.1) * dt; // força centrífuga
-  const rearGrip = (hand ? 1.2 : 6) * (1 - 0.55 * WET) * (1 - 0.3 * Math.max(0, v.load));
-  v.lat *= Math.exp(-rearGrip * dt); // chuva e acelerador forte: o carro escorrega mais
-  const fx = Math.sin(v.heading), fz = Math.cos(v.heading), rx = -fz, rz = fx;
-  v.vx = fx * v.speed + rx * v.lat;
-  v.vz = fz * v.speed + rz * v.lat;
-  return [v.vx * dt, v.vz * dt, yawRate * dt];
 }

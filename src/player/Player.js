@@ -87,6 +87,7 @@ export class Player {
     const [ox, oz] = spots.find(([a, b]) => !insideBuilding(v.pos.x + a, v.pos.z + b)) || spots[0];
     this.vehicle = null;
     v.speed = v.lat = 0;
+    v.resetDynamics();
     this.mesh.visible = true;
     this.collider.setEnabled(true);
     this.teleport(v.pos.x + ox, v.pos.z + oz);
