@@ -767,9 +767,11 @@ export class Game {
   // o jogador anda/o sol muda — o passe de sombra deixa de custar todo quadro.
   _shadowUpdate(p) {
     const sun = this.sun, sh = sun.shadow, cam = sh.camera;
-    const texel = (cam.right - cam.left) / sh.mapSize.x * 2;
+    const texel = (cam.right - cam.left) / sh.mapSize.x;
+    sh.normalBias = texel * 0.32;
+    sh.bias = -texel / (cam.far - cam.near);
     const sx = Math.round(p.x / texel) * texel, sz = Math.round(p.z / texel) * texel;
-    const sy = Math.round(heightAt(p.x, p.z));
+    const sy = Math.round(heightAt(p.x, p.z) / texel) * texel;
     sun.position.set(sx + this.sunDir.x * 150, sy + this.sunDir.y * 150, sz + this.sunDir.z * 150);
     sun.target.position.set(sx, sy, sz);
     if (!sun.castShadow) return;

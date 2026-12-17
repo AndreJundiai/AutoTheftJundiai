@@ -66,10 +66,13 @@ const BEAM_MAT = new THREE.ShaderMaterial({
 BEAM_MAT.visible = false;
 /** Liga os faróis (cones + luz no chão) e deixa lanternas/faróis mais fortes (brilham no bloom). */
 export function setCarLightsNight(k) {
-  const on = k > 0.35;
+  const fade = clamp((k - 0.2) / 0.65, 0, 1);
+  const on = fade > 0;
+  BODY_MAT.reflectivity = 0.32 - 0.18 * k + 0.06 * WET;
+  BODY_MAT.shininess = 60 + 30 * WET;
   BEAM_MAT.visible = on;
-  BEAM_MAT.uniforms.uI.value = Math.min(1, k);
-  LIGHT_K.value = on ? 2.6 : 0.9;
+  BEAM_MAT.uniforms.uI.value = fade;
+  LIGHT_K.value = 0.9 + 1.7 * fade;
 }
 const beamCache = new Map();
 function beamGeometry(type) {

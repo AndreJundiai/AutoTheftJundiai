@@ -87,6 +87,14 @@ export function asphaltTexture() {
   return once('asphalt', () => {
     const S = 512, c = canvas(S, S), g = c.getContext('2d'), R = rng(11);
     g.fillStyle = '#46464b'; g.fillRect(0, 0, S, S);
+    // Variação larga de desgaste, contínua nas bordas e sem outra leitura no shader.
+    const wear = rng(912);
+    for (let i = 0; i < 32; i++) {
+      const r = 30 + wear() * 65;
+      const opacity = 0.04 + wear() * 0.08;
+      wrapDraw(S, S, wear() * S, wear() * S, r,
+        (x, y) => blot(g, x, y, r, 'rgba(165,156,142,A)', opacity));
+    }
     // agregado: pedrinhas claras e escuras
     for (let i = 0; i < 9000; i++) {
       const v = R() < 0.5 ? 30 + R() * 30 : 95 + R() * 60;
