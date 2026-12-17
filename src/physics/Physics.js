@@ -8,6 +8,8 @@ export class Physics {
   }
   constructor() {
     const R = (this.R = RAPIER);
+    this.cameraBall = new R.Ball(0.24);
+    this.identity = { x: 0, y: 0, z: 0, w: 1 };
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
     this.world.createCollider(R.ColliderDesc.cuboid(5000, 0.5, 5000).setTranslation(0, -0.5, 0));
     // Um único corpo cinemático de carro, reaproveitado pelo veículo que o jogador dirige/estacionou.
@@ -45,14 +47,11 @@ export class Physics {
       body.setNextKinematicRotation(q);
     }
   }
-  // Distância livre até a primeira parede (usada pela câmera).
-  rayDist(from, dir, max) {
-    // um único Ray reaproveitado (antes: new Ray a cada quadro, para a câmera)
-    const ray = (this._ray ??= new this.R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }));
-    ray.origin.x = from.x; ray.origin.y = from.y; ray.origin.z = from.z;
-    ray.dir.x = dir.x; ray.dir.y = dir.y; ray.dir.z = dir.z;
-    const hit = this.world.castRay(ray, max, true, this.R.QueryFilterFlags.EXCLUDE_KINEMATIC);
-    return hit ? hit.timeOfImpact : max;
+  // Varredura volumétrica protege também as bordas do plano próximo em quinas.
+  cameraDistance(from, dir, max) {
+    const hit = this.world.castShape(from, this.identity, dir, this.cameraBall,
+      0, max, true, this.R.QueryFilterFlags.EXCLUDE_KINEMATIC);
+    return hit ? Math.max(0.01, hit.time_of_impact - 0.04) : max;
   }
   step(dt) {
     this.world.timestep = Math.min(dt, 1 / 30);
