@@ -10,6 +10,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
   const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
+  p.on('console', msg => { if (msg.type() === 'error' && /THREE.WebGLProgram|Shader Error/.test(msg.text())) errors.push(msg.text().slice(0, 500)); });
   p.on('pageerror', (e) => errors.push(e.message));
   await p.route(/overpass|mail\.ru|private\.coffee|openfreemap|nominatim|photon/, (r) => r.abort());
   await p.addInitScript(() => { localStorage.setItem('quality', 'baixo'); localStorage.removeItem('autotheft-save-v1'); });
