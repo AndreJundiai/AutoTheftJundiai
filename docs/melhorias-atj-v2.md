@@ -30,3 +30,22 @@ CHROMIUM_PATH=/usr/bin/chromium SMOKE_RENDER_STRIDE=90 SMOKE_SCREENSHOT=/tmp/atj
 O Rapier continua no plano local dos prédios. A suspensão é uma mola amortecida da carroceria com curso limitado a 6,5 cm por sentido. As rodas continuam na malha mesclada. Não há corpos independentes de rodas nem simulação de saltos do carro. Objetos decorativos sem colisor podem ocultar a câmera.
 
 A execução em software não mede FPS ou memória em hardware real. Permanecem por validar o APK em Android, o pacote Electron em Linux, mapas online e sombras nos perfis médio e alto. Para comparar desempenho, repetir a mesma rota, câmera e qualidade na base e na branch, registrando tempo de quadro, chamadas de desenho e contagem de geometrias e texturas após atravessar e revisitar setores.
+
+## Segunda rodada de melhorias na mesma branch
+
+![Carro na chuva à noite no mapa de teste](capturas/atj-chuva-noturna.png)
+
+### O que conferir no jogo
+
+- Dirija um cupê e depois um furgão. Compare arrancada, rolagem em curva, tempo de frenagem e retomada. O câmbio automático tem cinco marchas e ré. A barra sob o velocímetro indica o giro usado pelo som do motor.
+- Use o freio de mão em movimento. As rodas traseiras travam, as lanternas acendem e as marcas desaparecem em até 13 segundos. O carro dirigido usa quatro rodas em uma malha instanciada. Os demais preservam as rodas estáticas. As luzes de freio só usam uma malha adicional quando acesas.
+- Passe perto de um ônibus e observe o braço da câmera encurtar. A câmera inclina nas curvas e reage a batidas. Raspadas em outros veículos preservam velocidade tangencial.
+- A pé, faça curvas correndo, salte e toque em pular pouco antes da aterrissagem. O comando fica disponível por 130 ms. Os pedestres estimam a trajetória do carro e o trânsito comum desacelera para quem atravessa.
+- Durante uma perseguição, dobre uma esquina. Sem contato visual, a polícia recebe o último ponto observado e a interface mostra o tempo até perder uma estrela. Paredes com colisores fixos bloqueiam a visão. Objetos decorativos e veículos sem colisor fixo não bloqueiam a visão da polícia.
+- Observe as nuvens em movimento, os detalhes nas fachadas e os rastros de luz do carro no asfalto sob chuva. Os reflexos são aproximações no material da rua. Os modelos e a campanha continuam os do projeto.
+
+### Validação e custos
+
+A rodada local passou nos sete arquivos de testes e no build do Vite. O smoke com a mesma configuração de renderização reduzida acima passou em 40/40 verificações. No mapa de teste o sedã atingiu 49,0 e 58,5 km/h em dois segundos entre os rumos extremos. A diferença entre 30 e 120 FPS permaneceu em 0,000 m na precisão exibida. O smoke também verifica erros de compilação de shaders do Three.js.
+
+O ruído das nuvens usa uma textura compartilhada de 128 × 128. Os rastros usam um buffer circular com 128 segmentos no toque e 256 nos demais dispositivos. A simulação continua cinemática, com aproximações para a suspensão e impulsos entre veículos. Não há deformação da carroceria nem simulação de articulações humanas. As medições locais não permitem inferir FPS em hardware real.
