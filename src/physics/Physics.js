@@ -8,6 +8,7 @@ export class Physics {
   }
   constructor() {
     const R = (this.R = RAPIER);
+    this.sight = new R.Ray({ x: 0, y: 1.35, z: 0 }, { x: 0, y: 0, z: 1 });
     this.cameraBall = new R.Ball(0.24);
     this.identity = { x: 0, y: 0, z: 0, w: 1 };
     this.world = new R.World({ x: 0, y: -9.81, z: 0 });
@@ -52,6 +53,13 @@ export class Physics {
     const hit = this.world.castShape(from, this.identity, dir, this.cameraBall,
       0, max, true, this.R.QueryFilterFlags.EXCLUDE_KINEMATIC);
     return hit ? Math.max(0.01, hit.time_of_impact - 0.04) : max;
+  }
+  clearSight(x, z, tx, tz) {
+    const ray = this.sight;
+    ray.origin.x = x; ray.origin.z = z;
+    ray.dir.x = tx - x; ray.dir.z = tz - z;
+    if (ray.dir.x ** 2 + ray.dir.z ** 2 < 0.001) return true;
+    return !this.world.castRay(ray, 1, true, this.R.QueryFilterFlags.ONLY_FIXED);
   }
   step(dt) {
     this.world.timestep = Math.min(dt, 1 / 30);

@@ -184,7 +184,7 @@ export class Game {
     this.realCrowd = new RealCrowd(this.scene);
     this.npc = new NPCController(this.scene, this.pedGraph, CONFIG.maxPeds);
     this.traffic = new TrafficController(this.scene, this.carGraph, { count: CONFIG.maxTraffic, police: CONFIG.police });
-    this.wanted = new WantedSystem(this.hud);
+    this.wanted = new WantedSystem(this.hud, this.phys);
     this.quality = new Quality(this);
     this.quality.apply();
     this.events = [];
@@ -469,7 +469,7 @@ export class Game {
     const P = this.player, TR = { x: 0, y: 0, z: 0 };
     const c = {
       px: 0, pz: 0, speed: 0, inVehicle: false, onFoot: true, playerVeh: null,
-      lights: null, wanted: 0, hour: 0, night: false, time: 0, events: null, parked: [],
+      pursuit: this.wanted, npc: this.npc, lights: null, wanted: 0, hour: 0, night: false, time: 0, events: null, parked: [],
       visible: (x, z) => this.frustum.containsPoint(this._v.set(x, 1 + heightAt(x, z), z)) && hyp(x - c.px, z - c.pz) < 180,
       pushPlayer: (dx, dz) => {
         const v = P.vehicle;
@@ -642,6 +642,8 @@ export class Game {
     this.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this._m4.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     const ctx = this._ctx();
+    this.wanted.update(dt, P.pos.x, P.pos.z, this.traffic.police(), this.clock.rain, this.night);
+    ctx.wanted = this.wanted.level;
     this.traffic.update(dt, ctx);
     resolveOnFoot(this);
     const parkedHit = resolveParked(this);
@@ -653,10 +655,10 @@ export class Game {
     }
     this.npc.update(dt, ctx);
     this.prof.mark('pedestres');
-    this.wanted.update(dt, P.pos.x, P.pos.z, this.traffic.police());
+
 
     // Preso: viatura colada e jogador parado por 3 s
-    const cop = this.wanted.level > 0 && this.traffic.policeNear(P.pos.x, P.pos.z, 6) && P.speed < 2;
+    const cop = this.wanted.level > 0 && this.wanted.close && this.traffic.policeNear(P.pos.x, P.pos.z, 6) && P.speed < 2;
     this.bustT = cop ? this.bustT + dt : Math.max(0, this.bustT - dt);
     if (!this.dead && this.bustT > 3) { this.bustT = 0; this._die('PRESO!'); }
     if (!this.dead && P.health <= 0) this._die('VOCÊ DESMAIOU');
@@ -727,6 +729,7 @@ export class Game {
       const tl = this.taxi.line;
       H.job = (jl || '') + (jl && (ql || tl) ? '\n' : '') + (ql || '') + (ql && tl ? '\n' : '') + (tl || '');
       H.timer = M.timer; H.stars = this.wanted.level; H.health = P.health; H.briefcase = P.hasBriefcase; H.groceries = P.hasGroceries; H.money = P.money;
+      H.search = this.wanted.level && !this.wanted.seen ? Math.ceil(this.wanted.hideNeeded - this.wanted.hide) : 0;
       H.gear = P.vehicle?.gear; H.rpm = P.vehicle?.rpm;
       H.speed = P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null;
       H.street = this._street + (this.streamer.offline ? ' (cidade de teste)' : '');

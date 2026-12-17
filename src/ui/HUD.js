@@ -70,6 +70,7 @@ export class HUD {
     this._set('mission-title', 'text', s.title);
     this._set('objective', 'text', s.objective);
     this._set('timer', 'text', s.timer != null ? `${Math.floor(s.timer / 60)}:${String(Math.floor(s.timer % 60)).padStart(2, '0')}` : '');
+    this._set('search', 'text', s.search ? `Em busca · ${s.search}s` : '');
     if (this._stars !== s.stars) { this._stars = s.stars; this._set('stars', 'html', [1, 2, 3].map((i) => `<span class="${i <= s.stars ? 'on' : 'off'}">★</span>`).join('')); }
     this._set('health-bar', 'width', `${Math.max(0, s.health)}%`);
     this._set('briefcase', 'display', s.briefcase ? 'block' : 'none');

@@ -132,6 +132,15 @@ export class NPCController {
     const d = hyp(p.pos.x - ctx.px, p.pos.z - ctx.pz);
     // Medo: carro do jogador em alta velocidade perto + eventos (batidas, atropelos, buzina, sirene)
     let fear = ctx.inVehicle ? clamp(ctx.speed / 14, 0, 1) * clamp(1 - d / 30, 0, 1) : 0;
+    // Previsão de encontro pelo produto escalar, inclusive quando o carro dá ré.
+    const car = ctx.playerVeh;
+    if (car && ctx.speed > 3 && d < 30) {
+      const dx = p.pos.x - ctx.px, dz = p.pos.z - ctx.pz;
+      const t = (dx * car.vx + dz * car.vz) / Math.max(1, car.vx ** 2 + car.vz ** 2);
+      if (t > 0 && t < 1.6 && hyp(dx - car.vx * t, dz - car.vz * t) < 2.1) fear = 1;
+      else fear *= 0.35;
+    }
+    if (fear > 0) { p.threat.x = ctx.px; p.threat.z = ctx.pz; }
     const E = ctx.events;
     for (let i = 0; i < E.length; i++) {
       const ev = E[i], rw = EVENT_FEAR[ev.type];
@@ -139,7 +148,6 @@ export class NPCController {
       const r = rw[0], w = rw[1], de = hyp(p.pos.x - ev.x, p.pos.z - ev.z);
       if (de < r && ctx.time - ev.t < 0.6) { const f = w * (1 - de / (r * 1.5)); if (f > fear) { fear = f; p.threat.x = ev.x; p.threat.z = ev.z; } }
     }
-    if (fear > 0 && ctx.inVehicle && fear >= p.fear) { p.threat.x = ctx.px; p.threat.z = ctx.pz; } // objeto do pedestre, reaproveitado
     if (ctx.wanted > 0 && d < 15) fear = Math.max(fear, 0.12 * ctx.wanted);
     p.fear = Math.max(fear, p.fear * 0.92); // memória do susto
     const curiosity = p.curiousCD > 0 ? 0
@@ -192,7 +200,14 @@ export class NPCController {
       if (p.think <= 0) { p.think = 0.25; this._evaluate(p, dctx); }
       this._act(p, dt, ctx, dctx);
     }
-    for (let i = 0; i < this.statics.length; i++) this._timers(this.statics[i], dt);
+    for (const p of this.statics) {
+      this._timers(p, dt);
+      if (p.state === S.CAIDO && (p.knock -= dt) <= 0) {
+        p.mesh.rotation.x = 0;
+        p.pos.y = 0;
+        p.state = S.PARADO;
+      }
+    }
   }
 
   // Envia os pedestres visíveis para o CrowdRenderer (desenho em lote).
@@ -244,9 +259,11 @@ export class NPCController {
 
   // Atropelamento: caixa orientada do carro contra cada pedestre.
   hitTest(v) {
-    const hits = [];
+    const hits = this._hits ??= [];
+    hits.length = 0;
     const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-    for (const p of [...this.peds.slice(0, this.active), ...this.statics]) {
+    for (let i = 0; i < this.active + this.statics.length; i++) {
+      const p = i < this.active ? this.peds[i] : this.statics[i - this.active];
       if (p.state === S.CAIDO || !p.spawned && !p.fixed) continue;
       const dx = p.pos.x - v.pos.x, dz = p.pos.z - v.pos.z;
       const along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
