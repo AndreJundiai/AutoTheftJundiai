@@ -345,12 +345,15 @@ export class Game {
     this.scene.add(this.serra.mesh);
     // reflexo do céu só na lataria dos carros (environment map gerado uma vez)
     const envScene = new THREE.Scene();
-    envScene.add(new SkyDome(tc, this.sunDir).mesh);
+    const sky = new SkyDome(tc, this.sunDir);
+    envScene.add(sky.mesh);
     const pm = new THREE.PMREMGenerator(this.renderer);
     const env = pm.fromScene(envScene, 0, 0.1, 2000).texture;
     setCarEnvMap(env);
     setWaterEnvMap(env); // lagos refletem o mesmo céu
     pm.dispose();
+    sky.mesh.geometry.dispose();
+    sky.material.dispose();
     // Luzes noturnas reais (número fixo desde o início: ligar/desligar só muda a intensidade, sem recompilar
     // shaders). No celular ficam de fora: lá a noite usa só halos e faróis falsos, que não custam nada.
     this.nightLights = [];

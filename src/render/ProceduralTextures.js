@@ -9,6 +9,7 @@ import * as THREE from 'three';
 const cache = new Map();
 let ANISO = 4;
 const ALL = new Set();
+function forgetTexture(event) { ALL.delete(event.target); }
 
 /** Chamado depois de criar o renderer: aplica o filtro anisotrópico máximo da placa de vídeo. */
 export function setAnisotropy(n) {
@@ -36,6 +37,7 @@ function texture(c, { repeat = 1, srgb = true, aniso = true, nearest = false } =
   t.userData.aniso = aniso && !nearest;
   t.anisotropy = t.userData.aniso ? ANISO : 1;
   ALL.add(t);
+  t.addEventListener('dispose', forgetTexture);
   return t;
 }
 

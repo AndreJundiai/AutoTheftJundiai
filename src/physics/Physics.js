@@ -29,7 +29,7 @@ export class Physics {
     ctrl.computeColliderMovement(collider, d);
     const m = ctrl.computedMovement();
     const p = cur || body.translation();
-    const r = (this._moveRes ??= new Map()).get(body) || this._moveRes.set(body, { pos: { x: 0, y: 0, z: 0 }, moved: null, grounded: false }).get(body);
+    const r = (this._moveRes ??= new WeakMap()).get(body) || this._moveRes.set(body, { pos: { x: 0, y: 0, z: 0 }, moved: null, grounded: false }).get(body);
     const n = r.pos;
     n.x = p.x + m.x; n.y = lockY ?? p.y + m.y; n.z = p.z + m.z;
     body.setNextKinematicTranslation(n);
