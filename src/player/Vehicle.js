@@ -258,6 +258,7 @@ export function carTriangles(type = 'sedan') {
 export class Vehicle {
   constructor(color = 0xc81e1e, police = false, type = 'sedan') {
     this.type = type;
+    this.roof = TYPES[type].roof;
     if (TYPES[type].color && !police) color = TYPES[type].color; // táxi é sempre branco
     this.mesh = makeCarMesh(color, police, type);
     if (TYPES[type].halfLen) this.halfLen = TYPES[type].halfLen; // picape e furgão: cápsula de colisão maior
@@ -298,7 +299,7 @@ export class Vehicle {
     const body = this.mesh.userData.body;
     body.position.y = body.rotation.x = body.rotation.z = 0;
   }
-  place(x, z, h) { this.resetDynamics(); this.pos.set(x, 0, z); this.heading = h; this.mesh.rotation.y = h; this.speed = this.lat = 0; }
+  place(x, z, h) { this.resetDynamics(); this.pos.set(x, 0, z); this.heading = h; this.mesh.rotation.y = h; this.speed = this.lat = this.vx = this.vz = 0; }
   siren(on, t) {
     const s = this.mesh.userData.siren;
     if (!s) return;

@@ -95,7 +95,7 @@ export class Player {
     const spots = [[-fz * 2.2, fx * 2.2], [fz * 2.2, -fx * 2.2], [-fx * 3.4, -fz * 3.4], [fx * 3.4, fz * 3.4]];
     const [ox, oz] = spots.find(([a, b]) => !insideBuilding(v.pos.x + a, v.pos.z + b)) || spots[0];
     this.vehicle = null;
-    v.speed = v.lat = 0;
+    v.speed = v.lat = v.vx = v.vz = 0;
     v.setDriver(false);
     v.resetDynamics();
     this.mesh.visible = true;

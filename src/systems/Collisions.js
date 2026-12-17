@@ -1,3 +1,4 @@
+import { handling } from '../physics/Powertrain.js';
 import { hyp } from '../core/math.js';
 // Colisões leves (sem física) entre o jogador e o que não tem colisor no Rapier:
 // carros do trânsito, viaturas, carros estacionados e pedestres.
@@ -75,6 +76,26 @@ export function resolveOnFoot(g) {
   }
 }
 
+// Impulso só na direção de aproximação. Uma raspada conserva a velocidade tangencial.
+export function vehicleImpulse(a, b, nx, nz, moving) {
+  const approach = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+  if (!(approach > 0)) return 0;
+  const ma = handling[a.type].mass, mb = moving ? handling[b.type].mass : 0;
+  const delta = 1.12 * approach * (moving ? mb / (ma + mb) : 1);
+  a.vx += nx * delta;
+  a.vz += nz * delta;
+  const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+  a.speed = a.vx * fx + a.vz * fz;
+  a.lat = -a.vx * fz + a.vz * fx;
+  if (moving) {
+    const transfer = delta * ma / mb;
+    b.vx -= nx * transfer;
+    b.vz -= nz * transfer;
+    b.speed = Math.max(0, b.vx * Math.sin(b.heading) + b.vz * Math.cos(b.heading));
+  }
+  return approach;
+}
+
 // Carro do André contra carros estacionados (o trânsito é tratado no TrafficController)
 export function resolveParked(g) {
   const pv = g.player.vehicle;
@@ -89,8 +110,34 @@ export function resolveParked(g) {
     pv.pos.x -= r.nx * r.d; pv.pos.z -= r.nz * r.d;
     TR.x = pv.pos.x; TR.y = 0; TR.z = pv.pos.z;
     g.phys.carBody.setTranslation(TR, true);
-    const rel = Math.abs(pv.vx * r.nx + pv.vz * r.nz);
-    if (rel > 1.5) { impact = Math.max(impact, rel); pv.speed *= 0.35; }
+    const rel = vehicleImpulse(pv, v, r.nx, r.nz, false);
+    if (rel > 1.5) impact = Math.max(impact, rel);
   }
   return impact;
+}
+
+// Interseção do braço da câmera com caixas orientadas dilatadas pela margem da lente.
+// Teste em coordenadas locais, sem criar colisores no mundo para os carros da IA.
+export function vehicleClearance(origin, dir, max, v) {
+  const dx = origin.x - v.pos.x, dz = origin.z - v.pos.z;
+  if (Math.abs(dx) > max + 7 || Math.abs(dz) > max + 7) return max;
+  const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+  const width = (v.radius ?? R_CAR) + 0.2;
+  const length = (v.halfLen ?? HALF) + width;
+  const height = (v.roof ?? 1.65) + 0.2;
+  let near = 0, far = max;
+  for (let axis = 0; axis < 3; axis++) {
+    const p = axis === 0 ? dx * fz - dz * fx : axis === 1 ? dx * fx + dz * fz : origin.y - height / 2;
+    const d = axis === 0 ? dir.x * fz - dir.z * fx : axis === 1 ? dir.x * fx + dir.z * fz : dir.y;
+    const size = axis === 0 ? width : axis === 1 ? length : height / 2;
+    if (Math.abs(d) < 1e-6) {
+      if (Math.abs(p) > size) return max;
+      continue;
+    }
+    const a = (-size - p) / d, b = (size - p) / d;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+    if (far < near) return max;
+  }
+  return near > 0 ? Math.max(0.05, near - 0.04) : max;
 }

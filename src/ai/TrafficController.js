@@ -2,7 +2,7 @@ import { Pose } from '../map/RoadGraph.js';
 import { Vehicle } from '../player/Vehicle.js';
 import { clamp, lerpAngle, angleDiff, hyp } from '../core/math.js';
 import { signalState } from '../map/StreetFurniture.js';
-import { carVsCar, personVsCar } from '../systems/Collisions.js';
+import { carVsCar, personVsCar, vehicleImpulse } from '../systems/Collisions.js';
 
 // proporção dos modelos no trânsito de Jundiaí: muito hatch e sedã, alguns SUVs, picapes, furgões, táxis e esportivos
 const TRAFFIC_MIX = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv', 'pickup', 'van', 'taxi', 'coupe'];
@@ -218,12 +218,10 @@ export class TrafficController {
         const hit = carVsCar(pv, v); // forma real do carro (cápsula), não um círculo de 3 m
         if (hit.d < 0) {
           const nx = hit.nx, nz = hit.nz;
-          const rel = Math.abs((pv.vx - v.vx) * nx + (pv.vz - v.vz) * nz);
+          const rel = vehicleImpulse(pv, v, nx, nz, true);
           ctx.pushPlayer(-nx * hit.d, -nz * hit.d);
           if (rel > 1.5 && c.hitCD <= 0) {
             c.hitCD = 0.8;
-            pv.speed *= 0.35;
-            v.speed *= 0.2;
             ctx.onCrash(c, rel);
           }
         }

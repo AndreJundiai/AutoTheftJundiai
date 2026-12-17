@@ -483,7 +483,7 @@ export class Game {
         this.taxi.crash(rel);
         this._event('crash', p.x, p.z);
         this.particles.sparks((p.x + car.v.pos.x) / 2, 0.7, (p.z + car.v.pos.z) / 2, rel);
-        this.sound.crash(rel);
+        this.sound.crash(rel); this.rig.impact(rel);
         if (car.kind === 'traffic' && rel > 9) this.wanted.add(1, 'Colisão grave');
         if (car.kind === 'police' && rel > 5) this.wanted.add(1, 'Bateu na viatura');
         if (car.kind === 'target') car.v.health -= Math.max(0, rel - 5) * 7;
@@ -619,7 +619,7 @@ export class Game {
         const imp = P.updateCar(dt, I), v = P.vehicle;
         if (imp > 6) {
           this.taxi.crash(imp);
-          this._event('crash', P.pos.x, P.pos.z); this.sound.crash(imp); if (imp > 12) P.health -= (imp - 12) * 2;
+          this._event('crash', P.pos.x, P.pos.z); this.sound.crash(imp); this.rig.impact(imp); if (imp > 12) P.health -= (imp - 12) * 2;
           const fx = Math.sin(v.heading), fz = Math.cos(v.heading), back = this._lastSpeed < 0 ? -1 : 1;
           this.particles.sparks(v.pos.x + fx * 2.2 * back, 0.6, v.pos.z + fz * 2.2 * back, imp, fx * back, fz * back);
         }
@@ -645,7 +645,7 @@ export class Game {
     this.traffic.update(dt, ctx);
     resolveOnFoot(this);
     const parkedHit = resolveParked(this);
-    if (parkedHit > 3) { this.taxi.crash(parkedHit); this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
+    if (parkedHit > 3) { this.taxi.crash(parkedHit); this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); this.rig.impact(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
     this.prof.mark('transito');
     for (const c of this.traffic.police()) if (c.chasing && c.active) this._event('siren', c.v.pos.x, c.v.pos.z);
     if (P.vehicle && Math.abs(P.vehicle.speed) > 3) {
@@ -673,7 +673,7 @@ export class Game {
     this.missions.update(dt);
     this.quests.update(dt);
     this.named.update(dt);
-    this.rig.update(dt, I, P);
+    this.rig.update(dt, I, P, ctx.parked, this.traffic.cars);
     const p = P.pos;
     this._shadowUpdate(p);
     this.skyDome.follow(this.camera);
