@@ -17,13 +17,13 @@ export class Player {
     this.collider = phys.world.createCollider(R.ColliderDesc.capsule(0.6, 0.3).setTranslation(0, 0.9, 0), this.body);
     this.ctrl = phys.world.createCharacterController(0.02);
     this.ctrl.enableSnapToGround(0.4);
-    this.vy = 0;
+    this.vx = this.vz = this.vy = this.gait = 0;
+    this.grounded = true;
     this.health = 100;
     this.vehicle = null;
     this.phase = 0;
     this.heading = 0;
     this.footSpeed = 0;
-    this.grounded = true;
     this.hasBriefcase = false;
     this.hasGroceries = false;
     this.money = 150;
@@ -35,7 +35,8 @@ export class Player {
     if (this.vehicle) this.exitVehicle();
     this.phys.teleport(this.body, x, 0.05, z);
     this.mesh.position.set(x, 0.05, z);
-    this.vy = 0;
+    this.vx = this.vz = this.vy = this.gait = 0;
+    this.grounded = true;
   }
 
   updateFoot(dt, input, yaw) {
@@ -50,8 +51,9 @@ export class Player {
     const push = Math.min(1, l);
     const sp = ax.active ? (push > 0.9 ? 6 : 1.2 + push * 2.4) : input.down('ShiftLeft', 'ShiftRight') ? 6 : 3.2;
     // aceleração suave (sem ir de 0 a 100% num quadro)
-    this.vx = (this.vx || 0) + (mx * sp - (this.vx || 0)) * Math.min(1, 10 * dt);
-    this.vz = (this.vz || 0) + (mz * sp - (this.vz || 0)) * Math.min(1, 10 * dt);
+    const response = 1 - Math.exp(-(this.grounded ? (push ? 11 : 16) : 3) * dt);
+    this.vx += (mx * sp - this.vx) * response;
+    this.vz += (mz * sp - this.vz) * response;
     if (this.grounded && input.hit('Space')) this.vy = 6;
     else if (!this.grounded) this.vy -= 20 * dt;
     else this.vy = Math.min(this.vy, -1);
@@ -65,12 +67,18 @@ export class Player {
       this.grounded = true;
     }
     this.mesh.position.set(res.pos.x, res.pos.y, res.pos.z);
-    const real = hyp(this.vx, this.vz), moving = real > 0.25;
-    this.footSpeed = real;
-    if (moving) { this.heading = lerpAngle(this.heading, Math.atan2(this.vx, this.vz), 12 * dt); this.phase += dt * (real > 4.5 ? 9.5 : 1.8 * real); }
+    // Passos seguem a distância realmente percorrida após deslizar nas paredes.
+    const distance = hyp(res.moved.x, res.moved.z);
+    this.footSpeed = dt > 0 ? Math.min(6, distance / dt) : 0;
+    if (this.footSpeed > 0.15) {
+      this.heading = lerpAngle(this.heading, Math.atan2(res.moved.x, res.moved.z), 1 - Math.exp(-13 * dt));
+    }
     this.mesh.rotation.y = this.heading;
-    if (this.real) animateRealHuman(this.real, dt, moving ? real : 0);
-    else animateHuman(this.mesh, this.phase, !moving ? 0 : real > 4.5 ? 1 : 0.6);
+    const walk = this.grounded ? this.footSpeed : 0;
+    this.gait += (walk - this.gait) * (1 - Math.exp(-14 * dt));
+    this.phase += walk * dt * 1.7;
+    if (this.real) animateRealHuman(this.real, dt, this.gait);
+    else animateHuman(this.mesh, this.phase, Math.min(1, this.gait * 0.19));
   }
 
   enterVehicle(v) {
