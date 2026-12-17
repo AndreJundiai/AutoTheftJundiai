@@ -1,7 +1,7 @@
 import { makeHuman, animateHuman, ANDRE_LOOK } from '../entities/Human.js';
 import { makeRealHuman, animateRealHuman, realHumanReady } from '../entities/RealHuman.js';
 import { driveArcade } from './Vehicle.js';
-import { lerpAngle, hyp } from '../core/math.js';
+import { lerpAngle, hyp, angleDiff, clamp } from '../core/math.js';
 
 // André: anda a pé (character controller Rapier) ou dirige um Vehicle.
 export class Player {
@@ -11,6 +11,8 @@ export class Player {
     // André realista (modelo escaneado); se não carregar, usa o boneco simples
     this.real = realHumanReady() ? makeRealHuman(null) : null;
     this.mesh = this.real ? this.real.root : makeHuman(ANDRE_LOOK, true);
+    this.mesh.rotation.order = 'YXZ';
+    this.baseHeight = this.mesh.scale.y;
     this.mesh.position.set(x, 0.05, z);
     scene.add(this.mesh);
     this.body = phys.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0.05, z));
@@ -19,6 +21,7 @@ export class Player {
     this.ctrl.enableSnapToGround(0.4);
     this.vx = this.vz = this.vy = this.gait = 0;
     this.grounded = true;
+    this.jumpBuffer = this.landing = this.lean = 0;
     this.health = 100;
     this.vehicle = null;
     this.phase = 0;
@@ -37,6 +40,7 @@ export class Player {
     this.mesh.position.set(x, 0.05, z);
     this.vx = this.vz = this.vy = this.gait = 0;
     this.grounded = true;
+    this.jumpBuffer = this.landing = this.lean = 0;
   }
 
   updateFoot(dt, input, yaw) {
@@ -54,7 +58,13 @@ export class Player {
     const response = 1 - Math.exp(-(this.grounded ? (push ? 11 : 16) : 3) * dt);
     this.vx += (mx * sp - this.vx) * response;
     this.vz += (mz * sp - this.vz) * response;
-    if (this.grounded && input.hit('Space')) this.vy = 6;
+    // Memoriza um salto apertado pouco antes do contato com o chão.
+    this.jumpBuffer = input.hit('Space') ? 0.13 : Math.max(0, this.jumpBuffer - dt);
+    const wasGrounded = this.grounded;
+    if (this.grounded && this.jumpBuffer > 0) {
+      this.vy = 6;
+      this.jumpBuffer = 0;
+    }
     else if (!this.grounded) this.vy -= 20 * dt;
     else this.vy = Math.min(this.vy, -1);
     const D = (this._d ??= { x: 0, y: 0, z: 0 }); // deslocamento do quadro, reaproveitado
@@ -70,10 +80,17 @@ export class Player {
     // Passos seguem a distância realmente percorrida após deslizar nas paredes.
     const distance = hyp(res.moved.x, res.moved.z);
     this.footSpeed = dt > 0 ? Math.min(6, distance / dt) : 0;
+    if (!wasGrounded && this.grounded && this.vy < -2) this.landing = Math.min(1, -this.vy / 7);
+    this.landing *= Math.exp(-9 * dt);
+    const prevHeading = this.heading;
     if (this.footSpeed > 0.15) {
       this.heading = lerpAngle(this.heading, Math.atan2(res.moved.x, res.moved.z), 1 - Math.exp(-13 * dt));
     }
-    this.mesh.rotation.y = this.heading;
+    const turn = angleDiff(prevHeading, this.heading) / Math.max(0.001, dt);
+    const lean = clamp(-turn * this.footSpeed * 0.005, -0.13, 0.13);
+    this.lean += (lean - this.lean) * (1 - Math.exp(-10 * dt));
+    this.mesh.rotation.set(0.015 * this.gait + 0.12 * this.landing, this.heading, this.lean);
+    this.mesh.scale.y = this.baseHeight * (1 - 0.055 * this.landing);
     const walk = this.grounded ? this.footSpeed : 0;
     this.gait += (walk - this.gait) * (1 - Math.exp(-14 * dt));
     this.phase += walk * dt * 1.7;

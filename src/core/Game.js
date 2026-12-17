@@ -700,7 +700,7 @@ export class Game {
     S.driving = !!P.vehicle; S.carType = P.vehicle?.type; S.speed = P.vehicle?.speed || 0;
     S.throttle = ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0; S.drift = Math.abs(P.vehicle?.lat || 0) + (I.down('Space') && P.vehicle ? 4 : 0);
     S.horn = !!P.vehicle && I.down('KeyH'); S.siren = siren; S.sirenRel = sirenRel; S.passBy = passBy;
-    S.footSpeed = P.vehicle || this.bus.riding ? 0 : P.footSpeed; S.night = this.night; S.rain = this.clock.rain; S.festa = this.cityEvents.festaNear(); S.dt = dt;
+    S.footSpeed = P.vehicle || this.bus.riding || !P.grounded ? 0 : P.footSpeed; S.night = this.night; S.rain = this.clock.rain; S.festa = this.cityEvents.festaNear(); S.dt = dt;
     this.sound.update(S);
 
     // tarefas lentas do mundo, UMA por quadro em rodízio (antes eram todas juntas a cada 0,4 s e
