@@ -593,7 +593,7 @@ export class Game {
       this.rig.update(dt, this.input, this.player);
       this.skyDome.follow(this.camera);
       this.input.endFrame();
-      this.postfx.render(this.time, 0);
+      this.postfx.render(this.time, 0, 0, this.clock.rain, uniforms.uNight.value);
       return;
     }
     this.touch?.update();
@@ -765,7 +765,7 @@ export class Game {
     this.crowd.end();
     this.prof.mark('multidao');
     I.endFrame();
-    this.postfx.render(this.time, this.haze, P.vehicle?.speed || 0);
+    this.postfx.render(this.time, this.haze, P.vehicle?.speed || 0, this.clock.rain, uniforms.uNight.value);
     this.prof.mark('desenho');
     this.prof.end();
   }
@@ -797,13 +797,17 @@ export class Game {
   // Faróis do carro do André (SpotLight real) e os 4 postes mais próximos (PointLight) à noite.
   _nightLightsUpdate() {
     const k = uniforms.uNight.value, v = this.player.vehicle;
+    const beam = Math.max(k, this.clock.rain * 0.58);
+    const lights = uniforms.uCarLight.value;
+    if (v) lights.set(v.pos.x, v.pos.z, Math.sin(v.heading), Math.cos(v.heading));
+    uniforms.uCarPower.value.set(v ? beam : 0, v ? (v.mesh.userData.stop.visible ? 1 : k * 0.24) : 0);
     if (this.headlight) {
-      if (v && k > 0.35) {
+      if (v && beam > 0.35) {
         const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
         const hx = v.pos.x + fx * 2.3, hz = v.pos.z + fz * 2.3, tx = v.pos.x + fx * 16, tz = v.pos.z + fz * 16;
         this.headlight.position.set(hx, 0.85 + heightAt(hx, hz), hz);
         this.headlight.target.position.set(tx, heightAt(tx, tz), tz);
-        this.headlight.intensity = 28 * k;
+        this.headlight.intensity = 28 * beam;
       } else this.headlight.intensity = 0;
     }
     for (let i = 0; i < this.nightLights.length; i++) {
