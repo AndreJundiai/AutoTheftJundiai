@@ -121,6 +121,7 @@ export class TrafficController {
     c.ghost -= dt;
     c.stuck = target < 0.5 && c !== this.target ? c.stuck + dt : 0;
     if (c.stuck > 6) { c.ghost = 2; c.stuck = 0; } // destrava cruzamentos
+    v.mesh.userData.stop.visible = target < v.speed - 0.5 || target < 0.5;
     v.speed += clamp(target - v.speed, -10 * dt, 4 * dt);
     c.t += Math.max(0, v.speed) * dt;
     while (p.len && c.t >= p.len) {

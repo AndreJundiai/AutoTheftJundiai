@@ -272,6 +272,7 @@ export class Game {
     for (const [i, t] of ['sedan', 'hatch', 'suv', 'coupe', 'pickup', 'van', 'taxi'].entries()) {
       const v = new Vehicle(0x8899aa, false, t);
       v.place(base.x + (i - 3) * 2.5, base.z, 0);
+      v.setDriver(true);
       protos.push(v);
     }
     const cop = new Vehicle(0xf4f4f4, true, 'sedan');
@@ -303,7 +304,7 @@ export class Game {
       this.postfx.render(0, 0);
       await nextFrame();
     }
-    for (const v of protos) this.scene.remove(v.mesh);
+    for (const v of protos) { v.setDriver(false); this.scene.remove(v.mesh); }
     for (const r of people) this.scene.remove(r);
     for (const o of culled) o.frustumCulled = true;
     for (const o of hidden) o.visible = false;

@@ -82,6 +82,7 @@ export class Player {
   }
 
   enterVehicle(v) {
+    v.setDriver(true);
     this.vehicle = v;
     this.mesh.visible = false;
     this.collider.setEnabled(false);
@@ -95,6 +96,7 @@ export class Player {
     const [ox, oz] = spots.find(([a, b]) => !insideBuilding(v.pos.x + a, v.pos.z + b)) || spots[0];
     this.vehicle = null;
     v.speed = v.lat = 0;
+    v.setDriver(false);
     v.resetDynamics();
     this.mesh.visible = true;
     this.collider.setEnabled(true);

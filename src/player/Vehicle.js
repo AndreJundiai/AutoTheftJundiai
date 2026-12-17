@@ -1,3 +1,4 @@
+import { runningGear, rollWheels } from '../render/RunningGear.js';
 import { sampleRoad, stepCar } from '../physics/VehicleDynamics.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -158,6 +159,8 @@ function wheel(x, z, r) {
 }
 
 const cache = new Map();
+const brakeMat = new THREE.MeshBasicMaterial({ color: 0xff1912, toneMapped: false });
+const wheelsByRadius = new Map();
 function carGeometry(color, type, police) {
   const key = `${color}_${type}_${police}`;
   if (cache.has(key)) return cache.get(key);
@@ -176,7 +179,7 @@ function carGeometry(color, type, police) {
     paint(box(0.18, 0.1, 0.1, -0.96, t.belt + 0.06, t.cabinFront - 0.18), color),
     paint(box(0.012, 0.02, 0.9, 0.905, t.belt - 0.28, (t.cabinRear + t.cabinFront) / 2), 0x111111), // friso das portas
     paint(box(0.012, 0.02, 0.9, -0.905, t.belt - 0.28, (t.cabinRear + t.cabinFront) / 2), 0x111111),
-    ...[[0.82, 1.35], [-0.82, 1.35], [0.82, -1.35], [-0.82, -1.35]].flatMap(([x, z]) => wheel(x, z, t.wheelR)),
+
   ];
   for (const x of [0.91, -0.91]) { // maçanetas
     parts.push(paint(box(0.02, 0.035, 0.14, x, t.belt - 0.12, (t.cabinRear + t.cabinFront) / 2 + 0.35), 0x888888));
@@ -212,8 +215,15 @@ function carGeometry(color, type, police) {
     paint(box(0.36, 0.12, 0.05, -0.6, t.hood - 0.1, t.front - 0.06), 0xfff2c0, 1), paint(box(0.36, 0.12, 0.05, 0.6, t.hood - 0.1, t.front - 0.06), 0xfff2c0, 1),
     paint(box(0.34, 0.12, 0.05, -0.62, t.trunk - 0.12, t.rear - 0.01), 0xff1a1a, 1), paint(box(0.34, 0.12, 0.05, 0.62, t.trunk - 0.12, t.rear - 0.01), 0xff1a1a, 1),
   );
+  // Últimos vértices reservados às rodas para trocar de modo sem copiar buffers.
+  const count = parts.reduce((n, part) => n + part.attributes.position.count, 0);
+  for (const x of [0.82, -0.82]) for (const z of [1.35, -1.35]) parts.push(...wheel(x, z, t.wheelR));
   const body = mergeGeometries(parts);
-  const out = { body, roof: t.roof };
+  const chassis = new THREE.BufferGeometry();
+  for (const name in body.attributes) chassis.setAttribute(name, body.attributes[name]);
+  chassis.setDrawRange(0, count);
+  const stops = mergeGeometries([-0.62, 0.62].map(x => box(0.35, 0.12, 0.025, x, t.trunk - 0.12, t.rear - 0.045)));
+  const out = { body, chassis, stops, roof: t.roof };
   cache.set(key, out);
   return out;
 }
@@ -226,6 +236,10 @@ export function makeCarMesh(color, police = false, type = 'sedan') {
   beams.renderOrder = 3;
   g.add(body, beams);
   g.userData.body = body;
+  g.userData.geo = geo;
+  const stop = g.userData.stop = new THREE.Mesh(geo.stops, brakeMat);
+  stop.visible = false;
+  body.add(stop);
   if (police) {
     const r = new THREE.Mesh(BAR, new THREE.MeshLambertMaterial({ color: 0x550000, emissive: 0xff0000, emissiveIntensity: 0 }));
     const b = new THREE.Mesh(BAR, new THREE.MeshLambertMaterial({ color: 0x000055, emissive: 0x2050ff, emissiveIntensity: 0 }));
@@ -257,10 +271,30 @@ export class Vehicle {
     this.health = 100;
     this.resetDynamics();
   }
+  setDriver(active) {
+    const { body, geo, stop } = this.mesh.userData;
+    stop.visible = false;
+    body.geometry = active ? geo.chassis : geo.body;
+    if (!active) {
+      if (this.rig) this.mesh.remove(this.rig.wheels);
+      this.rig = null;
+      return;
+    }
+    const r = TYPES[this.type].wheelR;
+    if (!wheelsByRadius.has(r)) {
+      // O lado da calota depende do sinal de x ao construir a roda.
+      const rim = mergeGeometries(wheel(0.82, 0, r)).translate(-0.82, -r, 0);
+      wheelsByRadius.set(r, rim);
+    }
+    this.rig = runningGear(this.type, r, wheelsByRadius.get(r), BODY_MAT);
+    this.mesh.add(this.rig.wheels);
+    rollWheels(this.rig, 0, 0, false);
+  }
   resetDynamics() {
     this.gear = 1; this.rpm = 850;
     this.shiftTime = this.yawRate = this.roll = this.pitch = this.rollSpeed = this.pitchSpeed = 0;
     this._acc = this.steer = this.load = this.spring = this.springSpeed = this.roadSpeed = 0;
+    this.mesh.userData.stop.visible = false;
     const body = this.mesh.userData.body;
     body.position.y = body.rotation.x = body.rotation.z = 0;
   }
@@ -307,6 +341,8 @@ export function driveArcade(v, dt, input, phys) {
   let impact = 0;
   const wl = hyp(dx, dz), ml = hyp(res.moved.x, res.moved.z);
   if (wl > 0.02 && ml < wl * 0.55) { impact = Math.abs(v.speed); v.speed *= -0.25; v.lat *= 0.3; }
+  if (v.rig) rollWheels(v.rig, Math.sign(v.speed) * ml, v.steer * 0.46 / (1 + Math.abs(v.speed) * 0.06), hand);
+  v.mesh.userData.stop.visible = hand || (brk > 0 && v.speed >= 0) || (thr > 0 && v.speed < 0);
   v.pos.set(res.pos.x, 0, res.pos.z);
   v.mesh.rotation.y = v.heading;
   const body = v.mesh.userData.body;
