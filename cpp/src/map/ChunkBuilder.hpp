@@ -22,7 +22,7 @@ struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool inte
 class Guia;
 
 /** Tipo de um pedaço de malha do bloco (ordem de desenho: chão, depois prédios, depois árvores/postes). */
-namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, TIPOS = 4; } // INTERIOR: um por prédio aberto, só de perto
+namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, PROPS_LONGE = 4, TIPOS = 5; } // INTERIOR: um por prédio aberto, só de perto; PROPS_LONGE: as mesmas árvores e postes com ~1/4 dos triângulos (a célula desenha uma versão OU a outra)
 /**
  * Pedaço de malha de UMA célula do bloco (grade CELULAS×CELULAS de 200 m), montado na thread de carregamento:
  * a caixa (AABB) serve para o recorte pela câmera, pela névoa e pela sombra — só se desenha o que aparece.
@@ -38,11 +38,11 @@ struct ChunkData {
   static constexpr float SIZE = 800.f;
   static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
   static constexpr int CELULAS = 4; // células de desenho por lado (4×4 de 200 m): recorte fino sem muitos desenhos
-  static constexpr int MAX_VERTS = 65535; // vértices por pedaço (múltiplo de 3; cabe em índice de 16 bits se um dia indexar)
+  static constexpr int MAX_VERTS = 65535; // vértices por pedaço (múltiplo de 3; cabe no índice de 16 bits de MeshData::indexar)
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
   MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: não usado (as janelas agora são do shader)
-  MeshData props;   // árvores e postes (geometria mesclada)
+  MeshData props, propsLonge; // árvores e postes (geometria mesclada): versão de perto e versão simples de longe
   // malhas acima já divididas por célula (ChunkBuilder::build as esvazia depois): é isso que vai para a GPU
   std::vector<PecaMalha> pecas;
   float msMontagem = 0; // tempo da montagem na thread (log)

@@ -38,6 +38,11 @@ private:
   // buffers do A* (do tamanho de nodes, alocados no build)
   std::vector<float> gScore;
   std::vector<int> cameFrom;
-  std::vector<std::uint32_t> stamp, heap;
+  std::vector<std::uint32_t> stamp;
+  struct Aberto { float f; std::uint32_t no; }; // prioridade guardada na entrada: mudar o custo é só pôr outra entrada
+  std::vector<Aberto> heap;                     // capacidade p/ toda aresta nos dois sentidos + a partida (nunca aloca no A*)
+  // ponta → nó durante o build: tabela de endereçamento aberto, reaproveitada entre builds
+  struct Casa { std::uint64_t chave; std::uint32_t no; };
+  std::vector<Casa> tabela;
   std::uint32_t curStamp = 1;
 };

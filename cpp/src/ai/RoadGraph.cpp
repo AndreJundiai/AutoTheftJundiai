@@ -1,18 +1,23 @@
 #include "ai/RoadGraph.hpp"
 #include <algorithm>
 #include <cmath>
-#include <unordered_map>
 
 void RoadGraph::build(const std::vector<const std::vector<RoadPiece> *> &pieces) {
   nodes.clear(); edges.clear(); adj.clear();
-  std::unordered_map<std::uint64_t, std::uint32_t> idx; // ponta quantizada (0,3 m) → nó
+  std::size_t trechos = 0;
+  for (const auto *list : pieces) trechos += list->size();
+  std::size_t casas = 64; while (casas < trechos * 4) casas <<= 1; // no máximo 2 pontas por trecho: ocupação <= 50%
+  constexpr std::uint32_t VAZIA = ~0u;
+  tabela.assign(casas, Casa{0, VAZIA});
+  edges.reserve(trechos); nodes.reserve(trechos + trechos / 4);
+  // ponta quantizada (0,3 m) → nó
   auto key = [](float x, float z) { return (std::uint64_t(std::uint32_t(std::lround(x / 0.3f) + 0x40000000)) << 32) | std::uint32_t(std::lround(z / 0.3f) + 0x40000000); };
   auto node = [&](float x, float z) {
     const std::uint64_t k = key(x, z);
-    auto it = idx.find(k);
-    if (it != idx.end()) return it->second;
+    std::size_t h = std::size_t((k * 0x9E3779B97F4A7C15ull) >> 32) & (casas - 1);
+    for (; tabela[h].no != VAZIA; h = (h + 1) & (casas - 1)) if (tabela[h].chave == k) return tabela[h].no;
     const std::uint32_t i = std::uint32_t(nodes.size());
-    nodes.push_back({x, z, 0, 0}); idx.emplace(k, i);
+    nodes.push_back({x, z, 0, 0}); tabela[h] = {k, i};
     return i;
   };
   for (const auto *list : pieces) for (const RoadPiece &p : *list) {
@@ -41,7 +46,7 @@ void RoadGraph::build(const std::vector<const std::vector<RoadPiece> *> &pieces)
     std::vector<std::uint32_t> fill(cellStart.begin(), cellStart.end() - 1);
     for (std::uint32_t i = 0; i < nodes.size(); ++i) cellNodes[fill[cellOf(nodes[i])]++] = i;
   }
-  gScore.assign(nodes.size(), 0); cameFrom.assign(nodes.size(), -1); stamp.assign(nodes.size(), 0); heap.reserve(nodes.size()); heap.clear();
+  gScore.assign(nodes.size(), 0); cameFrom.assign(nodes.size(), -1); stamp.assign(nodes.size(), 0); heap.clear(); heap.reserve(edges.size() * 2 + 1);
   curStamp = 1;
   ++version;
 }
@@ -91,13 +96,14 @@ int RoadGraph::astar(int from, int to, int *out, int outCap, int maxIt) {
   heap.clear(); // capacidade já reservada no build: não aloca
   const Node &T = nodes[std::size_t(to)];
   auto h = [&](std::uint32_t i) { return std::hypot(nodes[i].x - T.x, nodes[i].z - T.z); };
-  auto fOf = [&](std::uint32_t i) { return gScore[i] + h(i); };
-  auto less = [&](std::uint32_t a, std::uint32_t b) { return fOf(a) > fOf(b); }; // heap de mínimo
+  auto less = [](const Aberto &a, const Aberto &b) { return a.f > b.f; }; // heap de mínimo
   stamp[std::size_t(from)] = curStamp; gScore[std::size_t(from)] = 0; cameFrom[std::size_t(from)] = -1;
-  heap.push_back(std::uint32_t(from));
+  heap.push_back({h(std::uint32_t(from)), std::uint32_t(from)});
   for (int it = 0; it < maxIt && !heap.empty(); ++it) {
     std::pop_heap(heap.begin(), heap.end(), less);
-    const std::uint32_t cur = heap.back(); heap.pop_back();
+    const Aberto topo = heap.back(); heap.pop_back();
+    const std::uint32_t cur = topo.no;
+    if (topo.f > gScore[cur] + h(cur) + 1e-3f) continue; // entrada velha: já saiu daqui por um caminho melhor
     if (int(cur) == to) {
       int n = 0;
       for (int c = to; c >= 0 && n < outCap; c = cameFrom[std::size_t(c)]) out[n++] = c;
@@ -109,10 +115,8 @@ int RoadGraph::astar(int from, int to, int *out, int outCap, int maxIt) {
       const std::uint32_t o = e.a == cur ? e.b : e.a;
       const float g = gScore[cur] + e.len;
       if (stamp[o] != curStamp || g < gScore[o]) {
-        const bool novo = stamp[o] != curStamp;
         stamp[o] = curStamp; gScore[o] = g; cameFrom[o] = int(cur);
-        if (novo && heap.size() < heap.capacity()) { heap.push_back(o); std::push_heap(heap.begin(), heap.end(), less); }
-        else std::make_heap(heap.begin(), heap.end(), less); // prioridade mudou
+        if (heap.size() < heap.capacity()) { heap.push_back({g + h(o), o}); std::push_heap(heap.begin(), heap.end(), less); }
       }
     }
   }

@@ -15,4 +15,7 @@ const std::string &pastaGravavel();
 const std::string &pastaExterna();
 /** Caminho de um arquivo de dados (ver acima). `pastaRepo` é a pasta no repositório (só PC, jogo não empacotado). */
 std::string arquivoDados(const char *nome, const char *pastaRepo);
+/** Baixa a prioridade da thread que chama (carregamento em segundo plano): num celular com poucos núcleos livres, montar
+ *  um bloco do mapa não rouba tempo do quadro. No navegador não existe prioridade de Worker: não faz nada. */
+void prioridadeBaixa();
 }

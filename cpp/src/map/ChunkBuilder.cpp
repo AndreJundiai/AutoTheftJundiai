@@ -31,6 +31,12 @@ void roadStyle(const std::string &cls, float &w, int &rank, bool &car) {
   w = 0; rank = 0; car = false;
 }
 
+/** Copia para o fim de `a` os vértices de `b` a partir do vértice `v0`. */
+void anexarDesde(MeshData &a, const MeshData &b, std::size_t v0) {
+  auto poe = [v0](auto &d, const auto &o, int k) { d.insert(d.end(), o.begin() + std::ptrdiff_t(v0) * k, o.end()); };
+  poe(a.pos, b.pos, 3); poe(a.nrm, b.nrm, 3); poe(a.uv, b.uv, 2); poe(a.inf, b.inf, 2); poe(a.col, b.col, 4);
+}
+
 /** Junta `b` no fim de `a` (mesma ordem dos triângulos: o chão sai terreno → áreas → ruas, como antes). */
 void anexar(MeshData &a, const MeshData &b) {
   a.pos.insert(a.pos.end(), b.pos.begin(), b.pos.end()); a.nrm.insert(a.nrm.end(), b.nrm.begin(), b.nrm.end());
@@ -280,6 +286,49 @@ void arvore(MeshData &m, float x, float y, float z, float esc, float var) {
   bolha(x + std::cos(a2) * r * 0.45f, cy + 0.9f * esc, z + std::sin(a2) * r * 0.45f, r * 0.7f, 1.15f * esc,
         Color{(unsigned char)std::min(255.f, copa.r * 1.08f), (unsigned char)std::min(255.f, copa.g * 1.08f), (unsigned char)std::min(255.f, copa.b * 1.05f), 255});
 }
+/** A mesma árvore vista de longe: tronco de 3 lados + UMA copa que cobre as duas bolhas. 26 triângulos (a de perto: 92). */
+void arvoreLonge(MeshData &m, float x, float y, float z, float esc, float var) {
+  m.mat = Mat::LISO; m.param = 0;
+  const float tr = 0.2f * esc, th = 2.2f * esc, r = 2.0f * esc, a2 = var * 11.f;
+  Vector3 b[3], t[3];
+  for (int k = 0; k < 3; ++k) { const float a = 2.0943951f * k; b[k] = {x + std::cos(a) * tr, y, z + std::sin(a) * tr}; t[k] = {b[k].x, y + th, b[k].z}; }
+  for (int k = 0; k < 3; ++k) { const int h = (k + 1) % 3; m.quadOut(b[k], b[h], t[h], t[k], Color{92, 70, 52, 255}, Vector3{x, y + th * 0.5f, z}); }
+  // elipsoide no meio das duas bolhas, com a cor média delas
+  const Vector3 cc{x + std::cos(a2) * r * 0.12f, y + th + 1.5f * esc, z + std::sin(a2) * r * 0.12f};
+  const float rr = r * 1.04f, ry = 1.9f * esc;
+  const float cr = 54 + var * 31, cg = 101 + var * 35, cb = 45 + var * 14;
+  constexpr int NL = 3, NG = 5;
+  Vector3 P[NL + 1][NG];
+  for (int a = 0; a <= NL; ++a) for (int g = 0; g < NG; ++g) {
+    const float t2 = 3.14159265f * a / NL, ph = 6.2831853f * g / NG + var * 5.f;
+    P[a][g] = {cc.x + std::cos(ph) * std::sin(t2) * rr * 1.12f, cc.y + std::cos(t2) * ry, cc.z + std::sin(ph) * std::sin(t2) * rr * 1.12f};
+  }
+  for (int a = 0; a < NL; ++a) for (int g = 0; g < NG; ++g) {
+    const int h = (g + 1) % NG;
+    const float sh = 0.78f + 0.22f * (1.f - float(a) / NL);
+    const Color c{(unsigned char)(cr * sh), (unsigned char)(cg * sh), (unsigned char)(cb * sh), 255};
+    // faixa inteira de uma vez: nos polos o quad vira um triângulo só
+    if (a > 0 && a < NL - 1) m.quadOut(P[a][g], P[a][h], P[a + 1][h], P[a + 1][g], c, cc);
+    else {
+      const Vector3 p = P[a][g], q = a == 0 ? P[a + 1][h] : P[a][h], s = P[a + 1][g];
+      const float ux = q.x - p.x, uy = q.y - p.y, uz = q.z - p.z, vx = s.x - p.x, vy = s.y - p.y, vz = s.z - p.z;
+      const float d = (uy * vz - uz * vy) * (p.x + q.x + s.x - 3 * cc.x) + (uz * vx - ux * vz) * (p.y + q.y + s.y - 3 * cc.y) + (ux * vy - uy * vx) * (p.z + q.z + s.z - 3 * cc.z);
+      if (d >= 0) m.tri(p, q, s, c); else m.tri(p, s, q, c);
+    }
+  }
+}
+/** Poste de longe: haste de 3 lados + a luminária por baixo (acende à noite). 8 triângulos (o de perto: 22). */
+void posteLonge(MeshData &m, float x, float y, float z, float dx, float dz) {
+  m.mat = Mat::LISO; m.param = 0;
+  constexpr float h = 7.f;
+  Vector3 b[3], t[3];
+  for (int k = 0; k < 3; ++k) { const float a = 2.0943951f * k; b[k] = {x + std::cos(a) * 0.09f, y, z + std::sin(a) * 0.09f}; t[k] = {b[k].x, y + h, b[k].z}; }
+  for (int k = 0; k < 3; ++k) { const int n = (k + 1) % 3; m.quadOut(b[k], b[n], t[n], t[k], Color{120, 122, 126, 255}, Vector3{x, y + h * 0.5f, z}); }
+  const float lx = x + dx * 1.8f, lz = z + dz * 1.8f, ly = y + h - 0.2f;
+  m.mat = Mat::POSTE_LUZ;
+  m.quadOut({lx - 0.35f, ly, lz - 0.2f}, {lx + 0.35f, ly, lz - 0.2f}, {lx + 0.35f, ly, lz + 0.2f}, {lx - 0.35f, ly, lz + 0.2f}, Color{255, 240, 210, 255}, Vector3{lx, ly + 1.f, lz});
+  m.mat = Mat::LISO;
+}
 /** Poste de luz: haste + braço + luminária (acende à noite no shader). */
 void poste(MeshData &m, float x, float y, float z, float dx, float dz) {
   m.mat = Mat::LISO; m.param = 0;
@@ -300,6 +349,9 @@ void poste(MeshData &m, float x, float y, float z, float dx, float dz) {
   m.mat = Mat::LISO;
   m.quadOut(l0, l1, h1, h0, cinza, lc); m.quadOut(l1, l2, h2, h1, cinza, lc); m.quadOut(l2, l3, h3, h2, cinza, lc); m.quadOut(l3, l0, h0, h3, cinza, lc);
 }
+/** Árvore/poste nas duas versões (perto e longe): o Streamer escolhe qual desenhar pela distância da célula. */
+void plantar(ChunkData &c, float x, float y, float z, float esc, float var) { arvore(c.props, x, y, z, esc, var); arvoreLonge(c.propsLonge, x, y, z, esc, var); }
+void porPoste(ChunkData &c, float x, float y, float z, float dx, float dz) { poste(c.props, x, y, z, dx, dz); posteLonge(c.propsLonge, x, y, z, dx, dz); }
 }
 
 // ---------------- fachada de prédio explorável: toldo e letreiro na cor da marca e rampa até o piso ----------------
@@ -695,10 +747,10 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         const std::uint64_t sd = std::uint64_t(std::int64_t(cx * 3)) * 73856093u ^ std::uint64_t(std::int64_t(cz * 3)) * 19349663u;
         if (rnd(sd, 1) < 4.f / 14.f * 0.75f && nArv < 1600) {
           const float ax = s.ax + dx * tm + px * side * (out - 0.6f), az = s.az + dz * tm + pz * side * (out - 0.6f);
-          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.8f)) { arvore(c.props, ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 3)); ++nArv; }
+          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.8f)) { plantar(c, ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 3)); ++nArv; }
         } else if (s.poste && rnd(sd, 4) < 4.f / 32.f) {
           const float ax = s.ax + dx * tm + px * side * (in + 0.4f), az = s.az + dz * tm + pz * side * (in + 0.4f);
-          poste(c.props, ax, ter.height(ax, az) + 0.25f, az, -px * side, -pz * side);
+          porPoste(c, ax, ter.height(ax, az) + 0.25f, az, -px * side, -pz * side);
         }
       }
     }
@@ -708,7 +760,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     if (nArv >= 3200) break;
     if (o.dentroPredio(t.x, t.z) || naPista(t.x, t.z, 1.5f)) continue;
     const std::uint64_t sd = std::uint64_t(std::int64_t(t.x * 7)) * 83492791u ^ std::uint64_t(std::int64_t(t.z * 7));
-    arvore(c.props, t.x, ter.height(t.x, t.z) + 0.05f, t.z, 0.85f + 0.6f * rnd(sd, 2), rnd(sd, 3));
+    plantar(c, t.x, ter.height(t.x, t.z) + 0.05f, t.z, 0.85f + 0.6f * rnd(sd, 2), rnd(sd, 3));
     ++nArv;
   }
 }
@@ -760,9 +812,11 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
               }
           }
           ParqueInfo pinfo;
+          const std::size_t vProps = c.props.verts();
           const std::size_t cv0 = o.cv.size(), ci0 = o.ci.size();
           if (esp != -2 && ParqueGeo::montar(*parques, ter, pts, esp, std::uint32_t(pcx * 7 + pcz * 13), c.props, o.cv, o.ci, pinfo)) {
             if (pinfo.nome.empty()) pinfo.nome = nomeA;
+            anexarDesde(c.propsLonge, c.props, vProps); // quadra, coreto e bancos também aparecem de longe
             c.parques.push_back(std::move(pinfo));
           } else { o.cv.resize(cv0); o.ci.resize(ci0); }
         }
@@ -889,7 +943,8 @@ bool ChunkBuilder::build(ChunkData &c) {
   particionar(solo, Peca::SOLO, c.x0, c.z0, c.pecas);
   particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, c.pecas);
   particionar(c.props, Peca::PROPS, c.x0, c.z0, c.pecas);
-  c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {};
+  particionar(c.propsLonge, Peca::PROPS_LONGE, c.x0, c.z0, c.pecas);
+  c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {}; c.propsLonge = {};
   c.ok = c.groundShape != nullptr;
   return c.ok;
 }

@@ -1,5 +1,6 @@
 #include "ai/NavCalcadas.hpp"
 #include "core/AllocCounter.hpp"
+#include "core/Perfil.hpp"
 #include "raylib.h"
 #include "Recast.h"
 #include "DetourNavMesh.h"
@@ -163,6 +164,7 @@ bool NavCalcadas::ponto(float x, float z, float raio, dtPolyRef &ref, float out[
 bool NavCalcadas::update(const RoadGraph &g, float px, float pz) {
   if (montando) {
     if (!pronto.load(std::memory_order_acquire)) return false;
+    const Perfil::Medida med(Perfil::OP_CALCADAS);
     th.join();
     montando = false;
     trocar();
@@ -171,10 +173,16 @@ bool NavCalcadas::update(const RoadGraph &g, float px, float pz) {
   if (g.empty()) return false;
   const bool longe = std::fabs(px - cx) > REFAZER_A || std::fabs(pz - cz) > REFAZER_A;
   if (g.version == grafoVer && !longe) return false;
+  const Perfil::Medida med(Perfil::OP_CALCADAS);
   // cópia das ruas que interessam (quadro de carregamento: pode alocar)
-  grafoVer = g.version; cx = px; cz = pz;
-  std::vector<float> ruas;
-  ruas.reserve(g.edges.size() * 5);
+  // O bloco que entrou pode estar longe: a malha só é refeita se as ruas DENTRO da área dela mudaram. A assinatura é
+  // uma soma (não depende da ordem dos trechos, que muda a cada rebuild do grafo), medida em volta do mesmo centro.
+  grafoVer = g.version;
+  if (longe) { cx = px; cz = pz; }
+  px = cx; pz = cz;
+  std::vector<float> &ruas = ruasTmp;
+  ruas.clear();
+  std::uint64_t soma = 0;
   const float lim = RAIO_AREA + 20.f;
   for (const RoadGraph::Edge &e : g.edges) {
     if (e.w < RUA_MIN) continue;
@@ -182,10 +190,15 @@ bool NavCalcadas::update(const RoadGraph &g, float px, float pz) {
     if (std::max(a.x, b.x) < px - lim || std::min(a.x, b.x) > px + lim || std::max(a.z, b.z) < pz - lim || std::min(a.z, b.z) > pz + lim) continue;
     const float r[5] = {a.x, a.z, b.x, b.z, e.w};
     ruas.insert(ruas.end(), r, r + 5);
+    std::uint64_t k = 1469598103934665603ull;
+    for (float f : r) { std::uint32_t u; std::memcpy(&u, &f, 4); k = (k ^ u) * 1099511628211ull; }
+    soma += k ^ (k >> 29);
   }
+  if (!longe && soma == ruasHash) return true;
+  ruasHash = soma;
   pronto.store(false);
   montando = true;
-  th = std::thread([this, r = std::move(ruas), x = px, z = pz]() mutable { montar(std::move(r), x, z); });
+  th = std::thread([this, r = ruas, x = px, z = pz]() mutable { montar(std::move(r), x, z); });
   return true;
 }
 

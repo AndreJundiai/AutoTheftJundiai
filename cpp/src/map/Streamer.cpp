@@ -1,5 +1,6 @@
 #include "map/Streamer.hpp"
 #include "core/AllocCounter.hpp"
+#include "core/Perfil.hpp"
 #include "render/Frustum.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -24,6 +25,7 @@ Streamer::~Streamer() {
   for (std::thread &t : threads) t.join();
   live.push_back(std::move(novo)); // bloco que estava chegando (talvez sem malhas/corpos): sai junto com os outros
   while (!live.empty()) unload(live.size() - 1);
+  soltarMalhas(int(saindo.size()));
   MemFree(mat.maps); // não UnloadMaterial: ele descarregaria o shader da névoa, que é do jogo
 }
 
@@ -52,6 +54,7 @@ void Streamer::worker() {
     c->cx = k.first; c->cz = k.second;
     const auto t0 = std::chrono::steady_clock::now();
     builder.build(*c); // baixa (ou lê do cache), decodifica, monta e divide em células — longe da thread principal
+    for (PecaMalha &p : c->pecas) p.malha.indexar(); // vértices repetidos viram índices (menos memória, envio e trabalho da GPU)
     c->msMontagem = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::lock_guard<std::mutex> lk(m);
     prontos.push_back(std::move(c));
@@ -74,17 +77,19 @@ void Streamer::integrar() {
   busy = true; ++quadrosEntrando;
   switch (etapa) {
   case Etapa::MALHAS: { // envia pedaços à GPU até gastar o orçamento do quadro (pelo menos 1)
+    const Perfil::Medida med(Perfil::OP_MALHAS);
     const auto t0 = std::chrono::steady_clock::now();
     while (proxPeca < c.pecas.size()) {
       PecaMalha &p = c.pecas[proxPeca++];
       if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo});
       p.malha = MeshData{}; // solta a cópia da CPU já
-      if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > ORCAMENTO_MS) break;
+      if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > orcamentoMs) break;
     }
     if (proxPeca >= c.pecas.size()) etapa = Etapa::CORPOS;
     break;
   }
   case Etapa::CORPOS: { // corpos estáticos do Jolt (chão e prédios) num quadro só deles
+    const Perfil::Medida med(Perfil::OP_CORPOS);
     auto &bi = phys.bodies();
     if (c.groundShape) novo.ground = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
     if (c.buildShape) novo.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
@@ -103,6 +108,7 @@ void Streamer::integrar() {
       TraceLog(LOG_INFO, "ATJ: primeiro bloco pronto em %.1f s", double(std::chrono::duration<float>(std::chrono::steady_clock::now() - criado).count()));
     }
     live.push_back(std::move(novo));
+    { std::size_t n = 0; for (const Live &l : live) n += l.pecas.size(); saindo.reserve(n + saindo.size()); } // o laço não aloca
     novo = Live{};
     entrando.reset();
     ++version;
@@ -113,11 +119,15 @@ void Streamer::integrar() {
 
 void Streamer::unload(std::size_t i) {
   Live &L = live[i];
-  for (PecaGPU &pc : L.pecas) UnloadMesh(pc.malha);
+  for (PecaGPU &pc : L.pecas) saindo.push_back(pc.malha);
   auto &bi = phys.bodies();
   for (JPH::BodyID id : {L.ground, L.build}) if (!id.IsInvalid()) { bi.RemoveBody(id); bi.DestroyBody(id); }
   live.erase(live.begin() + std::ptrdiff_t(i));
-  ++version;
+}
+
+void Streamer::soltarMalhas(int n) {
+  const Perfil::Medida med(Perfil::OP_DESCARGA);
+  for (; n > 0 && !saindo.empty(); --n) { UnloadMesh(saindo.back()); saindo.pop_back(); }
 }
 
 void Streamer::pedir(int cx, int cz) {
@@ -164,6 +174,7 @@ void Streamer::update(float px, float pz) {
       busy = true;
     }
   }
+  if (!saindo.empty()) { soltarMalhas(SOLTAR_POR_QUADRO); busy = true; }
   // descarta 1 bloco longe por quadro
   for (std::size_t i = 0; i < live.size(); ++i)
     if (std::max(std::abs(live[i].cx - pcx), std::abs(live[i].cz - pcz)) > RADIUS + 1) { unload(i); busy = true; break; }
@@ -205,15 +216,17 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
   Frustum fr; fr.daCameraAtual(); // dentro do BeginMode3D(cam): pirâmide da câmera do jogo
   mat.shader = fog;
   const Matrix id = MatrixIdentity();
-  // por tipo (chão → prédios → árvores) para manter a ordem de desenho de antes entre todos os blocos
+  // por tipo (chão → prédios → árvores) para manter a mesma ordem de desenho entre todos os blocos
   for (std::uint8_t tipo = 0; tipo < Peca::TIPOS; ++tipo) {
-    const float lim = tipo == Peca::PROPS ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
+    const float lim = tipo == Peca::PROPS ? std::min(DIST_LOD_PROPS, distProps) : tipo == Peca::PROPS_LONGE ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
     for (const Live &l : live)
       for (const PecaGPU &pc : l.pecas) {
         if (pc.tipo != tipo) continue;
-        if (distancia2Caixa(cam.position, pc.caixa) > lim2) continue; // além da névoa (ponto mais perto da célula)
+        const float d2 = distancia2Caixa(cam.position, pc.caixa);
+        if (d2 > lim2) continue; // além da névoa (ponto mais perto da célula)
+        if (tipo == Peca::PROPS_LONGE && d2 <= DIST_LOD_PROPS * DIST_LOD_PROPS) continue; // perto: a versão completa já foi
         if (!fr.contem(pc.caixa)) continue;                           // fora da câmera
-        DrawMesh(pc.malha, mat, id);
+        DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount;
       }
   }
 }
@@ -245,9 +258,12 @@ void Streamer::drawCasters(Vector3 foco, float r, const Shader &depth) const {
       const BoundingBox &b = pc.caixa;
       const float dx = foco.x < b.min.x ? b.min.x - foco.x : foco.x > b.max.x ? foco.x - b.max.x : 0.f;
       const float dz = foco.z < b.min.z ? b.min.z - foco.z : foco.z > b.max.z ? foco.z - b.max.z : 0.f;
-      if (dx * dx + dz * dz > r2) continue; // longe da área da sombra
+      const float d2 = dx * dx + dz * dz;
+      if (d2 > r2) continue; // longe da área da sombra
+      if (pc.tipo == Peca::PROPS && d2 > DIST_LOD_SOMBRA * DIST_LOD_SOMBRA) continue;
+      if (pc.tipo == Peca::PROPS_LONGE && d2 <= DIST_LOD_SOMBRA * DIST_LOD_SOMBRA) continue;
       if (!fr.contem(b)) continue;
-      DrawMesh(pc.malha, mat, id);
+      DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount;
     }
 }
 

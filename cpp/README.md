@@ -192,6 +192,9 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   mesclada: um desenho por bloco).
 - **HUD como o do JS** (`render/Hud.hpp`): fonte Inter (OFL, `data/fonts`), relógio, estrelas, dinheiro "R$ 1.234,56",
   minimapa redondo com o nome da rua, cartão do Guia com acentos, créditos dos dados. F3 mostra o painel técnico.
+- **Qualidade automática** (`core/Ritmo`): se o aparelho não dá conta, baixa a resolução da cena, depois a sombra e a
+  distância; volta quando sobra folga. `ATJ_RITMO=0` desliga. Medir travadas: `ATJ_PASSEIO=20 ./atj --teste-mapa 6 <pasta>`
+  (cruza blocos; ver a linha `piores`).
 - **PC fraco**: `ATJ_SOMBRA=0` desliga a sombra e `ATJ_FILTRO=0` o filtro final; `ATJ_HORA=18.5` fixa a hora.
 
 ## Logs (pasta `logs/`) e organização do código

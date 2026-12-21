@@ -16,6 +16,7 @@
 #include "core/EventBus.hpp"
 #include "core/Log.hpp"
 #include "core/Perfil.hpp"
+#include "core/Ritmo.hpp"
 #include "physics/Physics.hpp"
 #include "world/World.hpp"
 #include "map/MapConfig.hpp"
@@ -314,7 +315,7 @@ int main(int argc, char **argv) {
   Taxi taxi;
   NamedNpcs npcs;
   npcs.carregar(arquivo("profissoes.json", ATJ_NPCS)); // mesmos nomes e falas do jogo JS (src/npcs/profissoes.json)
-  int alvoIdx = -1, alvoDest = -1;
+  int alvoIdx = -1; float alvoDestX = 0, alvoDestZ = 0; // destino do fujão em metros (índice de nó muda quando a malha é refeita)
   std::array<bool, 64> visitado{}; int nVisitados = 0;
   bool guiaAberto = false; int guiaSel = 0, gpsLugar = -1;
   float guiaTopo = 0, guiaTopo0 = 0, guiaY0 = 0, guiaArrasto = 0;
@@ -452,6 +453,12 @@ int main(int argc, char **argv) {
   if (dinheiroSalvo >= 0) dinheiro = dinheiroSalvo;
   int fotoI = 0, fotoFase = 0; float fotoEspera = 0;
   const bool rastrear = std::getenv("ATJ_RASTREAR") != nullptr; int nRastro = 0;
+  // qualidade automática (core/Ritmo): só no jogo de verdade; ATJ_RITMO=0 desliga, ATJ_RITMO=1 liga também nos testes
+  Ritmo ritmo;
+  const bool ritmoOn = std::getenv("ATJ_RITMO") ? std::getenv("ATJ_RITMO")[0] != '0' : !teste;
+  const float nevoaBase = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : 1.f / 520.f;
+  float nevoaAtual = nevoaBase;
+  if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
   while (!WindowShouldClose()) {
     const double t0 = GetTime();
     Alloc::quadroNovo();
@@ -459,13 +466,30 @@ int main(int argc, char **argv) {
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
     const float dt = teste ? STEP : std::min(GetFrameTime(), 0.05f);
     if (!teste) Log::quadro(GetFrameTime(), t0, ee.estado == Estado::APE ? "a pe" : "dirigindo");
-    { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[256]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
+    { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("ATJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
     simT += dt;
+    if (ritmoOn && ritmo.quadro(GetFrameTime())) Log::info("ATJ: qualidade automatica: nivel %d (quadro medio %.1f ms)", ritmo.nivel(), double(ritmo.media() * 1000.f));
+    if (const float alvo = nevoaBase * ritmo.atual().nevoa; std::fabs(alvo - nevoaAtual) > 1e-6f) { // a névoa anda devagar: nada some de repente
+      nevoaAtual += std::clamp(alvo - nevoaAtual, -nevoaBase * 0.15f * dt, nevoaBase * 0.15f * dt);
+      Fog::floatu(fog.sh, fog.locDensity, nevoaAtual);
+      if (mapa) mapa->setNevoa(nevoaAtual);
+    }
 
     // ---- entrada (teclado ou roteiro de teste) ----
     FrameInput in = teste ? FrameInput{} : keyboardInput();
     if (Plataforma::celular()) { in.lookYaw = in.lookPitch = 0; gUi = escalaUi(); }
-    if (teste && !testeMissoes) {
+    // ATJ_PASSEIO=30 (m/s, com --teste-mapa): em vez do roteiro, leva o carro em linha reta cruzando blocos — é o teste
+    // de travada (blocos entram e saem o tempo todo; ver a linha "piores" no resumo)
+    static const float passeio = std::getenv("ATJ_PASSEIO") ? float(std::atof(std::getenv("ATJ_PASSEIO"))) : 0.f;
+    if (testeMapa && passeio > 0) {
+      if (ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
+      else {
+        const Vector3 p = ee.carro->position(phys);
+        const float nx = p.x + passeio * dt;
+        ee.carro->teleport(phys, nx, mapa->height(nx, p.z) + 0.8f, p.z, PI * 0.5f);
+      }
+      if (frames == 60) Perfil::zerar(); // a tela de carregamento não conta
+    } else if (teste && !testeMissoes) {
       if (ee.estado == Estado::APE && !entrou) { // anda até a porta do motorista e aperta E
         const Vector3 p = player.position(), c = car.position(phys), r = car.right(phys);
         const Vector3 door = {c.x - r.x * 1.6f, 0, c.z - r.z * 1.6f}, d = {door.x - p.x, 0, door.z - p.z};
@@ -623,7 +647,7 @@ int main(int argc, char **argv) {
     const Vector3 foco = ee.estado == Estado::DIRIGINDO && ee.carro ? ee.carro->position(phys) : player.position(); // o carro que está sendo dirigido (não só o primeiro)
     if (mapa) mapa->update(foco.x, foco.z);
     // malha viária refeita só quando um bloco entrou/saiu (quadro de carregamento)
-    if (mapa && mapa->version != grafoVer) { grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); mapa->busy = true; }
+    if (mapa && mapa->version != grafoVer) { const Perfil::Medida med(Perfil::OP_GRAFO); grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); mapa->busy = true; }
     if (pedestres.nav && calcadas.update(grafo, foco.x, foco.z) && mapa) mapa->busy = true;
     Perfil::marca(Perfil::MAPA);
     {
@@ -659,7 +683,7 @@ int main(int argc, char **argv) {
         mc.e = eQuadro && ee.estado == Estado::APE;
         if (alvoIdx >= 0 && transito.act[std::size_t(alvoIdx)] && transito.alvo[std::size_t(alvoIdx)]) {
           mc.alvoIdx = alvoIdx; mc.alvoX = transito.x[std::size_t(alvoIdx)]; mc.alvoZ = transito.z[std::size_t(alvoIdx)];
-          if (alvoDest >= 0) mc.alvoChegou = std::hypot(mc.alvoX - grafo.nodes[std::size_t(alvoDest)].x, mc.alvoZ - grafo.nodes[std::size_t(alvoDest)].z) < 25.f;
+          mc.alvoChegou = std::hypot(mc.alvoX - alvoDestX, mc.alvoZ - alvoDestZ) < 25.f;
         }
         MissionCmd cmd;
         missoes.update(mc, cmd, dt, bus);
@@ -668,7 +692,8 @@ int main(int argc, char **argv) {
         if (cmd.aviso) { std::snprintf(toast, sizeof toast, "%s · R$ %.2f", cmd.aviso, double(-cmd.dinheiro)); toastT = 4; }
         if (cmd.removerAlvo && alvoIdx >= 0) { transito.removeAlvo(phys, alvoIdx); alvoIdx = -1; }
         if (cmd.spawnAlvo) { // o fujão sai 60 m à frente, na rua, e corre para o destino
-          alvoDest = grafo.nearestNode(cmd.alvoAteX, cmd.alvoAteZ);
+          const int alvoDest = grafo.nearestNode(cmd.alvoAteX, cmd.alvoAteZ);
+          if (alvoDest >= 0) { alvoDestX = grafo.nodes[std::size_t(alvoDest)].x; alvoDestZ = grafo.nodes[std::size_t(alvoDest)].z; } else { alvoDestX = cmd.alvoAteX; alvoDestZ = cmd.alvoAteZ; }
           alvoIdx = transito.spawnAlvo(phys, grafo, ter, cmd.alvoDeX + camF.x * 60.f, cmd.alvoDeZ + camF.z * 60.f, alvoDest);
         }
         if (alvoIdx >= 0) transito.freio[std::size_t(alvoIdx)] = cmd.freioAlvo;
@@ -878,7 +903,7 @@ int main(int argc, char **argv) {
     // ---- desenho ----
     BeginDrawing();
     // sombra do sol: prédios, árvores e carros perto da câmera, vistos do sol (mapa de profundidade)
-    const bool comSombra = sombraOn && mapa && sombra.ok && sunDir.y > 0.08f;
+    const bool comSombra = sombraOn && ritmo.atual().sombra && mapa && sombra.ok && sunDir.y > 0.08f;
     if (comSombra) {
       const Vector3 fw = Vector3Normalize(Vector3{cam.target.x - cam.position.x, 0, cam.target.z - cam.position.z});
       const Vector3 fc = Vector3Add(cam.target, Vector3Scale(fw, 60.f));
@@ -891,7 +916,7 @@ int main(int argc, char **argv) {
     }
     Perfil::marca(Perfil::SOMBRA);
     Shadow::bind(sombra, fog, comSombra);
-    if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f); // celular: menos linhas, esticadas
+    if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f, ritmo.atual().escala); // celular: menos linhas, esticadas
     ClearBackground(Timecyc::toColor(tc.horizon));
     DrawRectangleGradientV(0, 0, posOn ? post.w : GetScreenWidth(), (posOn ? post.h : GetScreenHeight()) / 2, Timecyc::toColor(tc.skyTop), Timecyc::toColor(tc.horizon)); // céu
     BeginMode3D(cam);
@@ -953,7 +978,7 @@ int main(int argc, char **argv) {
         Hud::cartao(x, 26.f, w, 46.f + lh * float(n), 225);
         float y = 31.f;
         Hud::texto(fontes.bold, "DIAGNOSTICO - tire um print e mande (toque no fps para fechar)", x + 6, y, 9, Color{255, 212, 0, 255}, false); y += 12.f;
-        Hud::texto(fontes.reg, TextFormat("versao %s | tela %dx%d | qualidade %d | %d fps | quadro %.1f ms", ATJ_VERSAO, GetScreenWidth(), GetScreenHeight(), qualidade, GetFPS(), double(GetFrameTime() * 1000.f)), x + 6, y, tam, WHITE, false); y += lh;
+        Hud::texto(fontes.reg, TextFormat("versao %s | tela %dx%d | qualidade %d | %d fps | quadro %.1f ms | auto %d", ATJ_VERSAO, GetScreenWidth(), GetScreenHeight(), qualidade, GetFPS(), double(GetFrameTime() * 1000.f), ritmo.nivel()), x + 6, y, tam, WHITE, false); y += lh;
         { static char pb[256]; Hud::texto(fontes.reg, Perfil::linha(pb, sizeof pb), x + 6, y, tam, Color{160, 220, 255, 255}, false); } y += lh + 3.f;
         for (int i = 0; i < n; ++i, y += lh) {
           const char *l = Log::diag(i);
@@ -1024,7 +1049,7 @@ int main(int argc, char **argv) {
     std::printf("\n=== TESTE (C++%s) ===\n", testeMapa ? ", mapa real de Jundiai" : ", cidade de teste");
     if (mapa) std::printf("mapa: %d blocos · %d prédios · %d ruas (quadros com bloco entrando/saindo: %d)\n", mapa->chunks(), mapa->buildings(), mapa->roads(), carregando);
     std::printf("quadros: %d · tempo médio do quadro: %.2f ms · pior: %.2f ms\n", frames, cpuSum / medidos, cpuMax);
-    { static char pb[256]; std::printf("%s\n", Perfil::linha(pb, sizeof pb)); }
+    { static char pb[512]; std::printf("%s\n", Perfil::linha(pb, sizeof pb)); std::printf("%s\n", Perfil::piores(pb, sizeof pb)); }
     std::printf("entrou no carro: %s · saiu do carro: %s · velocidade máx: %.0f km/h · distância do carro: %.1f m\n", entrou ? "sim" : "NAO", saiu ? "sim" : "NAO", maxSpeed, maxDist);
     std::printf("alocações no SISTEMA nos quadros normais (depois do aquecimento): %llu · blocos do pool reaproveitados: %.1f por quadro\n", (unsigned long long)allocLoop, double(poolLoop) / medidos);
     const bool mapaOk = !testeMapa || (mapa && mapa->buildings() > 500 && mapa->roads() > 100);

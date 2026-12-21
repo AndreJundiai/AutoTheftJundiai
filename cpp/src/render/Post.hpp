@@ -1,5 +1,7 @@
 #pragma once
 #include "raylib.h"
+#include "rlgl.h"
+#include <cmath>
 #include "render/Glsl.hpp"
 /**
  * Imagem final no estilo do jogo JS (porte do GradeShader de src/render/PostFX.js, num passe só):
@@ -46,13 +48,14 @@ void main() {
   float v = smoothstep(0.88, 0.32, length(uv - 0.5));
   finalColor = vec4(iv * mix(0.7, 1.0, v), 1.0);
 })";
-struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, w = 0, h = 0; };
+struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, w = 0, h = 0; float parte = 1.f; };
 inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); }
 /**
  * Começa a desenhar a cena na textura (refaz a textura só quando a janela muda de tamanho).
  * `escala` < 1 desenha a cena em resolução menor e amplia na tela (celular: menos pixels para o shader do mundo).
+ * `parte` < 1 usa só um canto da textura (qualidade automática): mudar a resolução não recria nada, não trava.
  */
-inline void begin(State &s, float escala = 1.f) {
+inline void begin(State &s, float escala = 1.f, float parte = 1.f) {
   const int w = int(GetScreenWidth() * escala + 0.5f), h = int(GetScreenHeight() * escala + 0.5f);
   if (w != s.w || h != s.h) {
     if (s.rt.id) UnloadRenderTexture(s.rt);
@@ -60,7 +63,16 @@ inline void begin(State &s, float escala = 1.f) {
     SetTextureFilter(s.rt.texture, TEXTURE_FILTER_BILINEAR);
     const float r[2] = {float(w), float(h)}; SetShaderValue(s.sh, s.locRes, r, SHADER_UNIFORM_VEC2);
   }
+  s.parte = parte;
   BeginTextureMode(s.rt);
+  if (parte < 1.f) rlViewport(0, 0, int(float(s.w) * parte), int(float(s.h) * parte));
+}
+/** Parte desenhada da textura. Origem do OpenGL = canto de baixo; o raylib conta y a partir de cima da textura virada.
+ *  Meio texel a menos na borda: o filtro bilinear não puxa o que ficou fora. */
+inline Rectangle fonte(const State &s) {
+  if (s.parte >= 1.f) return {0, 0, float(s.w), -float(s.h)};
+  const float w = std::floor(float(s.w) * s.parte), h = std::floor(float(s.h) * s.parte);
+  return {0.5f, 0.5f, w - 1.f, -(h - 1.f)};
 }
 /** Fecha a textura e a desenha na tela com o filtro de cor (chamar dentro de BeginDrawing). */
 inline void end(State &s, float time) {
@@ -68,7 +80,7 @@ inline void end(State &s, float time) {
   SetShaderValue(s.sh, s.locTime, &time, SHADER_UNIFORM_FLOAT);
   BeginShaderMode(s.sh);
   // a textura vem de cabeça para baixo; ocupa a tela inteira (ampliada se a cena foi desenhada menor)
-  DrawTexturePro(s.rt.texture, Rectangle{0, 0, float(s.w), -float(s.h)}, Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
+  DrawTexturePro(s.rt.texture, fonte(s), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
   EndShaderMode();
 }
 inline void unload(State &s) { if (s.rt.id) UnloadRenderTexture(s.rt); UnloadShader(s.sh); }

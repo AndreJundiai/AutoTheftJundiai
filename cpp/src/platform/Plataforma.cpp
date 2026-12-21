@@ -9,6 +9,15 @@ extern "C" struct android_app *GetAndroidApp(void); // do raylib (rcore_android.
 #endif
 
 #include <cstdlib>
+#if defined(_WIN32)
+// só o que se usa daqui: o windows.h inteiro briga com os nomes do raylib (CloseWindow, Rectangle…)
+extern "C" __declspec(dllimport) void *__stdcall GetCurrentThread(void);
+extern "C" __declspec(dllimport) int __stdcall SetThreadPriority(void *, int);
+#elif defined(__linux__) && !defined(__EMSCRIPTEN__)
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 
 namespace Plataforma {
 bool celular() {
@@ -46,6 +55,14 @@ const std::string &pastaExterna() {
   return p;
 #else
   return pastaGravavel();
+#endif
+}
+
+void prioridadeBaixa() {
+#if defined(_WIN32)
+  SetThreadPriority(GetCurrentThread(), -1); // THREAD_PRIORITY_BELOW_NORMAL
+#elif defined(__linux__) && !defined(__EMSCRIPTEN__) // Linux e Android: o "nice" vale por thread
+  setpriority(PRIO_PROCESS, id_t(syscall(SYS_gettid)), 10);
 #endif
 }
 

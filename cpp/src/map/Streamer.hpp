@@ -29,6 +29,9 @@ public:
   ~Streamer();
   /** Pede/solta blocos em volta de (px, pz) e envia até 1 bloco pronto. Chamar todo quadro. */
   void update(float px, float pz);
+  /** Tempo máximo (ms) de envio de malhas por quadro: folgado nas telas de carregamento, curto durante o jogo. */
+  void setOrcamento(float ms) { orcamentoMs = ms; }
+  static constexpr float ORCAMENTO_CARGA = 10.f, ORCAMENTO_JOGO = 2.f;
   void draw(const Camera3D &cam, const Shader &fog) const;
   /** Passada da sombra (dentro do BeginMode3D da câmera do sol): só as células de prédios e árvores dentro da área
    *  da sombra (pirâmide da câmera do sol e raio r em volta de `foco`), com o shader de profundidade. */
@@ -58,7 +61,7 @@ public:
   void setParques(const CatalogoParques *c) { builder.setParques(c); }
   /** Tipos de interior para os blocos montados daqui em diante. */
   void setInteriores(const CatalogoInteriores *c) { builder.setInteriores(c); }
-  std::uint32_t version = 0; // muda quando um bloco entra/sai
+  std::uint32_t version = 0; // muda quando um bloco entra (o que saiu, longe, some da malha viária junto com a próxima entrada)
   /** Espera o bloco de (px, pz) ficar pronto (tela de carregamento). */
   bool loadBlocking(float px, float pz, float timeoutS);
   /** Ponto de rua mais perto (para pôr o carro na rua). */
@@ -92,11 +95,14 @@ private:
   /** Avança a chegada do bloco em `entrando` (uma etapa por quadro; malhas com orçamento de tempo). */
   void integrar();
   void unload(std::size_t i);
+  /** Solta da GPU até `n` malhas dos blocos que já saíram (o descarte de um bloco inteiro num quadro só trava). */
+  void soltarMalhas(int n);
   void pedir(int cx, int cz); // põe na fila das threads (sob o mutex)
   Physics &phys;
   Terrain &ter;
   ChunkBuilder builder;
   std::vector<Live> live;
+  std::vector<Mesh> saindo; // malhas de blocos que saíram, à espera de serem soltas aos poucos
   std::vector<std::pair<int, int>> requested; // pedidos ainda não enviados à GPU
   struct Falha { int cx, cz; double ate; };
   std::vector<Falha> falhas; // blocos que falharam (sem internet): só tenta de novo depois de 10 s
@@ -111,6 +117,8 @@ private:
   std::atomic<int> inFlight{0};
   bool stop = false;
   float distLonge = 1e9f, distProps = 900.f;
+  static constexpr float DIST_LOD_PROPS = 90.f; // célula a mais que isto da câmera: árvores e postes na versão simples
+  static constexpr float DIST_LOD_SOMBRA = 25.f; // o mesmo na sombra (a silhueta basta)
   static constexpr float DIST_INTERIOR = 60.f; // interior de prédio: só desenha com a câmera perto (o resto é escondido pelas paredes)
   // chegada em etapas (ver integrar): bloco pronto da thread, o Live sendo montado e onde parou
   enum class Etapa : std::uint8_t { MALHAS, CORPOS, ENTRA };
@@ -122,6 +130,7 @@ private:
   mutable Material mat{}; // material único dos pedaços (o shader troca: névoa no desenho, profundidade na sombra)
   std::chrono::steady_clock::time_point criado = std::chrono::steady_clock::now();
   bool primeiroPronto = false;
-  static constexpr float ORCAMENTO_MS = 4.f; // tempo máximo de envio de malhas à GPU por quadro
+  float orcamentoMs = ORCAMENTO_CARGA;
+  static constexpr int SOLTAR_POR_QUADRO = 6; // malhas soltas da GPU por quadro
   static constexpr int RADIUS = 1; // 3×3 blocos
 };

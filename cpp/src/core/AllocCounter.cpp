@@ -1,4 +1,5 @@
 #include "core/AllocCounter.hpp"
+#include "platform/Plataforma.hpp"
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
@@ -127,7 +128,7 @@ void install() {
   JPH::Allocate = joltAlloc; JPH::Reallocate = joltRealloc; JPH::Free = joltFree;
   JPH::AlignedAllocate = joltAlignedAlloc; JPH::AlignedFree = joltAlignedFree;
 }
-void threadDeFundo() { tFundo = true; }
+void threadDeFundo() { tFundo = true; Plataforma::prioridadeBaixa(); }
 std::uint64_t count() { return gCount.load(std::memory_order_relaxed); }
 std::uint64_t poolHits() { return gPoolHits.load(std::memory_order_relaxed); }
 void arm(int n) { if (std::getenv("ATJ_RASTREAR")) gTrace = n; }

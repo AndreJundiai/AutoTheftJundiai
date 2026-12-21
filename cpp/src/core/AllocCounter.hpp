@@ -13,6 +13,7 @@ void install();                // liga o pool e o contador no Jolt (depois de cr
 std::uint64_t count();         // alocações no SISTEMA (malloc/new) até agora — no laço deve ficar parado
 std::uint64_t poolHits();      // pedidos do Jolt atendidos pela arena (reaproveitamento, sem malloc)
 void threadDeFundo();          // chamar no início de uma thread de carregamento: as alocações dela ficam fora da conta do laço
+                               // e ela roda com prioridade baixa (Plataforma::prioridadeBaixa): o jogo vem primeiro
 void arm(int n);               // diagnóstico: com ATJ_RASTREAR=1, imprime a pilha das próximas n alocações no sistema
 void quadroNovo();             // ATJ_RASTREAR=1: começa a guardar as pilhas das alocações deste quadro (buffers fixos)
 void mostrarQuadro();          // imprime as pilhas guardadas (chamar só quando o quadro contou alocação)

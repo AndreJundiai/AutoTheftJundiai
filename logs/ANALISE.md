@@ -197,3 +197,39 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 - Os testes automáticos não passam pelo título; a tela de mapa só existe antes do laço do jogo.
 
 **Capturas:** `coletados/2026-12-15-mapa-partida-busca.png`, `coletados/2026-12-15-mapa-partida-escolhido.png`, `coletados/2026-12-15-mapa-partida-no-jogo.png`.
+
+## Rodada 9 — menos travadas (2026-12-21)
+
+**Pedido:** "Otimiza pra que não trave". Sem log do aparelho nesta rodada: o diagnóstico foi feito no servidor.
+
+**Como foi medido:** o perfil do quadro só mostrava médias, que escondem travadas. Agora ele guarda também o PIOR quadro de cada parte e de cada operação do mapa (linha `piores`, no log a cada 60 s), mais desenhos e triângulos por quadro. Novo passeio automático `ATJ_PASSEIO=<m/s>` com `--teste-mapa`: atravessa blocos sem parar. O servidor desenha por software: vale a comparação antes/depois, não o valor absoluto.
+
+**O que mudou e quanto deu:**
+
+| O quê | Antes | Depois |
+|---|---|---|
+| Desenho da cena (720p, qualidade alta) | 73,9 ms | 57,6 ms |
+| Passada da sombra | 3,3 ms | 2,1 ms |
+| Triângulos do mapa por quadro | 476 mil | 339 mil |
+| Pior envio de malhas à GPU num quadro | 4,5 ms | 2,7 ms |
+| Pior reconstrução da malha viária | 1,5 ms | 0,3 ms |
+
+- Malhas com índices (`MeshData::indexar`, na thread de carregamento): vértices repetidos somem (−40% nos prédios, −25% no chão).
+- Árvores e postes a mais de 90 m usam uma versão simples (26 triângulos em vez de 92): eram mais da metade dos vértices do mapa.
+- Blocos do mapa: envio de no máximo ~2 ms por quadro no jogo (10 ms nas telas de carregamento) e descarte aos poucos (6 malhas por quadro).
+- Threads de fundo com prioridade baixa no Windows, Linux e Android (`Plataforma::prioridadeBaixa`): montar bloco não disputa processador com o quadro. No navegador isso não existe.
+- Calçadas (Recast): só são refeitas se as ruas dentro da área delas mudaram.
+- Malha viária: tabela reaproveitada no lugar de `unordered_map`; o A* não reconstrói mais a fila inteira a cada mudança de custo.
+- Qualidade automática (`core/Ritmo`): se a média passa de ~24 ms, baixa a resolução só da cena, depois tira a sombra, depois aproxima a névoa; volta quando sobra folga. `ATJ_RITMO=0` desliga. A tela de diagnóstico (F4) mostra o nível em "auto".
+
+**Navegador (Chromium, mesmo passeio):** o processador já não era o gargalo (1,4 ms por quadro) e os picos quase não mudaram (envio de malhas 5,4 → 4,9 ms; malha viária 2,0 → 1,4 ms). O ganho esperado ali é na placa de vídeo (menos triângulos e qualidade automática), que este servidor não mede.
+
+**Testes:** ctest 4/4, 0 alocações no laço; `--teste-dados` agora confere também a malha viária, o A* e a qualidade automática.
+
+**Erro corrigido no caminho:** o destino do fujão era um índice de nó, que ficava velho quando a malha viária era refeita (podia ler fora do vetor). Agora são coordenadas.
+
+**Tentado e descartado:** desenhar de perto para longe com o chão por último. Nenhuma diferença medível em 720p; voltou como era.
+
+**Falta confirmar:** o efeito num celular de verdade. O log do aparelho agora traz `piores` e `qualidade automatica`.
+
+**Captura:** `coletados/2026-12-21-otimizacao-antes-depois.png` (em cima, antes e depois; embaixo, qualidade automática no começo e no nível mais baixo).

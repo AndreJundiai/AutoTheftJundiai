@@ -19,6 +19,7 @@ constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VID
 struct MeshData {
   std::vector<float> pos, nrm, uv, inf;
   std::vector<std::uint8_t> col;
+  std::vector<std::uint16_t> idx;   // vazio = um vértice por canto de triângulo (ver indexar)
   float mat = Mat::LISO, param = 0; // material dos próximos triângulos
   std::uint8_t alpha = 255;         // canal alfa dos próximos vértices (na rua: largura da pista ×10)
   static constexpr float SUN_X = 0.42f, SUN_Y = 0.78f, SUN_Z = 0.46f; // direção do sol (normalizada ~1)
@@ -56,12 +57,56 @@ struct MeshData {
   }
   /** Quad visível dos dois lados (paredes finas, como a caçamba por dentro). */
   void quad2(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cc) { quad(a, b, c, d, cc); quad(a, d, c, b, cc); }
+  /**
+   * Junta os vértices iguais (mesma posição, normal, cor, UV e material) e passa a desenhar por índices. A normal é
+   * arredondada a 1/512 antes de comparar: os dois triângulos de um quad plano diferem só no último bit dela. Chamar na thread de carregamento, com a malha pronta (depois disto não acrescentar triângulos).
+   * Se sobrarem mais de 65 535 vértices (limite do índice de 16 bits), deixa como estava.
+   */
+  void indexar() {
+    const std::size_t n = verts();
+    if (n == 0 || !idx.empty()) return;
+    for (float &f : nrm) f = std::round(f * 512.f) * (1.f / 512.f) + 0.f; // + 0: −0 vira 0
+    std::size_t casas = 64; while (casas < n * 2) casas <<= 1;
+    std::vector<std::uint32_t> tab(casas, ~0u), novo(n), origem; // tabela aberta: hash → vértice único
+    origem.reserve(n);
+    auto igual = [&](std::size_t a, std::size_t b) {
+      return !std::memcmp(&pos[a * 3], &pos[b * 3], 12) && !std::memcmp(&nrm[a * 3], &nrm[b * 3], 12) && !std::memcmp(&uv[a * 2], &uv[b * 2], 8) &&
+             !std::memcmp(&inf[a * 2], &inf[b * 2], 8) && !std::memcmp(&col[a * 4], &col[b * 4], 4);
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+      std::uint64_t h = 1469598103934665603ull;
+      auto mistura = [&](const void *p, int palavras) { std::uint32_t u; for (int k = 0; k < palavras; ++k) { std::memcpy(&u, static_cast<const char *>(p) + k * 4, 4); h = (h ^ u) * 1099511628211ull; } };
+      mistura(&pos[i * 3], 3); mistura(&nrm[i * 3], 3); mistura(&uv[i * 2], 2); mistura(&inf[i * 2], 2); mistura(&col[i * 4], 1);
+      std::size_t c = std::size_t(h ^ (h >> 32)) & (casas - 1);
+      while (tab[c] != ~0u && !igual(origem[tab[c]], i)) c = (c + 1) & (casas - 1);
+      if (tab[c] == ~0u) {
+        if (origem.size() == 65535) return;
+        tab[c] = std::uint32_t(origem.size()); origem.push_back(std::uint32_t(i));
+      }
+      novo[i] = tab[c];
+    }
+    idx.resize(n);
+    for (std::size_t i = 0; i < n; ++i) idx[i] = std::uint16_t(novo[i]);
+    // compacta no lugar: o vértice único k veio de origem[k] >= k, então copiar para a frente é seguro
+    for (std::size_t k = 0; k < origem.size(); ++k) {
+      const std::size_t o = origem[k];
+      for (int j = 0; j < 3; ++j) { pos[k * 3 + j] = pos[o * 3 + j]; nrm[k * 3 + j] = nrm[o * 3 + j]; }
+      for (int j = 0; j < 2; ++j) { uv[k * 2 + j] = uv[o * 2 + j]; inf[k * 2 + j] = inf[o * 2 + j]; }
+      for (int j = 0; j < 4; ++j) col[k * 4 + j] = col[o * 4 + j];
+    }
+    const std::size_t u = origem.size();
+    pos.resize(u * 3); nrm.resize(u * 3); uv.resize(u * 2); inf.resize(u * 2); col.resize(u * 4);
+  }
   /** Envia para a GPU (thread principal). A Mesh fica dona de cópias dos dados (o raylib as libera). */
   Mesh upload() const {
     Mesh m{};
     if (pos.empty()) return m;
     m.vertexCount = int(verts());
-    m.triangleCount = m.vertexCount / 3;
+    m.triangleCount = int(idx.empty() ? verts() : idx.size()) / 3;
+    if (!idx.empty()) {
+      m.indices = (unsigned short *)MemAlloc(unsigned(idx.size() * sizeof(std::uint16_t)));
+      std::memcpy(m.indices, idx.data(), idx.size() * sizeof(std::uint16_t));
+    }
     m.vertices = (float *)MemAlloc(unsigned(pos.size() * sizeof(float)));
     std::memcpy(m.vertices, pos.data(), pos.size() * sizeof(float));
     m.normals = (float *)MemAlloc(unsigned(nrm.size() * sizeof(float)));

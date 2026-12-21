@@ -62,6 +62,8 @@ private:
   std::atomic<bool> pronto{false}, parando{false};
   Resultado *res = nullptr;           // escrito pela thread, lido depois de `pronto`
   std::uint32_t grafoVer = ~0u, ver = 0;
+  std::uint64_t ruasHash = 0;         // assinatura das ruas da malha pedida por último: iguais = não refaz
   float cx = 1e9f, cz = 1e9f;          // centro da malha atual/pedida
+  std::vector<float> ruasTmp;         // cópia das ruas para a thread (reaproveitada)
   bool montando = false;
 };
