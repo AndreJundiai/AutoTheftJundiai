@@ -75,9 +75,9 @@ static void junta(MeshData &d, const MeshData &s, float x, float y, float z, flo
   }
 }
 
-void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z, float fx, float fz, float largura, float subida, float lateral) {
+void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z, float fx, float fz, float largura, float subida, float lateral, bool simples) {
   if (!tem(p)) return;
-  junta(perto, malhas[p][0], x, y, z, fx, fz, largura, subida, lateral);
+  junta(perto, malhas[p][simples ? 1 : 0], x, y, z, fx, fz, largura, subida, lateral);
   if (longe) junta(*longe, malhas[p][1], x, y, z, fx, fz, largura, subida, lateral);
 }
 

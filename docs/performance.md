@@ -60,6 +60,24 @@ O que foi investigado no BAIXO:
 Física, IA, mapa e HUD somam menos de 3 ms por quadro em todas as qualidades. O teste automático também reprova se o jogo
 alocar memória dentro do laço.
 
+## Memória
+
+Com os 9 blocos do mapa carregados:
+
+| | Versão anterior | Primeira versão desta branch | Agora |
+|---|---|---|---|
+| PC sem placa de vídeo, pico do processo (MÉDIO) | 1,2 GB | 2,8 GB | 1,6 GB |
+| Navegador, memória do jogo (limite de 1 GB) | não medido | estourou e o jogo travou | 775 MB |
+
+No PC sem placa de vídeo a conta inclui o que normalmente ficaria na memória da placa.
+
+O teste no navegador mostrou o problema: as peças de rua são copiadas em cada quarteirão e somavam 7,6 milhões de
+triângulos na área carregada. Correções:
+
+- `MeshData::upload` solta a cópia que o raylib guardava de cada malha já enviada.
+- As malhas são compactadas assim que cada célula fica pronta, e o espaço que sobra é devolvido.
+- Ar-condicionado e caixa-d'água altos usam a versão simples também de perto.
+
 ## Como medir no seu computador
 
 1. Jogue e aperte **F3**: aparece o painel com o tempo de quadro. O log em `logs/` grava o desempenho a cada 60 s.

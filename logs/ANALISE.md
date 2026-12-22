@@ -326,7 +326,9 @@ Na baixa são cerca de 5 ms a mais (13%). A causa provável é o carro dirigido,
 
 **Desempenho:** ficou mais pesado que a versão anterior, cerca de 30% na cena do BAIXO e 17% no ALTO, medido sem placa de vídeo. Tabela e método em `docs/performance.md`. **As metas de 30 e 60 FPS não foram verificadas.**
 
-**Testes:** `ctest` 7 de 7 (missões, mapa real, entrar e sair do carro, ladeiras), `npm test` 26 de 26 e `npm run build`.
+**Memória:** o teste no navegador travou com esta versão, por passar do limite de 1 GB. A causa eram as cópias das peças de rua em cada quarteirão. Corrigido: 775 MB com o mapa todo carregado. Detalhes em `docs/performance.md`.
+
+**Testes:** `ctest` 7 de 7 (missões, mapa real, entrar e sair do carro, ladeiras), versão web aberta no Chromium sem erros, `npm test` 26 de 26 e `npm run build`.
 
 **Ainda errado (já era assim):** uma rua do mapa passa por baixo do Dom Olívio; em algumas ruas irregulares as rodas de trás da picape afundam um pouco.
 

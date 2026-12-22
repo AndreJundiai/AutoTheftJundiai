@@ -17,8 +17,9 @@ bool tem(Peca p);
  * Acrescenta a peça em (x,y,z), com a frente para (fx,fz) (unitário). `largura` estica no eixo da largura (lombada = largura da rua).
  * `subida` e `lateral`: inclinação do chão (m/m) na direção da frente e da esquerda da peça (tampas e lombadas deitam na ladeira).
  * `perto` recebe a versão detalhada e `longe` a simples (pode ser nula: peça que some de longe).
+ * `simples`: usa a versão de longe também em `perto` (peça alta, que ninguém vê de perto).
  */
-void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z, float fx, float fz, float largura = 1.f, float subida = 0.f, float lateral = 0.f);
+void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z, float fx, float fz, float largura = 1.f, float subida = 0.f, float lateral = 0.f, bool simples = false);
 /** Meia largura, meia profundidade e altura do colisor (0 = sem colisão). De colisores.txt. */
 bool colisor(Peca p, float &hw, float &hl, float &h, float &dz);
 }

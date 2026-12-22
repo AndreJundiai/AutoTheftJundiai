@@ -54,7 +54,7 @@ void Streamer::worker() {
     c->cx = k.first; c->cz = k.second;
     const auto t0 = std::chrono::steady_clock::now();
     builder.build(*c); // baixa (ou lê do cache), decodifica, monta e divide em células — longe da thread principal
-    for (PecaMalha &p : c->pecas) p.malha.indexar(); // vértices repetidos viram índices (menos memória, envio e trabalho da GPU)
+    for (PecaMalha &p : c->pecas) p.malha.indexar(); // as que não vieram de `particionar` (nas outras não faz nada)
     c->msMontagem = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::lock_guard<std::mutex> lk(m);
     prontos.push_back(std::move(c));

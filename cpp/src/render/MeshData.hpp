@@ -104,8 +104,13 @@ struct MeshData {
     }
     const std::size_t u = origem.size();
     pos.resize(u * 3); nrm.resize(u * 3); uv.resize(u * 2); inf.resize(u * 2); col.resize(u * 4);
+    for (std::vector<float> *v : {&pos, &nrm, &uv, &inf}) v->shrink_to_fit(); // devolve o espaço dos repetidos (o bloco pode esperar na fila)
+    col.shrink_to_fit();
   }
-  /** Envia para a GPU (thread principal). A Mesh fica dona de cópias dos dados (o raylib as libera). */
+  /**
+   * Envia para a GPU (thread principal) e solta a cópia que o raylib guardaria na memória comum: com a cidade inteira ela passava de
+   * 400 MB e, no navegador, estourava o limite. Depois disto Mesh::vertices e os outros atributos são nulos.
+   */
   Mesh upload() const {
     Mesh m{};
     if (pos.empty()) return m;
@@ -126,6 +131,9 @@ struct MeshData {
     m.texcoords2 = (float *)MemAlloc(unsigned(inf.size() * sizeof(float)));
     std::memcpy(m.texcoords2, inf.data(), inf.size() * sizeof(float));
     UploadMesh(&m, false);
+    for (float **p : {&m.vertices, &m.normals, &m.texcoords, &m.texcoords2}) { MemFree(*p); *p = nullptr; }
+    MemFree(m.colors); m.colors = nullptr;
+    if (m.indices) m.indices = (unsigned short *)MemRealloc(m.indices, sizeof(std::uint16_t)); // DrawMesh só olha se é nulo (os índices estão no VBO)
     return m;
   }
 };

@@ -90,6 +90,7 @@ void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N
         ++k;
       }
       pc.caixa = {lo, hi};
+      d.indexar(); // vértices repetidos viram índices já aqui: o bloco inteiro nunca fica solto na memória
       out.push_back(std::move(pc));
       resta -= n;
     }
@@ -581,7 +582,7 @@ void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3
   if (!telhado && in && area > 40) {
     const float ang = PI * 2 * rnd(seed, 36);
     if (floors <= 3 && rnd(seed, 31) < 0.55f) {
-      if (Mobiliario::tem(Mobiliario::CAIXA_DAGUA)) Mobiliario::colocar(c.props, &c.propsLonge, Mobiliario::CAIXA_DAGUA, centro.x, top + 0.02f, centro.z, std::sin(ang), std::cos(ang));
+      if (Mobiliario::tem(Mobiliario::CAIXA_DAGUA)) Mobiliario::colocar(c.props, &c.propsLonge, Mobiliario::CAIXA_DAGUA, centro.x, top + 0.02f, centro.z, std::sin(ang), std::cos(ang), 1.f, 0.f, 0.f, floors >= 2);
       else Cenario::caixaDagua(dupla(c), centro.x, top + 0.02f, centro.z, 0.62f + 0.25f * rnd(seed, 32));
     }
     if (rnd(seed, 33) < 0.35f && Mobiliario::tem(Mobiliario::ANTENA)) Mobiliario::colocar(c.props, nullptr, Mobiliario::ANTENA, centro.x + 1.4f, top, centro.z + 0.8f, 0.5646f, 0.8253f); // todas para o mesmo satélite
@@ -612,7 +613,7 @@ void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3
       const float u = std::floor(L * 0.5f / 3.2f) * 3.2f + 0.05f;
       if (u > 0.6f && u < L - 0.6f) {
         const Vector3 q{a.x + ex * u, gmin + 3.2f * float(f) + 0.6f, a.z + ez * u};
-        if (Mobiliario::tem(Mobiliario::AR_CONDICIONADO)) Mobiliario::colocar(c.props, nullptr, Mobiliario::AR_CONDICIONADO, q.x, q.y, q.z, nx, nz);
+        if (Mobiliario::tem(Mobiliario::AR_CONDICIONADO)) Mobiliario::colocar(c.props, nullptr, Mobiliario::AR_CONDICIONADO, q.x, q.y, q.z, nx, nz, 1.f, 0.f, 0.f, f >= 2);
         else Cenario::arCondicionado(c.props, q, nx, nz);
       }
     }
@@ -1170,9 +1171,10 @@ bool ChunkBuilder::build(ChunkData &c) {
   // divide as malhas em células de 200 m (recorte fino no desenho e na sombra) e solta as malhas inteiras
   MeshData solo = std::move(c.terrain);
   anexar(solo, c.areas); anexar(solo, c.roads);
-  particionar(solo, Peca::SOLO, c.x0, c.z0, ChunkData::CELULAS, c.pecas);
-  particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, ChunkData::CELULAS, c.pecas);
-  particionar(c.props, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas);
+  c.areas = {}; c.roads = {};
+  particionar(solo, Peca::SOLO, c.x0, c.z0, ChunkData::CELULAS, c.pecas); solo = {};
+  particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, ChunkData::CELULAS, c.pecas); c.buildings = {};
+  particionar(c.props, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.props = {};
   particionar(c.propsLonge, Peca::PROPS_LONGE, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas);
   c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {}; c.propsLonge = {};
   c.ok = c.groundShape != nullptr;
