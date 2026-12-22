@@ -29,11 +29,21 @@ jobs:
         working-directory: cpp/build
         # ATJ_RASTREAR=1: se um quadro alocar, o teste mostra a pilha de quem alocou (para corrigir sem adivinhar)
         run: ATJ_RASTREAR=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure
+      # o executável publicado é outro: compilado com GLIBC 2.31, para rodar também no Debian 11 e no Ubuntu 20.04 (cpp/linux/compilar.sh)
+      - name: Compilar para GLIBC 2.31 (Debian 11)
+        run: |
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" ubuntu:20.04 bash cpp/linux/compilar.sh "$PWD/cpp/build-linux" -DATJ_VERSAO=cpp-v${{ github.run_number }}
+      - name: Abrir no Debian 11 (dados do mapa, sem janela)
+        run: |
+          printf 'FROM debian:11\nRUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libcurl4 zlib1g libgl1 libx11-6\n' > Dockerfile.teste \
+            && docker build -q -t atj-debian11 -f Dockerfile.teste . || docker tag "$(docker pull -q buildpack-deps:bullseye)" atj-debian11
+          rm -f Dockerfile.teste
+          docker run --rm -v "$PWD:$PWD:ro" -w /tmp atj-debian11 bash "$PWD/cpp/linux/testar.sh" "$PWD/cpp/build-linux/atj"
       - name: Empacotar
         run: |
           mkdir -p pacote/AutoTheftJundiai/assets/models
-          cp cpp/build/atj pacote/AutoTheftJundiai/
-          cp -r public/models/nathan public/models/pessoas cpp/data/models/carros pacote/AutoTheftJundiai/assets/models/
+          cp cpp/build-linux/atj pacote/AutoTheftJundiai/
+          cp -r public/models/nathan public/models/pessoas cpp/data/models/carros cpp/data/models/rua pacote/AutoTheftJundiai/assets/models/
           cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json cpp/data/mapa.json pacote/AutoTheftJundiai/assets/
           cp -r cpp/data/fonts pacote/AutoTheftJundiai/assets/
           tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
@@ -72,6 +82,7 @@ jobs:
           Copy-Item -Recurse public/models/nathan "$d/assets/models/"
           Copy-Item -Recurse public/models/pessoas "$d/assets/models/"
           Copy-Item -Recurse cpp/data/models/carros "$d/assets/models/"
+          Copy-Item -Recurse cpp/data/models/rua "$d/assets/models/"
           Copy-Item src/map/LugaresJundiai.json, src/map/interiores.json, src/map/parques.json, src/npcs/profissoes.json, cpp/data/missoes.lua, cpp/data/noticias.json, cpp/data/mapa.json "$d/assets/"
           Copy-Item -Recurse cpp/data/fonts "$d/assets/"
           Compress-Archive -Path $d -DestinationPath AutoTheftJundiai-cpp-windows.zip
@@ -130,4 +141,4 @@ jobs:
           gh release create "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip android/*.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Auto Theft Jundiaí C++ v${{ github.run_number }}" \
-            --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; precisa de OpenGL ES 3.0 e celular de 64 bits). Linux: extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."
+            --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; precisa de OpenGL ES 3.0 e celular de 64 bits). Linux (Debian 11, Ubuntu 20.04 ou mais novo, 64 bits): extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."
