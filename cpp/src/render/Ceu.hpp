@@ -8,7 +8,7 @@
  * CÉU: degradê do horizonte ao alto, disco e clarão do sol, nuvens que andam (com o lado do sol aceso), e à noite
  * lua e estrelas. Desenhado DEPOIS do que é opaco, no plano mais distante: só os pixels de céu pagam o custo.
  * No horizonte usa a mesma cor e o mesmo clarão da névoa do mundo (Fog::FS), por isso não há emenda.
- * `nuvens` = 0 desliga as nuvens (qualidade baixa).
+ * `nuvens` = 0 desliga as nuvens; negativo: sem nuvens e com chuva (−1 = temporal) (qualidade baixa).
  */
 namespace Ceu {
 inline const char *VS = R"(#version 330
@@ -29,15 +29,18 @@ void main() {
   float h = max(d.y, 0.0), c = max(dot(d, uSol), 0.0), c4 = c * c; c4 *= c4;
   vec3 col = mix(uHoriz, uAlto, 1.0 - pow(1.0 - min(h * 1.25, 1.0), 2.2));
   col += uSolCor * uClarao * c4 * (1.0 - 0.4 * h);
-  if (uNoite > 0.01) { // estrelas e lua
+  float limpo = uNuvens < 0.0 ? 1.0 + uNuvens : uNuvens > 0.0 ? smoothstep(0.5, 0.97, uNuvens) : 1.0; // chuva fecha o céu: sem estrela, lua nem disco do sol
+  if (uNoite * limpo > 0.01) { // estrelas e lua
+    vec3 semAstros = col;
     vec2 g = vec2(atan(d.z, d.x) * 90.0, d.y * 130.0), id = floor(g), q = fract(g) - 0.5;
     float e = hh(id);
     col += vec3(0.9, 0.93, 1.0) * step(0.985, e) * smoothstep(0.32, 0.0, length(q)) * (0.55 + 0.45 * sin(uTempo * 2.0 + e * 900.0)) * uNoite * smoothstep(0.05, 0.35, d.y);
     float l = smoothstep(0.99955, 0.99970, c);
     col = mix(col, vec3(0.93, 0.93, 0.86) * (0.8 + 0.2 * vn(d.xy * 90.0)), l * uNoite);
     col += vec3(0.20, 0.22, 0.30) * pow(c, 180.0) * uNoite;
+    col = mix(semAstros, col, limpo);
   }
-  col += uSolCor * (1.0 - uNoite) * (smoothstep(0.9992, 0.9996, c) * 1.2 + pow(c, 350.0) * 0.35);
+  col += uSolCor * (1.0 - uNoite) * limpo * (smoothstep(0.9992, 0.9996, c) * 1.2 + pow(c, 350.0) * 0.35);
   if (uNuvens > 0.0 && d.y > 0.015) {
     vec2 p = d.xz / (d.y + 0.12) * 1.15 + vec2(uTempo * 0.006, uTempo * 0.002);
     float g = grosso(p);

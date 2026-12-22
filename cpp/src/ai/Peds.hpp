@@ -10,6 +10,7 @@ class Terrain;
 class Gente;
 class Multidao;
 class NavCalcadas;
+class Semaforos;
 
 /**
  * PEDESTRES em estilo ECS (arrays por pedestre, pool fixo): andam pela calçada das ruas reais (ao lado da faixa),
@@ -38,6 +39,8 @@ public:
   Multidao *multidao = nullptr;
   /** Calçadas navegáveis (Recast/Detour); nulo ou ainda montando = andam sobre a linha da calçada (jeito antigo). */
   NavCalcadas *nav = nullptr;
+  /** Semáforos e trânsito: antes de pisar na rua, espera o sinal fechar para os carros ou a rua ficar livre. */
+  const Semaforos *sinais = nullptr; const Traffic *transito = nullptr;
   /** Pessoa parada (passageiro do táxi, NPC com nome): mesmo boneco, cores pela variação. */
   void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true, int genero = -1) const;
   /** Para o pedestre i por `seg` segundos virado para `rumo`, com o gesto `clipe` (Multidao::Clipe); depois ele
@@ -70,6 +73,8 @@ private:
   /** Chegou ao fim da aresta: escolhe a próxima na esquina (às vezes troca de calçada = atravessa). */
   void proximaAresta(int i, const RoadGraph &g);
   void sairDaMalha(int i);
+  /** Vai pisar na rua agora e não pode? (sinal aberto para os carros ou carro chegando) */
+  bool esperaParaAtravessar(int i, const RoadGraph &g, float vx, float vz) const;
   void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv);
   std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
   std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};

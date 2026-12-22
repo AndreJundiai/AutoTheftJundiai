@@ -6,6 +6,7 @@ class Physics;
  *  - a pé: 4,2 m, mira no ombro (1,55 m);
  *  - no carro: 8 m + 0,08 × velocidade; 1 s sem mexer na câmera, ela volta sozinha para trás do carro (pitch 0,28);
  *  - o campo de visão abre com a velocidade (70° + 0,35 × m/s);
+ *  - na ladeira, inclina junto com o carro (vê a subida e a descida); três câmeras no carro e zoom na roda do mouse;
  *  - não atravessa parede (raio do alvo até a câmera contra o que é estático) nem entra no morro.
  * Estado em campos simples, sem alocação. `ATJ_CAMERA=dist,pitch,giro` fixa a câmera para capturas.
  */
@@ -13,12 +14,22 @@ struct CameraRig {
   Camera3D cam{};
   float yaw = 0, pitch = 0.35f, dist = 4.2f;
   float distFixa = 0;   // ATJ_CAMERA (capturas): distância fixa
+  /** Câmera no carro: atrás, atrás mais longe e de dentro (tecla V / botão CAM). */
+  enum Modo { ATRAS, LONGE, DENTRO, N_MODOS };
+  int modo = ATRAS;
+  bool dentro = false;  // neste quadro a câmera está dentro do carro
+  float zoom = 1.f;     // roda do mouse: 0,6 a 1,8 × a distância
+  float olharLado = 0, olharCima = 0; // de dentro: para onde a cabeça está virada (volta sozinha)
   float ocioso = 0;     // segundos sem mexer na câmera
 
   /** Começa olhando na direção `yaw0` (lê ATJ_CAMERA). */
   void iniciar(float yaw0);
   /** Quanto dá para ir de `de` até `ate` (0..1) sem bater no que é estático (prédio, muro, chão). */
   static float livre(const Physics &phys, Vector3 de, Vector3 ate);
+  void trocarModo() { modo = (modo + 1) % N_MODOS; }
+  void aproximar(float passos) { zoom = zoom - passos * 0.1f < 0.6f ? 0.6f : zoom - passos * 0.1f > 1.8f ? 1.8f : zoom - passos * 0.1f; }
+  /** De dentro do carro: `banco` = matriz do quadril do motorista. */
+  void updateDentro(float dt, const Matrix &banco, float vCarro);
   /** Gira pela entrada do quadro (mouse ou dedo). */
   void olhar(float dYaw, float dPitch);
   /**

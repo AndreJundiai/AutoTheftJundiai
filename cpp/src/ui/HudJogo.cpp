@@ -73,7 +73,12 @@ void desenhar(const Ctx &c) {
     Hud::cartao(W / 2.f - lw / 2, y0, lw, ch, 170);
     Hud::texto(FB, rel, W / 2.f - lw / 2 + (cel ? 10 : 14), y0 + (ch - tr) / 2 - 1, tr, RAYWHITE, false);
     const float ix = W / 2.f + lw / 2 - (cel ? 15 : 20), iy = y0 + ch / 2;
-    if (tc.night < 0.5f) { DrawCircleV({ix, iy}, 6.5f, Color{255, 214, 90, 255}); for (int k = 0; k < 8; ++k) { const float a = k * 0.785f; DrawLineEx({ix + std::cos(a) * 8.5f, iy + std::sin(a) * 8.5f}, {ix + std::cos(a) * 11.f, iy + std::sin(a) * 11.f}, 1.6f, Color{255, 214, 90, 255}); } }
+    if (c.chuva > 0.15f) { // chovendo: nuvem com três pingos
+      const Color nuvem{196, 204, 214, 255};
+      DrawCircleV({ix - 4.f, iy - 1.f}, 4.2f, nuvem); DrawCircleV({ix + 1.f, iy - 3.5f}, 5.2f, nuvem); DrawCircleV({ix + 5.5f, iy - 0.5f}, 3.8f, nuvem);
+      DrawRectangleRec({ix - 4.f, iy - 1.f, 9.5f, 4.2f}, nuvem);
+      for (int k = 0; k < 3; ++k) DrawLineEx({ix - 3.5f + k * 4.f, iy + 5.f}, {ix - 5.f + k * 4.f, iy + 9.f}, 1.6f, Color{110, 180, 240, 255});
+    } else if (tc.night < 0.5f) { DrawCircleV({ix, iy}, 6.5f, Color{255, 214, 90, 255}); for (int k = 0; k < 8; ++k) { const float a = k * 0.785f; DrawLineEx({ix + std::cos(a) * 8.5f, iy + std::sin(a) * 8.5f}, {ix + std::cos(a) * 11.f, iy + std::sin(a) * 11.f}, 1.6f, Color{255, 214, 90, 255}); } }
     else { DrawCircleV({ix, iy}, 7.f, Color{230, 232, 240, 255}); DrawCircleV({ix + 3.5f, iy - 2.5f}, 6.f, Color{18, 20, 24, 255}); }
   }
   // procurado (estrelas) e dinheiro (topo, direita)
@@ -106,7 +111,7 @@ void desenhar(const Ctx &c) {
     Hud::texto(FR, TextFormat("Estado: %s   Velocidade: %.0f km/h", est, ee.estado == Estado::DIRIGINDO ? std::fabs(ee.carro->speed(phys)) * 3.6f : player.speed * 3.6f), 26, 88, 15, RAYWHITE, false);
     if (mapa) Hud::texto(FR, TextFormat("Mapa: %d blocos · %d prédios · %d ruas · baixando %d", mapa->chunks(), mapa->buildings(), mapa->roads(), mapa->pending()), 26, 108, 14, Color{190, 230, 190, 255}, false);
     if (mapa) Hud::texto(FR, TextFormat("trânsito %d (polícia %d) · pedestres %d · sombra %s", transito.active(), transito.police(), pedestres.active(), comSombra ? "sim" : "não"), 26, 128, 14, Color{200, 200, 200, 255}, false);
-    Hud::texto(FR, "E entrar/sair · WASD · Shift correr · Espaço freio · T táxi · G Guia · H buzina", 26, 146, 13, LIGHTGRAY, false);
+    Hud::texto(FR, "E entrar/sair · WASD · Shift correr · Espaço freio · T táxi · G Guia · H buzina · V câmera do carro · roda do mouse: zoom", 26, 146, 13, LIGHTGRAY, false);
   }
   float yEsq = debugHud ? 176.f : 56.f;
   if (cel && temMissoes) { // #mission do JS: max 46vw, borda amarela à esquerda, título 15, objetivo 14

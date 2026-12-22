@@ -13,7 +13,11 @@ constexpr const char *CHAVES[] = {"bom_dia", "boa_tarde", "boa_noite", "papo", "
 constexpr int DONO_PONTO = 1000; // balões de quem espera o ônibus (os pedestres usam 0..N-1)
 std::uint32_t embaralha(std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 /** Lugar da pessoa k no ponto: ao longo do banco (as 2 primeiras sentadas) ou em pé ao lado. */
-void lugarNoPonto(float x, float z, float yaw, int k, std::uint32_t h, float &ox, float &oz, bool &sentado) {
+void lugarNoPonto(float x, float z, float yaw, bool banco, int k, std::uint32_t h, float &ox, float &oz, bool &sentado) {
+  if (banco) { // banco de rua: um em cada ponta
+    const float s = k == 0 ? -0.42f : 0.42f; sentado = true;
+    ox = x - std::cos(yaw) * s + std::sin(yaw) * 0.02f; oz = z + std::sin(yaw) * s + std::cos(yaw) * 0.02f; return;
+  }
   const float dx = std::sin(yaw), dz = std::cos(yaw), ex = -dz, ez = dx;
   sentado = k < 2;
   const float ao = sentado ? (k == 0 ? -0.6f : 0.55f) : (k == 2 ? 1.95f : -2.3f) + float(h & 7u) * 0.05f, fr = sentado ? -0.32f : 0.15f + float((h >> 3) & 7u) * 0.05f;
@@ -136,24 +140,26 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &proc
   if (mapa && (tPontos -= dt) <= 0) {
     tPontos = 1.f; nPontos = 0;
     mapa->forEachPontoOnibus([&](const PontoOnibus &q) {
-      if (nPontos < PONTOS && std::hypot(q.x - px, q.z - pz) < 85.f) pontos[std::size_t(nPontos++)] = {q.x, q.z, q.yaw, embaralha(std::uint32_t(int(q.x * 4.f)) * 73856093u ^ std::uint32_t(int(q.z * 4.f)) * 19349663u)};
+      if (nPontos < PONTOS && std::hypot(q.x - px, q.z - pz) < 85.f) pontos[std::size_t(nPontos++)] = {q.x, q.z, q.yaw, embaralha(std::uint32_t(int(q.x * 4.f)) * 73856093u ^ std::uint32_t(int(q.z * 4.f)) * 19349663u), q.banco};
     });
   }
   if (mapa && (tOnibus -= dt) <= 0) { // alguém no ponto comenta
     tOnibus = 6.f + frand() * 8.f;
     for (int q = 0; q < nPontos; ++q) {
-      const Ponto &o = pontos[std::size_t(q)]; const int n = pessoasNoPonto(o.sem);
-      if (n == 0 || std::hypot(o.x - px, o.z - pz) > 16.f) continue;
+      const Ponto &o = pontos[std::size_t(q)]; const int n = pessoasNoPonto(o);
+      if (n == 0 || o.banco || std::hypot(o.x - px, o.z - pz) > 16.f) continue;
       const int k = int(frand() * float(n)) % n; float x, z; bool sent;
-      lugarNoPonto(o.x, o.z, o.yaw, k, embaralha(o.sem + std::uint32_t(k)), x, z, sent);
+      lugarNoPonto(o.x, o.z, o.yaw, o.banco, k, embaralha(o.sem + std::uint32_t(k)), x, z, sent);
       if (const char *s = fala(ONIBUS); *s) baloes.falar(DONO_PONTO + q, s, x, mapa->height(x, z) + (sent ? -0.35f : 0.2f), z, 3.2f);
       break;
     }
   }
 }
 
-int VidaRua::pessoasNoPonto(std::uint32_t s) const {
+int VidaRua::pessoasNoPonto(const Ponto &o) const {
+  const std::uint32_t s = o.sem;
   const float dia = std::clamp(std::min(hora - 5.f, 22.5f - hora), 0.f, 1.f); // de madrugada ninguém
+  if (o.banco) return int(float(s % 3u) * dia + 0.5f); // 0, 1 ou 2 sentados
   return int(float(1u + s % std::uint32_t(POR_PONTO)) * dia + 0.5f);
 }
 
@@ -178,10 +184,10 @@ void VidaRua::draw(const Peds &p, const Streamer &mapa, Vector3 cam) const {
   for (int q = 0; q < nPontos; ++q) {
     const Ponto &o = pontos[std::size_t(q)];
     if (std::hypot(o.x - cam.x, o.z - cam.z) > 80.f) continue;
-    const int n = pessoasNoPonto(o.sem);
+    const int n = pessoasNoPonto(o);
     for (int k = 0; k < n; ++k) {
       const std::uint32_t h = embaralha(o.sem + std::uint32_t(k)); float x, z; bool sent;
-      lugarNoPonto(o.x, o.z, o.yaw, k, h, x, z, sent);
+      lugarNoPonto(o.x, o.z, o.yaw, o.banco, k, h, x, z, sent);
       // o ponto fica sobre a calçada (0,26 m acima do relevo, como no Cenario)
       const Multidao::Clipe c = sent ? Multidao::SENTAR : (h >> 6) % 3u == 0 ? Multidao::TELEFONE : (h >> 6) % 3u == 1 ? Multidao::ESPERA : Multidao::PARADO;
       md->desenhar(md->tipo(int(h % 97u)), c, t / Multidao::duracao(c) + float(h & 15u) * 0.06f, x, mapa.height(x, z) + (sent ? 0.26f : 0.2f), z, o.yaw + (sent ? 0.f : (k == 2 ? 0.5f : -0.4f)));

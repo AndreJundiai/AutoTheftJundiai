@@ -5,6 +5,7 @@
 #include "render/MeshData.hpp"
 #include "render/Gente.hpp"
 #include "ai/NavCalcadas.hpp"
+#include "ai/Semaforos.hpp"
 #include "DetourCrowd.h"
 #include <algorithm>
 #include <cmath>
@@ -54,7 +55,7 @@ bool Peds::spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF) {
     const float a = frand() * 2 * PI, r = 30.f + frand() * 80.f;
     const float sx = px + std::cos(a) * r, sz = pz + std::sin(a) * r;
     const float vx = sx - px, vz = sz - pz;
-    if ((vx * camF.x + vz * camF.z) / r > 0.3f && r < 70.f) continue; // não aparece na frente, perto
+    if ((vx * camF.x + vz * camF.z) / r > 0.3f && r < 100.f) continue; // não aparece na frente da câmera
     float tt;
     const int e = g.nearestEdge(sx, sz, tt, 40.f);
     if (e < 0 || g.edges[std::size_t(e)].len < 4 || g.edges[std::size_t(e)].w < 5.5f) continue; // calçada de rua de verdade
@@ -174,6 +175,15 @@ void Peds::proximaAresta(int i, const RoadGraph &g) {
   mirar(i, g);
 }
 
+bool Peds::esperaParaAtravessar(int i, const RoadGraph &g, float vx, float vz) const {
+  const float v = std::sqrt(vx * vx + vz * vz);
+  if (v < 0.3f || pisoAlvo[i] <= RoadGraph::PISO_RUA + 0.01f) return false; // parado, ou já está no meio da rua: termina de atravessar
+  const float ux = vx / v, uz = vz / v, qx = x[i] + ux * 1.3f, qz = z[i] + uz * 1.3f;
+  if (std::fabs(g.elevacao(qx, qz) - RoadGraph::PISO_RUA) > 0.01f) return false; // o próximo passo ainda é calçada
+  if (sinais) if (const int k = sinais->perto(x[i], z[i], 16.f); k >= 0) return sinais->luz(k, -uz, ux) != Semaforos::VERMELHO; // os carros que cruzam o caminho
+  return transito && (transito->vemCarro(x[i] + ux * 3.f, z[i] + uz * 3.f, 2.6f) || transito->vemCarro(x[i] + ux * 6.f, z[i] + uz * 6.f, 2.6f));
+}
+
 void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv) {
   dtCrowd &cr = *nav->crowd;
   if (navVer != nav->versao()) { // malha nova: os agentes antigos sumiram junto com a multidão velha
@@ -234,7 +244,10 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
       continue;
     }
     if (state[i] == PARADO) { // conversando, acenando, olhando a confusão: fica no lugar até o tempo acabar
-      if ((timer[i] -= dt) <= 0) { state[i] = ANDANDO; mirar(i, g); }
+      if ((timer[i] -= dt) <= 0) {
+        if ((gesto[i] == Multidao::ESPERA || gesto[i] == Multidao::OLHAR) && esperaParaAtravessar(i, g, std::sin(rumo[i]), std::cos(rumo[i]))) timer[i] = 0.5f; // continua fechado
+        else { state[i] = ANDANDO; mirar(i, g); }
+      }
       continue;
     }
     const dtCrowdAgent *a = cr.getAgent(ag[i]);
@@ -264,7 +277,10 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
       yaw[i] += dy * std::min(1.f, dt * 8.f);
     }
     passo(i, dt, v);
-    if ((quadro + std::uint32_t(i)) % 8u == 0) pisoAlvo[i] = g.elevacao(x[i], z[i]); // meio-fio: confere de vez em quando
+    if ((quadro + std::uint32_t(i)) % 8u == 0) { // meio-fio: confere de vez em quando
+      pisoAlvo[i] = g.elevacao(x[i], z[i]);
+      if (state[i] == ANDANDO && esperaParaAtravessar(i, g, a->vel[0], a->vel[2])) parar(i, i % 4 == 0 ? Multidao::OLHAR : Multidao::ESPERA, 0.8f + float(i % 5) * 0.12f, std::atan2(a->vel[0], a->vel[2]));
+    }
     piso[i] += (pisoAlvo[i] - piso[i]) * std::min(1.f, dt * 10.f);
     y[i] = ter.height(x[i], z[i]) + piso[i];
   }

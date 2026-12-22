@@ -17,9 +17,9 @@ class Multidao {
 public:
   static constexpr int MAX_TIPOS = 32;
   enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
-                     CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, N_CLIPES };
+                     CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, PILOTAR, N_CLIPES };
   /** Duração (s) de cada clipe no pacote: `fase = t / duracao(c)` toca na velocidade certa. */
-  static float duracao(Clipe c) { constexpr float D[N_CLIPES] = {3.2f, 1.f, 0.67f, 1.6f, 3.2f, 2.4f, 0.8f, 1.33f, 1.2f, 1.2f, 4.f, 4.f, 4.5f, 5.f, 5.f, 0.8f, 0.9f, 0.45f, 1.f, 1.f, 0.67f, 1.1f, 1.f}; return D[c]; }
+  static float duracao(Clipe c) { constexpr float D[N_CLIPES] = {3.2f, 1.f, 0.67f, 1.6f, 3.2f, 2.4f, 0.8f, 1.33f, 1.2f, 1.2f, 4.f, 4.f, 4.5f, 5.f, 5.f, 0.8f, 0.9f, 0.45f, 1.f, 1.f, 0.67f, 1.1f, 1.f, 3.f}; return D[c]; }
   /** Clipe que toca uma vez e para no fim (os outros repetem). */
   static bool umaVez(Clipe c) { return c == POUSAR || c == ENTRAR || c == REAGIR || c == DEITAR || c == DIRIGIR; }
   /** Metros por ciclo de ANDAR/CORRER/FUGIR, medidos no próprio clipe: fase += metros / passada() e o pé não desliza. */
@@ -39,6 +39,7 @@ public:
 
   Vector3 olho{};           // câmera do quadro (quem desenha atualiza)
   float detalheAte = 13.f;  // m: até aqui, a malha de perto
+  float chuva = 0;          // 0..1: com chuva, parte dos pedestres abre o guarda-chuva
   /** Liga a animação na GPU (uma vez antes de um grupo de desenhos) e desliga no fim. */
   void comecar() const;
   void fim() const;
@@ -48,6 +49,9 @@ public:
    * mistura suave na troca de clipe e cabeça que acompanha o jogador. -1 = sem memória (figurante).
    */
   void desenhar(int tipo, Clipe clipe, float fase, float x, float y, float z, float yaw, int id = -1, float inclina = 0);
+
+  /** Pessoa dentro de um veículo: o quadril fica em `base` (matriz do assento no mundo). Clipes DIRIGIR (fase = volante), PILOTAR e SENTAR. */
+  void desenharNoBanco(int tipo, Clipe clipe, float fase, const Matrix &base, int id = -1);
 
   // ---- controlador de animação ----
   static constexpr int MAX_ID = 128;
@@ -66,6 +70,9 @@ private:
   float dtQuadro = 0, relogio = 0;
   float passo[2][N_CLIPES]{};
   Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
+  const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco
+  Mesh capacete{}, guardaChuva{};
+  bool comGuardaChuva(int id, Clipe c) const { return chuva > 0.15f && id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6 && (c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR); }
   Mesh fone{}; Material matFone{};
   void amostra(const ModelAnimation &a, float fase, Quaternion *r, Vector3 &quadril) const;
   void medirPassada(int g, Clipe c);

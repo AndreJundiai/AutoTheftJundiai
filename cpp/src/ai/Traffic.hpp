@@ -7,6 +7,8 @@
 #include <array>
 
 class Terrain;
+class Multidao;
+class Semaforos;
 
 /** Procurado (estrelas 0–5): sobe com crimes, desce quando a polícia perde o rastro. Dados simples, sem classe-mãe. */
 struct Wanted {
@@ -25,6 +27,7 @@ struct Wanted {
  *    dos carros dentro da área da sombra (rodas só bem perto).
  */
 struct AjusteTransito {
+  float cautela = 1.f;      // multiplica a velocidade de cruzeiro (menos na chuva)
   float longe = 110.f;      // m do jogador a partir do qual a IA roda em passo reduzido
   int passoLonge = 4;       // quadros entre duas atualizações completas de um carro longe
   float dtMax = 0.25f;      // s: teto do dt acumulado (quadro travado não teleporta o carro)
@@ -34,6 +37,10 @@ struct AjusteTransito {
   float rodasSombraAte = 30.f; // m da câmera: rodas na sombra só bem perto
   float suavePos = 0.35f;   // fração por quadro a 60 Hz: troca de faixa nas esquinas
   float suaveRumo = 0.25f;  // fração por quadro a 60 Hz: giro do carro
+  float motoristaAte = 26.f, motoqueiroAte = 80.f; // m da câmera: gente ao volante; piloto da moto (moto sem piloto se nota)
+  float folga = 1.3f;       // m entre para-choques parado
+  float freada = 4.5f;      // m/s²: freada confortável (sinal, pedestre)
+  float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar
 };
 
 /**
@@ -59,6 +66,16 @@ public:
   void draw(const Material &mat, float simT, const Camera3D &cam) const;
   /** Passo da sombra: só a carroceria dos carros a até `raio` m de `centro` (rodas perto de `olho`). */
   void drawSombra(const Material &mat, Vector3 centro, float raio, Vector3 olho) const;
+  /** Motoristas e motoqueiros dos carros perto da câmera (entre os opacos). */
+  void drawMotoristas(Multidao &md, const Camera3D &cam) const;
+  /** Vidros transparentes dos carros de perto (entre ModelosCarro::comecarVidros e fimVidros). */
+  void drawVidros(const Material &mat, const Camera3D &cam) const;
+  const Semaforos *sinais = nullptr;          // semáforos (nulo = sem)
+  /** Pedestres que os motoristas respeitam (arrays do Peds, sem cópia). */
+  const float *pedX = nullptr, *pedZ = nullptr; const bool *pedAct = nullptr; int nPed = 0;
+  float buzinando = 0;                        // s: algum motorista preso atrás do jogador está buzinando perto
+  /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */
+  bool vemCarro(float px, float pz, float seg) const;
   AjusteTransito ajuste;
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   int police() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i] && cop[i]; return n; }
@@ -97,6 +114,9 @@ public:
   std::array<bool, N> fuga{};      // fugindo (persegue o destino pelo A*, rápido)
   std::array<int, N> persegue{};   // viatura atrás do carro de índice persegue[i] (-1 = ninguém)
   std::array<CarType, N> type{};
+  std::array<bool, N> freando{};     // luz de freio
+  std::array<int, N> seta{};         // -1 esquerda, 0, 1 direita
+  std::array<float, N> volante{}, travado{}; // giro do volante (-1..1); s parado atrás de alguém
   std::array<JPH::BodyID, N> body{};
   std::array<std::array<int, PATH>, N> path{};
 private:
@@ -105,6 +125,13 @@ private:
   void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
   int nextEdge(const RoadGraph &g, int i) const;
+  CarType sortearTipo();
+  bool visivel(int i, const Camera3D &cam, float &d2) const; // carro dentro do cone da câmera
+  Matrix matriz(int i) const;
+  ModelosCarro::Pose poseDesenho(int i) const;
+  void vestir(Physics &phys, int i);  // caixa de colisão do tamanho do modelo
+  JPH::RefConst<JPH::Shape> caixas[N_TIPOS_CARRO];
+  float relogio = 0;
   Mesh sirenR{}, sirenB{}, sirenOff{};
   std::uint32_t graphVersion = 0, rng = 12345;
   float spawnT = 0;

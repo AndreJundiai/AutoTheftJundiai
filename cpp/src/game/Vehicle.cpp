@@ -1,5 +1,7 @@
 #include "game/Vehicle.hpp"
 #include "raymath.h"
+#include <algorithm>
+#include <cmath>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
@@ -48,12 +50,13 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
     w->mPosition = pos4[i];
     w->mRadius = s.wheelR; w->mWidth = 0.22f;
     w->mSuspensionMinLength = 0.20f; w->mSuspensionMaxLength = 0.42f;
-    w->mMaxSteerAngle = i < 2 ? JPH::DegreesToRadians(32.f) : 0.f;
+    w->mSuspensionSpring.mFrequency = AJUSTE_CARRO.molaHz; w->mSuspensionSpring.mDamping = AJUSTE_CARRO.molaAmort;
+    w->mMaxSteerAngle = i < 2 ? JPH::DegreesToRadians(AJUSTE_CARRO.esterco) : 0.f;
     w->mMaxHandBrakeTorque = i < 2 ? 0.f : 4000.f; // freio de mão só atrás
     vs.mWheels.push_back(w);
   }
   auto *ctl = new JPH::WheeledVehicleControllerSettings;
-  ctl->mEngine.mMaxTorque = t == CarType::ESPORTIVO ? 620.f : t == CarType::PICAPE ? 520.f : 420.f;
+  ctl->mEngine.mMaxTorque = s.torque;
   ctl->mTransmission.mSwitchTime = AJUSTE_CAMBIO.troca;
   ctl->mTransmission.mClutchReleaseTime = AJUSTE_CAMBIO.embreagem;
   ctl->mTransmission.mSwitchLatency = AJUSTE_CAMBIO.espera;
@@ -63,17 +66,61 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   JPH::Body *b = phys.sys.GetBodyLockInterfaceNoLock().TryGetBody(body);
   vc = new JPH::VehicleConstraint(*b, vs);
   vc->SetVehicleCollisionTester(new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING));
+  vc->SetCombineFriction([this](JPH::uint, float &ao, float &de, const JPH::Body &chao, const JPH::SubShapeID &) { // a conta do Jolt × a pista molhada
+    const float k = std::sqrt(chao.GetFriction()) * aderenciaPista; ao = std::sqrt(ao) * k; de = std::sqrt(de) * k;
+  });
   phys.sys.AddConstraint(vc);
   phys.sys.AddStepListener(vc);
 }
 
-void Vehicle::drive(Physics &phys, const DriveInput &in) {
+void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   auto *ctl = static_cast<JPH::WheeledVehicleController *>(vc->GetController());
-  // ré: com o carro quase parado, "frear" vira acelerar para trás (como nos jogos de mundo aberto)
-  float fwd = in.throttle, brk = in.brake;
-  if (in.brake > 0 && speed(phys) < 1.0f) { fwd = -in.brake; brk = 0; }
-  ctl->SetDriverInput(fwd, in.steer, brk, in.handbrake);
-  if (fwd != 0 || in.steer != 0 || brk != 0 || in.handbrake != 0) phys.bodies().ActivateBody(body);
+  auto &bi = phys.bodies();
+  const AjusteCarro &aj = AJUSTE_CARRO;
+  const Quat q = bi.GetRotation(body);
+  const Vec3 v = bi.GetLinearVelocity(body), local = q.Conjugated() * v;
+  const float vz = local.GetZ(), va = std::fabs(vz), v2 = v.LengthSq();
+  // batida: tranco maior que qualquer freada ou curva em um quadro amassa o lado que levou a pancada
+  if (dt > 0 && !vAntes.IsNearZero()) {
+    const Vec3 d = q.Conjugated() * (v - vAntes); const float tx = d.GetX(), tz = d.GetZ(), tranco = std::sqrt(tx * tx + tz * tz) - 14.f * dt;
+    if (tranco > aj.batidaMin) {
+      const int lado = std::fabs(tz) > std::fabs(tx) ? (tz < 0 ? 0 : 1) : (tx < 0 ? 2 : 3);
+      dano[lado] = std::min(1.f, dano[lado] + (tranco - aj.batidaMin) * aj.batidaDano + 0.08f);
+    }
+  }
+  vAntes = v;
+  // pedais: acelerar andando para trás freia primeiro; "frear" quase parado vira ré (como nos jogos de mundo aberto)
+  float fwd = in.throttle, brk = in.brake, mao = in.handbrake;
+  if (in.brake > 0 && vz < 1.f) { fwd = -in.brake; brk = 0; }
+  else if (in.throttle > 0 && vz < -1.5f) { fwd = 0; brk = in.throttle; }
+  else if (in.throttle <= 0 && in.brake <= 0) {
+    brk = va > aj.parado ? aj.freioMotor : 1.f;     // solto: freio motor; quase parado: segura na ladeira
+    if (va <= aj.parado) mao = 1.f;
+  }
+  freando = in.brake > 0 && fwd >= 0 && brk > 0.1f;
+  // volante: suave, e menos esterço quanto mais rápido (32° a 120 km/h seria capotar)
+  volante += (in.steer - volante) * std::min(1.f, dt * aj.volanteRapidez);
+  if (std::fabs(volante) < 1e-3f) volante = 0;
+  const float curso = 1.f + (aj.estercoRapido / aj.esterco - 1.f) * std::min(1.f, va / 35.f);
+  if (std::fabs(in.steer) > 0.5f && va < 14.f && va > 1.f) { seta = in.steer > 0 ? 1 : -1; tSeta = 1.6f; }
+  else if ((tSeta -= dt) <= 0) seta = 0;
+  ctl->SetDriverInput(fwd, volante * curso, brk, mao);
+  if (in.throttle != 0 || in.steer != 0 || in.brake != 0 || in.handbrake != 0) bi.ActivateBody(body);
+  // ar: arrasto contra o movimento e carga para baixo com roda no chão; no ar, cai um pouco mais depressa
+  const bool noChao = vc->GetWheel(0)->HasContact() || vc->GetWheel(1)->HasContact() || vc->GetWheel(2)->HasContact() || vc->GetWheel(3)->HasContact();
+  if (v2 > 4.f && dt > 0) {
+    Vec3 imp = v * (-aj.arrasto * std::sqrt(v2) * dt);
+    if (noChao) imp -= q.RotateAxisY() * (aj.aderencia * v2 * dt);
+    else imp -= Vec3::sAxisY() * (aj.pesoNoAr * carSpec(type).massKg * dt);
+    bi.AddImpulse(body, imp);
+  }
+}
+
+ModelosCarro::Pose Vehicle::pose() const {
+  ModelosCarro::Pose p; const bool pisca = std::fmod(float(GetTime()), 0.8f) < 0.45f;
+  p.portaE = porta[0]; p.portaD = porta[1]; p.volante = volante; p.freio = freando; p.setaE = seta < 0 && pisca; p.setaD = seta > 0 && pisca;
+  for (int k = 0; k < 4; ++k) p.dano[k] = dano[k];
+  return p;
 }
 
 Vector3 Vehicle::position(Physics &phys) const { RVec3 p = phys.bodies().GetPosition(body); return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
@@ -83,7 +130,7 @@ float Vehicle::speed(Physics &phys) const { return phys.bodies().GetLinearVeloci
 
 void Vehicle::draw(Physics &phys, const Material &mat, bool longe) const {
   const auto mundo = [this](const RMat44 &m) { Matrix r = toRlMatrix(m); r.m13 += piso; return r; };
-  ModelosCarro::desenharCorpo(type, cor, mat, mundo(phys.bodies().GetWorldTransform(body)), longe);
+  ModelosCarro::desenharCorpo(type, cor, mat, mundo(phys.bodies().GetWorldTransform(body)), longe, pose());
   for (unsigned i = 0; i < 4; ++i) ModelosCarro::desenharRoda(type, mat, mundo(vc->GetWheelWorldTransform(i, Vec3::sAxisY(), Vec3::sAxisX())), longe);
 }
 
@@ -91,4 +138,16 @@ void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) 
   auto &bi = phys.bodies();
   bi.SetPositionAndRotation(body, RVec3(x, y, z), Quat::sRotation(Vec3::sAxisY(), heading), JPH::EActivation::Activate);
   bi.SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
+  vAntes = Vec3::sZero(); // teleporte não é batida
+}
+
+void Vehicle::drawVidros(Physics &phys, const Material &mat) const {
+  Matrix m = toRlMatrix(phys.bodies().GetWorldTransform(body)); m.m13 += piso;
+  ModelosCarro::desenharVidros(type, mat, m, pose());
+}
+
+Matrix Vehicle::banco(Physics &phys) const {
+  Matrix m = toRlMatrix(phys.bodies().GetWorldTransform(body)); m.m13 += piso;
+  const Vector3 b = ModelosCarro::banco(type);
+  return MatrixMultiply(MatrixTranslate(b.x, b.y, b.z), m);
 }

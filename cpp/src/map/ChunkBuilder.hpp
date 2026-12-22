@@ -3,12 +3,14 @@
 #include "map/PMTiles.hpp"
 #include "map/Projection.hpp"
 #include "map/Terrain.hpp"
+#include "map/Mobiliario.hpp"
 #include "render/MeshData.hpp"
 #include "world/DomOlivio.hpp"
 #include "world/Interiores.hpp"
 #include "world/Parques.hpp"
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -23,7 +25,7 @@ class Guia;
 /** Nome de uma loja na fachada (render/Letreiros desenha os mais perto): centro, normal da parede e meia largura. */
 struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
 /** Ponto de ônibus: gente espera nele (ai/VidaRua). */
-struct PontoOnibus { float x, z, yaw; };
+struct PontoOnibus { float x, z, yaw; bool banco = false; }; // banco: só um banco de rua (até duas pessoas sentadas)
 
 /** Tipo de um pedaço de malha do bloco (ordem de desenho: chão, depois prédios, depois árvores/postes). */
 namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, PROPS_LONGE = 4, TIPOS = 5; } // INTERIOR: um por prédio aberto, só de perto; PROPS_LONGE: as mesmas árvores e postes com ~1/4 dos triângulos (a célula desenha uma versão OU a outra)
@@ -60,7 +62,7 @@ struct ChunkData {
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
   std::vector<std::string> nomesRuas;
-  int nBuildings = 0, nRoads = 0;
+  int nBuildings = 0, nRoads = 0, nPostos = 0;
   bool ok = false;
 };
 
@@ -106,6 +108,10 @@ private:
   void letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, float gmin, int portaAresta, float portaU, float chaoY);
   void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area);
   void urbanizar(ChunkData &c, const Obra &o);
+  void mobiliar(ChunkData &c, Obra &o, Mobiliario::Peca p, float x, float y, float z, float fx, float fz);
+  void mobiliarNaPista(ChunkData &c, Obra &o, std::size_t trecho, const std::function<bool(float, float, float)> &naPista);
+  void posto(ChunkData &c, Obra &o, const std::vector<Vector3> &pts, bool comTotem);
+  void coberturas(ChunkData &c, const MVT::Layer &L, const MVT::Feature &f, int z, int tx, int ty, Obra &o);
   static void solido(Obra &o, float x, float y, float z, float ex, float ez, float hw, float hl, float h);
   void buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const;

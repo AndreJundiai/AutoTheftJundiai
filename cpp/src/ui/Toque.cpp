@@ -17,6 +17,7 @@ BotoesToque botoes() {
   b.freio = {col1, H - 26 - 2 * b.rM - 14 - b.rM};
   b.buzina = {col1 - 2 * b.rM - 14, H - 26 - b.rM};                 // à esquerda do TÁXI (o alto da direita é do minimapa e do GUIA)
   b.guia = {W - 14 - b.rT, 234 + b.rT};                              // abaixo do minimapa (topo, direita)
+  b.camera = {b.guia.x, b.guia.y + 2 * b.rT + 12};                   // embaixo do GUIA
   return b;
 }
 static bool dentro(Vector2 p, Vector2 c, float r) { const float dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy <= (r + 6) * (r + 6); }
@@ -29,7 +30,7 @@ void ler(Toque &tq, FrameInput &in) {
   const int n = GetTouchPointCount();
   const float W = uiW(), H = uiH();
   const BotoesToque b = botoes();
-  bool eA = false, tA = false, gA = false, stickViu = false, camViu = false;
+  bool eA = false, tA = false, gA = false, vA = false, stickViu = false, camViu = false;
   const bool pulavaAntes = tq.freio; tq.freio = tq.buzina = false;
   for (int i = 0; i < n; ++i) {
     const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
@@ -43,6 +44,7 @@ void ler(Toque &tq, FrameInput &in) {
     else if (tq.dirigindo && dentro(p, b.buzina, b.rM)) tq.buzina = true;
     else if (dentro(p, b.taxi, b.rM)) tA = true;
     else if (dentro(p, b.guia, b.rT)) gA = true;
+    else if (tq.dirigindo && dentro(p, b.camera, b.rT)) vA = true;
     else if (tq.stickId < 0 && p.x < W * 0.42f && p.y > H * 0.38f) { tq.stickId = id; tq.stickO = p; stickViu = true; }
     else if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; camViu = true; }
   }
@@ -75,7 +77,8 @@ void ler(Toque &tq, FrameInput &in) {
   in.handbrake = in.handbrake || (tq.dirigindo && tq.freio);
   in.pular = in.pular || (!tq.dirigindo && tq.freio && !pulavaAntes);
   in.run = in.run || (!tq.dirigindo && bruto >= aj.correrA); // joystick perto da borda = correr (como no JS)
-  tq.t = tA; tq.g = gA;
+  if (vA && !tq.v) in.camera = true;
+  tq.t = tA; tq.g = gA; tq.v = vA;
 }
 /** Botão redondo do JS: fundo escuro translúcido, borda clara; amarelo enquanto apertado. */
 static void botao(const Font &f, Vector2 c, float r, const char *rot, float tam, bool apertado) {
@@ -98,7 +101,7 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   DrawCircleV({k.x, k.y + 2}, 25, Color{0, 0, 0, (unsigned char)(60 * a / 255)});
   DrawCircleV(k, 25, Color{255, 255, 255, (unsigned char)(204 * a / 255)});
   botao(fb, b.e, b.rE, "E", 30, tq.e);
-  if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); }
+  if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); botao(fb, b.camera, b.rT, "CÂM", 11, tq.v); }
   else botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio);
   botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
   botao(fb, b.guia, b.rT, "GUIA", 11, tq.g);

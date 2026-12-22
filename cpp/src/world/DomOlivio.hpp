@@ -42,6 +42,12 @@ struct DomPose {
     lx = dx * c - dz * s; lz = dx * s + dz * c;
   }
   /** Dentro da área do Dom + estacionamentos (os prédios genéricos do mapa saem daí)? `pad` alarga. */
+  /** Embaixo do telhado da loja (não chove). */
+  bool noPredio(float wx, float wz) const {
+    if (!ok) return false;
+    float lx, lz; local(wx, wz, lx, lz);
+    return std::fabs(lx) < DomCfg::W / 2 && lz > -DomCfg::D && lz < 0.f;
+  }
   bool naArea(float wx, float wz, float pad = 0) const {
     if (!ok) return false;
     float lx, lz; local(wx, wz, lx, lz);

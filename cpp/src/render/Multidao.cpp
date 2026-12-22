@@ -12,7 +12,7 @@
 namespace {
 // nomes dos clipes em anim_h.glb e anim_m.glb
 constexpr const char *NOME[Multidao::N_CLIPES] = {"parado", "andar", "correr", "acenar", "sentar", "apontar", "comemorar", "empurrar", "pular", "torcer",
-                                                    "conversar", "telefone", "ligacao", "olhar", "espera", "virar", "cair", "pousar", "entrar", "reagir", "fugir", "deitar", "dirigir"};
+                                                    "conversar", "telefone", "ligacao", "olhar", "espera", "virar", "cair", "pousar", "entrar", "reagir", "fugir", "deitar", "dirigir", "pilotar"};
 constexpr int PAI[19] = {-1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17}; // esqueleto comum (tools/blender/humano.py)
 constexpr int PESCOCO = 3, CABECA = 4, MAO_D = 12, COXA_E = 13, COXA_D = 16;
 float difAng(float a) { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }
@@ -25,6 +25,11 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
   char *lista = LoadFileText((dir + "pessoas.txt").c_str());
   if (!lista) { TraceLog(LOG_WARNING, "ATJ: pessoas: lista %spessoas.txt não encontrada", dir.c_str()); return false; }
 
+  if (char *extra = LoadFileText((dir + "pessoas.local.txt").c_str())) { // corpos do Mixamo instalados neste computador (docs/mixamo.md)
+    char *junto = static_cast<char *>(MemAlloc(unsigned(std::strlen(lista) + std::strlen(extra) + 2)));
+    std::strcpy(junto, lista); std::strcat(junto, "\n"); std::strcat(junto, extra);
+    UnloadFileText(extra); UnloadFileText(lista); lista = junto;
+  }
   // tabela de locs do shader do mundo + os atributos de osso (mesmo programa: os uniforms de luz e névoa valem)
   locsSkin = static_cast<int *>(MemAlloc(RL_MAX_SHADER_LOCATIONS * sizeof(int)));
   std::memcpy(locsSkin, f.sh.locs, RL_MAX_SHADER_LOCATIONS * sizeof(int));
@@ -63,7 +68,10 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
   }
   UnloadFileText(lista);
   for (int g = 0; g < 2; ++g) {
-    anims[g] = LoadModelAnimations((dir + (g ? "anim_m.glb" : "anim_h.glb")).c_str(), &animCount[g]);
+    std::string arq = dir + (g ? "anim_m" : "anim_h");
+    arq += FileExists((arq + ".local.glb").c_str()) ? ".local.glb" : ".glb"; // .local: com as animações do Mixamo (fora do Git)
+    anims[g] = LoadModelAnimations(arq.c_str(), &animCount[g]);
+    TraceLog(LOG_INFO, "ATJ: animações: %s (%d clipes)", arq.c_str(), animCount[g]);
     for (int c = 0; c < N_CLIPES; ++c) {
       clipe[g][c] = 0;
       for (int a = 0; a < animCount[g]; ++a) if (std::strstr(anims[g][a].name, NOME[c])) { clipe[g][c] = a; break; }
@@ -76,6 +84,27 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
     const Vector3 p[8] = {{-h.x, -h.y, -h.z}, {h.x, -h.y, -h.z}, {h.x, h.y, -h.z}, {-h.x, h.y, -h.z}, {-h.x, -h.y, h.z}, {h.x, -h.y, h.z}, {h.x, h.y, h.z}, {-h.x, h.y, h.z}};
     constexpr int F[6][4] = {{4, 5, 6, 7}, {1, 0, 3, 2}, {5, 1, 2, 6}, {0, 4, 7, 3}, {7, 6, 2, 3}, {0, 1, 5, 4}};
     for (int f = 0; f < 6; ++f) m.quadOut(p[F[f][0]], p[F[f][1]], p[F[f][2]], p[F[f][3]], f == 0 ? Color{120, 170, 220, 255} : Color{24, 25, 30, 255}, {0, 0, 0});
+    MeshData k; // capacete: casca de 13,5 cm com a viseira escura na frente
+    constexpr int U = 14, V = 8; const Vector3 r{0.128f, 0.140f, 0.150f};
+    auto P = [&](int u, int v) { const float a = 2 * PI * float(u) / U, b = PI * (0.80f * float(v) / V); return Vector3{r.x * std::sin(b) * std::sin(a), r.y * std::cos(b), r.z * std::sin(b) * std::cos(a)}; };
+    for (int v = 0; v < V; ++v) for (int u = 0; u < U; ++u) {
+      const bool viseira = v >= 3 && v <= 5 && (u < 3 || u >= U - 3);
+      k.quadOut(P(u, v), P(u + 1, v), P(u + 1, v + 1), P(u, v + 1), viseira ? Color{18, 20, 26, 255} : v == 2 ? Color{210, 60, 40, 255} : Color{232, 232, 236, 255}, {0, 0, 0});
+    }
+    capacete = k.upload();
+    MeshData u; // guarda-chuva: cabo e pano de 8 gomos (a cor vem do material); origem na mão
+    { constexpr float R = 0.56f, Y = 0.62f; const Vector3 topo{0, Y + 0.26f, 0};
+      auto B = [&](int q) { const float a = 2 * PI * float(q) / 8; return Vector3{R * std::sin(a), Y, R * std::cos(a)}; };
+      auto M = [&](int q) { const float a = 2 * PI * float(q) / 8; return Vector3{R * 0.55f * std::sin(a), Y + 0.19f, R * 0.55f * std::cos(a)}; };
+      for (int q = 0; q < 8; ++q) for (int lado = 0; lado < 2; ++lado) {
+        const Color cc = lado ? Color{150, 150, 150, 255} : Color{255, 255, 255, 255};
+        const Vector3 a = B(q), b = B(q + 1), d = M(q + 1), e = M(q);
+        if (lado) { u.quad(a, e, d, b, cc); u.tri(e, topo, d, cc); } else { u.quad(a, b, d, e, cc); u.tri(e, d, topo, cc); }
+      }
+      constexpr float r = 0.009f; const Vector3 h[4] = {{-r, 0, -r}, {r, 0, -r}, {r, 0, r}, {-r, 0, r}};
+      for (int q = 0; q < 4; ++q) { const Vector3 a = h[q], b = h[(q + 1) % 4]; u.quadOut({a.x, -0.12f, a.z}, {b.x, -0.12f, b.z}, {b.x, topo.y + 0.05f, b.z}, {a.x, topo.y + 0.05f, a.z}, Color{40, 40, 44, 255}, {0, 0.4f, 0}); }
+    }
+    guardaChuva = u.upload();
     fone = m.upload(); matFone = LoadMaterialDefault(); matFone.shader = f.sh;
   }
   int nm = 0;
@@ -94,7 +123,7 @@ void Multidao::unload() {
   n = 0;
   nFig = 0;
   for (int g = 0; g < 2; ++g) { if (anims[g]) UnloadModelAnimations(anims[g], animCount[g]); anims[g] = nullptr; animCount[g] = 0; }
-  if (fone.vertexCount) { UnloadMesh(fone); matFone.shader = Shader{rlGetShaderIdDefault(), rlGetShaderLocsDefault()}; UnloadMaterial(matFone); fone = Mesh{}; }
+  if (fone.vertexCount) { UnloadMesh(fone); UnloadMesh(capacete); UnloadMesh(guardaChuva); matFone.shader = Shader{rlGetShaderIdDefault(), rlGetShaderLocsDefault()}; UnloadMaterial(matFone); fone = Mesh{}; }
   if (locsSkin) MemFree(locsSkin);
   locsSkin = nullptr;
 }
@@ -227,6 +256,12 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     }
   }
   if (inclina != 0) for (int b : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) rot[b] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, inclina), rot[b]); // corpo à frente (disparada, ladeira)
+  const bool sombrinha = comGuardaChuva(id, c);
+  if (sombrinha) { // braço direito dobrado, a mão na frente do peito segurando o cabo (rotações globais a partir do repouso a 45°)
+    const Vector3 rep45{-0.7071f, -0.7071f, 0};
+    rot[MAO_D - 2] = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({-0.22f, -0.93f, 0.28f}));
+    rot[MAO_D - 1] = rot[MAO_D] = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({0.28f, 0.62f, 0.72f}));
+  }
   // cabeça: acompanha o jogador que passa perto; sem ninguém, passeia devagar
   if (perto && c != DEITAR && c != TELEFONE && c != ENTRAR) {
     static float semMemoria; // figurante: a cabeça depende só da distância
@@ -239,7 +274,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     rot[CABECA] = QuaternionMultiply(QuaternionFromAxisAngle({0, 1, 0}, cab), rot[CABECA]);
   }
   encadear(rep);
-  if (perto && chao && c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PULAR) pesNoChao(rep, x, z, yaw, escala[t]);
+  if (perto && chao && c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR) pesNoChao(rep, x, z, yaw, escala[t]);
   // matriz de cada osso: tira a posição de repouso (que não tem rotação), gira e leva para a pose
   for (int b = 0; b < OSSOS; ++b) {
     Matrix k = QuaternionToMatrix(rot[b]);
@@ -247,11 +282,27 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     k.m12 = pos[b].x - j.x; k.m13 = pos[b].y - j.y; k.m14 = pos[b].z - j.z;
     m.boneMatrices[b] = k;
   }
-  const Matrix corpo = MatrixMultiply(MatrixMultiply(MatrixScale(escala[t], escala[t], escala[t]), MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
+  const Matrix tam = MatrixScale(escala[t], escala[t], escala[t]);
+  // no banco, o quadril da pose vai exatamente para a origem do assento (vale para qualquer altura de pessoa)
+  const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
+                               : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
   const int malha = perto ? 0 : 1;
   rlEnableShader(skin.id);
   rlSetUniformMatrices(skin.locs[SHADER_LOC_MATRIX_BONETRANSFORMS], m.boneMatrices, m.skeleton.boneCount);
   DrawMesh(m.meshes[malha], m.materials[m.meshMaterial[malha]], corpo);
+  if (c == PILOTAR) { // capacete preso à cabeça
+    fim();
+    DrawMesh(capacete, matFone, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixTranslate(0, 0.105f, 0.02f), QuaternionToMatrix(rot[CABECA])), MatrixTranslate(pos[CABECA].x, pos[CABECA].y, pos[CABECA].z)), corpo));
+    comecar();
+  }
+  if (sombrinha) {
+    fim();
+    static constexpr Color CORES[5] = {{28, 30, 36, 255}, {150, 28, 34, 255}, {34, 62, 118, 255}, {60, 60, 64, 255}, {196, 150, 40, 255}};
+    matFone.maps[MATERIAL_MAP_DIFFUSE].color = CORES[(id * 3) % 5];
+    DrawMesh(guardaChuva, matFone, MatrixMultiply(MatrixTranslate(pos[MAO_D].x + 0.02f, pos[MAO_D].y + 0.05f, pos[MAO_D].z + 0.04f), corpo));
+    matFone.maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
+    comecar();
+  }
   if (perto && (c == TELEFONE || c == LIGACAO) && (!e || e->mist > 0.6f)) { // aparelho na palma da mão direita
     fim();
     constexpr float R = 0.70710678f; // repouso: braço a 45°; y = ao longo da mão, z = para fora da palma
@@ -259,4 +310,10 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     DrawMesh(fone, matFone, MatrixMultiply(MatrixMultiply(naMao, MatrixMultiply(QuaternionToMatrix(rot[MAO_D]), MatrixTranslate(pos[MAO_D].x, pos[MAO_D].y, pos[MAO_D].z))), corpo));
     comecar();
   }
+}
+
+void Multidao::desenharNoBanco(int t, Clipe c, float fase, const Matrix &base, int id) {
+  assento = &base;
+  desenhar(t, c, fase, base.m12, base.m13 - 0.6f, base.m14, std::atan2(base.m8, base.m10), id);
+  assento = nullptr;
 }

@@ -1,0 +1,24 @@
+#pragma once
+#include "render/MeshData.hpp"
+#include <string>
+/**
+ * MOBILIÁRIO URBANO feito no Blender (tools/blender/mobiliario.py e predios.py → data/models/rua/<peça>.glb): bancos, lixeiras, orelhões,
+ * placas, bueiros, lombadas, rampas de acessibilidade, posto de gasolina e peças dos prédios (caixa-d'água, antena, ar-condicionado, portão).
+ * Os modelos ficam na memória (CPU), carregados uma vez antes dos blocos do mapa; as threads de carregamento copiam os
+ * triângulos para a malha da célula (sem desenho extra por peça). Depois de carregar() é só leitura: seguro entre threads.
+ */
+namespace Mobiliario {
+enum Peca { BANCO, LIXEIRA, ORELHAO, HIDRANTE, PARE, PLACA_40, PLACA_60, PLACA_PEDESTRE, BUEIRO, BOCA_LOBO, LOMBADA, RAMPA, JARDINEIRA, BICICLETARIO, BOMBA, TOTEM,
+            CAIXA_DAGUA, ANTENA, AR_CONDICIONADO, PORTAO, N_PECAS };
+/** Lê as peças da pasta (`.../models/rua`); devolve quantas abriram. */
+int carregar(const std::string &pasta);
+bool tem(Peca p);
+/**
+ * Acrescenta a peça em (x,y,z), com a frente para (fx,fz) (unitário). `largura` estica no eixo da largura (lombada = largura da rua).
+ * `subida` e `lateral`: inclinação do chão (m/m) na direção da frente e da esquerda da peça (tampas e lombadas deitam na ladeira).
+ * `perto` recebe a versão detalhada e `longe` a simples (pode ser nula: peça que some de longe).
+ */
+void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z, float fx, float fz, float largura = 1.f, float subida = 0.f, float lateral = 0.f);
+/** Meia largura, meia profundidade e altura do colisor (0 = sem colisão). De colisores.txt. */
+bool colisor(Peca p, float &hw, float &hl, float &h, float &dz);
+}

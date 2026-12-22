@@ -7,8 +7,10 @@
  * Uma malha por tipo, compartilhada por todos os carros: a cor da pintura entra na hora do desenho (sem cópia por cor).
  * Cada tipo tem uma versão de perto e uma de longe. As medidas abaixo valem para a física e para o script.
  */
-enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, COUNT };
+enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, COUNT };
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
+/** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); moto, ônibus, caminhão, viatura e ambulância são do trânsito. */
+constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO; }
 
 struct CarSpec {
   const char *nome;
@@ -18,17 +20,25 @@ struct CarSpec {
   float roofK;               // largura do teto em relação à carroceria
   float wheelR, wheelX, wheelZ; // raio, distância lateral e longitudinal das rodas
   float massKg;
+  float torque;              // N·m no motor
+  float rodaTras = 0;        // z das rodas de trás quando não é simétrico (0 = -wheelZ)
 };
 const CarSpec &carSpec(CarType t);
 
 namespace ModelosCarro {
-/** Carrega os 7 tipos de `pasta` (uma vez, fora do laço). */
-bool carregar(const char *pasta);
+/** O que se mexe num carro: portas da frente (0..1), volante (-1 esquerda .. 1 direita) e luzes. */
+struct Pose { float portaE = 0, portaD = 0, volante = 0; bool freio = false, setaE = false, setaD = false; float dano[4] = {0, 0, 0, 0}; }; // dano: amassado na frente, atrás, à esquerda, à direita
+/** Carrega todos os tipos de `pasta` (uma vez, fora do laço). `mundo`: shader do mundo (uniforms das peças móveis). */
+bool carregar(const char *pasta, const Shader &mundo);
 void descarregar();
 /** Quadril do motorista no espaço do carro (x positivo = lado esquerdo, o do volante no Brasil). */
 Vector3 banco(CarType t);
-/** Carroceria na cor pedida. */
-void desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, bool longe);
+/** Carroceria na cor pedida (de perto, sem os vidros: ver desenharVidros). */
+void desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, bool longe, const Pose &pose = {});
+/** Vidros transparentes do modelo de perto: depois de tudo que é opaco, entre comecarVidros e fimVidros. */
+void comecarVidros();
+void desenharVidros(CarType t, const Material &mat, const Matrix &m, const Pose &pose = {});
+void fimVidros();
 /** Uma roda (eixo = Y local). */
 void desenharRoda(CarType t, const Material &mat, const Matrix &m, bool longe);
 }

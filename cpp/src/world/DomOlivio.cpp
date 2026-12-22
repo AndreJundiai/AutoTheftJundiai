@@ -2,6 +2,7 @@
 #include "map/ChunkBuilder.hpp"
 #include "physics/Physics.hpp"
 #include "render/MeshData.hpp"
+#include "map/Cenario.hpp"
 #include "rlgl.h"
 #include <algorithm>
 #include <cstring>
@@ -270,27 +271,13 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
     o.box(lx, -0.5f, -D / 2 + 3, LOT / 2, 0.58f, (D + 6) / 2, VAGA, 10, branco, 4);
     o.cor(lx, -0.5f, -D / 2 + 3, LOT / 2, 0.58f, (D + 6) / 2, hex(0x5a5b5e), 0x33);
   }
-  // palmeiras: tronco sextavado + 9 folhas
+  // palmeiras: as mesmas do resto da cidade (map/Cenario), só na versão detalhada
   const float palmX[4] = {-W / 2 - 6, -W / 2 - LOT, W / 2 + 4, W / 2 + LOT - 2}, palmZ[3] = {2, -14, -30};
-  int ip = 0;
-  for (float px : palmX) for (float pz : palmZ) {
-    const float giro = ip++ * 1.7f;
-    for (int k = 0; k < 6; ++k) {
-      const float a0 = k * PI / 3, a1 = (k + 1) * PI / 3;
-      const Vector3 A0 = o.W(px + std::cos(a0) * 0.26f, 0, pz + std::sin(a0) * 0.26f), B0 = o.W(px + std::cos(a1) * 0.26f, 0, pz + std::sin(a1) * 0.26f);
-      const Vector3 C0 = o.W(px + std::cos(a1) * 0.16f, 7, pz + std::sin(a1) * 0.16f), D0 = o.W(px + std::cos(a0) * 0.16f, 7, pz + std::sin(a0) * 0.16f);
-      const Vector2 t{(BRANCO.x + 8) / A, (BRANCO.y + 8) / A};
-      mFora.quadUV(A0, D0, C0, B0, t, t, t, t, hex(0x8a7a60));
-    }
-    for (int k = 0; k < 9; ++k) { // folha: plano inclinado saindo do topo, visível dos dois lados
-      const float a = giro + k * 2 * PI / 9, ca = std::cos(a), sa = std::sin(a);
-      const float r1 = 3.4f * std::sin(1.15f), y1 = 7 + 3.4f * std::cos(1.15f) - 1.2f;
-      auto P = [&](float along, float side, float y) { return o.W(px + ca * along - sa * side, y, pz + sa * along + ca * side); };
-      const Vector3 A0 = P(0, -0.4f, 7), B0 = P(0, 0.4f, 7), C0 = P(r1, 0.4f, y1), D0 = P(r1, -0.4f, y1);
-      const Vector2 t{(BRANCO.x + 8) / A, (BRANCO.y + 8) / A};
-      mFora.quadUV(A0, B0, C0, D0, t, t, t, t, hex(0x4f8a35)); mFora.quadUV(A0, D0, C0, B0, t, t, t, t, hex(0x4f8a35));
-    }
-  }
+  { const std::size_t v0 = mFora.uv.size() / 2; const float mat0 = mFora.mat, param0 = mFora.param;
+    MeshData descarte; int ip = 0;
+    for (float px : palmX) for (float pz : palmZ) { const Vector3 q = o.W(px, 0, pz); Cenario::palmeira({mFora, descarte}, q.x, q.y, q.z, 1.1f, 0.12f + 0.035f * float(ip++)); }
+    for (std::size_t v = v0; v < mFora.uv.size() / 2; ++v) { mFora.uv[v * 2] = (BRANCO.x + 8) / A; mFora.uv[v * 2 + 1] = (BRANCO.y + 8) / A; } // esta malha usa o atlas: aponta para o branco
+    mFora.mat = mat0; mFora.param = param0; }
   // paredes como colisão (frente com o vão da porta)
   const float t2 = T / 2;
   colisor(-W / 2 + t2, -D / 2, t2, D / 2); colisor(W / 2 - t2, -D / 2, t2, D / 2); colisor(0, -D + t2, W / 2, t2);

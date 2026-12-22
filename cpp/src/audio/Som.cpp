@@ -1,10 +1,12 @@
 #include "audio/Som.hpp"
 #include "raylib.h"
+#include <cstdint>
 #include <atomic>
 #include <cmath>
 
 namespace {
 constexpr int RATE = 44100;
+std::atomic<float> aChuva{0.f};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -32,7 +34,7 @@ void cbMotor(void *buf, unsigned int frames) {
 void cbEfeitos(void *buf, unsigned int frames) {
   static float t = 0, p1 = 0, p2 = 0, h1 = 0, h2 = 0, bat = 0;
   // ambiente: ruído grave filtrado (cidade ao longe); passos: estalo curto de ruído; passarinho: piado em varredura
-  static float amb1 = 0, amb2 = 0, passoFase = 0, passoEnv = 0, passoLp = 0, passaroT = 2.f, pioT = -1, pioF = 0, pioPh = 0;
+  static float ch1 = 0, ch2 = 0, amb1 = 0, amb2 = 0, passoFase = 0, passoEnv = 0, passoLp = 0, passaroT = 2.f, pioT = -1, pioF = 0, pioPh = 0;
   static int pios = 0;
   float *o = static_cast<float *>(buf);
   const float sv = aSirene.load(), bz = aBuzina.load();
@@ -47,6 +49,8 @@ void cbEfeitos(void *buf, unsigned int frames) {
     const float va = aAmb.load(std::memory_order_relaxed);
     amb1 += (noise() - amb1) * 0.02f; amb2 += (amb1 - amb2) * 0.05f;
     s += amb2 * va * 3.2f;
+    // ---- chuva: chiado de faixa média com um fundo grave ----
+    if (const float vc = aChuva.load(std::memory_order_relaxed); vc > 0.01f) { const float n = noise(); ch1 += (n - ch1) * 0.42f; ch2 += (n - ch2) * 0.06f; s += (ch1 - ch2) * vc * 0.085f + ch2 * vc * 0.14f; }
     // ---- passos ----
     const float pe = aPe.load(std::memory_order_relaxed);
     if (pe > 0.5f) {
@@ -97,5 +101,6 @@ void ambiente(float pe, bool noite) {
   if (!ok) return;
   aPe = pe; aAmb = noite ? 0.03f : 0.055f; aPassaro = noite || pe < 0 ? 0.f : 1.f;
 }
+void chuva(float forca) { aChuva = forca; }
 void ligar(bool sim) { if (ok) SetMasterVolume(sim ? 1.f : 0.f); }
 }

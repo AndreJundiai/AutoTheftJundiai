@@ -11,6 +11,7 @@
  */
 namespace Shadow {
 constexpr int RES = 2048;          // Alto (PC)
+constexpr int RES_ULTRA = 4096;    // Ultra: sombra nítida
 constexpr int RES_CELULAR = 1024;  // Médio e Baixo: 1/4 dos texels a preencher (celular)
 constexpr float AREA = 300.f;
 struct State { RenderTexture2D rt{}; Camera3D cam{}; Matrix vp{}; bool ok = false; int res = RES; };

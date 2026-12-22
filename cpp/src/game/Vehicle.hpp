@@ -16,6 +16,20 @@ struct AjusteCambio {
 };
 inline constexpr AjusteCambio AJUSTE_CAMBIO{};
 
+/** AJUSTE DA DIRIGIBILIDADE (dados). Os torques e massas de cada modelo ficam em CarSpec. */
+struct AjusteCarro {
+  float arrasto = 0.42f;      // N por (m/s)²: 0,5 · ar · Cd · área frontal de um carro de passeio
+  float aderencia = 0.9f;     // N por (m/s)² para baixo: a carroceria não decola em lombada e topo de ladeira
+  float parado = 0.7f;        // m/s: abaixo disto, sem acelerar, o freio segura o carro na ladeira
+  float freioMotor = 0.02f;   // fração do freio quando solta o acelerador
+  float pesoNoAr = 5.f;       // m/s² a mais de queda com as 4 rodas no ar: assenta logo depois do topo da ladeira
+  float molaHz = 1.7f, molaAmort = 0.75f; // suspensão: frequência e amortecimento (0,5 do Jolt quica)
+  float volanteRapidez = 6.f; // 1/s
+  float esterco = 34.f, estercoRapido = 9.f; // graus das rodas da frente parado e a 35 m/s
+  float batidaMin = 3.2f, batidaDano = 0.055f; // m/s de tranco para amassar; dano por m/s acima disso
+};
+inline constexpr AjusteCarro AJUSTE_CARRO{};
+
 /** Comandos do motorista (vêm do teclado, do joystick de toque ou da IA). Separado da física. */
 struct DriveInput { float throttle = 0, steer = 0, brake = 0, handbrake = 0; };
 
@@ -27,8 +41,17 @@ struct DriveInput { float throttle = 0, steer = 0, brake = 0, handbrake = 0; };
  */
 class Vehicle {
 public:
+  float aderenciaPista = 1.f; // atrito dos pneus: 1 seco, menos na chuva (world/Clima)
   void create(Physics &phys, JPH::RVec3 pos, float headingRad, CarType type, Color color);
-  void drive(Physics &phys, const DriveInput &in);
+  /** `dt`: duração do quadro (arrasto do ar e batidas). */
+  void drive(Physics &phys, const DriveInput &in, float dt);
+  /** Matriz do banco do motorista no mundo (Multidao::desenharNoBanco). */
+  Matrix banco(Physics &phys) const;
+  /** Vidros transparentes: no passo dos vidros (ModelosCarro::comecarVidros). */
+  void drawVidros(Physics &phys, const Material &mat) const;
+  /** O que se vê do carro: portas, volante, freio, setas e amassados. */
+  ModelosCarro::Pose pose() const;
+  void consertar() { for (float &d : dano) d = 0; }
   /** `longe`: versão simples do modelo (mapa de sombra, carro distante). */
   void draw(Physics &phys, const Material &mat, bool longe = false) const;
   /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
@@ -42,7 +65,13 @@ public:
   CarType type = CarType::SEDAN;
   float piso = 0;    // m: altura do piso desenhado acima do chão da física (as rodas não afundam no asfalto)
   float porta[2] = {0, 0}; // abertura das portas da frente (0 fechada .. 1 aberta): esquerda, direita
+  float volante = 0;       // -1 esquerda .. 1 direita (suavizado: o volante e as rodas não pulam)
+  float dano[4] = {0, 0, 0, 0}; // amassado: frente, trás, esquerda, direita (0..1)
+  bool freando = false;
+  int seta = 0;            // -1 esquerda, 1 direita (pisca)
   Color cor = WHITE; // pintura (o carro roubado do trânsito passa a cor dele para cá)
 private:
+  JPH::Vec3 vAntes = JPH::Vec3::sZero(); // velocidade no quadro anterior (batida = mudança brusca)
+  float tSeta = 0;         // s até a seta desligar sozinha
   JPH::Ref<JPH::VehicleConstraint> vc;
 };

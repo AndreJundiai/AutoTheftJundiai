@@ -24,6 +24,7 @@ in vec4 vertexBoneIndices; in vec4 vertexBoneWeights; // pessoas da rua (render/
 uniform mat4 mvp; uniform mat4 matModel;
 uniform float time;
 uniform mat4 boneMatrices[24]; uniform float uSkin; // uSkin = 1 só enquanto a Multidao desenha
+uniform vec4 uPecas; uniform vec3 uDobra; uniform vec3 uVolante; uniform vec4 uDano; uniform vec2 uMeia; // uDano: amassado frente, trás, esquerda, direita (0..1); uMeia: meia largura e meio comprimento · carro: abertura das portas (rad), giro do volante; dobradiça; centro do volante
 out vec2 fragTexCoord; out vec2 fragInf; out vec4 fragColor; out vec3 fragPos; out vec3 fragNormal;
 void main() {
   fragTexCoord = vertexTexCoord; fragInf = vertexTexCoord2; fragColor = vertexColor;
@@ -32,6 +33,22 @@ void main() {
     mat4 sk = vertexBoneWeights.x * boneMatrices[int(vertexBoneIndices.x)] + vertexBoneWeights.y * boneMatrices[int(vertexBoneIndices.y)]
             + vertexBoneWeights.z * boneMatrices[int(vertexBoneIndices.z)] + vertexBoneWeights.w * boneMatrices[int(vertexBoneIndices.w)];
     p = sk * p; n = mat3(sk) * n;
+  }
+  if (uDano.x + uDano.y + uDano.z + uDano.w > 0.0) { // lataria amassada: a chapa entra na direção da batida, com ondulação
+    float o1 = sin(p.x * 7.0 + p.y * 9.0) * 0.5 + 0.5, o2 = sin(p.z * 6.0 - p.y * 8.0) * 0.5 + 0.5;
+    float a = smoothstep(0.45, 1.0, p.z / uMeia.y) * uDano.x, b = smoothstep(0.45, 1.0, -p.z / uMeia.y) * uDano.y;
+    float l = smoothstep(0.55, 1.0, p.x / uMeia.x) * uDano.z, r = smoothstep(0.55, 1.0, -p.x / uMeia.x) * uDano.w;
+    p.z += (b - a) * (0.16 + 0.34 * o1); p.x += (r - l) * (0.05 + 0.17 * o2); p.y += (a + b) * 0.10 * (o1 - 0.35);
+    n = normalize(n + vec3(o2 - 0.5, o1 - 0.5, o1 * o2 - 0.25) * (a + b + l + r) * 0.9);
+  }
+  float pt = floor((vertexTexCoord2.x - floor(vertexTexCoord2.x + 0.5)) * 20.0 + 0.5); // peça móvel do carro (tools/blender/carros.py, PARTES)
+  if (pt > 0.5 && pt < 2.5) { // portas da frente: giram na dobradiça
+    float e = pt < 1.5 ? 1.0 : -1.0, a = pt < 1.5 ? -uPecas.x : uPecas.y, s = sin(a), k = cos(a);
+    vec3 o = vec3(uDobra.x * e, 0.0, uDobra.z), q = p.xyz - o;
+    p.xyz = o + vec3(q.x * k + q.z * s, q.y, q.z * k - q.x * s); n = vec3(n.x * k + n.z * s, n.y, n.z * k - n.x * s);
+  } else if (pt > 2.5 && pt < 3.5) { // volante: gira no eixo da coluna (28 graus de inclinação)
+    vec3 e = vec3(0.0, -0.46947, 0.88295), q = p.xyz - uVolante; float s = sin(uPecas.z), k = cos(uPecas.z);
+    p.xyz = uVolante + q * k + cross(e, q) * s + e * (dot(e, q) * (1.0 - k)); n = n * k + cross(e, n) * s + e * (dot(e, n) * (1.0 - k));
   }
   if (vertexTexCoord2.x > 20.5 && vertexTexCoord2.x < 21.5) { // folhagem: uv.y = quanto balança (0 no galho, 1 na ponta)
     float a = time * 1.3 + p.x * 0.35 + p.z * 0.27;
@@ -52,6 +69,9 @@ uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; unifo
 uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants; // gente de verdade (render/Gente): w = liga; xyz = tom de pele
 uniform vec4 uLuz[12]; uniform float uNLuz;     // postes acesos mais perto: posição e força
 uniform vec4 uFarol; uniform vec3 uFarolDir;    // farol do carro do jogador (w = força) e para onde aponta
+uniform vec4 uLuzes;                            // carro: freio, seta esquerda, seta direita, farol aceso
+uniform float uMolhado; uniform float uChuva;    // clima (world/Clima): chão molhado e chuva caindo, 0..1
+uniform float uDetalhe;                         // 0 = Baixo/Médio, 1 = Alto e Ultra: relevo fino das superfícies perto da câmera
 uniform float uClarao;                          // clarão do sol no horizonte (0 à noite)
 out vec4 finalColor;
 
@@ -84,6 +104,25 @@ vec3 luzesDaNoite(vec3 P, vec3 N) {
   }
   return soma;
 }
+// reflexo das lâmpadas e do farol no chão molhado
+vec3 luzNoMolhado(vec3 P, vec3 N, vec3 V, float dureza) {
+  vec3 soma = vec3(0.0), R = reflect(-V, N);
+  for (int i = 0; i < 12; i++) {
+    if (float(i) >= uNLuz) break;
+    vec3 L = uLuz[i].xyz - P; float d2 = dot(L, L);
+    if (d2 > 1600.0) continue;
+    L *= inversesqrt(d2);
+    vec3 e = vec3(R.x - L.x, (R.y - L.y) * 0.32, R.z - L.z); // esticado na vertical, como no asfalto de verdade
+    soma += vec3(1.0, 0.74, 0.42) * (uLuz[i].w * exp(-dot(e, e) * dureza) * (1.0 - d2 / 1600.0));
+  }
+  return soma;
+}
+// relevo fino: inclina a normal pelo ruído (só perto; `esc` = grãos por metro, `k` = força)
+vec3 relevo(vec3 N, vec2 p, float esc, float k) {
+  float a = vnoise(p * esc); vec2 g = vec2(vnoise(p * esc + vec2(0.35, 0.0)), vnoise(p * esc + vec2(0.0, 0.35))) - a;
+  vec3 T = normalize(abs(N.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), N)), B = cross(N, T);
+  return normalize(N - (T * g.x + B * g.y) * k);
+}
 float sombra(vec3 p, vec3 n) {
   vec4 lp = lightVP * vec4(p + n * 0.12, 1.0);
   vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
@@ -102,13 +141,13 @@ void main() {
   vec3 V = camPos - fragPos; float dist = length(V); V /= dist;
   float dn = dist * fogDensity, f = clamp(1.0 - exp(-dn * dn), 0.0, 1.0), cl = max(dot(-V, sunDir), 0.0); cl *= cl;
   vec3 nev = fogColor + sunCol * uClarao * cl * cl;
-  if (f > 0.985 && m > 0.5) { finalColor = vec4(nev, 1.0); return; }
+  if (f > 0.985 && m > 0.5) { finalColor = vec4(nev, m > 25.5 ? 0.0 : 1.0); return; }
   vec2 uv = fragTexCoord;
   vec3 P = fragPos, N = normalize(fragNormal);
   vec3 vc = fragColor.rgb;
   vec3 vq = floor(vc * 255.0 + 0.5) / 255.0; // cor exata do vértice: a interpolada varia no último bit e o hash virava chuvisco
   vec2 wuv = max(fwidth(uv), vec2(1e-4));    // tamanho do pixel em metros da superfície
-  vec3 c; vec3 emis = vec3(0.0); float refl = 0.0, brilho = 0.0; // brilho: força do reflexo do sol
+  vec3 c; vec3 emis = vec3(0.0); float refl = 0.0, brilho = 0.0, alfa = 1.0; // brilho: força do reflexo do sol
   if (m < 0.5) {
     vec4 t = texture(texture0, fragTexCoord) * (fragInf.y < -0.5 ? vec4(1.0) : colDiffuse) * fragColor; // -1: peça de carro sem pintura
     if (t.a < 0.05) discard;
@@ -300,10 +339,35 @@ void main() {
     c = vc * 0.7; refl = 0.75; brilho = 1.0;
   } else if (m < 24.5) { // FAROL
     c = vc; emis = vec3(1.0, 0.95, 0.8) * night * 1.4;
-  } else { // LANTERNA
-    c = vc; emis = vec3(0.9, 0.06, 0.05) * night * 1.1;
+  } else if (m < 25.5) { // LANTERNA: posição à noite, forte no freio
+    c = vc; emis = vec3(0.9, 0.06, 0.05) * (night * 0.7 + uLuzes.x * 1.3);
+  } else { // VIDRO transparente (carros de perto): escuro de frente, espelha o céu de lado
+    c = vc * 0.5; refl = 0.75; brilho = 1.0; alfa = 0.34 + 0.56 * pow(1.0 - abs(dot(V, N)), 2.5);
   }
+  if (m < 0.5) { float pt = floor((fragInf.x - m) * 20.0 + 0.5); if (pt > 8.5) emis = vc * 0.75; else if (pt > 6.5) emis = vec3(1.0, 0.45, 0.04) * 1.2 * (pt < 7.5 ? uLuzes.y : uLuzes.z); } // setas
 
+  // ---------------- relevo fino e água da chuva ----------------
+  float longeD = 1.0 - smoothstep(14.0, 30.0, dist), poca = 0.0;
+  if (uDetalhe > 0.5 && longeD > 0.0) {
+    if (m > 11.5 && m < 12.5) N = relevo(N, P.xz, 38.0, 0.34 * longeD);
+    else if (m > 12.5 && m < 13.5) N = relevo(N, P.xz, 21.0, 0.22 * longeD);
+    else if (m > 0.5 && m < 7.5 && refl < 0.01) N = relevo(N, uv, 17.0, 0.16 * longeD); // reboco
+    else if (m > 9.5 && m < 10.5) N = relevo(N, uv, 6.0, 0.30 * longeD);
+  }
+  if (uMolhado > 0.0 && (m < 18.5 || m > 20.5)) {
+    float cima = smoothstep(0.35, 0.9, N.y);
+    if (m > 11.5 && m < 13.5) { // rua e calçada: escurecem, espelham o céu e juntam poças
+      poca = smoothstep(0.60, 0.74, vnoise(P.xz * 0.21 + 5.0) * 0.72 + vnoise(P.xz * 1.3) * 0.28) * smoothstep(0.35, 0.9, uMolhado) * (m < 12.5 ? 1.0 : 0.55);
+      c *= mix(1.0, 0.56, uMolhado); c = mix(c, c * 0.55, poca);
+      N = normalize(mix(N, vec3(0.0, 1.0, 0.0), poca * 0.95));
+      if (poca > 0.05 && uChuva > 0.05 && dist < 28.0) { // anéis dos pingos na poça
+        vec2 g = P.xz * 3.2, id = floor(g), q = fract(g) - 0.5; float h1 = hh(id), fase = fract(time * (1.1 + h1) + h1 * 7.0), rr = length(q);
+        float onda = sin((rr - fase * 0.5) * 42.0) * smoothstep(0.09, 0.0, abs(rr - fase * 0.5)) * (1.0 - fase) * step(h1, 0.25 + 0.75 * uChuva);
+        N = normalize(N + vec3(q.x, 0.0, q.y) / (rr + 0.02) * onda * 0.35);
+      }
+      refl = mix(refl, 0.42 + 0.45 * poca, uMolhado); brilho = mix(brilho, 0.35, uMolhado);
+    } else if (m < 21.5) c *= 1.0 - 0.26 * uMolhado * cima;
+  }
   // ---------------- LUZ: sol (com sombra) + céu/chão ----------------
   float nd = max(dot(N, sunDir), 0.0), sh = nd <= 0.0 ? 0.0 : shadowOn > 0.5 ? sombra(P, N) : 1.0; // de costas para o sol já não recebe luz
   vec3 amb = mix(ambGround, ambSky, N.y * 0.5 + 0.5);
@@ -313,6 +377,7 @@ void main() {
   if (m > 18.5 && m < 20.5) { // dentro dos prédios: luz branca-quente das lâmpadas, de cima, sem sol nem sombra do telhado
     col = m > 19.5 ? c * 1.35 : c * (vec3(1.0, 0.97, 0.9) * (0.72 + 0.28 * (N.y * 0.5 + 0.5)));
   }
+  if (uMolhado > 0.0 && night > 0.05 && m > 11.5 && m < 13.5) col += luzNoMolhado(P, N, V, mix(26.0, 90.0, poca)) * (uMolhado * night * (0.30 + 0.55 * poca));
   if (refl > 0.0) {
     float fr = pow(1.0 - max(dot(V, N), 0.0), 3.0);
     vec3 R = reflect(-V, N);
@@ -321,7 +386,7 @@ void main() {
     if (brilho > 0.0) col += sunCol * (brilho * sh * pow(max(dot(R, sunDir), 0.0), m > 11.5 && m < 12.5 ? 14.0 : 90.0) * (1.0 - 0.75 * night));
   }
   col = min(col, 0.78 + 0.22 * (1.0 - exp(-max(col - 0.78, 0.0) * 3.0))); // ombro suave: os claros não estouram
-  finalColor = vec4(mix(col, nev, f), m < 0.5 ? fragColor.a * colDiffuse.a : 1.0);
+  finalColor = vec4(mix(col, nev, f), m < 0.5 ? fragColor.a * colDiffuse.a : alfa);
 })";
 
 /** Shader mínimo do mapa de sombra (só profundidade). */
@@ -339,6 +404,7 @@ struct State {
   int locRecolor = -1, locShirt = -1, locPants = -1;
   // esqueleto na GPU: o raylib acha estes locais sozinho, mas eles ficam FORA de sh.locs (senão o Nathan, que usa
   // este shader com animação na CPU, deixaria de ser animado); a Multidao usa uma cópia dos locs com eles
+  int locMolhado = -1, locChuva = -1, locDetalhe = -1;
   int locSkin = -1, locBoneIds = -1, locBoneWeights = -1, locBoneMatrices = -1;
 };
 inline State load(Color sky, float density) {
@@ -353,6 +419,7 @@ inline State load(Color sky, float density) {
   s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel");
   s.locLuz = L("uLuz"); s.locNLuz = L("uNLuz"); s.locFarol = L("uFarol"); s.locFarolDir = L("uFarolDir"); s.locClarao = L("uClarao");
   s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
+  s.locMolhado = L("uMolhado"); s.locChuva = L("uChuva"); s.locDetalhe = L("uDetalhe");
   s.locSkin = L("uSkin");
   s.locBoneIds = GetShaderLocationAttrib(s.sh, "vertexBoneIndices");
   s.locBoneWeights = GetShaderLocationAttrib(s.sh, "vertexBoneWeights");

@@ -55,6 +55,8 @@ void tufo(MeshData &m, Vector3 c, float rx, float ry, Color cor, float var, int 
     if (a < NL - 1) T(a, h, a + 1, h, a + 1, g);
   }
 }
+}
+
 void palmeira(Dupla d, float x, float y, float z, float esc, float var) {
   const float h = (5.5f + var * 3.f) * esc, incl = 0.35f * std::sin(var * 40.f);
   const Vector3 pe{x, y, z}, meio{x + incl * 0.35f, y + h * 0.5f, z}, topo{x + incl, y + h, z};
@@ -63,27 +65,31 @@ void palmeira(Dupla d, float x, float y, float z, float esc, float var) {
   tronco(d.perto, pe, meio, 0.20f * esc, 0.14f * esc, 5, casca); tronco(d.perto, meio, topo, 0.14f * esc, 0.11f * esc, 5, casca);
   tronco(d.longe, pe, topo, 0.18f * esc, 0.12f * esc, 3, casca);
   d.perto.mat = d.longe.mat = Mat::FOLHA;
-  const Color verde = hsv(95 + var * 12, 0.55f, 0.46f);
-  for (int k = 0; k < 9; ++k) { // folhas em arco: sobem, abrem e pendem
-    const float a = PI2 * k / 9 + var * 6.f, ca = std::cos(a), sa = std::sin(a), L = (2.1f + 0.5f * std::sin(k * 2.3f)) * esc;
-    Vector3 ant[2]{}; float vAnt = 0;
-    for (int s = 0; s <= 3; ++s) {
-      const float t = float(s) / 3, r = L * t, yy = topo.y + (0.75f * t - 1.75f * t * t) * esc, larg = (s == 3 ? 0.03f : 0.30f * (0.5f + t * (1.6f - 1.3f * t))) * esc;
-      const Vector3 e{topo.x + ca * r - sa * larg, yy - 0.12f * larg, topo.z + sa * r + ca * larg}, f{topo.x + ca * r + sa * larg, yy - 0.12f * larg, topo.z + sa * r - ca * larg};
-      if (s > 0) {
-        const Vector3 n{ca * 0.35f, 0.94f, sa * 0.35f}; const Color cc = vezes(verde, 1.05f - 0.25f * t);
+  const Color verde = hsv(92 + var * 12, 0.52f, 0.38f);
+  constexpr int NF = 11;
+  for (int k = 0; k < NF; ++k) { // folhas em arco, dobradas em V na nervura: sobem, abrem e pendem
+    const float a = PI2 * k / NF + var * 6.f, ca = std::cos(a), sa = std::sin(a), L = (2.2f + 0.5f * std::sin(k * 2.3f)) * esc;
+    const float sobe = (k & 1) ? 1.15f : 0.45f, cai = (k & 1) ? 1.9f : 2.2f; // folha nova mais em pé, velha mais caída
+    Vector3 ant[3]{}; float vAnt = 0;
+    for (int s = 0; s <= 4; ++s) {
+      const float t = float(s) / 4, r = L * (t - 0.12f * t * t), yy = topo.y + (sobe * t - cai * t * t) * esc, larg = (s == 4 ? 0.02f : 0.26f * (0.35f + t * (2.2f - 1.9f * t))) * esc;
+      const Vector3 q[3] = {{topo.x + ca * r - sa * larg, yy - 0.75f * larg, topo.z + sa * r + ca * larg}, {topo.x + ca * r, yy, topo.z + sa * r}, {topo.x + ca * r + sa * larg, yy - 0.75f * larg, topo.z + sa * r - ca * larg}};
+      if (s > 0) for (int l = 0; l < 2; ++l) { // cada lado da nervura tem a sua inclinação: um pega sol, o outro fica na sombra
+        const float lado = l == 0 ? -1.f : 1.f;
+        const Vector3 n{ca * 0.30f + sa * lado * 0.55f, 0.78f, sa * 0.30f - ca * lado * 0.55f}; const Color cc = vezes(verde, (l == 0 ? 1.06f : 0.90f) - 0.22f * (1.f - t));
         auto dois = [&](MeshData &m) {
-          const Vector3 p1[3] = {ant[0], ant[1], f}, p2[3] = {ant[0], f, e}, q1[3] = {ant[0], f, ant[1]}, q2[3] = {ant[0], e, f}, nn[3] = {n, n, n};
-          const Color c3[3] = {cc, cc, cc}; const float v1[3] = {vAnt, vAnt, t * 2.f}, v2[3] = {vAnt, t * 2.f, t * 2.f}, w1[3] = {vAnt, t * 2.f, vAnt};
-          m.triN(p1, nn, c3, v1); m.triN(p2, nn, c3, v2); m.triN(q1, nn, c3, w1); m.triN(q2, nn, c3, v2);
+          const Vector3 A = ant[l], B = ant[l + 1], C = q[l + 1], D = q[l];
+          const Vector3 p1[3] = {A, B, C}, p2[3] = {A, C, D}, q1[3] = {A, C, B}, q2[3] = {A, D, C}, nn[3] = {n, n, n};
+          const Color c3[3] = {cc, cc, cc}, b3[3] = {vezes(cc, 0.7f), vezes(cc, 0.7f), vezes(cc, 0.7f)}; const float v1[3] = {vAnt, vAnt, t * 2.f}, v2[3] = {vAnt, t * 2.f, t * 2.f}, w1[3] = {vAnt, t * 2.f, vAnt};
+          m.triN(p1, nn, c3, v1); m.triN(p2, nn, c3, v2); m.triN(q1, nn, b3, w1); m.triN(q2, nn, b3, v2);
         };
         dois(d.perto); if (k % 2 == 0) dois(d.longe);
       }
-      ant[0] = e; ant[1] = f; vAnt = t * 2.f;
+      for (int i = 0; i < 3; ++i) ant[i] = q[i];
+      vAnt = t * 2.f;
     }
   }
   d.perto.mat = d.longe.mat = Mat::LISO;
-}
 }
 
 void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua) {

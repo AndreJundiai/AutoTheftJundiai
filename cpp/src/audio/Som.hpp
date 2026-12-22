@@ -15,5 +15,7 @@ bool ativo();
 /** A pé: passos (velocidade em m/s), ambiente da cidade e passarinhos de dia (como o jogo JS). */
 void ambiente(float pe, bool noite);
 /** Opção do menu: som ligado/desligado (volume geral). */
+/** Barulho da chuva (0..1; mais baixo dentro de carro ou prédio). */
+void chuva(float forca);
 void ligar(bool sim);
 }

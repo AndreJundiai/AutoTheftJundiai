@@ -15,6 +15,7 @@ namespace Post {
 inline const char *FS = R"(#version 330
 in vec2 fragTexCoord; in vec4 fragColor;
 uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes; uniform float uBloom;
+uniform sampler2D uProf; uniform float uAO; uniform vec2 uTela; // oclusão de ambiente (Ultra): profundidade da cena, força, foco da câmera
 out vec4 finalColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // FXAA (versão compacta do algoritmo de Timothy Lottes), em texels da textura da cena
@@ -34,9 +35,28 @@ vec3 fxaa(vec2 uv) {
   float lb = dot(b, L);
   return (lb < lo || lb > hi) ? a : b;
 }
+// oclusão de ambiente em espaço de tela: o que está encostado e na frente do plano da superfície tira luz do ponto.
+// 1/distância é linear na tela sobre um plano: a inclinação da própria parede ou do chão não conta como obstáculo.
+float inv(vec2 p) { return (2000.3 - (texture(uProf, p).r * 2.0 - 1.0) * 1999.7) / 1200.0; } // planos: 0,3 e 2000 m
+float oclusao(vec2 uv) {
+  float i0 = inv(uv), d0 = 1.0 / i0;
+  if (d0 > 38.0) return 1.0;
+  vec2 px = 1.0 / uRes;
+  float l = inv(uv - vec2(px.x, 0.0)), r = inv(uv + vec2(px.x, 0.0)), b = inv(uv - vec2(0.0, px.y)), t = inv(uv + vec2(0.0, px.y));
+  vec2 g = vec2(abs(l - i0) < abs(r - i0) ? i0 - l : r - i0, abs(b - i0) < abs(t - i0) ? i0 - b : t - i0) * uRes; // lado liso da borda
+  float a = hash(floor(uv * uRes)) * 6.2832, oc = 0.0;
+  vec2 raio = min(vec2(0.55 * i0) * uTela, vec2(0.09));
+  for (int k = 0; k < 12; k++) {
+    float q = (float(k) + 0.5) / 12.0; vec2 o = vec2(cos(a), sin(a)) * sqrt(q) * raio; a += 2.3999632;
+    float dif = 1.0 / max(i0 + dot(g, o), 1e-4) - 1.0 / inv(uv + o);
+    oc += smoothstep(0.03 + 0.012 * d0, 0.15 + 0.03 * d0, dif) * smoothstep(1.3, 0.5, dif);
+  }
+  return 1.0 - oc / 12.0 * uAO * smoothstep(38.0, 20.0, d0);
+}
 void main() {
   vec2 uv = fragTexCoord;
   vec3 c = fxaa(uv);
+  if (uAO > 0.0) c *= oclusao(uv);
   if (uBloom > 0.0) { // médias da própria cena (mipmaps): as partes claras vazam para os lados
     vec3 b = max(textureLod(texture0, uv, 3.0).rgb - 0.80, 0.0) + max(textureLod(texture0, uv, 4.5).rgb - 0.72, 0.0) + max(textureLod(texture0, uv, 6.0).rgb - 0.66, 0.0);
     c += b * uBloom;
@@ -52,8 +72,23 @@ void main() {
   float v = smoothstep(0.88, 0.32, length(uv - 0.5));
   finalColor = vec4(iv * mix(0.8, 1.0, v), 1.0);
 })";
-struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false; float noite = 0.f; }; // noite: o brilho das luzes é mais forte no escuro
-inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); }
+struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false; float ao = 0; int locAO = -1, locProf = -1, locTela = -1; float noite = 0.f, fovy = 60.f; }; // noite: o brilho das luzes é mais forte no escuro
+inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locAO = GetShaderLocation(s.sh, "uAO"); s.locProf = GetShaderLocation(s.sh, "uProf"); s.locTela = GetShaderLocation(s.sh, "uTela"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); }
+/** Textura da cena com a profundidade também em textura (a oclusão de ambiente a lê). */
+inline RenderTexture2D comProfundidade(int w, int h) {
+  RenderTexture2D t{}; t.id = rlLoadFramebuffer();
+  if (!t.id) return LoadRenderTexture(w, h);
+  rlEnableFramebuffer(t.id);
+  t.texture.id = rlLoadTexture(nullptr, w, h, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1);
+  t.texture.width = w; t.texture.height = h; t.texture.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8; t.texture.mipmaps = 1;
+  t.depth.id = rlLoadTextureDepth(w, h, false); t.depth.width = w; t.depth.height = h; t.depth.format = 19; t.depth.mipmaps = 1;
+  rlFramebufferAttach(t.id, t.texture.id, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_TEXTURE2D, 0);
+  rlFramebufferAttach(t.id, t.depth.id, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_TEXTURE2D, 0);
+  const bool ok = rlFramebufferComplete(t.id);
+  rlDisableFramebuffer();
+  if (!ok) { TraceLog(LOG_WARNING, "ATJ: textura de profundidade recusada; oclusao desligada"); UnloadRenderTexture(t); return LoadRenderTexture(w, h); }
+  return t;
+}
 /**
  * Começa a desenhar a cena na textura (refaz a textura só quando a janela muda de tamanho).
  * `escala` < 1 desenha a cena em resolução menor e amplia na tela (celular: menos pixels para o shader do mundo).
@@ -63,7 +98,7 @@ inline void begin(State &s, float escala = 1.f, float parte = 1.f) {
   const int w = int(GetScreenWidth() * escala + 0.5f), h = int(GetScreenHeight() * escala + 0.5f);
   if (w != s.w || h != s.h) {
     if (s.rt.id) UnloadRenderTexture(s.rt);
-    s.rt = LoadRenderTexture(w, h); s.w = w; s.h = h;
+    s.rt = s.ao > 0 ? comProfundidade(w, h) : LoadRenderTexture(w, h); s.w = w; s.h = h;
     SetTextureFilter(s.rt.texture, TEXTURE_FILTER_BILINEAR);
     const float r[2] = {float(w), float(h)}; SetShaderValue(s.sh, s.locRes, r, SHADER_UNIFORM_VEC2);
   }
@@ -89,7 +124,13 @@ inline void end(State &s, float time) {
     rlGenTextureMipmaps(s.rt.texture.id, s.w, s.h, s.rt.texture.format, &niveis); SetTraceLogLevel(LOG_INFO);
     rlTextureParameters(s.rt.texture.id, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_LINEAR_MIP_NEAREST);
   }
+  const float ao = s.ao > 0 && s.rt.depth.id && s.parte >= 1.f ? s.ao : 0.f; // com a resolução automática reduzida, desliga
+  SetShaderValue(s.sh, s.locAO, &ao, SHADER_UNIFORM_FLOAT);
   BeginShaderMode(s.sh);
+  if (ao > 0) {
+    const float f = 0.5f / std::tan(s.fovy * 0.5f * DEG2RAD), tela[2] = {f * float(s.h) / float(s.w), f};
+    SetShaderValue(s.sh, s.locTela, tela, SHADER_UNIFORM_VEC2); SetShaderValueTexture(s.sh, s.locProf, s.rt.depth);
+  }
   // a textura vem de cabeça para baixo; ocupa a tela inteira (ampliada se a cena foi desenhada menor)
   DrawTexturePro(s.rt.texture, fonte(s), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
   EndShaderMode();

@@ -88,6 +88,7 @@ set(ATJ_SRC
   src/core/AllocCounter.cpp
   src/core/Log.cpp
   src/core/CameraRig.cpp
+  src/ai/Semaforos.cpp
   src/ui/Minimapa.cpp
   src/ui/Toque.cpp
   src/ui/HudJogo.cpp
@@ -103,6 +104,8 @@ set(ATJ_SRC
   src/map/Terrain.cpp
   src/map/ChunkBuilder.cpp
   src/map/Cenario.cpp
+  src/map/Mobiliario.cpp
+  src/world/Clima.cpp
   src/map/Streamer.cpp
   src/map/MapaTiles.cpp
   src/map/Endereco.cpp
@@ -132,6 +135,7 @@ set(ATJ_SRC
   src/game/NamedNpcs.cpp
   src/audio/Som.cpp
   src/tools/TesteDados.cpp
+  src/tools/TesteFisica.cpp
   src/platform/Plataforma.cpp
 )
 if(ANDROID)
@@ -149,7 +153,7 @@ if(EMSCRIPTEN)
   # os dados do jogo vão num pacote (atj.data) montado em /assets
   set(ATJ_WEB_DADOS ${CMAKE_BINARY_DIR}/web-dados)
   file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros DESTINATION ${ATJ_WEB_DADOS}/models)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros ${CMAKE_CURRENT_SOURCE_DIR}/data/models/rua DESTINATION ${ATJ_WEB_DADOS}/models)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
             ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json DESTINATION ${ATJ_WEB_DADOS})
@@ -213,6 +217,8 @@ file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
 # dados do mapa real (Overture + relevo), sem janela; precisa de internet na 1ª vez (depois usa o cache)
 add_test(NAME dados_mapa_real COMMAND atj --teste-dados)
 set_tests_properties(dados_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa")
+# dirigibilidade: ladeiras de 8, 15 e 20 graus, topo, freada e arrancada de cada carro (sem janela, segundos)
+add_test(NAME fisica_ladeiras COMMAND atj --teste-fisica)
 add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/teste)
 # o mesmo roteiro no MAPA REAL de Jundiaí (blocos em threads, relevo, ruas, prédios); usa o cache depois da 1ª vez
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)

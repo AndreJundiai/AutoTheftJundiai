@@ -46,6 +46,8 @@ public:
   void carregarNathan(const char *modelPath, const Shader &sh);
   /** Liga o André da Multidao. */
   void ligar(Multidao *m);
+  /** Modelo do André na Multidao (-1 = sem). */
+  int tipoModelo() const { return tipo; }
   void updateFoot(Physics &phys, const FootInput &in, float dt);
   void draw(float dt);
   void teleport(JPH::RVec3 pos);

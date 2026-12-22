@@ -26,11 +26,22 @@ float CameraRig::livre(const Physics &phys, Vector3 de, Vector3 ate) {
   return phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, soEstatico) ? hit.mFraction : 1.f;
 }
 
-void CameraRig::olhar(float dYaw, float dPitch) { yaw += dYaw; pitch = Clamp(pitch + dPitch, 0.05f, 1.2f); }
+void CameraRig::olhar(float dYaw, float dPitch) { yaw += dYaw; pitch = Clamp(pitch + dPitch, 0.05f, 1.2f); olharLado = Clamp(olharLado + dYaw, -2.2f, 2.2f); olharCima = Clamp(olharCima - dPitch, -0.7f, 0.6f); }
+
+void CameraRig::updateDentro(float dt, const Matrix &b, float vCarro) {
+  ocioso += dt;
+  if (ocioso > 1.f && vCarro > 2.f) { const float k = std::min(1.f, 2.5f * dt); olharLado -= olharLado * k; olharCima -= olharCima * k; }
+  const float cp = std::cos(olharCima - 0.15f), sp = std::sin(olharCima - 0.15f);
+  const Vector3 olho{0, 0.71f, 0.05f}, d{std::sin(olharLado) * cp, sp, std::cos(olharLado) * cp};
+  cam.position = Vector3Transform(olho, b);
+  cam.target = Vector3Transform(Vector3Add(olho, d), b);
+  cam.fovy += (72.f + vCarro * 0.2f - cam.fovy) * std::min(1.f, 6.f * dt);
+}
 
 void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCarro, float vCarro, bool mexeu, const Physics &phys,
                        float (*altura)(const void *, float, float), const void *ud) {
   ocioso = mexeu ? 0.f : ocioso + dt;
+  cam.up = {0, 1, 0};
   Vector3 target = alvo;
   if (dirigindo) {
     target.y += 1.2f;
@@ -38,10 +49,10 @@ void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCar
       const float want = std::atan2(-frenteCarro.x, -frenteCarro.z);
       float diff = want - yaw; while (diff > PI) diff -= 2 * PI; while (diff < -PI) diff += 2 * PI;
       yaw += diff * std::min(1.f, 2.5f * dt);
-      pitch += (0.28f - pitch) * std::min(1.f, 2.f * dt);
+      pitch += (Clamp(0.28f - std::asin(Clamp(frenteCarro.y, -0.6f, 0.6f)) * 0.7f, 0.08f, 0.7f) - pitch) * std::min(1.f, 2.f * dt);
     }
   } else { target.y += 1.55f; vCarro = 0; }
-  const float wantD = dirigindo ? 8.f + vCarro * 0.08f : 4.2f;
+  const float wantD = (dirigindo ? (modo == LONGE ? 12.5f : 8.f) + vCarro * 0.08f : 4.2f) * zoom;
   dist += (wantD - dist) * std::min(1.f, 3.f * dt);
   cam.fovy += (70.f + vCarro * 0.35f - cam.fovy) * std::min(1.f, 3.f * dt);
   if (distFixa > 0) dist = distFixa;

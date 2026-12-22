@@ -38,17 +38,17 @@ public:
 
 private:
   enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, N_TEMAS };
-  static constexpr int MAX_P = 64, PONTOS = 4, POR_PONTO = 4;
+  static constexpr int MAX_P = 64, PONTOS = 8, POR_PONTO = 4;
   const char *fala(Tema t);
   void dizer(int i, Peds &peds, Tema t, float seg = 3.2f);
-  int pessoasNoPonto(std::uint32_t semente) const;
   std::vector<std::string> falas[N_TEMAS];
   std::array<float, MAX_P> calma{}; // s até o pedestre poder reagir de novo
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
   std::array<float, MAX_P> papoT{}; // s até a próxima fala da conversa
   // pontos de ônibus perto do jogador (refeito 1×/s)
-  struct Ponto { float x, z, yaw; std::uint32_t sem; };
+  struct Ponto { float x, z, yaw; std::uint32_t sem; bool banco; }; // banco: banco de rua, sem gente em pé
   std::array<Ponto, PONTOS> pontos{};
+  int pessoasNoPonto(const Ponto &o) const;
   int nPontos = 0;
   float tPontos = 0, tPares = 0, tCelular = 1, tOnibus = 6, t = 0, hora = 12, buzinaCD = 0;
   std::uint32_t rng = 20261222u;

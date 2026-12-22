@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
 #include "map/Cenario.hpp"
+#include "map/Mobiliario.hpp"
 #include "map/MapConfig.hpp"
 #include "map/Triangulate.hpp"
 #include "game/Guia.hpp"
@@ -150,7 +151,7 @@ struct ChunkBuilder::Obra {
   std::vector<float> cv; std::vector<std::uint32_t> ci;                // colisão dos prédios
   struct Poly { float x0, z0, x1, z1; std::vector<Tri::P> p; bool casa = false; }; // casa: a frente do lote ganha muro ou portão
   std::vector<Poly> predios;                                          // contornos (árvore/calçada não entram em prédio)
-  struct Calcada { float ax, az, bx, bz, w; bool avenida; int via; }; // via: a mesma rua (postes e fios seguem por ela)
+  struct Calcada { float ax, az, bx, bz, w; bool avenida; int via; float lift; bool zA, zB; }; // via: a mesma rua (postes e fios seguem por ela); lift: altura do asfalto; zA/zB: faixa de pedestre na ponta
   std::vector<Calcada> calcadas;                                      // ruas que ganham calçada + árvores
   std::vector<Vector3> arvoresParque;                                 // árvores sorteadas nos parques
   std::vector<RoadPiece> pistas;  // pistas do bloco E dos vizinhos até 80 m da borda: calçada não atravessa rua de outro bloco
@@ -297,6 +298,21 @@ void ChunkBuilder::fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Ve
   }
 }
 
+/** Contorno `roof` do mapa: vira posto de gasolina se há um posto registrado a até 45 m; outras coberturas ficam de fora. */
+void ChunkBuilder::coberturas(ChunkData &c, const MVT::Layer &L, const MVT::Feature &f, int z, int tx, int ty, Obra &o) {
+  std::vector<MVT::Ring> rings; std::vector<Vector3> pts;
+  MVT::geometry(f, rings);
+  for (const MVT::Ring &r : rings) {
+    if (r.size() < 4 || MVT::ringArea(r) <= 0) continue;
+    toLocal(r, L.extent, z, tx, ty, pts); pts.pop_back();
+    if (pts.size() < 3) continue;
+    float mx = 0, mz = 0; for (const Vector3 &p : pts) { mx += p.x; mz += p.z; }
+    mx /= float(pts.size()); mz /= float(pts.size());
+    if (mx < c.x0 || mx >= c.x0 + ChunkData::SIZE || mz < c.z0 || mz >= c.z0 + ChunkData::SIZE || (dom.ok && dom.naArea(mx, mz, 6.f))) continue;
+    for (const PlaceInfo &pl : c.places) if (pl.categoria.find("gas_station") != std::string::npos && std::hypot(pl.x - mx, pl.z - mz) < 45.f) { posto(c, o, pts, true); ++c.nPostos; break; }
+  }
+}
+
 // ---------------- prédios: contorno real, tipo pela vizinhança (lugares), fachada no shader, telhado de telha ----------------
 void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o) {
   std::vector<MVT::Ring> rings; std::vector<Vector3> pts; std::vector<Tri::P> poly; std::vector<std::uint32_t> tris;
@@ -305,7 +321,8 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
   for (const MVT::Feature &f : L.features) {
     if (f.type != 3) continue;
     const MVT::Value *und = L.prop(f, "is_underground");
-    if ((und && und->kind == MVT::Value::BOOL && und->b) || str(L.prop(f, "class"), "roof")) continue; // marquise de posto etc.
+    if (und && und->kind == MVT::Value::BOOL && und->b) continue;
+    if (str(L.prop(f, "class"), "roof")) { coberturas(c, L, f, z, tx, ty, o); continue; } // cobertura aberta: posto de gasolina ou nada
     MVT::geometry(f, rings);
     for (const MVT::Ring &r : rings) {
       if (r.size() < 4 || MVT::ringArea(r) <= 0) continue; // só anel externo
@@ -562,8 +579,13 @@ void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3
   for (std::size_t i = 0, n = pts.size(), j = n - 1; i < n; j = i++)
     if (((pts[i].z > centro.z) != (pts[j].z > centro.z)) && (centro.x < (pts[j].x - pts[i].x) * (centro.z - pts[i].z) / (pts[j].z - pts[i].z) + pts[i].x)) in = !in;
   if (!telhado && in && area > 40) {
-    if (floors <= 3 && rnd(seed, 31) < 0.55f) Cenario::caixaDagua(dupla(c), centro.x, top + 0.02f, centro.z, 0.62f + 0.25f * rnd(seed, 32));
-    if (rnd(seed, 33) < 0.35f) Cenario::antena(c.props, centro.x + 1.4f, top, centro.z + 0.8f, 0.6f);
+    const float ang = PI * 2 * rnd(seed, 36);
+    if (floors <= 3 && rnd(seed, 31) < 0.55f) {
+      if (Mobiliario::tem(Mobiliario::CAIXA_DAGUA)) Mobiliario::colocar(c.props, &c.propsLonge, Mobiliario::CAIXA_DAGUA, centro.x, top + 0.02f, centro.z, std::sin(ang), std::cos(ang));
+      else Cenario::caixaDagua(dupla(c), centro.x, top + 0.02f, centro.z, 0.62f + 0.25f * rnd(seed, 32));
+    }
+    if (rnd(seed, 33) < 0.35f && Mobiliario::tem(Mobiliario::ANTENA)) Mobiliario::colocar(c.props, nullptr, Mobiliario::ANTENA, centro.x + 1.4f, top, centro.z + 0.8f, 0.5646f, 0.8253f); // todas para o mesmo satélite
+    else if (rnd(seed, 33) < 0.35f) Cenario::antena(c.props, centro.x + 1.4f, top, centro.z + 0.8f, 0.6f);
     if (floors >= 6) { // casa de máquinas do elevador
       M.mat = Mat::LISO; M.param = 0;
       const float h = 2.6f, r = std::min(3.f, std::sqrt(area) * 0.16f);
@@ -588,7 +610,11 @@ void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3
     } else if (floors >= 2 && floors <= 8 && rnd(seed, 40 + int(i)) < 0.5f) {
       const int f = 1 + int(rnd(seed, 60 + int(i)) * float(floors - 1)); // um aparelho sob a janela
       const float u = std::floor(L * 0.5f / 3.2f) * 3.2f + 0.05f;
-      if (u > 0.6f && u < L - 0.6f) Cenario::arCondicionado(c.props, {a.x + ex * u, gmin + 3.2f * float(f) + 0.6f, a.z + ez * u}, nx, nz);
+      if (u > 0.6f && u < L - 0.6f) {
+        const Vector3 q{a.x + ex * u, gmin + 3.2f * float(f) + 0.6f, a.z + ez * u};
+        if (Mobiliario::tem(Mobiliario::AR_CONDICIONADO)) Mobiliario::colocar(c.props, nullptr, Mobiliario::AR_CONDICIONADO, q.x, q.y, q.z, nx, nz);
+        else Cenario::arCondicionado(c.props, q, nx, nz);
+      }
     }
   }
 }
@@ -671,8 +697,8 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         if (len < 0.05f) continue;
         const float ux = dx / len, uz = dz / len, nx = -uz * w * 0.5f, nz = ux * w * 0.5f;
         if (car) c.roadPieces.push_back({p.x, p.z, q.x, q.z, w, nomeIdx});
-        if (car && rank >= 1 && rank <= 4) o.calcadas.push_back({p.x, p.z, q.x, q.z, w, flag == 2, nRua});
         const bool zA = esqA && i == 0 && len > 16, zB = esqB && i + 2 == pts.size() && len > 16;
+        if (car && rank >= 1 && rank <= 4) o.calcadas.push_back({p.x, p.z, q.x, q.z, w, flag == 2, nRua, lift, zA, zB});
         R.mat = mat; R.param = float(flag + (zA ? 4 : 0) + (zB ? 8 : 0) + 16 * int(len));
         R.alpha = (unsigned char)std::min(255.f, w * 10.f);
         // emenda em ESQUADRIA com o trecho vizinho da mesma rua: as duas fitas dividem a mesma borda. (Esticar cada uma
@@ -716,6 +742,103 @@ void ChunkBuilder::solido(Obra &o, float x, float y, float z, float ex, float ez
   o.ci.insert(o.ci.end(), {k + 4, k + 5, k + 6, k + 4, k + 6, k + 7, k + 4, k + 6, k + 5, k + 4, k + 7, k + 6});
 }
 
+/** Peça do Blender com a colisão dela. */
+void ChunkBuilder::mobiliar(ChunkData &c, Obra &o, Mobiliario::Peca p, float x, float y, float z, float fx, float fz) {
+  Mobiliario::colocar(c.props, &c.propsLonge, p, x, y, z, fx, fz);
+  if (float hw, hl, h, d; Mobiliario::colisor(p, hw, hl, h, d)) solido(o, x + fx * d, y, z + fz * d, fx, fz, hw, hl, h);
+}
+
+/** Sinalização e peças da pista de um trecho: PARE, velocidade, faixa de pedestre com rampa, bueiros e lombada. */
+void ChunkBuilder::mobiliarNaPista(ChunkData &c, Obra &o, std::size_t trecho, const std::function<bool(float, float, float)> &naPista) {
+  using namespace Mobiliario;
+  const Obra::Calcada &s = o.calcadas[trecho];
+  const float dx = s.bx - s.ax, dz = s.bz - s.az, len = std::hypot(dx, dz), ux = dx / len, uz = dz / len, rx = -uz, rz = ux; // r: direita de quem vai de a para b
+  const std::uint64_t sd = std::uint64_t(std::int64_t(s.ax * 3)) * 73856093u ^ std::uint64_t(std::int64_t(s.az * 3)) * 19349663u ^ std::uint64_t(std::int64_t(s.bx * 3)) * 83492791u;
+  auto ponto = [&](float ao, float lado) { return Vector2{s.ax + ux * ao + rx * lado, s.az + uz * ao + rz * lado}; };
+  const float borda = s.w * 0.5f;
+  // peça deitada na pista: acompanha a inclinação do relevo medida em volta dela
+  auto deitada = [&](Mobiliario::Peca p, Vector2 q, float lift, float fx, float fz, float largura, MeshData *longe) {
+    const float ex = fz, ez = -fx, w = 0.45f * std::max(1.f, largura); // e: eixo x da peça no mundo
+    const float sub = (ter.height(q.x + fx * 0.8f, q.y + fz * 0.8f) - ter.height(q.x - fx * 0.8f, q.y - fz * 0.8f)) / 1.6f;
+    const float lat = (ter.height(q.x + ex * w, q.y + ez * w) - ter.height(q.x - ex * w, q.y - ez * w)) / (2.f * w);
+    colocar(c.props, longe, p, q.x, ter.height(q.x, q.y) + lift, q.y, fx, fz, largura, sub, lat);
+  };
+  // placa na calçada, à direita de quem vai no sentido `sen` (+1: a→b); a frente olha para quem chega
+  auto placa = [&](Mobiliario::Peca p, float ao, float sen) {
+    const Vector2 q = ponto(ao, sen * (borda + 0.38f));
+    if (o.dentroPredio(q.x, q.y) || naPista(q.x, q.y, 0.15f)) return;
+    colocar(c.props, &c.propsLonge, p, q.x, ter.height(q.x, q.y) + 0.26f, q.y, -ux * sen, -uz * sen);
+  };
+  for (int ponta = 0; ponta < 2; ++ponta) {
+    if (!(ponta ? s.zB : s.zA)) continue;
+    const float zebra = ponta ? len - 6.f : 6.f, sen = ponta ? 1.f : -1.f; // sen: sentido de quem chega nesta esquina
+    if (s.w < 7.5f) placa(PARE, zebra - sen * 2.6f, sen); // ruas largas têm semáforo (ai/Semaforos)
+    else if (s.avenida) placa(PLACA_PEDESTRE, zebra - sen * 14.f, sen);
+    for (float lado : {-1.f, 1.f}) { // rampa dos dois lados da faixa
+      const Vector2 q = ponto(zebra, lado * borda), na = ponto(zebra, lado * (borda + 0.5f));
+      if (o.dentroPredio(na.x, na.y) || naPista(na.x, na.y, 0.f)) continue;
+      deitada(RAMPA, q, 0.10f, -rx * lado, -rz * lado, 1.f, nullptr);
+    }
+  }
+  if (s.avenida && len > 60.f) for (float sen : {-1.f, 1.f}) if (rnd(sd, sen > 0 ? 5 : 6) < 0.6f) placa(s.w > 11.f ? PLACA_60 : PLACA_40, len * 0.5f + sen * 6.f, sen);
+  for (float ao = 18.f + rnd(sd, 1) * 20.f; ao < len - 14.f; ao += 46.f) { // tampas de bueiro no meio de uma das faixas
+    const Vector2 q = ponto(ao, (rnd(sd ^ std::uint64_t(ao), 2) < 0.5f ? -0.22f : 0.22f) * s.w);
+    deitada(BUEIRO, q, s.lift, ux, uz, 1.f, nullptr);
+  }
+  for (float lado : {-1.f, 1.f}) if (len > 24.f && rnd(sd, lado > 0 ? 7 : 8) < 0.7f) { // boca de lobo na sarjeta, antes da faixa
+    const Vector2 q = ponto(11.f, lado * borda), na = ponto(11.f, lado * (borda + 0.5f));
+    if (!naPista(na.x, na.y, 0.f) && !o.dentroPredio(na.x, na.y)) deitada(BOCA_LOBO, q, s.lift, -rx * lado, -rz * lado, 1.f, nullptr);
+  }
+  if (!s.avenida && s.w < 8.f && len > 70.f && rnd(sd, 9) < 0.30f && tem(LOMBADA)) { // lombada no meio da quadra comprida
+    deitada(LOMBADA, ponto(len * 0.5f, 0), s.lift + 0.01f, ux, uz, s.w - 0.4f, &c.propsLonge);
+    // colisão: o mesmo perfil, sobre o chão da física (as rodas sobem e descem de verdade)
+    constexpr float ALT[5] = {0.f, 0.057f, 0.08f, 0.057f, 0.f};
+    const float hw = s.w * 0.5f - 0.2f;
+    for (int k = 0; k < 4; ++k) {
+      const std::uint32_t kk = std::uint32_t(o.cv.size() / 3);
+      for (int j = 0; j < 4; ++j) { const int kj = k + (j == 1 || j == 2); const Vector2 v = ponto(len * 0.5f - 0.75f + 0.375f * float(kj), j < 2 ? -hw : hw); o.cv.insert(o.cv.end(), {v.x, ter.height(v.x, v.y) + ALT[kj], v.y}); }
+      o.ci.insert(o.ci.end(), {kk, kk + 1, kk + 2, kk, kk + 2, kk + 3, kk, kk + 2, kk + 1, kk, kk + 3, kk + 2});
+    }
+  }
+}
+
+/** Cobertura de posto de gasolina (contorno `roof` do mapa): laje iluminada em pilares, bombas em ilhas e totem na ponta. */
+void ChunkBuilder::posto(ChunkData &c, Obra &o, const std::vector<Vector3> &pts, bool comTotem) {
+  // eixo comprido do contorno
+  float melhor = 0, ex = 1, ez = 0, cx = 0, cz = 0;
+  for (std::size_t i = 0; i < pts.size(); ++i) { const Vector3 &a = pts[i], &b = pts[(i + 1) % pts.size()]; const float l = std::hypot(b.x - a.x, b.z - a.z); if (l > melhor) { melhor = l; ex = (b.x - a.x) / l; ez = (b.z - a.z) / l; } cx += a.x; cz += a.z; }
+  cx /= float(pts.size()); cz /= float(pts.size());
+  float hl = 0, hw = 0;
+  for (const Vector3 &p : pts) { const float a = (p.x - cx) * ex + (p.z - cz) * ez, b = -(p.x - cx) * ez + (p.z - cz) * ex; hl = std::max(hl, std::fabs(a)); hw = std::max(hw, std::fabs(b)); }
+  if (hl < 4.f || hw < 3.f || hl > 22.f || hw > 14.f) return;
+  auto em = [&](float a, float b) { return Vector2{cx + ex * a - ez * b, cz + ez * a + ex * b}; };
+  float chao = -1e9f; for (float a : {-hl, 0.f, hl}) for (float b : {-hw, 0.f, hw}) { const Vector2 q = em(a, b); chao = std::max(chao, ter.height(q.x, q.y)); }
+  auto bloco = [&](MeshData &m, float a, float b, float ha, float hb, float y0, float y1, Color cor, float mat) {
+    Vector3 v[8]; for (int k = 0; k < 8; ++k) { const Vector2 q = em(a + ((k & 1) ? ha : -ha), b + ((k & 2) ? hb : -hb)); v[k] = {q.x, (k & 4) ? y1 : y0, q.y}; }
+    const Vector2 cc = em(a, b); const Vector3 ctr{cc.x, (y0 + y1) * 0.5f, cc.y};
+    m.mat = Mat::LISO; m.param = -1;
+    m.quadOut(v[4], v[5], v[7], v[6], cor, ctr);
+    for (const auto &f : {std::array<int, 4>{0, 1, 5, 4}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 3, 7, 5}}) m.quadOut(v[f[0]], v[f[1]], v[f[2]], v[f[3]], cor, ctr);
+    m.mat = mat; m.quadOut(v[0], v[1], v[3], v[2], cor, ctr); m.mat = Mat::LISO; m.param = 0;
+  };
+  for (MeshData *m : {&c.props, &c.propsLonge}) {
+    bloco(*m, 0, 0, hl, hw, chao + 4.9f, chao + 5.7f, Color{30, 128, 78, 255}, Mat::POSTE_LUZ); // o forro acende à noite
+    bloco(*m, 0, 0, hl + 0.03f, hw + 0.03f, chao + 5.15f, chao + 5.35f, Color{240, 240, 236, 255}, Mat::LISO);
+  }
+  const int ilhas = std::max(1, int(hl * 2.f / 7.f));
+  for (int k = 0; k < ilhas; ++k) {
+    const float a = (float(k) + 0.5f) / float(ilhas) * 2.f * hl - hl; const Vector2 q = em(a, 0); const float y = ter.height(q.x, q.y);
+    for (float s : {-1.f, 1.f}) { // pilar de cada lado da bomba
+      bloco(c.props, a, s * (hw - 1.2f), 0.16f, 0.16f, y - 1.f, chao + 4.9f, Color{226, 226, 222, 255}, Mat::LISO);
+      bloco(c.propsLonge, a, s * (hw - 1.2f), 0.16f, 0.16f, y - 1.f, chao + 4.9f, Color{226, 226, 222, 255}, Mat::LISO);
+      const Vector2 p = em(a, s * (hw - 1.2f)); solido(o, p.x, y, p.y, ex, ez, 0.16f, 0.16f, 4.9f);
+    }
+    mobiliar(c, o, Mobiliario::BOMBA, q.x, y + 0.02f, q.y, ex, ez);
+    c.luzes.push_back({q.x, chao + 4.8f, q.y});
+  }
+  if (comTotem) { const Vector2 q = em(hl + 2.5f, hw - 1.f); if (!o.dentroPredio(q.x, q.y)) mobiliar(c, o, Mobiliario::TOTEM, q.x, ter.height(q.x, q.y), q.y, ex, ez); }
+}
+
 // ---------------- calçadas com meio-fio, árvores e postes (depois de todos os prédios e ruas do bloco) ----------------
 void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   if (dom.ok) { // a área do Dom conta como prédio: árvore e poste não nascem no estacionamento
@@ -754,6 +877,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   MeshData &W = c.roads;
   const float CW = 2.4f, H = 0.16f; // largura da calçada e altura do meio-fio
   int nArv = 0, nPoste = 0, viaPoste = -1, naFrente = 0;
+  float andouMob = 20.f; // metros de calçada desde o último banco, orelhão, hidrante…
   float andou = 1e9f; bool temUlt = false; Vector3 ultPoste{};
   std::uint64_t lote = 0;
   for (const Obra::Calcada &s : o.calcadas) {
@@ -761,6 +885,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     if (len < 1.f) continue;
     const float ux = dx / len, uz = dz / len, px = -uz, pz = ux;
     const int steps = std::max(1, int(std::ceil(len / 4.f)));
+    mobiliarNaPista(c, o, std::size_t(&s - o.calcadas.data()), naPista);
     for (int side = -1; side <= 1; side += 2) {
       const float in = s.w * 0.5f, out = in + CW;
       for (int k = 0; k < steps; ++k) {
@@ -796,7 +921,10 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
               c.luzes.push_back(Cenario::poste(dupla(c), ax, ay, az, -lx, -lz));
               if (temUlt && std::hypot(ax - ultPoste.x, az - ultPoste.z) < 60.f) Cenario::fios(c.props, ultPoste, {ax, ay, az});
               ultPoste = {ax, ay, az}; temUlt = true; andou = 0; posteAqui = true; ++nPoste;
-              if (rnd(sd, 11) < 0.5f) Cenario::lixeira(c.props, ax + ux * 0.8f, ay, az + uz * 0.8f);
+              if (rnd(sd, 11) < 0.5f) {
+                if (Mobiliario::tem(Mobiliario::LIXEIRA)) Mobiliario::colocar(c.props, nullptr, Mobiliario::LIXEIRA, ax + ux * 0.8f, ay, az + uz * 0.8f, lx, lz);
+                else Cenario::lixeira(c.props, ax + ux * 0.8f, ay, az + uz * 0.8f);
+              }
             }
           }
         }
@@ -806,8 +934,21 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
           const float ax = s.ax + dx * tm + lx * (out - 0.95f), az = s.az + dz * tm + lz * (out - 0.95f), ay = ter.height(ax, az) + 0.26f;
           if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.8f)) { Cenario::pontoOnibus(dupla(c), ax, ay, az, -lx, -lz); c.pontosOnibus.push_back({ax, az, std::atan2(-lx, -lz)}); pontoAqui = true; }
         }
+        // banco, orelhão, hidrante, jardineira e bicicletário encostados no lote, de frente para a rua; mais nas avenidas
+        bool mobAqui = false;
+        andouMob += passo;
+        if (!posteAqui && !pontoAqui && passo > 3.f && andouMob > (s.avenida ? 40.f : 90.f) && rnd(sd, 21) < 0.45f) {
+          const float r = rnd(sd, 22);
+          const Mobiliario::Peca pc = r < (s.avenida ? 0.42f : 0.20f) ? Mobiliario::BANCO : r < 0.58f ? Mobiliario::JARDINEIRA : r < 0.74f ? Mobiliario::ORELHAO : r < 0.90f ? Mobiliario::HIDRANTE : Mobiliario::BICICLETARIO;
+          const float recuo = pc == Mobiliario::HIDRANTE ? CW - 0.40f : 0.42f; // o hidrante fica junto à guia
+          const float ax = s.ax + dx * tm + lx * (out - recuo), az = s.az + dz * tm + lz * (out - recuo), ay = ter.height(ax, az) + 0.10f + H;
+          if (Mobiliario::tem(pc) && !o.dentroPredio(ax, az) && !naPista(ax, az, pc == Mobiliario::HIDRANTE ? 0.1f : 0.5f)) {
+            mobiliar(c, o, pc, ax, ay, az, -lx, -lz); mobAqui = true; andouMob = 0;
+            if (pc == Mobiliario::BANCO) c.pontosOnibus.push_back({ax, az, std::atan2(-lx, -lz), true});
+          }
+        }
         // árvore na beira da calçada (~1 a cada 14 m)
-        if (!posteAqui && !pontoAqui && rnd(sd, 1) < passo / 14.f * 0.75f && nArv < 1600) {
+        if (!posteAqui && !pontoAqui && !mobAqui && rnd(sd, 1) < passo / 14.f * 0.75f && nArv < 1600) {
           const float ax = s.ax + dx * tm + lx * (in + 0.55f), az = s.az + dz * tm + lz * (in + 0.55f);
           if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f)) { Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 3), true); ++nArv; }
         }
@@ -832,7 +973,10 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         }
         if (fr > 0.74f) continue; // sem muro
         const Cenario::Frente tipo = vez == 0 ? Cenario::Frente::PORTAO : fr < 0.38f ? Cenario::Frente::MURO : fr < 0.62f ? Cenario::Frente::GRADE : Cenario::Frente::CERCA_VIVA;
-        Cenario::frente(tipo == Cenario::Frente::MURO || tipo == Cenario::Frente::CERCA_VIVA ? c.buildings : c.props, fa, fb, -lx, -lz, tipo, cor);
+        if (const float vao = std::hypot(fb.x - fa.x, fb.z - fa.z); tipo == Cenario::Frente::PORTAO && Mobiliario::tem(Mobiliario::PORTAO)) // a peça tem 1 m e estica até o vão, deitada na subida da rua
+          Mobiliario::colocar(c.props, nullptr, Mobiliario::PORTAO, (fa.x + fb.x) * 0.5f, (fa.y + fb.y) * 0.5f, (fa.z + fb.z) * 0.5f, -lx, -lz, vao, 0.f,
+                              (fb.y - fa.y) / std::max(vao, 0.1f) * ((fb.x - fa.x) * -lz + (fb.z - fa.z) * lx > 0 ? 1.f : -1.f));
+        else Cenario::frente(tipo == Cenario::Frente::MURO || tipo == Cenario::Frente::CERCA_VIVA ? c.buildings : c.props, fa, fb, -lx, -lz, tipo, cor);
         { const float h = tipo == Cenario::Frente::CERCA_VIVA ? 1.1f : 1.9f; // colisão: um painel
           const std::uint32_t kk = std::uint32_t(o.cv.size() / 3);
           for (const Vector3 &q : {Vector3{fa.x, fa.y - 0.4f, fa.z}, Vector3{fb.x, fb.y - 0.4f, fb.z}, Vector3{fb.x, fb.y + h, fb.z}, Vector3{fa.x, fa.y + h, fa.z}}) o.cv.insert(o.cv.end(), {q.x, q.y, q.z});
