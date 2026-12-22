@@ -1,4 +1,5 @@
 # Pessoas da rua (render/Multidao): arquivo, h/m (homem/mulher) e altura (escala). Gerado por tools/blender/pessoas.py; ver CREDITOS.md
+andre.glb h 1.000
 zelia.glb m 0.965
 lu.glb m 1.000
 rafa.glb h 1.000

@@ -21,7 +21,9 @@ def opcao(nome, n, padrao):
 
 giro = float(opcao('--giro', 1, ['35'])[0])
 malha = opcao('--malha', 1, ['corpo_perto'])[0]
-clipe, fase = opcao('--clipe', 2, ['parado', '0'])
+clipe, fase = opcao('--clipe', 2, ['parado', '0'])  # aceita listas: "andar,andar" "0,0.5" (um por arquivo)
+clipes, fases = clipe.split(','), fase.split(',')
+anim = opcao('--anim', 1, None)  # anim_h.glb ou anim_m.glb: os clipes ficam num arquivo à parte
 RODAS = {'sedan': (.8, 1.4, -.3, .33), 'taxi': (.8, 1.4, -.3, .33), 'hatch': (.76, 1.25, -.3, .31), 'picape': (.85, 1.65, -.25, .38), 'esportivo': (.84, 1.35, -.3, .34), 'suv': (.88, 1.5, -.23, .40), 'furgao': (.88, 1.7, -.27, .36)}
 TINTAS = [(.30, .02, .02), (.02, .08, .25), (.5, .5, .52), (.75, .75, .75), (.6, .12, .01), (.04, .05, .06), (.72, .72, .72)]
 foco = opcao('--rosto', 1, None)  # altura do centro (m): chega perto, um rosto por coluna
@@ -31,10 +33,19 @@ cena = bpy.context.scene
 colunas = min(4, len(arqs))
 larg = alt = 0.4
 raizes = []
+if anim:
+    bpy.ops.import_scene.gltf(filepath=anim[0])
+    for o in list(bpy.data.objects):
+        for t in (o.animation_data.nla_tracks if o.animation_data else []):
+            for f in t.strips:
+                f.action.use_fake_user = True
+        bpy.data.objects.remove(o)
 for n, a in enumerate(arqs):
     antes = set(bpy.data.objects)
-    for ac in list(bpy.data.actions):
-        bpy.data.actions.remove(ac)
+    clipe, fase = clipes[n % len(clipes)], fases[n % len(fases)]
+    if not anim:
+        for ac in list(bpy.data.actions):
+            bpy.data.actions.remove(ac)
     bpy.ops.import_scene.gltf(filepath=a)
     novos = [o for o in bpy.data.objects if o not in antes]
     nome = os.path.basename(a)[:-4]
@@ -44,7 +55,8 @@ for n, a in enumerate(arqs):
     for o in [o for o in novos if o.parent is None]:
         o.parent = raiz
     for o in novos:
-        if o.type == 'ARMATURE' and o.animation_data:
+        if o.type == 'ARMATURE' and (anim or o.animation_data):
+            o.animation_data or o.animation_data_create()
             ac = next((x for x in bpy.data.actions if x.name.startswith(clipe)), None)
             for t in o.animation_data.nla_tracks:
                 t.mute = True

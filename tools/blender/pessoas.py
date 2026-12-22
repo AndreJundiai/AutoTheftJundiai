@@ -19,6 +19,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import clipes  # noqa: E402
 import humano as H  # noqa: E402
 import pintura as T  # noqa: E402
 from catalogo import PESSOAS  # noqa: E402
@@ -874,6 +875,26 @@ def animacoes(saida):
         nos_esqueleto(g, J)
         g.g['animations'] = []
         sola = lambda Gx, Jx, i, c: [Gx[i][:3, :3] @ np.array([0, -Jx[i, 1], z]) + Gx[i][:3, 3] for z in c]
+        prontos = {}
+
+        def grava(nome, ts, rots, quad):
+            ent = g.acessor(ts.astype('f4'), limites=True)
+            sam, ch = [], []
+            for i in range(19):
+                sam.append({'input': ent, 'output': g.acessor(rots[:, i].astype('f4')), 'interpolation': 'LINEAR'})
+                ch.append({'sampler': len(sam) - 1, 'target': {'node': i, 'path': 'rotation'}})
+            sam.append({'input': ent, 'output': g.acessor(quad.astype('f4')), 'interpolation': 'LINEAR'})
+            ch.append({'sampler': len(sam) - 1, 'target': {'node': 0, 'path': 'translation'}})
+            g.g['animations'].append({'name': nome, 'samplers': sam, 'channels': ch})
+
+        def locais(D, antes):
+            """Rotações globais -> quaternions locais, sem saltar de sinal."""
+            R = np.zeros((19, 4))
+            for i in range(19):
+                p = H.PAI[i]
+                r = _m_quat(D[i] if p < 0 else D[p].T @ D[i])
+                R[i] = -r if antes is not None and r @ antes[i] < 0 else r
+            return R
         for an in g0['animations']:
             canais = {}
             fim = 0
@@ -884,7 +905,7 @@ def animacoes(saida):
                 canais[(c['target']['node'], c['target']['path'])] = (t, acc(s['output']), s.get('interpolation', 'LINEAR'))
             q = max(2, int(round(fim * 30)) + 1)
             ts = np.linspace(0, fim, q)
-            rots, quad = np.zeros((q, 19, 4)), np.zeros((q, 3))
+            rots, quad, guarda = np.zeros((q, 19, 4)), np.zeros((q, 3)), []
             for k, tt in enumerate(ts):
                 loc = {}
                 for (no, cam), (t, v, modo) in canais.items():
@@ -913,18 +934,18 @@ def animacoes(saida):
                 velho = min(p[1] for i in (15, 18) for p in sola(Dv, Jv, i, (-0.04, 0.13)))
                 novo = min(p[1] for i in (15, 18) for p in sola(N, J, i, (-0.05, 0.17)))
                 quad[k] = N[0, :3, 3] + [0, velho * esc - novo, 0]
-                for i in range(19):
-                    p = H.PAI[i]
-                    r = _m_quat(D[i] if p < 0 else D[p].T @ D[i])
-                    rots[k, i] = -r if k and r @ rots[k - 1, i] < 0 else r
-            ent = g.acessor(ts.astype('f4'), limites=True)
-            sam, ch = [], []
-            for i in range(19):
-                sam.append({'input': ent, 'output': g.acessor(rots[:, i].astype('f4')), 'interpolation': 'LINEAR'})
-                ch.append({'sampler': len(sam) - 1, 'target': {'node': i, 'path': 'rotation'}})
-            sam.append({'input': ent, 'output': g.acessor(quad.astype('f4')), 'interpolation': 'LINEAR'})
-            ch.append({'sampler': len(sam) - 1, 'target': {'node': 0, 'path': 'translation'}})
-            g.g['animations'].append({'name': an['name'], 'samplers': sam, 'channels': ch})
+                rots[k] = locais(D, rots[k - 1] if k else None)
+                guarda.append(D)
+            prontos[an['name']] = (ts, np.array(guarda), quad)
+            grava(an['name'], ts, rots, quad)
+        for nome, dur, f in clipes.feitos(fem, prontos):  # as que o pacote não tem
+            q = max(2, int(round(dur * 30)) + 1)
+            ts = np.linspace(0, dur, q)
+            rots, quad = np.zeros((q, 19, 4)), np.zeros((q, 3))
+            for k in range(q):
+                D, quad[k] = f(k / (q - 1))
+                rots[k] = locais(D, rots[k - 1] if k else None)
+            grava(nome, ts, rots, quad)
         del g.g['meshes'], g.g['materials']
         g.salvar(os.path.join(saida, 'anim_m.glb' if fem else 'anim_h.glb'))
 
@@ -937,6 +958,7 @@ def main():
         animacoes(saida)
         with open(os.path.join(saida, 'pessoas.txt'), 'w') as f:
             f.write('# Pessoas da rua (render/Multidao): arquivo, h/m (homem/mulher) e altura (escala). Gerado por tools/blender/pessoas.py; ver CREDITOS.md\n')
+            f.write('andre.glb h 1.000\n')  # o protagonista (andre.py)
             for n, q in PESSOAS.items():
                 f.write(f"{n}.glb {'m' if q.get('mulher') else 'h'} {q.get('altura', 1.0):.3f}\n")
     for n in nomes:
