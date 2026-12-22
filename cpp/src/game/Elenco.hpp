@@ -1,0 +1,52 @@
+#pragma once
+#include "game/Missions.hpp"
+#include "raylib.h"
+#include <array>
+#include <cmath>
+
+class Multidao;
+struct CameraRig;
+class Physics;
+
+/**
+ * ELENCO DA HISTÓRIA EM 3D: põe no mundo o que as missões (game/Missions) descrevem em dados.
+ *  - personagens esperando na calçada: olham para o jogador, acenam quando ele chega e gesticulam enquanto falam;
+ *  - acompanhante: anda atrás do jogador a pé (pela trilha dele, então não atravessa parede), entra e sai do carro junto;
+ *  - objetos da história: maleta, sacola, caixa de uva e envelope, na mão do André ou no chão para pegar;
+ *  - câmera de cinema durante as conversas (plano e contraplano, sempre do mesmo lado do eixo).
+ * A missão não sabe nada daqui: esta classe só LÊ o estado dela. Vetores fixos, nada aloca no laço.
+ */
+class Elenco {
+public:
+  static constexpr int N = 6, TRILHA = 96;
+  /** `altura`: piso (relevo + calçada) em (x,z). */
+  using Altura = float (*)(void *ud, float x, float z);
+  void init();
+  void unload();
+  /** Depois de Missions::load e Multidao::load: liga cada personagem ao seu modelo. */
+  void ligar(const Missions &m, Multidao *md);
+  void update(float dt, const Missions &m, Vector3 jogador, float yawJog, bool dirigindo, float vel, Altura altura, void *ud);
+  void draw(const Missions &m, const Material &mat, Vector3 jogador, float yawJog, bool aPe, Altura altura, void *ud) const;
+  /** Enquadra a conversa (chamar depois de CameraRig::update). Devolve false se não há cena. */
+  bool camera(const Missions &m, CameraRig &rig, const Physics &phys, Vector3 jogador, Altura altura, void *ud) const;
+  /** Rumo do jogador na conversa: de frente para quem está falando com ele. */
+  float rumoDoJogador(Vector3 jogador, float atual) const { return focoOk ? std::atan2(focoX - jogador.x, focoZ - jogador.z) : atual; }
+  int ativos() const { int n = 0; for (bool b : act) n += b; return n; }
+
+private:
+  int achar(int quem) const { for (int i = 0; i < N; ++i) if (act[std::size_t(i)] && quemE[std::size_t(i)] == quem) return i; return -1; }
+  int vaga(Vector3 jogador) const;
+  void virar(std::size_t k, float rumo, float dt);
+  Multidao *md = nullptr;
+  std::array<int, 16> modelo{}; // personagem → modelo da Multidao
+  // atores
+  std::array<bool, N> act{}, noCarro{};
+  std::array<int, N> quemE{}, clipe{};
+  std::array<float, N> x{}, y{}, z{}, yaw{}, fase{}, vel{};
+  // trilha do jogador (o acompanhante pisa onde ele pisou)
+  std::array<Vector2, TRILHA> trilha{};
+  int nTrilha = 0, iniTrilha = 0;
+  bool focoOk = false;
+  float focoX = 0, focoZ = 0, rua = 0, t = 0;
+  Mesh objetos[Missions::N_OBJETOS]{};
+};

@@ -41,4 +41,6 @@ struct Ctx {
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */
 void desenhar(const Ctx &c);
+/** Opção da missão em que o dedo/mouse tocou, em coordenadas do HUD (1, 2… ou 0): usa os cartões do último desenho. */
+int opcaoEm(float x, float y);
 }

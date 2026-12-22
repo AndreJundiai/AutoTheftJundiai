@@ -19,6 +19,13 @@ void CameraRig::iniciar(float yaw0) {
   }
 }
 
+float CameraRig::livre(const Physics &phys, Vector3 de, Vector3 ate) {
+  const JPH::RRayCast ray{JPH::RVec3(de.x, de.y, de.z), JPH::Vec3(ate.x - de.x, ate.y - de.y, ate.z - de.z)};
+  JPH::RayCastResult hit;
+  const JPH::SpecifiedObjectLayerFilter soEstatico(Layer::STATIC);
+  return phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, soEstatico) ? hit.mFraction : 1.f;
+}
+
 void CameraRig::olhar(float dYaw, float dPitch) { yaw += dYaw; pitch = Clamp(pitch + dPitch, 0.05f, 1.2f); }
 
 void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCarro, float vCarro, bool mexeu, const Physics &phys,
@@ -40,14 +47,9 @@ void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCar
   if (distFixa > 0) dist = distFixa;
   cam.target = target;
   cam.position = {target.x + std::sin(yaw) * std::cos(pitch) * dist, target.y + std::sin(pitch) * dist, target.z + std::cos(yaw) * std::cos(pitch) * dist};
-  { // não atravessa parede: raio do alvo até a câmera só contra o que é estático (prédios, muros, chão)
-    const JPH::RRayCast ray{JPH::RVec3(target.x, target.y, target.z), JPH::Vec3(cam.position.x - target.x, cam.position.y - target.y, cam.position.z - target.z)};
-    JPH::RayCastResult hit;
-    const JPH::SpecifiedObjectLayerFilter soEstatico(Layer::STATIC);
-    if (phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, soEstatico)) {
-      const float k = std::max(0.08f, hit.mFraction - 0.3f / std::max(dist, 0.5f)); // 30 cm antes da parede
-      cam.position = {target.x + (cam.position.x - target.x) * k, target.y + (cam.position.y - target.y) * k, target.z + (cam.position.z - target.z) * k};
-    }
+  if (const float f = livre(phys, target, cam.position); f < 1.f) { // não atravessa parede: para 30 cm antes
+    const float k = std::max(0.08f, f - 0.3f / std::max(dist, 0.5f));
+    cam.position = {target.x + (cam.position.x - target.x) * k, target.y + (cam.position.y - target.y) * k, target.z + (cam.position.z - target.z) * k};
   }
   if (altura) { const float g = altura(ud, cam.position.x, cam.position.z) + 0.5f; if (cam.position.y < g) cam.position.y = g; } // não entra no morro
 }

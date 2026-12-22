@@ -11,14 +11,18 @@
  *  - telha cerâmica, laje, asfalto com faixas pintadas e faixa de pedestre, calçada (mosaico português no Centro),
  *    grama com manchas, água com reflexo do céu, trilho com dormentes;
  *  - luz: sol + céu/chão (hemisfério) com SOMBRA (mapa de sombra do sol, PCF 3×3) e cores da hora do dia (Timecyc);
- *  - névoa exponencial² com a cor do horizonte (esconde a borda dos blocos).
- * Material 0 = cor do vértice × textura (carros, o Nathan, árvores).
+ *  - névoa exponencial² com a cor do horizonte e o clarão do sol (a mesma conta do céu, render/Ceu.hpp: não há emenda);
+ *  - noite: os postes mais perto (uLuz, ver render/Luzes.hpp) e o farol do carro do jogador iluminam de verdade;
+ *  - folhagem (21) balança com o vento e tem borda recortada; lataria, vidro, farol e lanterna dos carros (22–25).
+ * Material 0 = cor do vértice × textura (o Nathan, gente da rua, objetos lisos).
+ * Tudo que se repete na fachada é suavizado pelo tamanho do pixel (faixa()): sem chuvisco de longe.
  */
 namespace Fog {
 inline const char *VS = R"(#version 330
 in vec3 vertexPosition; in vec2 vertexTexCoord; in vec2 vertexTexCoord2; in vec3 vertexNormal; in vec4 vertexColor;
 in vec4 vertexBoneIndices; in vec4 vertexBoneWeights; // pessoas da rua (render/Multidao): esqueleto animado na GPU
 uniform mat4 mvp; uniform mat4 matModel;
+uniform float time;
 uniform mat4 boneMatrices[24]; uniform float uSkin; // uSkin = 1 só enquanto a Multidao desenha
 out vec2 fragTexCoord; out vec2 fragInf; out vec4 fragColor; out vec3 fragPos; out vec3 fragNormal;
 void main() {
@@ -28,6 +32,10 @@ void main() {
     mat4 sk = vertexBoneWeights.x * boneMatrices[int(vertexBoneIndices.x)] + vertexBoneWeights.y * boneMatrices[int(vertexBoneIndices.y)]
             + vertexBoneWeights.z * boneMatrices[int(vertexBoneIndices.z)] + vertexBoneWeights.w * boneMatrices[int(vertexBoneIndices.w)];
     p = sk * p; n = mat3(sk) * n;
+  }
+  if (vertexTexCoord2.x > 20.5 && vertexTexCoord2.x < 21.5) { // folhagem: uv.y = quanto balança (0 no galho, 1 na ponta)
+    float a = time * 1.3 + p.x * 0.35 + p.z * 0.27;
+    p.xz += vec2(sin(a) + 0.4 * sin(a * 2.7), cos(a * 0.8)) * 0.055 * vertexTexCoord.y;
   }
   fragPos = (matModel * p).xyz;
   fragNormal = mat3(matModel) * n;
@@ -42,14 +50,39 @@ uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 ambSky; uniform vec3 ambG
 uniform float night; uniform float time; uniform vec2 centro;
 uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel;
 uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants; // gente de verdade (render/Gente): w = liga; xyz = tom de pele
+uniform vec4 uLuz[12]; uniform float uNLuz;     // postes acesos mais perto: posição e força
+uniform vec4 uFarol; uniform vec3 uFarolDir;    // farol do carro do jogador (w = força) e para onde aponta
+uniform float uClarao;                          // clarão do sol no horizonte (0 à noite)
 out vec4 finalColor;
 
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // step suavizado pela derivada na tela: faixas pintadas e juntas sem serrilhado (sobretudo vistas de lado)
 float aas(float e, float x) { float w = (fwidth(x) + fwidth(e)) * 0.75 + 1e-4; return smoothstep(e - w, e + w, x); }
+// quanto do pixel (largura w, na mesma unidade de x) cai entre a e b: bordas nítidas de perto, média de longe
+float faixa(float x, float a, float b, float w) { return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0); }
 float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hh(i), hh(i + vec2(1.0, 0.0)), f.x), mix(hh(i + vec2(0.0, 1.0)), hh(i + vec2(1.0, 1.0)), f.x), f.y);
+  vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
+  // os quatro cantos de uma vez e sem seno: o ruído é chamado várias vezes por pixel
+  vec4 a = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * 0.1031), b = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * 0.1031);
+  vec4 d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33), h = fract((a + b + 2.0 * d) * (a + d));
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+vec3 luzesDaNoite(vec3 P, vec3 N) {
+  vec3 soma = vec3(0.0);
+  for (int i = 0; i < 12; i++) {
+    if (float(i) >= uNLuz) break;
+    vec3 L = uLuz[i].xyz - P; float d2 = dot(L, L);
+    if (d2 > 484.0) continue; // alcance de 22 m
+    float a = 1.0 - d2 / 484.0;
+    soma += vec3(1.0, 0.74, 0.42) * (uLuz[i].w * a * a * (0.22 + 0.78 * max(dot(N, L * inversesqrt(d2 + 0.01)), 0.0)));
+  }
+  soma = 0.95 * (1.0 - exp(-soma * 0.62)); // várias lâmpadas juntas (ou parede colada no poste) não estouram
+  if (uFarol.w > 0.0) {
+    vec3 L = uFarol.xyz - P; float d = length(L) + 0.01; L /= d;
+    float cone = smoothstep(0.80, 0.97, dot(-L, uFarolDir));
+    soma += vec3(1.0, 0.94, 0.8) * (uFarol.w * cone * max(0.0, 1.0 - d / 45.0) * (0.35 + 0.65 * max(dot(N, L), 0.0)));
+  }
+  return soma;
 }
 float sombra(vec3 p, vec3 n) {
   vec4 lp = lightVP * vec4(p + n * 0.12, 1.0);
@@ -65,10 +98,17 @@ float sombra(vec3 p, vec3 n) {
 
 void main() {
   float m = floor(fragInf.x + 0.5);
+  // névoa primeiro: o que ela já cobriu não paga material, luz nem sombra (a mesma conta do céu no horizonte)
+  vec3 V = camPos - fragPos; float dist = length(V); V /= dist;
+  float dn = dist * fogDensity, f = clamp(1.0 - exp(-dn * dn), 0.0, 1.0), cl = max(dot(-V, sunDir), 0.0); cl *= cl;
+  vec3 nev = fogColor + sunCol * uClarao * cl * cl;
+  if (f > 0.985 && m > 0.5) { finalColor = vec4(nev, 1.0); return; }
   vec2 uv = fragTexCoord;
   vec3 P = fragPos, N = normalize(fragNormal);
   vec3 vc = fragColor.rgb;
-  vec3 c; vec3 emis = vec3(0.0); float refl = 0.0;
+  vec3 vq = floor(vc * 255.0 + 0.5) / 255.0; // cor exata do vértice: a interpolada varia no último bit e o hash virava chuvisco
+  vec2 wuv = max(fwidth(uv), vec2(1e-4));    // tamanho do pixel em metros da superfície
+  vec3 c; vec3 emis = vec3(0.0); float refl = 0.0, brilho = 0.0; // brilho: força do reflexo do sol
   if (m < 0.5) {
     vec4 t = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
     if (t.a < 0.05) discard;
@@ -88,67 +128,86 @@ void main() {
       c = pow(max(r, vec3(0.0)), vec3(1.0 / 2.2));
     }
   } else if (m < 7.5) {
-    // ---------------- FACHADAS (porte do wallMaterial do JS) ----------------
+    // ---------------- FACHADAS (porte do wallMaterial do JS, com esquadrias, venezianas e sacadas) ----------------
     float zn = m - 1.0, hTop = fragInf.y;
-    vec2 cell = uv / 3.2; vec2 fw = fract(cell);
-    float upper = step(3.2, uv.y) * step(uv.y, hTop - 0.7);
-    float win = step(0.22, fw.x) * step(fw.x, 0.78) * step(0.3, fw.y) * step(fw.y, 0.82) * step(hh(floor(cell) + vc.rg * 17.0), 0.88) * upper;
-    vec3 glass = mix(vec3(0.06, 0.09, 0.13), vec3(0.36, 0.46, 0.56), hh(floor(cell) + 3.1)) * (0.75 + 0.5 * fw.y);
-    c = vc * (0.92 + 0.08 * vnoise(uv * 1.7)) * (0.95 + 0.05 * vnoise(uv * 0.21 + vc.rb * 9.0)); // reboco
-    float shop = 0.0, holy = 0.0, curtain = 0.0;
+    vec2 cell = uv / 3.2, id = floor(cell), q = (cell - id) * 3.2, w = wuv; // q = metros dentro do módulo de 3,2 m
+    float est = hh(vq.rg * 91.0 + vq.b * 37.0);                             // estilo do prédio
+    float longe = clamp(max(w.x, w.y) * 1.2 - 0.3, 0.0, 1.0);               // módulo menor que uns pixels: detalhe some
+    float andar = step(3.2, uv.y) * step(uv.y, hTop - 0.7), tem = step(hh(id + vq.rg * 17.0), 0.92) * andar * step((id.y + 0.82) * 3.2, hTop - 0.4);
+    c = vc * (0.90 + 0.10 * vnoise(uv * 1.7)) * (0.93 + 0.07 * vnoise(uv * 0.21 + vq.rb * 9.0)); // reboco
+    c *= 1.0 - 0.16 * smoothstep(0.5, 0.95, vnoise(vec2(uv.x * 1.3, uv.y * 0.12) + vq.gb * 7.0)) * smoothstep(hTop - 5.0, hTop, uv.y); // escorrido de chuva
+    vec3 dentro = mix(vec3(0.05, 0.08, 0.11), vec3(0.30, 0.38, 0.46), hh(id + 3.1));
+    float shop = 0.0, holy = 0.0, curtain = 0.0, win = 0.0;
     if (zn > 2.5 && zn < 3.5) { // tijolo aparente
       vec2 b = uv * vec2(1.0 / 0.24, 1.0 / 0.075); b.x += step(1.0, mod(b.y, 2.0)) * 0.5;
-      float mortar = step(0.9, fract(b.x)) + step(0.82, fract(b.y));
-      c = mix(vec3(0.55, 0.27, 0.18) * (0.8 + 0.35 * hh(floor(b))), vec3(0.62, 0.6, 0.55), clamp(mortar, 0.0, 1.0)) * (0.85 + 0.15 * vc.r);
+      float mortar = clamp(step(0.9, fract(b.x)) + step(0.82, fract(b.y)), 0.0, 1.0);
+      vec3 perto = mix(vec3(0.55, 0.27, 0.18) * (0.8 + 0.35 * hh(floor(b))), vec3(0.62, 0.6, 0.55), mortar);
+      c = mix(perto, vec3(0.55, 0.33, 0.25), clamp(w.y * 14.0 - 0.3, 0.0, 1.0)) * (0.85 + 0.15 * vc.r);
     }
-    if (zn > 5.5) { // muro: reboco + rufo escuro no topo
+    if (zn > 5.5) { // muro: reboco + rufo no topo
       c *= 1.0 - 0.35 * step(hTop - 0.1, uv.y);
-      win = 0.0;
     } else if (zn > 3.5 && zn < 4.5) { // pele de vidro (Paço, escritórios)
-      float mull = clamp(step(0.93, fract(uv.x / 1.6)) + step(0.9, fract(uv.y / 3.2)), 0.0, 1.0);
-      vec3 gc = mix(vec3(0.1, 0.2, 0.24), vec3(0.42, 0.58, 0.66), hh(floor(cell) + 5.3) * 0.5 + fw.y * 0.4);
-      c = mix(gc, vec3(0.22, 0.24, 0.26), mull);
-      curtain = (1.0 - mull) * step(hh(floor(cell) + 9.1), 0.6);
-      refl = (1.0 - mull) * 0.35;
-      win = 0.0;
+      float mull = max(1.0 - faixa(mod(uv.x, 1.6), 0.05, 1.55, w.x), 1.0 - faixa(q.y, 0.0, 2.75, w.y));
+      vec3 gc = mix(vec3(0.08, 0.17, 0.21), vec3(0.30, 0.46, 0.54), hh(id + 5.3) * 0.5 + q.y * 0.12);
+      c = mix(gc, vec3(0.24, 0.26, 0.28), mull);
+      curtain = (1.0 - mull) * step(hh(id + 9.1), 0.6);
+      refl = (1.0 - mull) * 0.55; brilho = (1.0 - mull);
     } else if (zn > 4.5) { // igreja: janelas altas de vitral
       float cx = mod(uv.x, 4.5);
       holy = step(1.6, cx) * step(cx, 2.9) * step(2.4, uv.y) * step(uv.y, 7.5 + 0.6 * (1.0 - abs(cx - 2.25) / 0.65));
       vec3 vit = mix(vec3(0.15, 0.2, 0.55), vec3(0.6, 0.12, 0.12), step(0.5, fract(uv.y * 1.3 + cx)));
       c = mix(c, vit, holy);
-      win = 0.0;
-    } else if (uv.y < 3.2) {
-      if (zn > 1.5) { // indústria: portão de enrolar
-        float cx = mod(uv.x, 9.0);
-        float gate = step(1.0, cx) * step(cx, 5.5) * step(uv.y, 2.9);
-        c = mix(c, vec3(0.5, 0.53, 0.56) * (0.85 + 0.15 * step(0.5, fract(uv.y * 5.0))), gate);
-      } else if (zn > 0.5) { // comércio: vitrine + toldo listrado
-        float id = floor(uv.x / 5.0), cx = mod(uv.x, 5.0);
-        shop = step(0.35, cx) * step(cx, 4.65) * step(0.3, uv.y) * step(uv.y, 2.55);
-        vec3 inside = vec3(0.16, 0.18, 0.2) + vec3(0.25, 0.2, 0.12) * hh(vec2(id, 9.0));
-        c = mix(c, inside, shop);
-        float aw = step(2.62, uv.y) * step(uv.y, 3.05);
-        vec3 awc = mix(vec3(0.72, 0.14, 0.1), mix(vec3(0.12, 0.38, 0.7), vec3(0.15, 0.55, 0.25), step(0.66, hh(vec2(id, 4.0)))), step(0.4, hh(vec2(id, 2.0))));
-        c = mix(c, awc * (0.82 + 0.18 * step(0.5, fract(uv.x * 1.4))), aw);
-      } else { // casa: porta, janela e portão de garagem
-        float cx = mod(uv.x, 9.0);
-        float door = step(1.2, cx) * step(cx, 2.2) * step(uv.y, 2.15);
-        float gw = step(3.2, cx) * step(cx, 4.8) * step(1.0, uv.y) * step(uv.y, 2.2);
-        float gar = step(5.6, cx) * step(cx, 8.4) * step(uv.y, 2.4) * step(0.45, hh(vec2(floor(uv.x / 9.0), vc.g * 13.0)));
-        c = mix(c, vec3(0.36, 0.22, 0.12), door);
-        c = mix(c, glass, gw);
-        c = mix(c, vec3(0.62, 0.62, 0.6) * (0.8 + 0.2 * step(0.5, fract(uv.y * 4.0))), gar);
-        win = max(win, gw);
+    } else {
+      // janela com moldura, folhas e peitoril (três tamanhos conforme o prédio)
+      vec4 J = est < 0.4 ? vec4(0.70, 2.50, 1.00, 2.55) : est < 0.7 ? vec4(0.90, 2.30, 0.12, 2.35) : vec4(0.45, 2.75, 1.05, 2.45); // x0 x1 y0 y1
+      bool terreo = uv.y < 3.2;
+      if (terreo && zn < 0.5) { // casa: porta, janela e portão de garagem num lote de 9 m
+        float cx = mod(uv.x, 9.0), lote = floor(uv.x / 9.0), tg = step(0.45, hh(vec2(lote, vq.g * 13.0)));
+        float porta = faixa(cx, 1.2, 2.15, w.x) * faixa(uv.y, 0.0, 2.15, w.y);
+        float moldP = faixa(cx, 1.10, 2.25, w.x) * faixa(uv.y, 0.0, 2.25, w.y);
+        float gar = faixa(cx, 5.6, 8.4, w.x) * faixa(uv.y, 0.0, 2.4, w.y) * tg;
+        c = mix(c, vec3(0.86, 0.84, 0.80), moldP);
+        c = mix(c, mix(vec3(0.36, 0.20, 0.11), vec3(0.20, 0.27, 0.33), step(0.6, hh(vec2(lote, 5.0)))) * (0.85 + 0.15 * step(0.12, mod(uv.y, 0.7))), porta);
+        c = mix(c, vec3(0.60, 0.60, 0.58) * (0.78 + 0.22 * mix(smoothstep(0.0, 0.5, fract(uv.y * 5.0)), 0.8, longe)), gar);
+        J = vec4(3.2, 4.8, 1.0, 2.2); q = vec2(cx, uv.y); id = vec2(lote, -1.0); tem = 1.0;
+      } else if (terreo && zn > 1.5) { // indústria: portão de enrolar
+        float cx = mod(uv.x, 9.0), gate = faixa(cx, 1.0, 5.5, w.x) * faixa(uv.y, 0.0, 2.9, w.y);
+        c = mix(c, vec3(0.5, 0.53, 0.56) * (0.80 + 0.20 * mix(smoothstep(0.0, 0.6, fract(uv.y * 5.0)), 0.8, longe)), gate);
+      } else if (terreo) { // comércio: vitrine com mercadoria, porta de vidro e testeira colorida
+        float lj = floor(uv.x / 5.0), cx = mod(uv.x, 5.0);
+        shop = faixa(cx, 0.30, 4.70, w.x) * faixa(uv.y, 0.35, 2.45, w.y);
+        vec3 inside = vec3(0.13, 0.14, 0.15) + vec3(0.22, 0.18, 0.11) * hh(vec2(lj, 9.0));
+        float prat = faixa(mod(uv.y - 0.4, 0.62), 0.0, 0.42, w.y) * step(cx, 3.3);         // prateleiras com produtos
+        inside = mix(inside, vec3(0.25) + 0.55 * vec3(hh(vec2(floor(cx * 5.0), floor(uv.y / 0.62)) + lj), hh(vec2(floor(cx * 5.0), 3.0) + lj), hh(vec2(floor(cx * 5.0), 8.0) - lj)), prat * 0.55 * (1.0 - longe));
+        float esq = 1.0 - faixa(abs(cx - 3.45), 0.035, 5.0, w.x);                          // montante entre vitrine e porta
+        c = mix(c, vec3(0.30, 0.31, 0.33), faixa(cx, 0.22, 4.78, w.x) * faixa(uv.y, 0.0, 2.53, w.y));
+        c = mix(c, mix(inside, vec3(0.30, 0.31, 0.33), esq), shop);
+        float tk = hh(vec2(lj, 2.0) + vq.rb * 5.0);
+        vec3 awc = tk < 0.25 ? vec3(0.68, 0.12, 0.10) : tk < 0.5 ? vec3(0.10, 0.32, 0.62) : tk < 0.7 ? vec3(0.12, 0.45, 0.24) : tk < 0.85 ? vec3(0.88, 0.60, 0.10) : vec3(0.22, 0.22, 0.25);
+        c = mix(c, awc * (0.9 + 0.1 * faixa(uv.y, 2.66, 3.06, w.y)), faixa(cx, 0.06, 4.94, w.x) * faixa(uv.y, 2.58, 3.14, w.y));
+        refl = shop * 0.35;
       }
-      c *= 1.0 - 0.3 * (1.0 - step(0.35, uv.y)); // rodapé
+      if (!terreo || zn < 0.5) {
+        float mold = faixa(q.x, J.x - 0.09, J.y + 0.09, w.x) * faixa(q.y, J.z - 0.09, J.w + 0.09, w.y) * tem;
+        win = faixa(q.x, J.x, J.y, w.x) * faixa(q.y, J.z, J.w, w.y) * tem;
+        float meio = (J.x + J.y) * 0.5, ripa = 1.0 - faixa(abs(q.x - meio), 0.03, 5.0, w.x);
+        vec3 glass = dentro * (0.55 + 0.45 * smoothstep(J.w, J.w - 0.45, q.y));            // sombra da verga
+        float cort = step(0.55, hh(id + 11.3)) * step(abs(q.x - meio) * 2.0 / (J.y - J.x), 1.0) * step(0.45, abs(q.x - meio) * 2.0 / (J.y - J.x));
+        glass = mix(glass, vec3(0.72, 0.68, 0.60) * 0.7, cort * 0.75);                     // cortina aberta dos lados
+        if (est >= 0.4 && est < 0.7) glass = mix(glass, vec3(0.42, 0.28, 0.17) * (0.7 + 0.3 * mix(smoothstep(0.0, 0.5, fract(q.y * 11.0)), 0.8, longe)), step(0.35, hh(id + 21.7)) * step(meio, q.x)); // veneziana de madeira
+        c = mix(c, est < 0.7 ? vec3(0.88, 0.87, 0.84) : vec3(0.26, 0.25, 0.25), mold);
+        c = mix(c, mix(glass, vec3(0.80, 0.80, 0.78) * (est < 0.7 ? 1.0 : 0.35), ripa), win);
+        win *= 1.0 - ripa;
+        c *= 1.0 - 0.30 * faixa(q.x, J.x - 0.15, J.y + 0.15, w.x) * faixa(q.y, J.z - 0.24, J.z - 0.10, w.y) * tem; // sombra do peitoril
+        refl = max(refl, win * 0.4); brilho = max(brilho, win * 0.6);
+      }
+      c *= 1.0 - 0.22 * andar * faixa(q.y, 0.0, 0.10, w.y);                               // friso entre andares
+      c *= 1.0 - 0.30 * (1.0 - step(0.35, uv.y));                                         // rodapé
     }
-    c = mix(c, glass, win);
-    refl = max(refl, win * 0.25);
-    if (zn < 3.5) c *= 1.0 - 0.28 * step(hTop - 0.45, uv.y); // platibanda no topo
-    c *= 0.72 + 0.28 * smoothstep(-0.5, 3.0, uv.y);           // pé da parede mais escuro (oclusão)
-    vec2 rc = floor(cell);
-    vec3 room = mix(vec3(1.0, 0.78, 0.48), vec3(0.78, 0.86, 1.0), hh(rc + 7.7)) * step(hh(rc + 2.3), 0.5);
-    emis = (room * (win + curtain * 0.8) + vec3(1.0, 0.8, 0.5) * shop * 0.7 + vec3(1.0, 0.75, 0.45) * holy * 0.5) * night * 0.8;
+    if (zn < 3.5) c *= 1.0 - 0.22 * step(hTop - 0.45, uv.y); // platibanda no topo
+    c *= 0.66 + 0.34 * smoothstep(-0.3, 2.6, uv.y);          // pé da parede mais escuro (oclusão)
+    vec3 room = mix(vec3(1.0, 0.74, 0.42), vec3(0.72, 0.84, 1.0), step(0.75, hh(id + 7.7))) * step(hh(id + 2.3), 0.45) * (0.6 + 0.4 * hh(id + 1.9));
+    emis = (room * (win + curtain * 0.8) + (vec3(1.0, 0.82, 0.55) * 0.35 + c * 0.9) * shop * step(0.3, hh(vec2(floor(uv.x / 5.0), 6.0))) + vec3(1.0, 0.75, 0.45) * holy * 0.5) * night * 0.95;
   } else if (m < 10.5) { // telha cerâmica: fiadas descendo a água do telhado
     vec2 t = vec2(uv.x / 0.24, uv.y / 0.36);
     t.x += step(1.0, mod(t.y, 2.0)) * 0.5;
@@ -159,11 +218,18 @@ void main() {
     c = vc * (0.8 + 0.2 * vnoise(P.xz * 0.35)) * (0.94 + 0.06 * hh(floor(P.xz * 2.0)));
   } else if (m < 12.5) { // ASFALTO + faixas pintadas (uv.x = metros através da pista, uv.y = metros ao longo)
     float w = fragColor.a * 25.5 + 0.01;
-    float fl = mod(fragInf.y, 16.0), len = floor(fragInf.y / 16.0);
+    float pr = floor(fragInf.y + 0.5), fl = mod(pr, 16.0), len = floor(pr / 16.0); // arredonda: interpolado, o inteiro vem 1e-4 a menos em metade dos pixels (faixa em pontinhos)
     float flag = mod(fl, 4.0), crossA = step(0.5, mod(floor(fl / 4.0), 2.0)), crossB = step(0.5, floor(fl / 8.0));
-    c = vec3(0.24, 0.245, 0.255) * (0.82 + 0.18 * vnoise(P.xz * 0.6)) * (0.9 + 0.2 * hh(floor(P.xz * 9.0)));
-    c *= 1.0 - 0.18 * smoothstep(0.55, 0.85, vnoise(P.xz * 0.08)); // remendos
-    float wear = step(0.22, hh(floor(P.xz * 7.0))) * (0.55 + 0.45 * hh(floor(P.xz * 1.3)));
+    float gr = vnoise(P.xz * 0.6), fino = 1.0 - clamp(max(wuv.x, wuv.y) * 9.0 - 0.3, 0.0, 1.0);
+    c = vec3(0.235, 0.24, 0.25) * (0.80 + 0.22 * gr) * (1.0 + (0.22 * vnoise(P.xz * 31.0) - 0.11) * fino);
+    float rem = smoothstep(0.62, 0.66, vnoise(P.xz * 0.09)); // remendos do asfalto, com borda
+    c *= 1.0 - 0.20 * rem;
+    float trinca = abs(vnoise(P.xz * 0.9 + 3.0) - 0.5) * 2.0;
+    c *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.035, trinca)) * fino * step(0.45, vnoise(P.xz * 0.13 + 9.0)); // trincas
+    float trilha = abs(abs(uv.x - w * 0.5) - w * 0.25);
+    c *= 0.93 + 0.10 * smoothstep(0.3, 1.1, abs(trilha - 0.75));                 // marca dos pneus em cada faixa
+    float wear = mix(1.0, 0.35 + 0.65 * smoothstep(0.22, 0.5, vnoise(P.xz * 6.0) * 0.6 + vnoise(P.xz * 1.1) * 0.4), 0.8); // tinta gasta
+    refl = 0.10; brilho = 0.18;
     float a = uv.x / w, d = abs(a - 0.5);
     if (flag > 0.5) {
       float cc, lane = 0.0;
@@ -181,15 +247,25 @@ void main() {
   } else if (m < 13.5) { // CALÇADA: placas de concreto; no Centro, mosaico português em ondas
     vec2 g = fract(P.xz / 1.2);
     float junta = aas(0.96, max(g.x, g.y));
-    c = vec3(0.66, 0.64, 0.6) * (0.88 + 0.12 * hh(floor(P.xz / 1.2))) * (1.0 - 0.25 * junta) * (0.92 + 0.08 * vnoise(P.xz * 3.0));
+    c = vec3(0.56, 0.55, 0.52) * (0.88 + 0.12 * hh(floor(P.xz / 1.2))) * (1.0 - 0.25 * junta) * (0.92 + 0.08 * vnoise(P.xz * 3.0));
     float centro2 = 1.0 - smoothstep(700.0, 900.0, distance(P.xz, centro));
     float stone = 0.82 + hh(floor(P.xz * 9.0)) * 0.18;
     float wave = aas(0.5, fract((P.x + sin(P.z * 0.55) * 1.4) * 0.28));
     c = mix(c, mix(vec3(0.08), vec3(0.88, 0.86, 0.82), wave) * stone, centro2);
-  } else if (m < 14.5) { // GRAMA: manchas claras/secas e escuras
-    float n1 = vnoise(P.xz * 0.045), n2 = vnoise(P.xz * 0.6), n3 = hh(floor(P.xz * 4.0));
-    c = vc * (0.78 + 0.32 * n1) * (0.9 + 0.16 * n2) * (0.94 + 0.08 * n3);
-    c = mix(c, vec3(0.62, 0.55, 0.32), smoothstep(0.62, 0.9, vnoise(P.xz * 0.02 + 7.0)) * 0.55); // capim seco
+  } else if (m < 14.5) { // GRAMA; perto dos prédios (alfa baixo, ver ChunkBuilder::urbanizar) vira quintal de cimento e terra
+    float n1 = vnoise(P.xz * 0.045), n2 = vnoise(P.xz * 0.6), n3 = vnoise(P.xz * 5.0), pert = 1.0 - clamp(max(wuv.x, length(fwidth(P.xz))) * 3.0 - 0.2, 0.0, 1.0);
+    c = vc * (0.74 + 0.34 * n1) * (0.88 + 0.20 * n2) * (1.0 + (0.34 * n3 - 0.17) * pert);
+    c = mix(c, vec3(0.55, 0.52, 0.30), smoothstep(0.62, 0.9, vnoise(P.xz * 0.02 + 7.0)) * 0.40); // capim seco
+    float urb = 1.0 - fragColor.a;
+    if (urb > 0.01) {
+      float k = smoothstep(0.30, 0.55, urb + (n2 - 0.5) * 0.35);
+      vec2 pl = P.xz / 2.4; float junta = 1.0 - faixa(fract(pl.x) * 2.4, 0.03, 2.4, wuv.x + 0.02) * faixa(fract(pl.y) * 2.4, 0.03, 2.4, wuv.x + 0.02);
+      vec3 cim = vec3(0.47, 0.46, 0.44) * (0.80 + 0.22 * n2) * (0.93 + 0.10 * hh(floor(pl))) * (1.0 - 0.22 * junta * pert);
+      vec3 terra = vec3(0.42, 0.32, 0.23) * (0.80 + 0.30 * n2);
+      vec3 ch = mix(cim, terra, smoothstep(0.70, 0.80, vnoise(P.xz * 0.06 + 21.0)));
+      ch = mix(ch, c, smoothstep(0.60, 0.72, vnoise(P.xz * 0.17 + 4.0)));               // canteiros com mato
+      c = mix(c, ch, k);
+    }
   } else if (m < 15.5) { // ÁGUA: escura, reflete o céu (mais olhando rasante) com ondinhas
     vec2 q = P.xz;
     vec3 n = normalize(vec3(0.05 * (sin(q.x * 1.7 + time * 1.3) + sin(q.y * 2.3 - time)), 1.0, 0.05 * (cos(q.y * 1.9 + time * 1.1) + sin(q.x * 2.9 + time * 0.7))));
@@ -206,25 +282,46 @@ void main() {
     float rail = step(abs(abs(a - 0.5) - 0.16), 0.025);
     c = mix(c, vec3(0.55, 0.55, 0.58), rail);
   } else if (m < 17.5) { // luminária do poste: acende à noite
-    c = vc; emis = vec3(1.0, 0.86, 0.6) * night * 2.2;
+    c = vc; emis = vec3(1.0, 0.86, 0.6) * night * 1.6;
   } else if (m < 18.5) { // meio-fio
     c = vec3(0.72, 0.71, 0.68) * (0.9 + 0.1 * hh(floor(P.xz * 3.0)));
-  } else { // INTERIOR (19) e lâmpada do teto (20): cor do vértice
+  } else if (m < 20.5) { // INTERIOR (19) e lâmpada do teto (20): cor do vértice
     c = vc;
+  } else if (m < 21.5) { // FOLHAGEM: tufos de folhas claros e escuros, borda recortada
+    float f1 = vnoise(vec2(P.x + P.y * 0.7, P.z - P.y * 0.6) * 3.1), f2 = vnoise(vec2(P.x - P.y, P.z + P.y * 0.8) * 8.5);
+    float folha = f1 * 0.55 + f2 * 0.45, beira = abs(dot(N, V));
+    if (beira < 0.42 && folha > beira * 1.5 + 0.16) discard;   // silhueta de folhas, não de bola
+    c = vc * (0.55 + 0.95 * folha);
+    N = normalize(N + vec3(f1 - 0.5, f2 - 0.3, folha - 0.5) * 0.9);
+    emis = c * sunCol * 0.18 * pow(max(dot(-V, sunDir), 0.0), 3.0); // sol passando pela copa
+  } else if (m < 22.5) { // LATARIA: verniz com reflexo do céu e do sol
+    c = vc; refl = 0.30; brilho = 1.0;
+  } else if (m < 23.5) { // VIDRO de carro
+    c = vc * 0.7; refl = 0.75; brilho = 1.0;
+  } else if (m < 24.5) { // FAROL
+    c = vc; emis = vec3(1.0, 0.95, 0.8) * night * 1.4;
+  } else { // LANTERNA
+    c = vc; emis = vec3(0.9, 0.06, 0.05) * night * 1.1;
   }
 
   // ---------------- LUZ: sol (com sombra) + céu/chão ----------------
-  float sh = shadowOn > 0.5 ? sombra(P, N) : 1.0;
-  float nd = max(dot(N, sunDir), 0.0);
+  float nd = max(dot(N, sunDir), 0.0), sh = nd <= 0.0 ? 0.0 : shadowOn > 0.5 ? sombra(P, N) : 1.0; // de costas para o sol já não recebe luz
   vec3 amb = mix(ambGround, ambSky, N.y * 0.5 + 0.5);
-  vec3 col = c * (amb + sunCol * nd * sh) + emis;
-  if (m > 18.5) { // dentro dos prédios: luz branca-quente das lâmpadas, de cima, sem sol nem sombra do telhado
+  vec3 luz = amb * (1.0 + 0.6 * (1.0 - sh) * (1.0 - night)) + sunCol * nd * sh; // de dia a sombra recebe luz rebatida da rua
+  if (night > 0.01) luz += luzesDaNoite(P, N) * night;
+  vec3 col = c * luz + emis;
+  if (m > 18.5 && m < 20.5) { // dentro dos prédios: luz branca-quente das lâmpadas, de cima, sem sol nem sombra do telhado
     col = m > 19.5 ? c * 1.35 : c * (vec3(1.0, 0.97, 0.9) * (0.72 + 0.28 * (N.y * 0.5 + 0.5)));
   }
-  if (refl > 0.0) { vec3 v = normalize(camPos - P); float fr = pow(1.0 - max(dot(v, N), 0.0), 2.0); col = mix(col, skyRefl * 0.9, refl * (0.3 + 0.7 * fr)); }
-  float d = length(P - camPos) * fogDensity;
-  float f = clamp(1.0 - exp(-d * d), 0.0, 1.0);
-  finalColor = vec4(mix(col, fogColor, f), m < 0.5 ? fragColor.a * colDiffuse.a : 1.0);
+  if (refl > 0.0) {
+    float fr = pow(1.0 - max(dot(V, N), 0.0), 3.0);
+    vec3 R = reflect(-V, N);
+    vec3 ceu = mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(-0.25, 0.15, R.y));
+    col = mix(col, ceu, refl * (0.25 + 0.75 * fr));
+    if (brilho > 0.0) col += sunCol * (brilho * sh * pow(max(dot(R, sunDir), 0.0), m > 11.5 && m < 12.5 ? 14.0 : 90.0) * (1.0 - 0.75 * night));
+  }
+  col = min(col, 0.78 + 0.22 * (1.0 - exp(-max(col - 0.78, 0.0) * 3.0))); // ombro suave: os claros não estouram
+  finalColor = vec4(mix(col, nev, f), m < 0.5 ? fragColor.a * colDiffuse.a : 1.0);
 })";
 
 /** Shader mínimo do mapa de sombra (só profundidade). */
@@ -238,6 +335,7 @@ struct State {
   Shader sh{}, depth{};
   int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbSky = -1, locAmbGround = -1, locSkyRefl = -1;
   int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1;
+  int locLuz = -1, locNLuz = -1, locFarol = -1, locFarolDir = -1, locClarao = -1;
   int locRecolor = -1, locShirt = -1, locPants = -1;
   // esqueleto na GPU: o raylib acha estes locais sozinho, mas eles ficam FORA de sh.locs (senão o Nathan, que usa
   // este shader com animação na CPU, deixaria de ser animado); a Multidao usa uma cópia dos locs com eles
@@ -253,6 +351,7 @@ inline State load(Color sky, float density) {
   s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbSky = L("ambSky"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
   s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel");
+  s.locLuz = L("uLuz"); s.locNLuz = L("uNLuz"); s.locFarol = L("uFarol"); s.locFarolDir = L("uFarolDir"); s.locClarao = L("uClarao");
   s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
   s.locSkin = L("uSkin");
   s.locBoneIds = GetShaderLocationAttrib(s.sh, "vertexBoneIndices");

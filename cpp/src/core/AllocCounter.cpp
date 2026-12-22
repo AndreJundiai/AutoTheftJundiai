@@ -8,13 +8,14 @@
 #include <new>
 #if defined(__linux__) && !defined(__ANDROID__) // Android: sem execinfo (o rastreamento é só para os testes no PC)
 #define ATJ_RASTRO 1
+#include <dlfcn.h>
 #include <execinfo.h>
 #include <unistd.h>
 #endif
 #include <Jolt/Jolt.h>
 #include <Jolt/Core/Memory.h>
 
-static std::atomic<std::uint64_t> gCount{0}, gPoolHits{0};
+static std::atomic<std::uint64_t> gCount{0}, gPoolHits{0}, gDriver{0};
 #if defined(_WIN32)
 #include <malloc.h>
 static void *alignedAlloc(std::size_t a, std::size_t n) { return _aligned_malloc(n, a); }
@@ -53,8 +54,26 @@ static void guardar() {
   tDentro = false;
 #endif
 }
+/**
+ * A alocação veio de DENTRO do driver de vídeo por software dos testes (Mesa compila um desenho no primeiro uso com o
+ * LLVM, que usa o nosso operator new)? Conta à parte: não é código do jogo. Só com vigiarDriver() ligado (testes).
+ */
+static bool gVigiar = false;
+static bool doDriver() {
+#if defined(ATJ_RASTRO)
+  if (!gVigiar || tDentro) return false;
+  tDentro = true;
+  void *fr[24]; const int n = backtrace(fr, 24); bool sim = false;
+  for (int i = 0; i < n && !sim; ++i) { Dl_info d; sim = dladdr(fr[i], &d) && d.dli_fname && (std::strstr(d.dli_fname, "libgallium") || std::strstr(d.dli_fname, "libLLVM")); }
+  tDentro = false;
+  return sim;
+#else
+  return false;
+#endif
+}
 static void *sysAlloc(std::size_t n, std::size_t align = 16) {
-  if (!tFundo) { ++gCount; traceOne(); guardar(); }
+  if (!tFundo && doDriver()) ++gDriver;
+  else if (!tFundo) { ++gCount; traceOne(); guardar(); }
   return align <= 16 ? std::malloc(n ? n : 1) : alignedAlloc(align, n);
 }
 
@@ -130,6 +149,8 @@ void install() {
 }
 void threadDeFundo() { tFundo = true; Plataforma::prioridadeBaixa(); }
 std::uint64_t count() { return gCount.load(std::memory_order_relaxed); }
+std::uint64_t driver() { return gDriver.load(std::memory_order_relaxed); }
+void vigiarDriver() { gVigiar = true; }
 std::uint64_t poolHits() { return gPoolHits.load(std::memory_order_relaxed); }
 void arm(int n) { if (std::getenv("ATJ_RASTREAR")) gTrace = n; }
 void quadroNovo() {

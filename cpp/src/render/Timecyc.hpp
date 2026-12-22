@@ -11,10 +11,11 @@ struct Amostra { Vector3 skyTop, horizon, sun, ambSky, ambGround; float sunI, am
 namespace detail {
 struct Key { float h; unsigned skyTop, horizon, sun; float sunI; unsigned ambSky, ambGround; float ambI; };
 inline constexpr Key KEYS[] = {
-    {0, 0x0a1020, 0x1c2438, 0x8fa0d0, 0.6f, 0x6a7cb8, 0x2a2a30, 2.2f},  {5, 0x2a3052, 0x86606a, 0xff9a60, 0.8f, 0x7a7a9a, 0x3a3028, 1.6f},
-    {7, 0x6a9ad0, 0xf2b482, 0xffc27e, 1.5f, 0xa8aec4, 0x6a5440, 1.25f}, {12, 0x4f86cc, 0xd6d2c0, 0xfff4e0, 2.2f, 0x87ceeb, 0x7a6c50, 1.15f},
-    {17, 0x5f80bc, 0xf2a85e, 0xffae5a, 1.8f, 0xd8a684, 0x7a5440, 1.3f}, {19, 0x3a3a72, 0xe2703e, 0xff7230, 1.2f, 0xb07a88, 0x553828, 1.3f},
-    {21, 0x101830, 0x342c44, 0x8fa0d0, 0.6f, 0x6a74a8, 0x2a2a30, 2.0f}, {24, 0x0a1020, 0x1c2438, 0x8fa0d0, 0.6f, 0x6a7cb8, 0x2a2a30, 2.2f},
+    {0, 0x0a1228, 0x1e2a46, 0x8fa0d0, 0.7f, 0x7486b4, 0x34363e, 2.2f},  {5, 0x2a3052, 0x86606a, 0xff9a60, 0.8f, 0x7a7a9a, 0x3a3028, 1.9f},
+    {7, 0x5c94d4, 0xf0c49c, 0xffc88a, 1.8f, 0xa8b4cc, 0x6e5a48, 1.55f}, {12, 0x2f74cc, 0xaac6dc, 0xfff2da, 2.15f, 0x93bce0, 0x7a7066, 1.24f},
+    {16, 0x3c78c4, 0xd8cdb4, 0xffd9a0, 2.1f, 0xa4b6cc, 0x7c6c60, 1.34f}, {18, 0x4a62a4, 0xf2a064, 0xff9a4c, 2.2f, 0xc4a4a8, 0x866a5a, 2.15f},
+    {19, 0x34386e, 0xc86a4c, 0xff8040, 1.3f, 0xa08aa8, 0x6a5450, 2.25f},
+    {21, 0x101a38, 0x2c3150, 0x8fa0d0, 0.7f, 0x7484b0, 0x34363e, 2.2f}, {24, 0x0a1228, 0x1e2a46, 0x8fa0d0, 0.7f, 0x7486b4, 0x34363e, 2.2f},
 };
 inline Vector3 rgb(unsigned h) { return {((h >> 16) & 255) / 255.f, ((h >> 8) & 255) / 255.f, (h & 255) / 255.f}; }
 inline Vector3 mix(unsigned a, unsigned b, float t) { const Vector3 A = rgb(a), B = rgb(b); return {A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t, A.z + (B.z - A.z) * t}; }

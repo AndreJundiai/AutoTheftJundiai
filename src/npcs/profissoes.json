@@ -186,5 +186,95 @@
         "Barba feita, vida nova."
       ]
     }
-  }
+  },
+ "rua": {
+  "_sobre": "Falas soltas de quem passa na rua (versão C++, game/VidaRua). {jogador} vira o nome do jogador.",
+  "bom_dia": [
+   "Bom dia!",
+   "Bom dia, {jogador}!",
+   "Dia bonito, né?",
+   "Vai com Deus!",
+   "Bom dia, vizinho!"
+  ],
+  "boa_tarde": [
+   "Boa tarde!",
+   "E aí, {jogador}, beleza?",
+   "Opa, tudo certo?",
+   "Quente hoje, hein?",
+   "Boa tarde, vizinho!"
+  ],
+  "boa_noite": [
+   "Boa noite!",
+   "Cuidado aí à noite, hein.",
+   "Opa, boa noite, {jogador}!",
+   "Já tá na hora de ir pra casa."
+  ],
+  "papo": [
+   "Você viu a Festa da Uva este ano? Lotou!",
+   "O Retiro cresceu demais, eu lembro disso aqui tudo mato.",
+   "Dizem que vai chover no fim de semana. Aqui sempre dizem.",
+   "Se for no mercado, vai cedo. De tarde é fila.",
+   "Serra do Japi de manhã, com neblina, é a coisa mais linda.",
+   "Meu avô plantava uva Niágara aqui perto.",
+   "Trânsito pra São Paulo hoje? Nem te conto.",
+   "Uma coxinha e um suco de uva resolvem qualquer dia.",
+   "O Galo joga domingo, vai ao Jayme Cintra?",
+   "Tô esperando o ônibus faz vinte minutos, acredita?",
+   "Tem um pessoal estranho entregando maleta por aí. Eu, hein.",
+   "Cuidado com esses carros correndo na avenida."
+  ],
+  "conversa": [
+   "Você não vai acreditar no que aconteceu!",
+   "Pois é, menina...",
+   "E ele falou isso mesmo?",
+   "Ah, para com isso!",
+   "Domingo tem churrasco lá em casa.",
+   "Subiu tudo no mercado de novo.",
+   "Ele passou no vestibular!",
+   "Vamos tomar um café depois?",
+   "Tá sabendo da festa no parque?",
+   "Kkkk, sério?"
+  ],
+  "onibus": [
+   "Esse ônibus não vem nunca...",
+   "O do Terminal já passou?",
+   "Hoje tá atrasado, viu.",
+   "Perdi por um minuto!",
+   "Vai pro Terminal?",
+   "Se vier cheio eu espero o outro."
+  ],
+  "buzina": [
+   "Calma, apressado!",
+   "Ô, vai buzinar lá na sua casa!",
+   "Já ouvi, já ouvi!",
+   "Buzina não é freio!",
+   "Que susto, moço!"
+  ],
+  "susto": [
+   "Tá maluco?!",
+   "Olha a calçada!",
+   "Vai matar alguém assim!",
+   "Socorro!",
+   "Tirou carta onde?!",
+   "Meu Deus do céu!"
+  ],
+  "batida": [
+   "Nossa, você viu isso?",
+   "Chama o SAMU!",
+   "Olha o estrago!",
+   "Eita, amassou tudo!",
+   "Alguém anotou a placa?"
+  ],
+  "esbarrao": [
+   "Opa, desculpa!",
+   "Ei, olha por onde anda!",
+   "Com licença, né?",
+   "Sem problema, amigo."
+  ],
+  "policia": [
+   "A polícia tá atrás daquele ali!",
+   "Sai da frente que lá vem viatura!",
+   "Não vi nada, não sei de nada."
+  ]
+ }
 }

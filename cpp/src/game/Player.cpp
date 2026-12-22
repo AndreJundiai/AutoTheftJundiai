@@ -101,7 +101,7 @@ void Player::draw(float dt) {
   Matrix m = MatrixScale(scale, scale, scale);
   if (!yUp) m = MatrixMultiply(m, MatrixRotateX(-PI / 2));
   m = MatrixMultiply(m, MatrixRotateY(heading));
-  m = MatrixMultiply(m, MatrixTranslate(p.x, p.y + feet, p.z));
+  m = MatrixMultiply(m, MatrixTranslate(p.x, p.y + feet + piso, p.z));
   model.transform = m;
   DrawModel(model, {0, 0, 0}, 1.f, WHITE);
 }

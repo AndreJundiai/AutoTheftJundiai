@@ -20,6 +20,10 @@ struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; }; // nome: índice e
 /** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
 struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; }; // interior: o prédio dele é explorável (world/Interiores)
 class Guia;
+/** Nome de uma loja na fachada (render/Letreiros desenha os mais perto): centro, normal da parede e meia largura. */
+struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
+/** Ponto de ônibus: gente espera nele (ai/VidaRua). */
+struct PontoOnibus { float x, z, yaw; };
 
 /** Tipo de um pedaço de malha do bloco (ordem de desenho: chão, depois prédios, depois árvores/postes). */
 namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, PROPS_LONGE = 4, TIPOS = 5; } // INTERIOR: um por prédio aberto, só de perto; PROPS_LONGE: as mesmas árvores e postes com ~1/4 dos triângulos (a célula desenha uma versão OU a outra)
@@ -27,7 +31,7 @@ namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERI
  * Pedaço de malha de UMA célula do bloco (grade CELULAS×CELULAS de 200 m), montado na thread de carregamento:
  * a caixa (AABB) serve para o recorte pela câmera, pela névoa e pela sombra — só se desenha o que aparece.
  */
-struct PecaMalha { std::uint8_t tipo = Peca::SOLO; BoundingBox caixa{}; MeshData malha; };
+struct PecaMalha { std::uint8_t tipo = Peca::SOLO; BoundingBox caixa{}; MeshData malha; BoundingBox celula{}; }; // celula: quadrado da grade; perto/longe trocam por ele (igual nas duas versões)
 
 /**
  * Tudo de um bloco de mapa (quadrado de SIZE metros), montado numa THREAD DE CARREGAMENTO:
@@ -38,6 +42,7 @@ struct ChunkData {
   static constexpr float SIZE = 800.f;
   static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
   static constexpr int CELULAS = 4; // células de desenho por lado (4×4 de 200 m): recorte fino sem muitos desenhos
+  static constexpr int CELULAS_PROPS = 8; // árvores, postes e detalhes: células de 100 m (a versão de perto é ~15× mais pesada)
   static constexpr int MAX_VERTS = 65535; // vértices por pedaço (múltiplo de 3; cabe no índice de 16 bits de MeshData::indexar)
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
@@ -47,6 +52,9 @@ struct ChunkData {
   std::vector<PecaMalha> pecas;
   float msMontagem = 0; // tempo da montagem na thread (log)
   std::vector<PlaceInfo> places;
+  std::vector<LetreiroInfo> letreiros;
+  std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
+  std::vector<PontoOnibus> pontosOnibus;
   std::vector<ParqueInfo> parques;      // parques vivos do bloco (pista, bancos, praça)
   std::vector<InteriorInfo> interiores; // prédios abertos do bloco (pontos de jogo; a malha vai em `pecas`)
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
@@ -94,6 +102,11 @@ private:
   /** Toldo, letreiro e rampa da porta de um prédio explorável (malha dos prédios + colisão). */
   void fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float chaoRua,
                      const std::vector<Vector3> &pts);
+  struct PredioBox { float x0, z0, x1, z1; };
+  void letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, float gmin, int portaAresta, float portaU, float chaoY);
+  void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area);
+  void urbanizar(ChunkData &c, const Obra &o);
+  static void solido(Obra &o, float x, float y, float z, float ex, float ez, float hw, float hl, float h);
   void buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const;
   const Projection &proj;

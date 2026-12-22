@@ -14,7 +14,8 @@
 namespace Mat { // materiais do shader do mundo (inf.x)
 constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VIDRO = 5, IGREJA = 6, MURO = 7,
                 TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18,
-                INTERIOR = 19, LUZ_INTERIOR = 20; // interiores: luz das lâmpadas (sem sol nem sombra do telhado)
+                INTERIOR = 19, LUZ_INTERIOR = 20,
+                FOLHA = 21, LATARIA = 22, VIDRO_CARRO = 23, FAROL = 24, LANTERNA = 25; // interiores: luz das lâmpadas (sem sol nem sombra do telhado)
 }
 struct MeshData {
   std::vector<float> pos, nrm, uv, inf;
@@ -44,6 +45,13 @@ struct MeshData {
       pos.insert(pos.end(), {p.x, p.y, p.z});
       nrm.insert(nrm.end(), {nx, ny, nz});
       col.insert(col.end(), {cc.r, cc.g, cc.b, alpha});
+    }
+  }
+  /** Triângulo com normal, cor e uv.y por vértice (copas redondas: a luz corre lisa pela superfície). */
+  void triN(const Vector3 p[3], const Vector3 n[3], const Color c[3], const float v[3]) {
+    for (int k = 0; k < 3; ++k) {
+      pos.insert(pos.end(), {p[k].x, p[k].y, p[k].z}); nrm.insert(nrm.end(), {n[k].x, n[k].y, n[k].z});
+      uv.insert(uv.end(), {0.f, v[k]}); inf.insert(inf.end(), {mat, param}); col.insert(col.end(), {c[k].r, c[k].g, c[k].b, alpha});
     }
   }
   void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cc, bool light = true) { tri(a, b, c, cc, light); tri(a, c, d, cc, light); }

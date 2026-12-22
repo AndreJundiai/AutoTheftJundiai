@@ -56,6 +56,9 @@ public:
   template <class F> void forEachPlace(F &&f) const { for (const Live &l : live) for (const PlaceInfo &p : l.places) f(p); }
   /** Prédios exploráveis carregados (world/Interiores). */
   template <class F> void forEachInterior(F &&f) const { for (const Live &l : live) for (const InteriorInfo &p : l.interiores) f(p); }
+  template <class F> void forEachLetreiro(F &&f) const { for (const Live &l : live) for (const LetreiroInfo &p : l.letreiros) f(p); }
+  template <class F> void forEachLuz(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.luzes) f(p); }
+  template <class F> void forEachPontoOnibus(F &&f) const { for (const Live &l : live) for (const PontoOnibus &p : l.pontosOnibus) f(p); }
   /** Parques vivos carregados (world/Parques). */
   template <class F> void forEachParque(F &&f) const { for (const Live &l : live) for (const ParqueInfo &p : l.parques) f(p); }
   void setParques(const CatalogoParques *c) { builder.setParques(c); }
@@ -77,13 +80,16 @@ public:
   bool busy = false; // este quadro pediu, enviou (parte de) ou descartou um bloco
 private:
   /** Pedaço já na GPU: malha, caixa e tipo (Peca::SOLO/PREDIOS/PROPS). Dado simples, percorrido em laço. */
-  struct PecaGPU { Mesh malha{}; BoundingBox caixa{}; std::uint8_t tipo = 0; };
+  struct PecaGPU { Mesh malha{}; BoundingBox caixa{}; std::uint8_t tipo = 0; BoundingBox celula{}; };
   struct Live {
     int cx, cz;
     std::vector<PecaGPU> pecas;
     std::vector<PlaceInfo> places;
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
+    std::vector<LetreiroInfo> letreiros;
+    std::vector<Vector3> luzes;
+    std::vector<PontoOnibus> pontosOnibus;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;
     std::vector<std::string> nomesRuas;
@@ -117,7 +123,7 @@ private:
   std::atomic<int> inFlight{0};
   bool stop = false;
   float distLonge = 1e9f, distProps = 900.f;
-  static constexpr float DIST_LOD_PROPS = 90.f; // célula a mais que isto da câmera: árvores e postes na versão simples
+  static constexpr float DIST_LOD_PROPS = 80.f; // célula a mais que isto da câmera: árvores e postes na versão simples
   static constexpr float DIST_LOD_SOMBRA = 25.f; // o mesmo na sombra (a silhueta basta)
   static constexpr float DIST_INTERIOR = 60.f; // interior de prédio: só desenha com a câmera perto (o resto é escondido pelas paredes)
   // chegada em etapas (ver integrar): bloco pronto da thread, o Live sendo montado e onde parou

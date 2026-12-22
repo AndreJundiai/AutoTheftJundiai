@@ -81,7 +81,7 @@ void Streamer::integrar() {
     const auto t0 = std::chrono::steady_clock::now();
     while (proxPeca < c.pecas.size()) {
       PecaMalha &p = c.pecas[proxPeca++];
-      if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo});
+      if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo, p.celula});
       p.malha = MeshData{}; // solta a cópia da CPU já
       if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > orcamentoMs) break;
     }
@@ -100,6 +100,7 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
+    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
     TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
@@ -222,7 +223,7 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
     for (const Live &l : live)
       for (const PecaGPU &pc : l.pecas) {
         if (pc.tipo != tipo) continue;
-        const float d2 = distancia2Caixa(cam.position, pc.caixa);
+        const float d2 = distancia2Caixa(cam.position, tipo == Peca::PROPS || tipo == Peca::PROPS_LONGE ? pc.celula : pc.caixa);
         if (d2 > lim2) continue; // além da névoa (ponto mais perto da célula)
         if (tipo == Peca::PROPS_LONGE && d2 <= DIST_LOD_PROPS * DIST_LOD_PROPS) continue; // perto: a versão completa já foi
         if (!fr.contem(pc.caixa)) continue;                           // fora da câmera
@@ -255,14 +256,14 @@ void Streamer::drawCasters(Vector3 foco, float r, const Shader &depth) const {
   for (const Live &l : live)
     for (const PecaGPU &pc : l.pecas) {
       if (pc.tipo == Peca::SOLO || pc.tipo == Peca::INTERIOR) continue; // o chão só recebe sombra; o interior tem luz própria
-      const BoundingBox &b = pc.caixa;
+      const BoundingBox &b = pc.tipo == Peca::PROPS || pc.tipo == Peca::PROPS_LONGE ? pc.celula : pc.caixa;
       const float dx = foco.x < b.min.x ? b.min.x - foco.x : foco.x > b.max.x ? foco.x - b.max.x : 0.f;
       const float dz = foco.z < b.min.z ? b.min.z - foco.z : foco.z > b.max.z ? foco.z - b.max.z : 0.f;
       const float d2 = dx * dx + dz * dz;
       if (d2 > r2) continue; // longe da área da sombra
       if (pc.tipo == Peca::PROPS && d2 > DIST_LOD_SOMBRA * DIST_LOD_SOMBRA) continue;
       if (pc.tipo == Peca::PROPS_LONGE && d2 <= DIST_LOD_SOMBRA * DIST_LOD_SOMBRA) continue;
-      if (!fr.contem(b)) continue;
+      if (!fr.contem(pc.caixa)) continue;
       DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount;
     }
 }

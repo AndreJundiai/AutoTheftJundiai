@@ -98,13 +98,18 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **A mesma história do jogo web** (`src/systems/MissionManager.js`), 8 missões: **Compras no Dom** (entrar no Dom
-  Olívio a pé e pagar no caixa com E), O Recado na Esquina (a pé), Entrega Sob Pressão (com viatura no meio do
-  caminho), Interceptação Estratégica (fechar o carro alvo), Corrida na Avenida (pontos de controle), Fuga da Blitz,
-  O Carro do Chefe (3 batidas fortes e falha) e Acerto de Contas (perseguir, despistar e voltar para casa), que
-  termina com a tela de estatísticas. Falhou: recomeça. Etapas novas no motor: `comprar` (caixa da loja), `ir_ate`
-  com `distancia` (ponto sorteado na malha viária a N metros) e `a_pe`; pontos de jogo "caixa", "dom" e "casa".
-  O motor ainda aceita `taxi` e `escolha` (dois caminhos); o táxi continua livre pela tecla T.
+- **A história em 12 missões** (parte da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
+  Interceptação, Corrida, Dona Zélia, Blitz, O Carro do Chefe, Na Cola (com escolha), Véspera de Festa e o final.
+  Falhou: recomeça. O jogo salvo guarda o **id** da missão (`id=`), então missões novas não bagunçam saves antigos
+  (`Missions::deSaveAntigo` converte os de 8 missões).
+- **Etapas do motor**: além de ir, comprar, fechar carro, perseguir, despistar, táxi e escolha, há `falar` (encontro com
+  um personagem em 3D e conversa), `coletar` (objetos na rua) e `seguir` (de longe, sem ser visto). Em `missoes.lua`,
+  `personagens` define nome e modelo; as falas são dados (`quem`, `texto`, `clipe` = gesto) e um personagem pode
+  acompanhar o jogador, a pé e no carro (`embarca`/`desce`).
+- **Personagens da história em cena** (`game/Elenco`): corpo, gestos, acompanhante, objeto na mão e câmera de diálogo
+  (plano aberto, depois por cima do ombro; troca de lado se houver parede). `game/Dialogo` controla a fala; `ui/HudJogo` desenha.
+- **Vida na rua** (`game/VidaRua`, balões em `ui/Baloes`, frases em `src/npcs/profissoes.json` → `rua`): pedestres param
+  e conversam, cumprimentam, reclamam de buzina, fina e batida, esperam no ponto de ônibus; **E** puxa assunto com qualquer um.
 - **Índice dos lugares do Guia** (`game/PlacesIndex`): thread em segundo plano que acha cada lugar no município inteiro
   (Overture places, com cache) — missões e GPS sabem onde fica um lugar antes do bloco dele carregar.
 - **Táxi** (`game/Taxi`, tecla **T** dentro do táxi): passageiro acenando na calçada, destino no Guia, taxímetro
@@ -197,6 +202,16 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   (cruza blocos; ver a linha `piores`).
 - **PC fraco**: `ATJ_SOMBRA=0` desliga a sombra e `ATJ_FILTRO=0` o filtro final; `ATJ_HORA=18.5` fixa a hora.
 
+## Cidade e gráficos
+
+- `map/Cenario`: árvores de quatro tipos (copa, ipê, palmeira, cipreste), poste com fiação, muro, grade, portão, carro na
+  garagem, ponto de ônibus, lixeira, caixa-d'água, antena, sacada e ar-condicionado. Cada um tem versão de perto e de longe.
+- Árvores, postes e detalhes usam células de 100 m (`CELULAS_PROPS`); chão e prédios, de 200 m. A versão detalhada só
+  aparece a até 80 m (`DIST_LOD_PROPS`).
+- `render/Fog.hpp`: um shader para o mundo (fachadas com janela, porta e vitrine, telha, asfalto, calçada, folhagem, lataria).
+  `render/Ceu`: sol, nuvens, lua e estrelas. `render/Luzes`: postes e faróis à noite. `render/Letreiros`: nome real das lojas.
+  `render/Post`: cor e, no PC em qualidade alta, brilho das luzes.
+
 ## Logs (pasta `logs/`) e organização do código
 
 - Cada partida grava `logs/atj-<data>.log` (PC: ao lado do executável; celular: `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
@@ -228,11 +243,15 @@ Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução ger
 ```bash
 cd cpp/build && ctest --output-on-failure          # num servidor sem monitor: xvfb-run -a ctest ...
 ```
-Três testes: `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
+Seis testes: `missoes_1-4`, `missoes_5-8` e `missoes_9-12` jogam a história inteira; `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
 teste) e `roteiro_mapa_real` (o mesmo roteiro no mapa real). Roteiro: anda até o carro → entra → acelera, faz curva, freia → sai. **Reprova** se não entrar/sair, se o carro
 andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laço**. Imprime tempo médio e pior quadro e
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,
 0 alocações no sistema, 18 blocos do pool reaproveitados por quadro (o Jolt).
+
+Variáveis só de teste: `ATJ_MISSOES_DE=4,6` (intervalo de missões), `ATJ_OLHO=x,z,altura,giro,inclinação[r]` (câmera parada;
+`r` = na rua mais perto; `ponto` = no ponto de ônibus mais perto), `ATJ_FOTO_EM=2,5`, `ATJ_FOTO_PESSOAS=2`, `ATJ_HORA`, `ATJ_TELA`.
+O teste de missões salva uma foto por conversa (`cena-MM-E-L.png`) e por etapa de objeto, escolha ou perseguição (`etapa-MM-E.png`).
 
 ## Próximas fases
 

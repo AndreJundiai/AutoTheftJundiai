@@ -1,0 +1,206 @@
+#include "game/Elenco.hpp"
+#include "core/CameraRig.hpp"
+#include "render/MeshData.hpp"
+#include "render/Multidao.hpp"
+#include "raymath.h"
+#include <algorithm>
+#include <cmath>
+
+namespace {
+constexpr float OLHOS = 1.58f; // altura da cabeça dos personagens
+float difAng(float a) { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }
+void caixa(MeshData &m, Vector3 c, Vector3 h, Color col) {
+  const Vector3 p[8] = {{c.x - h.x, c.y - h.y, c.z - h.z}, {c.x + h.x, c.y - h.y, c.z - h.z}, {c.x + h.x, c.y + h.y, c.z - h.z}, {c.x - h.x, c.y + h.y, c.z - h.z},
+                        {c.x - h.x, c.y - h.y, c.z + h.z}, {c.x + h.x, c.y - h.y, c.z + h.z}, {c.x + h.x, c.y + h.y, c.z + h.z}, {c.x - h.x, c.y + h.y, c.z + h.z}};
+  constexpr int F[6][4] = {{4, 5, 6, 7}, {1, 0, 3, 2}, {5, 1, 2, 6}, {0, 4, 7, 3}, {7, 6, 2, 3}, {0, 1, 5, 4}};
+  for (const auto &f : F) m.quadOut(p[f[0]], p[f[1]], p[f[2]], p[f[3]], col, c);
+}
+/** Objetos com a base em y = 0 e a alça no alto (pendurados na mão pelo topo). */
+Mesh malhaObjeto(Missions::Objeto o) {
+  MeshData m;
+  switch (o) {
+  case Missions::MALETA:
+    caixa(m, {0, 0.17f, 0}, {0.07f, 0.17f, 0.24f}, Color{44, 34, 28, 255});
+    caixa(m, {0, 0.19f, 0}, {0.075f, 0.012f, 0.245f}, Color{150, 128, 70, 255});
+    for (float s : {-0.12f, 0.12f}) caixa(m, {0.076f, 0.22f, s}, {0.006f, 0.025f, 0.02f}, Color{216, 186, 90, 255});
+    for (float s : {-0.07f, 0.07f}) caixa(m, {0, 0.37f, s}, {0.012f, 0.035f, 0.012f}, Color{30, 24, 20, 255});
+    caixa(m, {0, 0.41f, 0}, {0.014f, 0.012f, 0.085f}, Color{30, 24, 20, 255});
+    break;
+  case Missions::SACOLA:
+    caixa(m, {0, 0.17f, 0}, {0.09f, 0.17f, 0.14f}, Color{236, 232, 220, 255});
+    caixa(m, {0, 0.17f, 0}, {0.092f, 0.05f, 0.142f}, Color{40, 110, 60, 255});
+    caixa(m, {0.02f, 0.40f, -0.05f}, {0.03f, 0.10f, 0.03f}, Color{206, 156, 88, 255}); // o pão
+    caixa(m, {-0.02f, 0.38f, 0.05f}, {0.03f, 0.08f, 0.03f}, Color{214, 168, 100, 255});
+    break;
+  case Missions::CAIXA_UVA: {
+    const Color mad{178, 132, 82, 255}, esc{146, 102, 60, 255};
+    caixa(m, {0, 0.02f, 0}, {0.20f, 0.02f, 0.29f}, esc);
+    for (float s : {-1.f, 1.f}) for (float h : {0.07f, 0.17f}) { caixa(m, {s * 0.20f, h, 0}, {0.012f, 0.04f, 0.30f}, mad); caixa(m, {0, h, s * 0.29f}, {0.20f, 0.04f, 0.012f}, mad); }
+    for (int i = 0; i < 5; ++i) for (int k = 0; k < 7; ++k) { // cachos
+      const float cx = -0.155f + 0.0775f * float(i), cz = -0.245f + 0.082f * float(k), cy = 0.19f + 0.025f * float((i * 3 + k * 5) % 3);
+      caixa(m, {cx, cy, cz}, {0.036f, 0.045f, 0.038f}, (i + k) % 3 ? Color{92, 44, 118, 255} : Color{122, 62, 146, 255});
+    }
+    caixa(m, {0.05f, 0.27f, 0.08f}, {0.07f, 0.006f, 0.06f}, Color{74, 128, 52, 255}); // folha de parreira
+    break;
+  }
+  case Missions::ENVELOPE:
+    caixa(m, {0, 0.13f, 0}, {0.012f, 0.13f, 0.18f}, Color{206, 170, 112, 255});
+    caixa(m, {0.013f, 0.15f, 0}, {0.002f, 0.02f, 0.03f}, Color{170, 34, 30, 255});
+    break;
+  default: caixa(m, {0, 0.05f, 0}, {0.05f, 0.05f, 0.05f}, WHITE); break;
+  }
+  return m.upload();
+}
+}
+
+void Elenco::init() { for (int o = 0; o < Missions::N_OBJETOS; ++o) objetos[o] = malhaObjeto(Missions::Objeto(o)); }
+void Elenco::unload() { for (Mesh &m : objetos) UnloadMesh(m); }
+
+void Elenco::ligar(const Missions &m, Multidao *mult) {
+  md = mult;
+  modelo.fill(0);
+  const auto &ps = m.personagens();
+  for (std::size_t i = 0; i < ps.size() && i < modelo.size(); ++i) {
+    const int k = md ? md->indice(ps[i].modelo.c_str()) : -1;
+    if (md && k < 0) TraceLog(LOG_WARNING, "ATJ: personagem %s sem o modelo '%s'", ps[i].id.c_str(), ps[i].modelo.c_str());
+    modelo[i] = k < 0 ? int(i) : k;
+  }
+}
+
+int Elenco::vaga(Vector3 j) const {
+  int b = 0; float bd = -1;
+  for (int i = 0; i < N; ++i) {
+    const std::size_t k = std::size_t(i);
+    if (!act[k]) return i;
+    const float d = std::hypot(x[k] - j.x, z[k] - j.z);
+    if (d > bd) { bd = d; b = i; } // tudo ocupado: reaproveita o mais longe
+  }
+  return b;
+}
+
+void Elenco::virar(std::size_t k, float r, float dt) { yaw[k] += difAng(r - yaw[k]) * std::min(1.f, dt * 7.f); }
+
+void Elenco::update(float dt, const Missions &m, Vector3 jog, float yawJog, bool dirigindo, float velJog, Altura altura, void *ud) {
+  t += dt;
+  focoOk = false;
+  // trilha do jogador a pé
+  if (!dirigindo) {
+    const bool vazia = nTrilha == 0; const Vector2 ult = vazia ? Vector2{} : trilha[std::size_t((iniTrilha + nTrilha - 1) % TRILHA)];
+    if (!vazia && std::hypot(ult.x - jog.x, ult.y - jog.z) > 12.f) nTrilha = 0; // teleporte
+    if (nTrilha == 0 || std::hypot(ult.x - jog.x, ult.y - jog.z) > 0.6f) {
+      if (nTrilha == TRILHA) { iniTrilha = (iniTrilha + 1) % TRILHA; --nTrilha; }
+      trilha[std::size_t((iniTrilha + nTrilha++) % TRILHA)] = {jog.x, jog.z};
+    }
+  } else nTrilha = 0;
+
+  // encontro marcado: garante os atores no lugar (o anfitrião no ponto; os outros ao lado, na calçada)
+  float ex = 0, ez = 0, er = 0;
+  const bool enc = m.encontro(ex, ez, er) && std::hypot(ex - jog.x, ez - jog.z) < 130.f;
+  if (enc) {
+    rua = er;
+    const auto &pr = m.presentes();
+    for (std::size_t p = 0; p < pr.size() && p < 3; ++p) {
+      if (achar(pr[p]) >= 0 && pr[p] == m.acompanhante()) continue; // já veio junto
+      int i = achar(pr[p]);
+      const float lado = p == 0 ? 0.f : p == 1 ? 1.15f : -1.15f, wx = ex + std::cos(er) * lado, wz = ez - std::sin(er) * lado;
+      if (i < 0 || std::hypot(x[std::size_t(i)] - wx, z[std::size_t(i)] - wz) > 2.5f) {
+        if (i < 0) i = vaga(jog);
+        const std::size_t k = std::size_t(i);
+        act[k] = true; noCarro[k] = false; quemE[k] = pr[p]; x[k] = wx; z[k] = wz; yaw[k] = er; fase[k] = float(p) * 0.37f; clipe[k] = Multidao::PARADO; vel[k] = 0;
+      }
+    }
+  }
+  const Dialogo *cena = m.cena();
+  const int comp = m.acompanhante();
+  for (int i = 0; i < N; ++i) {
+    const std::size_t k = std::size_t(i);
+    if (!act[k]) continue;
+    const float dx = jog.x - x[k], dz = jog.z - z[k], d = std::sqrt(dx * dx + dz * dz);
+    int quer = Multidao::PARADO;
+    if (quemE[k] == comp && !cena) { // acompanhante
+      if (dirigindo) { noCarro[k] = true; x[k] = jog.x; z[k] = jog.z; continue; }
+      if (noCarro[k]) { noCarro[k] = false; x[k] = jog.x + std::cos(yawJog) * 1.6f; z[k] = jog.z - std::sin(yawJog) * 1.6f; yaw[k] = yawJog; nTrilha = 0; } // desce pelo lado do passageiro
+      if (d > 2.0f && nTrilha > 0) {
+        const float v = d > 6.f ? 4.4f : d > 3.f ? 2.3f : 1.4f;
+        const Vector2 a = trilha[std::size_t(iniTrilha)]; float vx = a.x - x[k], vz = a.y - z[k]; const float L = std::sqrt(vx * vx + vz * vz) + 1e-4f;
+        if (L < 0.35f) { iniTrilha = (iniTrilha + 1) % TRILHA; --nTrilha; }
+        else { const float p = std::min(L, v * dt); x[k] += vx / L * p; z[k] += vz / L * p; virar(k, std::atan2(vx, vz), dt); }
+        quer = v > 3.f ? Multidao::CORRER : Multidao::ANDAR; vel[k] = v;
+      } else if (d < 9.f) virar(k, std::atan2(dx, dz), dt);
+      if (d > 45.f) { x[k] = jog.x - std::sin(yawJog) * 2.f; z[k] = jog.z - std::cos(yawJog) * 2.f; nTrilha = 0; }
+    } else {
+      if (noCarro[k] && dirigindo && velJog > 2.f) { x[k] = jog.x; z[k] = jog.z; continue; } // só desce com o carro parado
+      if (noCarro[k]) { // desembarcou (a missão acabou a carona): fica na calçada, despedindo
+        noCarro[k] = false; x[k] = jog.x + std::cos(yawJog) * 2.6f; z[k] = jog.z - std::sin(yawJog) * 2.6f; yaw[k] = std::atan2(jog.x - x[k], jog.z - z[k]); fase[k] = 0;
+      }
+      bool noEncontro = false;
+      if (enc) for (int q : m.presentes()) noEncontro = noEncontro || q == quemE[k];
+      if (!noEncontro && d > 42.f) { act[k] = false; continue; }
+      if (d < 18.f) virar(k, std::atan2(dx, dz), dt);
+      if (cena) { // quem fala gesticula; quem ouve olha
+        if (cena->atual().quem == quemE[k]) quer = cena->atual().clipe;
+        if (cena->atual().quem == quemE[k] || (!focoOk && noEncontro)) { focoX = x[k]; focoZ = z[k]; focoOk = true; }
+      } else if (noEncontro && d < 26.f && d > 5.f) quer = Multidao::ACENAR; // "aqui!"
+    }
+    if (quer != clipe[k]) { clipe[k] = quer; fase[k] = 0; }
+    const auto c = Multidao::Clipe(quer);
+    fase[k] += quer == Multidao::ANDAR || quer == Multidao::CORRER ? dt * vel[k] / (quer == Multidao::CORRER ? 1.9f : 1.3f) : dt / Multidao::duracao(c);
+    y[k] = altura(ud, x[k], z[k]);
+  }
+}
+
+void Elenco::draw(const Missions &m, const Material &mat, Vector3 jog, float yawJog, bool aPe, Altura altura, void *ud) const {
+  if (md && md->pronto() && ativos() > 0) {
+    md->comecar();
+    for (int i = 0; i < N; ++i) {
+      const std::size_t k = std::size_t(i);
+      if (act[k] && !noCarro[k]) md->desenhar(modelo[std::size_t(std::clamp(quemE[k], 0, int(modelo.size()) - 1))], Multidao::Clipe(clipe[k]), fase[k], x[k], y[k], z[k], yaw[k]);
+    }
+    md->fim();
+  }
+  // objeto na mão direita do André
+  if (aPe && m.naMao() != Missions::NENHUM) {
+    const bool caixaG = m.naMao() == Missions::CAIXA_UVA; // caixa vai na frente, com as duas mãos
+    const float s = std::sin(yawJog), c = std::cos(yawJog), fr = caixaG ? 0.36f : 0.06f, ld = caixaG ? 0.f : -0.27f, h = caixaG ? 0.88f : 0.42f;
+    DrawMesh(objetos[m.naMao()], mat, MatrixMultiply(MatrixRotateY(caixaG ? yawJog + PI * 0.5f : yawJog), MatrixTranslate(jog.x + s * fr + c * ld, jog.y + h, jog.z + c * fr - s * ld)));
+  }
+  // objetos no chão: giram e flutuam um pouco
+  Missions::Objeto tipo; const int n = m.itens(tipo);
+  for (int k = 0; k < n; ++k) {
+    float ix, iz;
+    if (!m.itemNoChao(k, ix, iz) || std::hypot(ix - jog.x, iz - jog.z) > 160.f) continue;
+    DrawMesh(objetos[tipo], mat, MatrixMultiply(MatrixMultiply(MatrixScale(1.5f, 1.5f, 1.5f), MatrixRotateY(t * 1.4f + float(k))), MatrixTranslate(ix, altura(ud, ix, iz) + 0.25f + std::sin(t * 2.2f + float(k)) * 0.08f, iz)));
+  }
+}
+
+bool Elenco::camera(const Missions &m, CameraRig &rig, const Physics &phys, Vector3 jog, Altura altura, void *ud) const {
+  const Dialogo *d = m.cena();
+  if (!d || !focoOk) return false;
+  const Vector3 a{jog.x, altura(ud, jog.x, jog.z) + OLHOS, jog.z}, b{focoX, altura(ud, focoX, focoZ) + OLHOS, focoZ}; // jogador e quem conversa com ele
+  Vector3 e = Vector3Subtract(b, a); e.y = 0;
+  e = Vector3Length(e) > 0.2f ? Vector3Normalize(e) : Vector3{std::sin(rua + PI), 0, std::cos(rua + PI)};
+  Vector3 lado{e.z, 0, -e.x};
+  if (lado.x * std::sin(rua) + lado.z * std::cos(rua) < 0) lado = Vector3Negate(lado); // a câmera fica do lado da rua, livre de muro
+  const float aprox = std::min(0.35f, d->tempo() * 0.05f);
+  Vector3 pos, alvo; float fov;
+  if (d->linha() == 0) { // plano aberto com os dois
+    const Vector3 meio = Vector3Scale(Vector3Add(a, b), 0.5f);
+    const Vector3 olho{meio.x, meio.y + 0.25f, meio.z}, recuo = Vector3Scale(e, -0.8f);
+    pos = Vector3Add(olho, Vector3Add(Vector3Scale(lado, 3.5f - aprox), recuo));
+    float f = CameraRig::livre(phys, olho, pos);
+    if (f < 0.95f) { // parede do lado da rua: experimenta o outro; se os dois têm, chega mais perto
+      const Vector3 outro = Vector3Add(olho, Vector3Add(Vector3Scale(lado, aprox - 3.5f), recuo));
+      if (const float g = CameraRig::livre(phys, olho, outro); g > f) { pos = outro; f = g; }
+      if (f < 0.95f) pos = Vector3Lerp(olho, pos, std::max(0.25f, f - 0.1f));
+    }
+    alvo = meio; alvo.y -= 0.35f; fov = 46;
+  } else { // por cima do ombro de quem ouve
+    const bool andre = d->atual().quem < 0;
+    const Vector3 ouve = andre ? b : a, fala = andre ? a : b, dir = andre ? Vector3Negate(e) : e;
+    pos = Vector3Add(ouve, Vector3Add(Vector3Scale(dir, -(0.95f - aprox)), Vector3Scale(lado, 0.62f))); pos.y += 0.16f;
+    alvo = Vector3Add(fala, Vector3Scale(lado, 0.12f)); alvo.y -= 0.12f; fov = 40;
+  }
+  pos.y = std::max(pos.y, altura(ud, pos.x, pos.z) + 0.6f);
+  rig.cam.position = pos; rig.cam.target = alvo; rig.cam.fovy = fov;
+  return true;
+}

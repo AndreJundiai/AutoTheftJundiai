@@ -9,8 +9,8 @@
 
 namespace {
 // nomes dos clipes no pacote (em português) — e a ordem do catálogo, se o nome não vier no arquivo
-constexpr const char *NOME[Multidao::N_CLIPES] = {"parado", "andar", "correr", "acenar", "sentar"};
-constexpr int ORDEM[Multidao::N_CLIPES] = {0, 1, 2, 5, 7};
+constexpr const char *NOME[Multidao::N_CLIPES] = {"parado", "andar", "correr", "acenar", "sentar", "apontar", "comemorar", "empurrar", "pular", "torcer"};
+constexpr int ORDEM[Multidao::N_CLIPES] = {0, 1, 2, 5, 7, 6, 8, 4, 3, 9};
 }
 
 bool Multidao::load(const char *pasta, const Fog::State &f) {
@@ -44,6 +44,8 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
         if (!anims) anims = LoadModelAnimations(caminho.c_str(), &animCount); // mesmo esqueleto em todos
         mod[n] = m;
         mulher[n] = g == 'm' || g == 'M';
+        std::snprintf(nomes[n], sizeof nomes[n], "%.*s", int(std::strcspn(arq, ".")), arq);
+        if (std::strncmp(arq, "multidao", 8) == 0) fig[nFig++] = n;
         ++n;
       } else {
         TraceLog(LOG_WARNING, "ATJ: pessoas: %s não serve (sem esqueleto ou mais de 24 ossos)", caminho.c_str());
@@ -87,11 +89,23 @@ void Multidao::unload() {
 int Multidao::tipo(int variante, int genero) const {
   if (n == 0) return -1;
   const unsigned v = unsigned(variante < 0 ? -variante : variante) * 2654435761u; // espalha variantes vizinhas
-  int t = int((v >> 8) % unsigned(n));
-  if (genero < 0) return t;
-  for (int k = 0; k < n; ++k, t = (t + 1) % n) // o próximo modelo do gênero pedido
-    if (mulher[t] == (genero == 1)) return t;
-  return t;
+  const int total = nFig > 0 ? nFig : n;
+  int k = int((v >> 8) % unsigned(total));
+  const auto modelo = [&](int q) { return nFig > 0 ? fig[q] : q; };
+  if (genero < 0) return modelo(k);
+  for (int c = 0; c < total; ++c, k = (k + 1) % total) // o próximo modelo do gênero pedido
+    if (mulher[modelo(k)] == (genero == 1)) return modelo(k);
+  return modelo(k);
+}
+
+int Multidao::indice(const char *nome) const {
+  for (int i = 0; i < n; ++i) if (std::strcmp(nomes[i], nome) == 0) return i;
+  return -1;
+}
+
+Multidao::Clipe Multidao::clipePorNome(const char *nome) {
+  for (int c = 0; c < N_CLIPES; ++c) if (std::strcmp(NOME[c], nome) == 0) return Clipe(c);
+  return PARADO;
 }
 
 void Multidao::comecar() const {

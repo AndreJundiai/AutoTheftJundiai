@@ -1,0 +1,56 @@
+#pragma once
+#include "core/EventBus.hpp"
+#include "raylib.h"
+#include "ui/Baloes.hpp"
+#include <array>
+#include <string>
+#include <vector>
+
+class Peds;
+class Streamer;
+class Multidao;
+struct Wanted;
+
+/**
+ * VIDA NA RUA: o comportamento social dos pedestres (ai/Peds só anda, foge e cai).
+ *  - quem se cruza na calçada às vezes para e conversa, um de frente para o outro, com gestos;
+ *  - cumprimentam o jogador que passa a pé, reclamam da buzina, xingam quem tira fina, correm de confusão;
+ *  - depois de uma batida, quem está perto para, aponta e comenta;
+ *  - gente esperando nos pontos de ônibus do mapa (sentada no banco ou em pé), mais cheio de dia;
+ *  - E perto de qualquer pedestre puxa assunto.
+ * As falas vêm de DADOS (chave "rua" de src/npcs/profissoes.json). Vetores fixos; nada aloca no laço.
+ */
+class VidaRua {
+public:
+  bool carregar(const std::string &caminho);
+  /** Uma vez por quadro, depois de Peds::update. `buzina`: o jogador está buzinando. */
+  void update(float dt, Peds &peds, const Streamer *mapa, const Wanted &procurado, float hora, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina);
+  /** Eventos do jogo (batida, atropelamento): curiosos em volta. */
+  void evento(const Event &e, Peds &peds, float x, float z);
+  /** Gente nos pontos de ônibus. */
+  void draw(const Peds &peds, const Streamer &mapa, Vector3 cam) const;
+  /** Pedestre com quem dá para falar em (px,pz), ou -1. */
+  int perto(const Peds &peds, float px, float pz) const;
+  /** Puxa assunto com o pedestre i. */
+  void conversar(int i, Peds &peds, float px, float pz);
+  Baloes baloes;
+  int conversas = 0, reacoes = 0; // estatísticas (teste)
+
+private:
+  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, N_TEMAS };
+  static constexpr int MAX_P = 64, PONTOS = 4, POR_PONTO = 4;
+  const char *fala(Tema t);
+  void dizer(int i, Peds &peds, Tema t, float seg = 3.2f);
+  int pessoasNoPonto(std::uint32_t semente) const;
+  std::vector<std::string> falas[N_TEMAS];
+  std::array<float, MAX_P> calma{}; // s até o pedestre poder reagir de novo
+  std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
+  std::array<float, MAX_P> papoT{}; // s até a próxima fala da conversa
+  // pontos de ônibus perto do jogador (refeito 1×/s)
+  struct Ponto { float x, z, yaw; std::uint32_t sem; };
+  std::array<Ponto, PONTOS> pontos{};
+  int nPontos = 0;
+  float tPontos = 0, tPares = 0, tOnibus = 6, t = 0, hora = 12, buzinaCD = 0;
+  std::uint32_t rng = 20261222u;
+  float frand() { rng = rng * 1664525u + 1013904223u; return float(rng >> 8) * (1.f / 16777216.f); }
+};

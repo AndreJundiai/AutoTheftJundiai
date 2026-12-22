@@ -22,6 +22,29 @@
 #include <cstdio>
 
 namespace HudJogo {
+namespace {
+Rectangle opRet[4]; int nOp = 0; // cartões das opções no último quadro (toque)
+void opcao(float x, float y, float w, float h) { if (nOp < 4) opRet[nOp++] = {x, y, w, h}; }
+
+/** Conversa da história: faixas de cinema, nome de quem fala e o texto letra a letra. */
+void desenharCena(const Hud::Fontes &fontes, const Missions &m, const Dialogo &d, float W, float H, bool cel, bool toque) {
+  const float faixa = H * 0.11f * std::fmin(1.f, (d.linha() == 0 ? d.tempo() * 3.f : 1.f));
+  DrawRectangleRec({0, 0, W, faixa}, BLACK); DrawRectangleRec({0, H - faixa, W, faixa}, BLACK);
+  static char txt[512];
+  const Fala &f = d.atual(); const std::size_t n = std::min(d.revelado(), sizeof txt - 1);
+  std::copy_n(f.texto.c_str(), n, txt); txt[n] = 0;
+  const float tam = cel ? 17.f : 22.f, tn = cel ? 15.f : 18.f, w = std::fmin(W * 0.78f, 900.f), x = W / 2 - w / 2;
+  const float h = Hud::quebrar(fontes.reg, f.texto.c_str(), 0, 0, w - 40, tam, WHITE, false) + tn + 26, y = H - faixa - h - 14;
+  Hud::cartao(x, y, w, h, 205);
+  const Color cor = f.quem < 0 ? Color{125, 210, 255, 255} : Color{255, 212, 0, 255};
+  DrawRectangleRounded({x, y, 5, h}, 1.f, 4, cor);
+  Hud::texto(fontes.bold, m.nomeDe(f.quem), x + 20, y + 9, tn, cor, false);
+  Hud::quebrar(fontes.reg, txt, x + 20, y + 14 + tn, w - 40, tam, RAYWHITE);
+  if (d.completo()) { const char *s = toque ? "E ▶" : "[E] continuar"; Hud::texto(fontes.bold, s, x + w - 16 - Hud::largura(fontes.bold, s, 13), y + 10, 13, Color{200, 200, 200, 220}, false); }
+}
+}
+int opcaoEm(float x, float y) { for (int k = 0; k < nOp; ++k) if (CheckCollisionPointRec({x, y}, opRet[k])) return k + 1; return 0; }
+
 void desenhar(const Ctx &c) {
   // nomes iguais aos do laço do jogo (o desenho veio de lá sem mudar)
   const Hud::Fontes &fontes = c.fontes; Physics &phys = c.phys; const Player &player = c.player; const EnterExit &ee = c.ee;
@@ -38,6 +61,8 @@ void desenhar(const Ctx &c) {
   const int W = int(Ui::uiW()), H = int(Ui::uiH());
   // celular: layout do JS no celular (hud.css, "pointer: coarse"); PC: layout do JS no PC
   const bool cel = Plataforma::celular();
+  nOp = 0;
+  if (temMissoes) if (const Dialogo *d = missoes.cena()) { desenharCena(fontes, missoes, *d, float(W), float(H), cel, toque.on); return; } // cena: só a conversa na tela
   const Vector3 pp = ee.estado == Estado::DIRIGINDO ? ee.carro->position(phys) : player.position();
   // relógio (topo, centro): hora do jogo · dia · sol/lua
   {
@@ -97,7 +122,7 @@ void desenhar(const Ctx &c) {
     const auto &op = missoes.opcoes();
     for (std::size_t k = 0; k < op.size(); ++k) {
       const float oh = Hud::quebrar(FR, op[k].c_str(), 0, 0, tw, 14, WHITE, false) + 12;
-      Hud::cartao(18, yEsq, mw, oh, 175); Hud::quebrar(FR, op[k].c_str(), 32, yEsq + 6, tw, 14, Color{255, 230, 160, 255}); yEsq += oh + 6;
+      Hud::cartao(18, yEsq, mw, oh, 175); opcao(18, yEsq, mw, oh); Hud::quebrar(FR, op[k].c_str(), 32, yEsq + 6, tw, 14, Color{255, 230, 160, 255}); yEsq += oh + 6;
     }
   }
   // táxi e destino (esquerda, topo)
@@ -113,7 +138,7 @@ void desenhar(const Ctx &c) {
       Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84, 16, RAYWHITE);
     }
     const auto &op = missoes.opcoes();
-    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + k * 40.f, 600, 34, 190); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
+    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + k * 40.f, 600, 34, 190); opcao(W / 2.f - 300, 122 + k * 40.f, 600, 34); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
     if (missoes.terminou()) { // tela final
       Hud::cartao(W / 2.f - 290, 130, 580, 220, 215);
       Hud::textoCentro(FB, "Você zerou Auto Theft Jundiaí!", W / 2.f, 148, 28, Color{255, 212, 0, 255});
@@ -140,6 +165,15 @@ void desenhar(const Ctx &c) {
     Hud::quebrar(FB, Lg.nome.c_str(), x + 38, y + 10, cw - 54, 18, Color{125, 230, 110, 255});
     Hud::quebrar(FR, Lg.texto.c_str(), x + 16, y + 16 + t1, cw - 32, 15, Color{235, 235, 235, 255});
     Hud::texto(FR, rod, x + 16, y + 20 + t1 + t2, 13, Color{190, 190, 190, 255}, false);
+  }
+  // legenda: conversa durante a direção (embaixo, no centro)
+  if (temMissoes) if (const Dialogo *d = missoes.legenda()) {
+    const Fala &f = d->atual(); const char *quem = missoes.nomeDe(f.quem);
+    const float tl = cel ? 15.f : 19.f, tn = cel ? 13.f : 15.f, wl = std::fmin(W * (cel ? 0.44f : 0.5f), 640.f), hl = Hud::quebrar(FR, f.texto.c_str(), 0, 0, wl - 28, tl, WHITE, false) + tn + 16;
+    const float yl = cel ? H - 64 - hl : H - 172 - hl;
+    Hud::cartao(W / 2.f - wl / 2, yl, wl, hl, 170);
+    Hud::texto(FB, quem, W / 2.f - wl / 2 + 14, yl + 7, tn, f.quem < 0 ? Color{125, 210, 255, 255} : Color{255, 212, 0, 255}, false);
+    Hud::quebrar(FR, f.texto.c_str(), W / 2.f - wl / 2 + 14, yl + 9 + tn, wl - 28, tl, RAYWHITE);
   }
   // aviso rápido (baixo, centro)
   if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão

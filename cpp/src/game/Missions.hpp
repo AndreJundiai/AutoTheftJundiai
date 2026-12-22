@@ -1,5 +1,7 @@
 #pragma once
 #include "core/EventBus.hpp"
+#include "game/Dialogo.hpp"
+#include <array>
 #include <string>
 #include <vector>
 
@@ -19,7 +21,7 @@ struct MissionCtx {
   float alvoX = 0, alvoZ = 0;
   bool alvoChegou = false;     // o alvo chegou ao destino
   int tecla = 0;               // 1/2 apertado neste quadro (escolha)
-  bool e = false;              // E apertado neste quadro (pagar no caixa)
+  bool e = false;              // E apertado neste quadro (pagar no caixa, passar a fala)
 };
 
 /** O que a missão pede ao jogo (lido pelo laço depois do update). */
@@ -29,6 +31,7 @@ struct MissionCmd {
   bool spawnAlvo = false; float alvoDeX = 0, alvoDeZ = 0, alvoAteX = 0, alvoAteZ = 0;
   bool removerAlvo = false, freioAlvo = false;
   bool usouE = false;          // a missão usou o E deste quadro (não entra em carro nem fala com NPC)
+  bool travar = false;         // conversa com cena: o jogador fica parado
   const char *aviso = nullptr; // texto curto para o HUD (ex.: compra paga)
 };
 
@@ -54,9 +57,38 @@ public:
   /** Ponto de jogo com nome (ex.: "caixa", "dom", "casa") que o roteiro usa como `lugar`. */
   void definirPonto(const char *id, float x, float z);
   struct Ponto { std::string id; float x, z; };
+  /** Personagem da história (tabela `personagens` do roteiro): nome no diálogo e modelo 3D. */
+  struct Personagem { std::string id, nome, modelo; };
+  const std::vector<Personagem> &personagens() const { return elenco; }
+  /** Conversa em cena (nullptr se não está conversando) e legenda durante a direção. */
+  const Dialogo *cena() const { return conversa.ativo() ? &conversa : nullptr; }
+  const Dialogo *legenda() const { return legendas.ativo() ? &legendas : nullptr; }
+  const char *nomeDe(int quem) const { return quem < 0 || quem >= int(elenco.size()) ? "André" : elenco[std::size_t(quem)].nome.c_str(); }
+  /** Encontro da etapa `falar`: quem espera, onde e olhando para onde; false se não há ou o lugar ainda não carregou. */
+  bool encontro(float &x, float &z, float &rumo) const { if (!iniciada || pausa > 0 || cur.tipo != FALAR || !cur.fixo) return false; x = cur.ptX; z = cur.ptZ; rumo = cur.rumo; return true; }
+  /** Personagens do encontro atual (o primeiro é o anfitrião). */
+  const std::vector<int> &presentes() const { return cur.presentes; }
+  /** Quem acompanha o jogador (a pé, atrás dele; de carro, dentro), ou -1. */
+  int acompanhante() const { return passageiro; }
+  /** Objetos 3D da história. */
+  enum Objeto : int { NENHUM, MALETA, SACOLA, CAIXA_UVA, ENVELOPE, N_OBJETOS };
+  Objeto naMao() const { return item; }
+  static constexpr int MAX_ITENS = 8;
+  /** Objetos no chão da etapa `coletar`. */
+  int itens(Objeto &tipo) const { tipo = cur.objeto; return iniciada && pausa <= 0 && cur.tipo == COLETAR && cur.fixo ? cur.n : 0; }
+  bool itemNoChao(int k, float &x, float &z) const { x = itX[std::size_t(k)]; z = itZ[std::size_t(k)]; return !pego[std::size_t(k)]; }
+  /** O marcador atual é uma pessoa ou um objeto (seta em cima, em vez da coluna de luz de perto)? */
+  bool marcadorPequeno() const { return iniciada && pausa <= 0 && (cur.tipo == FALAR || cur.tipo == COLETAR); }
   /** Quem acha um ponto de rua a ~`dist` m de (x,z) (etapas com `distancia`): o jogo liga na malha viária. */
   bool (*pontoNaRua)(void *ud, float x, float z, float dist, float &ox, float &oz) = nullptr;
   void *pontoUd = nullptr;
+  /** Calçada mais perto de (x,z), a até `maxDist` m, e o rumo de quem olha para a rua (onde os personagens esperam). */
+  bool (*pontoNaCalcada)(void *ud, float x, float z, float maxDist, float &ox, float &oz, float &rumo) = nullptr;
+  /** Id da missão m no roteiro ("" se não existe) e o índice de um id (-1 se não existe): é o que vai no jogo salvo. */
+  const char *id(int m) const { return m >= 0 && m < int(ids.size()) ? ids[std::size_t(m)].c_str() : ""; }
+  int indice(const char *idm) const { for (std::size_t i = 0; i < ids.size(); ++i) if (ids[i] == idm) return int(i); return -1; }
+  /** Jogo salvo antigo (só o número): a missão equivalente no roteiro atual (tabela `ordem_antiga`). */
+  int deSaveAntigo(int m) const { return m < 0 ? 0 : m < int(antigos.size()) ? std::max(0, indice(antigos[std::size_t(m)].c_str())) : nMissoes; }
   /** Começa na missão m (jogo salvo). */
   void comecarEm(int m);
   /** Estado da missão m (0..total-1). */
@@ -74,7 +106,8 @@ public:
   bool emPausa() const { return pausa > 0; }
   bool mudou = false; // trocou de etapa/missão neste quadro (leu o roteiro: o teste de memória ignora este quadro)
   int missao() const { return mi; }
-  /** Tipo da etapa atual: 0 entrar 1 ir 2 esperar 3 corrida 4 perseguir 5 fugir 6 taxi 7 escolha 8 fim 9 nada 10 comprar. */
+  /** Tipo da etapa atual: 0 entrar 1 ir 2 esperar 3 corrida 4 perseguir 5 fugir 6 taxi 7 escolha 8 fim 9 nada 10 comprar
+   *  11 falar 12 coletar 13 seguir. */
   int tipoEtapa() const { return iniciada && pausa <= 0 ? int(cur.tipo) : 9; }
   bool pedeTaxi() const { return cur.carro == "taxi"; }
   bool pedeAPe() const { return cur.aPe; }
@@ -84,12 +117,17 @@ public:
   int batidas = 0, atropelamentos = 0, prisoes = 0;
   float tempoTotal = 0, ganho = 0;
 private:
-  enum Tipo { ENTRAR, IR, ESPERAR, CORRIDA, PERSEGUIR, FUGIR, TAXI, ESCOLHA, FIM, NADA, COMPRAR };
+  enum Tipo { ENTRAR, IR, ESPERAR, CORRIDA, PERSEGUIR, FUGIR, TAXI, ESCOLHA, FIM, NADA, COMPRAR, FALAR, COLETAR, SEGUIR };
   struct Etapa {
     Tipo tipo = NADA; std::string texto, carro; std::vector<int> lugares; float prazo = 0, raio = 18, segundos = 0, carga = 0;
     int estrelas = 0, corridas = 0; std::vector<std::string> opcoes;
     float distancia = 0, custo = 0; bool aPe = false;   // ponto a N m pela rua · preço da compra · só a pé
     bool temPonto = false; float ptX = 0, ptZ = 0;      // ponto sorteado na rua (distancia)
+    bool fixo = false; float rumo = 0;                  // falar/coletar: posição final já achada na calçada
+    int com = -1; std::vector<Fala> falas, conversa; std::vector<int> presentes; // falar · legenda durante a etapa
+    bool embarca = false, desce = false, tira = false, aqui = false;  // quem conversou passa a acompanhar · desembarca · entrega o objeto
+    Objeto objeto = NENHUM, da = NENHUM; int n = 0;     // coletar · objeto recebido na conversa
+    float min = 0, max = 0;                             // seguir: distância permitida (m)
   };
   void startMissao(MissionCmd &cmd, EventBus<> &bus);
   void startEtapa(MissionCmd &cmd, EventBus<> &bus);
@@ -99,12 +137,29 @@ private:
   void callLua(const char *fn, const char *ev = nullptr, float a = 0, float b = 0);
   bool pos(int lugar, float &x, float &z) const;
   bool destino(float &x, float &z) const; // 1º lugar da etapa ou o ponto sorteado
+  void lerFalas(const char *campo, std::vector<Fala> &v);
+  int personagem(const std::string &idp) const { for (std::size_t i = 0; i < elenco.size(); ++i) if (elenco[i].id == idp) return int(i); return -1; }
+  static constexpr float PERTO_M = 120.f; // encontro mais perto que isto: calçada em volta do jogador, não uma esquina longe
+  /** A `distancia` desta etapa é um ponto sorteado na malha viária? */
+  bool naRua() const { return cur.tipo != COLETAR && !(cur.tipo == FALAR && cur.distancia <= PERTO_M); }
+  void localizarEncontro(const MissionCtx &c);
+  std::vector<Personagem> elenco;
+  std::vector<std::string> ids, antigos;
+  Dialogo conversa, legendas;
+  std::vector<Fala> textoLegenda; // cópia: a legenda continua mesmo se a etapa acabar antes
+  bool falou = false;
+  float encX = 0, encZ = 0, encRumo = 0; // último encontro (etapa seguinte com `aqui = true`)
+  int passageiro = -1;
+  Objeto item = NENHUM;
+  std::array<float, MAX_ITENS> itX{}, itZ{};
+  std::array<bool, MAX_ITENS> pego{};
+  int nPegos = 0;
   std::vector<Ponto> pontos;
   std::vector<Estado> estados; // um por missão
   void marcar(int m, Estado e); // muda o estado e registra no log
   float ultX = 0, ultZ = 0; // última posição do jogador (para sortear pontos a N m)
   static int l_hud(lua_State *L); static int l_ligacao(lua_State *L); static int l_falhar(lua_State *L);
-  static int l_dinheiro(lua_State *L); static int l_procurado(lua_State *L); static int l_dano(lua_State *L);
+  static int l_dinheiro(lua_State *L); static int l_procurado(lua_State *L); static int l_dano(lua_State *L); static int l_item(lua_State *L);
   const Guia &guia;
   const PlacesIndex &places;
   lua_State *L = nullptr;

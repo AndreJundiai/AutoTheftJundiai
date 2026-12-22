@@ -74,9 +74,16 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
   case Estado::DIRIGINDO: {
     if (!pressE) return;
     if (std::fabs(carro->speed(phys)) > tune.velMaxSair) { bus.push({Ev::SaidaBloqueada, carro->speed(phys)}); return; }
-    // sai pela esquerda; se tiver parede, pela direita; se os dois lados estiverem bloqueados, não sai
+    // sai pela esquerda; se tiver parede, pela direita; se os dois lados estiverem bloqueados, por onde der
     Vector3 s = portaMotorista(phys, *carro, -1);
-    if (!livre(phys, *carro, s)) { s = portaMotorista(phys, *carro, +1); if (!livre(phys, *carro, s)) { bus.push({Ev::SaidaBloqueada, -1}); return; } }
+    if (!livre(phys, *carro, s)) { s = portaMotorista(phys, *carro, +1);
+      if (!livre(phys, *carro, s)) { // apertado dos dois lados: pela frente, por trás ou, em último caso, por cima (nunca fica preso no carro)
+        const Vector3 c = carro->position(phys), f = carro->forward(phys);
+        s = {c.x + f.x * 3.f, c.y - 0.1f, c.z + f.z * 3.f};
+        if (!livre(phys, *carro, s)) s = {c.x - f.x * 3.f, c.y - 0.1f, c.z - f.z * 3.f};
+        if (!livre(phys, *carro, s)) s = {c.x, c.y + 1.3f, c.z};
+      }
+    }
     estado = Estado::SAINDO; t = 0; para = s;
     return;
   }

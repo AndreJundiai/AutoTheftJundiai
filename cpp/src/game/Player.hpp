@@ -44,6 +44,7 @@ public:
   Vector3 position() const;
   float heading = 0, speed = 0;
   bool visible = true;
+  float piso = 0; // altura da calçada/rua desenhada sobre o relevo onde ele pisa (só visual, suavizada pelo laço)
   AjustePe ajuste;
   /** Liga o shader do mundo no Nathan do jogador (luz do sol e névoa como o resto da cena). */
   void usarShader(const Shader &sh) { for (int i = 0; i < model.materialCount; ++i) model.materials[i].shader = sh; }

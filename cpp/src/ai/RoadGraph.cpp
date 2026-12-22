@@ -90,6 +90,38 @@ int RoadGraph::nearestEdge(float x, float z, float &t, float maxDist) const {
   return best;
 }
 
+float RoadGraph::elevacao(float x, float z) const {
+  float t; const int i = nearestEdge(x, z, t, 14.f);
+  if (i < 0) return 0.f;
+  const Edge &e = edges[std::size_t(i)]; const Node &A = nodes[e.a], &B = nodes[e.b];
+  const float u = t / e.len, d = std::hypot(A.x + (B.x - A.x) * u - x, A.z + (B.z - A.z) * u - z) - e.w * 0.5f;
+  if (d < 0) return 0.09f;                       // leito (ver ChunkBuilder: 0,08–0,10 m)
+  return e.w >= 5.5f && d < 2.5f ? 0.26f : 0.f;  // calçada de 2,4 m
+}
+
+bool RoadGraph::naCalcada(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const {
+  float t; const int i = nearestEdge(x, z, t, maxDist);
+  if (i < 0) return false;
+  const Edge &e = edges[std::size_t(i)]; const Node &A = nodes[e.a], &B = nodes[e.b];
+  const float folga = std::min(11.f, e.len * 0.5f), dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len;
+  const float ladoPerto = (x - A.x) * dz - (z - A.z) * dx >= 0 ? 1.f : -1.f, off = e.w * 0.5f + 1.45f;
+  // pode cair no canteiro ou na outra pista de uma avenida dupla: tenta os dois lados e outros pontos do quarteirão
+  float melhor = -1e9f;
+  for (int k = 0; k < 10; ++k) {
+    const float lado = k % 2 ? -ladoPerto : ladoPerto, anda = float((k / 2 + 1) / 2) * ((k / 2) % 2 ? 14.f : -14.f);
+    const float s = std::clamp(t + anda, folga, e.len - folga), px = A.x + dx * s + dz * off * lado, pz = A.z + dz * s - dx * off * lado;
+    float tt; const int o = nearestEdge(px, pz, tt, 40.f);
+    float livre = 40.f; // distância até o leito da rua mais perto
+    if (o >= 0) { const Edge &q = edges[std::size_t(o)]; const Node &C = nodes[q.a], &D = nodes[q.b]; const float u = tt / q.len; livre = std::hypot(C.x + (D.x - C.x) * u - px, C.z + (D.z - C.z) * u - pz) - q.w * 0.5f; }
+    // a outra pista pode ser a segunda mais perto: confere também um passo para fora
+    const float fx = px + dz * lado * 3.f, fz = pz - dx * lado * 3.f; const int o2 = nearestEdge(fx, fz, tt, 40.f);
+    if (o2 >= 0) { const Edge &q = edges[std::size_t(o2)]; const Node &C = nodes[q.a], &D = nodes[q.b]; const float u = tt / q.len; livre = std::min(livre, std::hypot(C.x + (D.x - C.x) * u - px, C.z + (D.z - C.z) * u - pz) - q.w * 0.5f); }
+    if (livre > melhor + 0.05f) { melhor = livre; ox = px; oz = pz; rumo = std::atan2(-dz * lado, dx * lado); }
+    if (livre > 1.2f) break;
+  }
+  return melhor > 0.6f;
+}
+
 int RoadGraph::astar(int from, int to, int *out, int outCap, int maxIt) {
   if (from < 0 || to < 0 || nodes.empty()) return 0;
   if (++curStamp == 0) { std::fill(stamp.begin(), stamp.end(), 0); curStamp = 1; }

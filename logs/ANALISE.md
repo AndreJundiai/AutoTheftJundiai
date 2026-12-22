@@ -233,3 +233,38 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 **Falta confirmar:** o efeito num celular de verdade. O log do aparelho agora traz `piores` e `qualidade automatica`.
 
 **Captura:** `coletados/2026-12-21-otimizacao-antes-depois.png` (em cima, antes e depois; embaixo, qualidade automática no começo e no nível mais baixo).
+
+## Rodada 10 — cidade, gráficos, pedestres e missões (2026-12-22)
+
+**Pedido:** cidade, gráficos, missões e NPCs melhores, usando o 3D.
+
+**O que mudou:**
+
+- **Cidade:** quatro tipos de árvore (com ipê florido), postes com fiação, muros, grades, portões, carro na garagem, ponto de ônibus, lixeira, caixa-d'água, sacadas; nome real das lojas na fachada; quintal de cimento e canteiro no lugar de campo aberto entre os prédios.
+- **Gráficos:** fachadas com janela, veneziana, porta e vitrine; asfalto com remendo e trinca; céu com nuvens, sol, lua e estrelas; postes e faróis que iluminam o chão à noite; brilho das luzes no PC em qualidade alta.
+- **Pedestres:** param e conversam em balões, cumprimentam, reclamam de buzina, fina e batida, esperam no ponto; dá para puxar assunto com qualquer um (E).
+- **Missões:** 12 (eram 8), com personagens em cena, conversa com câmera própria, coleta de objetos, perseguição discreta, acompanhante e uma escolha. Saves antigos são convertidos.
+
+**Erros corrigidos no caminho:**
+
+- Faixas de rua "piscando" em pontinhos: o parâmetro da pista chegava ao shader como 47,9999 em metade dos pixels e virava outra rua. Agora é arredondado. Trechos seguidos da mesma rua também passaram a ser emendados em esquadria, sem sobrepor.
+- Câmera da conversa dentro de parede: raio de colisão, troca de lado ou aproxima.
+- Personagem parado no canteiro central: o ponto de encontro procura uma calçada livre.
+- Jogador preso dentro do carro quando os dois lados estavam bloqueados (achado pelo teste da missão 6, que travou). Agora sai pela frente, por trás ou por cima.
+- Cerca de 100 alocações num quadro com a máquina cheia: a pilha mostrou o driver de vídeo por software (Mesa/LLVM) compilando um desenho no primeiro uso, não o jogo. O teste passou a contar essas alocações à parte e a mostrar os dois números; continua reprovando com qualquer alocação do jogo.
+
+**Desempenho** (servidor, desenho por software, 720p, `ATJ_PASSEIO=20`, versões alternadas na mesma máquina):
+
+| Qualidade | Medida | Antes | Depois |
+|---|---|---|---|
+| Baixa (celular) | cena | 36,8 ms | 38,1 ms |
+| Baixa (celular) | triângulos | 156 mil | 143 mil |
+| Alta (PC) | cena | 88,0 ms | 94,8 ms |
+| Alta (PC) | tela (inclui o brilho) | 13,0 ms | 21,0 ms |
+| Alta (PC) | triângulos | 334 mil | 309 mil |
+
+A primeira versão desta rodada tinha 488 mil triângulos no alto. Baixou com células de 100 m para árvores e detalhes, sacadas e meio-fio detalhados só de perto. A medida varia uns 5 ms entre execuções; na baixa a diferença está dentro disso. Na alta o custo subiu de verdade.
+
+**Falta confirmar:** celular de verdade e placa de vídeo de verdade.
+
+**Capturas:** `coletados/2026-12-22-cidade.png`, `coletados/2026-12-22-missoes-npcs.png`.

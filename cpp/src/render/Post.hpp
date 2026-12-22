@@ -5,7 +5,7 @@
 #include "render/Glsl.hpp"
 /**
  * Imagem final no estilo do jogo JS (porte do GradeShader de src/render/PostFX.js, num passe só):
- * cores dessaturadas puxadas para o dourado nos claros e para o frio nas sombras, curva de filme em S,
+ * leve dourado nos claros e frio nas sombras, curva de filme em S, brilho em volta das luzes (bloom, só no Alto),
  * leve aberração cromática nas bordas, granulação de película e vinheta.
  * Antes do filtro, FXAA (suaviza o serrilhado das faixas pintadas e das bordas dos prédios: a textura da cena não
  * tem MSAA e, no celular, é desenhada em menos linhas e ampliada).
@@ -14,7 +14,7 @@
 namespace Post {
 inline const char *FS = R"(#version 330
 in vec2 fragTexCoord; in vec4 fragColor;
-uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes;
+uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes; uniform float uBloom;
 out vec4 finalColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // FXAA (versão compacta do algoritmo de Timothy Lottes), em texels da textura da cena
@@ -37,19 +37,23 @@ vec3 fxaa(vec2 uv) {
 void main() {
   vec2 uv = fragTexCoord;
   vec3 c = fxaa(uv);
+  if (uBloom > 0.0) { // médias da própria cena (mipmaps): as partes claras vazam para os lados
+    vec3 b = max(textureLod(texture0, uv, 3.0).rgb - 0.80, 0.0) + max(textureLod(texture0, uv, 4.5).rgb - 0.72, 0.0) + max(textureLod(texture0, uv, 6.0).rgb - 0.66, 0.0);
+    c += b * uBloom;
+  }
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 iv = mix(vec3(l), c, 0.72);
-  iv *= vec3(1.07, 1.0, 0.86);
-  iv = mix(iv, iv * vec3(0.86, 0.97, 1.02), (1.0 - smoothstep(0.0, 0.45, l)) * 0.55);
+  vec3 iv = mix(vec3(l), c, 0.90);
+  iv *= vec3(1.05, 1.0, 0.92);
+  iv = mix(iv, iv * vec3(0.86, 0.97, 1.02), (1.0 - smoothstep(0.0, 0.45, l)) * 0.45);
   iv = clamp(iv, 0.0, 1.0);
   iv = mix(iv, iv * iv * (3.0 - 2.0 * iv), 0.4);
-  iv = pow(iv, vec3(1.06)) * 0.97 + 0.015;
-  iv += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.035;
+  iv = iv * 0.985 + 0.01;
+  iv += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.018;
   float v = smoothstep(0.88, 0.32, length(uv - 0.5));
-  finalColor = vec4(iv * mix(0.7, 1.0, v), 1.0);
+  finalColor = vec4(iv * mix(0.8, 1.0, v), 1.0);
 })";
-struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, w = 0, h = 0; float parte = 1.f; };
-inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); }
+struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false; float noite = 0.f; }; // noite: o brilho das luzes é mais forte no escuro
+inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); }
 /**
  * Começa a desenhar a cena na textura (refaz a textura só quando a janela muda de tamanho).
  * `escala` < 1 desenha a cena em resolução menor e amplia na tela (celular: menos pixels para o shader do mundo).
@@ -78,6 +82,13 @@ inline Rectangle fonte(const State &s) {
 inline void end(State &s, float time) {
   EndTextureMode();
   SetShaderValue(s.sh, s.locTime, &time, SHADER_UNIFORM_FLOAT);
+  const float forca = s.bloom ? 0.20f + 0.75f * s.noite : 0.f;
+  SetShaderValue(s.sh, s.locBloom, &forca, SHADER_UNIFORM_FLOAT);
+  if (s.bloom) { // as reduções da imagem (feitas pela placa de vídeo) são o borrão do brilho
+    int niveis = 0; SetTraceLogLevel(LOG_WARNING); // o raylib escreve uma linha no log a cada chamada: a cada quadro encheria o arquivo
+    rlGenTextureMipmaps(s.rt.texture.id, s.w, s.h, s.rt.texture.format, &niveis); SetTraceLogLevel(LOG_INFO);
+    rlTextureParameters(s.rt.texture.id, RL_TEXTURE_MIN_FILTER, RL_TEXTURE_FILTER_LINEAR_MIP_NEAREST);
+  }
   BeginShaderMode(s.sh);
   // a textura vem de cabeça para baixo; ocupa a tela inteira (ampliada se a cena foi desenhada menor)
   DrawTexturePro(s.rt.texture, fonte(s), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);

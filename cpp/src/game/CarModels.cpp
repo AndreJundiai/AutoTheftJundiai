@@ -46,15 +46,22 @@ const CarSpec &carSpec(CarType t) { return SPECS[int(t)]; }
 Mesh makeCarBodyMesh(CarType t, Color body) {
   const CarSpec &s = carSpec(t);
   MeshData m;
+  // cada peça com o seu material no shader do mundo: verniz, vidro, faróis que acendem
+  auto mat = [&](const Color &c, bool pintura) { m.mat = c.r == VIDRO.r && c.g == VIDRO.g && c.b == VIDRO.b ? Mat::VIDRO_CARRO : pintura ? Mat::LATARIA : Mat::LISO; };
+  m.mat = Mat::LATARIA;
   const float mid = s.bottom + 0.16f;
   Vector3 b0[8], b1[8], b2[8];
   outline(s, s.bottom, 0.06f, b0); outline(s, mid, 0.f, b1); outline(s, s.belt, 0.07f, b2);
   band(m, b0, b1, mul(body, 0.78f)); // saia (mais escura)
   band(m, b1, b2, body);              // lateral
   // fundo (preto) e tampa (capô/porta-malas) na cor do carro
-  for (int i = 1; i < 7; ++i) m.tri(b0[0], b0[i], b0[i + 1], PRETO);
+  for (int i = 1; i < 7; ++i) { m.mat = Mat::LISO; m.tri(b0[0], b0[i], b0[i + 1], PRETO); }
+  m.mat = Mat::LATARIA;
   const Vector3 C{0, (s.bottom + s.belt) * 0.5f, 0};
-  auto Q = [&](Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, bool light = true) { m.quadOut(a, b, c, d, col, C, light); };
+  auto Q = [&](Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color col, bool light = true) {
+    if (!light) m.mat = col.b > 100 ? Mat::FAROL : Mat::LANTERNA; else mat(col, !(col.r == PRETO.r && col.g == PRETO.g && col.b == PRETO.b));
+    m.quadOut(a, b, c, d, col, C, light); m.mat = Mat::LATARIA;
+  };
   const bool picape = t == CarType::PICAPE;
   if (!picape) for (int i = 1; i < 7; ++i) m.tri(b2[0], b2[i + 1], b2[i], body);
   else {
@@ -98,9 +105,10 @@ Mesh makeCarBodyMesh(CarType t, Color body) {
     Q({b, yt - 0.14f, zr}, {a, yt - 0.14f, zr}, {a, yt, zr}, {b, yt, zr}, LANTERNA, false);   // lanterna
     box(m, {sx * (s.halfW + 0.07f), s.belt + 0.13f, s.cabFrontBot - 0.12f}, {0.07f, 0.05f, 0.04f}, body); // retrovisor
   }
+  m.mat = Mat::LISO;
   box(m, {0, s.bottom + 0.10f, s.halfL - 0.02f}, {s.halfW - 0.12f, 0.07f, 0.06f}, PRETO);  // para-choque dianteiro
   box(m, {0, s.bottom + 0.10f, -s.halfL + 0.02f}, {s.halfW - 0.12f, 0.07f, 0.06f}, PRETO); // traseiro
-  if (t == CarType::TAXI) box(m, {0, s.roof + 0.09f, (s.cabRearTop + s.cabFrontTop) * 0.5f}, {0.34f, 0.09f, 0.13f}, AMARELO_TAXI); // placa TÁXI
+  if (t == CarType::TAXI) { m.mat = Mat::POSTE_LUZ; box(m, {0, s.roof + 0.09f, (s.cabRearTop + s.cabFrontTop) * 0.5f}, {0.34f, 0.09f, 0.13f}, AMARELO_TAXI); m.mat = Mat::LISO; } // placa TÁXI
   if (t == CarType::ESPORTIVO) box(m, {0, s.belt + 0.12f, -s.halfL + 0.16f}, {s.halfW - 0.10f, 0.025f, 0.12f}, PRETO); // aerofólio
   return m.upload();
 }

@@ -102,6 +102,7 @@ set(ATJ_SRC
   src/map/MVT.cpp
   src/map/Terrain.cpp
   src/map/ChunkBuilder.cpp
+  src/map/Cenario.cpp
   src/map/Streamer.cpp
   src/map/MapaTiles.cpp
   src/map/Endereco.cpp
@@ -115,6 +116,8 @@ set(ATJ_SRC
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp
+  src/game/VidaRua.cpp
+  src/game/Elenco.cpp
   src/render/Gente.cpp
   src/render/Pintor.cpp
   src/render/Multidao.cpp
@@ -215,8 +218,11 @@ add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/tes
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
 add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 32 ${CMAKE_BINARY_DIR}/teste-mapa)
 set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 600)
-# as 8 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço
-file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-missoes)
-add_test(NAME missoes_ate_o_fim COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-missoes)
-set_tests_properties(missoes_ate_o_fim PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 1800)
+# as 12 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 3 partes para rodarem juntas
+foreach(parte "1,4" "5,8" "9,12")
+  string(REPLACE "," "-" nome ${parte})
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-missoes-${nome})
+  add_test(NAME missoes_${nome} COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-missoes-${nome})
+  set_tests_properties(missoes_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_MISSOES_DE=${parte};ATJ_LEVE=1;ATJ_SOMBRA=0;ATJ_TELA=640x360" TIMEOUT 1800)
+endforeach()
 endif()

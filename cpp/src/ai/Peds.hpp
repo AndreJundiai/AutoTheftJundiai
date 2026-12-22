@@ -25,7 +25,7 @@ public:
   static constexpr int N = 36;
   /** Quantas pessoas no máximo (celular: menos). */
   int limite = N;
-  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO };
+  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO };
   void init();
   void unload();
   /** (cx,cz,cv): carro do jogador (cv < 0 = a pé). */
@@ -40,11 +40,23 @@ public:
   NavCalcadas *nav = nullptr;
   /** Pessoa parada (passageiro do táxi, NPC com nome): mesmo boneco, cores pela variação. */
   void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true, int genero = -1) const;
+  /** Para o pedestre i por `seg` segundos virado para `rumo`, com o gesto `clipe` (Multidao::Clipe); depois ele
+   *  segue o caminho. Só para quem está andando (ou já parado: troca o gesto). */
+  void parar(int i, int clipe, float seg, float rumo);
+  /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
+  void assustar(int i, float deX, float deZ, float seg);
+  /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
+  int perto(float px, float pz, float raio) const;
+  /** Modelo do pedestre i (o mesmo desenhado). */
+  int variante(int i) const { return shirt[std::size_t(i)] * 4 + pants[std::size_t(i)] + i * 7; }
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   std::array<bool, N> act{};
   std::array<State, N> state{};
   std::array<int, N> edge{}, dir{}, side{}, shirt{}, pants{};
   std::array<float, N> t{}, x{}, z{}, y{}, yaw{}, speed{}, phase{}, timer{};
+  std::array<int, N> gesto{};    // Multidao::Clipe enquanto PARADO
+  std::array<float, N> rumo{};   // para onde olha enquanto PARADO
+  std::array<bool, N> corredor{}; // quem está fazendo caminhada/corrida (tênis no pé, sem parar para conversar)
 private:
   bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF);
   /** Põe o pedestre i na multidão do Detour (no ponto mais perto da calçada) e manda ir ao fim da quadra. */
@@ -56,8 +68,9 @@ private:
   void sairDaMalha(int i);
   void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv);
   std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
-  std::array<float, N> alvoX{}, alvoZ{};
-  std::uint32_t navVer = 0;
+  std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};
+  std::array<float, N> piso{}, pisoAlvo{}; // altura da calçada/rua sobre o relevo (suavizada)
+  std::uint32_t navVer = 0, quadro = 0;
   int agJogador = -1;               // o jogador a pé também é agente (os outros desviam dele)
   Mesh torso[6]{}, legs[4]{}, arms[6]{};
   std::uint32_t graphVersion = 0, rng = 777;

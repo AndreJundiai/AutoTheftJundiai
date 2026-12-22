@@ -17,6 +17,8 @@ struct CameraRig {
 
   /** Começa olhando na direção `yaw0` (lê ATJ_CAMERA). */
   void iniciar(float yaw0);
+  /** Quanto dá para ir de `de` até `ate` (0..1) sem bater no que é estático (prédio, muro, chão). */
+  static float livre(const Physics &phys, Vector3 de, Vector3 ate);
   /** Gira pela entrada do quadro (mouse ou dedo). */
   void olhar(float dYaw, float dPitch);
   /**
