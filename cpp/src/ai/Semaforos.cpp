@@ -53,8 +53,8 @@ void Semaforos::refazer(const RoadGraph &g, float (*altura)(void *, float, float
 
 bool Semaforos::carregar(const char *arquivo) {
   Model m = LoadModel(arquivo);
-  const bool ok = m.meshCount == 4; // poste, verde, amarela, vermelha (ordem de mobiliario.py)
-  if (ok) { poste = m.meshes[0]; for (int k = 0; k < 3; ++k) lente[k] = m.meshes[k + 1]; for (int k = 0; k < 4; ++k) m.meshes[k] = Mesh{}; }
+  const bool ok = m.meshCount == 5; // poste, verde, amarela, vermelha, poste de longe (ordem de mobiliario.py)
+  if (ok) { poste = m.meshes[0]; for (int k = 0; k < 3; ++k) lente[k] = m.meshes[k + 1]; posteLonge = m.meshes[4]; for (int k = 0; k < 5; ++k) m.meshes[k] = Mesh{}; }
   else TraceLog(LOG_ERROR, "ATJ: semaforo: %s nao abriu", arquivo);
   UnloadModel(m);
   return ok;
@@ -62,19 +62,22 @@ bool Semaforos::carregar(const char *arquivo) {
 
 void Semaforos::descarregar() {
   if (poste.vboId) UnloadMesh(poste);
+  if (posteLonge.vboId) UnloadMesh(posteLonge);
   for (Mesh &l : lente) { if (l.vboId) UnloadMesh(l); l = Mesh{}; }
-  poste = Mesh{};
+  poste = posteLonge = Mesh{};
 }
 
 void Semaforos::desenhar(const Material &mat, const Camera3D &cam, float alcance) const {
   if (!poste.vboId) return;
-  const Vector3 f = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
+  Vector3 f = Vector3Subtract(cam.target, cam.position); f.y = 0; f = Vector3Normalize(f);
   for (int i = 0; i < np; ++i) {
     const Poste &p = postes[std::size_t(i)];
     const float dx = p.x - cam.position.x, dz = p.z - cam.position.z;
     if (dx * dx + dz * dz > alcance * alcance || dx * f.x + dz * f.z < -6.f) continue;
+    const float d2 = dx * dx + dz * dz, frente = dx * f.x + dz * f.z;
+    if (d2 > 14.f * 14.f && frente * std::fabs(frente) < d2 * 0.18f) continue; // fora do cone da câmera (65° para cada lado)
     const Matrix M = MatrixMultiply(MatrixRotateY(p.yaw), MatrixTranslate(p.x, p.y, p.z));
-    DrawMesh(poste, mat, M);
+    DrawMesh(d2 < 28.f * 28.f ? poste : posteLonge, mat, M);
     DrawMesh(lente[luzGrupo(p.k, p.g)], mat, M); // só a lente acesa (as apagadas já estão no poste)
   }
 }

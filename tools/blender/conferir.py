@@ -53,7 +53,7 @@ for c in CARROS:
     # os grandes são vistos de mais longe: a versão simples tem mais triângulos
     conferir('cpp/data/models/carros', c + '.glb', [*ORC_CARRO[:2], 4500, *ORC_CARRO[3:]] if c in ('caminhao', 'onibus') else ORC_CARRO, KB_CARRO, False)
 for r in RUA:
-    conferir('cpp/data/models/rua', r + '.glb', [2000, 60, 60, 60] if r == 'semaforo' else ORC_RUA, KB_RUA, False)
+    conferir('cpp/data/models/rua', r + '.glb', [2000, 60, 60, 60, 120] if r == 'semaforo' else ORC_RUA, KB_RUA, False)
 
 P = 'public/models/pessoas'
 lista = [l.split() for l in open(os.path.join(RAIZ, P, 'pessoas.txt')) if l.strip() and not l.startswith('#')]

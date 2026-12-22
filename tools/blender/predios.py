@@ -18,9 +18,16 @@ C.NOMES[:] = list(C.PECAS)
 C.ID.update({n: i for i, n in enumerate(C.NOMES)})
 
 
+def barra(bm, L, x, y, hw, hh, z, peca):
+    """Barra fina vista dos dois lados: 4 triângulos em vez dos 12 de uma caixa (são dezenas por portão)."""
+    for s in (1, -1):
+        v = [bm.verts.new((x + s * a * hw, y + b * hh, z * s)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        bm.faces.new(v)[L] = C.ID[peca]
+
+
 def caixa_dagua(bm, L, perto):
     """Caixa-d'água de 1000 L (raio 0,75) sobre dois barrotes, com tampa, nervuras e cano."""
-    n = 18 if perto else 7
+    n = 12 if perto else 6
     y = 0.0
     if perto:
         for s in (-0.35, 0.35):
@@ -30,16 +37,13 @@ def caixa_dagua(bm, L, perto):
     M.cilindro(bm, L, 0, 0, y + 0.86, y + 0.93, 0.80, 0.80, 'caixa_tampa', n)
     M.cilindro(bm, L, 0, 0, y + 0.93, y + 1.10, 0.78, 0.26, 'caixa_tampa', n)
     if perto:
-        for k in (0.30, 0.58):
-            r = 0.60 + 0.14 * k / 0.86 + 0.018
-            M.cilindro(bm, L, 0, 0, y + k, y + k + 0.04, r, r, 'caixa_tampa', n)
-        C.tubo(bm, L, [(0.70, y + 0.72, 0.12), (0.92, y + 0.72, 0.12), (0.94, y + 0.60, 0.12), (0.94, 0.0, 0.12)], 0.025, 'branco_p', 6)
+        C.tubo(bm, L, [(0.70, y + 0.72, 0.12), (0.92, y + 0.72, 0.12), (0.94, y + 0.60, 0.12), (0.94, 0.0, 0.12)], 0.025, 'branco_p', 3)
 
 
 def antena(bm, L, perto):
     """Antena parabólica pequena, com braço e receptor."""
-    C.tubo(bm, L, [(0, 0, 0), (0, 0.5, 0), (0, 0.92, 0)], 0.025, 'aco', 6 if perto else 3)
-    nu, nv = (16, 4) if perto else (7, 1)
+    C.tubo(bm, L, [(0, 0, 0), (0, 0.5, 0), (0, 0.92, 0)], 0.025, 'aco', 4 if perto else 3)
+    nu, nv = (10, 2) if perto else (7, 1)
     ca, sa = math.cos(0.62), math.sin(0.62)
 
     def p(r, a, dz=0.0):
@@ -57,26 +61,22 @@ def antena(bm, L, perto):
                 bm.faces.new(f if lado > 0 else f[::-1])[L] = C.ID['prato']
     if perto:
         foco = p(0, 0, 0.42)
-        C.tubo(bm, L, [p(0.40, -1.5708), tuple((a + b) / 2 for a, b in zip(p(0.40, -1.5708), foco)), foco], 0.010, 'aco', 5)
-        C.caixa(bm, L, foco, (0.035, 0.035, 0.05), 'preto_p', 0.008)
+        C.tubo(bm, L, [p(0.40, -1.5708), tuple((a + b) / 2 for a, b in zip(p(0.40, -1.5708), foco)), foco], 0.010, 'aco', 3)
+        C.caixa(bm, L, foco, (0.035, 0.035, 0.05), 'preto_p')
 
 
 def ar_condicionado(bm, L, perto):
     """Condensadora de split na parede, com mão-francesa, grade e hélice."""
-    C.caixa(bm, L, (0, 0, 0.22), (0.40, 0.27, 0.14), 'aparelho', 0.02 if perto else 0)
+    C.caixa(bm, L, (0, 0, 0.22), (0.40, 0.27, 0.14), 'aparelho')
     if not perto:
         return
-    M.disco(bm, L, -0.09, 0, 0.363, 0.215, 'preto_p', 18)
+    M.disco(bm, L, -0.09, 0, 0.363, 0.215, 'preto_p', 12)
     for k in range(3):
         a = k * 2.0944
-        C.tubo(bm, L, [(-0.09, 0, 0.366), (-0.09 + 0.1 * math.cos(a), 0.1 * math.sin(a), 0.366), (-0.09 + 0.19 * math.cos(a + 0.3), 0.19 * math.sin(a + 0.3), 0.366)], 0.022, 'helice', 4)
-    for k in range(7):
-        C.caixa(bm, L, (-0.09, -0.18 + k * 0.06, 0.374), (0.215, 0.004, 0.003), 'aparelho')
-    C.caixa(bm, L, (0.26, 0.0, 0.363), (0.09, 0.20, 0.004), 'prato')
+        C.tubo(bm, L, [(-0.09, 0, 0.366), (-0.09 + 0.1 * math.cos(a), 0.1 * math.sin(a), 0.366), (-0.09 + 0.19 * math.cos(a + 0.3), 0.19 * math.sin(a + 0.3), 0.366)], 0.022, 'helice', 3)
     for s in (-0.28, 0.28):
-        C.caixa(bm, L, (s, -0.285, 0.18), (0.02, 0.015, 0.19), 'aco')
-        C.tubo(bm, L, [(s, -0.30, 0.34), (s, -0.42, 0.17), (s, -0.54, 0.01)], 0.012, 'aco', 4)
-    C.tubo(bm, L, [(0.38, -0.12, 0.20), (0.45, -0.16, 0.14), (0.46, -0.45, 0.03), (0.46, -0.9, 0.02)], 0.018, 'branco_p', 5)
+        C.tubo(bm, L, [(s, -0.30, 0.34), (s, -0.42, 0.17), (s, -0.54, 0.01)], 0.014, 'aco', 3)
+    C.tubo(bm, L, [(0.38, -0.12, 0.20), (0.45, -0.16, 0.14), (0.46, -0.45, 0.03), (0.46, -0.9, 0.02)], 0.018, 'branco_p', 3)
 
 
 def portao(bm, L, perto):
@@ -87,10 +87,10 @@ def portao(bm, L, perto):
     C.caixa(bm, L, (0, 0.52, 0), (0.5, 0.40, 0.008), 'portao_c')
     for k in range(17 if perto else 7):
         x = -0.49 + 0.98 * k / (16 if perto else 6)
-        C.caixa(bm, L, (x, 1.45, 0), (0.0035, 0.50, 0.010), 'portao_f')
+        barra(bm, L, x, 1.45, 0.0045, 0.50, 0.010, 'portao_f')
     if perto:
-        for k in range(12):
-            C.caixa(bm, L, (-0.46 + 0.92 * k / 11, 0.52, 0), (0.006, 0.40, 0.016), 'portao_f')
+        for k in range(8):
+            barra(bm, L, -0.46 + 0.92 * k / 7, 0.52, 0.006, 0.40, 0.016, 'portao_f')
         C.caixa(bm, L, (0, 0.02, 0), (0.5, 0.015, 0.03), 'aco')
         C.caixa(bm, L, (0.44, 1.02, 0.03), (0.012, 0.07, 0.02), 'preto_p')
 

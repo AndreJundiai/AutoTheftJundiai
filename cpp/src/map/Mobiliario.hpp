@@ -10,8 +10,8 @@
 namespace Mobiliario {
 enum Peca { BANCO, LIXEIRA, ORELHAO, HIDRANTE, PARE, PLACA_40, PLACA_60, PLACA_PEDESTRE, BUEIRO, BOCA_LOBO, LOMBADA, RAMPA, JARDINEIRA, BICICLETARIO, BOMBA, TOTEM,
             CAIXA_DAGUA, ANTENA, AR_CONDICIONADO, PORTAO, N_PECAS };
-/** Lê as peças da pasta (`.../models/rua`); devolve quantas abriram. */
-int carregar(const std::string &pasta);
+/** Lê as peças da pasta (`.../models/rua`); devolve quantas abriram. `simples` (qualidade BAIXO): usa a versão de longe também de perto. */
+int carregar(const std::string &pasta, bool simples = false);
 bool tem(Peca p);
 /**
  * Acrescenta a peça em (x,y,z), com a frente para (fx,fz) (unitário). `largura` estica no eixo da largura (lombada = largura da rua).

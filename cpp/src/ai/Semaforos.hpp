@@ -46,5 +46,5 @@ private:
   std::vector<std::int16_t> doNo;
   int n = 0, np = 0;
   float relogio = 0;
-  Mesh poste{}, lente[3]{};
+  Mesh poste{}, posteLonge{}, lente[3]{};
 };

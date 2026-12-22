@@ -4,8 +4,8 @@ PECAS_RUA (uma por arquivo, malhas `perto` e `longe`): bancos, lixeira, orelhão
 acessibilidade, jardineira, bicicletário, bomba de gasolina e totem do posto. Desenhos genéricos, sem marca de empresa nenhuma.
 Origem no chão; a frente (+z) olha para a rua (placas: para quem chega). O jogo as junta na malha do bloco (cpp/src/map/Mobiliario).
 
-semaforo.glb: poste com braço sobre a pista, foco de três luzes para os carros e foco de pedestre. Quatro malhas: poste (com as lentes
-apagadas), lente verde, lente amarela, lente vermelha. Origem no pé do poste; a frente (+z) olha para quem chega; o braço vai para -x (o meio da pista).
+semaforo.glb: poste com braço sobre a pista, foco de três luzes para os carros e foco de pedestre. Cinco malhas: poste (com as lentes
+apagadas), lente verde, lente amarela, lente vermelha e o poste simples de longe. Origem no pé do poste; a frente (+z) olha para quem chega; o braço vai para -x (o meio da pista).
 """
 import math
 import os
@@ -64,6 +64,13 @@ def semaforo():
         for x, y, z, r, p in FOCOS:
             lente(b2, L2, x, y + k * p, z + 0.008, r, peca)
         malhas.append((nome, (b2, L2)))
+    b3, L3 = novo()  # de longe: poste, braço e caixas
+    C.tubo(b3, L3, [(0, -0.3, 0), (0, 4.9, 0)], 0.062, 'aco', 4)
+    C.tubo(b3, L3, [(0, 4.8, 0), (BRACO - 0.25, 5.12, 0)], 0.042, 'aco', 3)
+    for x, y, z, r, p in FOCOS:
+        C.caixa(b3, L3, (x, y, z - 0.10), (r * 1.55, p * 1.5 + 0.03, 0.10), 'caixa_sinal')
+    C.caixa(b3, L3, (BRACO, 5.05, 0.07), (0.115 * 2.4, 0.34 * 1.5 + 0.13, 0.008), 'amarelo_sinal')
+    malhas.append(('longe', (b3, L3)))
     return malhas
 
 
@@ -122,13 +129,13 @@ def haste(bm, L, h, perto):
 
 def banco(bm, L, perto):
     for s in (-0.62, 0.62):
-        C.caixa(bm, L, (s, 0.20, 0.0), (0.05, 0.22, 0.21), 'concreto', 0.015 if perto else 0)
-        C.inclinada(bm, L, (s, 0.62, -0.23), (0.045, 0.22, 0.035), 'concreto', -0.16, 0.01 if perto else 0)
+        C.caixa(bm, L, (s, 0.20, 0.0), (0.05, 0.22, 0.21), 'concreto')
+        C.inclinada(bm, L, (s, 0.62, -0.23), (0.045, 0.22, 0.035), 'concreto', -0.16)
     if perto:
         for k in range(4):
-            C.caixa(bm, L, (0, 0.445, 0.165 - k * 0.108), (0.82, 0.018, 0.045), 'madeira', 0.008)
+            C.caixa(bm, L, (0, 0.445, 0.165 - k * 0.108), (0.82, 0.018, 0.045), 'madeira')
         for k in range(3):
-            C.inclinada(bm, L, (0, 0.585 + k * 0.115, -0.185 - k * 0.019), (0.82, 0.045, 0.014), 'madeira', -0.16, 0.006)
+            C.inclinada(bm, L, (0, 0.585 + k * 0.115, -0.185 - k * 0.019), (0.82, 0.045, 0.014), 'madeira', -0.16)
     else:
         C.caixa(bm, L, (0, 0.445, 0.0), (0.82, 0.018, 0.21), 'madeira')
         C.inclinada(bm, L, (0, 0.70, -0.20), (0.82, 0.16, 0.014), 'madeira', -0.16)
@@ -144,9 +151,9 @@ def lixeira(bm, L, perto):
 
 
 def orelhao(bm, L, perto):
-    C.tubo(bm, L, [(0, -0.2, -0.30), (0, 1.2, -0.30), (0, 2.02, -0.28)], 0.045, 'aco', 10 if perto else 5)
+    C.tubo(bm, L, [(0, -0.2, -0.30), (0, 1.2, -0.30), (0, 2.02, -0.28)], 0.045, 'aco', 6 if perto else 4)
     # cúpula em forma de ovo aberta na frente
-    nu, nv = (18, 10) if perto else (9, 5)
+    nu, nv = (12, 7) if perto else (9, 5)
     for lado, k in ((1, 1.0), (-1, 0.94)):
         g = []
         for j in range(nv + 1):

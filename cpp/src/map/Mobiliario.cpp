@@ -33,7 +33,7 @@ bool lerMalha(const nlohmann::json &g, const unsigned char *bin, std::size_t tam
 }
 
 namespace Mobiliario {
-int carregar(const std::string &pasta) {
+int carregar(const std::string &pasta, bool simples) {
   int n = 0;
   for (int i = 0; i < N_PECAS; ++i) {
     const std::string arq = pasta + "/" + NOMES[i] + ".glb";
@@ -44,7 +44,7 @@ int carregar(const std::string &pasta) {
     if (nj > 0 && std::size_t(nj) + 28 <= std::size_t(tam)) {
       const nlohmann::json g = nlohmann::json::parse(d + 20, d + 20 + nj, nullptr, false);
       try {
-        if (!g.is_discarded() && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, 0, malhas[i][0]) && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, 1, malhas[i][1])) ++n;
+        if (!g.is_discarded() && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, 0, malhas[i][0]) && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, 1, malhas[i][1])) { ++n; if (simples) malhas[i][0] = malhas[i][1]; }
       } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: mobiliario: %s: %s", arq.c_str(), e.what()); }
     }
     UnloadFileData(d);
