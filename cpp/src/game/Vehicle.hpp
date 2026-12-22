@@ -29,8 +29,8 @@ class Vehicle {
 public:
   void create(Physics &phys, JPH::RVec3 pos, float headingRad, CarType type, Color color);
   void drive(Physics &phys, const DriveInput &in);
-  void draw(Physics &phys, const Material &mat) const;
-  void unload();
+  /** `longe`: versão simples do modelo (mapa de sombra, carro distante). */
+  void draw(Physics &phys, const Material &mat, bool longe = false) const;
   /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
   void teleport(Physics &phys, float x, float y, float z, float heading);
   Vector3 position(Physics &phys) const;
@@ -40,9 +40,8 @@ public:
   float halfW() const { return carSpec(type).halfW; }
   JPH::BodyID body;
   CarType type = CarType::SEDAN;
-  /** Malha emprestada (carro roubado do trânsito: mesma cor); nullptr = a própria. */
-  const Mesh *malhaEmprestada = nullptr;
+  float piso = 0;    // m: altura do piso desenhado acima do chão da física (as rodas não afundam no asfalto)
+  Color cor = WHITE; // pintura (o carro roubado do trânsito passa a cor dele para cá)
 private:
   JPH::Ref<JPH::VehicleConstraint> vc;
-  Mesh bodyMesh{}, wheelMesh{};
 };

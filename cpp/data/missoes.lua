@@ -78,7 +78,7 @@ missoes = {
           { "andre", "Depende. O que tem pra fazer?" },
           { "bento", "Tá vendo essa maleta? Ela sai daqui e chega em outra pessoa. Só isso.", "apontar" },
           { "andre", "E o que tem dentro?" },
-          { "bento", "Tem o seu pagamento, se você não perguntar de novo.", "empurrar" },
+          { "bento", "Tem o seu pagamento, se você não perguntar de novo.", "apontar" },
         } },
     },
   },
@@ -214,7 +214,7 @@ missoes = {
           { "chefe", "Inteirinho. Você tem mão boa, André.", "parado" },
           { "andre", "E você tem muita maleta pra pouca explicação." },
           { "chefe", "Curiosidade é caro nesta cidade. Pega esse envelope e guarda. Amanhã tem o serviço grande.", "apontar" },
-          { "chefe", "Depois da festa, ninguém vai lembrar de uns trocados.", "empurrar" },
+          { "chefe", "Depois da festa, ninguém vai lembrar de uns trocados.", "apontar" },
         } },
     },
     ao_evento = function(ev, a, b)
@@ -296,7 +296,7 @@ missoes = {
         } },
       { tipo = "falar", com = "chefe", distancia = 40, da = "maleta", texto = "Encare o Chefe",
         falas = {
-          { "chefe", "Você podia ter ficado rico, garoto.", "empurrar" },
+          { "chefe", "Você podia ter ficado rico, garoto.", "apontar" },
           { "andre", "Eu moro no Retiro. Já tenho tudo que preciso." },
           { "chefe", "Pega. Mas a polícia já tá vindo, e quem vai estar com a maleta é você!", "apontar" },
         } },

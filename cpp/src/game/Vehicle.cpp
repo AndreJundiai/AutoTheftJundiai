@@ -26,8 +26,7 @@ static Matrix toRlMatrix(const RMat44 &m) {
 void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color col) {
   type = t;
   const CarSpec &s = carSpec(t);
-  bodyMesh = makeCarBodyMesh(t, col);
-  wheelMesh = makeWheelMesh(s.wheelR, 0.22f);
+  cor = col;
   // colisão: carroceria + cabine (duas caixas), centro de massa baixo (não capota fácil, como no GTA)
   JPH::StaticCompoundShapeSettings cs;
   const float hb = (s.belt - s.bottom) * 0.5f;
@@ -82,12 +81,11 @@ Vector3 Vehicle::forward(Physics &phys) const { return toRl(phys.bodies().GetRot
 Vector3 Vehicle::right(Physics &phys) const { return toRl(phys.bodies().GetRotation(body).RotateAxisX()); }
 float Vehicle::speed(Physics &phys) const { return phys.bodies().GetLinearVelocity(body).Dot(phys.bodies().GetRotation(body).RotateAxisZ()); }
 
-void Vehicle::draw(Physics &phys, const Material &mat) const {
-  DrawMesh(malhaEmprestada ? *malhaEmprestada : bodyMesh, mat, toRlMatrix(phys.bodies().GetWorldTransform(body)));
-  for (unsigned i = 0; i < 4; ++i) DrawMesh(wheelMesh, mat, toRlMatrix(vc->GetWheelWorldTransform(i, Vec3::sAxisY(), Vec3::sAxisX())));
+void Vehicle::draw(Physics &phys, const Material &mat, bool longe) const {
+  const auto mundo = [this](const RMat44 &m) { Matrix r = toRlMatrix(m); r.m13 += piso; return r; };
+  ModelosCarro::desenharCorpo(type, cor, mat, mundo(phys.bodies().GetWorldTransform(body)), longe);
+  for (unsigned i = 0; i < 4; ++i) ModelosCarro::desenharRoda(type, mat, mundo(vc->GetWheelWorldTransform(i, Vec3::sAxisY(), Vec3::sAxisX())), longe);
 }
-
-void Vehicle::unload() { UnloadMesh(bodyMesh); UnloadMesh(wheelMesh); }
 
 void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) {
   auto &bi = phys.bodies();

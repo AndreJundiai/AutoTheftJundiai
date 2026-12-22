@@ -385,12 +385,24 @@ int main(int argc, char **argv) {
   // fila de carros estacionados ao longo da rua: um de cada modelo
   const CarType tipos[] = {CarType::SEDAN, CarType::TAXI, CarType::PICAPE, CarType::HATCH, CarType::ESPORTIVO};
   const Color cores[] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {236, 196, 40, 255}, {20, 20, 22, 255}};
+  ModelosCarro::carregar(arquivo("models/carros", ATJ_MISSOES).c_str());
   Vehicle carros[5];
   Vehicle *cars[5];
   for (int i = 0; i < 5; ++i) {
-    const float back = -7.5f * i, x = roadPos.x + fx * back, z = roadPos.z + fz * back;
+    float x = roadPos.x - fx * 7.5f * i, z = roadPos.z - fz * 7.5f * i, rumo = roadH;
+    // a rua faz curva e uma delas passa por baixo da loja: cada carro vai para a vaga livre mais perto, na pista e fora do prédio
+    bool achou = i == 0 || !usaMapa;
+    for (int k = 1; k <= 12 && !achou; ++k)
+      for (float lado7 : {-7.5f, 7.5f}) {
+        Vector3 rp; float rh;
+        if (achou || !mapa->nearestRoad(roadPos.x + fx * lado7 * k, roadPos.z + fz * lado7 * k, rp, rh)) continue;
+        float lx, lz; domPose.local(rp.x, rp.z, lx, lz);
+        bool livre = !domPose.ok || std::fabs(lx) > DomCfg::W / 2 + 4 || lz > 4 || lz < -DomCfg::D - 4;
+        for (int q = 0; q < i; ++q) { const Vector3 o = carros[q].position(phys); livre &= std::hypot(o.x - rp.x, o.z - rp.z) > 6.5f; }
+        if (livre) { x = rp.x; z = rp.z; rumo = rh; achou = true; }
+      }
     const float y = (usaMapa ? mapa->height(x, z) : 0.f) + 1.0f;
-    carros[i].create(phys, RVec3(x, y, z), roadH, tipos[i], cores[i]);
+    carros[i].create(phys, RVec3(x, y, z), rumo, tipos[i], cores[i]);
     cars[i] = &carros[i];
   }
   Vehicle &car = carros[0];
@@ -433,11 +445,13 @@ int main(int argc, char **argv) {
     if (qualidade < 2 && sombra.res != Shadow::RES_CELULAR) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, Shadow::RES_CELULAR); }
     post.bloom = qualidade == 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
     transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
+    transito.ajuste.detalheAte = qualidade == 0 ? 12.f : qualidade == 1 ? 18.f : 26.f; // modelos detalhados só perto da câmera
     pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
   }
   // pessoas da rua: 28 modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
   Multidao multidao;
   if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
+  multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : 15.f;
   elenco.ligar(missoes, multidao.pronto() ? &multidao : nullptr);
   Gente gente;
   if (!multidao.pronto() && !std::getenv("ATJ_SEM_GENTE") && gente.load(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), qualidade == 0 ? 2 : qualidade == 1 ? 3 : Plataforma::celular() ? 5 : 8, fog)) {
@@ -586,7 +600,7 @@ int main(int argc, char **argv) {
         for (Vehicle &v : carros)
           if (v.type == transito.type[std::size_t(ti)]) {
             v.teleport(phys, transito.x[std::size_t(ti)], transito.y[std::size_t(ti)] + 0.4f, transito.z[std::size_t(ti)], transito.yaw[std::size_t(ti)]);
-            v.malhaEmprestada = transito.malha(ti);
+            v.cor = transito.cor(ti);
             transito.roubar(phys, ti);
             portaPerto = true;
             break;
@@ -701,6 +715,11 @@ int main(int argc, char **argv) {
       const float cv = dirigindo ? ee.carro->speed(phys) : -1.f;
       if (mapa) {
         acontecimentos.update(noticias, phys, transito, grafo, ter, foco.x, foco.z, dt);
+        for (int k = 0; k < 5; ++k) { // altura do asfalto embaixo dos carros do jogador, um por vez
+          static int vez = 0; static float alvoPisoCarro[5]{};
+          if (k == 0) { vez = (vez + 1) % 5; const Vector3 p = carros[vez].position(phys); alvoPisoCarro[vez] = grafo.elevacao(p.x, p.z); }
+          carros[k].piso += (alvoPisoCarro[k] - carros[k].piso) * std::min(1.f, dt * 6.f);
+        }
         transito.update(phys, grafo, ter, procurado, bus, dt, foco.x, foco.z, cv, camF, simT);
         pedestres.update(grafo, ter, procurado, bus, dt, foco.x, foco.z, cp.x, cp.z, cv, camF);
       }
@@ -737,7 +756,7 @@ int main(int argc, char **argv) {
         }
         MissionCmd cmd;
         missoes.update(mc, cmd, dt, bus);
-        elenco.update(dt, missoes, cp, dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading, dirigindo, mc.vel, alturaPiso, &piso);
+        elenco.update(dt, missoes, cp, dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading, dirigindo, mc.vel, phys, alturaPiso, &piso);
         if (missoes.cena()) { player.heading = elenco.rumoDoJogador(cp, player.heading); player.speed = 0; }
         if (cmd.setProcurado >= 0) { procurado = Wanted{}; procurado.level = cmd.setProcurado; }
         dinheiro += cmd.dinheiro;
@@ -951,6 +970,31 @@ int main(int argc, char **argv) {
         mapa->forEachPontoOnibus([&](const PontoOnibus &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d < bd) { bd = d; v[0] = q.x + std::sin(q.yaw) * 5.5f + std::cos(q.yaw) * 2.5f; v[1] = q.z + std::cos(q.yaw) * 5.5f - std::sin(q.yaw) * 2.5f; v[2] = 1.8f; v[3] = q.yaw * RAD2DEG + 180.f + 22.f; v[4] = -5.f; nv = 5; } });
         if (nv == 5) { Log::info("ATJ: ponto de onibus a %.0f m", double(bd)); for (int k = 0; k < 90; ++k) vidaRua.update(0.05f, pedestres, mapa.get(), procurado, hora, v[0], v[1], 0, true, 0, false); }
       }
+      if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "carro", 5) == 0) { // "carro0".."carro4": de perto, a frente do carro estacionado
+        const Vehicle &c = *cars[std::clamp(e[5] - '0', 0, 4)];
+        const Vector3 p = c.position(phys), f = c.forward(phys), d = c.right(phys);
+        const float tras = e[5] && e[6] == 't' ? -1.f : 1.f; // "carro0t": a traseira
+        cam.position = Vector3Add(p, Vector3Add(Vector3Scale(f, 4.3f * tras), Vector3Add(Vector3Scale(d, -2.9f), Vector3{0, 1.0f, 0})));
+        cam.target = Vector3Add(p, Vector3Scale(f, -1.2f * tras));
+      } else if (e && std::strcmp(e, "viatura") == 0) { // chama a polícia e olha a viatura mais perto
+        if (procurado.level == 0) procurado.add(2);
+        int k = -1; float bd = 1e9f;
+        for (int q = 0; q < Traffic::N; ++q) if (transito.act[q] && transito.cop[q]) { const float r = std::hypot(transito.x[q] - foco.x, transito.z[q] - foco.z); if (r < bd) { bd = r; k = q; } }
+        if (k >= 0) {
+          const float g = transito.yaw[k] + 0.6f;
+          cam.position = {transito.x[k] + std::sin(g) * 5.2f, transito.y[k] + 1.4f, transito.z[k] + std::cos(g) * 5.2f};
+          cam.target = {transito.x[k], transito.y[k] + 0.1f, transito.z[k]};
+        }
+      } else if (e && std::strcmp(e, "gente") == 0) { // o pedestre mais perto, de frente
+        int k = -1; float bd = 1e9f;
+        for (int q = 0; q < Peds::N; ++q) if (pedestres.act[std::size_t(q)]) { const float r = std::hypot(pedestres.x[std::size_t(q)] - foco.x, pedestres.z[std::size_t(q)] - foco.z); if (r < bd) { bd = r; k = q; } }
+        if (k >= 0) {
+          const std::size_t q = std::size_t(k);
+          const float g = pedestres.yaw[q] + 0.45f;
+          cam.position = {pedestres.x[q] + std::sin(g) * 2.5f, pedestres.y[q] + 1.45f, pedestres.z[q] + std::cos(g) * 2.5f};
+          cam.target = {pedestres.x[q], pedestres.y[q] + 1.05f, pedestres.z[q]};
+        }
+      }
       if (nv == 5) {
         const float g = v[3] * DEG2RAD, i = v[4] * DEG2RAD;
         cam.position = {v[0], (mapa ? mapa->height(v[0], v[1]) : 0.f) + v[2], v[1]};
@@ -989,7 +1033,7 @@ int main(int argc, char **argv) {
       Shadow::begin(sombra, fc, sunDir);
       mapa->drawCasters(fc, Shadow::AREA * 0.75f, fog.depth);
       dom.drawCasters(fog.depth);
-      for (Vehicle *v : cars) v->draw(phys, sombraMat);
+      for (Vehicle *v : cars) v->draw(phys, sombraMat, true);
       transito.drawSombra(sombraMat, fc, Shadow::AREA * 0.75f, cam.position);
       Shadow::end();
     }
@@ -1014,7 +1058,8 @@ int main(int argc, char **argv) {
       for (Vehicle *v : cars) { const Vector3 c = v->position(phys), f = v->forward(phys); Manchas::add(manchas, c.x, chao(c.x, c.z), c.z, 2.3f, 4.9f, std::atan2(f.x, f.z)); }
       Manchas::end();
     }
-    for (Vehicle *v : cars) v->draw(phys, carMat);
+    for (Vehicle *v : cars) v->draw(phys, carMat, Vector3Distance(v->position(phys), cam.position) > transito.ajuste.detalheAte);
+    multidao.olho = cam.position;
     transito.draw(carMat, simT, cam);
     gente.comecar(cam.position);
     pedestres.draw(carMat);
@@ -1186,7 +1231,7 @@ int main(int argc, char **argv) {
   transito.unload(); pedestres.unload();
   for (Texture2D &t : signTex) UnloadTexture(t);
   mapa.reset();
-  for (Vehicle &v : carros) v.unload();
+  ModelosCarro::descarregar();
   player.unload();
   if (!usaMapa) world.unload();
   gente.unload();

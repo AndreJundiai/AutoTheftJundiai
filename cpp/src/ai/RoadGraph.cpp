@@ -95,7 +95,7 @@ float RoadGraph::elevacao(float x, float z) const {
   if (i < 0) return 0.f;
   const Edge &e = edges[std::size_t(i)]; const Node &A = nodes[e.a], &B = nodes[e.b];
   const float u = t / e.len, d = std::hypot(A.x + (B.x - A.x) * u - x, A.z + (B.z - A.z) * u - z) - e.w * 0.5f;
-  if (d < 0) return 0.09f;                       // leito (ver ChunkBuilder: 0,08–0,10 m)
+  if (d < 0) return PISO_RUA;                    // leito
   return e.w >= 5.5f && d < 2.5f ? 0.26f : 0.f;  // calçada de 2,4 m
 }
 

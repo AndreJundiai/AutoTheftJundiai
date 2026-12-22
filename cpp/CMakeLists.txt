@@ -149,7 +149,7 @@ if(EMSCRIPTEN)
   # os dados do jogo vão num pacote (atj.data) montado em /assets
   set(ATJ_WEB_DADOS ${CMAKE_BINARY_DIR}/web-dados)
   file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas DESTINATION ${ATJ_WEB_DADOS}/models)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros DESTINATION ${ATJ_WEB_DADOS}/models)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
             ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json DESTINATION ${ATJ_WEB_DADOS})

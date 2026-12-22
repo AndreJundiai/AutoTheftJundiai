@@ -25,11 +25,6 @@ Mesh boxMesh(Vector3 h, Color c) { // caixinha do giroflex (cor fixa, "acesa": s
 }
 
 void Traffic::init(Physics &phys) {
-  for (int ty = 0; ty < N_TIPOS_CARRO; ++ty) {
-    for (int c = 0; c < N_CORES; ++c) bodies[ty][c] = makeCarBodyMesh(CarType(ty), CORES[c]);
-    wheels[ty] = makeWheelMesh(carSpec(CarType(ty)).wheelR, 0.22f);
-  }
-  policeMesh = makeCarBodyMesh(CarType::SEDAN, Color{235, 235, 238, 255});
   sirenR = boxMesh({0.16f, 0.07f, 0.12f}, Color{255, 40, 40, 255});
   sirenB = boxMesh({0.16f, 0.07f, 0.12f}, Color{40, 90, 255, 255});
   sirenOff = boxMesh({0.16f, 0.07f, 0.12f}, Color{60, 60, 64, 255});
@@ -40,10 +35,10 @@ void Traffic::init(Physics &phys) {
   }
 }
 
+Color Traffic::cor(int i) const { return cop[i] ? Color{235, 235, 238, 255} : type[i] == CarType::TAXI ? Color{242, 242, 242, 255} : CORES[mesh[i]]; } // táxi de Jundiaí: branco
+
 void Traffic::unload() {
-  for (auto &row : bodies) for (Mesh &m : row) UnloadMesh(m);
-  for (Mesh &m : wheels) UnloadMesh(m);
-  UnloadMesh(policeMesh); UnloadMesh(sirenR); UnloadMesh(sirenB); UnloadMesh(sirenOff);
+  UnloadMesh(sirenR); UnloadMesh(sirenB); UnloadMesh(sirenOff);
 }
 
 float Traffic::nearestPolice(float px, float pz) const {
@@ -238,16 +233,16 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   (void)simT;
 }
 
-void Traffic::desenharCarro(int i, const Material &mat, bool rodas, bool giroflex, bool flash) const {
-  const Matrix M = MatrixMultiply(MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(yaw[i])), MatrixTranslate(x[i], y[i], z[i]));
-  const int ty = int(type[i]);
-  DrawMesh(cop[i] ? policeMesh : bodies[ty][mesh[i]], mat, M);
-  const CarSpec &s = carSpec(type[i]);
+void Traffic::desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const {
+  const Matrix M = MatrixMultiply(MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(yaw[i])), MatrixTranslate(x[i], y[i] + RoadGraph::PISO_RUA, z[i])); // o asfalto é desenhado acima do chão da física
+  const CarType ty = cop[i] ? CarType::SEDAN : type[i];
+  ModelosCarro::desenharCorpo(ty, cor(i), mat, M, longe);
+  const CarSpec &s = carSpec(ty);
   if (rodas) {
     const Matrix giro = MatrixMultiply(MatrixRotateZ(PI * 0.5f), MatrixRotateX(wheelRot[i])); // igual nas 4 rodas
     for (int k = 0; k < 4; ++k) {
       const float wx = (k & 1 ? -1.f : 1.f) * s.wheelX, wz = (k < 2 ? 1.f : -1.f) * s.wheelZ;
-      DrawMesh(wheels[ty], mat, MatrixMultiply(MatrixMultiply(giro, MatrixTranslate(wx, s.bottom + 0.08f, wz)), M));
+      ModelosCarro::desenharRoda(ty, mat, MatrixMultiply(MatrixMultiply(giro, MatrixTranslate(wx, s.bottom + 0.08f, wz)), M), longe);
     }
   }
   if (giroflex && cop[i]) { // giroflex: vermelho e azul alternando
@@ -265,14 +260,14 @@ void Traffic::draw(const Material &mat, float simT, const Camera3D &cam) const {
   const float asp = float(GetScreenWidth()) / float(std::max(1, GetScreenHeight()));
   const float tv = std::tan(cam.fovy * DEG2RAD * 0.5f), tanD = tv * std::sqrt(1.f + asp * asp);
   const float cosA = 1.f / std::sqrt(1.f + tanD * tanD), sinA = tanD * cosA;
-  const float R = ajuste.raioCarro, rodas2 = ajuste.rodasAte * ajuste.rodasAte;
+  const float R = ajuste.raioCarro, rodas2 = ajuste.rodasAte * ajuste.rodasAte, det2 = ajuste.detalheAte * ajuste.detalheAte;
   for (int i = 0; i < N; ++i) {
     if (!act[i]) continue;
     const float vx = x[i] - cam.position.x, vy = y[i] - cam.position.y, vz = z[i] - cam.position.z;
     const float L2 = vx * vx + vy * vy + vz * vz, along = vx * fx + vy * fy + vz * fz;
     const float perp = std::sqrt(std::max(0.f, L2 - along * along));
     if (perp * cosA - along * sinA > R) continue; // esfera toda fora do cone de visão: não desenha
-    desenharCarro(i, mat, L2 < rodas2, true, flash);
+    desenharCarro(i, mat, L2 > det2, L2 < rodas2, true, flash);
   }
 }
 
@@ -283,7 +278,7 @@ void Traffic::drawSombra(const Material &mat, Vector3 centro, float raio, Vector
     const float dx = x[i] - centro.x, dz = z[i] - centro.z;
     if (dx * dx + dz * dz > r2) continue; // fora da área do mapa de sombra
     const float ox = x[i] - olho.x, oz = z[i] - olho.z;
-    desenharCarro(i, mat, ox * ox + oz * oz < rs2, false, false);
+    desenharCarro(i, mat, true, ox * ox + oz * oz < rs2, false, false);
   }
 }
 

@@ -15,6 +15,16 @@ void caixa(MeshData &m, Vector3 c, Vector3 h, Color col) {
   constexpr int F[6][4] = {{4, 5, 6, 7}, {1, 0, 3, 2}, {5, 1, 2, 6}, {0, 4, 7, 3}, {7, 6, 2, 3}, {0, 1, 5, 4}};
   for (const auto &f : F) m.quadOut(p[f[0]], p[f[1]], p[f[2]], p[f[3]], col, c);
 }
+/** Há prédio do mapa em cima da calçada? Então a pessoa fica na frente da parede. `rumo`: para onde está a rua. */
+void foraDaParede(const Physics &phys, float &x, float chao, float &z, float rumo) {
+  constexpr float VEM = 4.5f, FOLGA = 0.6f; // m: de onde sai o raio (na rua) e quanto sobra até a parede
+  if (CameraRig::livre(phys, {x, chao + 60.f, z}, {x, chao + 2.2f, z}) >= 1.f) return; // céu aberto
+  const float s = std::sin(rumo), c = std::cos(rumo), h = chao + 1.2f;
+  const float f = CameraRig::livre(phys, {x + s * VEM, h, z + c * VEM}, {x, h, z});
+  if (f >= 1.f) return; // só uma marquise por cima
+  const float d = std::min(VEM, VEM * (1.f - f) + FOLGA);
+  x += s * d; z += c * d;
+}
 /** Objetos com a base em y = 0 e a alça no alto (pendurados na mão pelo topo). */
 Mesh malhaObjeto(Missions::Objeto o) {
   MeshData m;
@@ -80,7 +90,7 @@ int Elenco::vaga(Vector3 j) const {
 
 void Elenco::virar(std::size_t k, float r, float dt) { yaw[k] += difAng(r - yaw[k]) * std::min(1.f, dt * 7.f); }
 
-void Elenco::update(float dt, const Missions &m, Vector3 jog, float yawJog, bool dirigindo, float velJog, Altura altura, void *ud) {
+void Elenco::update(float dt, const Missions &m, Vector3 jog, float yawJog, bool dirigindo, float velJog, const Physics &phys, Altura altura, void *ud) {
   t += dt;
   focoOk = false;
   // trilha do jogador a pé
@@ -103,10 +113,10 @@ void Elenco::update(float dt, const Missions &m, Vector3 jog, float yawJog, bool
       if (achar(pr[p]) >= 0 && pr[p] == m.acompanhante()) continue; // já veio junto
       int i = achar(pr[p]);
       const float lado = p == 0 ? 0.f : p == 1 ? 1.15f : -1.15f, wx = ex + std::cos(er) * lado, wz = ez - std::sin(er) * lado;
-      if (i < 0 || std::hypot(x[std::size_t(i)] - wx, z[std::size_t(i)] - wz) > 2.5f) {
+      if (i < 0 || std::hypot(x[std::size_t(i)] - wx, z[std::size_t(i)] - wz) > 5.5f) { // folga: foraDaParede pode ter chegado a pessoa para a frente
         if (i < 0) i = vaga(jog);
         const std::size_t k = std::size_t(i);
-        act[k] = true; noCarro[k] = false; quemE[k] = pr[p]; x[k] = wx; z[k] = wz; yaw[k] = er; fase[k] = float(p) * 0.37f; clipe[k] = Multidao::PARADO; vel[k] = 0;
+        act[k] = true; noCarro[k] = false; quemE[k] = pr[p]; x[k] = wx; z[k] = wz; foraDaParede(phys, x[k], altura(ud, wx, wz), z[k], er); yaw[k] = er; fase[k] = float(p) * 0.37f; clipe[k] = Multidao::PARADO; vel[k] = 0;
       }
     }
   }

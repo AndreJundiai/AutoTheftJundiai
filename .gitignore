@@ -7,3 +7,4 @@ cpp/build/
 cpp/build-web/
 cache-mapa/
 cpp/cache-mapa/
+__pycache__/

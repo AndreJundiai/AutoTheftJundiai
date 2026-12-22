@@ -110,7 +110,7 @@ void main() {
   vec2 wuv = max(fwidth(uv), vec2(1e-4));    // tamanho do pixel em metros da superfície
   vec3 c; vec3 emis = vec3(0.0); float refl = 0.0, brilho = 0.0; // brilho: força do reflexo do sol
   if (m < 0.5) {
-    vec4 t = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
+    vec4 t = texture(texture0, fragTexCoord) * (fragInf.y < -0.5 ? vec4(1.0) : colDiffuse) * fragColor; // -1: peça de carro sem pintura
     if (t.a < 0.05) discard;
     c = t.rgb;
     if (uRecolor.w > 0.5) { // Nathan recolorido (porte do shader do RealHuman.js; limiares medidos em espaço linear)
@@ -295,7 +295,7 @@ void main() {
     N = normalize(N + vec3(f1 - 0.5, f2 - 0.3, folha - 0.5) * 0.9);
     emis = c * sunCol * 0.18 * pow(max(dot(-V, sunDir), 0.0), 3.0); // sol passando pela copa
   } else if (m < 22.5) { // LATARIA: verniz com reflexo do céu e do sol
-    c = vc; refl = 0.30; brilho = 1.0;
+    c = vc * mix(vec3(1.0), colDiffuse.rgb, clamp(fragInf.y, 0.0, 1.0)); refl = 0.30; brilho = 1.0; // cor da pintura: uma malha para todas as cores
   } else if (m < 23.5) { // VIDRO de carro
     c = vc * 0.7; refl = 0.75; brilho = 1.0;
   } else if (m < 24.5) { // FAROL

@@ -29,6 +29,7 @@ struct AjusteTransito {
   int passoLonge = 4;       // quadros entre duas atualizações completas de um carro longe
   float dtMax = 0.25f;      // s: teto do dt acumulado (quadro travado não teleporta o carro)
   float raioCarro = 3.2f;   // m: esfera que envolve o carro (teste de visibilidade)
+  float detalheAte = 26.f;  // m da câmera: até aqui, o modelo detalhado; depois, a versão simples
   float rodasAte = 70.f;    // m da câmera: mais longe que isso, as rodas não são desenhadas
   float rodasSombraAte = 30.f; // m da câmera: rodas na sombra só bem perto
   float suavePos = 0.35f;   // fração por quadro a 60 Hz: troca de faixa nas esquinas
@@ -68,8 +69,8 @@ public:
   void removeAlvo(Physics &phys, int i) { if (i >= 0 && i < N) { alvo[i] = false; despawn(phys, i); } }
   /** Carro civil mais perto de (x,z) até `raio` m (para roubar com E), ou -1. Viatura e alvo de missão não contam. */
   int civilPerto(float x, float z, float raio) const;
-  /** Malha da carroceria do carro i (o carro roubado fica com a mesma cor). */
-  const Mesh *malha(int i) const { return cop[i] ? &policeMesh : &bodies[int(type[i])][mesh[i]]; }
+  /** Cor da pintura do carro i (o carro roubado fica com a mesma cor). */
+  Color cor(int i) const;
   // ---- acontecimentos (notícias reais, live/Acontecimentos): carros encenados no trânsito de verdade ----
   /** Carro PARADO no ponto (x,z) da rua mais perto (acidente, viatura no local). `giro` (rad) torce o carro
    *  em relação à rua (batida); `lado` (m) desloca para o lado. Fica até `liberar`. Devolve o índice ou -1. */
@@ -101,10 +102,10 @@ public:
 private:
   bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax);
   void pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool snap = false);
-  void desenharCarro(int i, const Material &mat, bool rodas, bool giroflex, bool flash) const;
+  void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
   int nextEdge(const RoadGraph &g, int i) const;
-  Mesh bodies[N_TIPOS_CARRO][N_CORES]{}, policeMesh{}, wheels[N_TIPOS_CARRO]{}, sirenR{}, sirenB{}, sirenOff{};
+  Mesh sirenR{}, sirenB{}, sirenOff{};
   std::uint32_t graphVersion = 0, rng = 12345;
   float spawnT = 0;
   float zx[MAX_ZONAS]{}, zz[MAX_ZONAS]{}, zr[MAX_ZONAS]{}, zv[MAX_ZONAS]{};

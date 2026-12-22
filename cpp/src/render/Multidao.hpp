@@ -2,10 +2,11 @@
 #include "raylib.h"
 #include "render/Fog.hpp"
 /**
- * PESSOAS DA RUA: vários modelos diferentes (homens, mulheres, idosos, jovens, roupas e peles variadas) no lugar do
- * Nathan repetido e dos bonecos de caixa. Pacote "Scitizia: pessoas" (CC0), lista em public/models/pessoas/pessoas.txt.
- *  - Animação NA GPU: todos os modelos têm o mesmo esqueleto de 19 ossos. Por pessoa, o quadro calcula só 19 matrizes
- *    (UpdateModelAnimationBones) e o shader do mundo deforma a malha (Fog::VS, uSkin). Nada de reenviar vértices
+ * PESSOAS DA RUA: vários modelos diferentes (homens, mulheres, idosos, jovens, roupas e peles variadas), montados no
+ * Blender por script (tools/blender/pessoas.py) sobre o corpo humano do MakeHuman (CC0). Lista: public/models/pessoas/pessoas.txt.
+ *  - Cada pessoa tem duas malhas: perto (rosto, dedos, cabelo) e longe (~1.200 triângulos); troca pela distância a `olho`.
+ *  - Animação NA GPU: um esqueleto de 19 ossos por gênero (anim_h.glb, anim_m.glb). Por pessoa, o quadro calcula só 19 matrizes
+ *    (UpdateModelAnimation) e o shader do mundo deforma a malha (Fog::VS, uSkin). Nada de reenviar vértices
  *    por quadro, como o Nathan faz na CPU — muito mais barato, sobretudo no celular e no navegador.
  *  - Uma malha por modelo, compartilhada por todas as pessoas daquele modelo (um draw call por pessoa).
  *  - Mesmo programa de shader do mundo (luz, sombra do sol, névoa): a Multidao só usa outra tabela de "locs", com os
@@ -31,6 +32,8 @@ public:
   /** Modelo para uma "variante" qualquer (inteiro estável por pessoa); genero: -1 qualquer, 0 homem, 1 mulher. */
   int tipo(int variante, int genero = -1) const; // só figurantes: os personagens da história (nome próprio) não se repetem na rua
 
+  Vector3 olho{};           // câmera do quadro (quem desenha atualiza)
+  float detalheAte = 13.f;  // m: até aqui, a malha de perto
   /** Liga a animação na GPU (uma vez antes de um grupo de desenhos) e desliga no fim. */
   void comecar() const;
   void fim() const;
@@ -43,12 +46,13 @@ public:
 private:
   Model mod[MAX_TIPOS]{};
   bool mulher[MAX_TIPOS]{};
+  float escala[MAX_TIPOS]{}; // altura da pessoa em relação ao corpo médio
   char nomes[MAX_TIPOS][24]{}; // nome do arquivo sem extensão
   int fig[MAX_TIPOS]{}, nFig = 0; // índices dos figurantes (multidao_*.glb)
   int n = 0;
-  ModelAnimation *anims = nullptr;
-  int animCount = 0;
-  int clipe[N_CLIPES]{};    // índice em anims de cada clipe (ou -1)
+  ModelAnimation *anims[2]{}; // [0] homem, [1] mulher
+  int animCount[2]{};
+  int clipe[2][N_CLIPES]{};   // índice em anims de cada clipe
   Shader skin{};            // mesmo programa do mundo, locs com os ossos
   int *locsSkin = nullptr;
   const Fog::State *fog = nullptr;

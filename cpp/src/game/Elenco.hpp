@@ -25,7 +25,7 @@ public:
   void unload();
   /** Depois de Missions::load e Multidao::load: liga cada personagem ao seu modelo. */
   void ligar(const Missions &m, Multidao *md);
-  void update(float dt, const Missions &m, Vector3 jogador, float yawJog, bool dirigindo, float vel, Altura altura, void *ud);
+  void update(float dt, const Missions &m, Vector3 jogador, float yawJog, bool dirigindo, float vel, const Physics &phys, Altura altura, void *ud);
   void draw(const Missions &m, const Material &mat, Vector3 jogador, float yawJog, bool aPe, Altura altura, void *ud) const;
   /** Enquadra a conversa (chamar depois de CameraRig::update). Devolve false se não há cena. */
   bool camera(const Missions &m, CameraRig &rig, const Physics &phys, Vector3 jogador, Altura altura, void *ud) const;

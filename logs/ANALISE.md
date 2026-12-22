@@ -268,3 +268,38 @@ A primeira versão desta rodada tinha 488 mil triângulos no alto. Baixou com c�
 **Falta confirmar:** celular de verdade e placa de vídeo de verdade.
 
 **Capturas:** `coletados/2026-12-22-cidade.png`, `coletados/2026-12-22-missoes-npcs.png`.
+
+## Rodada 11 — carros e pessoas feitos no Blender (2026-12-22)
+
+**Pedido:** carros e NPCs melhores, com Blender ou outra ferramenta 3D, e uma skill que cuide dessa parte.
+
+**O que mudou:**
+
+- **Carros:** 7 tipos esculpidos por script (`tools/blender/carros.py`). Lataria curva, vidros, faróis, grade, portas e caixas de roda recortados na própria superfície. Versão de perto (~13 mil triângulos) e de longe (~1,8 mil).
+- **Pessoas:** 28, com corpo do MakeHuman (CC0), idades, tons de pele e corpos variados; roupa, cabelo e pintura por script (`tools/blender/pessoas.py`). Versão de perto (~7 a 11 mil) e de longe (~1,3 mil).
+- **Skill `graficos-3d`** e `tools/blender/conferir.py`, que reprova modelo fora do orçamento ou com esqueleto diferente.
+
+**Erros antigos corrigidos no caminho:**
+
+- Rodas afundadas no asfalto: a rua é desenhada de 10 a 23 cm acima do chão da física. Os carros agora são desenhados na altura do piso (15 cm); em algumas ruas ainda sobra uma diferença de alguns centímetros.
+- Três dos cinco carros iniciais nasciam dentro do supermercado, porque a fila era em linha reta. Agora cada um vai para a vaga livre mais perto, na rua.
+- Personagem de missão dentro da parede quando um prédio do mapa cobre a calçada (visto com o Cardim na missão 12). Agora ele fica na frente da parede.
+- Bento e Cardim "empurravam o ar" conversando: o gesto dessas falas passou a ser apontar.
+
+**Ainda errado (já era assim):** uma rua do mapa passa por baixo do Dom Olívio; o asfalto aparece dentro da loja e o trânsito pode atravessá-la.
+
+**Desempenho** (servidor, desenho por software, 720p, `ATJ_PASSEIO=20`, versões alternadas, 2 medidas de cada):
+
+| Qualidade | Medida | Antes | Depois |
+|---|---|---|---|
+| Baixa (celular) | cena | 38,5 / 36,4 ms | 43,1 / 41,4 ms |
+| Alta (PC) | cena | 89,7 / 84,9 ms | 92,7 / 86,0 ms |
+| Alta (PC) | sombra | 3,2 / 3,0 ms | 4,9 / 4,5 ms |
+
+Na baixa são cerca de 5 ms a mais (13%). A causa provável é o carro dirigido, que está sempre em quadro na versão detalhada; não foi medido em separado. Aqui o processador faz o papel da placa de vídeo, então o peso num aparelho de verdade deve ser outro.
+
+**Testes:** `ctest` 6 de 6, `npm test` e `npm run build`.
+
+**Falta confirmar:** celular e placa de vídeo de verdade.
+
+**Captura:** `coletados/2026-12-22-carros-pessoas-blender.png`.

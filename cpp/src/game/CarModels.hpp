@@ -1,11 +1,11 @@
 #pragma once
 #include "raylib.h"
 /**
- * Modelos de carro gerados por código (sem arquivo de arte): carroceria chanfrada, cabine com para-brisa
- * e vidro traseiro inclinados, janelas, colunas, teto, para-choques, grade, faróis, lanternas e
- * retrovisores. Picape com caçamba aberta, táxi com placa no teto. Rodas com pneu + aro de 5 raios.
+ * Modelos de carro: esculpidos no Blender por script (tools/blender/carros.py) e gravados em data/models/carros/*.glb,
+ * com vidros, faróis, grade, portas e caixas de roda recortados na própria lataria.
  * Espaço do carro: x = direita, y = cima, z = frente; origem no centro da caixa de colisão.
- * A luz fica gravada nas cores (sem custo por quadro); cada carro é 1 malha = 1 draw call (+ 4 rodas).
+ * Uma malha por tipo, compartilhada por todos os carros: a cor da pintura entra na hora do desenho (sem cópia por cor).
+ * Cada tipo tem uma versão de perto e uma de longe. As medidas abaixo valem para a física e para o script.
  */
 enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, COUNT };
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
@@ -21,7 +21,12 @@ struct CarSpec {
 };
 const CarSpec &carSpec(CarType t);
 
-/** Malha da carroceria na cor pedida (uma por carro). */
-Mesh makeCarBodyMesh(CarType t, Color body);
-/** Malha da roda (pneu + aro), eixo da roda = Y local. Compartilhada por todos os carros. */
-Mesh makeWheelMesh(float radius, float width);
+namespace ModelosCarro {
+/** Carrega os 7 tipos de `pasta` (uma vez, fora do laço). */
+bool carregar(const char *pasta);
+void descarregar();
+/** Carroceria na cor pedida. */
+void desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, bool longe);
+/** Uma roda (eixo = Y local). */
+void desenharRoda(CarType t, const Material &mat, const Matrix &m, bool longe);
+}

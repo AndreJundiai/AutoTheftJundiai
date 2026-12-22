@@ -1,29 +1,29 @@
-# Pessoas da rua (render/Multidao): arquivo e h/m (homem/mulher). Pacote Scitizia: pessoas (CC0), ver LICENSE.txt
-zelia.glb m
-lu.glb m
-rafa.glb h
-tiao.glb h
-marta.glb m
-cardim.glb h
-rosa.glb m
-bento.glb h
-multidao_01.glb h
-multidao_02.glb m
-multidao_03.glb h
-multidao_04.glb m
-multidao_05.glb h
-multidao_06.glb h
-multidao_07.glb h
-multidao_09.glb m
-multidao_10.glb h
-multidao_11.glb h
-multidao_12.glb m
-multidao_15.glb h
-multidao_16.glb h
-multidao_17.glb h
-multidao_18.glb h
-multidao_19.glb m
-multidao_20.glb h
-multidao_21.glb h
-multidao_23.glb h
-multidao_24.glb h
+# Pessoas da rua (render/Multidao): arquivo, h/m (homem/mulher) e altura (escala). Gerado por tools/blender/pessoas.py; ver CREDITOS.md
+zelia.glb m 0.965
+lu.glb m 1.000
+rafa.glb h 1.000
+tiao.glb h 0.985
+marta.glb m 1.030
+cardim.glb h 1.020
+rosa.glb m 0.985
+bento.glb h 1.010
+multidao_01.glb h 1.000
+multidao_02.glb m 1.000
+multidao_03.glb h 1.030
+multidao_04.glb m 0.970
+multidao_05.glb h 0.980
+multidao_06.glb h 1.000
+multidao_07.glb h 1.020
+multidao_09.glb m 1.020
+multidao_10.glb h 0.990
+multidao_11.glb h 1.040
+multidao_12.glb m 0.990
+multidao_15.glb h 0.970
+multidao_16.glb h 1.010
+multidao_17.glb h 1.000
+multidao_18.glb h 0.990
+multidao_19.glb m 0.970
+multidao_20.glb h 1.020
+multidao_21.glb h 1.000
+multidao_23.glb h 1.000
+multidao_24.glb h 1.010

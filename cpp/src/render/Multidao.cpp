@@ -8,9 +8,8 @@
 #include <string>
 
 namespace {
-// nomes dos clipes no pacote (em português) — e a ordem do catálogo, se o nome não vier no arquivo
+// nomes dos clipes em anim_h.glb e anim_m.glb
 constexpr const char *NOME[Multidao::N_CLIPES] = {"parado", "andar", "correr", "acenar", "sentar", "apontar", "comemorar", "empurrar", "pular", "torcer"};
-constexpr int ORDEM[Multidao::N_CLIPES] = {0, 1, 2, 5, 7, 6, 8, 4, 3, 9};
 }
 
 bool Multidao::load(const char *pasta, const Fog::State &f) {
@@ -31,24 +30,24 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
     char *fimLinha = std::strchr(p, '\n');
     if (fimLinha) *fimLinha = 0;
     char arq[96] = {0}, g = 'h';
-    if (p[0] != '#' && std::sscanf(p, "%95s %c", arq, &g) >= 1) {
+    float alt = 1.f;
+    if (p[0] != '#' && std::sscanf(p, "%95s %c %f", arq, &g, &alt) >= 1) {
       const std::string caminho = dir + arq;
       Model m = ModeloGltf::carregar(caminho.c_str());
-      if (m.meshCount > 0 && m.boneMatrices != nullptr && m.skeleton.boneCount <= 24) {
+      if (m.meshCount == 2 && m.boneMatrices != nullptr && m.skeleton.boneCount <= 24) {
         for (int k = 0; k < m.materialCount; ++k) {
           m.materials[k].shader = skin;
-          // textura pintada em pixels: filtro "nearest", como o autor pede
-          const Texture2D &t = m.materials[k].maps[MATERIAL_MAP_DIFFUSE].texture;
-          if (t.id != rlGetTextureIdDefault()) SetTextureFilter(t, TEXTURE_FILTER_POINT);
+          Texture2D &t = m.materials[k].maps[MATERIAL_MAP_DIFFUSE].texture;
+          if (t.id != rlGetTextureIdDefault()) { GenTextureMipmaps(&t); SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR); }
         }
-        if (!anims) anims = LoadModelAnimations(caminho.c_str(), &animCount); // mesmo esqueleto em todos
         mod[n] = m;
         mulher[n] = g == 'm' || g == 'M';
+        escala[n] = alt;
         std::snprintf(nomes[n], sizeof nomes[n], "%.*s", int(std::strcspn(arq, ".")), arq);
         if (std::strncmp(arq, "multidao", 8) == 0) fig[nFig++] = n;
         ++n;
       } else {
-        TraceLog(LOG_WARNING, "ATJ: pessoas: %s não serve (sem esqueleto ou mais de 24 ossos)", caminho.c_str());
+        TraceLog(LOG_WARNING, "ATJ: pessoas: %s não serve (esperava 2 malhas e até 24 ossos)", caminho.c_str());
         if (m.meshCount > 0) UnloadModel(m);
       }
     }
@@ -56,19 +55,19 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
     p = fimLinha + 1;
   }
   UnloadFileText(lista);
-  if (n == 0 || !anims || animCount == 0) { unload(); return false; }
-
-  for (int c = 0; c < N_CLIPES; ++c) {
-    clipe[c] = -1;
-    for (int a = 0; a < animCount && clipe[c] < 0; ++a)
-      if (std::strstr(anims[a].name, NOME[c])) clipe[c] = a;
-    if (clipe[c] < 0 && ORDEM[c] < animCount) clipe[c] = ORDEM[c];
+  for (int g = 0; g < 2; ++g) {
+    anims[g] = LoadModelAnimations((dir + (g ? "anim_m.glb" : "anim_h.glb")).c_str(), &animCount[g]);
+    for (int c = 0; c < N_CLIPES; ++c) {
+      clipe[g][c] = 0;
+      for (int a = 0; a < animCount[g]; ++a) if (std::strstr(anims[g][a].name, NOME[c])) { clipe[g][c] = a; break; }
+    }
   }
-  // pré-aquece: o primeiro UpdateModelAnimation de cada modelo acontece aqui, não no meio do jogo
-  for (int t = 0; t < n; ++t) UpdateModelAnimation(mod[t], anims[clipe[PARADO] >= 0 ? clipe[PARADO] : 0], 0.f);
+  if (n == 0 || animCount[0] == 0 || animCount[1] == 0) { unload(); return false; }
+  // pré-aquece: a primeira pose de cada modelo acontece aqui, não no meio do jogo
+  for (int t = 0; t < n; ++t) UpdateModelAnimation(mod[t], anims[mulher[t]][clipe[mulher[t]][PARADO]], 0.f);
   int nm = 0;
   for (int t = 0; t < n; ++t) nm += mulher[t];
-  TraceLog(LOG_INFO, "ATJ: pessoas da rua: %d modelos (%d mulheres), %d animações, esqueleto na GPU", n, nm, animCount);
+  TraceLog(LOG_INFO, "ATJ: pessoas da rua: %d modelos (%d mulheres), %d animações, esqueleto na GPU", n, nm, animCount[0]);
   return true;
 }
 
@@ -80,8 +79,8 @@ void Multidao::unload() {
     mod[t] = Model{};
   }
   n = 0;
-  if (anims) UnloadModelAnimations(anims, animCount);
-  anims = nullptr; animCount = 0;
+  nFig = 0;
+  for (int g = 0; g < 2; ++g) { if (anims[g]) UnloadModelAnimations(anims[g], animCount[g]); anims[g] = nullptr; animCount[g] = 0; }
   if (locsSkin) MemFree(locsSkin);
   locsSkin = nullptr;
 }
@@ -121,12 +120,13 @@ void Multidao::fim() const {
 void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, float yaw, bool deitado) {
   if (t < 0 || t >= n) return;
   Model &m = mod[t];
-  const int a = clipe[c] >= 0 ? clipe[c] : clipe[PARADO];
-  if (a >= 0 && anims[a].keyframeCount > 1) {
-    const float f = fase - std::floor(fase);
-    UpdateModelAnimation(m, anims[a], f * float(anims[a].keyframeCount - 1));
-  }
-  m.transform = deitado ? MatrixMultiply(MatrixMultiply(MatrixRotateX(-PI * 0.5f), MatrixRotateY(yaw)), MatrixTranslate(x, y + 0.15f, z))
-                        : MatrixMultiply(MatrixRotateY(yaw), MatrixTranslate(x, y, z));
-  DrawModel(m, Vector3{0, 0, 0}, 1.f, WHITE);
+  const int g = mulher[t];
+  const ModelAnimation &an = anims[g][clipe[g][c]];
+  if (an.keyframeCount > 1) UpdateModelAnimation(m, an, (fase - std::floor(fase)) * float(an.keyframeCount - 1)); // só as 19 matrizes: a malha fica na GPU
+  const Matrix corpo = MatrixMultiply(MatrixScale(escala[t], escala[t], escala[t]), deitado ? MatrixMultiply(MatrixRotateX(-PI * 0.5f), MatrixRotateY(yaw)) : MatrixRotateY(yaw));
+  const float dx = x - olho.x, dy = y + 1.f - olho.y, dz = z - olho.z;
+  const int malha = dx * dx + dy * dy + dz * dz > detalheAte * detalheAte ? 1 : 0;
+  rlEnableShader(skin.id);
+  rlSetUniformMatrices(skin.locs[SHADER_LOC_MATRIX_BONETRANSFORMS], m.boneMatrices, m.skeleton.boneCount);
+  DrawMesh(m.meshes[malha], m.materials[m.meshMaterial[malha]], MatrixMultiply(corpo, MatrixTranslate(x, deitado ? y + 0.15f : y, z)));
 }

@@ -65,9 +65,11 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   (altura real do Overture quando existe; senão estimativa típica de Jundiaí), telhado triangulado (ear clipping),
   janelas por andar, colisão `MeshShape`; **ruas** com largura por tipo acompanhando o relevo; **parques e água**.
   A luz do sol fica gravada na cor dos vértices: zero custo de iluminação por quadro.
-- **5 modelos de carro** (`game/CarModels`): sedã, hatch, picape (caçamba aberta), táxi (placa no teto) e esportivo
-  (aerofólio) — carroceria chanfrada, para-brisa/vidro traseiro inclinados, colunas, faróis, lanternas, grade,
-  para-choques, retrovisores; rodas com pneu e aro de 5 raios girando com a suspensão do Jolt. Colisão em 2 caixas.
+- **7 modelos de carro** (`game/CarModels`): sedã, hatch, picape, táxi, esportivo, SUV e furgão, esculpidos no Blender por
+  script (`tools/blender/carros.py`), com versão de perto (~13 mil triângulos) e de longe (~1,8 mil); rodas girando com a
+  suspensão do Jolt; colisão em 2 caixas.
+- **28 pessoas** (`render/Multidao`): corpo humano do MakeHuman (CC0) com roupa, cabelo e textura feitos por script
+  (`tools/blender/pessoas.py`), esqueleto animado na GPU. Criar ou corrigir modelos: skill `graficos-3d`.
 - Começa no **Empório Dom Olívio (Rua do Retiro)**, na frente da loja, com os 5 carros estacionados na rua em frente.
   O prédio é modelado como no jogo web (`world/DomOlivio`, porte do `src/map/DomOlivio.js`): fachada de painéis com
   o "V", marquise vermelha, letreiro EMPÓRIO/DOM/olivio nas duas fachadas, vitrine, jardim vertical, muro de pedra

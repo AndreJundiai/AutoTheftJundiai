@@ -22,6 +22,7 @@ public:
   bool empty() const { return edges.empty(); }
   /** Aresta mais perto de (x,z) e o ponto nela (t em metros desde o nó a). -1 se vazio. */
   int nearestEdge(float x, float z, float &t, float maxDist = 1e9f) const;
+  static constexpr float PISO_RUA = 0.15f; // m: asfalto desenhado acima do relevo (ChunkBuilder: 0,10 a 0,23 conforme a rua)
   /** Quanto o piso desenhado fica acima do relevo em (x,z): calçada (com meio-fio), leito da rua ou terreno (0). */
   float elevacao(float x, float z) const;
   /** Ponto na CALÇADA mais perto de (x,z), longe das esquinas, e o rumo de quem olha para a rua. false = sem rua perto. */

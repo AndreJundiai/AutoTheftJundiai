@@ -1,0 +1,91 @@
+---
+name: graficos-3d
+description: Cria e corrige os modelos 3D do Auto Theft Jundiaí (carros e pessoas) com o Blender por script. Use quando pedirem carro, NPC, pedestre, personagem, roupa, rosto ou objeto 3D melhor, novo ou com defeito (buraco, roda afundada, pele aparecendo, textura estranha).
+---
+
+# Gráficos 3D: carros e pessoas
+
+Os modelos são **gerados por script no Blender**, nunca editados à mão. Um defeito se corrige no gerador, e o `.glb` sai de novo.
+
+| O quê | Gerador | Saída | Quem desenha |
+|---|---|---|---|
+| Carros (7 tipos) | `tools/blender/carros.py` | `cpp/data/models/carros/` | `cpp/src/game/CarModels.cpp` |
+| Pessoas (28) | `tools/blender/pessoas.py` (+ `humano.py`, `pintura.py`) | `public/models/pessoas/` | `cpp/src/render/Multidao.cpp` |
+| Aparência de cada pessoa | `tools/blender/catalogo.py` (só dados) | | |
+
+## 1. Preparar (uma vez por máquina)
+
+```bash
+python3 -m venv ~/bl && ~/bl/bin/pip install bpy==5.3.1 pygltflib pillow   # Blender como módulo do Python
+git clone https://github.com/makehumancommunity/mpfb2 ~/mpfb2              # corpo humano, dados CC0
+git -C ~/mpfb2 checkout 30c159e4632ce72a6c0c6ec9650987cf432608cc
+export MPFB_DADOS=~/mpfb2/src/mpfb/data
+```
+
+Carros não precisam do MakeHuman.
+
+## 2. Gerar
+
+```bash
+~/bl/bin/python tools/blender/carros.py cpp/data/models/carros sedan picape    # sem nomes: todos
+~/bl/bin/python tools/blender/pessoas.py public/models/pessoas marta tiao      # ~6 s cada; "animacoes" refaz os clipes
+```
+
+Para o conjunto inteiro, rode 3 ou 4 processos ao mesmo tempo, cada um com alguns nomes.
+
+- **Mudar uma pessoa ou criar outra:** edite `catalogo.py`. Pessoa nova também entra em `pessoas.txt` (arquivo, gênero, escala).
+- **Mudar a medida de um carro:** mude em `carros.py` **e** em `CarSpec` (`CarModels.cpp`). A colisão e a posição das rodas vêm de lá.
+
+## 3. Olhar fora do jogo
+
+```bash
+~/bl/bin/python tools/blender/foto.py /tmp/f.png cpp/data/models/carros/sedan.glb --giro 35
+~/bl/bin/python tools/blender/foto.py /tmp/f.png public/models/pessoas/marta.glb --rosto 1.6
+~/bl/bin/python tools/blender/foto.py /tmp/f.png … --malha corpo_longe      # a versão simples também
+python3 tools/blender/conferir.py                                           # orçamento, ossos, clipes, lista
+```
+
+Procure: buraco, serrilhado na caixa de roda, peça solta, pele atravessando a roupa, cabelo descolado, sapato torto.
+
+## 4. Olhar dentro do jogo (obrigatório)
+
+Compile o `cpp/` e fotografe com `./atj --teste-mapa <seg> <pasta>`, a partir de `cpp/build`:
+
+| Variável | O que faz |
+|---|---|
+| `ATJ_OLHO=carro0` … `carro4` | frente de um carro estacionado (`carro0t`: a traseira) |
+| `ATJ_OLHO=gente` | o pedestre mais perto, de frente |
+| `ATJ_OLHO=viatura` | a viatura mais perto (chama a polícia) |
+| `ATJ_OLHO=ponto` | gente sentada no ponto de ônibus |
+| `ATJ_FOTO_EM=2.2,4.2` | segundos em que tira as fotos |
+| `ATJ_HORA=21` | hora do dia; confira de dia **e** à noite (faróis e lanternas) |
+
+Diálogo de missão: `ATJ_MISSOES_DE=1,1 ./atj --teste-missoes 600 <pasta>`.
+
+Confira: pés e rodas no chão, altura ao sentar, cor da pintura, vidro, faróis à noite, sombra.
+
+## 5. Regras
+
+- **Orçamento** (o `conferir.py` reprova acima disso): carro 16 mil triângulos de perto e 2,2 mil de longe, 750 KB; pessoa 13 mil e 1,5 mil, 800 KB.
+- **Sempre duas versões**, perto e longe. A distância da troca depende da qualidade e está em `main.cpp`.
+- **Ordem das malhas é contrato:** carro = corpo perto, corpo longe, roda perto, roda longe; pessoa = perto, longe.
+- **Um só material por carro.** O tipo de superfície vai em `TEXCOORD_1.x` (lataria, vidro, farol…) e a pintura em `TEXCOORD_1.y`; ver `render/Fog.hpp`.
+- **Esqueleto comum de 19 ossos.** Não renomeie nem reordene: as animações são compartilhadas por gênero.
+- **Licença:** só CC0 ou feito aqui. Anote a origem em `public/models/pessoas/CREDITOS.md`. Nada tirado de outros jogos.
+- **Pessoas inventadas:** não copie o rosto de ninguém real. Carros sem marca nem logotipo de montadora.
+- Não apague `tools/blender/clipes_base.glb`: é a fonte das animações.
+
+## 6. Fechar
+
+1. Meça antes e depois na mesma máquina, alternando as versões (`ATJ_PASSEIO=20`; linhas `perfil` do log).
+2. `ctest`, `npm test` e `npm run build`.
+3. Registre a rodada em `logs/ANALISE.md` e guarde a foto em `logs/coletados/`.
+
+## Defeitos conhecidos
+
+| Sintoma | Causa e correção |
+|---|---|
+| Rodas ou pés afundados | o asfalto é desenhado acima do chão da física: `RoadGraph::elevacao` e `PISO_RUA` |
+| Rosto detalhado e corpo quadrado | a redução gastou tudo no rosto: baixe o peso do rosto em `pessoas.py` |
+| Vão na barra da roupa | aumente o quanto a pele continua por baixo (`por_baixo`) |
+| `No module named 'bmesh'` | `import bpy` precisa vir antes |
