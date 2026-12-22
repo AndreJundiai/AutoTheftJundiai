@@ -1,7 +1,7 @@
 #pragma once
 #include "raylib.h"
 /**
- * Modelos de carro: esculpidos no Blender por script (tools/blender/carros.py) e gravados em data/models/carros/*.glb,
+ * Modelos de carro: esculpidos no Blender por script (tools/blender/carros.py) e gravados em data/models/carros/ (.glb),
  * com vidros, faróis, grade, portas e caixas de roda recortados na própria lataria.
  * Espaço do carro: x = direita, y = cima, z = frente; origem no centro da caixa de colisão.
  * Uma malha por tipo, compartilhada por todos os carros: a cor da pintura entra na hora do desenho (sem cópia por cor).

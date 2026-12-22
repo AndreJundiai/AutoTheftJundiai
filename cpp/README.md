@@ -202,6 +202,9 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
 - **Qualidade automática** (`core/Ritmo`): se o aparelho não dá conta, baixa a resolução da cena, depois a sombra e a
   distância; volta quando sobra folga. `ATJ_RITMO=0` desliga. Medir travadas: `ATJ_PASSEIO=20 ./atj --teste-mapa 6 <pasta>`
   (cruza blocos; ver a linha `piores`).
+- **Qualidade** (tela de título): BAIXO, MÉDIO, ALTO e ULTRA; `ATJ_QUALIDADE=0` a `3` força uma. O que cada uma liga e as
+  medidas estão em `docs/performance.md`.
+- **Clima** (`world/Clima`): `ATJ_CHUVA=1` fixa a chuva e `ATJ_CHUVA=0` o tempo seco.
 - **PC fraco**: `ATJ_SOMBRA=0` desliga a sombra e `ATJ_FILTRO=0` o filtro final; `ATJ_HORA=18.5` fixa a hora.
 
 ## Cidade e gráficos
@@ -225,10 +228,17 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   o mesmo do jogo JS); roteiro das missões em `data/missoes.lua`, com estado por missão (`NAO_INICIADA`,
   `EM_ANDAMENTO`, `CONCLUIDA`) no `game/Missions`.
 
+## Modelos e animações
+
+Feitos por script no Blender (`tools/blender/`, `blender/scripts/`): ver `docs/blender.md`. Para usar animações do Mixamo com a
+sua conta: `docs/mixamo.md`. Lista de modelos e licenças: `docs/assets.md`.
+
 ## Compilar e jogar
 
 Precisa de CMake ≥ 3.24, compilador C++20 e git (o CMake baixa raylib e Jolt).
 Linux: `sudo apt install libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libcurl4-openssl-dev zlib1g-dev`.
+Linux antigo (Debian 11, GLIBC 2.31): `docker run --rm -v "$PWD:/src" -w /src ubuntu:20.04 bash cpp/linux/compilar.sh cpp/build-linux`
+compila dentro de um contêiner; `cpp/linux/conferir-glibc.sh` confere a versão exigida. Nada é trocado no sistema.
 Windows: instale curl e zlib pelo vcpkg (`vcpkg install curl zlib`) e passe `-DCMAKE_TOOLCHAIN_FILE=.../vcpkg.cmake`.
 
 ```bash
@@ -236,7 +246,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão · T táxi · G Guia · H buzina · mouse câmera
+# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão · T táxi · G Guia · H buzina · V câmera · mouse câmera
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 

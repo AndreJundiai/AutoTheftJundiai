@@ -303,3 +303,33 @@ Na baixa são cerca de 5 ms a mais (13%). A causa provável é o carro dirigido,
 **Falta confirmar:** celular e placa de vídeo de verdade.
 
 **Captura:** `coletados/2026-12-22-carros-pessoas-blender.png`.
+
+## Rodada 12 — Blender, animações, pedestres, chuva e Debian 11 (2026-12-22)
+
+**Pedido:** mundo aberto mais realista, com Blender e Mixamo, NPCs com rotina, física em ladeira, chuva, quatro qualidades e versão Linux para GLIBC 2.31. Branch `feature/blender-mixamo-upgrade`.
+
+**O que mudou:**
+
+- **Blender:** scripts em `blender/scripts/` e fontes `.blend`. São 12 veículos (com interior, portas, volante e setas) e 21 peças de rua e de prédio. Ver `docs/blender.md`.
+- **Animação:** mistura entre clipes, pés que acompanham o chão, cabeça que olha, pulo, disparada e entrada animada no carro.
+- **Mixamo:** importador pronto e testado com um arquivo criado aqui. Nenhum arquivo do Mixamo foi baixado, porque exige conta da Adobe. Ver `docs/mixamo.md`.
+- **Pedestres:** esperam o sinal, usam o celular, reagem à buzina e a batidas, sentam nos bancos e abrem guarda-chuva. De dia, alguns entram nas lojas abertas e saem depois.
+- **Trânsito e física:** semáforos, setas, motoristas mais ou menos apressados, comportamento em subida e descida, amassados.
+- **Gráficos:** chuva, asfalto molhado com poças, relevo fino, qualidades BAIXO, MÉDIO, ALTO e ULTRA.
+- **Câmera:** tecla V (ou botão CÂM) troca a distância e a visão de dentro do carro.
+- **Linux:** compilado em Ubuntu 20.04, pede no máximo GLIBC 2.30. O teste de dados passou num contêiner Debian 11.
+
+**Erros antigos corrigidos no caminho:**
+
+- No celular, arrastar o dedo não girava a câmera: o toque era lido depois de a câmera já ter sido calculada.
+- Palmeiras pareciam um disco verde achatado.
+
+**Desempenho:** ficou mais pesado que a versão anterior, cerca de 30% na cena do BAIXO e 17% no ALTO, medido sem placa de vídeo. Tabela e método em `docs/performance.md`. **As metas de 30 e 60 FPS não foram verificadas.**
+
+**Testes:** `ctest` 7 de 7 (missões, mapa real, entrar e sair do carro, ladeiras), `npm test` 26 de 26 e `npm run build`.
+
+**Ainda errado (já era assim):** uma rua do mapa passa por baixo do Dom Olívio; em algumas ruas irregulares as rodas de trás da picape afundam um pouco.
+
+**Falta confirmar:** placa de vídeo e celular de verdade, um arquivo real do Mixamo e o fluxo do CI (só roda na `main`).
+
+**Captura:** `coletados/2026-12-22-blender-mixamo-upgrade.png`.
