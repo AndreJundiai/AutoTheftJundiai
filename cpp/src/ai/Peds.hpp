@@ -26,7 +26,9 @@ public:
   static constexpr int N = 36;
   /** Quantas pessoas no máximo (celular: menos). */
   int limite = N;
-  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO };
+  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA };
+  /** Etapas da visita a uma loja (estado NALOJA): vai até a porta, entra, fica lá dentro (não é desenhado) e sai. */
+  enum Visita : std::uint8_t { INDO, ENTRANDO, DENTRO, SAINDO };
   void init();
   void unload();
   /** (cx,cz,cv): carro do jogador (cv < 0 = a pé). */
@@ -46,6 +48,11 @@ public:
   /** Para o pedestre i por `seg` segundos virado para `rumo`, com o gesto `clipe` (Multidao::Clipe); depois ele
    *  segue o caminho. Só para quem está andando (ou já parado: troca o gesto). */
   void parar(int i, int clipe, float seg, float rumo);
+  /** Manda o pedestre i entrar na loja: `fora` = um passo antes da porta (na calçada), `porta` = o vão, `chaoY` = piso; fica `seg` s lá dentro.
+   *  Só para quem está andando, com a calçada navegável pronta e sem rua no caminho. Devolve se aceitou. */
+  bool visitar(int i, const RoadGraph &g, Vector2 fora, Vector2 porta, float chaoY, float seg);
+  /** Está dentro de uma loja (não aparece nem reage)? */
+  bool oculto(int i) const { return state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO; }
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
   void assustar(int i, float deX, float deZ, float seg);
   /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
@@ -78,6 +85,10 @@ private:
   void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv);
   std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
   std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};
+  std::array<Visita, N> visita{};
+  std::array<float, N> foraX{}, foraZ{}, portaX{}, portaZ{}, lojaY{}, lojaT{};
+  /** Um passo da visita (etapas fora da malha de calçadas). */
+  void updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt);
   std::array<float, N> piso{}, pisoAlvo{}; // altura da calçada/rua sobre o relevo (suavizada)
   std::uint32_t navVer = 0, quadro = 0;
   int agJogador = -1;               // o jogador a pé também é agente (os outros desviam dele)

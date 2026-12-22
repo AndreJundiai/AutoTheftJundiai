@@ -61,7 +61,7 @@ void VidaRua::conversar(int i, Peds &p, float px, float pz) {
   calma[k] = 12;
 }
 
-void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &procurado, float h, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina) {
+void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &grafo, const Wanted &procurado, float h, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina) {
   t += dt; hora = h;
   baloes.update(dt);
   buzinaCD -= dt;
@@ -71,7 +71,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &proc
   for (int i = 0; i < Peds::N; ++i) {
     const std::size_t k = std::size_t(i);
     calma[k] -= dt;
-    if (!p.act[k] || p.state[k] == Peds::CAIDO) { par[k] = -1; continue; }
+    if (!p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA) { par[k] = -1; continue; }
     baloes.mover(i, p.x[k], p.y[k], p.z[k]);
     const float dx = p.x[k] - px, dz = p.z[k] - pz, d = std::sqrt(dx * dx + dz * dz), frente = (dx * fx + dz * fz) / (d + 1e-3f);
     // conversa em andamento: alterna falas e gestos; acaba quando um dos dois sai
@@ -135,6 +135,18 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &proc
         break;
       }
     }
+  }
+  // lojas abertas perto: alguém que passa na porta entra
+  if (mapa && (tLoja -= dt) <= 0) {
+    tLoja = 1.5f;
+    if (hora >= 7.f && hora < 21.5f) mapa->forEachInterior([&](const InteriorInfo &q) {
+      if (std::hypot(q.portaX - px, q.portaZ - pz) > 100.f || frand() > 0.35f) return;
+      for (int i = 0; i < Peds::N; ++i) {
+        const std::size_t k = std::size_t(i);
+        if (!p.act[k] || p.state[k] != Peds::ANDANDO || par[k] >= 0 || calma[k] > 0 || std::hypot(p.x[k] - q.foraX, p.z[k] - q.foraZ) > 13.f) continue;
+        if (p.visitar(i, grafo, {q.foraX, q.foraZ}, {q.portaX, q.portaZ}, q.chaoY, 12.f + frand() * 25.f)) { calma[k] = 60.f; ++visitas; return; }
+      }
+    });
   }
   // pontos de ônibus perto
   if (mapa && (tPontos -= dt) <= 0) {

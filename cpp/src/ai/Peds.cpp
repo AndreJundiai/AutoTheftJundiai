@@ -188,7 +188,7 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
   dtCrowd &cr = *nav->crowd;
   if (navVer != nav->versao()) { // malha nova: os agentes antigos sumiram junto com a multidão velha
     navVer = nav->versao(); agJogador = -1;
-    for (int i = 0; i < N; ++i) { ag[i] = -1; if (act[i] && state[i] != CAIDO && !entrarNaMalha(i, g)) act[i] = false; }
+    for (int i = 0; i < N; ++i) { ag[i] = -1; if (act[i] && state[i] != CAIDO && !(state[i] == NALOJA && visita[i] != INDO) && !entrarNaMalha(i, g)) act[i] = false; }
   }
   const bool driving = cv >= 0;
   // jogador a pé na calçada = obstáculo que os outros contornam (fora da calçada ou dirigindo, sai da multidão)
@@ -213,6 +213,7 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
     const float d = std::hypot(x[i] - px, z[i] - pz);
     if (d > 140.f) { sairDaMalha(i); act[i] = false; continue; }
     if (state[i] == CAIDO) { if ((timer[i] -= dt) <= 0 && d > 40.f) act[i] = false; continue; }
+    if (state[i] == NALOJA && visita[i] != INDO) { updateVisita(i, g, ter, dt); continue; } // passando pela porta ou lá dentro
     if (ag[i] < 0 && !entrarNaMalha(i, g)) { act[i] = false; continue; }
     const float dc = std::hypot(x[i] - cx, z[i] - cz);
     if (driving && std::fabs(cv) > 4.f && dc < 1.6f) { // atropelado: sai da multidão e fica caído
@@ -248,6 +249,11 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
         if ((gesto[i] == Multidao::ESPERA || gesto[i] == Multidao::OLHAR) && esperaParaAtravessar(i, g, std::sin(rumo[i]), std::cos(rumo[i]))) timer[i] = 0.5f; // continua fechado
         else { state[i] = ANDANDO; mirar(i, g); }
       }
+      continue;
+    }
+    if (state[i] == NALOJA) { // a caminho da porta
+      if (std::hypot(x[i] - foraX[i], z[i] - foraZ[i]) < 1.1f) { sairDaMalha(i); visita[i] = ENTRANDO; }
+      else if ((timer[i] -= dt) <= 0) { state[i] = ANDANDO; mirar(i, g); } // não achou caminho: desiste
       continue;
     }
     const dtCrowdAgent *a = cr.getAgent(ag[i]);
@@ -286,6 +292,41 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
   }
 }
 
+bool Peds::visitar(int i, const RoadGraph &g, Vector2 fora, Vector2 porta, float chaoY, float seg) {
+  if (i < 0 || i >= N || !act[i] || state[i] != ANDANDO || corredor[i] || ag[i] < 0 || !nav || !nav->pronta()) return false;
+  for (int k = 1; k < 5; ++k) { // atravessar a rua no meio da quadra, não
+    const float u = float(k) * 0.2f;
+    if (std::fabs(g.elevacao(x[i] + (fora.x - x[i]) * u, z[i] + (fora.y - z[i]) * u) - RoadGraph::PISO_RUA) < 0.01f) return false;
+  }
+  dtPolyRef ref; float p[3];
+  if (!nav->ponto(fora.x, fora.y, 3.f, ref, p)) return false;
+  foraX[i] = p[0]; foraZ[i] = p[2]; portaX[i] = porta.x; portaZ[i] = porta.y; lojaY[i] = chaoY; lojaT[i] = seg;
+  state[i] = NALOJA; visita[i] = INDO; timer[i] = 18.f;
+  nav->crowd->requestMoveTarget(ag[i], ref, p);
+  return true;
+}
+
+void Peds::updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt) {
+  if (visita[i] == DENTRO) { if ((lojaT[i] -= dt) <= 0) visita[i] = SAINDO; return; }
+  // reta entre a calçada e um ponto 1,6 m para dentro do vão
+  const float dx = portaX[i] - foraX[i], dz = portaZ[i] - foraZ[i], L = std::sqrt(dx * dx + dz * dz) + 1e-3f;
+  const bool entra = visita[i] == ENTRANDO;
+  const float ax = entra ? portaX[i] + dx / L * 1.6f : foraX[i], az = entra ? portaZ[i] + dz / L * 1.6f : foraZ[i];
+  const float vx = ax - x[i], vz = az - z[i], d = std::sqrt(vx * vx + vz * vz), v = std::min(speed[i], 1.3f), k = std::min(1.f, v * dt / (d + 1e-3f));
+  x[i] += vx * k; z[i] += vz * k;
+  yaw[i] += std::remainder(std::atan2(vx, vz) - yaw[i], 2 * PI) * std::min(1.f, dt * 8.f);
+  passo(i, dt, v);
+  const float s = std::clamp(((x[i] - foraX[i]) * dx + (z[i] - foraZ[i]) * dz) / (L * L), 0.f, 1.f), rua = ter.height(x[i], z[i]) + pisoAlvo[i]; // 0 na calçada, 1 no vão
+  y[i] += (rua + (lojaY[i] - rua) * s - y[i]) * std::min(1.f, dt * 12.f);
+  if (d > 0.12f) return;
+  if (entra) { visita[i] = DENTRO; return; }
+  state[i] = ANDANDO; // de volta à calçada: segue a rua dali
+  float tt; const int e = g.nearestEdge(x[i], z[i], tt, 30.f);
+  if (e < 0) { act[i] = false; return; }
+  edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1;
+  if (!entrarNaMalha(i, g)) act[i] = false;
+}
+
 void Peds::parar(int i, int clipe, float seg, float r) {
   if (i < 0 || i >= N || !act[i] || (state[i] != ANDANDO && state[i] != PARADO)) return;
   if (state[i] != PARADO || gesto[i] != clipe) phase[i] = 0;
@@ -294,7 +335,7 @@ void Peds::parar(int i, int clipe, float seg, float r) {
 }
 
 void Peds::assustar(int i, float deX, float deZ, float seg) {
-  if (i < 0 || i >= N || !act[i] || state[i] == CAIDO) return;
+  if (i < 0 || i >= N || !act[i] || state[i] == CAIDO || (state[i] == NALOJA && visita[i] != INDO)) return;
   state[i] = FUGINDO; timer[i] = seg; fogeX[i] = deX; fogeZ[i] = deZ;
   if (ag[i] >= 0 && nav && nav->crowd) { const dtCrowdAgentParams prm = paramsPedestre(V_FUGA); nav->crowd->updateAgentParameters(ag[i], &prm); }
 }
@@ -302,7 +343,7 @@ void Peds::assustar(int i, float deX, float deZ, float seg) {
 int Peds::perto(float px, float pz, float raio) const {
   int b = -1;
   for (int i = 0; i < N; ++i) {
-    if (!act[i] || state[i] == CAIDO || state[i] == FUGINDO) continue;
+    if (!act[i] || state[i] == CAIDO || state[i] == FUGINDO || state[i] == NALOJA) continue;
     const float d = std::hypot(x[i] - px, z[i] - pz);
     if (d < raio) { raio = d; b = i; }
   }
@@ -322,7 +363,7 @@ void Peds::draw(const Material &mat) const {
     multidao->comecar();
     constexpr float INV_2PI = 0.15915494f; // phase anda 2π por passada completa (ver o balanço dos bonecos abaixo)
     for (int i = 0; i < N; ++i) {
-      if (!act[i]) continue;
+      if (!act[i] || oculto(i)) continue;
       const int t = multidao->tipo(variante(i)), id = Multidao::ID_PEDESTRE + i;
       if (state[i] == CAIDO) { multidao->desenhar(t, Multidao::DEITAR, (TEMPO_CAIDO - timer[i]) / Multidao::duracao(Multidao::DEITAR), x[i], y[i], z[i], yaw[i], id); continue; }
       if (state[i] == PARADO) {
@@ -342,7 +383,7 @@ void Peds::draw(const Material &mat) const {
   if (gente && fog && gente->pronto()) {
     const int lim = gente->vagasLivres() > 2 ? gente->vagasLivres() - 1 : gente->vagasLivres(); // 1 vaga fica para quem tem nome
     for (int i = 0; i < N && lim > 0; ++i) {
-      if (!act[i] || state[i] == CAIDO || !gente->cabe(x[i], z[i], alcance)) continue;
+      if (!act[i] || state[i] == CAIDO || oculto(i) || !gente->cabe(x[i], z[i], alcance)) continue;
       const float d = gente->dist2(x[i], z[i]);
       if (np == lim && d >= dPerto[np - 1]) continue;
       int k = np < lim ? np++ : np - 1;

@@ -7,6 +7,7 @@
 #include <vector>
 
 class Peds;
+class RoadGraph;
 class Streamer;
 class Multidao;
 struct Wanted;
@@ -16,6 +17,7 @@ struct Wanted;
  *  - quem se cruza na calçada às vezes para e conversa, um de frente para o outro, com gestos;
  *  - cumprimentam o jogador que passa a pé, reclamam da buzina, xingam quem tira fina, correm de confusão;
  *  - depois de uma batida, quem está perto para, aponta e comenta;
+ *  - de dia, quem passa na porta de uma loja aberta às vezes entra, demora um pouco e sai;
  *  - gente esperando nos pontos de ônibus do mapa (sentada no banco ou em pé), mais cheio de dia;
  *  - E perto de qualquer pedestre puxa assunto.
  * As falas vêm de DADOS (chave "rua" de src/npcs/profissoes.json). Vetores fixos; nada aloca no laço.
@@ -24,7 +26,7 @@ class VidaRua {
 public:
   bool carregar(const std::string &caminho);
   /** Uma vez por quadro, depois de Peds::update. `buzina`: o jogador está buzinando. */
-  void update(float dt, Peds &peds, const Streamer *mapa, const Wanted &procurado, float hora, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina);
+  void update(float dt, Peds &peds, const Streamer *mapa, const RoadGraph &grafo, const Wanted &procurado, float hora, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina);
   /** Eventos do jogo (batida, atropelamento): curiosos em volta. */
   void evento(const Event &e, Peds &peds, float x, float z);
   /** Gente nos pontos de ônibus. */
@@ -34,7 +36,7 @@ public:
   /** Puxa assunto com o pedestre i. */
   void conversar(int i, Peds &peds, float px, float pz);
   Baloes baloes;
-  int conversas = 0, reacoes = 0, celulares = 0; // estatísticas (teste)
+  int conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
 
 private:
   enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, N_TEMAS };
@@ -50,7 +52,7 @@ private:
   std::array<Ponto, PONTOS> pontos{};
   int pessoasNoPonto(const Ponto &o) const;
   int nPontos = 0;
-  float tPontos = 0, tPares = 0, tCelular = 1, tOnibus = 6, t = 0, hora = 12, buzinaCD = 0;
+  float tPontos = 0, tPares = 0, tCelular = 1, tOnibus = 6, tLoja = 3, t = 0, hora = 12, buzinaCD = 0;
   std::uint32_t rng = 20261222u;
   float frand() { rng = rng * 1664525u + 1013904223u; return float(rng >> 8) * (1.f / 16777216.f); }
 };
