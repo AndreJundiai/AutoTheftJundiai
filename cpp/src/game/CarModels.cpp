@@ -35,6 +35,8 @@ bool ModelosCarro::carregar(const char *pasta) {
   return prontos == N_TIPOS_CARRO;
 }
 
+Vector3 ModelosCarro::banco(CarType t) { const CarSpec &s = SPECS[int(t)]; return {s.halfW * 0.40f, s.bottom + 0.42f, s.cabFrontBot - 1.05f}; }
+
 void ModelosCarro::descarregar() {
   for (int t = 0; t < N_TIPOS_CARRO; ++t)
     for (int k = 0; k < 2; ++k) {

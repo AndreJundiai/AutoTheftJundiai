@@ -154,7 +154,7 @@ void Elenco::update(float dt, const Missions &m, Vector3 jog, float yawJog, bool
     }
     if (quer != clipe[k]) { clipe[k] = quer; fase[k] = 0; }
     const auto c = Multidao::Clipe(quer);
-    fase[k] += quer == Multidao::ANDAR || quer == Multidao::CORRER ? dt * vel[k] / (quer == Multidao::CORRER ? 1.9f : 1.3f) : dt / Multidao::duracao(c);
+    fase[k] += quer == Multidao::ANDAR || quer == Multidao::CORRER ? dt * vel[k] / (md ? md->passada(modelo[std::size_t(std::clamp(quemE[k], 0, int(modelo.size()) - 1))], c) : 1.4f) : dt / Multidao::duracao(c);
     y[k] = altura(ud, x[k], z[k]);
   }
 }
@@ -164,7 +164,7 @@ void Elenco::draw(const Missions &m, const Material &mat, Vector3 jog, float yaw
     md->comecar();
     for (int i = 0; i < N; ++i) {
       const std::size_t k = std::size_t(i);
-      if (act[k] && !noCarro[k]) md->desenhar(modelo[std::size_t(std::clamp(quemE[k], 0, int(modelo.size()) - 1))], Multidao::Clipe(clipe[k]), fase[k], x[k], y[k], z[k], yaw[k]);
+      if (act[k] && !noCarro[k]) md->desenhar(modelo[std::size_t(std::clamp(quemE[k], 0, int(modelo.size()) - 1))], Multidao::Clipe(clipe[k]), fase[k], x[k], y[k], z[k], yaw[k], Multidao::ID_ELENCO + i);
     }
     md->fim();
   }

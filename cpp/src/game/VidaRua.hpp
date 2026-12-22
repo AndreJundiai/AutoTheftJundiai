@@ -34,7 +34,7 @@ public:
   /** Puxa assunto com o pedestre i. */
   void conversar(int i, Peds &peds, float px, float pz);
   Baloes baloes;
-  int conversas = 0, reacoes = 0; // estatísticas (teste)
+  int conversas = 0, reacoes = 0, celulares = 0; // estatísticas (teste)
 
 private:
   enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, N_TEMAS };
@@ -50,7 +50,7 @@ private:
   struct Ponto { float x, z, yaw; std::uint32_t sem; };
   std::array<Ponto, PONTOS> pontos{};
   int nPontos = 0;
-  float tPontos = 0, tPares = 0, tOnibus = 6, t = 0, hora = 12, buzinaCD = 0;
+  float tPontos = 0, tPares = 0, tCelular = 1, tOnibus = 6, t = 0, hora = 12, buzinaCD = 0;
   std::uint32_t rng = 20261222u;
   float frand() { rng = rng * 1664525u + 1013904223u; return float(rng >> 8) * (1.f / 16777216.f); }
 };

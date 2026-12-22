@@ -102,7 +102,7 @@ void Traffic::pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool
   const RoadGraph::Edge &E = g.edges[std::size_t(edge[i])];
   const RoadGraph::Node &A = g.nodes[dir[i] > 0 ? E.a : E.b], &B = g.nodes[dir[i] > 0 ? E.b : E.a];
   const float u = std::clamp(t[i] / E.len, 0.f, 1.f), dx = B.x - A.x, dz = B.z - A.z, L = std::sqrt(dx * dx + dz * dz) + 1e-6f;
-  const float off = laneOffset(E.w), rx = dz / L, rz = -dx / L; // direita do sentido (mão direita)
+  const float off = laneOffset(E.w), rx = -dz / L, rz = dx / L; // direita do sentido (x = leste, z = sul): mão direita
   const float nx = A.x + dx * u + rx * off, nz = A.z + dz * u + rz * off;
   // suaviza a troca de faixa nas esquinas (mesma rapidez com qualquer dt: o LOD de longe passa dt maior)
   const float quadros60 = dt * 60.f;
@@ -313,7 +313,7 @@ int Traffic::spawnParado(Physics &phys, RoadGraph &g, const Terrain &ter, float 
   type[i] = CarType(int(frand() * (N_TIPOS_CARRO - 0.01f))); mesh[i] = int(frand() * (N_CORES - 0.01f)); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);
   const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]);
-  x[i] += fz * lado; z[i] -= fx * lado; // para o lado (direita da rua)
+  x[i] -= fz * lado; z[i] += fx * lado; // para o lado (direita da rua)
   yaw[i] += giro;
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]), JPH::EActivation::DontActivate);
   return i;

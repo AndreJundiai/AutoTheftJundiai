@@ -46,7 +46,8 @@ void ParqueVivo::draw(const Peds &peds, const Material &mat, const Streamer &map
     } else if (papel == 4) { // na praça: parado conversando ou acenando
       const float ang = frac01(h >> 3) * 6.2832f, r = 3.5f + frac01(h >> 9) * 4.f;
       x = p.pracaX + std::cos(ang) * r; z = p.pracaZ + std::sin(ang) * r; yaw = std::atan2(-std::cos(ang), -std::sin(ang)); // de frente para o centro da praça
-      clipe = (h & 7u) == 0 ? Multidao::ACENAR : Multidao::PARADO; fase = t / (clipe == Multidao::ACENAR ? 1.6f : 3.2f) + frac01(h);
+      constexpr Multidao::Clipe NA_PRACA[8] = {Multidao::ACENAR, Multidao::CONVERSAR, Multidao::ESPERA, Multidao::CONVERSAR, Multidao::TELEFONE, Multidao::PARADO, Multidao::CONVERSAR, Multidao::ESPERA};
+      clipe = NA_PRACA[h & 7u]; fase = t / Multidao::duracao(clipe) + frac01(h);
     } else { // na pista: caminhando (papéis 0 e 1) ou correndo (2); metade no sentido contrário
       const bool corre = papel == 2;
       const float v = (corre ? 2.7f : 1.15f) * (0.85f + 0.3f * frac01(h >> 7)), sentido = (h & 1u) ? 1.f : -1.f;
@@ -57,7 +58,7 @@ void ParqueVivo::draw(const Peds &peds, const Material &mat, const Streamer &map
       x = q.x + nx * lado; z = q.y + nz * lado;
       if (sentido < 0) yaw += 3.1416f;
       clipe = corre ? Multidao::CORRER : Multidao::ANDAR;
-      fase = t * v / (corre ? 1.9f : 1.3f) + frac01(h);
+      fase = t * v / (md ? md->passada(md->tipo(var), clipe) : 1.4f) + frac01(h);
     }
     const float y = mapa.height(x, z);
     if (md) md->desenhar(md->tipo(var), clipe, fase, x, y, z, yaw);

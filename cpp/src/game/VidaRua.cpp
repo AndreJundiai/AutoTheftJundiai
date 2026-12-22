@@ -52,7 +52,7 @@ int VidaRua::perto(const Peds &p, float px, float pz) const { return p.perto(px,
 
 void VidaRua::conversar(int i, Peds &p, float px, float pz) {
   const std::size_t k = std::size_t(i);
-  p.parar(i, frand() < 0.35f ? Multidao::APONTAR : Multidao::PARADO, 4.5f, std::atan2(px - p.x[k], pz - p.z[k]));
+  p.parar(i, frand() < 0.25f ? Multidao::APONTAR : Multidao::CONVERSAR, 4.5f, std::atan2(px - p.x[k], pz - p.z[k]));
   dizer(i, p, PAPO, 4.5f);
   calma[k] = 12;
 }
@@ -77,8 +77,8 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &proc
         papoT[k] = 3.f + frand() * 1.5f;
         const bool eu = frand() < 0.5f; const int quem = eu ? i : o, ouve = eu ? o : i;
         const float g = frand();
-        p.parar(quem, g < 0.35f ? Multidao::APONTAR : g < 0.5f ? Multidao::TORCER : Multidao::PARADO, p.timer[std::size_t(quem)], p.rumo[std::size_t(quem)]);
-        p.parar(ouve, Multidao::PARADO, p.timer[std::size_t(ouve)], p.rumo[std::size_t(ouve)]);
+        p.parar(quem, g < 0.15f ? Multidao::APONTAR : g < 0.22f ? Multidao::TORCER : Multidao::CONVERSAR, p.timer[std::size_t(quem)], p.rumo[std::size_t(quem)]);
+        p.parar(ouve, ouve % 2 ? Multidao::ESPERA : Multidao::PARADO, p.timer[std::size_t(ouve)], p.rumo[std::size_t(ouve)]);
         if (d < 22.f) dizer(quem, p, CONVERSA, 2.8f);
       }
     }
@@ -88,7 +88,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &proc
       if (p.state[k] == Peds::FUGINDO && d < 14.f) { dizer(i, p, SUSTO, 2.4f); calma[k] = 9; ++reacoes; } // tirou fina
       else if (soou && d < 16.f && frente > 0.2f) {
         if (d < 7.f && vel > 1.5f) p.assustar(i, px, pz, 1.6f);
-        else p.parar(i, frand() < 0.5f ? Multidao::EMPURRAR : Multidao::APONTAR, 2.2f, paraMim);
+        else p.parar(i, frand() < 0.6f ? Multidao::REAGIR : Multidao::APONTAR, 2.2f, paraMim);
         dizer(i, p, BUZINA, 2.6f); calma[k] = 7; ++reacoes;
       }
       continue;
@@ -97,10 +97,20 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const Wanted &proc
       if (d < 5.f && p.state[k] != Peds::FUGINDO) { p.assustar(i, px, pz, 2.5f); dizer(i, p, POLICIA, 2.6f); calma[k] = 12; ++reacoes; }
       continue;
     }
-    if (d < 0.95f && vel > 3.2f) { p.parar(i, Multidao::EMPURRAR, 1.3f, paraMim); dizer(i, p, ESBARRAO, 2.4f); calma[k] = 8; ++reacoes; } // trombou correndo
+    if (d < 0.95f && vel > 3.2f) { p.parar(i, Multidao::REAGIR, 1.3f, paraMim); dizer(i, p, ESBARRAO, 2.4f); calma[k] = 8; ++reacoes; } // trombou correndo
     else if (d < 3.4f && d > 0.9f && par[k] < 0 && !p.corredor[k] && p.state[k] == Peds::ANDANDO) { // cruzou com o jogador
       calma[k] = 14.f + frand() * 20.f;
       if (frand() < 0.55f) { p.parar(i, Multidao::ACENAR, 1.6f, paraMim); dizer(i, p, hora < 5.f || hora >= 18.5f ? BOA_NOITE : hora < 12.f ? BOM_DIA : BOA_TARDE, 2.6f); ++reacoes; }
+    }
+  }
+  // sozinho na calçada: de vez em quando para para mexer no celular, atender uma ligação ou olhar em volta
+  if ((tCelular -= dt) <= 0) {
+    tCelular = 1.1f;
+    const int i = int(frand() * float(Peds::N)) % Peds::N; const std::size_t k = std::size_t(i);
+    if (p.act[k] && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
+      const float g = frand(), seg = 6.f + frand() * 10.f;
+      p.parar(i, g < 0.45f ? Multidao::TELEFONE : g < 0.75f ? Multidao::LIGACAO : g < 0.9f ? Multidao::ESPERA : Multidao::OLHAR, seg, p.yaw[k] + (frand() - 0.5f) * 1.2f);
+      calma[k] = seg + 15.f; ++celulares;
     }
   }
   // dois pedestres que se cruzam: às vezes param para conversar
@@ -173,7 +183,7 @@ void VidaRua::draw(const Peds &p, const Streamer &mapa, Vector3 cam) const {
       const std::uint32_t h = embaralha(o.sem + std::uint32_t(k)); float x, z; bool sent;
       lugarNoPonto(o.x, o.z, o.yaw, k, h, x, z, sent);
       // o ponto fica sobre a calçada (0,26 m acima do relevo, como no Cenario)
-      const Multidao::Clipe c = sent ? Multidao::SENTAR : Multidao::PARADO;
+      const Multidao::Clipe c = sent ? Multidao::SENTAR : (h >> 6) % 3u == 0 ? Multidao::TELEFONE : (h >> 6) % 3u == 1 ? Multidao::ESPERA : Multidao::PARADO;
       md->desenhar(md->tipo(int(h % 97u)), c, t / Multidao::duracao(c) + float(h & 15u) * 0.06f, x, mapa.height(x, z) + (sent ? 0.26f : 0.2f), z, o.yaw + (sent ? 0.f : (k == 2 ? 0.5f : -0.4f)));
     }
   }

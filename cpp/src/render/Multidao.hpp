@@ -16,9 +16,14 @@
 class Multidao {
 public:
   static constexpr int MAX_TIPOS = 32;
-  enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER, N_CLIPES };
+  enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
+                     CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, N_CLIPES };
   /** Duração (s) de cada clipe no pacote: `fase = t / duracao(c)` toca na velocidade certa. */
-  static float duracao(Clipe c) { constexpr float D[N_CLIPES] = {3.2f, 1.f, 0.67f, 1.6f, 3.2f, 2.4f, 0.8f, 1.33f, 1.2f, 1.2f}; return D[c]; }
+  static float duracao(Clipe c) { constexpr float D[N_CLIPES] = {3.2f, 1.f, 0.67f, 1.6f, 3.2f, 2.4f, 0.8f, 1.33f, 1.2f, 1.2f, 4.f, 4.f, 4.5f, 5.f, 5.f, 0.8f, 0.9f, 0.45f, 1.f, 1.f, 0.67f, 1.1f, 1.f}; return D[c]; }
+  /** Clipe que toca uma vez e para no fim (os outros repetem). */
+  static bool umaVez(Clipe c) { return c == POUSAR || c == ENTRAR || c == REAGIR || c == DEITAR || c == DIRIGIR; }
+  /** Metros por ciclo de ANDAR/CORRER/FUGIR, medidos no próprio clipe: fase += metros / passada() e o pé não desliza. */
+  float passada(int tipo, Clipe c) const { return tipo < 0 || tipo >= n ? 1.4f : passo[mulher[tipo]][c] * escala[tipo]; }
   /** Clipe pelo nome do pacote ("apontar", "torcer"…); PARADO se não existir. */
   static Clipe clipePorNome(const char *nome);
   /** Modelo pelo nome do arquivo sem extensão ("marta"); -1 se não veio no pacote. */
@@ -39,11 +44,33 @@ public:
   void fim() const;
   /**
    * Desenha uma pessoa com os pés em (x,y,z), virada para `yaw` (0 = olhando para +Z).
-   * `fase` é a posição no clipe de 0 a 1 (repete). `deitado` = caída no chão (atropelada).
+   * `fase` é a posição no clipe de 0 a 1 (repete). `id` (0..MAX_ID-1, fixo por pessoa) liga a memória de animação:
+   * mistura suave na troca de clipe e cabeça que acompanha o jogador. -1 = sem memória (figurante).
    */
-  void desenhar(int tipo, Clipe clipe, float fase, float x, float y, float z, float yaw, bool deitado = false);
+  void desenhar(int tipo, Clipe clipe, float fase, float x, float y, float z, float yaw, int id = -1, float inclina = 0);
+
+  // ---- controlador de animação ----
+  static constexpr int MAX_ID = 128;
+  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 40, ID_JOGADOR = 60, ID_LIVRE = 61 }; // quem usa quais ids
+  static constexpr float MISTURA = 0.22f; // s: transição entre dois clipes
+  /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */
+  float (*chao)(void *, float, float) = nullptr; void *chaoUd = nullptr;
+  Vector3 atencao{0, -1e6f, 0}; // cabeça do jogador: quem está perto olha para ela
+  /** Uma vez por quadro, antes dos desenhos. */
+  void quadro(float dt) { dtQuadro = dt; relogio += dt; }
 
 private:
+  static constexpr int OSSOS = 19;
+  struct Mem { Clipe c = PARADO, ant = PARADO; float fase = 0, faseAnt = 0, mist = 1, cabeca = 0, x = 1e9f, z = 0; };
+  Mem mem[MAX_ID]{};
+  float dtQuadro = 0, relogio = 0;
+  float passo[2][N_CLIPES]{};
+  Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
+  Mesh fone{}; Material matFone{};
+  void amostra(const ModelAnimation &a, float fase, Quaternion *r, Vector3 &quadril) const;
+  void medirPassada(int g, Clipe c);
+  void encadear(const Transform *repouso);
+  void pesNoChao(const Transform *repouso, float x, float z, float yaw, float esc);
   Model mod[MAX_TIPOS]{};
   bool mulher[MAX_TIPOS]{};
   float escala[MAX_TIPOS]{}; // altura da pessoa em relação ao corpo médio

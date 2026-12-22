@@ -58,6 +58,10 @@ public:
   std::array<float, N> rumo{};   // para onde olha enquanto PARADO
   std::array<bool, N> corredor{}; // quem está fazendo caminhada/corrida (tênis no pé, sem parar para conversar)
 private:
+  std::array<bool, N> lento{}; // de pé esperando passagem (não marcha no lugar)
+  /** Avança a passada: 2π por ciclo, no comprimento medido do clipe (o pé não desliza). */
+  void passo(int i, float dt, float v);
+  int clipeAndando(int i) const;
   bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF);
   /** Põe o pedestre i na multidão do Detour (no ponto mais perto da calçada) e manda ir ao fim da quadra. */
   bool entrarNaMalha(int i, const RoadGraph &g);

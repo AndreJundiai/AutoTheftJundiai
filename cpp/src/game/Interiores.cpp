@@ -52,7 +52,7 @@ void Interiores::draw(const Peds &peds, const Material &mat, const NamedNpcs &np
         Multidao &md = *peds.multidao;
         md.comecar();
         const int tipo = md.tipo(var);
-        md.desenhar(tipo, anda ? Multidao::ANDAR : Multidao::PARADO, anda ? s * v / 1.3f : t / 3.2f, g.x + (g.x2 - g.x) * u, in.chaoY, g.z + (g.z2 - g.z) * u, yaw);
+        md.desenhar(tipo, anda ? Multidao::ANDAR : Multidao::PARADO, anda ? s * v / md.passada(tipo, Multidao::ANDAR) : t / 3.2f, g.x + (g.x2 - g.x) * u, in.chaoY, g.z + (g.z2 - g.z) * u, yaw);
         md.fim();
       } else if (g.pose == InteriorInfo::SENTADO && peds.multidao && peds.multidao->pronto()) {
         Multidao &md = *peds.multidao;

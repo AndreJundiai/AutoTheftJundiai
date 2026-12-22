@@ -1,8 +1,10 @@
 #include "game/Player.hpp"
 #include "render/ModeloGltf.hpp"
+#include "render/Multidao.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
+#include <algorithm>
 #include <cmath>
 
 // raylib 6 renomeou campos da animação e aceita quadro fracionado (interpolado)
@@ -29,16 +31,21 @@ using JPH::DegreesToRadians;
 
 static constexpr float H = 1.78f, R = 0.3f; // altura e raio do jogador (m)
 
-void Player::create(Physics &phys, RVec3 pos, const char *path) {
+void Player::create(Physics &phys, RVec3 pos) {
   CharacterVirtualSettings s;
   const float half = 0.5f * (H - 2 * R);
   s.mShape = RotatedTranslatedShapeSettings(Vec3(0, half + R, 0), Quat::sIdentity(), new CapsuleShape(half, R)).Create().Get();
   s.mMaxSlopeAngle = DegreesToRadians(50.f);
   s.mSupportingVolume = Plane(Vec3::sAxisY(), -R);
   ch = new CharacterVirtual(&s, pos, Quat::sIdentity(), 0, &phys.sys);
+}
 
+void Player::ligar(Multidao *m) { md = m; tipo = m ? m->indice("andre") : -1; if (tipo < 0) md = nullptr; }
+
+void Player::carregarNathan(const char *path, const Shader &sh) {
   model = ModeloGltf::carregar(path); // textura certa também no Android (ver ModeloGltf.hpp)
   anims = LoadModelAnimations(path, &animCount);
+  for (int i = 0; i < model.materialCount; ++i) model.materials[i].shader = sh;
   // normaliza para 1,78 m com os pés em y = 0 (o glTF pode vir em cm e/ou com Z para cima)
   const BoundingBox bb = GetModelBoundingBox(model);
   const Vector3 ext = Vector3Subtract(bb.max, bb.min);
@@ -60,7 +67,9 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   // velocidade pedida: direção × curva do empurrão (correr ignora a deflexão, como no JS)
   const float m = std::min(1.f, std::sqrt(in.mx * in.mx + in.mz * in.mz));
   float alvo = 0;
-  if (m > 1e-3f) alvo = in.run ? a.correr : a.andarMin + (a.andar - a.andarMin) * m;
+  costas = in.deCostas && m > 1e-3f;
+  correndo = in.run && m > 0.5f && !costas && speed > a.andar ? correndo + dt : 0.f;
+  if (m > 1e-3f) alvo = costas ? a.costas : in.run ? (correndo > a.folego ? a.disparada : a.correr) : a.andarMin + (a.andar - a.andarMin) * m;
   const float dx = m > 1e-3f ? in.mx / m : 0.f, dz = m > 1e-3f ? in.mz / m : 0.f;
   const float wx = dx * alvo, wz = dz * alvo;
   // rampa linear até a velocidade pedida: acelera na mesma direção, freia (mais forte) para parar ou virar
@@ -72,22 +81,67 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
     else { vx += ex * (passo / el); vz += ez * (passo / el); }
   }
   Vec3 v(vx, ch->GetLinearVelocity().GetY(), vz);
-  if (ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround) v.SetY(0);
+  const bool apoiado = ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround;
+  if (apoiado && !(pulou && noAr < 0.1f)) { // chão: o tombo só pede "pouso" se foi alto
+    if (noAr > 0.12f && vyMin < -2.6f) pousando = std::clamp(-vyMin * 0.075f, 0.25f, 0.45f);
+    noAr = 0; vyMin = 0; pulou = false;
+  } else noAr += dt;
+  if (apoiado && in.pular && noAr == 0 && pousando <= 0) { v.SetY(a.pulo); pulou = true; noAr = 0.001f; }
+  else if (apoiado && !pulou) v.SetY(0);
   else v.SetY(v.GetY() - a.gravidade * dt);
   ch->SetLinearVelocity(v);
   ch->ExtendedUpdate(dt, Vec3(0, -a.gravidade, 0), upd, phys.sys.GetDefaultBroadPhaseLayerFilter(Layer::MOVING),
                      phys.sys.GetDefaultLayerFilter(Layer::MOVING), {}, {}, phys.temp());
+  vyMin = std::min(vyMin, v.GetY());
   speed = std::sqrt(vx * vx + vz * vz);
   // rumo: segue o comando (resposta imediata); sem comando, a velocidade que sobrou
   float qx = dx, qz = dz;
   if (m <= 1e-3f) { if (speed <= a.paradoAbaixo) return; qx = vx; qz = vz; }
-  float d = std::atan2(qx, qz) - heading;
+  float d = std::atan2(costas ? -qx : qx, costas ? -qz : qz) - heading;
   while (d > PI) d -= 2 * PI;
   while (d < -PI) d += 2 * PI;
+  girou = d;
   heading += d * std::min(1.f, a.giro * dt);
 }
 
+/** Máquina de estados: escolhe o clipe pelo que o corpo está fazendo; a Multidao mistura a troca. */
+void Player::animar(float dt) {
+  pousando = std::max(0.f, pousando - dt);
+  const int antes = clipe;
+  float alvoInc = 0;
+  if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; return; }
+  if (noAr > (pulou ? 0.f : 0.14f)) { clipe = Multidao::CAIR; ocioso = 0; }
+  else if (pousando > 0 && speed < 2.f) { clipe = Multidao::POUSAR; ocioso = 0; }
+  else if (speed > ajuste.paradoAbaixo) {
+    ocioso = 0;
+    const bool corre = clipe == Multidao::CORRER ? speed > 3.3f : speed > 3.7f; // folga: não fica trocando no limite
+    clipe = corre && !costas ? Multidao::CORRER : Multidao::ANDAR;
+    alvoInc = speed > ajuste.correr + 0.4f ? 0.16f : 0.f;
+  } else if (std::fabs(girou) > 0.6f) { clipe = Multidao::VIRAR; ocioso = 0; }
+  else { // parado: respira e, de vez em quando, muda de apoio, olha em volta ou confere o celular
+    ocioso += dt;
+    const float ciclo = std::fmod(ocioso, 46.f);
+    clipe = ciclo < 7.f ? Multidao::PARADO : ciclo < 17.f ? Multidao::ESPERA : ciclo < 22.f ? Multidao::OLHAR : ciclo < 30.f ? Multidao::PARADO : ciclo < 38.f ? Multidao::TELEFONE : Multidao::ESPERA;
+  }
+  girou *= std::max(0.f, 1.f - dt * 10.f);
+  inclina += (alvoInc - inclina) * std::min(1.f, dt * 5.f);
+  const auto c = Multidao::Clipe(clipe);
+  if (antes != clipe && !(antes == Multidao::ANDAR && c == Multidao::CORRER) && !(antes == Multidao::CORRER && c == Multidao::ANDAR)) fase = 0;
+  if (c == Multidao::ANDAR || c == Multidao::CORRER) fase += (costas ? -1.f : 1.f) * dt * speed / md->passada(tipo, c);
+  else fase += dt / Multidao::duracao(c);
+  if (!Multidao::umaVez(c)) fase -= std::floor(fase);
+}
+
 void Player::draw(float dt) {
+  if (md) {
+    animar(dt); // mesmo invisível: o estado não fica velho
+    if (!visible) return;
+    const Vector3 p = position();
+    md->comecar();
+    md->desenhar(tipo, Multidao::Clipe(clipe), fase, p.x, p.y + (noAr > 0 ? piso * 0.5f : piso), p.z, heading, Multidao::ID_JOGADOR, inclina);
+    md->fim();
+    return;
+  }
   if (!visible) return;
   if (animCount > 0) {
     const ModelAnimation &a = anims[walkAnim];
@@ -106,4 +160,4 @@ void Player::draw(float dt) {
   DrawModel(model, {0, 0, 0}, 1.f, WHITE);
 }
 
-void Player::unload() { if (anims) UnloadModelAnimations(anims, animCount); UnloadModel(model); }
+void Player::unload() { if (!model.meshCount) return; if (anims) UnloadModelAnimations(anims, animCount); UnloadModel(model); }

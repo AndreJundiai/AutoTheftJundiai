@@ -25,6 +25,8 @@ namespace ModelosCarro {
 /** Carrega os 7 tipos de `pasta` (uma vez, fora do laço). */
 bool carregar(const char *pasta);
 void descarregar();
+/** Quadril do motorista no espaço do carro (x positivo = lado esquerdo, o do volante no Brasil). */
+Vector3 banco(CarType t);
 /** Carroceria na cor pedida. */
 void desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, bool longe);
 /** Uma roda (eixo = Y local). */

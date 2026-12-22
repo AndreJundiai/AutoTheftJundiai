@@ -41,6 +41,7 @@ public:
   JPH::BodyID body;
   CarType type = CarType::SEDAN;
   float piso = 0;    // m: altura do piso desenhado acima do chão da física (as rodas não afundam no asfalto)
+  float porta[2] = {0, 0}; // abertura das portas da frente (0 fechada .. 1 aberta): esquerda, direita
   Color cor = WHITE; // pintura (o carro roubado do trânsito passa a cor dele para cá)
 private:
   JPH::Ref<JPH::VehicleConstraint> vc;

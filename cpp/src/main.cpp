@@ -379,9 +379,7 @@ int main(int argc, char **argv) {
   Vector3 pStart{roadPos.x + rx * 5.5f * lado - fx * 3, 0, roadPos.z + rz * 5.5f * lado - fz * 3};
   if (dom.pronto() && !noEndereco) dom.inicio(pStart.x, pStart.z);
   const float pY = usaMapa ? mapa->height(pStart.x, pStart.z) + 0.3f : 0.1f;
-  player.create(phys, RVec3(pStart.x, pY, pStart.z), arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str());
-  player.usarShader(fog.sh);
-  player.setShader(fog.sh);
+  player.create(phys, RVec3(pStart.x, pY, pStart.z));
   // fila de carros estacionados ao longo da rua: um de cada modelo
   const CarType tipos[] = {CarType::SEDAN, CarType::TAXI, CarType::PICAPE, CarType::HATCH, CarType::ESPORTIVO};
   const Color cores[] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {236, 196, 40, 255}, {20, 20, 22, 255}};
@@ -389,7 +387,7 @@ int main(int argc, char **argv) {
   Vehicle carros[5];
   Vehicle *cars[5];
   for (int i = 0; i < 5; ++i) {
-    float x = roadPos.x - fx * 7.5f * i, z = roadPos.z - fz * 7.5f * i, rumo = roadH;
+    float x = roadPos.x - fx * 7.5f * i, z = roadPos.z - fz * 7.5f * i, rumo = roadH + PI; // nearestRoad devolve o lado esquerdo do trecho: na mão certa, o carro aponta para o outro sentido
     // a rua faz curva e uma delas passa por baixo da loja: cada carro vai para a vaga livre mais perto, na pista e fora do prédio
     bool achou = i == 0 || !usaMapa;
     for (int k = 1; k <= 12 && !achou; ++k)
@@ -399,7 +397,7 @@ int main(int argc, char **argv) {
         float lx, lz; domPose.local(rp.x, rp.z, lx, lz);
         bool livre = !domPose.ok || std::fabs(lx) > DomCfg::W / 2 + 4 || lz > 4 || lz < -DomCfg::D - 4;
         for (int q = 0; q < i; ++q) { const Vector3 o = carros[q].position(phys); livre &= std::hypot(o.x - rp.x, o.z - rp.z) > 6.5f; }
-        if (livre) { x = rp.x; z = rp.z; rumo = rh; achou = true; }
+        if (livre) { x = rp.x; z = rp.z; rumo = rh + PI; achou = true; }
       }
     const float y = (usaMapa ? mapa->height(x, z) : 0.f) + 1.0f;
     carros[i].create(phys, RVec3(x, y, z), rumo, tipos[i], cores[i]);
@@ -452,6 +450,9 @@ int main(int argc, char **argv) {
   Multidao multidao;
   if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
   multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : 15.f;
+  if (multidao.pronto()) player.ligar(&multidao);
+  if (!multidao.pronto() || multidao.indice("andre") < 0) player.carregarNathan(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), fog.sh);
+  if (mapa) { multidao.chaoUd = mapa.get(); multidao.chao = +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }; }
   elenco.ligar(missoes, multidao.pronto() ? &multidao : nullptr);
   Gente gente;
   if (!multidao.pronto() && !std::getenv("ATJ_SEM_GENTE") && gente.load(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), qualidade == 0 ? 2 : qualidade == 1 ? 3 : Plataforma::celular() ? 5 : 8, fog)) {
@@ -529,10 +530,16 @@ int main(int argc, char **argv) {
     } else if (teste && !testeMissoes) {
       if (ee.estado == Estado::APE && !entrou) { // anda até a porta do motorista e aperta E
         const Vector3 p = player.position(), c = car.position(phys), r = car.right(phys);
-        const Vector3 door = {c.x - r.x * 1.6f, 0, c.z - r.z * 1.6f}, d = {door.x - p.x, 0, door.z - p.z};
+        const Vector3 door = {c.x + r.x * 1.6f, 0, c.z + r.z * 1.6f}, d = {door.x - p.x, 0, door.z - p.z};
         const float L = std::sqrt(d.x * d.x + d.z * d.z);
         const float cy = std::cos(yaw), sy = std::sin(yaw); // mundo → comandos relativos à câmera
         if (L > 1.2f && simT > scriptStart) { in.fwd = -(d.x * sy + d.z * cy) / L; in.side = (d.x * cy - d.z * sy) / L; }
+        static const bool coreo = std::getenv("ATJ_COREO") != nullptr; // teste: anda, corre, pula, dispara e para antes de ir ao carro
+        if (const float tc = simT - scriptStart; coreo && tc < 8.f) {
+          in.fwd = tc < 0 || (tc > 5.4f && tc < 7.f) ? 0.f : 1.f; in.side = 0; in.run = tc > 1.2f;
+          in.pular = (tc > 2.f && tc < 2.05f) || (tc > 6.f && tc < 6.05f);
+          if (tc > 7.f) { in.fwd = -1; in.run = false; in.deCostas = true; }
+        } else
         if (L <= 1.2f && scriptE == 0) { in.pressE = true; scriptE = 1; }
       } else if (ee.estado == Estado::DIRIGINDO) {
         tDrive += dt;
@@ -686,16 +693,17 @@ int main(int argc, char **argv) {
     if (ee.estado == Estado::DIRIGINDO) { drv.throttle = std::max(0.f, in.fwd); drv.brake = std::max(0.f, -in.fwd); drv.steer = in.side; drv.handbrake = in.handbrake ? 1.f : 0.f; }
     else if (ee.carro) drv.brake = 1; // entrando/saindo: freia
     for (Vehicle *v : cars) v->drive(phys, v == ee.carro ? drv : DriveInput{0, 0, 0.3f, 1});
+    static bool pulo = false; // guardado até o próximo passo de física
     FootInput foot{};
     if (ee.estado == Estado::APE) { // a pé: o comando é relativo à câmera
       const float cy = std::cos(yaw), sy = std::sin(yaw);
       foot.mx = -sy * in.fwd + cy * in.side; foot.mz = -cy * in.fwd - sy * in.side;
       const float l = std::sqrt(foot.mx * foot.mx + foot.mz * foot.mz); if (l > 1) { foot.mx /= l; foot.mz /= l; }
-      foot.run = in.run;
+      foot.run = in.run; foot.deCostas = in.deCostas; if (in.pular) pulo = true;
     }
     acc += dt;
     while (acc >= STEP) {
-      if (ee.estado == Estado::APE) player.updateFoot(phys, foot, STEP);
+      if (ee.estado == Estado::APE) { foot.pular = pulo; player.updateFoot(phys, foot, STEP); pulo = false; }
       phys.step(STEP);
       acc -= STEP;
     }
@@ -976,6 +984,9 @@ int main(int argc, char **argv) {
         const float tras = e[5] && e[6] == 't' ? -1.f : 1.f; // "carro0t": a traseira
         cam.position = Vector3Add(p, Vector3Add(Vector3Scale(f, 4.3f * tras), Vector3Add(Vector3Scale(d, -2.9f), Vector3{0, 1.0f, 0})));
         cam.target = Vector3Add(p, Vector3Scale(f, -1.2f * tras));
+      } else if (e && std::strncmp(e, "jogador", 7) == 0) { // "jogador" de lado e um pouco à frente; "jogadorf" de frente
+        const Vector3 p = foco; const float g = player.heading + (e[7] == 'f' ? 0.35f : 1.25f), r = ee.estado == Estado::APE ? 3.0f : 4.6f;
+        cam.position = {p.x + std::sin(g) * r, p.y + 1.3f, p.z + std::cos(g) * r}; cam.target = {p.x, p.y + 0.95f, p.z};
       } else if (e && std::strcmp(e, "viatura") == 0) { // chama a polícia e olha a viatura mais perto
         if (procurado.level == 0) procurado.add(2);
         int k = -1; float bd = 1e9f;
@@ -1059,7 +1070,8 @@ int main(int argc, char **argv) {
       Manchas::end();
     }
     for (Vehicle *v : cars) v->draw(phys, carMat, Vector3Distance(v->position(phys), cam.position) > transito.ajuste.detalheAte);
-    multidao.olho = cam.position;
+    multidao.olho = cam.position; multidao.quadro(dt);
+    { const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; }
     transito.draw(carMat, simT, cam);
     gente.comecar(cam.position);
     pedestres.draw(carMat);
@@ -1159,6 +1171,9 @@ int main(int argc, char **argv) {
       if (nFotoEm < 0) { nFotoEm = 0; if (const char *f = std::getenv("ATJ_FOTO_EM")) for (const char *q = f; *q && nFotoEm < 8;) { fotoEm[nFotoEm++] = float(std::atof(q)); while (*q && *q != ',') ++q; if (*q) ++q; } }
       const char *demo = std::getenv("ATJ_DEMO");
       if (demo && !teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(demo, TextFormat("jogo-%d.png", int(fotoEm[proxFoto]))); if (++proxFoto == nFotoEm) break; }
+      static float fv[2]; static int nf = -1, kf = 0; // ATJ_FILME=inicio,passo: uma captura a cada `passo` segundos (até 40), para ver o movimento
+      if (nf < 0) { const char *q = teste ? std::getenv("ATJ_FILME") : nullptr; nf = q ? std::sscanf(q, "%f,%f", fv, fv + 1) : 0; }
+      if (nf == 2 && kf < 40 && simT >= fv[0] + fv[1] * float(kf)) { screenshot(saida, TextFormat("filme-%02d.png", kf++)); fotoNoQuadro = true; }
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
     if (fotoEtapa) { screenshot(saida, TextFormat("etapa-%02d-%d.png", missoes.missao() + 1, missoes.etapa())); fotoNoQuadro = true; }
@@ -1216,7 +1231,7 @@ int main(int argc, char **argv) {
     std::printf("alocações no SISTEMA nos quadros normais (depois do aquecimento): %llu · do driver de vídeo por software: %llu · blocos do pool reaproveitados: %.1f por quadro\n", (unsigned long long)allocLoop, (unsigned long long)Alloc::driver(), double(poolLoop) / medidos);
     const bool mapaOk = !testeMapa || (mapa && mapa->buildings() > 500 && mapa->roads() > 100);
     const bool vidaOk = !testeMapa || (maxTransito >= 8 && maxPedestres >= 8 && maxPolicia >= 1);
-    if (testeMapa) std::printf("vida na rua: %d conversas entre pedestres, %d reações ao jogador\n", vidaRua.conversas, vidaRua.reacoes);
+    if (testeMapa) std::printf("vida na rua: %d conversas entre pedestres, %d reações ao jogador, %d no celular\n", vidaRua.conversas, vidaRua.reacoes, vidaRua.celulares);
     if (testeMapa) std::printf("trânsito (máx): %d · pedestres (máx): %d · viaturas na perseguição: %d · viatura mais perto: %.0f m\n", maxTransito, maxPedestres, maxPolicia, minDistPolicia);
     if (testeMapa) std::printf("mapa real carregado: %s\n", mapaOk ? "sim" : "NAO");
     code = (entrou && saiu && maxDist > 10 && allocLoop == 0 && mapaOk && vidaOk) ? 0 : 1;

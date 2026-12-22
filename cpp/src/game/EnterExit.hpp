@@ -5,8 +5,8 @@
 
 /**
  * Entrar e sair do carro (estilo GTA) como MÁQUINA DE ESTADOS, separada da física do carro e do HUD:
- *   APE ──E perto da porta e carro devagar──▶ ENTRANDO (0,6 s: anda até a porta) ──▶ DIRIGINDO
- *   DIRIGINDO ──E com o carro devagar──▶ SAINDO (0,5 s) ──▶ APE (do lado livre: esquerda, senão direita)
+ *   APE ──E perto da porta e carro devagar──▶ ENTRANDO (anda até a porta, abre, senta e fecha) ──▶ DIRIGINDO
+ *   DIRIGINDO ──E com o carro devagar──▶ SAINDO (abre, levanta e fecha) ──▶ APE (do lado livre: esquerda, senão direita)
  * Recusas viram eventos (EntradaRecusada / SaidaBloqueada); o HUD e o áudio só escutam o barramento.
  */
 enum class Estado { APE, ENTRANDO, DIRIGINDO, SAINDO };
@@ -15,7 +15,8 @@ struct EnterExitTuning {
   float raioPorta = 3.4f;      // m de qualquer porta da frente para poder entrar (no celular é difícil acertar)
   float velMaxEntrar = 4.0f;   // m/s: carro andando mais rápido que isso não dá para entrar
   float velMaxSair = 3.0f;     // m/s para sair
-  float tempoEntrar = 0.6f, tempoSair = 0.5f;
+  float vAndar = 3.0f, andarMax = 0.8f; // m/s até a porta; s no máximo
+  float tempoSentar = 1.0f, tempoSair = 0.9f; // s: abrir a porta e sentar; levantar e fechar
 };
 
 class EnterExit {
@@ -26,11 +27,12 @@ public:
   void update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus);
   Vehicle *carro = nullptr; // carro em que está (ou entrando/saindo)
   /** Coloca o jogador direto dentro do carro (testes). */
-  void forcar(Player &pl, Vehicle *v, EventBus<> &bus) { carro = v; estado = Estado::DIRIGINDO; pl.visible = false; bus.push({Ev::EntrouNoCarro}); }
+  void forcar(Player &pl, Vehicle *v, EventBus<> &bus) { carro = v; estado = Estado::DIRIGINDO; pl.visible = false; pl.clipeForcado = -1; bus.push({Ev::EntrouNoCarro}); }
 private:
   float t = 0;
   Vector3 de{}, para{}; // trajeto da animação de entrar/sair
-  float ladoEntrada = -1;
+  float ladoEntrada = 1, tAndar = 0;
+  void sentar(Physics &phys, Player &pl, float k); // k: 0 em pé na porta .. 1 sentado
   static Vector3 portaMotorista(Physics &phys, const Vehicle &v, float lado);
   bool livre(Physics &phys, const Vehicle &v, Vector3 p) const;
 public:

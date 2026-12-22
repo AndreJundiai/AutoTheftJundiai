@@ -192,5 +192,14 @@ def feitos(mulher, bases):
                       maoE=pend(1) * L + (1 - L) * np.array([.70, om - .05, -.02]), maoD=pend(-1) * L + (1 - L) * np.array([-.86, om - .45, -.02]), poloE=(.3, -1, .2), poloD=(-.3, -1, .2),
                       peE=(.06 * b, .17 * b, .10 * b), peD=(-.08 * b, .02 * b, 0), pontaE=(28 * b, 18 * b), pontaD=(30 * b, -24 * b), joelho=.3 * b, raiz=(R, quad, vai))
 
+    def dirigir(t):
+        # sentado, mãos no volante; t = volante: 0 todo para a esquerda, 0,5 reto, 1 todo para a direita. Origem: quadril a 0,30 m do chão do carro
+        a = g(75) * (t - .5) * 2
+        q, vol, raio, inc = np.array([0, .30, 0]), np.array([0, .30 + .36, .40]), .175, g(28)
+        cima, lado = np.array([0, np.cos(inc), np.sin(inc)]), X
+        mao = lambda s: vol + raio * (lado * s * np.cos(a) + cima * (-s * np.sin(a) * -1)) - np.array([0, .01, .05])
+        return c.pose(quad=q - c.J[0], bacia=(-14, 0, 0), tronco=(-8, 0, 0), cabeca=(12, -8 * (t - .5) * 2, 0), maoE=mao(1), maoD=mao(-1), poloE=(.8, -1, -.1), poloD=(-.8, -1, -.1),
+                      punhoE=-35, punhoD=35, peE=np.array([.04, .08, .56]), peD=np.array([-.02, .08, .60]), pontaE=(-30, 0), pontaD=(-34, 0), joelho=.18)
+
     return [('conversar', 4.0, conversar), ('telefone', 4.0, telefone), ('ligacao', 4.5, ligacao), ('olhar', 5.0, olhar), ('espera', 5.0, espera), ('virar', .8, virar), ('cair', .9, cair),
-            ('pousar', .45, pousar), ('entrar', 1.0, entrar), ('reagir', 1.0, reagir), ('fugir', bases['correr'][0][-1], fugir), ('deitar', 1.1, deitar)]
+            ('pousar', .45, pousar), ('entrar', 1.0, entrar), ('reagir', 1.0, reagir), ('fugir', bases['correr'][0][-1], fugir), ('deitar', 1.1, deitar), ('dirigir', 1.0, dirigir)]
