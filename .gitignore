@@ -8,3 +8,11 @@ cpp/build-web/
 cache-mapa/
 cpp/cache-mapa/
 __pycache__/
+
+# Mixamo: a licença não permite publicar os arquivos soltos (docs/mixamo.md)
+mixamo/
+*.local.glb
+*.local.txt
+*.fbx
+*.blend1
+cpp/build-linux/

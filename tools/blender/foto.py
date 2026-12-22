@@ -10,6 +10,24 @@ import bpy
 args = sys.argv[1:]
 
 
+def abre_portas(o, juntas, nome):
+    """Gira os vértices das portas da frente (parte 1 e 2) na dobradiça, como o shader do jogo faz."""
+    l = next(x.split() for x in open(juntas) if x.startswith(nome + ' '))
+    dx, dz = float(l[1]), float(l[3])
+    uv = o.data.uv_layers[-1].data
+    feito = set()
+    for lp in o.data.loops:
+        x = uv[lp.index].uv[0]
+        s = PARTES_PORTA.get(round((x - math.floor(x + 0.5)) / 0.05))
+        if s and lp.vertex_index not in feito:
+            feito.add(lp.vertex_index)
+            v = o.data.vertices[lp.vertex_index].co
+            px, pz = v.x - s * dx, -v.y - dz  # Blender: y = -z do jogo
+            c, q = math.cos(-s * abre), math.sin(-s * abre)
+            v.x, v.y = s * dx + px * c + pz * q, -(dz - px * q + pz * c)
+
+
+
 def opcao(nome, n, padrao):
     if nome not in args:
         return padrao
@@ -21,10 +39,12 @@ def opcao(nome, n, padrao):
 
 giro = float(opcao('--giro', 1, ['35'])[0])
 malha = opcao('--malha', 1, ['corpo_perto'])[0]
+abre = math.radians(float(opcao('--porta', 1, ['0'])[0]))  # abertura das portas da frente
 clipe, fase = opcao('--clipe', 2, ['parado', '0'])  # aceita listas: "andar,andar" "0,0.5" (um por arquivo)
 clipes, fases = clipe.split(','), fase.split(',')
 anim = opcao('--anim', 1, None)  # anim_h.glb ou anim_m.glb: os clipes ficam num arquivo à parte
-RODAS = {'sedan': (.8, 1.4, -.3, .33), 'taxi': (.8, 1.4, -.3, .33), 'hatch': (.76, 1.25, -.3, .31), 'picape': (.85, 1.65, -.25, .38), 'esportivo': (.84, 1.35, -.3, .34), 'suv': (.88, 1.5, -.23, .40), 'furgao': (.88, 1.7, -.27, .36)}
+PARTES_PORTA = {1: 1, 2: -1}
+RODAS = {'viatura': (.8, 1.4, -.3, .33), 'ambulancia': (.88, 1.7, -.27, .36), 'onibus': (1.06, 3.15, -.13, .5, -2.75), 'caminhao': (.88, 2.35, -.21, .42, -1.75), 'moto': (0, .65, -.33, .3), 'sedan': (.8, 1.4, -.3, .33), 'taxi': (.8, 1.4, -.3, .33), 'hatch': (.76, 1.25, -.3, .31), 'picape': (.85, 1.65, -.25, .38), 'esportivo': (.84, 1.35, -.3, .34), 'suv': (.88, 1.5, -.23, .40), 'furgao': (.88, 1.7, -.27, .36)}
 TINTAS = [(.30, .02, .02), (.02, .08, .25), (.5, .5, .52), (.75, .75, .75), (.6, .12, .01), (.04, .05, .06), (.72, .72, .72)]
 foco = opcao('--rosto', 1, None)  # altura do centro (m): chega perto, um rosto por coluna
 saida, arqs = args[0], args[1:]
@@ -80,20 +100,27 @@ for n, a in enumerate(arqs):
             if base != malha.replace('corpo', 'roda') or nome not in RODAS:
                 bpy.data.objects.remove(o)
                 continue
-            x, z, b, _ = RODAS[nome]
-            for sx in (1, -1):
+            x, z, b, _, *zt = RODAS[nome]
+            for sx in (1, -1) if x else (1,):
                 for sz in (1, -1):
                     c = o.copy()
                     cena.collection.objects.link(c)
                     c.rotation_mode = 'XYZ'
                     c.rotation_euler = (0, math.pi / 2, 0)
-                    c.location = (sx * x, -sz * z, b + 0.08)
+                    c.location = (sx * x, -z if sz > 0 else -zt[0] if zt else z, b + 0.08)
+        if abre and base == 'corpo_perto' or abre and base == 'vidros_perto':
+            abre_portas(o, os.path.join(os.path.dirname(a), 'carros.txt'), nome)
         larg = max(larg, *(abs(v.co.x) + abs(v.co.y) for v in o.data.vertices))
         alt = max(alt, *(v.co.z for v in o.data.vertices))
+        if base.startswith('vidros'):
+            o.data.materials[0] = o.data.materials[0].copy()  # só o vidro fica transparente
         for m in o.data.materials:
             bs = m.node_tree.nodes['Principled BSDF']
             bs.inputs['Roughness'].default_value = 0.3 if base.startswith('corpo') else 0.8
-            if o.data.color_attributes and len(o.data.uv_layers) > 0 and base.startswith(('corpo', 'roda')):
+            if base.startswith('vidros'):
+                bs.inputs['Alpha'].default_value = 0.35
+                bs.inputs['Roughness'].default_value = 0.05
+            if o.data.color_attributes and len(o.data.uv_layers) > 0 and base.startswith(('corpo', 'roda', 'vidros')):
                 nos, liga = m.node_tree.nodes, m.node_tree.links
                 c = nos.new('ShaderNodeVertexColor')
                 c.layer_name = o.data.color_attributes[0].name

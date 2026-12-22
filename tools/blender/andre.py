@@ -77,7 +77,14 @@ def main():
     for l in 'lr':
         i = H.O['Mao_' + ('E' if l == 'l' else 'D')]
         P0[i] = (pos(f'middle_01_{l}') @ B.T) - [0, chao, 0]
-    J, P = H.esqueleto(False)
+    img = open(os.path.join(NATHAN, 'textures/rp_nathan_animated_003_mat_baseColor.jpeg'), 'rb').read()
+    converte(V, N, uv, F, W, J0, P0, False, (img, 'image/jpeg'), 'andre', 'corpo "Nathan Animated 003" por Renderpeople (CC-BY 4.0), modificado', saida)
+
+
+def converte(V, N, uv, F, W, J0, P0, mulher, img, nome_mat, credito, saida):
+    """Corpo com pele em qualquer repouso (eixos do jogo, pés em y = 0) -> .glb do jogo. J0/P0: juntas e pontas dos 19 ossos no repouso dele;
+    img: (bytes, mime) da cor ou None. Usado também por blender/scripts/import_mixamo.py."""
+    J, P = H.esqueleto(mulher)
     s = (J[4, 1] - J[15, 1]) / (J0[4, 1] - J0[15, 1])
     out, nor = np.zeros_like(V), np.zeros_like(V)
     for i, n in enumerate(H.OSSOS):
@@ -97,10 +104,9 @@ def main():
     nor /= np.linalg.norm(nor, axis=1, keepdims=True)
 
     from pessoas import nos_esqueleto
-    g = Glb('Auto Theft Jundiai: tools/blender/andre.py; corpo "Nathan Animated 003" por Renderpeople (CC-BY 4.0), modificado')
+    g = Glb('Auto Theft Jundiai: tools/blender/andre.py; ' + credito)
     nos_esqueleto(g, J)
-    img = open(os.path.join(NATHAN, 'textures/rp_nathan_animated_003_mat_baseColor.jpeg'), 'rb').read()
-    mat = g.material('andre', g.imagem(img, 'image/jpeg'))
+    mat = g.material(nome_mat, g.imagem(*img) if img else None)
     # solda os vértices repetidos nas emendas da textura (senão a redução abre buracos)
     _, prim, inv = np.unique(np.round(out, 5), axis=0, return_index=True, return_inverse=True)
     inv = inv.ravel()

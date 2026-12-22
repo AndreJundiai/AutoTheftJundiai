@@ -6,8 +6,10 @@ sem peças flutuando nem faces sobrepostas ("piscando").
 
 Eixos do jogo: x = direita, y = cima, z = frente; origem no centro da caixa de colisão. As medidas (meia largura,
 comprimento, assoalho, cintura, teto, rodas) são as de CarSpec em cpp/src/game/CarModels.cpp: mudar lá exige mudar aqui.
-Saída: um .glb por tipo com 4 malhas: corpo de perto, corpo de longe, roda de perto, roda de longe.
-TEXCOORD_1 = (material do shader do mundo, 1 se é pintura: o jogo multiplica pela cor do carro; -1 nas peças lisas sem pintura).
+Saída: um .glb por tipo com 5 malhas (corpo de perto, vidros de perto, corpo de longe, roda de perto, roda de longe) e uma linha em
+carros.txt com as juntas (dobradiça da porta, volante e quadril do motorista), que o jogo usa para abrir portas e sentar gente.
+As peças móveis ficam na mesma malha, marcadas pela PARTE (ver PARTES): o shader gira porta e volante sem desenho a mais.
+TEXCOORD_1 = (material do shader do mundo + parte * 0,05, 1 se é pintura: o jogo multiplica pela cor do carro; -1 nas peças lisas sem pintura).
 """
 import math
 import os
@@ -22,7 +24,8 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import Glb  # noqa: E402
 
-LISO, LATARIA, VIDRO, FAROL, LANTERNA, PLACA_LUZ = 0, 22, 23, 24, 25, 17
+LISO, LATARIA, VIDRO, FAROL, LANTERNA, PLACA_LUZ, VIDRO_T = 0, 22, 23, 24, 25, 17, 26
+PARTES = {'Body': 0, 'Door_FL': 1, 'Door_FR': 2, 'SteeringWheel': 3, 'Door_RL': 4, 'Door_RR': 5, 'BrakeLights': 6, 'Indicator_L': 7, 'Indicator_R': 8}
 # peças: (material do shader, cor, é pintura)
 PECAS = {
     'pintura': (LATARIA, (255, 255, 255), 1), 'pintura_escura': (LATARIA, (120, 120, 120), 1),
@@ -31,6 +34,9 @@ PECAS = {
     'lente': (VIDRO, (120, 128, 138), 0), 'farol': (FAROL, (250, 246, 232), 0), 'lanterna': (LANTERNA, (168, 16, 20), 0),
     're': (LISO, (222, 222, 218), 0), 'pisca': (LISO, (232, 120, 24), 0), 'placa': (LISO, (232, 233, 230), 0), 'azul': (LISO, (28, 60, 150), 0),
     'letra': (LISO, (26, 26, 30), 0), 'poco': (LISO, (12, 12, 13), 0), 'cacamba': (LISO, (44, 45, 48), 0), 'taxi': (PLACA_LUZ, (245, 200, 20), 0),
+    'vidro_t': (VIDRO_T, (34, 44, 50), 0), 'espelho': (VIDRO, (150, 160, 170), 0), 'forro': (LISO, (74, 74, 78), 0), 'estofado': (LISO, (52, 54, 62), 0),
+    'painel': (LISO, (40, 40, 44), 0), 'mostrador': (LISO, (34, 56, 66), 0), 'letreiro': (PLACA_LUZ, (255, 168, 40), 0), 'uva': (LATARIA, (92, 40, 112), 0),
+    'verde': (LATARIA, (40, 122, 74), 0), 'faixa': (LATARIA, (170, 24, 30), 0), 'cinza': (LATARIA, (110, 114, 122), 0), 'bau': (LATARIA, (232, 233, 236), 0), 'metal': (LATARIA, (120, 122, 128), 0),
 }
 NOMES = list(PECAS)
 ID = {n: i for i, n in enumerate(NOMES)}
@@ -297,10 +303,139 @@ def tubo(bm, L, pts, raio, peca, n=6):
         f[L] = ID[peca]
 
 
+def inclinada(bm, L, c, h, peca, giroX, bisel=0.0, segs=1):
+    """Caixa inclinada em torno de X (encosto, volante, painel)."""
+    fs = caixa(bm, L, (0, 0, 0), h, peca, bisel, 0.0, segs)
+    ca, sa = math.cos(giroX), math.sin(giroX)
+    for v in {v for f in fs for v in f.verts}:
+        x, y, z = v.co
+        v.co = Vector((c[0] + x, c[1] + y * ca - z * sa, c[2] + y * sa + z * ca))
+    return fs
+
+
+def juntas(nome):
+    """Pontos que o jogo usa: dobradiça da porta da frente (x, y, z), centro do volante e quadril do motorista (lado esquerdo = x positivo)."""
+    if nome in PESADOS:
+        return PESADOS[nome]['juntas']
+    t = TIPOS[BASE.get(nome, nome)]
+    F = Forma(t)
+    b = t['portas'][-1][1]
+    q = (t['W'] * 0.42, min(t['base'] + 0.30, t['teto'] - 0.90), b - 0.66)
+    return (F.em('larg', b) * 0.955, 0.0, b - 0.012), (q[0], q[1] + 0.36, q[2] + 0.40), q
+
+
+def cadeira(bm, L, q, larg=0.235):
+    caixa(bm, L, (q[0], q[1] - 0.155, q[2] + 0.10), (larg, 0.065, 0.25), 'estofado', 0.04, 0, 2)
+    inclinada(bm, L, (q[0], q[1] + 0.16, q[2] - 0.215), (larg * 0.96, 0.31, 0.055), 'estofado', -0.24, 0.035, 2)
+    if larg < 0.4:
+        inclinada(bm, L, (q[0], q[1] + 0.535, q[2] - 0.315), (0.13, 0.075, 0.04), 'estofado', -0.24, 0.03, 1)
+
+
+def volante(bm, L, parte, c, inc=math.radians(28), raio=0.175, giro=None):
+    n, m = 18, 5
+    cima, eixo = Vector((0, math.cos(inc), math.sin(inc))), Vector((0, -math.sin(inc), math.cos(inc)))
+    aneis = []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        r = Vector((math.cos(a), 0, 0)) + cima * math.sin(a)
+        aneis.append([bm.verts.new(Vector(c) + r * raio + (r * math.cos(6.28318 * j / m) + eixo * math.sin(6.28318 * j / m)) * 0.015) for j in range(m)])
+    novas = []
+    for k in range(n):
+        for j in range(m):
+            novas.append(bm.faces.new((aneis[k][j], aneis[(k + 1) % n][j], aneis[(k + 1) % n][(j + 1) % m], aneis[k][(j + 1) % m])))
+    for f in novas:
+        f[L] = ID['painel']
+    novas += list(inclinada(bm, L, c, (0.055, 0.045, 0.018), 'plastico', inc, 0.012))
+    for s in (1, -1):
+        novas += list(inclinada(bm, L, (c[0] + s * 0.11, c[1], c[2]), (0.06, 0.014, 0.008), 'cinza', inc))
+    novas += list(inclinada(bm, L, Vector(c) - cima * 0.10, (0.014, 0.07, 0.008), 'cinza', inc))
+    for f in novas:
+        f[parte] = PARTES['SteeringWheel']
+    tubo(bm, L, [Vector(c) + eixo * 0.02, Vector(c) + eixo * 0.20 - cima * 0.03], 0.035, 'plastico', 7)
+
+
+def cabine(bm, L, parte, t, F, base, nome, zr, zf, portas):
+    """Interior de carro: forro acompanhando a lataria por dentro, assoalho, bancos, painel, volante; e as portas viram peças à parte."""
+    dob, vol, q = juntas(nome)
+    W, yb = t['W'], t['base']
+    # porta = tudo o que está dentro do contorno dela, vidro e maçaneta inclusive
+    for f in bm.faces:
+        c = f.calc_center_median()
+        for s, za, zb, poli in portas:
+            if c.x * s > W * 0.30 and dentro((c.z, c.y), poli):
+                f[parte] = PARTES[('Door_F' if zb > 0.3 else 'Door_R') + ('L' if s > 0 else 'R')]
+    bm.normal_update()
+    arv = BVHTree.FromBMesh(base)
+    pele = [f for f in bm.faces if zr - 0.02 < f.calc_center_median().z < zf + 0.03 and f.calc_center_median().y > yb + 0.10 and f[L] not in (ID['vidro_t'], ID['poco'], ID['cacamba'])
+            and (arv.find_nearest(f.calc_center_median())[3] or 0) < 0.016]
+    copia = {}
+    novos = []
+    for f in pele:
+        vs = []
+        for v in f.verts:
+            k = (v, f[parte])
+            if k not in copia:
+                copia[k] = bm.verts.new(v.co - v.normal * (0.045 if f[parte] else 0.03))
+            vs.append(copia[k])
+        novos.append((vs[::-1], f[parte], 'forro'))
+    # espessura: beira da porta e batente
+    for e in [e for e in bm.edges if len(e.link_faces) == 2 and e.link_faces[0][parte] != e.link_faces[1][parte]]:
+        for f in e.link_faces:
+            a, b = e.verts
+            s = 1 if a.co.x > 0 else -1
+            va, vb = bm.verts.new(a.co - Vector((s * 0.05, 0, 0))), bm.verts.new(b.co - Vector((s * 0.05, 0, 0)))
+            novos += [((a, b, vb, va), f[parte], 'fresta'), ((a, va, vb, b), f[parte], 'fresta')]
+    for vs, p, peca in novos:
+        try:
+            f = bm.faces.new(vs)
+        except ValueError:  # a segunda face com os mesmos vértices: copia os vértices
+            f = bm.faces.new([bm.verts.new(v.co) for v in vs])
+        f[L], f[parte] = ID[peca], p
+    li = W * 0.90
+    caixa(bm, L, (0, yb + 0.065, (zr + zf) / 2), (li * 0.94, 0.012, (zf - zr) / 2), 'forro')
+    # painel do para-brisa até o volante
+    zp, yp = vol[2] + 0.13, min(F.em('cintura', zf - 0.12), vol[1] + 0.06)
+    caixa(bm, L, (0, yp - 0.10, (zp + zf) / 2 + 0.02), (li * 0.93, 0.10, max(0.05, (zf - zp) / 2 + 0.02)), 'painel', 0.035, 0, 2)
+    # parede corta-fogo: do assoalho até a base do para-brisa (de dentro não se vê o vão do motor)
+    n = 9
+    for k in range(n):  # em gomos: a altura acompanha a curva do capô
+        x = li * 0.97 * (2 * (k + 0.5) / n - 1)
+        topo = arv.ray_cast(Vector((x, 2.0, zf + 0.06)), Vector((0, -1, 0)))[0]
+        yc = (topo.y if topo else F.em('cintura', zf)) - 0.004
+        caixa(bm, L, (x, (yb + 0.05 + yc) / 2, zf + 0.05), (li * 0.97 / n + 0.004, (yc - yb - 0.05) / 2, 0.010), 'painel')
+        caixa(bm, L, (x, yc - 0.022, zf - 0.03), (li * 0.97 / n + 0.004, 0.010, 0.08), 'painel')
+    caixa(bm, L, (0, yp - 0.30, zp + 0.10), (0.15, 0.16, 0.10), 'painel', 0.02)
+    caixa(bm, L, (vol[0], yp + 0.015, zp + 0.02), (0.15, 0.035, 0.05), 'painel', 0.02)
+    inclinada(bm, L, (vol[0], yp + 0.012, zp - 0.034), (0.115, 0.026, 0.003), 'mostrador', 0.2)
+    caixa(bm, L, (0, yp - 0.045, zp - 0.008), (0.10, 0.045, 0.006), 'mostrador')
+    caixa(bm, L, (0, q[1] - 0.17, q[2] + 0.10), (0.085, 0.10, 0.36), 'painel', 0.02)
+    tubo(bm, L, [(0, q[1] - 0.07, q[2] + 0.32), (0, q[1] + 0.05, q[2] + 0.30)], 0.013, 'plastico', 5)
+    caixa(bm, L, (0, q[1] + 0.065, q[2] + 0.298), (0.022, 0.026, 0.022), 'plastico', 0.012)
+    for s in (1, -1):
+        cadeira(bm, L, (s * q[0], q[1], q[2]))
+    if q[2] - 0.80 - 0.30 > zr - 0.12 and nome not in ('esportivo', 'picape', 'furgao', 'ambulancia'):
+        cadeira(bm, L, (0, q[1] + 0.02, max(q[2] - 0.80, zr + 0.30)), W * 0.74)
+    if t.get('alto'):  # furgão: parede atrás dos bancos
+        caixa(bm, L, (0, (yb + t['teto']) / 2, zr), (li * 0.80, (t['teto'] - yb) / 2 - 0.08, 0.012), 'forro')
+    else:
+        caixa(bm, L, (0, (yb + F.em('cintura', zr + 0.1)) / 2, zr + 0.02), (li * 0.88, (F.em('cintura', zr + 0.1) - yb) / 2 - 0.03, 0.012), 'forro')
+        caixa(bm, L, (0, F.em('cintura', zr + 0.1) - 0.04, zr + 0.12), (li * 0.84, 0.012, 0.13), 'forro')
+    volante(bm, L, parte, vol)
+    caixa(bm, L, (0, F.yBorda(zf - 0.55) - 0.09, zf - 0.55), (0.10, 0.028, 0.008), 'espelho', 0.006)
+
+
+BASE = {'taxi': 'sedan', 'viatura': 'sedan', 'ambulancia': 'furgao'}  # variações da mesma lataria
+
+
 def corpo(nome, perto):
-    t = TIPOS['sedan' if nome == 'taxi' else nome]
+    if nome in PESADOS:
+        return PESADOS[nome]['faz'](nome, perto)
+    t = TIPOS[BASE.get(nome, nome)]
     F = Forma(t)
     bm, L = F.malha(perto)
+    parte = bm.faces.layers.int.new('parte')
+    portasP = []
+    VT = 'vidro_t' if perto else 'vidro'
     base = bm.copy()  # superfície lisa: dela saem as normais finais
     R = Recorte(bm, L)
     W, C, cy = t['W'], t['L'], t['base'] + 0.08
@@ -323,7 +458,7 @@ def corpo(nome, perto):
                 y1, yb = F.yBorda(z) - 0.042, F.em('cintura', z) + 0.028
                 baixo.append((z, yb))
                 cima.append((z, max(y1, yb + 0.012)))
-            R.embute(R.corta(arredonda(baixo + cima[::-1], 0.035, 2) if perto else baixo + cima[::-1], (2, 1), lado(s)), 'vidro', aba=0.014 if perto else 0.02)
+            R.embute(R.corta(arredonda(baixo + cima[::-1], 0.035, 2) if perto else baixo + cima[::-1], (2, 1), lado(s)), VT, aba=0.014 if perto else 0.02)
 
     # para-brisa e vidro de trás (vistos de frente/trás; a coluna acompanha a dobra do teto)
     zs = F.z
@@ -339,7 +474,7 @@ def corpo(nome, perto):
         poli = [(x, yy) for x, yy in zip(xs, ys)] + [(-x, yy) for x, yy in zip(xs[::-1], ys[::-1])]
         poli = arredonda(poli, 0.05, 2) if perto else poli
         fs = R.corta(poli, (0, 1), lambda f: filtro(f) and min(inicio, fim) - 0.1 < f.calc_center_median().z < max(inicio, fim) + 0.1 and f.normal.y > 0.02)
-        R.embute(fs, 'vidro', aba=0.016)
+        R.embute(fs, VT, aba=0.016)
 
     T = sorted(t['topo'])
     ys = [p[1] for p in T]
@@ -353,7 +488,7 @@ def corpo(nome, perto):
         parabrisa(False, T[va + 1][0] + 0.02, T[va][0], tras)
     else:  # furgão: duas janelas nas portas de trás
         for s in (1, -1):
-            R.embute(R.corta(arredonda([(s * 0.08, 0.55), (s * 0.66, 0.55), (s * 0.62, 1.05), (s * 0.08, 1.05)], 0.05, 2), (0, 1), tras), 'vidro')
+            R.embute(R.corta(arredonda([(s * 0.08, 0.55), (s * 0.66, 0.55), (s * 0.62, 1.05), (s * 0.08, 1.05)], 0.05, 2), (0, 1), tras), VT)
 
     # faróis, grade, placa, lanternas
     esp = nome == 'esportivo'
@@ -370,6 +505,8 @@ def corpo(nome, perto):
             for cx, r in ((c[0], hF * 0.27), (c[0] - W * 0.105, hF * 0.20)):
                 circ = [(s * cx + r * math.cos(a), c[1] - (c[0] - cx) * 0.18 + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
                 R.pinta(R.corta(circ, (0, 1), lambda f: frente(f) and f[L] == ID['lente']), 'farol')
+            pis = R.corta([(s * W * 0.86, yF - hF * 0.9), (s * W * 1.02, yF - hF * 0.9), (s * W * 1.02, yF + hF * 0.4), (s * W * 0.86, yF + hF * 0.4)], (0, 1), lambda f: frente(f) and f[L] == ID['lente'])
+            R.pinta(pis, 'pisca')
         else:
             R.pinta(fs, 'farol')
     yb = t['base']
@@ -443,6 +580,7 @@ def corpo(nome, perto):
                     yE = cy + math.sqrt(max(corte**2 - (za + t['rZ']) ** 2, 0))
                     p = p[:-1] + [(za, yE)] + circ[::-1] + [(zE, embaixo)]
                 fresta(p, (2, 1), lado(s))
+                portasP.append((s, a, b, encolhe(p, 0.0045)))
                 zm = a + 0.13 if b > 0 or len(t['portas']) == 1 else a + 0.12
                 ym = F.em('cintura', zm) - 0.075
                 x = F.em('larg', zm) * 0.985
@@ -519,7 +657,7 @@ def corpo(nome, perto):
     for s in (1, -1):
         if perto:
             caixa(bm, L, (s * (xm + 0.085), ym, zm), (0.095, 0.062, 0.045), 'pintura', 0.035, s * 0.12, 3)
-            caixa(bm, L, (s * (xm + 0.09), ym, zm - 0.043), (0.078, 0.047, 0.006), 'vidro', 0.004, s * 0.12, 1)
+            caixa(bm, L, (s * (xm + 0.09), ym, zm - 0.043), (0.078, 0.047, 0.006), 'espelho', 0.004, s * 0.12, 1)
             tubo(bm, L, [(s * (xm - 0.06), ym - 0.05, zm + 0.01), (s * (xm + 0.03), ym - 0.035, zm + 0.005)], 0.016, 'plastico', 5)
         else:
             caixa(bm, L, (s * (xm + 0.07), ym, zm), (0.08, 0.055, 0.04), 'pintura')
@@ -561,10 +699,278 @@ def corpo(nome, perto):
         caixa(bm, L, (0, y + 0.115, -C + 0.17), (W * 0.78, 0.013, 0.10), 'pintura', 0.010 if perto else 0)
         for s in (1, -1):
             caixa(bm, L, (s * W * 0.55, y + 0.05, -C + 0.19), (0.013, 0.060, 0.050), 'pintura')
+    if nome in ('viatura', 'ambulancia'):  # faixas e barra de luz (a lâmpada que pisca é do jogo)
+        a, b = (0.24, 0.40) if nome == 'viatura' else (0.42, 0.62)
+        for s in (1, -1):
+            for y0, y1, cor in ((yb + a, yb + b, 'faixa'), (yb + b + 0.02, yb + b + 0.05, 'cinza')):
+                R.pinta(R.corta([(-C, y0), (C - 0.55, y0), (C - 0.40, y1), (-C, y1)], (2, 1), lambda f, s=s: lado(s)(f) and f[L] == ID['pintura']), cor)
+        caixa(bm, L, (0, teto + 0.012, -0.2), (0.52, 0.016, 0.10), 'plastico')
+        if nome == 'ambulancia':  # cruz nas laterais do baú
+            for s in (1, -1):
+                for hz, hy in ((0.20, 0.065), (0.065, 0.20)):
+                    R.pinta(R.corta([(-1.5 - hz, 0.80 - hy), (-1.5 + hz, 0.80 - hy), (-1.5 + hz, 0.80 + hy), (-1.5 - hz, 0.80 + hy)], (2, 1), lambda f, s=s: lado(s)(f) and f[L] == ID['pintura']), 'faixa')
+    if perto:
+        zr = -0.66 if t.get('cacamba') else 0.36 if t.get('alto') else T[va][0] + 0.05
+        cabine(bm, L, parte, t, F, base, nome, zr, T[pb + 1][0] - 0.02, portasP)
+    marca_luzes(bm, L, parte)
     if nome == 'taxi':
         caixa(bm, L, (0, teto + 0.075, -0.15), (0.30, 0.075, 0.105), 'taxi', 0.030 if perto else 0)
         caixa(bm, L, (0, teto + 0.004, -0.15), (0.20, 0.012, 0.08), 'plastico')
     return bm, base, L
+
+
+def marca_luzes(bm, L, parte):
+    for f in bm.faces:
+        if f[L] == ID['lanterna']:
+            f[parte] = PARTES['BrakeLights']
+        elif f[L] == ID['pisca']:
+            f[parte] = PARTES['Indicator_L' if f.calc_center_median().x > 0 else 'Indicator_R']
+
+
+# ---------------- ônibus, caminhão e moto ----------------
+def retangulo(x0, y0, x1, y1):
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def rodas_pesadas(bm, L, R, W, cy, r, zs):
+    """Caixas de roda em arco nas laterais."""
+    for s in (1, -1):
+        for z in zs:
+            arco = [(z + (r + 0.09) * math.cos(a), cy + (r + 0.09) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
+            fs = R.corta(arco, (2, 1), lambda f, s=s: f.calc_center_median().x * s > W * 0.72)
+            bmesh.ops.delete(bm, geom=fs, context='FACES')
+            caixa(bm, L, (s * W * 0.66, cy + 0.1, z), (0.02, r, r + 0.12), 'poco')
+            caixa(bm, L, (s * W * 0.82, cy + r + 0.09, z), (W * 0.17, 0.01, r * 0.8), 'poco')
+            for k in (1, -1):
+                caixa(bm, L, (s * W * 0.82, cy + r * 0.58, z + k * (r + 0.09)), (W * 0.17, r * 0.55, 0.01), 'poco')
+
+
+def placa_traseira(bm, L, y, z, s):
+    caixa(bm, L, (0, y, z), (0.20, 0.065, 0.006), 'placa')
+    caixa(bm, L, (0, y + 0.050, z + s * 0.0045), (0.196, 0.013, 0.004), 'azul')
+    for k in range(7):
+        caixa(bm, L, (-0.150 + 0.050 * k, y - 0.012, z + s * 0.0045), (0.015, 0.026, 0.004), 'letra')
+
+
+def onibus(nome, perto):
+    P = PESADOS[nome]
+    t = P['t']
+    F = Forma(t)
+    bm, L = F.malha(perto)
+    parte = bm.faces.layers.int.new('parte')
+    base = bm.copy()
+    R = Recorte(bm, L)
+    W, C, yb = t['W'], t['L'], t['base']
+    lado = lambda s: (lambda f: f.normal.x * s > 0.3 and f.calc_center_median().x * s > W * 0.4)
+    frente, tras = (lambda f: f.normal.z > 0.3 and f.calc_center_median().z > 0), (lambda f: f.normal.z < -0.3 and f.calc_center_median().z < 0)
+    VT = 'vidro_t' if perto else 'vidro'
+    pint = lambda filtro: (lambda f: filtro(f) and f[L] == ID['pintura'])
+    portas = [(4.25, 5.20), (-0.55, 0.60)]
+    for s in (1, -1):
+        if s < 0:  # portas do lado da calçada (direita)
+            for a, b in portas:
+                m = (a + b) / 2
+                for x0, x1 in ((a, m - 0.02), (m + 0.02, b)):
+                    R.embute(R.corta(retangulo(x0, yb + 0.12, x1, 2.10), (2, 1), lado(s)), VT, 'plastico', 0.035, 0.02)
+        z = 5.15
+        while z - 1.18 > -C + 0.35:  # janelas
+            a, b = z - 1.14, z - 0.04
+            if s > 0 or all(b < p[0] - 0.02 or a > p[1] + 0.02 for p in portas):
+                R.embute(R.corta(retangulo(a, 1.02, b, 1.98), (2, 1), lado(s)), VT, 'borracha', 0.03, 0.012)
+            z -= 1.18
+        # pintura: faixa uva subindo para trás e filete verde
+        R.pinta(R.corta([(-C - .1, yb), (1.8, yb), (-0.6, 0.92), (-C - .1, 0.92)], (2, 1), pint(lado(s))), 'uva')
+        R.pinta(R.corta([(1.95, yb), (2.35, yb), (-0.1, 0.92), (-0.45, 0.92)], (2, 1), pint(lado(s))), 'verde')
+    R.embute(R.corta(arredonda(retangulo(-1.12, 0.78, 1.12, 2.02), 0.10), (0, 1), frente), VT, 'borracha', 0.03, 0.01)
+    R.embute(R.corta(arredonda(retangulo(-0.95, 2.10, 0.95, 2.38), 0.04), (0, 1), frente), 'grade', 'borracha', 0.02, 0.008)
+    R.embute(R.corta(arredonda(retangulo(-0.90, 1.15, 0.90, 1.95), 0.08), (0, 1), tras), 'vidro', 'borracha', 0.03, 0.01)
+    R.pinta(R.corta(retangulo(-1.3, yb, 1.3, 0.70), (0, 1), pint(tras)), 'uva')
+    zf = lambda y: max(v.co.z for v in base.verts if abs(v.co.y - y) < 0.25)
+    if perto:  # itinerário em lâmpadas: "CENTRO" desenhado em pontos
+        letras = {'C': '111100100100111', 'E': '111100111100111', 'N': '101111111111101', 'T': '111010010010010', 'R': '110101110101101', 'O': '111101101101111'}
+        x, zl = -0.72, float(np.interp(2.24, *zip(*sorted((v.co.y, v.co.z) for v in base.verts if v.co.z > C - 0.6 and abs(v.co.x) < 0.3)))) + 0.004
+        for ch in 'CENTRO':
+            for i, c in enumerate(letras[ch]):
+                if c == '1':
+                    caixa(bm, L, (x + (i % 3) * 0.055, 2.33 - (i // 3) * 0.042, zl), (0.020, 0.016, 0.012), 'letreiro')
+            x += 0.25
+    for s in (1, -1):
+        for x, w, peca in ((0.98, 0.13, 'farol'), (0.74, 0.08, 'farol'), (1.16, 0.035, 'pisca')):
+            R.embute(R.corta(arredonda(retangulo(s * x - w, 0.36, s * x + w, 0.56), 0.03, 2), (0, 1), frente), peca, 'cromado', 0.012, 0.006)
+        for y0, y1, peca in ((0.95, 1.20, 'lanterna'), (0.76, 0.93, 'pisca'), (0.60, 0.74, 're')):
+            R.embute(R.corta(retangulo(s * 1.10 - 0.08, y0, s * 1.10 + 0.08, y1), (0, 1), tras), peca, 'plastico', 0.012, 0.006)
+        caixa(bm, L, (s * (W + 0.16), 1.75, C - 0.05), (0.07, 0.17, 0.035), 'plastico', 0.02)
+        caixa(bm, L, (s * (W + 0.16), 1.75, C - 0.088), (0.055, 0.15, 0.004), 'espelho')
+        tubo(bm, L, [(s * (W - 0.05), 2.12, C - 0.12), (s * (W + 0.14), 2.02, C - 0.03), (s * (W + 0.16), 1.9, C - 0.04)], 0.016, 'plastico', 5)
+    R.embute(R.corta(retangulo(-0.55, 0.12, 0.55, 0.34), (0, 1), frente), 'grade', 'plastico', 0.02, 0.012)
+    placa_traseira(bm, L, 0.50, -C - 0.012, -1)
+    placa_traseira(bm, L, 0.60, C + 0.012, 1)
+    caixa(bm, L, (0, t['teto'] + 0.07, -1.6), (0.75, 0.09, 1.0), 'bau', 0.04)
+    rodas_pesadas(bm, L, R, W, P['cy'], P['rR'], P['rZs'])
+    if perto:
+        pele = [f for f in bm.faces if f[L] in (ID['pintura'], ID['uva'], ID['verde']) and f.calc_center_median().y > yb + 0.15]
+        bm.normal_update()
+        cop = {}
+        novas = []
+        for f in pele:
+            for v in f.verts:
+                if v not in cop:
+                    cop[v] = v.co - v.normal * 0.04
+            novas.append([cop[v] for v in reversed(f.verts)])
+        for vs in novas:
+            bm.faces.new([bm.verts.new(v) for v in vs])[L] = ID['forro']
+        caixa(bm, L, (0, yb + 0.16, 0), (W * 0.96, 0.015, C - 0.1), 'cinza')
+        for s in (1, -1):
+            for z in np.arange(-4.7, 3.6, 0.86):
+                if s < 0 and -1.0 < z < 0.8:
+                    continue
+                caixa(bm, L, (s * 0.75, 0.52, z + 0.04), (0.36, 0.04, 0.21), 'uva', 0.02)
+                inclinada(bm, L, (s * 0.75, 0.86, z - 0.20), (0.36, 0.31, 0.03), 'uva', -0.16, 0.02)
+            tubo(bm, L, [(s * 0.36, 2.12, -4.9), (s * 0.36, 2.12, 4.0)], 0.016, 'letreiro', 5)
+            for z in (-3.6, -1.6, 0.8, 2.8):
+                tubo(bm, L, [(s * 0.36, yb + 0.17, z), (s * 0.36, 2.3, z)], 0.016, 'letreiro', 5)
+        dob, vol, q = P['juntas']
+        cadeira(bm, L, q)
+        volante(bm, L, parte, vol, raio=0.175)
+        caixa(bm, L, (0, vol[1] - 0.16, vol[2] + 0.24), (W * 0.90, 0.11, 0.10), 'painel', 0.03)
+    marca_luzes(bm, L, parte)
+    return bm, base, L
+
+
+def caminhao(nome, perto):
+    P = PESADOS[nome]
+    t = P['t']
+    F = Forma(t)
+    bm, L = F.malha(perto)
+    parte = bm.faces.layers.int.new('parte')
+    zc = P['zc']
+    for v in bm.verts:
+        v.co.z += zc
+    base = bm.copy()
+    R = Recorte(bm, L)
+    W, yb, zf, zt = t['W'], t['base'], zc + t['L'], zc - t['L']
+    lado = lambda s: (lambda f: f.normal.x * s > 0.3 and f.calc_center_median().x * s > W * 0.4)
+    frente = lambda f: f.normal.z > 0.2 and f.calc_center_median().z > zc
+    VT = 'vidro_t' if perto else 'vidro'
+    porta = []
+    for s in (1, -1):
+        R.embute(R.corta(arredonda([(zt + 0.42, 1.02), (zf - 0.22, 0.94), (zf - 0.38, 1.66), (zt + 0.42, 1.66)], 0.05, 2), (2, 1), lado(s)), VT, 'borracha', 0.02, 0.01)
+        poli = [(zt + 0.34, yb + 0.55), (zf - 0.16, yb + 0.55), (zf - 0.16, 0.94), (zf - 0.34, 1.73), (zt + 0.34, 1.73)]
+        if perto:
+            R.corta(poli, (2, 1), lado(s))
+            P2 = encolhe(poli, 0.012)
+            R.corta(P2, (2, 1), lado(s))
+            for f in bm.faces:
+                c = f.calc_center_median()
+                if lado(s)(f) and dentro((c.z, c.y), poli) and not dentro((c.z, c.y), P2):
+                    f[L] = ID['fresta']
+            caixa(bm, L, (s * (W + 0.006), 0.80, zt + 0.52), (0.014, 0.018, 0.09), 'plastico', 0.008)
+        caixa(bm, L, (s * (W + 0.15), 1.35, zf - 0.20), (0.075, 0.20, 0.04), 'plastico', 0.02)
+        caixa(bm, L, (s * (W + 0.15), 1.35, zf - 0.244), (0.06, 0.18, 0.004), 'espelho')
+        tubo(bm, L, [(s * (W - 0.05), 1.56, zf - 0.22), (s * (W + 0.15), 1.50, zf - 0.20)], 0.014, 'plastico', 5)
+        caixa(bm, L, (s * W * 0.86, yb + 0.30, zt + 0.72), (0.16, 0.025, 0.28), 'plastico', 0.01)
+        for x, w, peca in ((0.78, 0.16, 'farol'), (1.00, 0.045, 'pisca')):
+            R.embute(R.corta(arredonda(retangulo(s * x - w, 0.28, s * x + w, 0.46), 0.03, 2), (0, 1), frente), peca, 'cromado', 0.012, 0.006)
+    R.embute(R.corta(arredonda(retangulo(-0.92, 0.98, 0.92, 1.68), 0.08), (0, 1), frente), VT, 'borracha', 0.03, 0.01)
+    R.embute(R.corta(arredonda(retangulo(-0.55, 0.50, 0.55, 0.84), 0.04), (0, 1), frente), 'grade', 'cromado', 0.02, 0.012)
+    R.pinta(R.corta(retangulo(-2, yb - 1, 2, 0.20), (0, 1), lambda f: f.calc_center_median().z > zf - 0.3), 'plastico')
+    rodas_pesadas(bm, L, R, W, P['cy'], P['rR'], P['rZs'][:1])
+    # chassi e baú
+    a, b = P['bau']
+    for s in (1, -1):
+        caixa(bm, L, (s * 0.42, 0.10, (a + zc) / 2), (0.06, 0.11, (zc - a) / 2), 'plastico')
+        caixa(bm, L, (s * 0.88, -0.02, (a + b) / 2 + 0.15), (0.05, 0.14, 0.55), 'metal', 0.02)  # tanque e caixa de ferramentas
+    m = (a + b) / 2
+    caixa(bm, L, (0, 1.42, m), (1.10, 1.14, (b - a) / 2), 'bau', 0.025, 0, 1)
+    for s in (1, -1):
+        for y in (0.30, 2.54):
+            caixa(bm, L, (s * 1.105, y, m), (0.012, 0.03, (b - a) / 2 - 0.01), 'metal')
+        caixa(bm, L, (s * 1.108, 1.35, m), (0.004, 0.20, (b - a) / 2 - 0.4), 'verde')
+        caixa(bm, L, (s * 0.55, 1.42, a - 0.004), (0.52, 1.08, 0.006), 'metal')
+        tubo(bm, L, [(s * 0.10, 0.36, a - 0.025), (s * 0.10, 2.46, a - 0.025)], 0.014, 'cromado', 5)
+        for x, peca in ((0.95, 'lanterna'), (0.76, 'pisca')):
+            caixa(bm, L, (s * x, 0.06, a - 0.02), (0.085, 0.05, 0.02), peca)
+    caixa(bm, L, (0, -0.12, a + 0.02), (1.0, 0.05, 0.03), 'metal')
+    for k in range(8):  # para-choque zebrado
+        caixa(bm, L, (-0.875 + 0.25 * k, -0.12, a - 0.012), (0.06, 0.05, 0.004), 'faixa')
+    placa_traseira(bm, L, 0.06, a - 0.02, -1)
+    placa_traseira(bm, L, 0.10, zf + 0.012, 1)
+    if perto:
+        pele = [f for f in bm.faces if f[L] == ID['pintura'] and f.calc_center_median().y > yb + 0.5]
+        bm.normal_update()
+        novas = [[v.co - v.normal * 0.035 for v in reversed(f.verts)] for f in pele]
+        for vs in novas:
+            bm.faces.new([bm.verts.new(v) for v in vs])[L] = ID['forro']
+        dob, vol, q = P['juntas']
+        caixa(bm, L, (0, q[1] - 0.26, zc), (W * 0.92, 0.02, t['L'] - 0.08), 'forro')
+        for s in (1, -1):
+            cadeira(bm, L, (s * q[0], q[1], q[2]))
+        caixa(bm, L, (0, vol[1] - 0.12, vol[2] + 0.22), (W * 0.88, 0.12, 0.10), 'painel', 0.03)
+        volante(bm, L, parte, vol)
+    marca_luzes(bm, L, parte)
+    return bm, base, L
+
+
+def moto(nome, perto):
+    """Moto de entrega 160: quadro, motor, tanque pintado, banco, guidão, escapamento e baú."""
+    bm = bmesh.new()
+    L = bm.faces.layers.int.new('peca')
+    parte = bm.faces.layers.int.new('parte')
+    n = 8 if perto else 4
+    b = 0.03 if perto else 0
+    yR, zR = -0.25, 0.65  # eixo das rodas (o chão fica em -0,55)
+    for s in (1, -1):
+        tubo(bm, L, [(s * 0.09, yR, zR), (s * 0.09, 0.10, zR - 0.13), (s * 0.08, 0.42, zR - 0.26)], 0.026, 'cromado', n)
+        tubo(bm, L, [(s * 0.10, yR, -zR), (s * 0.10, yR + 0.02, -0.15)], 0.024, 'plastico', n)
+        tubo(bm, L, [(s * 0.13, yR + 0.04, -zR + 0.04), (s * 0.13, 0.20, -0.44)], 0.030, 'grade', n)
+        tubo(bm, L, [(s * 0.02, 0.46, zR - 0.28), (s * 0.20, 0.52, zR - 0.26), (s * 0.36, 0.50, zR - 0.36)], 0.014, 'plastico', n)
+        tubo(bm, L, [(s * 0.27, 0.51, zR - 0.31), (s * 0.38, 0.497, zR - 0.375)], 0.020, 'borracha', n)
+        tubo(bm, L, [(s * 0.24, 0.52, zR - 0.28), (s * 0.30, 0.70, zR - 0.30)], 0.007, 'plastico', 4)
+        caixa(bm, L, (s * 0.31, 0.72, zR - 0.30), (0.055, 0.035, 0.012), 'plastico', 0.01 if perto else 0)
+        caixa(bm, L, (s * 0.31, 0.72, zR - 0.314), (0.046, 0.028, 0.003), 'espelho')
+        caixa(bm, L, (s * 0.19, -0.24, 0.02), (0.06, 0.013, 0.025), 'borracha')
+        caixa(bm, L, (s * 0.17, 0.32, zR - 0.20), (0.035, 0.022, 0.02), 'pisca')
+        caixa(bm, L, (s * 0.15, 0.20, -0.86), (0.035, 0.022, 0.02), 'pisca')
+        caixa(bm, L, (s * 0.115, 0.12, -0.22), (0.02, 0.09, 0.17), 'pintura', b * 0.6)
+    tubo(bm, L, [(0, 0.40, zR - 0.27), (0, 0.24, 0.10), (0, 0.18, -0.35), (0, 0.22, -0.82)], 0.030, 'plastico', n)
+    tubo(bm, L, [(0, 0.36, zR - 0.27), (0, -0.10, 0.30), (0, -0.28, 0.12)], 0.026, 'plastico', n)
+    caixa(bm, L, (0, -0.12, 0.06), (0.12, 0.13, 0.15), 'metal', b)
+    inclinada(bm, L, (0, 0.03, 0.17), (0.085, 0.10, 0.075), 'cinza', 0.5, b * 0.5)
+    caixa(bm, L, (0, 0.315, 0.17), (0.135, 0.095, 0.23), 'pintura', 0.07 if perto else 0.03, 0, 3 if perto else 1)
+    caixa(bm, L, (0, 0.265, -0.30), (0.125, 0.045, 0.30), 'estofado', 0.035 if perto else 0, 0, 2)
+    caixa(bm, L, (0, 0.20, -0.74), (0.09, 0.05, 0.16), 'pintura', b)
+    caixa(bm, L, (0, 0.17, -0.90), (0.075, 0.03, 0.02), 'lanterna')
+    caixa(bm, L, (0, 0.10, -0.90), (0.10, 0.05, 0.005), 'placa')
+    for z, y in ((zR, yR + 0.33), (-zR - 0.06, yR + 0.35)):  # para-lamas
+        for k in range(-2, 3):
+            a = k * 0.34 + (0 if z > 0 else 0.25)
+            inclinada(bm, L, (0, yR + 0.345 * math.cos(a), (zR if z > 0 else -zR) - 0.345 * math.sin(a)), (0.065, 0.008, 0.062), 'pintura', -a)
+    caixa(bm, L, (0, 0.36, zR - 0.15), (0.105, 0.09, 0.05), 'pintura', b)
+    caixa(bm, L, (0, 0.36, zR - 0.098), (0.075, 0.062, 0.006), 'farol', 0.004)
+    inclinada(bm, L, (0, 0.50, zR - 0.20), (0.09, 0.05, 0.02), 'plastico', -0.5, b * 0.4)
+    tubo(bm, L, [(-0.10, -0.12, 0.20), (-0.14, -0.27, 0.10), (-0.16, -0.26, -0.30), (-0.17, -0.18, -0.80)], 0.026, 'cromado', n)
+    tubo(bm, L, [(-0.165, -0.235, -0.38), (-0.175, -0.17, -0.86)], 0.045, 'plastico', n)
+    caixa(bm, L, (0, 0.29, -0.72), (0.12, 0.012, 0.14), 'metal')
+    for s in (1, -1):
+        tubo(bm, L, [(s * 0.10, 0.20, -0.62), (s * 0.10, 0.29, -0.66)], 0.010, 'metal', 4)
+    caixa(bm, L, (0, 0.52, -0.74), (0.22, 0.22, 0.21), 'faixa', 0.03 if perto else 0)  # baú de entrega
+    caixa(bm, L, (0, 0.52, -0.953), (0.15, 0.10, 0.003), 'bau')
+    marca_luzes(bm, L, parte)
+    return bm, None, L
+
+
+# medidas dos que não nascem do molde de carro; juntas = dobradiça, volante, quadril
+PESADOS = {
+    'onibus': dict(faz=onibus, t=dict(W=1.25, L=5.60, base=-0.17, teto=2.55, rR=0.50, rZ=3.4, rw=1.16,
+                                      topo=[(-5.60, 0.2), (-5.59, 2.20), (-5.50, 2.44), (-5.2, 2.53), (5.10, 2.55), (5.36, 2.47), (5.48, 2.15), (5.56, 1.0), (5.60, 0.1)],
+                                      cintura=[(-5.60, 0.15), (-5.55, 0.80), (5.45, 0.80), (5.56, 0.5), (5.60, 0.05)]),
+                   rR=0.50, rW=0.30, cy=-0.05, rZs=(3.15, -2.75), juntas=((1.2, 0, 5.0), (0.70, 1.02, 5.02), (0.70, 0.66, 4.62))),
+    'caminhao': dict(faz=caminhao, t=dict(W=1.02, L=0.92, base=-0.18, teto=1.82, rR=0.42, rZ=9, rw=0.93,
+                                          topo=[(-0.92, 0.2), (-0.915, 1.60), (-0.84, 1.76), (-0.6, 1.81), (0.34, 1.82), (0.52, 1.74), (0.80, 0.98), (0.88, 0.80), (0.92, 0.1)],
+                                          cintura=[(-0.92, 0.15), (-0.89, 0.82), (0.72, 0.80), (0.87, 0.60), (0.92, 0.05)]),
+                     zc=2.55, rR=0.42, rW=0.26, cy=-0.13, rZs=(2.35, -1.75), bau=(-3.35, 1.50), juntas=((1.0, 0, 3.3), (0.46, 1.06, 2.98), (0.46, 0.70, 2.58))),
+    'moto': dict(faz=moto, t=dict(base=-0.30), rR=0.30, rW=0.10, cy=-0.25, rZs=(0.65, -0.65), juntas=((0, 0, 0), (0, 0.50, 0.30), (0, 0.42, -0.22))),
+}
 
 
 def roda(raio, larg, perto, esporte):
@@ -639,7 +1045,9 @@ def roda(raio, larg, perto, esporte):
 
 
 # ---------------- normais, oclusão e saída ----------------
-def finaliza(bm, L, base=None, angulo=38, ao=True, chao=None):
+def finaliza(bm, L, base=None, angulo=38, ao=True, chao=None, so=None):
+    """Malha pronta para o .glb. `so`: 'vidros' = só o vidro transparente; 'opaco' = todo o resto; None = tudo."""
+    parte = bm.faces.layers.int.get('parte')
     bmesh.ops.triangulate(bm, faces=bm.faces, quad_method='BEAUTY')
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=2e-4)
     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -671,7 +1079,9 @@ def finaliza(bm, L, base=None, angulo=38, ao=True, chao=None):
                 r += s.normalized() * k
             return r.normalized()
     cosL = math.cos(math.radians(angulo))
-    arv = BVHTree.FromBMesh(bm)
+    # a luz atravessa o vidro transparente: ele não conta na oclusão
+    bm.verts.ensure_lookup_table()
+    arv = BVHTree.FromPolygons([v.co[:] for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces if f[L] != ID['vidro_t']])
     pos, nor, cor, inf, idx, mapa = [], [], [], [], [], {}
     # direções da oclusão: metade de cima da esfera, fixas
     dirs = []
@@ -684,6 +1094,9 @@ def finaliza(bm, L, base=None, angulo=38, ao=True, chao=None):
     for f in bm.faces:
         tri = []
         mat, c, pint = PECAS[NOMES[f[L]]]
+        if so and (mat == VIDRO_T) != (so == 'vidros'):
+            continue
+        mp = f[parte] if parte else 0
         for l in f.loops:
             v = l.vert
             n = lisa(v.co, f.normal) if lisa else None
@@ -710,42 +1123,56 @@ def finaliza(bm, L, base=None, angulo=38, ao=True, chao=None):
                             livre += w
                     cacheAO[ch] = 0.45 + 0.55 * (livre / tot if tot else 1)
                 k = cacheAO[ch]
-            chv = (v.index, round(n.x, 2), round(n.y, 2), round(n.z, 2), f[L])
+            chv = (v.index, round(n.x, 2), round(n.y, 2), round(n.z, 2), f[L], mp)
             if chv not in mapa:
                 mapa[chv] = len(pos)
                 pos.append(v.co[:])
                 nor.append(n[:])
                 cor.append([int(min(255, q * k)) for q in c] + [255])
-                inf.append((mat, pint if mat else -1))
+                inf.append((mat + mp * 0.05, pint if mat else -1))
             tri.append(mapa[chv])
         if len(set(tri)) == 3:
             idx.append(tri)
-    a = {'POSITION': np.array(pos, 'f4'), 'NORMAL': np.array(nor, 'f4'), 'COLOR_0': np.array(cor, 'u1'), 'TEXCOORD_1': np.array(inf, 'f4')}
+    P, N = np.array(pos, 'f4').reshape(-1, 3), np.abs(np.array(nor, 'f4').reshape(-1, 3))
+    e = N.argmax(1) if len(N) else np.zeros(0, int)  # UV em metros, projetada pelo eixo dominante (caixa)
+    uv = np.where((e == 0)[:, None], P[:, [2, 1]], np.where((e == 1)[:, None], P[:, [0, 2]], P[:, [0, 1]]))
+    a = {'POSITION': P, 'NORMAL': np.array(nor, 'f4'), 'TEXCOORD_0': uv.astype('f4'), 'COLOR_0': np.array(cor, 'u1'), 'TEXCOORD_1': np.array(inf, 'f4')}
     return a, np.array(idx)
 
 
 def main():
     saida = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '../../cpp/data/models/carros')
     os.makedirs(saida, exist_ok=True)
-    for nome in sys.argv[2:] or ['sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao']:
-        t = TIPOS['sedan' if nome == 'taxi' else nome]
+    pedidos = sys.argv[2:] or list(TODOS)
+    for nome in pedidos:
+        P = PESADOS.get(nome)
+        t = P['t'] if P else TIPOS[BASE.get(nome, nome)]
         g = Glb('Auto Theft Jundiai: tools/blender/carros.py')
         g.material('carro')
         conta = []
         for perto in (True, False):
             bm, base, L = corpo(nome, perto)
-            a, i = finaliza(bm, L, base, ao=True, chao=t['base'] - 0.25)
-            conta.append(len(i))
-            g.no(True, mesh=g.malha('corpo_perto' if perto else 'corpo_longe', a, i))
+            for so in (('opaco', 'vidros') if perto else (None,)):
+                a, i = finaliza(bm, L, base, ao=True, chao=-0.55, so=so)
+                if not len(i):  # moto: sem vidro; um triângulo nulo mantém a ordem das malhas
+                    a, i = {'POSITION': np.zeros((3, 3), 'f4'), 'NORMAL': np.tile(np.array([0, 1, 0], 'f4'), (3, 1)), 'TEXCOORD_0': np.zeros((3, 2), 'f4'), 'COLOR_0': np.zeros((3, 4), 'u1'), 'TEXCOORD_1': np.zeros((3, 2), 'f4')}, np.array([[0, 1, 2]])
+                conta.append(len(i))
+                g.no(True, mesh=g.malha({'opaco': 'corpo_perto', 'vidros': 'vidros_perto', None: 'corpo_longe'}[so], a, i))
         for perto in (True, False):
-            bm, L = roda(t['rR'], 0.22, perto, nome == 'esportivo')
+            bm, L = roda(P['rR'] if P else t['rR'], P['rW'] if P else 0.22, perto, nome in ('esportivo', 'moto'))
             a, i = finaliza(bm, L, None, 32, ao=False)
             conta.append(len(i))
             g.no(True, mesh=g.malha('roda_perto' if perto else 'roda_longe', a, i))
         arq = os.path.join(saida, nome + '.glb')
         g.salvar(arq)
-        print(f'{nome}: triângulos corpo {conta[0]}/{conta[1]} roda {conta[2]}/{conta[3]} · {os.path.getsize(arq) // 1024} KB', flush=True)
+        print(f'{nome}: triângulos corpo {conta[0]}+{conta[1]}/{conta[2]} roda {conta[3]}/{conta[4]} · {os.path.getsize(arq) // 1024} KB', flush=True)
+    with open(os.path.join(saida, 'carros.txt'), 'w') as f:
+        f.write('# gerado por tools/blender/carros.py: nome | dobradiça da porta x y z | volante x y z | quadril do motorista x y z\n')
+        for nome in TODOS:
+            f.write(nome + ' ' + ' '.join('%.3f' % v for p in juntas(nome) for v in p) + '\n')
 
+
+TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto')
 
 if __name__ == '__main__':
     main()

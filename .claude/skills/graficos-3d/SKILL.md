@@ -9,9 +9,15 @@ Os modelos são **gerados por script no Blender**, nunca editados à mão. Um de
 
 | O quê | Gerador | Saída | Quem desenha |
 |---|---|---|---|
-| Carros (7 tipos) | `tools/blender/carros.py` | `cpp/data/models/carros/` | `cpp/src/game/CarModels.cpp` |
+| Veículos (12 tipos) | `tools/blender/carros.py` | `cpp/data/models/carros/` | `cpp/src/game/CarModels.cpp` |
 | Pessoas (28) | `tools/blender/pessoas.py` (+ `humano.py`, `pintura.py`) | `public/models/pessoas/` | `cpp/src/render/Multidao.cpp` |
+| Rua e posto (17 peças) | `tools/blender/mobiliario.py` | `cpp/data/models/rua/` | `cpp/src/map/Mobiliario.cpp` |
+| Peças de prédio (4) | `tools/blender/predios.py` | `cpp/data/models/rua/` | `cpp/src/map/Mobiliario.cpp` |
+| Protagonista | `tools/blender/andre.py` | `public/models/pessoas/andre.glb` | `cpp/src/render/Multidao.cpp` |
 | Aparência de cada pessoa | `tools/blender/catalogo.py` (só dados) | | |
+
+Comandos prontos (gerar tudo, `.blend` editável, LOD, colisores, otimizar, validar): `blender/scripts/` e `docs/blender.md`. Mixamo: `docs/mixamo.md`.
+Depois de gerar, rode `optimize_models.py` e `validate_assets.py`; peça de rua nova também entra no enum de `Mobiliario.hpp`, em `NOMES` e em `conferir.py`.
 
 ## 1. Preparar (uma vez por máquina)
 

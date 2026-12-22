@@ -6,9 +6,12 @@ import struct
 import sys
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-CARROS = ['sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao']
+CARROS = ['sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'moto', 'viatura', 'ambulancia', 'caminhao', 'onibus']
+RUA = ['semaforo', 'banco', 'lixeira', 'orelhao', 'hidrante', 'placa_pare', 'placa_40', 'placa_60', 'placa_pedestre', 'bueiro', 'boca_lobo', 'lombada', 'rampa', 'jardineira',
+       'bicicletario', 'bomba', 'totem', 'caixa_dagua', 'antena', 'ar_condicionado', 'portao']
 # orçamento: triângulos por malha (na ordem do arquivo) e tamanho do arquivo em KB
-ORC_CARRO, KB_CARRO = [16000, 2200, 1200, 300], 750
+ORC_CARRO, KB_CARRO = [30000, 2000, 2600, 2200, 400], 1550  # corpo, vidros, corpo de longe, roda, roda de longe
+ORC_RUA, KB_RUA = [2600, 700], 200
 ORC_PESSOA, KB_PESSOA = [13000, 1500], 800
 OSSOS = 19
 erros = []
@@ -47,12 +50,15 @@ def conferir(pasta, nome, orc, kb_max, pele):
 
 
 for c in CARROS:
-    conferir('cpp/data/models/carros', c + '.glb', ORC_CARRO, KB_CARRO, False)
+    # os grandes são vistos de mais longe: a versão simples tem mais triângulos
+    conferir('cpp/data/models/carros', c + '.glb', [*ORC_CARRO[:2], 4500, *ORC_CARRO[3:]] if c in ('caminhao', 'onibus') else ORC_CARRO, KB_CARRO, False)
+for r in RUA:
+    conferir('cpp/data/models/rua', r + '.glb', [2000, 60, 60, 60] if r == 'semaforo' else ORC_RUA, KB_RUA, False)
 
 P = 'public/models/pessoas'
 lista = [l.split() for l in open(os.path.join(RAIZ, P, 'pessoas.txt')) if l.strip() and not l.startswith('#')]
 for linha in lista:
-    conferir(P, linha[0] if linha[0].endswith('.glb') else linha[0] + '.glb', ORC_PESSOA, KB_PESSOA, True)
+    conferir(P, linha[0] if linha[0].endswith('.glb') else linha[0] + '.glb', ORC_PESSOA, 1200 if linha[0].startswith('andre') else KB_PESSOA, True)  # protagonista: rosto e textura maiores
 clipes = {}
 for g in ('h', 'm'):
     arq, _ = ler(os.path.join(RAIZ, P, f'anim_{g}.glb'))
@@ -60,7 +66,7 @@ for g in ('h', 'm'):
 print('animações:', clipes['h'])
 if not clipes['h'] or clipes['h'] != clipes['m']:
     erros.append(f'anim_h e anim_m com clipes diferentes: {clipes}')
-sobra = {f for f in os.listdir(os.path.join(RAIZ, P)) if f.endswith('.glb') and not f.startswith('anim_')} - {l[0] if l[0].endswith('.glb') else l[0] + '.glb' for l in lista}
+sobra = {f for f in os.listdir(os.path.join(RAIZ, P)) if f.endswith('.glb') and not f.startswith('anim_') and not f.endswith('.local.glb')} - {l[0] if l[0].endswith('.glb') else l[0] + '.glb' for l in lista}
 if sobra:
     erros.append(f'modelos fora de pessoas.txt: {sorted(sobra)}')
 print('\n'.join('ERRO ' + e for e in erros) or 'tudo certo')

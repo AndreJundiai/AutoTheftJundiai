@@ -201,5 +201,13 @@ def feitos(mulher, bases):
         return c.pose(quad=q - c.J[0], bacia=(-14, 0, 0), tronco=(-8, 0, 0), cabeca=(12, -8 * (t - .5) * 2, 0), maoE=mao(1), maoD=mao(-1), poloE=(.8, -1, -.1), poloD=(-.8, -1, -.1),
                       punhoE=-35, punhoD=35, peE=np.array([.04, .08, .56]), peD=np.array([-.02, .08, .60]), pontaE=(-30, 0), pontaD=(-34, 0), joelho=.18)
 
+    def pilotar(t):
+        # na moto: quadril na origem do banco, mãos no guidão, pés nas pedaleiras (medidas de carros.py, moto)
+        q = np.array([0, .97, 0])
+        em = lambda x, y, z: q + np.array([x, y - .42, z + .22])
+        w = .006 * onda(t, 2)
+        return c.pose(quad=q - c.J[0], bacia=(10, 0, 0), tronco=(14 + onda(t), 0, 0), cabeca=(-18, 10 * onda(t), 0), maoE=em(.33, .53 + w, .235), maoD=em(-.33, .53 - w, .235), poloE=(1, -.6, -.4), poloD=(-1, -.6, -.4),
+                      punhoE=-50, punhoD=50, peE=em(.19, -.16, -.02) - c.J[15], peD=em(-.19, -.16, -.02) - c.J[18], pontaE=(6, 8), pontaD=(6, -8), joelho=.30)
+
     return [('conversar', 4.0, conversar), ('telefone', 4.0, telefone), ('ligacao', 4.5, ligacao), ('olhar', 5.0, olhar), ('espera', 5.0, espera), ('virar', .8, virar), ('cair', .9, cair),
-            ('pousar', .45, pousar), ('entrar', 1.0, entrar), ('reagir', 1.0, reagir), ('fugir', bases['correr'][0][-1], fugir), ('deitar', 1.1, deitar), ('dirigir', 1.0, dirigir)]
+            ('pousar', .45, pousar), ('entrar', 1.0, entrar), ('reagir', 1.0, reagir), ('fugir', bases['correr'][0][-1], fugir), ('deitar', 1.1, deitar), ('dirigir', 1.0, dirigir), ('pilotar', 3.0, pilotar)]
