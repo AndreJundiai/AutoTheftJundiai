@@ -1,0 +1,37 @@
+{
+ "mulher": false,
+ "altura": 0.995,
+ "pele": "#cf9a78",
+ "corpo": {
+  "idade": 0.59,
+  "musculo": 0.64,
+  "peso": 0.62,
+  "raca": {
+   "caucasian": 0.7,
+   "asian": 0.3
+  },
+  "rosto": {}
+ },
+ "barba": 0.5,
+ "cabelo": {
+  "estilo": "raspado",
+  "cor": "#1b1614"
+ },
+ "oculos": true,
+ "camisa": {
+  "tipo": "uniforme",
+  "cor": "#c0392b",
+  "cor2": "#d8d0c0",
+  "manga": 0.72,
+  "folga": 0.016
+ },
+ "calca": {
+  "tipo": "social",
+  "cor": "#6b6250",
+  "folga": 0.011
+ },
+ "sapato": {
+  "cor": "#4a3626",
+  "sola": "#1a1512"
+ }
+}

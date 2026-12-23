@@ -1,0 +1,38 @@
+{
+ "mulher": true,
+ "altura": 0.998,
+ "pele": "#553322",
+ "corpo": {
+  "idade": 0.33,
+  "musculo": 0.43,
+  "peso": 0.55,
+  "raca": {
+   "african": 1.0
+  },
+  "rosto": {}
+ },
+ "batom": "#8c3040",
+ "cabelo": {
+  "estilo": "longo",
+  "cor": "#1b1614",
+  "compr": 0.23
+ },
+ "camisa": {
+  "tipo": "camiseta",
+  "cor": "#c0392b",
+  "cor2": "#a9bfd6",
+  "manga": 0.62,
+  "folga": 0.012
+ },
+ "calca": {
+  "tipo": "jeans",
+  "cor": "#3b3f4a",
+  "folga": 0.007
+ },
+ "sapato": {
+  "cor": "#3a3a44",
+  "sola": "#f0f0ec",
+  "tenis": true,
+  "faixa": "#e04030"
+ }
+}

@@ -1,5 +1,8 @@
 """Quem é quem: aparência de cada pessoa do jogo (só dados). Personagens da história têm nome; o resto anda pela rua.
 As pessoas são inventadas. Cores em hexadecimal; medidas em metros. Campos: ver pessoas.py (monta) e pintura.py."""
+import glob
+import json
+import os
 
 PRETO, CAST, CASTC, LOIRO, RUIVO, BRANCO, CINZA = '#1b1614', '#38241a', '#5a3c28', '#a8804a', '#7a3a20', '#d6d3cc', '#85817b'
 CLARA, MEDIA, MORENA, PARDA, ESCURA, NEGRA = '#e2b597', '#cf9a78', '#b98059', '#9a6543', '#70452e', '#553322'
@@ -54,3 +57,32 @@ PESSOAS = {
     'multidao_23': dict(altura=1.0, pele=MORENA, corpo=c(0.3, 0.6, 0.55, MIX), cabelo=dict(estilo='curto', cor=PRETO), chapeu=dict(tipo='bone', cor='#d8b020', logo='#203a70'), camisa=dict(tipo='camiseta', cor='#e8c51e', cor2='#1f7a3a', manga=0.66, estampa='mangas', folga=0.015), calca=dict(tipo='jeans', cor='#2a4a8a', compr=0.47, folga=0.018), sapato=TENIS('#202226', '#e8c51e')),
     'multidao_24': dict(altura=1.01, pele=NEGRA, corpo=c(0.65, 0.5, 0.5, AF), cabelo=dict(estilo='raspado', cor='#6a6762'), barba=1, barbaCor='#8f8b84', camisa=dict(tipo='social', cor='#e6ecf2', manga=1.92, folga=0.015), calca=dict(tipo='social', cor='#26303f', folga=0.013), sapato=SAPATO('#201812')),
 }
+
+
+def junta(base, muda):
+    """Mistura dicionários campo a campo; None apaga o campo."""
+    r = dict(base)
+    for k, v in muda.items():
+        if v is None:
+            r.pop(k, None)
+        elif isinstance(v, dict) and isinstance(r.get(k), dict) and k != 'raca':
+            r[k] = junta(r[k], v)
+        else:
+            r[k] = junta({}, v) if isinstance(v, dict) else v
+    return r
+
+
+# Pessoas criadas ou mudadas por blender/scripts/criar_personagem.py: um JSON por pessoa. "base" copia outra pessoa; nome repetido muda a daqui.
+FICHAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'blender', 'characters')
+
+
+def com_ficha(nome, ficha):
+    """Pessoa completa a partir da ficha dela."""
+    base = PESSOAS.get(ficha.get('base', nome), {})
+    return junta(base, {k: v for k, v in ficha.items() if k != 'base'})
+
+
+for _arq in sorted(glob.glob(os.path.join(FICHAS, '*.json'))):
+    _nome = os.path.basename(_arq)[:-5]
+    with open(_arq, encoding='utf-8') as _f:
+        PESSOAS[_nome] = com_ficha(_nome, json.load(_f))

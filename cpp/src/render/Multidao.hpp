@@ -15,7 +15,7 @@
  */
 class Multidao {
 public:
-  static constexpr int MAX_TIPOS = 32;
+  static constexpr int MAX_TIPOS = 48;
   enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
                      CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, PILOTAR, N_CLIPES };
   /** Duração (s) de cada clipe no pacote: `fase = t / duracao(c)` toca na velocidade certa. */

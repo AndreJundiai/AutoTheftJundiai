@@ -956,9 +956,14 @@ def main():
     nomes = sys.argv[2:] or list(PESSOAS)
     if len(sys.argv) < 3 or 'animacoes' in nomes:
         animacoes(saida)
-        with open(os.path.join(saida, 'pessoas.txt'), 'w') as f:
+        lista = os.path.join(saida, 'pessoas.txt')
+        nossas = {n + '.glb' for n in PESSOAS}
+        antes = open(lista, encoding='utf-8').read().splitlines() if os.path.exists(lista) else []
+        with open(lista, 'w', encoding='utf-8') as f:
             f.write('# Pessoas da rua (render/Multidao): arquivo, h/m (homem/mulher) e altura (escala). Gerado por tools/blender/pessoas.py; ver CREDITOS.md\n')
-            f.write('andre.glb h 1.000\n')  # o protagonista (andre.py)
+            for l in antes:  # corpos trazidos por blender/scripts/auto_rig.py (como o protagonista) não estão no catálogo: ficam como estão
+                if l.strip() and l[0] != '#' and l.split()[0] not in nossas:
+                    f.write(l + '\n')
             for n, q in PESSOAS.items():
                 f.write(f"{n}.glb {'m' if q.get('mulher') else 'h'} {q.get('altura', 1.0):.3f}\n")
     for n in nomes:

@@ -28,3 +28,9 @@ multidao_20.glb h 1.020
 multidao_21.glb h 1.000
 multidao_23.glb h 1.000
 multidao_24.glb h 1.010
+multidao_31.glb h 1.026
+multidao_32.glb m 0.998
+multidao_33.glb h 1.006
+multidao_34.glb m 1.021
+multidao_35.glb h 0.995
+multidao_36.glb m 0.977
