@@ -371,3 +371,44 @@ Sem diferença além da variação entre rodadas. No ALTO, a rodada nova desenho
 **Captura:** `coletados/2026-12-23-personagens-livres.png`.
 
 **Falta confirmar:** o computador do dono, um arquivo real do Mixamo.
+
+## Rodada 14 — "Homem elástico" (2026-12-23)
+
+**Pedido:** acabar com os braços, pernas, pescoço e tronco esticando. Branch `fix/homem-elastico`.
+
+**Causa principal:** no celular e no navegador (OpenGL ES), as matrizes dos ossos chegavam transpostas ao shader. O raylib guarda a matriz por linhas: no PC pede ao OpenGL para transpor, no ES não pede. Os modelos, os pesos e as matrizes de ligação estavam certos. Os testes só rodavam no modo do PC, por isso nenhum pegou.
+
+**Defeitos menores achados pelo teste novo, em todas as plataformas:**
+
+| Defeito | Antes | Depois |
+|---|---|---|
+| Silhueta na placa diferente do cálculo de referência (ES) | 272% | 0,00% |
+| Cotovelo dobrando ao contrário nas trocas de clipe | 60 graus | 3,4 graus |
+| Joelho ao contrário em ladeira | 69 graus | 3,4 graus |
+| Salto de uma junta em 1/30 s | 173 graus | 44 graus (no pulo) |
+| Sola abaixo do chão | 7,5 cm | 2,6 cm |
+| Pé de apoio deslizando ao andar (homem) | 15 cm por passo | 4 cm por passo |
+| Pessoa flutuando ao andar e correr | 2 a 7 cm | menos de 1 cm |
+
+O "antes" das linhas de cotovelo a sola foi medido com 24 clipes; o "depois", com os 28. A sola não é cobrada nos 0,25 s depois de levantar, sentar ou cair.
+
+**O que mudou:**
+
+- `Multidao`: transposição no ES; mistura de poses em relação ao osso pai; limite de joelho e cotovelo; pescoço até 55 graus; torção do braço dividida com 4 ossos auxiliares; IK que não estica a perna.
+- `tools/blender/pisada.py`: planta o pé de apoio nos clipes de andar, correr e andar abaixado.
+- Movimentos novos, feitos por script: agachar, andar abaixado, lutar e levantar. No jogo: C abaixa, X soca, e há botões no celular. Dois socos ou uma batida fraca derrubam a pessoa, que levanta e foge.
+- Navegador: 2 blocos do mapa montados por vez, em vez de 3.
+
+**Memória no navegador:** uma execução travou no limite de 1 GB. A versão publicada também chegava perto. Três rodadas alternadas: 864 a 895 MB na publicada, 770 a 782 MB agora. O primeiro bloco do mapa abre cerca de 0,4 s depois.
+
+**Desempenho no PC** (sem placa de vídeo, BAIXO): cena 36,3 e 38,9 ms antes; 37,1 e 38,1 ms depois. Sem diferença.
+
+**Descartado:** suavizar os pesos do quadril. Quase não mudou, e "levantar" piorou.
+
+**Medida alterada no caminho:** o limite de pele deformada contava também a pele que se comprime na dobra. Com o agachamento fundo ele reprovava (1,09% contra 0,8%). Agora o limite vale só para pele que estica (média 0,06%, pior clipe 0,23%), e a compressão é só informada.
+
+**Teste novo:** `atj --teste-animacao`, em 3 partes no `ctest`, e um job do CI no modo ES. Cobre 1, 10, 30 e 50 pessoas, plano e ladeira, de 12 a 144 quadros por segundo.
+
+**Limites:** não há ragdoll (a queda é animação); abaixado, o colisor do jogador continua da altura de pé; os dedos não se mexem, então o soco é de mão aberta. Nada foi testado em celular ou placa de vídeo de verdade.
+
+**Capturas:** `coletados/2026-12-23-homem-elastico-antes-depois.png`, `coletados/2026-12-23-soco-cair-levantar.jpg`.

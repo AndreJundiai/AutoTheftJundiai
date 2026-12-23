@@ -67,7 +67,7 @@ Com os 9 blocos do mapa carregados:
 | | Versão anterior | Primeira versão desta branch | Agora |
 |---|---|---|---|
 | PC sem placa de vídeo, pico do processo (MÉDIO) | 1,2 GB | 2,8 GB | 1,6 GB |
-| Navegador, memória do jogo (limite de 1 GB) | não medido | estourou e o jogo travou | 775 MB |
+| Navegador, memória do jogo (limite de 1 GB) | não medido | estourou e o jogo travou | 775 MB (varia; ver Rodada 14 de `logs/ANALISE.md`: 770 a 782 MB) |
 
 No PC sem placa de vídeo a conta inclui o que normalmente ficaria na memória da placa.
 

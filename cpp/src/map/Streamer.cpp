@@ -8,13 +8,18 @@
 #include <chrono>
 #include <cmath>
 
+// Navegador: 1 GB no total, e o pico vem de blocos sendo montados juntos e de prontos esperando a vez de entrar.
+#if defined(__EMSCRIPTEN__)
+static constexpr int MAX_THREADS = 2; static constexpr std::size_t MAX_PRONTOS = 1;
+#else
+static constexpr int MAX_THREADS = 64; static constexpr std::size_t MAX_PRONTOS = 1000;
+#endif
+
 Streamer::Streamer(Physics &p, const Projection &proj, Terrain &t, int n) : phys(p), ter(t), builder(proj, t) {
   live.reserve(32); requested.reserve(32);
   mat = LoadMaterialDefault();
   if (n <= 0) n = std::min(4, std::max(2, int(std::thread::hardware_concurrency()) - 2)); // deixa núcleos para o jogo
-#if defined(__EMSCRIPTEN__)
-  n = std::min(n, 3); // navegador: pool fixo de Web Workers
-#endif
+  n = std::min(n, MAX_THREADS);
   TraceLog(LOG_INFO, "ATJ: mapa com %d threads de carregamento", n);
   for (int i = 0; i < n; ++i) threads.emplace_back([this] { worker(); });
 }
@@ -37,9 +42,9 @@ void Streamer::worker() {
     bool monta = false;
     {
       std::unique_lock<std::mutex> lk(m);
-      cv.wait(lk, [&] { return stop || !todo.empty() || !baixar.empty(); });
+      cv.wait(lk, [&] { return stop || (!todo.empty() && prontos.size() < MAX_PRONTOS) || !baixar.empty(); });
       if (stop) return;
-      if (!todo.empty()) { // o bloco mais perto do jogador primeiro (ele pode ter andado desde o pedido)
+      if (!todo.empty() && prontos.size() < MAX_PRONTOS) { // o bloco mais perto do jogador primeiro (ele pode ter andado desde o pedido)
         auto best = todo.begin();
         int bd = 1 << 30;
         for (auto it = todo.begin(); it != todo.end(); ++it) {
@@ -157,6 +162,7 @@ void Streamer::update(float px, float pz) {
   else {
     std::unique_ptr<ChunkData> c;
     { std::lock_guard<std::mutex> lk(m); if (!prontos.empty()) { c = std::move(prontos.front()); prontos.pop_front(); } }
+    if (c) cv.notify_all(); // abriu vaga (ver MAX_PRONTOS)
     if (c) {
       requested.erase(std::remove(requested.begin(), requested.end(), std::make_pair(c->cx, c->cz)), requested.end());
       --inFlight;

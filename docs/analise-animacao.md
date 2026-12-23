@@ -13,7 +13,7 @@
 ## Como um personagem chega à tela
 
 1. `pessoas.txt` lista os arquivos. `Multidao::load` lê cada `.glb` com `ModeloGltf` e recusa o que não tiver 2 malhas (perto e longe) e 19 ossos.
-2. As animações ficam à parte, uma vez por gênero: `anim_h.glb` e `anim_m.glb`, com 24 clipes. Todas as pessoas do mesmo gênero dividem o mesmo repouso.
+2. As animações ficam à parte, uma vez por gênero: `anim_h.glb` e `anim_m.glb`, com 28 clipes. Todas as pessoas do mesmo gênero dividem o mesmo repouso.
 3. A cada quadro, `Multidao::desenhar` mistura dois clipes, vira a cabeça, ajusta os pés ao chão e manda 19 matrizes para o shader.
 4. `Peds`, `VidaRua` e `NamedNpcs` decidem o que cada pessoa faz; só pedem um clipe pelo nome.
 

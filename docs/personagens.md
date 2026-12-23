@@ -143,3 +143,9 @@ Sem `--publicar`, o resultado vale só no seu computador (`anim_*.local.glb`, fo
 bash blender/estudio.sh testar      # instalação, importador e auto-rig, cerca de 40 s
 bash blender/estudio.sh validar     # todos os modelos do jogo
 ```
+
+## Provar que ninguém estica
+
+- `atj --teste-animacao PASTA [1|2|3]` testa a deformação dentro do jogo e grava fotos em `PASTA`. Precisa rodar também no modo do celular: `cmake -S cpp -B cpp/build-es -DOPENGL_VERSION="ES 3.0"`.
+- `blender/scripts/testar_deformacao.py --detalhe` confere os arquivos `.glb` sem abrir o jogo.
+- Clipe novo de passada passa por `tools/blender/pisada.py` (pé plantado). O jogo mede sozinho o tamanho da passada.
