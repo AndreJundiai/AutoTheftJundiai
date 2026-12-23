@@ -40,3 +40,11 @@ se o navegador não souber tocar ou se a rede parar por 6 s. O jogo espera a abe
 ```bash
 ffmpeg -i original.mp4 -map_metadata -1 -c:v libx264 -crf 28 -preset veryslow -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart cpp/data/video/abertura.mp4
 ```
+
+No PC e no Android toca `cpp/data/video/abertura.mpg` (o mesmo vídeo em MPEG-1, lido por `ui/Abertura` com a pl_mpeg, MIT, fixa no commit `c871f2b`). Ao trocar o vídeo, refaça os dois:
+
+```bash
+ffmpeg -i original.mp4 -map_metadata -1 -c:v mpeg1video -b:v 2300k -maxrate 6M -bufsize 6M -g 48 -bf 2 -c:a mp2 -ar 44100 -ac 2 -b:a 128k -muxrate 9M -f mpeg cpp/data/video/abertura.mpg
+```
+
+`ATJ_ABERTURA=0` pula o vídeo.

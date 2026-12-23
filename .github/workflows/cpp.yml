@@ -57,6 +57,7 @@ jobs:
           cp -r public/models/nathan public/models/pessoas cpp/data/models/carros cpp/data/models/rua pacote/AutoTheftJundiai/assets/models/
           cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json cpp/data/mapa.json pacote/AutoTheftJundiai/assets/
           cp -r cpp/data/fonts pacote/AutoTheftJundiai/assets/
+          mkdir -p pacote/AutoTheftJundiai/assets/video && cp cpp/data/video/abertura.mpg pacote/AutoTheftJundiai/assets/video/
           tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
       - uses: actions/upload-artifact@v4
         with:
@@ -96,6 +97,7 @@ jobs:
           Copy-Item -Recurse cpp/data/models/rua "$d/assets/models/"
           Copy-Item src/map/LugaresJundiai.json, src/map/interiores.json, src/map/parques.json, src/npcs/profissoes.json, cpp/data/missoes.lua, cpp/data/noticias.json, cpp/data/mapa.json "$d/assets/"
           Copy-Item -Recurse cpp/data/fonts "$d/assets/"
+          New-Item -ItemType Directory -Force "$d/assets/video" | Out-Null; Copy-Item cpp/data/video/abertura.mpg "$d/assets/video/"
           Compress-Archive -Path $d -DestinationPath AutoTheftJundiai-cpp-windows.zip
       - uses: actions/upload-artifact@v4
         with:

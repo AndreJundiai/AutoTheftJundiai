@@ -21,6 +21,7 @@ cp "$RAIZ/public/icons/icon-192.png" "$T/res/mipmap-xxxhdpi/icone.png"
 cp -r "$RAIZ/public/models/nathan" "$RAIZ/public/models/pessoas" "$RAIZ/cpp/data/models/carros" "$RAIZ/cpp/data/models/rua" "$T/assets/models/"
 cp "$RAIZ/src/map/LugaresJundiai.json" "$RAIZ/src/map/interiores.json" "$RAIZ/src/map/parques.json" "$RAIZ/src/npcs/profissoes.json" "$RAIZ/cpp/data/missoes.lua" "$RAIZ/cpp/data/noticias.json" "$RAIZ/cpp/data/mapa.json" "$T/assets/"
 cp -r "$RAIZ/cpp/data/fonts" "$T/assets/"
+mkdir -p "$T/assets/video"; cp "$RAIZ/cpp/data/video/abertura.mpg" "$T/assets/video/"
 
 "$BT/aapt2" compile --dir "$T/res" -o "$T/res.zip"
 "$BT/aapt2" link -o "$T/base.apk" -I "$JAR" --manifest "$RAIZ/cpp/android/AndroidManifest.xml" -A "$T/assets" "$T/res.zip" \

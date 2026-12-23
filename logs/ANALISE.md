@@ -431,7 +431,7 @@ O "antes" das linhas de cotovelo a sola foi medido com 24 clipes; o "depois", co
 **Medido e não feito:** mais uma versão simples das pessoas (tirar todas as de perto não mudou o tempo) e dos carros (no máximo 6 ms de 98 no ALTO).
 Cortar mobiliário distante: são 66 mil de 440 mil triângulos no MÉDIO, quase tudo árvore e poste, e sumiria à vista.
 
-**Abertura:** no navegador, o vídeo toca enquanto o jogo baixa. No PC e no Android falta um decodificador: depende de aprovação do dono.
+**Abertura:** no navegador, o vídeo toca enquanto o jogo baixa. No PC e no Android, `ui/Abertura` com a pl_mpeg (MIT, aprovada pelo dono): 3 ms por quadro no servidor; som conferido por gravação, 99% igual ao original.
 
 **Testes:** ctest 10/10 no PC, animação 3/3 no modo do celular, `npm test` 26/26, navegador a 779 MB (limite 1024). Controle testado com eventos simulados, sem aparelho.
 Números em `docs/performance.md`.

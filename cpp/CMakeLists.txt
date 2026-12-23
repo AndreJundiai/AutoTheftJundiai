@@ -65,6 +65,8 @@ FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GI
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 # Lua 5.4 (roteiros das missões): o repositório oficial não tem CMakeLists, então a biblioteca é montada aqui
 FetchContent_Declare(lua GIT_REPOSITORY https://github.com/lua/lua.git GIT_TAG v5.4.7 GIT_SHALLOW TRUE SOURCE_SUBDIR sem-cmake)
+# pl_mpeg (MIT, um arquivo só): vídeo de abertura no PC e no Android — ui/Abertura. Sem versões publicadas: fixo pelo commit
+FetchContent_Declare(pl_mpeg GIT_REPOSITORY https://github.com/phoboslab/pl_mpeg.git GIT_TAG c871f2be022ece7ef4f64230b4fb8e1fb9eb6023 SOURCE_SUBDIR sem-cmake)
 # Recast & Detour (zlib): malha de navegação das calçadas e multidão com desvio (DetourCrowd) — ai/NavCalcadas
 FetchContent_Declare(recastnavigation GIT_REPOSITORY https://github.com/recastnavigation/recastnavigation.git GIT_TAG v1.6.0 GIT_SHALLOW TRUE)
 set(RECASTNAVIGATION_DEMO OFF CACHE BOOL "" FORCE)
@@ -72,7 +74,7 @@ set(RECASTNAVIGATION_TESTS OFF CACHE BOOL "" FORCE)
 set(RECASTNAVIGATION_EXAMPLES OFF CACHE BOOL "" FORCE)
 # o CMakeLists do Recast 1.6 pede cmake_minimum_required(3.0), que o CMake 4 (CI do Windows e do navegador) recusa
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
-FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation)
+FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation pl_mpeg)
 file(GLOB LUA_SRC ${lua_SOURCE_DIR}/l*.c)
 list(FILTER LUA_SRC EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
 add_library(lua_static STATIC ${LUA_SRC})
@@ -93,6 +95,7 @@ set(ATJ_SRC
   src/ui/Toque.cpp
   src/ui/HudJogo.cpp
   src/ui/MapaInicio.cpp
+  src/ui/Abertura.cpp
   src/physics/Physics.cpp
   src/world/World.cpp
   src/game/Vehicle.cpp
@@ -148,6 +151,7 @@ else()
   add_executable(atj ${ATJ_SRC})
 endif()
 target_include_directories(atj PRIVATE src)
+target_include_directories(atj SYSTEM PRIVATE ${pl_mpeg_SOURCE_DIR})
 if(ANDROID OR OPENGL_VERSION STREQUAL "ES 3.0")
   target_compile_definitions(atj PRIVATE ATJ_GLES=1) # shaders "#version 300 es" (ver render/Glsl.hpp)
 endif()

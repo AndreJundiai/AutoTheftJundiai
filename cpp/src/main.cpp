@@ -66,6 +66,7 @@
 #include "game/PlacesIndex.hpp"
 #include "ui/MapaInicio.hpp"
 #include "ui/Pausa.hpp"
+#include "ui/Abertura.hpp"
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
 #include "game/Interiores.hpp"
@@ -265,6 +266,17 @@ int main(int argc, char **argv) {
       if (domFut.valid() && domFut.wait_for(std::chrono::seconds(0)) == std::future_status::ready) domPose = domFut.get();
       return !domFut.valid();
     };
+    // vídeo de abertura (30 s, dá para pular) enquanto o mapa já vai chegando por trás; no navegador, quem toca é a página
+#if !defined(__EMSCRIPTEN__)
+    if (comTitulo && !(std::getenv("ATJ_ABERTURA") ? std::getenv("ATJ_ABERTURA")[0] == '0' : std::getenv("ATJ_DEMO") != nullptr)) {
+      Abertura video(arquivo("video/abertura.mpg", ATJ_MISSOES).c_str());
+      while (video.tocando() && !WindowShouldClose()) {
+        if (domPronto() && !mapa->ready(0, 0)) mapa->update(0, 0);
+        video.quadro(fontes, uiW(), uiH(), gUi);
+        if (const char *demo = std::getenv("ATJ_DEMO")) { static int q = 0; if (video.tempo() > float(4 + q * 8)) screenshot(demo, TextFormat("abertura-%d.png", q++)); }
+      }
+    }
+#endif
     const double t0 = GetTime();
     // título: fica até o jogador apertar JOGAR (sem prazo: no celular a 1ª vez pode levar minutos baixando o mapa)
     bool jogar = false;
