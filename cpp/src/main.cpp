@@ -426,10 +426,11 @@ int main(int argc, char **argv) {
   for (int i = 0; i < N_CARROS; ++i) {
     const float atras = 7.5f * float(i) * (usaMapa ? -1.f : 1.f); // na cidade de teste a fila fica ATRÁS do primeiro (que aponta para −f)
     float x = roadPos.x + fx * atras, z = roadPos.z + fz * atras, rumo = roadH + PI; // nearestRoad devolve o lado esquerdo do trecho: na mão certa, o carro aponta para o outro sentido
-    // a rua faz curva e uma delas passa por baixo da loja: cada carro vai para a vaga livre mais perto, na pista e fora do prédio
+    // a rua faz curva: cada carro vai para a vaga livre mais perto ATRÁS do primeiro (que aponta para −f), na pista e fora do
+    // prédio; só se faltar rua atrás é que vai para a frente — lá a fila fecharia a saída dele
     bool achou = i == 0 || !usaMapa;
-    for (int k = 1; k <= 16 && !achou; ++k)
-      for (float lado7 : {-7.5f, 7.5f}) {
+    for (float lado7 : {7.5f, -7.5f})
+      for (int k = 1; k <= 16 && !achou; ++k) {
         Vector3 rp; float rh;
         if (achou || !mapa->nearestRoad(roadPos.x + fx * lado7 * k, roadPos.z + fz * lado7 * k, rp, rh)) continue;
         float lx, lz; domPose.local(rp.x, rp.z, lx, lz);

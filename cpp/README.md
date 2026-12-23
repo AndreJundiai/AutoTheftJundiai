@@ -100,9 +100,9 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **A história em 12 missões** (parte da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
+- **A história em 13 missões** (parte da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
   Interceptação, Corrida, Dona Zélia, Blitz, O Carro do Chefe, Na Cola (com escolha), Véspera de Festa e o final.
-  Falhou: recomeça. O jogo salvo guarda o **id** da missão (`id=`), então missões novas não bagunçam saves antigos
+  Falhou: volta ao último ponto de retorno (o começo da etapa). As decisões mudam falas e etapas e vão para o jogo salvo. O jogo salvo guarda o **id** da missão (`id=`), então missões novas não bagunçam saves antigos
   (`Missions::deSaveAntigo` converte os de 8 missões).
 - **Etapas do motor**: além de ir, comprar, fechar carro, perseguir, despistar, táxi e escolha, há `falar` (encontro com
   um personagem em 3D e conversa), `coletar` (objetos na rua) e `seguir` (de longe, sem ser visto). Em `missoes.lua`,
@@ -125,7 +125,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   diálogos, **minimapa** com as ruas reais girando com a câmera, viaturas piscando e o destino.
 - **Som procedural** (`audio/Som`): motor com câmbio, sirene brasileira de dois tons pela distância, buzina (H), batidas.
 - **Toque:** joystick + botões (E, freio, táxi, Guia) — liga sozinho com toque na tela ou com `ATJ_TOQUE=1`.
-- **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro e lugares visitados. Grava ao concluir missão, na pausa, ao sair e a cada
+- **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro, lugares visitados e decisões. Grava ao concluir missão, na pausa, ao sair e a cada
   15 s se algo mudou (`game/Salvo`: arquivo ao lado + troca de nome, nunca fica pela metade).
 - **Controle** (`core/Controle.hpp`, Xbox/PlayStation/genérico): direcional anda e vira, RT acelera/corre, LT freia, A pula/freio de mão, B abaixa/buzina,
   X soco, Y entra/fala, LB Guia, RB táxi, R3 câmera, START pausa; funciona também no título, na introdução, no mapa e na pausa.
@@ -261,7 +261,7 @@ Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução ger
 ```bash
 cd cpp/build && ctest --output-on-failure          # num servidor sem monitor: xvfb-run -a ctest ...
 ```
-Seis testes: `missoes_1-4`, `missoes_5-8` e `missoes_9-12` jogam a história inteira; `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
+Testes: `missoes_1-4`, `missoes_5-8`, `missoes_9-12` e `missoes_13-13` jogam a história inteira; `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
 teste) e `roteiro_mapa_real` (o mesmo roteiro no mapa real). Roteiro: anda até o carro → entra → acelera, faz curva, freia → sai. **Reprova** se não entrar/sair, se o carro
 andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laço**. Imprime tempo médio e pior quadro e
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,

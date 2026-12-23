@@ -76,6 +76,11 @@ Servidor sem placa de vídeo, 1280×720, `ATJ_PASSEIO=20`, 5 s. Antes = `a305a05
 A memória varia com os blocos do mapa que calham de estar carregados. Os vértices, no mesmo trajeto no ALTO, foram de 345 para 230 MB.
 Tempo de placa de vídeo, FPS e memória de um celular de verdade **não** foram medidos.
 
+## Visual das ruas (Rodada 17)
+
+Servidor sem placa de vídeo, 1280×720, câmera parada a 7 m das lojas, shader em cache, duas rodadas alternadas (ms da cena, antes → depois):
+BAIXO 40,5 → 42,7 e 30,6 → 30,2; ALTO 70,1 → 79,5 e 75,7 → 81,3. Tudo é conta no shader, até 42 m: nenhum triângulo, textura ou desenho a mais.
+
 ## Memória
 
 Com os 9 blocos do mapa carregados:

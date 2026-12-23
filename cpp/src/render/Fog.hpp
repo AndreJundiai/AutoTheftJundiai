@@ -123,6 +123,40 @@ vec3 relevo(vec3 N, vec2 p, float esc, float k) {
   vec3 T = normalize(abs(N.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), N)), B = cross(N, T);
   return normalize(N - (T * g.x + B * g.y) * k);
 }
+// direção do olhar nas coordenadas da parede: x ao longo dela (como a uv), y para cima, z para dentro
+vec3 paraDentro(vec3 V, vec3 N, vec3 P, vec2 uv) {
+  vec3 T = cross(vec3(0.0, 1.0, 0.0), N); float s = dFdx(uv.x) * dot(dFdx(P), T) + dFdy(uv.x) * dot(dFdy(P), T);
+  return vec3(s < 0.0 ? dot(V, T) : -dot(V, T), -V.y, max(dot(V, N), 0.12));
+}
+// contorno dos prédios do outro lado da rua no reflexo de um vidro (0 = céu)
+float contorno(vec3 R) { float az = atan(R.x, R.z) * 9.0; return step(R.y, 0.04 + 0.20 * hh(vec2(floor(az), 7.0)) + 0.05 * hh(vec2(floor(az * 2.7), 2.0))); }
+// pedra assentada: fiadas de altura fixa, pedras de largura variada, junta funda; `rel` = força do relevo
+vec3 pedra(vec2 uv, vec2 wuv, float rel, inout vec3 N) {
+  float fi = floor(uv.y / 0.21), x = uv.x / 0.42 + hh(vec2(fi, 3.0)) * 7.0, ix = floor(x), j0 = 0.22 * hh(vec2(ix, fi)), fx = x - ix;
+  if (fx < j0) { ix -= 1.0; fx += 1.0; }
+  float x0 = 0.22 * hh(vec2(ix, fi)), x1 = 1.0 + 0.22 * hh(vec2(ix + 1.0, fi)), fy = uv.y / 0.21 - fi; vec2 id = vec2(ix, fi);
+  vec2 e = vec2(min(fx - x0, x1 - fx) * 0.42, min(fy, 1.0 - fy) * 0.21) + (vnoise(uv * 14.0) - 0.5) * 0.012;
+  float dentro = smoothstep(0.004, 0.014 + max(wuv.x, wuv.y), min(e.x, e.y));
+  vec3 T = normalize(abs(N.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), N));
+  vec3 c = mix(vec3(0.30, 0.26, 0.21), mix(vec3(0.44, 0.35, 0.26), vec3(0.60, 0.52, 0.42), hh(id + 9.0)) * (0.80 + 0.36 * vnoise(uv * 11.0 + id)), dentro);
+  N = normalize(N + (T * smoothstep(0.05, 0.0, e.x) * sign(fx - (x0 + x1) * 0.5) + cross(N, T) * smoothstep(0.05, 0.0, e.y) * sign(fy - 0.5) + (vec3(hh(id), hh(id + 4.0), hh(id + 8.0)) - 0.5) * 0.35) * 0.7 * rel);
+  return c;
+}
+// parede do fundo e dos lados de uma loja (p em metros), conforme o ramo: mercado, roupas ou lanchonete
+vec3 paredeLoja(vec2 p, float k, float ramo) {
+  if (ramo < 0.45) { // prateleiras com produtos
+    vec2 id = floor(p / vec2(0.2, 0.62)); float y = mod(p.y, 0.62), topo = 0.26 + 0.18 * hh(id + k);
+    return y > topo ? vec3(0.42, 0.40, 0.37) : y < 0.04 ? vec3(0.78, 0.76, 0.72) : vec3(0.26) + 0.62 * vec3(hh(vec2(id.x, id.y + k)), hh(vec2(id.x, id.y + 3.0 + k)), hh(vec2(id.x, id.y + 8.0 - k)));
+  }
+  if (ramo < 0.72) { // araras de roupa em duas alturas
+    float a = floor(p.y / 1.12), y = mod(p.y, 1.12), id = floor(p.x / 0.11), l = hh(vec2(id, a + k));
+    vec3 pano = mix(vec3(0.80, 0.77, 0.72), mix(vec3(0.16, 0.20, 0.32), vec3(0.72, 0.28, 0.26), hh(vec2(id, a + k + 5.0))), step(0.35, l));
+    return y > 1.02 && y < 1.05 ? vec3(0.35) : y > 0.42 - 0.25 * l && y < 1.0 ? pano * (0.75 + 0.35 * fract(p.x / 0.11)) : vec3(0.80, 0.75, 0.66);
+  }
+  vec2 q = vec2(mod(p.x, 1.7), p.y); // azulejo até 1,5 m e quadros de cardápio
+  if (q.x > 0.3 && q.x < 1.4 && q.y > 1.62 && q.y < 2.25) return q.y > 2.08 ? vec3(0.75, 0.20, 0.12) : mix(vec3(0.10, 0.11, 0.10), vec3(0.75), step(0.55, fract(q.y * 9.0)) * step(hh(vec2(floor(q.y * 9.0), floor(q.x * 9.0) + k)), 0.6));
+  return p.y < 1.5 ? vec3(0.86, 0.87, 0.84) * (1.0 - 0.18 * step(0.94, max(fract(p.x * 5.0), fract(p.y * 5.0)))) : vec3(0.88, 0.76, 0.52);
+}
 float sombra(vec3 p, vec3 n) {
   vec4 lp = lightVP * vec4(p + n * 0.12, 1.0);
   vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
@@ -180,10 +214,13 @@ void main() {
     vec2 cell = uv / 3.2, id = floor(cell), q = (cell - id) * 3.2, w = wuv; // q = metros dentro do módulo de 3,2 m
     float est = hh(vq.rg * 91.0 + vq.b * 37.0);                             // estilo do prédio
     float longe = clamp(max(w.x, w.y) * 1.2 - 0.3, 0.0, 1.0);               // módulo menor que uns pixels: detalhe some
+    // de perto janela, porta e vitrine ficam recuadas na parede: quem anda na calçada vê a espessura dela
+    float fundo = 1.0 - smoothstep(24.0, 42.0, dist); vec3 L = fundo > 0.0 ? paraDentro(V, N, P, uv) : vec3(0.0, 0.0, 1.0); vec2 rec = L.xy / L.z * fundo;
     float andar = step(3.2, uv.y) * step(uv.y, hTop - 0.7), tem = step(hh(id + vq.rg * 17.0), 0.92) * andar * step((id.y + 0.82) * 3.2, hTop - 0.4);
     c = vc * (0.90 + 0.10 * vnoise(uv * 1.7)) * (0.93 + 0.07 * vnoise(uv * 0.21 + vq.rb * 9.0)); // reboco
     c *= 1.0 - 0.16 * smoothstep(0.5, 0.95, vnoise(vec2(uv.x * 1.3, uv.y * 0.12) + vq.gb * 7.0)) * smoothstep(hTop - 5.0, hTop, uv.y); // escorrido de chuva
     vec3 dentro = mix(vec3(0.05, 0.08, 0.11), vec3(0.30, 0.38, 0.46), hh(id + 3.1));
+    vec3 aceso = vec3(0.0);
     float shop = 0.0, holy = 0.0, curtain = 0.0, win = 0.0;
     if (zn > 2.5 && zn < 3.5) { // tijolo aparente
       vec2 b = uv * vec2(1.0 / 0.24, 1.0 / 0.075); b.x += step(1.0, mod(b.y, 2.0)) * 0.5;
@@ -191,7 +228,10 @@ void main() {
       vec3 perto = mix(vec3(0.55, 0.27, 0.18) * (0.8 + 0.35 * hh(floor(b))), vec3(0.62, 0.6, 0.55), mortar);
       c = mix(perto, vec3(0.55, 0.33, 0.25), clamp(w.y * 14.0 - 0.3, 0.0, 1.0)) * (0.85 + 0.15 * vc.r);
     }
-    if (zn > 5.5) { // muro: reboco + rufo no topo
+    if (zn > 5.5) { // muro: pedra, reboco com barra pintada ou bloco aparente, com rufo no topo
+      if (est < 0.30) c = pedra(uv, wuv, fundo, N);
+      else if (est > 0.72) { vec2 b = uv / vec2(0.40, 0.20); b.x += step(1.0, mod(b.y, 2.0)) * 0.5; c = vec3(0.50, 0.49, 0.47) * (0.84 + 0.20 * hh(floor(b))) * (0.90 + 0.14 * vnoise(uv * 9.0)); c *= 1.0 - 0.32 * (1.0 - faixa(fract(b.x) * 0.4, 0.012, 0.4, wuv.x) * faixa(fract(b.y) * 0.2, 0.012, 0.2, wuv.y)) * (1.0 - longe); }
+      else c *= 1.0 - 0.34 * step(uv.y, 0.75);
       c *= 1.0 - 0.35 * step(hTop - 0.1, uv.y);
     } else if (zn > 3.5 && zn < 4.5) { // pele de vidro (Paço, escritórios)
       float mull = max(1.0 - faixa(mod(uv.x, 1.6), 0.05, 1.55, w.x), 1.0 - faixa(q.y, 0.0, 2.75, w.y));
@@ -213,9 +253,17 @@ void main() {
         float porta = faixa(cx, 1.2, 2.15, w.x) * faixa(uv.y, 0.0, 2.15, w.y);
         float moldP = faixa(cx, 1.10, 2.25, w.x) * faixa(uv.y, 0.0, 2.25, w.y);
         float gar = faixa(cx, 5.6, 8.4, w.x) * faixa(uv.y, 0.0, 2.4, w.y) * tg;
+        if (est > 0.35) c *= mix(vec3(1.0), vec3(0.62, 0.56, 0.52), faixa(uv.y, 0.0, 0.95, w.y)); // barra pintada
         c = mix(c, vec3(0.86, 0.84, 0.80), moldP);
         c = mix(c, mix(vec3(0.36, 0.20, 0.11), vec3(0.20, 0.27, 0.33), step(0.6, hh(vec2(lote, 5.0)))) * (0.85 + 0.15 * step(0.12, mod(uv.y, 0.7))), porta);
         c = mix(c, vec3(0.60, 0.60, 0.58) * (0.78 + 0.22 * mix(smoothstep(0.0, 0.5, fract(uv.y * 5.0)), 0.8, longe)), gar);
+        { // espessura da parede na porta (12 cm) e no portão (20 cm); almofadas e maçaneta na porta
+          float dp = porta * (1.0 - faixa(cx + rec.x * 0.12, 1.2, 2.15, w.x) * step(uv.y + rec.y * 0.12, 2.15)), dg = gar * (1.0 - faixa(cx + rec.x * 0.20, 5.6, 8.4, w.x) * step(uv.y + rec.y * 0.20, 2.4));
+          vec2 a = abs(vec2(mod(cx - 1.2, 0.475) - 0.2375, mod(uv.y - 0.12, 0.98) - 0.49)); float alm = step(a.x, 0.17) * step(a.y, 0.40);
+          c *= 1.0 - porta * (1.0 - longe) * (0.22 * alm * (1.0 - step(a.x, 0.145) * step(a.y, 0.375)));
+          c = mix(c, vec3(0.75, 0.70, 0.52), porta * step(length(vec2(cx - 2.05, uv.y - 1.05)), 0.03) * (1.0 - longe));
+          c = mix(c, vc * (uv.y > 1.9 ? 0.42 : 0.72), max(dp, dg));
+        }
         J = vec4(3.2, 4.8, 1.0, 2.2); q = vec2(cx, uv.y); id = vec2(lote, -1.0); tem = 1.0;
       } else if (terreo && zn > 1.5) { // indústria: portão de enrolar
         float cx = mod(uv.x, 9.0), gate = faixa(cx, 1.0, 5.5, w.x) * faixa(uv.y, 0.0, 2.9, w.y);
@@ -223,28 +271,44 @@ void main() {
       } else if (terreo) { // comércio: vitrine com mercadoria, porta de vidro e testeira colorida
         float lj = floor(uv.x / 5.0), cx = mod(uv.x, 5.0);
         shop = faixa(cx, 0.30, 4.70, w.x) * faixa(uv.y, 0.35, 2.45, w.y);
+        float fecha = step(hh(vec2(lj, 13.0) + vq.gb), 0.16);                              // loja fechada: porta de enrolar
         vec3 inside = vec3(0.13, 0.14, 0.15) + vec3(0.22, 0.18, 0.11) * hh(vec2(lj, 9.0));
-        float prat = faixa(mod(uv.y - 0.4, 0.62), 0.0, 0.42, w.y) * step(cx, 3.3);         // prateleiras com produtos
+        float prat = faixa(mod(uv.y - 0.4, 0.62), 0.0, 0.42, w.y) * step(cx, 3.3);         // de longe: prateleiras pintadas no vidro
         inside = mix(inside, vec3(0.25) + 0.55 * vec3(hh(vec2(floor(cx * 5.0), floor(uv.y / 0.62)) + lj), hh(vec2(floor(cx * 5.0), 3.0) + lj), hh(vec2(floor(cx * 5.0), 8.0) - lj)), prat * 0.55 * (1.0 - longe));
+        if (fundo > 0.0 && shop > 0.0 && fecha < 0.5) { // de perto: a loja por dentro (raio contra as paredes de uma sala de 4,8 × 3,6 × 3 m)
+          float tz = 3.6 / L.z, tx = (L.x > 0.0 ? 4.9 - cx : cx - 0.1) / max(abs(L.x), 1e-4), ty = (L.y > 0.0 ? 3.0 - uv.y : uv.y) / max(abs(L.y), 1e-4), t = min(tz, min(tx, ty));
+          vec3 h = vec3(cx, uv.y, 0.0) + L * t; float k = lj + floor(est * 40.0), ramo = hh(vec2(k, 21.0));
+          vec3 sala = t == ty ? (L.y > 0.0 ? mix(vec3(0.60), vec3(1.5, 1.45, 1.3), step(abs(mod(h.z, 1.6) - 0.8), 0.12) * step(abs(h.x - 2.5), 1.7)) : vec3(0.52, 0.50, 0.46) * (0.90 + 0.10 * hh(floor(h.xz * 2.0))))
+                    : h.y > 2.3 ? vec3(0.76, 0.73, 0.67) : paredeLoja(t == tz ? h.xy : h.zy, k, ramo);
+          if (t < tz && t != ty && h.z < 0.5) sala = vec3(0.66, 0.63, 0.58);
+          vec2 bal = vec2(cx, uv.y) + L.xy * (1.5 / L.z);                                  // balcão a 1,5 m da entrada
+          if (1.5 / L.z < t && bal.y < 0.95 && bal.x > 0.8 && bal.x < 2.9) sala = bal.y > 0.88 ? vec3(0.78, 0.76, 0.72) : mix(vec3(0.40, 0.27, 0.17), vec3(0.30, 0.33, 0.36), step(0.5, hh(vec2(k, 4.0)))) * 1.2;
+          sala *= 0.92 - 0.09 * h.z; aceso = sala * 0.34 * fundo; inside = mix(inside, sala, fundo);  // lâmpadas ligadas também de dia
+        }
+        inside = mix(inside, vec3(0.52, 0.53, 0.54) * (0.74 + 0.26 * mix(smoothstep(0.0, 0.6, fract(uv.y * 8.0)), 0.8, longe)), fecha);
         float esq = 1.0 - faixa(abs(cx - 3.45), 0.035, 5.0, w.x);                          // montante entre vitrine e porta
         c = mix(c, vec3(0.30, 0.31, 0.33), faixa(cx, 0.22, 4.78, w.x) * faixa(uv.y, 0.0, 2.53, w.y));
-        c = mix(c, mix(inside, vec3(0.30, 0.31, 0.33), esq), shop);
+        c = mix(c, mix(inside, vec3(0.30, 0.31, 0.33), esq), shop); aceso *= shop * (1.0 - esq);
         float tk = hh(vec2(lj, 2.0) + vq.rb * 5.0);
         vec3 awc = tk < 0.25 ? vec3(0.68, 0.12, 0.10) : tk < 0.5 ? vec3(0.10, 0.32, 0.62) : tk < 0.7 ? vec3(0.12, 0.45, 0.24) : tk < 0.85 ? vec3(0.88, 0.60, 0.10) : vec3(0.22, 0.22, 0.25);
         c = mix(c, awc * (0.9 + 0.1 * faixa(uv.y, 2.66, 3.06, w.y)), faixa(cx, 0.06, 4.94, w.x) * faixa(uv.y, 2.58, 3.14, w.y));
-        refl = shop * 0.35;
+        c *= 1.0 - 0.45 * smoothstep(1.9, 2.55, uv.y) * step(uv.y, 2.57);                  // sombra da testeira
+        shop *= 1.0 - fecha; refl = shop * 0.35;
       }
       if (!terreo || zn < 0.5) {
         float mold = faixa(q.x, J.x - 0.09, J.y + 0.09, w.x) * faixa(q.y, J.z - 0.09, J.w + 0.09, w.y) * tem;
-        win = faixa(q.x, J.x, J.y, w.x) * faixa(q.y, J.z, J.w, w.y) * tem;
+        float vao = faixa(q.x, J.x, J.y, w.x) * faixa(q.y, J.z, J.w, w.y) * tem;           // buraco na parede
+        c = mix(c, c * 1.16 + 0.03, faixa(q.x, J.x - 0.14, J.y + 0.14, w.x) * faixa(q.y, J.z - 0.10, J.z, w.y) * tem); // peitoril
+        q += rec * 0.16; win = vao * faixa(q.x, J.x, J.y, w.x) * faixa(q.y, J.z, J.w, w.y); // o vidro, 16 cm para dentro
         float meio = (J.x + J.y) * 0.5, ripa = 1.0 - faixa(abs(q.x - meio), 0.03, 5.0, w.x);
         vec3 glass = dentro * (0.55 + 0.45 * smoothstep(J.w, J.w - 0.45, q.y));            // sombra da verga
         float cort = step(0.55, hh(id + 11.3)) * step(abs(q.x - meio) * 2.0 / (J.y - J.x), 1.0) * step(0.45, abs(q.x - meio) * 2.0 / (J.y - J.x));
         glass = mix(glass, vec3(0.72, 0.68, 0.60) * 0.7, cort * 0.75);                     // cortina aberta dos lados
         if (est >= 0.4 && est < 0.7) glass = mix(glass, vec3(0.42, 0.28, 0.17) * (0.7 + 0.3 * mix(smoothstep(0.0, 0.5, fract(q.y * 11.0)), 0.8, longe)), step(0.35, hh(id + 21.7)) * step(meio, q.x)); // veneziana de madeira
         c = mix(c, est < 0.7 ? vec3(0.88, 0.87, 0.84) : vec3(0.26, 0.25, 0.25), mold);
+        c = mix(c, vc * (q.y > J.w ? 0.40 : q.y < J.z ? 0.95 : 0.66), vao * (1.0 - win));  // espessura da parede
         c = mix(c, mix(glass, vec3(0.80, 0.80, 0.78) * (est < 0.7 ? 1.0 : 0.35), ripa), win);
-        win *= 1.0 - ripa;
+        win *= 1.0 - ripa; q -= rec * 0.16;
         c *= 1.0 - 0.30 * faixa(q.x, J.x - 0.15, J.y + 0.15, w.x) * faixa(q.y, J.z - 0.24, J.z - 0.10, w.y) * tem; // sombra do peitoril
         refl = max(refl, win * 0.4); brilho = max(brilho, win * 0.6);
       }
@@ -254,7 +318,7 @@ void main() {
     if (zn < 3.5) c *= 1.0 - 0.22 * step(hTop - 0.45, uv.y); // platibanda no topo
     c *= 0.66 + 0.34 * smoothstep(-0.3, 2.6, uv.y);          // pé da parede mais escuro (oclusão)
     vec3 room = mix(vec3(1.0, 0.74, 0.42), vec3(0.72, 0.84, 1.0), step(0.75, hh(id + 7.7))) * step(hh(id + 2.3), 0.45) * (0.6 + 0.4 * hh(id + 1.9));
-    emis = (room * (win + curtain * 0.8) + (vec3(1.0, 0.82, 0.55) * 0.35 + c * 0.9) * shop * step(0.3, hh(vec2(floor(uv.x / 5.0), 6.0))) + vec3(1.0, 0.75, 0.45) * holy * 0.5) * night * 0.95;
+    emis = (room * (win + curtain * 0.8) + (vec3(1.0, 0.82, 0.55) * 0.35 * (1.0 - fundo * 0.9) + c * (0.9 - 0.25 * fundo)) * shop * step(0.3, hh(vec2(floor(uv.x / 5.0), 6.0))) + vec3(1.0, 0.75, 0.45) * holy * 0.5) * night * 0.95; emis += aceso * (1.0 - night);
   } else if (m < 10.5) { // telha cerâmica: fiadas descendo a água do telhado
     vec2 t = vec2(uv.x / 0.24, uv.y / 0.36);
     t.x += step(1.0, mod(t.y, 2.0)) * 0.5;
@@ -295,6 +359,7 @@ void main() {
     vec2 g = fract(P.xz / 1.2);
     float junta = aas(0.96, max(g.x, g.y));
     c = vec3(0.56, 0.55, 0.52) * (0.88 + 0.12 * hh(floor(P.xz / 1.2))) * (1.0 - 0.25 * junta) * (0.92 + 0.08 * vnoise(P.xz * 3.0));
+    float mch = vnoise(P.xz * 0.55 + 9.0); c *= 0.90 + 0.16 * mch; c = mix(c, vec3(0.27, 0.31, 0.14), junta * smoothstep(0.62, 0.80, mch) * 0.75); // manchas e mato nas juntas
     float centro2 = 1.0 - smoothstep(700.0, 900.0, distance(P.xz, centro));
     float stone = 0.82 + hh(floor(P.xz * 9.0)) * 0.18;
     float wave = aas(0.5, fract((P.x + sin(P.z * 0.55) * 1.4) * 0.28));
@@ -312,7 +377,7 @@ void main() {
       vec3 cim = vec3(0.47, 0.46, 0.44) * (0.80 + 0.22 * n2) * (0.93 + 0.10 * hh(floor(pl))) * (1.0 - 0.22 * junta * pert);
       vec3 terra = vec3(0.42, 0.32, 0.23) * (0.80 + 0.30 * n2);
       vec3 ch = mix(cim, terra, smoothstep(0.70, 0.80, vnoise(P.xz * 0.06 + 21.0)));
-      ch = mix(ch, c, smoothstep(0.60, 0.72, vnoise(P.xz * 0.17 + 4.0)));               // canteiros com mato
+      ch = mix(ch, c, smoothstep(0.65, 0.68, vnoise(P.xz * 0.17 + 4.0) + (n3 - 0.5) * 0.14 * pert));               // canteiros com mato
       c = mix(c, ch, k);
     }
   } else if (m < 15.5) { // ÁGUA: escura, reflete o céu (mais olhando rasante) com ondinhas
@@ -387,14 +452,7 @@ void main() {
     N = normalize(N + (T * inc.x + cross(N, T) * inc.y) * 1.1 * (1.0 - longe));
     emis = c * sunCol * 0.10 * pow(max(dot(-V, sunDir), 0.0), 2.0); brilho = 0.05 * (1.0 - longe) * step(0.0, alto); refl = 0.02;
   } else if (m < 29.5) { // PEDRA assentada: fiadas de altura fixa, pedras de largura variada, junta funda
-    float fi = floor(uv.y / 0.21), x = uv.x / 0.42 + hh(vec2(fi, 3.0)) * 7.0, ix = floor(x), j0 = 0.22 * hh(vec2(ix, fi)), fx = x - ix;
-    if (fx < j0) { ix -= 1.0; fx += 1.0; }
-    float x0 = 0.22 * hh(vec2(ix, fi)), x1 = 1.0 + 0.22 * hh(vec2(ix + 1.0, fi)), fy = uv.y / 0.21 - fi; vec2 id = vec2(ix, fi);
-    vec2 e = vec2(min(fx - x0, x1 - fx) * 0.42, min(fy, 1.0 - fy) * 0.21) + (vnoise(uv * 14.0) - 0.5) * 0.012;
-    float pedra = smoothstep(0.004, 0.014 + max(wuv.x, wuv.y), min(e.x, e.y));
-    c = mix(vec3(0.30, 0.26, 0.21), mix(vec3(0.44, 0.35, 0.26), vec3(0.60, 0.52, 0.42), hh(id + 9.0)) * (0.80 + 0.36 * vnoise(uv * 11.0 + id)), pedra);
-    vec3 T = normalize(abs(N.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), N));
-    N = normalize(N + (T * smoothstep(0.05, 0.0, e.x) * sign(fx - (x0 + x1) * 0.5) + cross(N, T) * smoothstep(0.05, 0.0, e.y) * sign(fy - 0.5) + (vec3(hh(id), hh(id + 4.0), hh(id + 8.0)) - 0.5) * 0.35) * 0.7 * (1.0 - smoothstep(15.0, 40.0, dist)));
+    c = pedra(uv, wuv, 1.0 - smoothstep(15.0, 40.0, dist), N);
   } else if (m < 30.5) { // PISO POLIDO: porcelanato de 1 m que espelha as linhas de luz do teto
     vec2 q = fract(uv); float junta = 1.0 - faixa(q.x, 0.004, 0.996, wuv.x) * faixa(q.y, 0.004, 0.996, wuv.y);
     c = vc * (0.95 + 0.05 * hh(floor(uv))) * (0.96 + 0.05 * vnoise(uv * 5.0)) * (1.0 - 0.28 * junta);
@@ -404,8 +462,7 @@ void main() {
     float linha = smoothstep(0.17 + borrao, 0.17 - borrao * 0.5, abs(mod(t.x, 4.0) - 2.0)) * smoothstep(3.0, 2.6, abs(mod(t.y, 7.0) - 3.5));
     emis = mix(vec3(0.30, 0.30, 0.31), vec3(1.0, 0.97, 0.9), linha) * fr; c *= 1.0 - fr;
   } else { // VITRINE: transparente de frente; de lado espelha o céu, o chão e o contorno dos prédios do outro lado da rua
-    vec3 R = reflect(-V, N); float fr = 0.07 + 0.80 * pow(1.0 - abs(dot(V, N)), 3.0), az = atan(R.x, R.z) * 9.0;
-    float predios = step(R.y, 0.04 + 0.20 * hh(vec2(floor(az), 7.0)) + 0.05 * hh(vec2(floor(az * 2.7), 2.0)));
+    vec3 R = reflect(-V, N); float fr = 0.07 + 0.80 * pow(1.0 - abs(dot(V, N)), 3.0), predios = contorno(R);
     vec3 ref = R.y < 0.0 ? ambGround * 0.35 : mix(mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)), fogColor * vec3(0.50, 0.49, 0.50), predios * 0.85);
     float gl = pow(max(dot(R, sunDir), 0.0), 420.0);
     finalColor = vec4(mix((ref * fr + vc * 0.05) / (fr + 0.05) + sunCol * gl * 2.0 * (1.0 - night), nev, f), clamp(fr + 0.05 + gl, 0.0, 0.95)); return;
@@ -448,6 +505,7 @@ void main() {
     float fr = pow(1.0 - max(dot(V, N), 0.0), 3.0);
     vec3 R = reflect(-V, N);
     vec3 ceu = mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(-0.25, 0.15, R.y));
+    if (m < 7.5) ceu = mix(ceu, fogColor * vec3(0.50, 0.49, 0.50), 0.7 * contorno(R) * step(0.0, R.y)); // janela reflete a rua
     col = mix(col, ceu, refl * (0.25 + 0.75 * fr));
     if (brilho > 0.0) col += sunCol * (brilho * sh * pow(max(dot(R, sunDir), 0.0), m > 11.5 && m < 12.5 ? 14.0 : 90.0) * (1.0 - 0.75 * night));
   }

@@ -1,25 +1,25 @@
 # Propostas: ideias novas (Fase 7) e missões (Fase 8)
 
-Nada daqui está no jogo ainda: o dono escolhe pelo código (I1, P1, S1, D1...). Durações são estimativas de projeto, não medições.
+**No jogo:** I1, I3 e P1 (Rodada 17 de `logs/ANALISE.md`). O resto espera o dono escolher pelo código (I2, P2, S1, D1...). Como criar missões: `missoes.md`. Durações são estimativas de projeto, não medições.
 
 ## Ideias
 
 | | Ideia | Impacto | Esforço | Risco |
 |---|---|---|---|---|
-| I1 | **Pontos de retorno nas missões**: falhar volta à etapa, não ao começo | Alto | Baixo | Baixo |
+| I1 ✔ | **Pontos de retorno nas missões**: falhar volta à etapa, não ao começo | Alto | Baixo | Baixo |
 | I2 | **Acessibilidade**: texto maior, contraste, cores para daltônicos, tremor desligável, teclas trocáveis | Alto | Médio | Baixo |
-| I3 | **Diário**: história até aqui, objetivo atual, missões extras e marcador opcional | Alto | Médio | Baixo |
+| I3 ✔ | **Diário**: história até aqui, objetivo atual, missões extras e marcador opcional | Alto | Médio | Baixo |
 | I4 | **Batidas com peso**: tranco de câmera, vibração do controle e do celular, faísca, som por força | Médio | Baixo | Baixo |
 | I5 | **Tutorial em jogo**: cada comando aparece na primeira vez em que serve | Médio | Baixo | Baixo |
 
-Recomendação: I1, I3 e I2, nesta ordem. As missões abaixo dependem de I1 e I3.
+Recomendação: agora I2.
 
 ## Missões principais (continuam depois do "Acerto de Contas")
 
-**P1 · A Segunda Lista** — Redação da Marta, no Centro. *Quem dá:* Marta. *Motivo:* a lista do envelope tinha uma folha faltando.
+**P1 ✔ · A Segunda Lista** — Redação da Marta, no Centro. *Quem dá:* Marta. *Motivo:* a lista do envelope tinha uma folha faltando.
 - Etapas: falar com a Marta; achar o ex-motorista do Cardim no Solar do Barão; seguir o carro dele de longe; recuperar a folha.
 - Virada e escolha: o nome do Zé está na folha. Mostrar à Marta (o Zé some das próximas ligações e a Marta paga mais) ou rasgar (o Zé vira ajudante fixo e a Marta desconfia).
-- Quem escolheu cobrar do Chefe em "Na Cola" ouve outra conversa: conserta a escolha que hoje não muda a história.
+- Quem escolheu cobrar do Chefe em "Na Cola" ouve outra conversa: conserta a escolha que não mudava a história.
 - Dificuldade média · 8 min · R$ 300. Falha: perder o carro ou ser visto; volta ao início da perseguição.
 
 **P2 · Trem das Sete** — Estação da Fepasa. *Quem dá:* Rafa. *Motivo:* uma maleta vai embora num vagão de carga.

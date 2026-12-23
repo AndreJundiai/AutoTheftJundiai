@@ -466,3 +466,36 @@ Há lugar livre em (125, 47), do outro lado da Rua do Retiro. Mudar mexe no mapa
 **APK:** passa a levar também a biblioteca de 32 bits (armeabi-v7a), para celulares de Android 8 a 10 com sistema de 32 bits.
 
 **Captura:** `coletados/2026-12-23-dom-olivio-antes-depois.jpg`.
+
+## Rodada 17 — Loja no lugar certo, missão 13, diário e visual das ruas (2026-12-23)
+
+**Pedido:** os três itens propostos na Rodada 16 e em `docs/propostas.md`, aprovados pelo dono.
+
+| Defeito ou pedido | O que mudou |
+|---|---|
+| Dom Olívio em cima da Avenida Manoela | `DomPose::achar` testa os dois lados da Rua do Retiro com a largura das pistas; a loja foi para (131, 49), sem rua dentro. Interiores e parques continuam contados do centro do bairro |
+| Falhar recomeçava a missão inteira | ponto de retorno por etapa, com objeto e acompanhante |
+| A escolha de "Na Cola" não mudava nada | decisões no jogo salvo; mudam ligações, falas do parque e de casa, e a missão 13 |
+| Compra sem dinheiro deixava a conta negativa | o caixa só aceita com o valor na mão; o objetivo diz quanto falta (táxi continua valendo) |
+| Depois do fim, o salvo seguinte voltava à missão 1 | índice corrigido; quem já tinha zerado segue na missão nova |
+| Personagem tapado por poste ou árvore na conversa | o mapa guarda troncos e postes; a câmera testa seis lugares |
+| Com a loja no lugar novo, os carros estacionados fechavam a saída do primeiro (pego pelo `roteiro_mapa_real`) | a fila fica atrás dele |
+| Janelas e vitrines pintadas na parede | de perto têm profundidade; as lojas mostram o interior (mercado, roupas ou lanchonete), aceso, e algumas estão fechadas |
+| Muros iguais, calçada lisa, mato em borrão | muro de pedra, bloco ou barra pintada; manchas e mato nas juntas; borda recortada |
+
+**Novo:** missão 13 "A Segunda Lista", diário na pausa (com marcador do mapa opcional), `docs/missoes.md`, `tools/TesteRoteiro.cpp`.
+
+**Medido** (servidor sem placa de vídeo, 1280×720, câmera parada, shader em cache, duas rodadas alternadas; ms da cena, antes → depois):
+
+| Câmera | BAIXO | ALTO |
+|---|---|---|
+| Lojas a 7 m | 40,5 → 42,7 | 70,1 → 79,5 |
+| Loja térrea a 7 m | 30,6 → 30,2 | 75,7 → 81,3 |
+
+No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
+
+**Testes:** ctest 11/11 no PC (o `roteiro_mapa_real` reprovou na primeira vez e passou depois da correção dos carros), animação 3/3 no modo do celular, navegador a 760 MB sem erros.
+
+**Não conferido:** os muros novos em captura de perto, a missão 13 jogada por uma pessoa (o teste pula o trajeto do `seguir`) e nada em celular de verdade.
+
+**Captura:** `coletados/2026-12-23-ruas-antes-depois.jpg`.
