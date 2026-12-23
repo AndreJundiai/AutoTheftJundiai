@@ -403,7 +403,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       // ---- prédio explorável? (lugar real perto do Dom, de um tipo de interiores.json) ----
       int portaAresta = -1; float portaU = 0, chaoY = 0;
       if (interiores && dom.ok && lugarDentro >= 0 && !igreja && area >= interiores->areaMin && area <= interiores->areaMax &&
-          std::hypot(mx - dom.x, mz - dom.z) < interiores->raio) {
+          std::hypot(mx - dom.regX, mz - dom.regZ) < interiores->raio) {
         const int tipoInt = tipoLugar;
         // porta: aresta (com espaço para o vão) cujo meio fica mais perto do leito de uma rua
         float bd = 30.f;
@@ -1026,7 +1026,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         float pcx = 0, pcz = 0; for (const Vector3 &p : pts) { pcx += p.x; pcz += p.z; }
         pcx /= float(pts.size()); pcz /= float(pts.size());
         const float areaP = std::fabs(Tri::area(poly));
-        if (areaP >= parques->areaMin && pcx >= c.x0 && pcx < x1 && pcz >= c.z0 && pcz < z1 && std::hypot(pcx - dom.x, pcz - dom.z) < parques->raio) {
+        if (areaP >= parques->areaMin && pcx >= c.x0 && pcx < x1 && pcz >= c.z0 && pcz < z1 && std::hypot(pcx - dom.regX, pcz - dom.regZ) < parques->raio) {
           std::string nomeA; { const MVT::Value *nv = L.prop(f, "@name"); if (nv && nv->kind == MVT::Value::STR) nomeA = nv->s; }
           const std::string nomeS = Guia::semAcento(nomeA);
           int esp = nomeS.find("cemiterio") != std::string::npos ? -2 : -1; // -2: cemitério não vira parque

@@ -10,59 +10,42 @@
 
 // ============================================================================ lugar (porte do Game._findDom do JS)
 DomPose DomPose::achar(const std::vector<RoadPiece> &pistas, const std::vector<std::string> &nomes, float sx, float sz) {
-  DomPose p;
-  if (pistas.empty()) return p;
+  using namespace DomCfg;
+  DomPose p; p.regX = sx; p.regZ = sz;
   auto retiro = [&](const RoadPiece &r) { return r.nome >= 0 && std::size_t(r.nome) < nomes.size() && nomes[std::size_t(r.nome)].find("Retiro") != std::string::npos; };
-  // trecho mais perto, com preferência (−60 m) para a Rua do Retiro
-  int best = -1; float bd = 1e9f, bt = 0;
-  for (std::size_t i = 0; i < pistas.size(); ++i) {
-    const RoadPiece &r = pistas[i];
-    const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz;
-    const float t = l2 > 0 ? std::clamp(((sx - r.ax) * vx + (sz - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
-    const float d = std::hypot(sx - (r.ax + vx * t), sz - (r.az + vz * t)) - (retiro(r) ? 60.f : 0.f);
-    if (d < bd) { bd = d; best = int(i); bt = t; }
-  }
-  if (best < 0) return p;
-  const RoadPiece &r = pistas[std::size_t(best)];
-  TraceLog(LOG_INFO, "ATJ: Dom Olivio: rua escolhida '%s' (%.0f m)", r.nome >= 0 && std::size_t(r.nome) < nomes.size() ? nomes[std::size_t(r.nome)].c_str() : "?", double(bd));
-  if (std::getenv("ATJ_DOM_DEBUG"))
+  const bool temRetiro = std::any_of(pistas.begin(), pistas.end(), retiro); // sem o nome no mapa, vale qualquer rua
+  constexpr float ALCANCE = 220.f, PASSO = 6.f;
+  // nota do lugar (menor = melhor): rua dentro do prédio ou da calçada da frente quase proíbe; no estacionamento pesa pouco; depois, a distância
+  auto nota = [&](const DomPose &q) {
+    int dentro = 0, vagas = 0;
     for (const RoadPiece &e : pistas) {
-      const float d = std::hypot((e.ax + e.bx) / 2 - sx, (e.az + e.bz) / 2 - sz);
-      if (d < 150) TraceLog(LOG_INFO, "  trecho %.0f m: %s", double(d), e.nome >= 0 && std::size_t(e.nome) < nomes.size() ? nomes[std::size_t(e.nome)].c_str() : "(sem nome)");
-    }
-  float dx = r.bx - r.ax, dz = r.bz - r.az;
-  const float L = std::hypot(dx, dz);
-  if (L < 0.01f) return p;
-  dx /= L; dz /= L;
-  const float nx0 = r.ax + (r.bx - r.ax) * bt, nz0 = r.az + (r.bz - r.az) * bt; // ponto da rua em frente à loja
-  float nx = -dz, nz = dx; // normal da rua apontando para o lado da loja
-  if ((sx - nx0) * nx + (sz - nz0) * nz < 0) { nx = -nx; nz = -nz; }
-  const float h = std::atan2(-nx, -nz), along0 = (sx - nx0) * dx + (sz - nz0) * dz;
-  // quantos pedaços de outras ruas atravessam o prédio nesta posição
-  auto intrusoes = [&](float ox, float oz) {
-    DomPose q; q.ok = true; q.x = ox; q.z = oz; q.girar(h);
-    int k = 0;
-    for (const RoadPiece &e : pistas) {
-      if (std::hypot(e.ax - ox, e.az - oz) > 160.f && std::hypot(e.bx - ox, e.bz - oz) > 160.f) continue;
-      for (int s = 0; s <= 10; ++s) {
-        const float t = s / 10.f;
-        float lx, lz; q.local(e.ax + (e.bx - e.ax) * t, e.az + (e.bz - e.az) * t, lx, lz);
-        if (std::fabs(lx) < DomCfg::W / 2 + 4 && lz < 3 && lz > -DomCfg::D - 4) ++k;
+      const float m = e.w * 0.5f, comp = std::hypot(e.bx - e.ax, e.bz - e.az);
+      if (std::hypot((e.ax + e.bx) * 0.5f - q.x, (e.az + e.bz) * 0.5f - q.z) > comp * 0.5f + 130.f) continue;
+      const int n = std::max(2, int(comp / 3.f)); // de 3 em 3 m, com a largura da pista
+      for (int k = 0; k <= n; ++k) {
+        const float t = float(k) / float(n); float lx, lz; q.local(e.ax + (e.bx - e.ax) * t, e.az + (e.bz - e.az) * t, lx, lz); lx = std::fabs(lx);
+        if (lx < W / 2 + m && lz < SET - 9.f + m && lz > -D - m) ++dentro;
+        else if (lx < W / 2 + LOT + 4 + m && lz < SET - 9.f && lz > -D - 2 - m) ++vagas;
       }
     }
-    return k;
+    return float(dentro) * 100.f + float(vagas) * 6.f + std::hypot(q.x - sx, q.z - sz);
   };
-  int melhor = 1 << 30;
-  for (int off = 0; off <= 70 && melhor > 0; off += 2)
-    for (int sg = 1; sg >= -1; sg -= 2) {
-      if (off == 0 && sg < 0) continue;
-      const float al = along0 + float(off * sg);
-      const float ox = nx0 + dx * al + nx * DomCfg::SET, oz = nz0 + dz * al + nz * DomCfg::SET;
-      const int k = intrusoes(ox, oz);
-      if (k < melhor) { melhor = k; p.x = ox; p.z = oz; }
-      if (k == 0) break;
-    }
-  p.girar(h); p.ok = true;
+  float melhor = 1e9f;
+  for (const RoadPiece &r : pistas) {
+    if (temRetiro && !retiro(r)) continue;
+    const float comp = std::hypot(r.bx - r.ax, r.bz - r.az);
+    if (comp < 1.f) continue;
+    const float ux = (r.bx - r.ax) / comp, uz = (r.bz - r.az) / comp;
+    for (float al = 0; al <= comp; al += PASSO)
+      for (float lado : {-1.f, 1.f}) { // a loja fica a SET m do eixo, dos dois lados da rua
+        const float nx = -uz * lado, nz = ux * lado;
+        DomPose q = p; q.ok = true; q.x = r.ax + ux * al + nx * SET; q.z = r.az + uz * al + nz * SET;
+        if (std::hypot(q.x - sx, q.z - sz) > ALCANCE) continue;
+        q.girar(std::atan2(-nx, -nz));
+        if (const float v = nota(q); v < melhor) { melhor = v; p = q; }
+      }
+  }
+  if (p.ok) TraceLog(LOG_INFO, "ATJ: Dom Olivio: lugar (%.0f, %.0f), giro %.2f, nota %.0f", p.x, p.z, p.h, melhor);
   return p;
 }
 

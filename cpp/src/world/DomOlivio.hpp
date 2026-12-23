@@ -30,6 +30,7 @@ constexpr float W = 80, D = 50, H = 12, IH = 7.2f, LOT = 30, SET = 16; // largur
 struct DomPose {
   bool ok = false;
   float x = 0, z = 0, h = 0, y = 0;
+  float regX = 0, regZ = 0; // centro do bairro (de onde se procurou): interiores e parques exploráveis contam a distância daqui, não da loja
   float c = 1, s = 0; // cos/sen do giro (consulta de altura do relevo chama isto muitas vezes)
   void girar(float a) { h = a; c = std::cos(a); s = std::sin(a); }
   /** Ponto local → mundo. */
@@ -61,8 +62,8 @@ struct DomPose {
     return std::sqrt(dx * dx + dz * dz);
   }
   /**
-   * Acha o lugar: o trecho da Rua do Retiro (nome com "Retiro") mais perto de (sx,sz), a loja recuada SET metros
-   * do eixo, do lado de (sx,sz), e desliza ao longo da rua até nenhuma outra rua atravessar o prédio (como o JS).
+   * Acha o lugar: ao longo da Rua do Retiro (nome com "Retiro"), dos dois lados, a loja recuada SET metros do eixo, no ponto mais
+   * perto de (sx,sz) em que nenhuma rua do mapa passa por dentro do prédio (antes ela ficava em cima da Avenida Manoela).
    */
   static DomPose achar(const std::vector<RoadPiece> &pistas, const std::vector<std::string> &nomes, float sx, float sz);
 };
