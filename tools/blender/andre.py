@@ -1,7 +1,8 @@
-"""O protagonista (André) no esqueleto comum das pessoas: python tools/blender/andre.py [saida.glb]
+"""Leva um corpo com pele em qualquer repouso para o esqueleto comum das pessoas (converte) e lê o corpo escaneado do protagonista (ler).
 
-Lê o Nathan (Renderpeople, CC-BY 4.0, public/models/nathan), junta os 88 ossos dele nos 19 do jogo, leva o corpo para a pose de
-repouso de humano.esqueleto e grava duas malhas (perto, longe). Assim ele usa os mesmos clipes, a mesma GPU e o mesmo código dos NPCs.
+O andre.glb do jogo sai do auto-rig, que dá uma gola melhor do que os 88 ossos originais do arquivo:
+    python blender/scripts/auto_rig.py public/models/nathan/scene.gltf andre h --refazer --publicar --credito "..."   (comando em docs/personagens.md)
+O esqueleto original continua servindo de gabarito para blender/scripts/testar_auto_rig.py.
 """
 import json
 import os
@@ -58,32 +59,18 @@ def ler():
     return V, N, uv, acc(p['indices']).reshape(-1, 3), W, pos
 
 
-def main():
-    saida = sys.argv[1] if len(sys.argv) > 1 else os.path.join(AQUI, '../../public/models/pessoas/andre.glb')
-    V, N, uv, F, W, pos = ler()
-    J0 = np.array([pos(k) for k in ('hip_', 'spine_01', 'spine_02', 'neck', 'head_0', 'shoulder_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'shoulder_r', 'upperarm_r',
-                                    'lowerarm_r', 'hand_r', 'upperleg_l', 'lowerleg_l', 'foot_l', 'upperleg_r', 'lowerleg_r', 'foot_r')])
-    # eixos do jogo: y = cima, z = frente, x = esquerda da pessoa
+def eixos(J0):
+    """Matriz que leva os eixos do arquivo aos do jogo: y = cima, z = frente, x = esquerda da pessoa."""
     cima = J0[H.O['Cabeca']] - J0[H.O['Quadril']]
     ey = np.eye(3)[np.abs(cima).argmax()] * np.sign(cima[np.abs(cima).argmax()])
     esq = J0[H.O['Braco_E']] - J0[H.O['Braco_D']]
     ex = np.eye(3)[np.abs(esq).argmax()] * np.sign(esq[np.abs(esq).argmax()])
-    B = np.array([ex, ey, np.cross(ex, ey)])
-    V, N, J0 = V @ B.T, N @ B.T, J0 @ B.T
-    chao = V[:, 1].min()
-    V, J0 = V - [0, chao, 0], J0 - [0, chao, 0]
-    P0 = np.array([J0[i + 1] for i in range(18)] + [J0[18]])
-    P0[H.O['Peito']], P0[H.O['Pescoco']] = J0[H.O['Pescoco']], J0[H.O['Cabeca']]
-    for l in 'lr':
-        i = H.O['Mao_' + ('E' if l == 'l' else 'D')]
-        P0[i] = (pos(f'middle_01_{l}') @ B.T) - [0, chao, 0]
-    img = open(os.path.join(NATHAN, 'textures/rp_nathan_animated_003_mat_baseColor.jpeg'), 'rb').read()
-    converte(V, N, uv, F, W, J0, P0, False, (img, 'image/jpeg'), 'andre', 'corpo "Nathan Animated 003" por Renderpeople (CC-BY 4.0), modificado', saida)
+    return np.array([ex, ey, np.cross(ex, ey)])
 
 
 def converte(V, N, uv, F, W, J0, P0, mulher, img, nome_mat, credito, saida):
     """Corpo com pele em qualquer repouso (eixos do jogo, pés em y = 0) -> .glb do jogo. J0/P0: juntas e pontas dos 19 ossos no repouso dele;
-    img: (bytes, mime) da cor ou None. Usado também por blender/scripts/import_mixamo.py."""
+    img: (bytes, mime) da cor ou None. Usado por blender/scripts/auto_rig.py e retarget_animations.py."""
     J, P = H.esqueleto(mulher)
     s = (J[4, 1] - J[15, 1]) / (J0[4, 1] - J0[15, 1])
     out, nor = np.zeros_like(V), np.zeros_like(V)
@@ -150,9 +137,5 @@ def converte(V, N, uv, F, W, J0, P0, mulher, img, nome_mat, credito, saida):
         at = {'POSITION': co[sel].astype('f4'), 'NORMAL': nv[sel].astype('f4'), 'TEXCOORD_0': np.array(suv, 'f4'), 'JOINTS_0': ordem[sel].astype('u1'), 'WEIGHTS_0': pw[sel].astype('f4')}
         m = g.malha(nome, at, np.array(idx).reshape(-1, 3), mat)
         g.no(True, name=nome, mesh=m, skin=0)
-        print(nome, len(idx) // 3, 'triângulos', len(sel), 'vértices')
+        print(f'{nome}: {len(idx) // 3} triângulos, {len(sel)} vértices')
     g.salvar(saida)
-
-
-if __name__ == '__main__':
-    main()
