@@ -125,7 +125,9 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   diálogos, **minimapa** com as ruas reais girando com a câmera, viaturas piscando e o destino.
 - **Som procedural** (`audio/Som`): motor com câmbio, sirene brasileira de dois tons pela distância, buzina (H), batidas.
 - **Toque:** joystick + botões (E, freio, táxi, Guia) — liga sozinho com toque na tela ou com `ATJ_TOQUE=1`.
-- **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro e lugares visitados.
+- **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro e lugares visitados. Grava ao concluir missão, na pausa, ao sair e a cada
+  15 s se algo mudou (`game/Salvo`: arquivo ao lado + troca de nome, nunca fica pela metade).
+- **Pausa** (`ui/Pausa.hpp`): Esc, P, voltar do Android ou botão MENU; troca GRÁFICOS e SOM na hora, SALVAR E SAIR. Também abre se a janela perde o foco.
 - **Versões de PC no CI**: Linux (`.tar.gz`) e **Windows** (`.zip`, Visual Studio + vcpkg) na Release `cpp-vN`.
 - **Web ainda não:** a versão web precisa de threads no navegador (exige os cabeçalhos COOP/COEP, que o
   GitHub Pages não envia) e do `fetch` do Emscripten no lugar do libcurl. O jogo publicado no Pages é o de JavaScript.
@@ -246,7 +248,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · T táxi · G Guia · H buzina · V câmera · mouse câmera
+# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 

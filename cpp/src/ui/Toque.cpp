@@ -18,6 +18,7 @@ BotoesToque botoes() {
   b.buzina = {col1 - 2 * b.rM - 14, H - 26 - b.rM};                 // à esquerda do TÁXI (o alto da direita é do minimapa e do GUIA)
   b.guia = {W - 14 - b.rT, 234 + b.rT};                              // abaixo do minimapa (topo, direita)
   b.camera = {b.guia.x, b.guia.y + 2 * b.rT + 12};                   // embaixo do GUIA
+  b.pausa = {W - 194, 188};                                          // à esquerda do minimapa, longe do PULAR
   return b;
 }
 static bool dentro(Vector2 p, Vector2 c, float r) { const float dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy <= (r + 6) * (r + 6); }
@@ -46,6 +47,7 @@ void ler(Toque &tq, FrameInput &in) {
     else if (!tq.dirigindo && dentro(p, b.camera, b.rT)) aA = true;
     else if (dentro(p, b.taxi, b.rM)) tA = true;
     else if (dentro(p, b.guia, b.rT)) gA = true;
+    else if (dentro(p, b.pausa, b.rT)) tq.pausa = true;
     else if (tq.dirigindo && dentro(p, b.camera, b.rT)) vA = true;
     else if (tq.stickId < 0 && p.x < W * 0.42f && p.y > H * 0.38f) { tq.stickId = id; tq.stickO = p; stickViu = true; }
     else if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; camViu = true; }
@@ -109,5 +111,6 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); botao(fb, b.buzina, b.rM, "SOCO", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); }
   botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
   botao(fb, b.guia, b.rT, "GUIA", 11, tq.g);
+  botao(fb, b.pausa, b.rT, "MENU", 10, false);
 }
 }

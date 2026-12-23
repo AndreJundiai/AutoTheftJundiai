@@ -65,6 +65,7 @@
 #include "game/Missions.hpp"
 #include "game/PlacesIndex.hpp"
 #include "ui/MapaInicio.hpp"
+#include "ui/Pausa.hpp"
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
 #include "game/Interiores.hpp"
@@ -160,6 +161,7 @@ int main(int argc, char **argv) {
   int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
   if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
   InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
+  SetExitKey(KEY_NULL); // Esc pausa (ui/Pausa); fechar é pelo menu ou pela janela
   Http::init();
   if (!teste) { Som::init(); Som::ligar(somLigado); }
 
@@ -214,10 +216,16 @@ int main(int argc, char **argv) {
   int missaoSave = -1; bool novoJogo = false;
   std::future<DomPose> domFut; DomPose domPose;
   if (Salvo::Dados d; Salvo::ler(arquivoSave(), d)) missaoSave = d.missao;
+#if defined(__EMSCRIPTEN__)
+  constexpr bool podeSair = false; // no navegador, quem fecha é a aba
+#else
+  constexpr bool podeSair = true;
+#endif
+  const auto nomeQualidade = [&] { return qualidade == 0 ? "BAIXO" : qualidade == 1 ? "MÉDIO" : qualidade == 2 ? "ALTO" : "ULTRA"; };
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
-                                          qualidade == 0 ? "BAIXO" : qualidade == 1 ? "MÉDIO" : qualidade == 2 ? "ALTO" : "ULTRA", somLigado ? "LIGADO" : "DESLIGADO");
+                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO");
     EndMode2D(); EndDrawing();
     if (a == Titulo::Acao::QUALIDADE) { qualidade = (qualidade + 1) % 4; gravarOpcoes(qualidade, somLigado); }
     if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(qualidade, somLigado); }
@@ -444,27 +452,29 @@ int main(int argc, char **argv) {
   int limTransito = Traffic::N, limPedestres = Peds::N; // teto da qualidade; a hora do dia modula
   NavCalcadas calcadas; // calçadas navegáveis (Recast & Detour) para a multidão
   if (!std::getenv("ATJ_SEM_NAVMESH")) pedestres.nav = &calcadas;
-  // ---- qualidade escolhida no título: resolução da cena, sombra, névoa, distâncias, população e gente de verdade ----
-  {
+  // pessoas da rua: modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
+  Multidao multidao;
+  if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
+  // ---- qualidade (título ou menu de pausa): resolução da cena, sombra, névoa, distâncias, população e gente de verdade ----
+  float nevoaBase = 0, nevoaAtual = 0; // densidade da névoa: da qualidade · deste quadro (anda devagar)
+  const auto aplicarQualidade = [&] {
     const char *sEnv = std::getenv("ATJ_SOMBRA");
     sombraOn = sEnv ? sEnv[0] != '0' : qualidade >= 1; // como o JS: sombra do sol no Médio e no Alto
     linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? 560.f : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
-    const float nevoa = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
-    Fog::floatu(fog.sh, fog.locDensity, nevoa);
-    if (mapa) mapa->setNevoa(nevoa); // distâncias de desenho = névoa opaca (nada some antes de a névoa cobrir)
-    if (qualidade < 2 && sombra.res != Shadow::RES_CELULAR) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, Shadow::RES_CELULAR); }
-    post.ao = qualidade == 3 ? 0.85f : 0.f; // oclusão de ambiente: só no Ultra
-    if (qualidade == 3) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, Shadow::RES_ULTRA); }
+    nevoaBase = nevoaAtual = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
+    Fog::floatu(fog.sh, fog.locDensity, nevoaBase);
+    if (mapa) mapa->setNevoa(nevoaBase); // distâncias de desenho = névoa opaca (nada some antes de a névoa cobrir)
+    if (const int res = qualidade < 2 ? Shadow::RES_CELULAR : qualidade == 3 ? Shadow::RES_ULTRA : Shadow::RES; sombra.res != res) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, res); }
+    const float ao = qualidade == 3 ? 0.85f : 0.f; // oclusão de ambiente: só no Ultra
+    if (ao != post.ao) { post.ao = ao; post.w = 0; } // a textura da cena muda de tipo: refeita no próximo quadro
     Fog::floatu(fog.sh, fog.locDetalhe, qualidade >= 2 && !Plataforma::celular() ? 1.f : 0.f);
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
     limTransito = transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
     transito.ajuste.detalheAte = qualidade == 0 ? 12.f : qualidade == 1 ? 18.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
     limPedestres = pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
-  }
-  // pessoas da rua: modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
-  Multidao multidao;
-  if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
-  multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : qualidade == 2 ? 15.f : 26.f;
+    multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : qualidade == 2 ? 15.f : 26.f;
+  };
+  aplicarQualidade();
   if (multidao.pronto()) player.ligar(&multidao);
   if (!multidao.pronto() || multidao.indice("andre") < 0) player.carregarNathan(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), fog.sh);
   if (mapa) { multidao.chaoUd = mapa.get(); multidao.chao = +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }; }
@@ -511,8 +521,6 @@ int main(int argc, char **argv) {
   // qualidade automática (core/Ritmo): só no jogo de verdade; ATJ_RITMO=0 desliga, ATJ_RITMO=1 liga também nos testes
   Ritmo ritmo;
   const bool ritmoOn = std::getenv("ATJ_RITMO") ? std::getenv("ATJ_RITMO")[0] != '0' : !teste;
-  const float nevoaBase = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
-  float nevoaAtual = nevoaBase;
   // jogo salvo: na conclusão de missão, na pausa, ao sair e a cada 15 s se o dinheiro, a missão ou os lugares mudaram
   Salvo::Relogio relogioSalvo; Salvo::Dados ultimoSalvo;
   const auto salvarJogo = [&] {
@@ -522,7 +530,29 @@ int main(int argc, char **argv) {
     if (!(d == ultimoSalvo) && Salvo::gravar(arquivoSave(), d)) ultimoSalvo = d;
   };
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
-  while (!WindowShouldClose()) {
+  Pausa::Estado pausa; bool sair = false, focada = IsWindowFocused();
+  const auto pausar = [&](bool abre) {
+    if (pausa.aberta == abre) return;
+    pausa = {}; pausa.aberta = abre;
+    if (abre) { EnableCursor(); salvarJogo(); Som::update(0, 0, false, -1.f, false); Som::ambiente(0, true); }
+    else DisableCursor();
+  };
+  while (!WindowShouldClose() && !sair) {
+    if (pausa.aberta) { // o jogo parado, atrás do menu: nada da física, do relógio nem das missões anda
+      if (Plataforma::celular()) gUi = escalaUi();
+      BeginDrawing(); ClearBackground(BLACK);
+      if (posOn && post.rt.id) DrawTexturePro(post.rt.texture, Post::fonte(post), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
+      BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Pausa::teclado(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", podeSair,
+                                           toque.on ? nullptr : "WASD mover · Shift correr · Espaço freio e pulo · E entrar e falar · C abaixar · X soco · V câmera · G Guia · T táxi · H buzina");
+      EndMode2D(); EndDrawing();
+      if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 4) screenshot(demo, "pausa.png"); if (q == 5) { qualidade = (qualidade + 1) % 4; aplicarQualidade(); pausar(false); } } // captura: abre, troca a qualidade e volta
+      if (ac == Pausa::Acao::CONTINUAR) pausar(false);
+      if (ac == Pausa::Acao::QUALIDADE) { qualidade = (qualidade + 1) % 4; aplicarQualidade(); ritmo = Ritmo{}; gravarOpcoes(qualidade, somLigado); }
+      if (ac == Pausa::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(qualidade, somLigado); }
+      if (ac == Pausa::Acao::SAIR) sair = true;
+      continue;
+    }
     const double t0 = GetTime();
     Alloc::quadroNovo();
     Perfil::inicio();
@@ -598,6 +628,11 @@ int main(int argc, char **argv) {
     rig.olhar(in.lookYaw, in.lookPitch); // depois do toque: o dedo também gira a câmera
     if (!teste && in.camera && !guiaAberto) rig.trocarModo(); // tecla V ou botão CÂM
     if (!teste) {
+      // pausa: Esc, P, voltar do celular ou o botão MENU; também quando a janela perde o foco ou o app volta do segundo plano
+      const bool esc = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACK), perdeu = focada && !IsWindowFocused(); focada = IsWindowFocused();
+      { static bool feita = false; if (!feita && simT > 2.f && std::getenv("ATJ_PAUSA")) { feita = true; pausar(true); continue; } }
+      if (esc && guiaAberto) guiaAberto = false;
+      else if (esc || IsKeyPressed(KEY_P) || toque.pausa || (Plataforma::celular() && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
       teclaT = teclaT || IsKeyPressed(KEY_T); // o botão TÁXI do toque também vale
       if (IsKeyPressed(KEY_G)) guiaAberto = !guiaAberto;
       if (guiaAberto) {
