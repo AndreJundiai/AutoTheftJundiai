@@ -122,6 +122,10 @@ void Elenco::update(float dt, const Missions &m, Vector3 jog, float yawJog, bool
   }
   const Dialogo *cena = m.cena();
   const int comp = m.acompanhante();
+  if (comp >= 0 && !cena && achar(comp) < 0) { // voltou de uma falha ou do jogo salvo: aparece atrás do jogador (ou já no carro)
+    const std::size_t k = std::size_t(vaga(jog));
+    act[k] = true; noCarro[k] = dirigindo; quemE[k] = comp; x[k] = jog.x - std::sin(yawJog) * 2.f; z[k] = jog.z - std::cos(yawJog) * 2.f; y[k] = altura(ud, x[k], z[k]); yaw[k] = yawJog; fase[k] = 0; clipe[k] = Multidao::PARADO; nTrilha = 0;
+  }
   for (int i = 0; i < N; ++i) {
     const std::size_t k = std::size_t(i);
     if (!act[k]) continue;
@@ -195,14 +199,19 @@ bool Elenco::camera(const Missions &m, CameraRig &rig, const Physics &phys, Vect
   Vector3 pos, alvo; float fov;
   if (d->linha() == 0) { // plano aberto com os dois
     const Vector3 meio = Vector3Scale(Vector3Add(a, b), 0.5f);
-    const Vector3 olho{meio.x, meio.y + 0.25f, meio.z}, recuo = Vector3Scale(e, -0.8f);
-    pos = Vector3Add(olho, Vector3Add(Vector3Scale(lado, 3.5f - aprox), recuo));
-    float f = CameraRig::livre(phys, olho, pos);
-    if (f < 0.95f) { // parede do lado da rua: experimenta o outro; se os dois têm, chega mais perto
-      const Vector3 outro = Vector3Add(olho, Vector3Add(Vector3Scale(lado, aprox - 3.5f), recuo));
-      if (const float g = CameraRig::livre(phys, olho, outro); g > f) { pos = outro; f = g; }
-      if (f < 0.95f) pos = Vector3Lerp(olho, pos, std::max(0.25f, f - 0.1f));
+    const Vector3 olho{meio.x, meio.y + 0.25f, meio.z};
+    // tenta seis lugares (os dois lados, três recuos) e fica no que não tem parede atrás nem poste ou tronco na frente dos dois
+    constexpr float RECUO[3] = {-0.8f, 1.0f, -2.2f};
+    float melhor = -1, f = 1; pos = olho;
+    for (int k = 0; k < 6; ++k) {
+      const float s = k < 3 ? 3.5f - aprox : aprox - 3.5f;
+      const Vector3 c = Vector3Add(olho, Vector3Add(Vector3Scale(lado, s), Vector3Scale(e, RECUO[k % 3])));
+      const float g = CameraRig::livre(phys, olho, c), nota = std::min(g, 0.95f) + std::min(CameraRig::livre(phys, c, a), 0.9f) + std::min(CameraRig::livre(phys, c, b), 0.9f) - 0.02f * float(k)
+                         - (tapado && tapado(tapadoUd, c, a) ? 0.8f : 0.f) - (tapado && tapado(tapadoUd, c, b) ? 0.8f : 0.f);
+      if (nota > melhor) { melhor = nota; pos = c; f = g; }
+      if (nota > 2.7f) break;
     }
+    if (f < 0.95f) pos = Vector3Lerp(olho, pos, std::max(0.25f, f - 0.1f)); // parede dos dois lados: chega mais perto
     alvo = meio; alvo.y -= 0.35f; fov = 46;
   } else { // por cima do ombro de quem ouve
     const bool andre = d->atual().quem < 0;

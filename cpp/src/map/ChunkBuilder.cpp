@@ -919,6 +919,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
           if (andou > 32.f && nPoste < 700) {
             const float ax = s.ax + dx * tm + lx * (in + 0.35f), az = s.az + dz * tm + lz * (in + 0.35f), ay = ter.height(ax, az) + 0.25f;
             if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.1f)) {
+              c.troncos.push_back({ax, 0.2f, az});
               c.luzes.push_back(Cenario::poste(dupla(c), ax, ay, az, -lx, -lz));
               if (temUlt && std::hypot(ax - ultPoste.x, az - ultPoste.z) < 60.f) Cenario::fios(c.props, ultPoste, {ax, ay, az});
               ultPoste = {ax, ay, az}; temUlt = true; andou = 0; posteAqui = true; ++nPoste;
@@ -951,7 +952,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         // árvore na beira da calçada (~1 a cada 14 m)
         if (!posteAqui && !pontoAqui && !mobAqui && rnd(sd, 1) < passo / 14.f * 0.75f && nArv < 1600) {
           const float ax = s.ax + dx * tm + lx * (in + 0.55f), az = s.az + dz * tm + lz * (in + 0.55f);
-          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f)) { Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 3), true); ++nArv; }
+          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f)) { c.troncos.push_back({ax, 0.3f, az}); Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 3), true); ++nArv; }
         }
         // frente do lote: muro, grade com mureta, portão, cerca-viva ou aberta com o carro na garagem
         if (s.avenida || passo < 2.f || pontoAqui) continue;
@@ -990,6 +991,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     if (nArv >= 3200) break;
     if (o.dentroPredio(t.x, t.z) || naPista(t.x, t.z, 1.5f)) continue;
     const std::uint64_t sd = std::uint64_t(std::int64_t(t.x * 7)) * 83492791u ^ std::uint64_t(std::int64_t(t.z * 7));
+    c.troncos.push_back({t.x, 0.3f, t.z});
     Cenario::arvore(dupla(c), t.x, ter.height(t.x, t.z) + 0.05f, t.z, 0.85f + 0.6f * rnd(sd, 2), rnd(sd, 3), false);
     ++nArv;
   }

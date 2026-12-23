@@ -66,6 +66,7 @@
 #include "game/PlacesIndex.hpp"
 #include "ui/MapaInicio.hpp"
 #include "ui/Pausa.hpp"
+#include "ui/Diario.hpp"
 #include "ui/Abertura.hpp"
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
@@ -116,15 +117,16 @@ static Texture2D signTexture(const std::string &l1, const std::string &l2) {
 static std::string arquivoSave() { return Plataforma::pastaGravavel() + "atj-save.txt"; }
 /** Opções do menu (qualidade -1 = AUTOMÁTICO, 0..3; e som), ao lado do jogo salvo. Sem arquivo = automático. */
 static std::string arquivoOpcoes() { return Plataforma::pastaGravavel() + "atj-opcoes.txt"; }
+static bool verMarcador = true; // coluna de luz e distância do destino da missão (opção do diário)
 static void lerOpcoes(int &escolha, bool &som) {
   if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
-    int q = escolha, s = som ? 1 : 0;
-    if (std::fscanf(f, "qualidade=%d som=%d", &q, &s) >= 1) { escolha = std::clamp(q, -1, 3); som = s != 0; }
+    int q = escolha, s = som ? 1 : 0, m = 1;
+    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d", &q, &s, &m) >= 1) { verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
     std::fclose(f);
   }
 }
 static void gravarOpcoes(int escolha, bool som) {
-  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d\n", escolha, som ? 1 : 0); std::fclose(f); }
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0); std::fclose(f); }
 }
 
 static void screenshot(const char *dir, const char *name) {
@@ -376,9 +378,9 @@ int main(int argc, char **argv) {
     if (Salvo::Dados d; Salvo::ler(arquivoSave(), d)) {
       int m = d.missao;
       if (d.id.empty()) m = missoes.deSaveAntigo(m); // salvo de antes das 12 missões
-      else if (d.id == "fim") m = missoes.total();
+      else if (d.id == "fim") m = std::min(d.missao, missoes.total()); // terminou quando havia menos missões: segue nas novas
       else if (const int k = missoes.indice(d.id.c_str()); k >= 0) m = k;
-      missoes.comecarEm(m); dinheiroSalvo = d.dinheiro;
+      missoes.definirDecisoes(d.decisoes); missoes.comecarEm(m); dinheiroSalvo = d.dinheiro;
       for (int i = 0; i < 64; ++i) if (d.visitados >> i & 1ull) { visitado[std::size_t(i)] = true; ++nVisitados; }
     }
   }
@@ -499,6 +501,7 @@ int main(int argc, char **argv) {
   if (!multidao.pronto() || multidao.indice("andre") < 0) player.carregarNathan(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), fog.sh);
   if (mapa) { multidao.chaoUd = mapa.get(); multidao.chao = +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }; }
   elenco.ligar(missoes, multidao.pronto() ? &multidao : nullptr);
+  if (mapa) { elenco.tapadoUd = mapa.get(); elenco.tapado = [](void *ud, Vector3 a, Vector3 b) { return static_cast<const Streamer *>(ud)->tapado(a, b); }; }
   Gente gente;
   if (!multidao.pronto() && !std::getenv("ATJ_SEM_GENTE") && gente.load(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), qualidade == 0 ? 2 : qualidade == 1 ? 3 : Plataforma::celular() ? 5 : 8, fog)) {
     pedestres.gente = &gente; pedestres.fog = &fog;
@@ -546,14 +549,15 @@ int main(int argc, char **argv) {
   const auto salvarJogo = [&] {
     if (teste || !temMissoes) return;
     Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro; d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
+    d.decisoes = missoes.decisoes();
     for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) d.visitados |= 1ull << i;
     if (!(d == ultimoSalvo) && Salvo::gravar(arquivoSave(), d)) ultimoSalvo = d;
   };
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
-  Pausa::Estado pausa; bool sair = false, focada = IsWindowFocused();
+  Diario::Estado diario; Pausa::Estado pausa; bool sair = false, focada = IsWindowFocused();
   const auto pausar = [&](bool abre) {
     if (pausa.aberta == abre) return;
-    pausa = {}; pausa.aberta = abre;
+    pausa = {}; pausa.aberta = abre; diario.aberto = false;
     if (abre) { EnableCursor(); salvarJogo(); Som::update(0, 0, false, -1.f, false); Som::ambiente(0, true); }
     else DisableCursor();
   };
@@ -563,11 +567,20 @@ int main(int argc, char **argv) {
       BeginDrawing(); ClearBackground(BLACK);
       if (posOn && post.rt.id) DrawTexturePro(post.rt.texture, Post::fonte(post), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
       BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+      if (diario.aberto) {
+        const Diario::Acao ad = Diario::quadro(diario, fontes, uiW(), uiH(), gUi, Controle::menu(), verMarcador);
+        EndMode2D(); EndDrawing();
+        if (const char *demo = std::getenv("ATJ_PAUSA")) { static int qd = 0; if (++qd == 4) { screenshot(demo, "diario.png"); diario.aberto = false; } } // captura
+        if (ad == Diario::Acao::MARCADOR) { verMarcador = !verMarcador; gravarOpcoes(escolha, somLigado); }
+        if (ad == Diario::Acao::VOLTAR) diario.aberto = false;
+        continue;
+      }
       const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Controle::menu(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", podeSair,
                                            Controle::ligado() >= 0 ? "A pular · B abaixar · X soco · Y entrar e falar · RT correr/acelerar · LT frear · LB Guia · RB táxi · R3 câmera · cruz: opções" : toque.on ? nullptr : "WASD mover · Shift correr · Espaço freio e pulo · E entrar e falar · C abaixar · X soco · V câmera · G Guia · T táxi · H buzina");
       EndMode2D(); EndDrawing();
-      if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 4) screenshot(demo, "pausa.png"); if (q == 5) { trocarQualidade(); aplicarQualidade(); pausar(false); } } // captura: abre, troca a qualidade e volta
+      if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 3 && temMissoes) Diario::abrir(diario, missoes); if (q == 4) screenshot(demo, "pausa.png"); if (q == 5) { trocarQualidade(); aplicarQualidade(); pausar(false); } } // captura: abre, troca a qualidade e volta
       if (ac == Pausa::Acao::CONTINUAR) pausar(false);
+      if (ac == Pausa::Acao::DIARIO && temMissoes) Diario::abrir(diario, missoes);
       if (ac == Pausa::Acao::QUALIDADE) { trocarQualidade(); aplicarQualidade(); ritmo = Ritmo{}; }
       if (ac == Pausa::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
       if (ac == Pausa::Acao::SAIR) sair = true;
@@ -877,7 +890,7 @@ int main(int argc, char **argv) {
       // missões: contexto → motor (Lua só nas transições) → comandos de volta
       if (temMissoes) {
         MissionCtx mc; mc.px = cp.x; mc.pz = cp.z; mc.dirigindo = dirigindo; mc.tipoCarro = dirigindo ? int(ee.carro->type) : -1;
-        mc.vel = dirigindo ? std::fabs(cv) : player.speed; mc.procurado = procurado.level; mc.corridasTaxi = taxi.corridas; mc.tecla = tecla;
+        mc.vel = dirigindo ? std::fabs(cv) : player.speed; mc.procurado = procurado.level; mc.corridasTaxi = taxi.corridas; mc.tecla = tecla; mc.dinheiro = dinheiro;
         mc.e = eQuadro && ee.estado == Estado::APE;
         if (alvoIdx >= 0 && transito.act[std::size_t(alvoIdx)] && transito.alvo[std::size_t(alvoIdx)]) {
           mc.alvoIdx = alvoIdx; mc.alvoX = transito.x[std::size_t(alvoIdx)]; mc.alvoZ = transito.z[std::size_t(alvoIdx)];
@@ -1242,7 +1255,7 @@ int main(int argc, char **argv) {
       };
       if (frames < 5) seta(foco.x, foco.y - 60.f, foco.z, WHITE); // debaixo do chão: o driver prepara este desenho agora, não no meio do jogo
       if (alvoIdx >= 0 && transito.act[std::size_t(alvoIdx)]) seta(transito.x[std::size_t(alvoIdx)], transito.y[std::size_t(alvoIdx)] + 1.6f, transito.z[std::size_t(alvoIdx)], Color{255, 90, 60, 255}); // o carro da missão
-      float bx, bz; bool tem = temMissoes && missoes.marcador(bx, bz);
+      float bx, bz; bool tem = temMissoes && verMarcador && missoes.marcador(bx, bz);
       Color bc{255, 212, 0, 110};
       if (!tem && taxi.marcador(bx, bz)) { tem = true; bc = Color{255, 240, 120, 110}; }
       if (!tem && gpsLugar >= 0 && lugaresIdx.get(gpsLugar, bx, bz)) { tem = true; bc = Color{255, 140, 26, 110}; }

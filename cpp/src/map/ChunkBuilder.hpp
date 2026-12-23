@@ -55,6 +55,7 @@ struct ChunkData {
   float msMontagem = 0; // tempo da montagem na thread (log)
   std::vector<PlaceInfo> places;
   std::vector<LetreiroInfo> letreiros;
+  std::vector<Vector3> troncos;         // árvores e postes: x, raio (m), z (a câmera das conversas desvia)
   std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
   std::vector<PontoOnibus> pontosOnibus;
   std::vector<ParqueInfo> parques;      // parques vivos do bloco (pista, bancos, praça)

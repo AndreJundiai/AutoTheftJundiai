@@ -38,6 +38,7 @@ bool Missions::load(const std::string &path) {
   luaL_setfuncs(L, fns, 0);
   lua_newtable(L); lua_setfield(L, -2, "var");
   lua_setglobal(L, "jogo");
+  lua_newtable(L); lua_setglobal(L, "decisoes"); decid.clear(); parceiro = -1;
   if (luaL_dofile(L, path.c_str()) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua: %s", lua_tostring(L, -1)); lua_pop(L, 1); return false; }
   lua_getglobal(L, "missoes");
   nMissoes = lua_istable(L, -1) ? int(lua_rawlen(L, -1)) : 0;
@@ -60,7 +61,7 @@ bool Missions::load(const std::string &path) {
   lua_getglobal(L, "ordem_antiga");
   if (lua_istable(L, -1)) for (int i = 1; i <= int(lua_rawlen(L, -1)); ++i) { lua_rawgeti(L, -1, i); antigos.push_back(lua_isstring(L, -1) ? lua_tostring(L, -1) : ""); lua_pop(L, 1); }
   lua_pop(L, 1);
-  if (int(estados.size()) != nMissoes) estados.assign(std::size_t(nMissoes), Estado::NAO_INICIADA); // recarga (falha) mantém
+  if (int(estados.size()) != nMissoes) estados.assign(std::size_t(nMissoes), Estado::NAO_INICIADA);
   return nMissoes > 0;
 }
 
@@ -73,7 +74,52 @@ void Missions::marcar(int m, Estado e) {
 void Missions::comecarEm(int m) {
   for (int i = 0; i < nMissoes; ++i) estados[std::size_t(i)] = i < m ? Estado::CONCLUIDA : Estado::NAO_INICIADA; // jogo salvo
   if (m >= 0 && m < nMissoes) { mi = m; iniciada = false; pausa = 1; }
-  if (m >= nMissoes) fim = true;
+  if (m >= nMissoes) { fim = true; mi = nMissoes; } // sem o mi, o salvo seguinte voltava para a missão 1
+}
+
+void Missions::lerDecisoes() {
+  decid.clear(); parceiro = -1;
+  lua_getglobal(L, "decisoes");
+  for (const std::string &m : ids) { // na ordem da história: o texto salvo não muda à toa
+    lua_getfield(L, -1, m.c_str());
+    if (lua_isinteger(L, -1)) decid += (decid.empty() ? "" : ",") + m + ":" + std::to_string(lua_tointeger(L, -1));
+    lua_pop(L, 1);
+  }
+  lua_pop(L, 1);
+  lua_getglobal(L, "parceiro"); // quem fica com o André depois da história: função do roteiro, devolve o id ou nil
+  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) == LUA_OK && lua_isstring(L, -1)) parceiro = personagem(lua_tostring(L, -1));
+  lua_pop(L, 1);
+}
+
+void Missions::definirDecisoes(const std::string &s) {
+  if (!L) return;
+  lua_getglobal(L, "decisoes");
+  for (std::size_t i = 0; i < s.size();) {
+    const std::size_t f = std::min(s.find(',', i), s.size()), p = s.find(':', i);
+    if (p != std::string::npos && p < f) if (const int k = std::atoi(s.c_str() + p + 1); k > 0 && indice(s.substr(i, p - i).c_str()) >= 0) { lua_pushinteger(L, k); lua_setfield(L, -2, s.substr(i, p - i).c_str()); }
+    i = f + 1;
+  }
+  lua_pop(L, 1);
+  lerDecisoes();
+}
+
+void Missions::diario(int m, std::string &tituloM, std::string &resumo) {
+  tituloM.clear(); resumo.clear();
+  if (!L || m < 0 || m >= nMissoes) return;
+  lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, m + 1);
+  lua_getfield(L, -1, "titulo"); if (lua_isstring(L, -1)) tituloM = lua_tostring(L, -1); lua_pop(L, 1);
+  lua_getfield(L, -1, "diario");
+  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "ATJ: erro no Lua (diario): %s", lua_tostring(L, -1));
+  else if (lua_isstring(L, -1)) resumo = lua_tostring(L, -1);
+  lua_pop(L, 3);
+}
+
+bool Missions::vale(int etapa) {
+  lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, mi + 1); lua_getfield(L, -1, "etapas"); lua_rawgeti(L, -1, etapa + 1); lua_getfield(L, -1, "se");
+  bool v = true;
+  if (lua_isfunction(L, -1)) { if (lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "ATJ: erro no Lua (se): %s", lua_tostring(L, -1)); else v = lua_toboolean(L, -1); }
+  lua_pop(L, 5);
+  return v;
 }
 
 bool Missions::pos(int lugar, float &x, float &z) const {
@@ -181,9 +227,12 @@ void Missions::startMissao(MissionCmd &cmd, EventBus<> &bus) {
   lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, mi + 1);
   lua_getfield(L, -1, "titulo"); tit = lua_isstring(L, -1) ? lua_tostring(L, -1) : "Missao"; lua_pop(L, 1);
   lua_getfield(L, -1, "ligacao");
+  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "ATJ: erro no Lua (ligacao): %s", lua_tostring(L, -1)); // muda conforme as decisões
   if (lua_istable(L, -1)) { lua_getfield(L, -1, "de"); ligDe = lua_tostring(L, -1); lua_pop(L, 1); lua_getfield(L, -1, "texto"); ligTx = lua_tostring(L, -1); lua_pop(L, 1); ligacaoT = 8; }
   lua_pop(L, 3);
   callLua("ao_iniciar");
+  retorno = {}; voltar = false;
+  while (!vale(si)) ++si;
   bus.push({Ev::MissaoInicio, float(mi)});
   startEtapa(cmd, bus);
 }
@@ -192,6 +241,9 @@ void Missions::startEtapa(MissionCmd &cmd, EventBus<> &bus) {
   mudou = true;
   lerEtapa();
   t = 0; hold = 0; ponto = 0; alvoPedido = false;
+  // ponto de retorno: o começo desta etapa; se ela é de carro e veio logo depois de "pegue um carro", volta para lá
+  const bool deCarro = cur.tipo == PERSEGUIR || cur.tipo == SEGUIR || cur.tipo == FUGIR || cur.tipo == CORRIDA || cur.tipo == IR;
+  if (cur.tipo != ESPERAR && cur.tipo != NADA && !(deCarro && retorno.entrar)) retorno = {si, passageiro, item, cur.tipo == ENTRAR};
   if (cur.tipo == FUGIR) cmd.setProcurado = cur.estrelas;
   if (cur.tipo == PERSEGUIR) alvoPedido = false; // o pedido sai no update, quando o destino estiver localizado
   if (cur.tipo == TAXI) corridas0 = -1;          // marca na primeira atualização
@@ -208,10 +260,12 @@ void Missions::concluirEtapa(MissionCmd &cmd, EventBus<> &bus) {
   if (cur.da != NENHUM) item = cur.da;
   if (cur.embarca) passageiro = cur.com;
   if (cur.desce) passageiro = -1;
+  retorno.entrar = retorno.entrar && cur.tipo == ENTRAR;
   ++si;
   lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, mi + 1); lua_getfield(L, -1, "etapas");
   const int n = int(lua_rawlen(L, -1));
   lua_getfield(L, -2, "recompensa"); const float rec = lua_isnumber(L, -1) ? float(lua_tonumber(L, -1)) : 0; lua_pop(L, 4);
+  while (si < n && !vale(si)) ++si;
   if (si < n) { startEtapa(cmd, bus); return; }
   // missão concluída
   callLua("ao_concluir");
@@ -221,22 +275,17 @@ void Missions::concluirEtapa(MissionCmd &cmd, EventBus<> &bus) {
   marcar(mi, Estado::CONCLUIDA);
   passageiro = -1; item = NENHUM;
   ++mi; iniciada = false; pausa = 5;
-  if (mi >= nMissoes) fim = true;
+  if (mi >= nMissoes) { fim = true; std::snprintf(objBuf, sizeof objBuf, "Modo livre"); }
 }
 
 void Missions::falhar(const char *motivo, EventBus<> &bus) {
   mudou = true;
   falha = motivo; falhou = false;
-  std::snprintf(objBuf, sizeof objBuf, "MISSÃO FALHOU: %s", motivo);
+  std::snprintf(objBuf, sizeof objBuf, "FALHOU: %s · voltando ao último ponto", motivo);
   bus.push({Ev::MissaoFalhou, float(mi)});
   TraceLog(LOG_INFO, "ATJ: missao %d falhou: %s", mi + 1, motivo);
-  marcar(mi, Estado::NAO_INICIADA); // recomeça do zero
-  conversa.parar(); legendas.parar(); passageiro = -1; item = NENHUM;
-  // recomeça a missão do zero (recarrega o roteiro: desfaz etapas inseridas por uma escolha)
-  const int keep = mi; const float ganhoAntes = ganho; const int b = batidas, a = atropelamentos, p = prisoes; const float tt = tempoTotal;
-  load(gPath);
-  mi = keep; ganho = ganhoAntes; batidas = b; atropelamentos = a; prisoes = p; tempoTotal = tt;
-  iniciada = false; pausa = 4;
+  conversa.parar(); legendas.parar(); passageiro = retorno.passageiro; item = retorno.item;
+  pausa = 4; voltar = true;
 }
 
 void Missions::pularEtapa() { concluir = true; }
@@ -304,6 +353,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
   if (procuradoPendente >= 0) { cmd.setProcurado = procuradoPendente; procuradoPendente = -1; }
   if (pausa > 0) { pausa -= dt; if (pausa > 0) return; }
   if (!iniciada) { startMissao(cmd, bus); return; }
+  if (voltar) { voltar = false; dano = 0; si = retorno.si; startEtapa(cmd, bus); return; }
   if (falhou) { falhar(falha.c_str(), bus); cmd.removerAlvo = true; cmd.setProcurado = 0; return; }
   if (concluir) { concluir = false; concluirEtapa(cmd, bus); return; }
   t += dt;
@@ -377,6 +427,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     if (c.tecla >= 1 && c.tecla <= int(cur.opcoes.size())) {
       lua_getglobal(L, "__escolher"); lua_pushinteger(L, mi + 1); lua_pushinteger(L, si + 1); lua_pushinteger(L, c.tecla);
       if (lua_pcall(L, 3, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua (__escolher): %s", lua_tostring(L, -1)); lua_pop(L, 1); }
+      lerDecisoes();
       concluirEtapa(cmd, bus);
     }
     break;
@@ -384,7 +435,8 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str()); break; }
     const float d = std::hypot(x - c.px, z - c.pz);
     if (c.dirigindo) { std::snprintf(objBuf, sizeof objBuf, "Saia do carro e entre na loja · %.0f m", d); break; }
-    if (d < cur.raio) {
+    if (d < cur.raio && c.dinheiro < cur.custo) std::snprintf(objBuf, sizeof objBuf, "Faltam R$ %.2f: faça uma corrida de táxi e volte", double(cur.custo - c.dinheiro));
+    else if (d < cur.raio) {
       std::snprintf(objBuf, sizeof objBuf, "[E] Pagar as compras no caixa (R$ %.2f)", double(cur.custo));
       if (c.e) {
         cmd.usouE = true; cmd.dinheiro -= cur.custo; cmd.aviso = "Comprou pão francês, leite e café";

@@ -20,6 +20,7 @@ struct MissionCtx {
   int alvoIdx = -1;            // carro alvo da perseguição (no trânsito), ou -1
   float alvoX = 0, alvoZ = 0;
   bool alvoChegou = false;     // o alvo chegou ao destino
+  float dinheiro = 1e9f;       // quanto o jogador tem (comprar)
   int tecla = 0;               // 1/2 apertado neste quadro (escolha)
   bool e = false;              // E apertado neste quadro (pagar no caixa, passar a fala)
 };
@@ -41,6 +42,8 @@ struct MissionCmd {
  *  - o C++ confere a condição a cada quadro (sem chamar o Lua: sem alocação no laço);
  *  - o Lua roda só nas transições e nos eventos do barramento (ao_iniciar, ao_evento, ao_concluir) e pode
  *    chamar jogo.hud / jogo.falhar / jogo.dinheiro / jogo.procurado / jogo.dano;
+ *  - falhar volta ao último PONTO DE RETORNO (o começo da etapa, com o que o jogador tinha na mão e quem ia com ele);
+ *  - DECISÕES (etapa `escolha`) ficam na tabela Lua `decisoes` e no jogo salvo: etapas, ligações e finais mudam por elas;
  *  - posições: lugares do Guia pelo PlacesIndex (dados do mapa em tempo de execução).
  */
 class Missions {
@@ -69,7 +72,7 @@ public:
   /** Personagens do encontro atual (o primeiro é o anfitrião). */
   const std::vector<int> &presentes() const { return cur.presentes; }
   /** Quem acompanha o jogador (a pé, atrás dele; de carro, dentro), ou -1. */
-  int acompanhante() const { return passageiro; }
+  int acompanhante() const { return passageiro >= 0 ? passageiro : fim ? parceiro : -1; }
   /** Objetos 3D da história. */
   enum Objeto : int { NENHUM, MALETA, SACOLA, CAIXA_UVA, ENVELOPE, N_OBJETOS };
   Objeto naMao() const { return item; }
@@ -89,6 +92,11 @@ public:
   int indice(const char *idm) const { for (std::size_t i = 0; i < ids.size(); ++i) if (ids[i] == idm) return int(i); return -1; }
   /** Jogo salvo antigo (só o número): a missão equivalente no roteiro atual (tabela `ordem_antiga`). */
   int deSaveAntigo(int m) const { return m < 0 ? 0 : m < int(antigos.size()) ? std::max(0, indice(antigos[std::size_t(m)].c_str())) : nMissoes; }
+  /** Decisões já tomadas, para o jogo salvo ("na_cola:2,segunda_lista:1"; vazio = nenhuma), e a volta delas (antes de comecarEm). */
+  const std::string &decisoes() const { return decid; }
+  void definirDecisoes(const std::string &s);
+  /** Página do diário: título e o que aconteceu (conforme as decisões). Lê o roteiro e aloca: só com o jogo parado. */
+  void diario(int m, std::string &tituloM, std::string &resumo);
   /** Começa na missão m (jogo salvo). */
   void comecarEm(int m);
   /** Estado da missão m (0..total-1). */
@@ -133,6 +141,8 @@ private:
   void startEtapa(MissionCmd &cmd, EventBus<> &bus);
   void concluirEtapa(MissionCmd &cmd, EventBus<> &bus);
   void falhar(const char *motivo, EventBus<> &bus);
+  bool vale(int etapa);  // a condição `se` da etapa (sem condição: vale)
+  void lerDecisoes();    // tabela Lua → `decid` e o parceiro do modo livre
   void lerEtapa();
   void callLua(const char *fn, const char *ev = nullptr, float a = 0, float b = 0);
   bool pos(int lugar, float &x, float &z) const;
@@ -150,7 +160,10 @@ private:
   bool falou = false;
   float encX = 0, encZ = 0, encRumo = 0; // último encontro (etapa seguinte com `aqui = true`)
   int passageiro = -1;
+  int parceiro = -1;     // quem anda com o André no modo livre (decisão da história)
   Objeto item = NENHUM;
+  struct Retorno { int si = 0, passageiro = -1; Objeto item = NENHUM; bool entrar = false; } retorno; bool voltar = false; // onde recomeça quem falha
+  std::string decid;
   std::array<float, MAX_ITENS> itX{}, itZ{};
   std::array<bool, MAX_ITENS> pego{};
   int nPegos = 0;

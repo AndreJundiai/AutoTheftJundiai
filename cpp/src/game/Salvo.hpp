@@ -9,8 +9,9 @@
 namespace Salvo {
 struct Dados {
   int missao = 0; float dinheiro = 0; unsigned long long visitados = 0;
+  std::string decisoes; // escolhas da história ("na_cola:2,..."); vazio = nenhuma ou arquivo de antes
   std::string id; // missão pelo nome ("fim" = terminou); vazio = arquivo de antes das 12 missões
-  bool operator==(const Dados &o) const { return missao == o.missao && visitados == o.visitados && id == o.id && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
+  bool operator==(const Dados &o) const { return missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
 };
 /** Lê `arquivo`; false se não há nada aproveitável. */
 bool ler(const std::string &arquivo, Dados &d);

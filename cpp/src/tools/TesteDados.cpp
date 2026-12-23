@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <string>
 
+int testeRoteiro(const char *roteiroReal); // tools/TesteRoteiro.cpp
 int testeDados() {
   const int z = 14;
   const int x = int(TileMath::lon2x(MapConfig::CENTRO_LON, z)), y = int(TileMath::lat2y(MapConfig::CENTRO_LAT, z));
@@ -105,17 +106,18 @@ int testeDados() {
     const std::string arq = (std::filesystem::temp_directory_path() / "atj-teste-salvo.txt").string(); // a pasta do jogo pode ser só leitura (CI)
     Salvo::apagar(arq);
     Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
-    a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida";
+    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida";
     conf("salvo: grava", Salvo::gravar(arq, a), 0);
     conf("salvo: volta igual", Salvo::ler(arq, b) && a == b, b.missao);
     conf("salvo: sem sobra", !FileExists((arq + ".novo").c_str()), 0);
     a.dinheiro = 99.f; conf("salvo: por cima", Salvo::gravar(arq, a) && Salvo::ler(arq, b) && a == b, long(b.dinheiro));
     char velho[] = "missao=3 dinheiro=80.00\n"; SaveFileText(arq.c_str(), velho);
-    conf("salvo: arquivo antigo", Salvo::ler(arq, b) && b.missao == 3 && b.id.empty(), b.missao);
+    conf("salvo: arquivo antigo", Salvo::ler(arq, b) && b.missao == 3 && b.id.empty() && b.decisoes.empty(), b.missao);
     char lixo[] = "mis"; SaveFileText(arq.c_str(), lixo); char bom[] = "missao=4 dinheiro=10.00 visitados=0 id=entrega\n"; SaveFileText((arq + ".novo").c_str(), bom);
     conf("salvo: principal estragado usa o outro", Salvo::ler(arq, b) && b.id == "entrega", b.missao);
     Salvo::apagar(arq);
   }
+  falhas += testeRoteiro(ATJ_MISSOES "/missoes.lua");
   std::printf("%s\n", falhas ? "REPROVADO" : "APROVADO");
   return falhas ? 1 : 0;
 }

@@ -2,6 +2,7 @@
 #include "map/ChunkBuilder.hpp"
 #include "physics/Physics.hpp"
 #include "raylib.h"
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -57,6 +58,15 @@ public:
   /** Prédios exploráveis carregados (world/Interiores). */
   template <class F> void forEachInterior(F &&f) const { for (const Live &l : live) for (const InteriorInfo &p : l.interiores) f(p); }
   template <class F> void forEachLetreiro(F &&f) const { for (const Live &l : live) for (const LetreiroInfo &p : l.letreiros) f(p); }
+  /** Há tronco ou poste entre `a` e `b` (visto de cima)? Para trechos curtos: a câmera das conversas. */
+  bool tapado(Vector3 a, Vector3 b) const {
+    const float vx = b.x - a.x, vz = b.z - a.z, l2 = vx * vx + vz * vz + 1e-6f;
+    for (const Live &l : live) for (const Vector3 &p : l.troncos) {
+      const float t = std::clamp(((p.x - a.x) * vx + (p.z - a.z) * vz) / l2, 0.f, 1.f), dx = a.x + vx * t - p.x, dz = a.z + vz * t - p.z;
+      if (dx * dx + dz * dz < (p.y + 0.12f) * (p.y + 0.12f)) return true;
+    }
+    return false;
+  }
   template <class F> void forEachLuz(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.luzes) f(p); }
   template <class F> void forEachPontoOnibus(F &&f) const { for (const Live &l : live) for (const PontoOnibus &p : l.pontosOnibus) f(p); }
   /** Parques vivos carregados (world/Parques). */
@@ -88,7 +98,7 @@ private:
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
     std::vector<LetreiroInfo> letreiros;
-    std::vector<Vector3> luzes;
+    std::vector<Vector3> luzes, troncos;
     std::vector<PontoOnibus> pontosOnibus;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;

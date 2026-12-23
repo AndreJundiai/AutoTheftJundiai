@@ -21,6 +21,8 @@ public:
   static constexpr int N = 6, TRILHA = 96;
   /** `altura`: piso (relevo + calçada) em (x,z). */
   using Altura = float (*)(void *ud, float x, float z);
+  /** Tronco ou poste entre dois pontos (o mapa responde): a câmera das conversas foge deles. */
+  bool (*tapado)(void *ud, Vector3 a, Vector3 b) = nullptr; void *tapadoUd = nullptr;
   void init();
   void unload();
   /** Depois de Missions::load e Multidao::load: liga cada personagem ao seu modelo. */

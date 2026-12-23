@@ -139,6 +139,7 @@ set(ATJ_SRC
   src/game/NamedNpcs.cpp
   src/audio/Som.cpp
   src/tools/TesteDados.cpp
+  src/tools/TesteRoteiro.cpp
   src/tools/TesteFisica.cpp
   src/tools/TesteAnimacao.cpp
   src/platform/Plataforma.cpp
@@ -237,8 +238,8 @@ add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/tes
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
 add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 32 ${CMAKE_BINARY_DIR}/teste-mapa)
 set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 600)
-# as 12 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 3 partes para rodarem juntas
-foreach(parte "1,4" "5,8" "9,12")
+# as 13 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 4 partes para rodarem juntas
+foreach(parte "1,4" "5,8" "9,12" "13,13")
   string(REPLACE "," "-" nome ${parte})
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-missoes-${nome})
   add_test(NAME missoes_${nome} COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-missoes-${nome})
