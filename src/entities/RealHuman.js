@@ -112,7 +112,10 @@ export function makeRealHuman(variant = null) {
 export function animateRealHuman(h, dt, speed) {
   if (speed < 0.2) {
     h.action.timeScale = 0;
-    h.action.time = 0.05;
+    // Retorna à pose neutra pelo caminho mais curto no ciclo.
+    const duration = h.action.getClip().duration;
+    const delta = 0.05 - h.action.time;
+    h.action.time += (delta - duration * Math.round(delta / duration)) * (1 - Math.exp(-15 * dt));
   } else {
     h.action.timeScale = Math.min(3.6, speed / WALK_SPEED); // passo acompanha a velocidade (sem "patinar")
   }

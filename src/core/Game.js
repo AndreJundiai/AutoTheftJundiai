@@ -1,3 +1,4 @@
+import { TyreTracks } from '../render/TyreTracks.js';
 import * as THREE from 'three';
 import { CONFIG, START, getSpawnOverride, getHour } from '../config.js';
 import { geocode } from '../map/Geocoder.js';
@@ -161,6 +162,8 @@ export class Game {
     this.spawnPoint = this.dom.spawn;
     this.player = new Player(this.scene, this.phys, this.spawnPoint.x, this.spawnPoint.z);
     this.rig = new CameraRig(this.camera, this.phys);
+    // Enquadra a entrada do mercado no eixo da loja, independentemente da rua.
+    this.rig.yaw = Math.atan2(this.spawnPoint.x - this.dom.door.x, this.spawnPoint.z - this.dom.door.z);
     this.rig.heightAt = heightAt; // a câmera sobe e desce com o terreno
     this.heightAt = heightAt; // console e testes
     this.parked = [];
@@ -174,6 +177,8 @@ export class Game {
     if (taxiNode) { const tx = new Vehicle(0xf2f2f2, false, 'taxi'); this.placeOnRoad(tx, taxiNode); this.scene.add(tx.mesh); this.parked.push(tx); this.startTaxi = tx; }
 
     this.blobs = new BlobShadows(this.scene);
+    this.tracks = new TyreTracks(this.scene, isTouchDevice() ? 128 : 256);
+    this.tyreInput = { throttle: 0, brake: 0, hand: false, wet: 0 };
     this.particles = new Particles(this.scene, isTouchDevice());
     this.particles.resize(innerHeight, this.camera.fov);
     this.landmarks = new Landmarks(this);
@@ -182,7 +187,7 @@ export class Game {
     this.realCrowd = new RealCrowd(this.scene);
     this.npc = new NPCController(this.scene, this.pedGraph, CONFIG.maxPeds);
     this.traffic = new TrafficController(this.scene, this.carGraph, { count: CONFIG.maxTraffic, police: CONFIG.police });
-    this.wanted = new WantedSystem(this.hud);
+    this.wanted = new WantedSystem(this.hud, this.phys);
     this.quality = new Quality(this);
     this.quality.apply();
     this.events = [];
@@ -270,6 +275,7 @@ export class Game {
     for (const [i, t] of ['sedan', 'hatch', 'suv', 'coupe', 'pickup', 'van', 'taxi'].entries()) {
       const v = new Vehicle(0x8899aa, false, t);
       v.place(base.x + (i - 3) * 2.5, base.z, 0);
+      v.setDriver(true);
       protos.push(v);
     }
     const cop = new Vehicle(0xf4f4f4, true, 'sedan');
@@ -301,7 +307,7 @@ export class Game {
       this.postfx.render(0, 0);
       await nextFrame();
     }
-    for (const v of protos) this.scene.remove(v.mesh);
+    for (const v of protos) { v.setDriver(false); this.scene.remove(v.mesh); }
     for (const r of people) this.scene.remove(r);
     for (const o of culled) o.frustumCulled = true;
     for (const o of hidden) o.visible = false;
@@ -345,12 +351,15 @@ export class Game {
     this.scene.add(this.serra.mesh);
     // reflexo do céu só na lataria dos carros (environment map gerado uma vez)
     const envScene = new THREE.Scene();
-    envScene.add(new SkyDome(tc, this.sunDir).mesh);
+    const sky = new SkyDome(tc, this.sunDir);
+    envScene.add(sky.mesh);
     const pm = new THREE.PMREMGenerator(this.renderer);
     const env = pm.fromScene(envScene, 0, 0.1, 2000).texture;
     setCarEnvMap(env);
     setWaterEnvMap(env); // lagos refletem o mesmo céu
     pm.dispose();
+    sky.mesh.geometry.dispose();
+    sky.material.dispose();
     // Luzes noturnas reais (número fixo desde o início: ligar/desligar só muda a intensidade, sem recompilar
     // shaders). No celular ficam de fora: lá a noite usa só halos e faróis falsos, que não custam nada.
     this.nightLights = [];
@@ -463,7 +472,7 @@ export class Game {
     const P = this.player, TR = { x: 0, y: 0, z: 0 };
     const c = {
       px: 0, pz: 0, speed: 0, inVehicle: false, onFoot: true, playerVeh: null,
-      lights: null, wanted: 0, hour: 0, night: false, time: 0, events: null, parked: [],
+      pursuit: this.wanted, npc: this.npc, lights: null, wanted: 0, hour: 0, night: false, time: 0, events: null, parked: [],
       visible: (x, z) => this.frustum.containsPoint(this._v.set(x, 1 + heightAt(x, z), z)) && hyp(x - c.px, z - c.pz) < 180,
       pushPlayer: (dx, dz) => {
         const v = P.vehicle;
@@ -477,7 +486,7 @@ export class Game {
         this.taxi.crash(rel);
         this._event('crash', p.x, p.z);
         this.particles.sparks((p.x + car.v.pos.x) / 2, 0.7, (p.z + car.v.pos.z) / 2, rel);
-        this.sound.crash(rel);
+        this.sound.crash(rel); this.rig.impact(rel);
         if (car.kind === 'traffic' && rel > 9) this.wanted.add(1, 'Colisão grave');
         if (car.kind === 'police' && rel > 5) this.wanted.add(1, 'Bateu na viatura');
         if (car.kind === 'target') car.v.health -= Math.max(0, rel - 5) * 7;
@@ -587,7 +596,7 @@ export class Game {
       this.rig.update(dt, this.input, this.player);
       this.skyDome.follow(this.camera);
       this.input.endFrame();
-      this.postfx.render(this.time, 0);
+      this.postfx.render(this.time, 0, 0, this.clock.rain, uniforms.uNight.value);
       return;
     }
     this.touch?.update();
@@ -613,19 +622,17 @@ export class Game {
         const imp = P.updateCar(dt, I), v = P.vehicle;
         if (imp > 6) {
           this.taxi.crash(imp);
-          this._event('crash', P.pos.x, P.pos.z); this.sound.crash(imp); if (imp > 12) P.health -= (imp - 12) * 2;
+          this._event('crash', P.pos.x, P.pos.z); this.sound.crash(imp); this.rig.impact(imp); if (imp > 12) P.health -= (imp - 12) * 2;
           const fx = Math.sin(v.heading), fz = Math.cos(v.heading), back = this._lastSpeed < 0 ? -1 : 1;
           this.particles.sparks(v.pos.x + fx * 2.2 * back, 0.6, v.pos.z + fz * 2.2 * back, imp, fx * back, fz * back);
         }
-        if (v) {
-          const ax = I.axis;
-          this.particles.tyres(v, dt, {
-            throttle: ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0,
-            brake: ax.active ? Math.max(0, ax.y) : I.down('KeyS', 'ArrowDown') ? 1 : 0,
-            hand: I.down('Space'), wet: this.clock?.rain || 0,
-          });
-          this._lastSpeed = v.speed;
-        }
+        const tyres = this.tyreInput, ax = I.axis;
+        tyres.throttle = ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0;
+        tyres.brake = ax.active ? Math.max(0, ax.y) : I.down('KeyS', 'ArrowDown') ? 1 : 0;
+        tyres.hand = I.down('Space');
+        tyres.wet = this.clock.rain;
+        this.slip = this.particles.tyres(v, dt, tyres);
+        this._lastSpeed = v.speed;
       } else if (!this.bus.riding) P.updateFoot(dt, I, this.rig.yaw);
       if (I.hit('KeyJ')) this.jobs.accept();
     }
@@ -636,10 +643,13 @@ export class Game {
     this.camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this._m4.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     const ctx = this._ctx();
+    this.wanted.update(dt, P.pos.x, P.pos.z, this.traffic.police(), this.clock.rain, this.night);
+    ctx.wanted = this.wanted.level;
     this.traffic.update(dt, ctx);
     resolveOnFoot(this);
     const parkedHit = resolveParked(this);
-    if (parkedHit > 3) { this.taxi.crash(parkedHit); this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
+    if (parkedHit > 3) { this.taxi.crash(parkedHit); this._event('crash', P.pos.x, P.pos.z); this.sound.crash(parkedHit); this.rig.impact(parkedHit); if (parkedHit > 5) this.particles.sparks(P.pos.x, 0.6, P.pos.z, parkedHit); }
+    this.tracks.update(dt, P.vehicle, this.dead ? 0 : this.slip);
     this.prof.mark('transito');
     for (const c of this.traffic.police()) if (c.chasing && c.active) this._event('siren', c.v.pos.x, c.v.pos.z);
     if (P.vehicle && Math.abs(P.vehicle.speed) > 3) {
@@ -647,10 +657,10 @@ export class Game {
     }
     this.npc.update(dt, ctx);
     this.prof.mark('pedestres');
-    this.wanted.update(dt, P.pos.x, P.pos.z, this.traffic.police());
+
 
     // Preso: viatura colada e jogador parado por 3 s
-    const cop = this.wanted.level > 0 && this.traffic.policeNear(P.pos.x, P.pos.z, 6) && P.speed < 2;
+    const cop = this.wanted.level > 0 && this.wanted.close && this.traffic.policeNear(P.pos.x, P.pos.z, 6) && P.speed < 2;
     this.bustT = cop ? this.bustT + dt : Math.max(0, this.bustT - dt);
     if (!this.dead && this.bustT > 3) { this.bustT = 0; this._die('PRESO!'); }
     if (!this.dead && P.health <= 0) this._die('VOCÊ DESMAIOU');
@@ -667,7 +677,7 @@ export class Game {
     this.missions.update(dt);
     this.quests.update(dt);
     this.named.update(dt);
-    this.rig.update(dt, I, P);
+    this.rig.update(dt, I, P, ctx.parked, this.traffic.cars);
     const p = P.pos;
     this._shadowUpdate(p);
     this.skyDome.follow(this.camera);
@@ -688,10 +698,11 @@ export class Game {
     if (I.hit('KeyR')) this.hud.toast(this.sound.toggleRadio() ? '📻 Rádio Jundiaí FM (R)' : '📻 Rádio desligado (R)', '#9fd3ff');
     const ax = I.axis;
     const S = (this._snd ??= {}); // estado do som, objeto reaproveitado (antes: objeto novo por quadro)
+    S.gear = P.vehicle?.gear; S.rpm = P.vehicle?.rpm;
     S.driving = !!P.vehicle; S.carType = P.vehicle?.type; S.speed = P.vehicle?.speed || 0;
     S.throttle = ax.active ? Math.max(0, -ax.y) : I.down('KeyW', 'ArrowUp') ? 1 : 0; S.drift = Math.abs(P.vehicle?.lat || 0) + (I.down('Space') && P.vehicle ? 4 : 0);
     S.horn = !!P.vehicle && I.down('KeyH'); S.siren = siren; S.sirenRel = sirenRel; S.passBy = passBy;
-    S.footSpeed = P.vehicle || this.bus.riding ? 0 : P.footSpeed; S.night = this.night; S.rain = this.clock.rain; S.festa = this.cityEvents.festaNear(); S.dt = dt;
+    S.footSpeed = P.vehicle || this.bus.riding || !P.grounded ? 0 : P.footSpeed; S.night = this.night; S.rain = this.clock.rain; S.festa = this.cityEvents.festaNear(); S.dt = dt;
     this.sound.update(S);
 
     // tarefas lentas do mundo, UMA por quadro em rodízio (antes eram todas juntas a cada 0,4 s e
@@ -720,6 +731,8 @@ export class Game {
       const tl = this.taxi.line;
       H.job = (jl || '') + (jl && (ql || tl) ? '\n' : '') + (ql || '') + (ql && tl ? '\n' : '') + (tl || '');
       H.timer = M.timer; H.stars = this.wanted.level; H.health = P.health; H.briefcase = P.hasBriefcase; H.groceries = P.hasGroceries; H.money = P.money;
+      H.search = this.wanted.level && !this.wanted.seen ? Math.ceil(this.wanted.hideNeeded - this.wanted.hide) : 0;
+      H.gear = P.vehicle?.gear; H.rpm = P.vehicle?.rpm;
       H.speed = P.vehicle ? Math.round(Math.abs(P.vehicle.speed) * 3.6) : null;
       H.street = this._street + (this.streamer.offline ? ' (cidade de teste)' : '');
       H.prompt = this.dead ? '' : this._prompt();
@@ -754,7 +767,7 @@ export class Game {
     this.crowd.end();
     this.prof.mark('multidao');
     I.endFrame();
-    this.postfx.render(this.time, this.haze, P.vehicle?.speed || 0);
+    this.postfx.render(this.time, this.haze, P.vehicle?.speed || 0, this.clock.rain, uniforms.uNight.value);
     this.prof.mark('desenho');
     this.prof.end();
   }
@@ -764,9 +777,11 @@ export class Game {
   // o jogador anda/o sol muda — o passe de sombra deixa de custar todo quadro.
   _shadowUpdate(p) {
     const sun = this.sun, sh = sun.shadow, cam = sh.camera;
-    const texel = (cam.right - cam.left) / sh.mapSize.x * 2;
+    const texel = (cam.right - cam.left) / sh.mapSize.x;
+    sh.normalBias = texel * 0.32;
+    sh.bias = -texel / (cam.far - cam.near);
     const sx = Math.round(p.x / texel) * texel, sz = Math.round(p.z / texel) * texel;
-    const sy = Math.round(heightAt(p.x, p.z));
+    const sy = Math.round(heightAt(p.x, p.z) / texel) * texel;
     sun.position.set(sx + this.sunDir.x * 150, sy + this.sunDir.y * 150, sz + this.sunDir.z * 150);
     sun.target.position.set(sx, sy, sz);
     if (!sun.castShadow) return;
@@ -784,13 +799,17 @@ export class Game {
   // Faróis do carro do André (SpotLight real) e os 4 postes mais próximos (PointLight) à noite.
   _nightLightsUpdate() {
     const k = uniforms.uNight.value, v = this.player.vehicle;
+    const beam = Math.max(k, this.clock.rain * 0.58);
+    const lights = uniforms.uCarLight.value;
+    if (v) lights.set(v.pos.x, v.pos.z, Math.sin(v.heading), Math.cos(v.heading));
+    uniforms.uCarPower.value.set(v ? beam : 0, v ? (v.mesh.userData.stop.visible ? 1 : k * 0.24) : 0);
     if (this.headlight) {
-      if (v && k > 0.35) {
+      if (v && beam > 0.35) {
         const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
         const hx = v.pos.x + fx * 2.3, hz = v.pos.z + fz * 2.3, tx = v.pos.x + fx * 16, tz = v.pos.z + fz * 16;
         this.headlight.position.set(hx, 0.85 + heightAt(hx, hz), hz);
         this.headlight.target.position.set(tx, heightAt(tx, tz), tz);
-        this.headlight.intensity = 28 * k;
+        this.headlight.intensity = 28 * beam;
       } else this.headlight.intensity = 0;
     }
     for (let i = 0; i < this.nightLights.length; i++) {
