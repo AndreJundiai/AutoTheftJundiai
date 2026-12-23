@@ -10,7 +10,7 @@ import os
 
 import numpy as np
 
-DADOS = os.environ.get('MPFB_DADOS', '/home/user/makehumancommunity/mpfb2/src/mpfb/data')
+DADOS = os.environ.get('MPFB_DADOS', os.path.expanduser('~/.local/share/atj-estudio/mpfb2/src/mpfb/data'))
 OSSOS = ['Quadril', 'Coluna', 'Peito', 'Pescoco', 'Cabeca', 'Ombro_E', 'Braco_E', 'Antebraco_E', 'Mao_E', 'Ombro_D', 'Braco_D', 'Antebraco_D', 'Mao_D',
          'Coxa_E', 'Canela_E', 'Pe_E', 'Coxa_D', 'Canela_D', 'Pe_D']
 PAI = [-1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17]

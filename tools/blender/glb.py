@@ -4,6 +4,7 @@ Por que não o exportador do Blender: precisamos controlar a ordem das malhas, o
 shader do mundo) e o esqueleto comum das pessoas.
 """
 import json
+import os
 import struct
 
 import numpy as np
@@ -72,6 +73,7 @@ class Glb:
         self.g['buffers'] = [{'byteLength': len(self.bin)}]
         j = json.dumps(self.g, separators=(',', ':')).encode()
         j += b' ' * (-len(j) % 4)
+        os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)
         with open(caminho, 'wb') as f:
             f.write(struct.pack('<4sII', b'glTF', 2, 12 + 8 + len(j) + 8 + len(self.bin)))
             f.write(struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(self.bin), b'BIN\0') + self.bin)

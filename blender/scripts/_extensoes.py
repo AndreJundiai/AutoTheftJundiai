@@ -3,7 +3,7 @@ import os
 
 import _comum as C
 
-MPFB = os.environ.get('MPFB_DADOS', '/home/user/makehumancommunity/mpfb2/src/mpfb/data').rstrip('/')
+MPFB = os.environ.get('MPFB_DADOS', os.path.expanduser('~/.local/share/atj-estudio/mpfb2/src/mpfb/data')).rstrip('/')
 MPFB = os.path.dirname(MPFB)  # .../src/mpfb
 
 

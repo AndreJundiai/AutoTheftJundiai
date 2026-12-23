@@ -32,6 +32,8 @@ case $cmd in
   validar) exec "$PY" "$AQUI/scripts/validate_assets.py" "$@" ;;
   testar) "$PY" "$AQUI/scripts/testar_estudio.py" && "$PY" "$AQUI/scripts/testar_mixamo.py" && exec "$PY" "$AQUI/scripts/testar_auto_rig.py" ;;
   python) exec "$PY" "$@" ;;
-  janela) b=$(ls -d "$DEST"/blender-*-linux-x64/blender 2>/dev/null | tail -1); [ -n "$b" ] || { echo 'ERRO: rode bash blender/instalar.sh --janela' >&2; exit 1; }; exec "$b" "$@" ;;
+  janela) b=$(ls -d "$DEST"/blender-*-linux-x64/blender 2>/dev/null | tail -1); [ -n "$b" ] || { echo 'ERRO: rode bash blender/instalar.sh --janela' >&2; exit 1; }; 
+    arq=(); if [ $# -gt 0 ] && [[ $1 != -* ]]; then arq=("$1"); shift; fi  # primeiro liga as extensões, depois abre o arquivo
+    exec "$b" --python "$AQUI/scripts/_janela.py" "${arq[@]}" "$@" ;;
   *) echo "ERRO: comando desconhecido: $cmd" >&2; ajuda; exit 1 ;;
 esac
