@@ -14,6 +14,7 @@
 #include <cmath>
 #include "raylib.h"
 #include <cstdio>
+#include <filesystem>
 #include <string>
 
 int testeDados() {
@@ -101,7 +102,7 @@ int testeDados() {
     manda(SOLTA, 0, GAMEPAD_BUTTON_LEFT_FACE_DOWN, 0); manda(DESLIGA, 0, 0, 0);
   }
   { // jogo salvo: ida e volta, arquivo antigo, arquivo principal estragado
-    const std::string arq = std::string(GetApplicationDirectory()) + "teste-salvo.txt";
+    const std::string arq = (std::filesystem::temp_directory_path() / "atj-teste-salvo.txt").string(); // a pasta do jogo pode ser só leitura (CI)
     Salvo::apagar(arq);
     Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
     a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida";
