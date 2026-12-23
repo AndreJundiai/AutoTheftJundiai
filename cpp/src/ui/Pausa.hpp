@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "core/Entrada.hpp"
 #include "render/Hud.hpp"
 #include <algorithm>
 #include <cmath>
@@ -12,16 +13,8 @@
 namespace Pausa {
 enum class Acao { NADA, CONTINUAR, QUALIDADE, SOM, SAIR };
 struct Estado { bool aberta = false; int foco = 0, apertado = -1; };
-/** Comandos do menu vindos de teclado ou controle: um passo por aperto. */
-struct Comando { int passo = 0; bool ok = false, voltar = false; };
-
-inline Comando teclado() {
-  return {int(IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_S)) - int(IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)), IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE),
-          IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_P) || IsKeyPressed(KEY_BACK)};
-}
-
 /** Um quadro do menu. `podeSair` = falso no navegador (quem fecha é a aba). `ajuda` = linha de baixo (controles). */
-inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, Comando c, const char *qualidade, const char *som, bool podeSair, const char *ajuda) {
+inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, ComandoMenu c, const char *qualidade, const char *som, bool podeSair, const char *ajuda) {
   const int n = podeSair ? 4 : 3;
   const Acao acoes[4] = {Acao::CONTINUAR, Acao::QUALIDADE, Acao::SOM, Acao::SAIR};
   char rot[4][48]; std::snprintf(rot[0], 48, "CONTINUAR"); std::snprintf(rot[1], 48, "GRÁFICOS: %s", qualidade); std::snprintf(rot[2], 48, "SOM: %s", som); std::snprintf(rot[3], 48, "SALVAR E SAIR");

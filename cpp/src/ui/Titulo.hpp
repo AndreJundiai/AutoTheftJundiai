@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "core/Controle.hpp"
 #include "render/Hud.hpp"
 #include <cmath>
 #include <cstdio>
@@ -145,10 +146,10 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
   Acao acao = Acao::NADA;
   if (!e.creditos) {
     // teclado: cima/baixo/enter
-    if (IsKeyPressed(KEY_DOWN)) e.foco = (e.foco + 1) % m.n;
-    if (IsKeyPressed(KEY_UP)) e.foco = (e.foco + m.n - 1) % m.n;
+    const ComandoMenu c = Controle::menu();
+    if (c.passo) e.foco = (e.foco + c.passo + m.n) % m.n;
     int clicado = -1;
-    if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE)) clicado = e.foco;
+    if (c.ok) clicado = e.foco;
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { e.apertado = -1; for (int i = 0; i < m.n; ++i) if (CheckCollisionPointRec(mp, m.r[i])) e.apertado = i; }
     if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) { if (e.apertado >= 0 && CheckCollisionPointRec(mp, m.r[e.apertado])) clicado = e.apertado; e.apertado = -1; }
     for (int i = 0; i < m.n; ++i) {
@@ -199,7 +200,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
     const Rectangle b{W / 2 - 60, y0 + 104, 120, 34};
     DrawRectangleRounded(b, 0.3f, 6, RAYWHITE);
     Hud::textoCentro(FB, "VOLTAR", W / 2, b.y + 9, 15, hex(0x111111));
-    if ((IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mp, b)) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_BACKSPACE)) e.creditos = false;
+    if ((IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mp, b)) || Controle::menu().ok || Controle::menu().voltar || IsKeyPressed(KEY_BACKSPACE)) e.creditos = false;
   }
   return acao;
 }
@@ -209,7 +210,7 @@ inline bool intro(float &t, const Hud::Fontes &f, float W, float H, float dt) {
   t += dt;
   ClearBackground(BLACK);
   const int i = int(t / 2.6f);
-  if (i >= 4 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ESCAPE)) return true;
+  if (i >= 4 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || Controle::menu().ok || Controle::menu().voltar) return true;
   const float u = std::fmod(t, 2.6f);
   const float alfa = lim(std::fmin((u - 0.25f) / 0.6f, (2.6f - u) / 0.35f), 0, 1);
   const float tam = lim(0.04f * W, 20, 40), sobe = (1 - alfa) * 8;

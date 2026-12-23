@@ -139,6 +139,7 @@ set(ATJ_SRC
   src/tools/TesteFisica.cpp
   src/tools/TesteAnimacao.cpp
   src/platform/Plataforma.cpp
+  src/platform/Aparelho.cpp
 )
 if(ANDROID)
   # no celular o jogo é uma biblioteca (libatj.so) aberta pela NativeActivity; o raylib chama o main()

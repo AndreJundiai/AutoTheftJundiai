@@ -74,6 +74,8 @@
 #include "game/Elenco.hpp"
 #include "net/Http.hpp"
 #include "platform/Plataforma.hpp"
+#include "platform/Aparelho.hpp"
+#include "core/Controle.hpp"
 #include "audio/Som.hpp"
 #include <algorithm>
 #include <cmath>
@@ -111,17 +113,17 @@ static Texture2D signTexture(const std::string &l1, const std::string &l2) {
 
 /** Jogo salvo (texto simples ao lado do executável; no celular, na pasta interna do app): missão, dinheiro e lugares visitados. */
 static std::string arquivoSave() { return Plataforma::pastaGravavel() + "atj-save.txt"; }
-/** Opções do menu (qualidade 0..3 e som), ao lado do jogo salvo. */
+/** Opções do menu (qualidade -1 = AUTOMÁTICO, 0..3; e som), ao lado do jogo salvo. Sem arquivo = automático. */
 static std::string arquivoOpcoes() { return Plataforma::pastaGravavel() + "atj-opcoes.txt"; }
-static void lerOpcoes(int &qualidade, bool &som) {
+static void lerOpcoes(int &escolha, bool &som) {
   if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
-    int q = qualidade, s = som ? 1 : 0;
-    if (std::fscanf(f, "qualidade=%d som=%d", &q, &s) >= 1) { qualidade = q < 0 ? 0 : q > 3 ? 3 : q; som = s != 0; }
+    int q = escolha, s = som ? 1 : 0;
+    if (std::fscanf(f, "qualidade=%d som=%d", &q, &s) >= 1) { escolha = std::clamp(q, -1, 3); som = s != 0; }
     std::fclose(f);
   }
 }
-static void gravarOpcoes(int qualidade, bool som) {
-  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d\n", qualidade, som ? 1 : 0); std::fclose(f); }
+static void gravarOpcoes(int escolha, bool som) {
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d\n", escolha, som ? 1 : 0); std::fclose(f); }
 }
 
 static void screenshot(const char *dir, const char *name) {
@@ -149,18 +151,19 @@ int main(int argc, char **argv) {
   // baixo = como o preset "baixo" do jogo JS no celular (cena em ~400 linhas, sem sombra, neblina perto, menos gente);
   // médio = padrão do celular (~560 linhas, sem sombra); alto = padrão do PC (tela cheia, sombra do sol).
   // ATJ_LEVE=1 força o baixo e ATJ_LEVE=0 o alto (testes e comparação).
-#if defined(__EMSCRIPTEN__)
-  int qualidade = 1; bool somLigado = true; // navegador: começa no MÉDIO (sem sombra) — o WebGL custa mais por desenho
-#else
-  int qualidade = Plataforma::celular() ? 1 : 2; bool somLigado = true;
-#endif
-  lerOpcoes(qualidade, somLigado);
-  if (const char *lv = std::getenv("ATJ_LEVE")) qualidade = lv[0] != '0' ? 0 : 2;
-  if (const char *q = std::getenv("ATJ_QUALIDADE")) qualidade = std::clamp(std::atoi(q), 0, 3); // 0 baixo, 1 médio, 2 alto, 3 ultra
-  SetConfigFlags((qualidade < 2 ? 0 : FLAG_MSAA_4X_HINT) | (teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
+  // sem escolha no menu (AUTOMÁTICO), o ponto de partida vem do aparelho (platform/Aparelho) e o jogo desce se não aguentar.
+  int escolha = -1; bool somLigado = true; // -1 = automático
+  lerOpcoes(escolha, somLigado);
+  if (const char *lv = std::getenv("ATJ_LEVE")) escolha = lv[0] != '0' ? 0 : 2;
+  if (const char *q = std::getenv("ATJ_QUALIDADE")) escolha = std::clamp(std::atoi(q), -1, 3); // 0 baixo, 1 médio, 2 alto, 3 ultra
+  if (teste && escolha < 0 && !std::getenv("ATJ_QUALIDADE")) escolha = Plataforma::celular() ? 1 : 2; // testes não dependem da máquina
+  SetConfigFlags((teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
   int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
   if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
   InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
+  const Aparelho::Ficha aparelho = Aparelho::ler();
+  int autoQ = Aparelho::qualidadeInicial(aparelho), qualidade = escolha < 0 ? autoQ : escolha; // qualidade = a que vale agora
+  Log::info("ATJ: aparelho: %.1f GB, %d nucleos, %s; qualidade automatica %d, em uso %d%s", double(aparelho.memoriaGB), aparelho.nucleos, aparelho.placa, autoQ, qualidade, escolha < 0 ? " (automatico)" : "");
   SetExitKey(KEY_NULL); // Esc pausa (ui/Pausa); fechar é pelo menu ou pela janela
   Http::init();
   if (!teste) { Som::init(); Som::ligar(somLigado); }
@@ -221,14 +224,18 @@ int main(int argc, char **argv) {
 #else
   constexpr bool podeSair = true;
 #endif
-  const auto nomeQualidade = [&] { return qualidade == 0 ? "BAIXO" : qualidade == 1 ? "MÉDIO" : qualidade == 2 ? "ALTO" : "ULTRA"; };
+  const auto nomeQualidade = [&] {
+    static const char *N[4] = {"BAIXO", "MÉDIO", "ALTO", "ULTRA"}, *A[4] = {"AUTO (BAIXO)", "AUTO (MÉDIO)", "AUTO (ALTO)", "AUTO (ULTRA)"};
+    return escolha < 0 ? A[qualidade] : N[qualidade];
+  };
+  const auto trocarQualidade = [&] { escolha = escolha == 3 ? -1 : escolha + 1; qualidade = escolha < 0 ? autoQ : escolha; gravarOpcoes(escolha, somLigado); };
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
                                           nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO");
     EndMode2D(); EndDrawing();
-    if (a == Titulo::Acao::QUALIDADE) { qualidade = (qualidade + 1) % 4; gravarOpcoes(qualidade, somLigado); }
-    if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(qualidade, somLigado); }
+    if (a == Titulo::Acao::QUALIDADE) trocarQualidade();
+    if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
     return a;
   };
   if (usaMapa) {
@@ -539,17 +546,17 @@ int main(int argc, char **argv) {
   };
   while (!WindowShouldClose() && !sair) {
     if (pausa.aberta) { // o jogo parado, atrás do menu: nada da física, do relógio nem das missões anda
-      if (Plataforma::celular()) gUi = escalaUi();
+      gUi = escalaUi();
       BeginDrawing(); ClearBackground(BLACK);
       if (posOn && post.rt.id) DrawTexturePro(post.rt.texture, Post::fonte(post), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
       BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
-      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Pausa::teclado(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", podeSair,
-                                           toque.on ? nullptr : "WASD mover · Shift correr · Espaço freio e pulo · E entrar e falar · C abaixar · X soco · V câmera · G Guia · T táxi · H buzina");
+      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Controle::menu(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", podeSair,
+                                           Controle::ligado() >= 0 ? "A pular · B abaixar · X soco · Y entrar e falar · RT correr/acelerar · LT frear · LB Guia · RB táxi · R3 câmera · cruz: opções" : toque.on ? nullptr : "WASD mover · Shift correr · Espaço freio e pulo · E entrar e falar · C abaixar · X soco · V câmera · G Guia · T táxi · H buzina");
       EndMode2D(); EndDrawing();
-      if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 4) screenshot(demo, "pausa.png"); if (q == 5) { qualidade = (qualidade + 1) % 4; aplicarQualidade(); pausar(false); } } // captura: abre, troca a qualidade e volta
+      if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 4) screenshot(demo, "pausa.png"); if (q == 5) { trocarQualidade(); aplicarQualidade(); pausar(false); } } // captura: abre, troca a qualidade e volta
       if (ac == Pausa::Acao::CONTINUAR) pausar(false);
-      if (ac == Pausa::Acao::QUALIDADE) { qualidade = (qualidade + 1) % 4; aplicarQualidade(); ritmo = Ritmo{}; gravarOpcoes(qualidade, somLigado); }
-      if (ac == Pausa::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(qualidade, somLigado); }
+      if (ac == Pausa::Acao::QUALIDADE) { trocarQualidade(); aplicarQualidade(); ritmo = Ritmo{}; }
+      if (ac == Pausa::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
       if (ac == Pausa::Acao::SAIR) sair = true;
       continue;
     }
@@ -562,6 +569,10 @@ int main(int argc, char **argv) {
     { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("ATJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
     simT += dt;
     if (ritmoOn && ritmo.quadro(GetFrameTime())) Log::info("ATJ: qualidade automatica: nivel %d (quadro medio %.1f ms)", ritmo.nivel(), double(ritmo.media() * 1000.f));
+    if (ritmoOn && escolha < 0 && qualidade > 0 && ritmo.esgotado()) { // AUTOMÁTICO: nem o nível mais leve bastou, desce a qualidade
+      autoQ = --qualidade; aplicarQualidade(); ritmo = Ritmo{};
+      Log::info("ATJ: qualidade automatica: baixou para %d", qualidade);
+    }
     if (const float alvo = nevoaBase * ritmo.atual().nevoa * (1.f + 0.7f * clima.chuva()); std::fabs(alvo - nevoaAtual) > 1e-6f) { // a névoa anda devagar: nada some de repente
       nevoaAtual += std::clamp(alvo - nevoaAtual, -nevoaBase * 0.15f * dt, nevoaBase * 0.15f * dt);
       Fog::floatu(fog.sh, fog.locDensity, nevoaAtual);
@@ -570,7 +581,10 @@ int main(int argc, char **argv) {
 
     // ---- entrada (teclado ou roteiro de teste) ----
     FrameInput in = teste ? FrameInput{} : keyboardInput();
-    if (Plataforma::celular()) { in.lookYaw = in.lookPitch = 0; gUi = escalaUi(); }
+    if (Plataforma::celular()) in.lookYaw = in.lookPitch = 0;
+    gUi = escalaUi();
+    Controle::Extra pad; // controle (gamepad): soma aos comandos do teclado
+    if (!teste) pad = Controle::ler(in, ee.estado == Estado::DIRIGINDO, dt);
     // ATJ_PASSEIO=30 (m/s, com --teste-mapa): em vez do roteiro, leva o carro em linha reta cruzando blocos — é o teste
     // de travada (blocos entram e saem o tempo todo; ver a linha "piores" no resumo)
     static const float passeio = std::getenv("ATJ_PASSEIO") ? float(std::atof(std::getenv("ATJ_PASSEIO"))) : 0.f;
@@ -632,14 +646,14 @@ int main(int argc, char **argv) {
       const bool esc = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACK), perdeu = focada && !IsWindowFocused(); focada = IsWindowFocused();
       { static bool feita = false; if (!feita && simT > 2.f && std::getenv("ATJ_PAUSA")) { feita = true; pausar(true); continue; } }
       if (esc && guiaAberto) guiaAberto = false;
-      else if (esc || IsKeyPressed(KEY_P) || toque.pausa || (Plataforma::celular() && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
-      teclaT = teclaT || IsKeyPressed(KEY_T); // o botão TÁXI do toque também vale
-      if (IsKeyPressed(KEY_G)) guiaAberto = !guiaAberto;
+      else if (esc || pad.pausa || IsKeyPressed(KEY_P) || toque.pausa || (Plataforma::celular() && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
+      teclaT = teclaT || pad.taxi || IsKeyPressed(KEY_T); // o botão TÁXI do toque também vale
+      if (pad.guia || IsKeyPressed(KEY_G)) guiaAberto = !guiaAberto;
       if (guiaAberto) {
         const int n = int(guia.lugares.size());
-        if (IsKeyPressed(KEY_DOWN)) guiaSel = (guiaSel + 1) % n;
-        if (IsKeyPressed(KEY_UP)) guiaSel = (guiaSel + n - 1) % n;
-        if (IsKeyPressed(KEY_ENTER)) { gpsLugar = guiaSel; guiaAberto = false; }
+        const ComandoMenu c = Controle::menuCruz();
+        if (c.passo) guiaSel = (guiaSel + c.passo + n) % n;
+        if (c.ok) { gpsLugar = guiaSel; guiaAberto = false; }
         // linhas do Guia (as mesmas medidas do desenho): celular mais altas e com rolagem pelo dedo
         const bool gc = Plataforma::celular();
         const float gy0 = gc ? 74.f : 118.f, gh = gc ? 30.f : 22.f, gfim = gc ? uiH() - 24.f : uiH() - 130.f;
@@ -662,8 +676,8 @@ int main(int argc, char **argv) {
         }
         in.fwd = in.side = 0; in.pressE = false; // menu aberto: o jogador fica parado
       }
-      if (IsKeyPressed(KEY_ONE)) tecla = 1;
-      if (IsKeyPressed(KEY_TWO)) tecla = 2;
+      if (IsKeyPressed(KEY_ONE) || pad.opcao == 1) tecla = 1;
+      if (IsKeyPressed(KEY_TWO) || pad.opcao == 2) tecla = 2;
       if (toque.on && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) if (const int o = HudJogo::opcaoEm(GetMousePosition().x / gUi, GetMousePosition().y / gUi)) tecla = o; // toque na opção
     }
     if (temMissoes && missoes.cena()) { in.fwd = in.side = 0; in.pressE = false; } // na conversa da história o jogador fica parado (o E passa a fala)
@@ -838,7 +852,7 @@ int main(int argc, char **argv) {
       if (player.golpeou()) pedestres.golpear(foco.x, foco.z, player.heading, procurado);
       if (mapa) {
         const float yj = dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
-        vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo, dirigindo ? std::fabs(cv) : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || toque.buzina));
+        vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo, dirigindo ? std::fabs(cv) : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina));
         const float alvoPiso = dirigindo || interiores.dentroDe() ? 0.f : grafo.elevacao(cp.x, cp.z);
         player.piso += (alvoPiso - player.piso) * std::min(1.f, dt * 12.f);
       }
@@ -1293,7 +1307,7 @@ int main(int argc, char **argv) {
 
     // ---- som (só números atômicos para a thread de áudio) ----
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
-                procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, !teste && (IsKeyDown(KEY_H) || toque.buzina || transito.buzinando > 0));
+                procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0));
     Som::ambiente(ee.estado == Estado::DIRIGINDO ? 0.f : player.speed, tc.night > 0.5f);
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----

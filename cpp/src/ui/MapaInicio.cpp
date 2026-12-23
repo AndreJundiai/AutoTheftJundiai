@@ -1,4 +1,5 @@
 #include "ui/MapaInicio.hpp"
+#include "core/Controle.hpp"
 #include "game/Guia.hpp"
 #include "game/PlacesIndex.hpp"
 #include "map/MapConfig.hpp"
@@ -605,6 +606,10 @@ Acao Tela::quadro(float W, float H, float escala, float dt) {
     if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) acao = Acao::JOGAR;
     if (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD)) zoomEm(zoom + 1, {W * 0.5f, H * 0.5f}, W, H);
     if (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT)) zoomEm(zoom - 1, {W * 0.5f, H * 0.5f}, W, H);
+  }
+  if (const int g = Controle::ligado(); g >= 0) { // controle: A joga daqui, B volta; o direcional passeia pelo mapa
+    if (IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_DOWN)) acao = Acao::JOGAR;
+    if (IsGamepadButtonPressed(g, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT)) acao = Acao::VOLTAR;
   }
   if (esperaRev && acao == Acao::JOGAR) acao = Acao::NADA; // espera o endereço chegar (é rápido)
 

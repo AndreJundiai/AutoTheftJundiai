@@ -127,6 +127,10 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Toque:** joystick + botões (E, freio, táxi, Guia) — liga sozinho com toque na tela ou com `ATJ_TOQUE=1`.
 - **Jogo salvo** (`atj-save.txt` ao lado do executável): missão, dinheiro e lugares visitados. Grava ao concluir missão, na pausa, ao sair e a cada
   15 s se algo mudou (`game/Salvo`: arquivo ao lado + troca de nome, nunca fica pela metade).
+- **Controle** (`core/Controle.hpp`, Xbox/PlayStation/genérico): direcional anda e vira, RT acelera/corre, LT freia, A pula/freio de mão, B abaixa/buzina,
+  X soco, Y entra/fala, LB Guia, RB táxi, R3 câmera, START pausa; funciona também no título, na introdução, no mapa e na pausa.
+- **Qualidade AUTO** (`platform/Aparelho` + `core/Ritmo`): sem escolha no menu, o nível inicial vem da memória, dos núcleos e da placa de vídeo, e desce
+  sozinho se nem o ajuste mais leve bastar. `ATJ_QUALIDADE=-1` força o automático.
 - **Pausa** (`ui/Pausa.hpp`): Esc, P, voltar do Android ou botão MENU; troca GRÁFICOS e SOM na hora, SALVAR E SAIR. Também abre se a janela perde o foco.
 - **Versões de PC no CI**: Linux (`.tar.gz`) e **Windows** (`.zip`, Visual Studio + vcpkg) na Release `cpp-vN`.
 - **Web ainda não:** a versão web precisa de threads no navegador (exige os cabeçalhos COOP/COEP, que o

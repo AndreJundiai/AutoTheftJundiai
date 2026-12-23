@@ -18,12 +18,15 @@ public:
   int nivel() const { return nivel_; }
   /** Média (s) da última janela fechada: para o log. */
   float media() const { return media_; }
+  /** Já desceu tudo e continua lento: hora de baixar a qualidade (só no modo AUTOMÁTICO). */
+  bool esgotado() const { return esgotado_; }
   /** Um quadro de `dt` segundos. true = o nível mudou neste quadro. */
   bool quadro(float dt) {
     relogio_ += dt;
     soma_ += std::min(dt, 0.1f); ++n_; // travada isolada (bloco, notícia) pesa pouco
     if (soma_ < JANELA) return false;
     media_ = soma_ / float(n_); soma_ = 0; n_ = 0;
+    esgotado_ = media_ > LENTO && nivel_ + 1 == NIVEIS && relogio_ - mudou_ > JANELA * 1.5f;
     if (media_ > LENTO && relogio_ >= bloqueio_) {
       if (nivel_ == 0) mediaCheia_ = media_;
       if (nivel_ + 1 < NIVEIS) {
@@ -38,8 +41,8 @@ public:
   }
 
 private:
-  bool mudar(int n, bool subiu) { nivel_ = n; subiu_ = subiu; mudou_ = relogio_; return true; }
+  bool mudar(int n, bool subiu) { esgotado_ = false; nivel_ = n; subiu_ = subiu; mudou_ = relogio_; return true; }
   int nivel_ = 0, n_ = 0;
-  bool subiu_ = false;
+  bool subiu_ = false, esgotado_ = false;
   float soma_ = 0, media_ = 0, mediaCheia_ = 0, relogio_ = 0, mudou_ = 0, bloqueio_ = 0, espera_ = 15.f;
 };

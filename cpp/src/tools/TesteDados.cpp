@@ -8,6 +8,10 @@
 #include "map/Terrain.hpp"
 #include "map/MapConfig.hpp"
 #include "game/Salvo.hpp"
+#include "core/Controle.hpp"
+#include "platform/Aparelho.hpp"
+#include "ui/Escala.hpp"
+#include <cmath>
 #include "raylib.h"
 #include <cstdio>
 #include <string>
@@ -58,6 +62,43 @@ int testeDados() {
     conf("ritmo: desce até caber", b.nivel() == 2, b.nivel());
     rodar(b, 1 / 60.f, 60); conf("ritmo: sobe com folga", b.nivel() == 0, b.nivel());
     Ritmo c; rodar(c, 1 / 30.f, 60); conf("ritmo: tela de 30 Hz volta ao cheio", c.nivel() == 0, c.nivel());
+  }
+  { // qualidade inicial pelo aparelho, descida automática e escala da interface
+    using Aparelho::Tipo;
+    struct Caso { const char *nome; Aparelho::Ficha f; int q; };
+    const Caso casos[] = {{"PC com placa", {Tipo::PC, 16, 12, "NVIDIA GeForce GTX 1060/PCIe/SSE2"}, 2}, {"PC sem informacao", {Tipo::PC, 0, 0, ""}, 2},
+                          {"notebook com video integrado", {Tipo::PC, 8, 4, "Mesa Intel(R) UHD Graphics 620 (KBL GT2)"}, 1}, {"PC sem placa", {Tipo::PC, 16, 8, "llvmpipe (LLVM 17)"}, 0},
+                          {"celular de 3 GB", {Tipo::CELULAR, 2.8f, 8, "PowerVR Rogue GE8320"}, 0}, {"celular de 4 GB, Adreno 506", {Tipo::CELULAR, 3.7f, 8, "Adreno (TM) 506"}, 0},
+                          {"celular de 6 GB, Adreno 619", {Tipo::CELULAR, 5.6f, 8, "Adreno (TM) 619"}, 1}, {"celular de 4 GB, Mali-G57", {Tipo::CELULAR, 3.7f, 8, "Mali-G57"}, 1},
+                          {"navegador que nao conta nada", {Tipo::NAVEGADOR, 0, 0, "WebKit WebGL"}, 1}, {"navegador com 2 GB", {Tipo::NAVEGADOR, 2, 8, "WebKit WebGL"}, 0}};
+    for (const Caso &c : casos) { const int q = Aparelho::qualidadeInicial(c.f); conf((std::string("qualidade: ") + c.nome).c_str(), q == c.q, q); }
+    Ritmo r; int k = 0; while (!r.esgotado() && k < 100000) { r.quadro(r.nivel() == Ritmo::NIVEIS - 1 ? 0.030f : 0.040f); ++k; } // melhora ao descer, mas não chega
+    conf("ritmo: pede qualidade menor quando nada basta", r.esgotado() && r.nivel() == Ritmo::NIVEIS - 1, k);
+    Ritmo b; bool pediu = false; for (int i = 0; i < 6000; ++i) { b.quadro(1.f / 60.f); pediu = pediu || b.esgotado(); }
+    conf("ritmo: fluido nunca pede", !pediu && b.nivel() == 0, b.nivel());
+    conf("escala: 720p, 1080p e 4K", Ui::escala(1280, 720, false) == 1.f && Ui::escala(1920, 1080, false) == 1.f && Ui::escala(3840, 2160, false) == 2.f, 0);
+    conf("escala: celular 2400x1080 e tablet 4:3", std::fabs(Ui::escala(2400, 1080, true) - 2.7f) < 1e-3f && 2048 / Ui::escala(2048, 1536, true) >= 679.f, 0);
+  }
+  { // controle (gamepad): eventos de mentira do raylib, sem aparelho
+    const auto manda = [](unsigned tipo, int a, int b, int v) { AutomationEvent e{}; e.type = tipo; e.params[0] = a; e.params[1] = b; e.params[2] = v; PlayAutomationEvent(e); };
+    constexpr unsigned LIGA = 9, DESLIGA = 10, SOLTA = 11, APERTA = 12, EIXO = 13; // AutomationEventType do rcore.c
+    const auto eixo = [&](int e, float v) { manda(EIXO, 0, e, int(v * 32768.f)); };
+    constexpr float DT = 1.f / 60.f;
+    FrameInput in; Controle::ler(in, false, DT); conf("controle: desligado nao mexe em nada", in.fwd == 0 && in.side == 0 && in.lookYaw == 0, 0);
+    manda(LIGA, 0, 0, 0); for (int e = 0; e < 4; ++e) eixo(e, 0.08f); // folga de controle gasto
+    in = {}; Controle::ler(in, false, DT); conf("controle: gatilho nunca solto e folga nao andam", in.fwd == 0 && in.side == 0 && !in.run && in.lookYaw == 0, 0);
+    eixo(GAMEPAD_AXIS_LEFT_TRIGGER, -1); eixo(GAMEPAD_AXIS_RIGHT_TRIGGER, -1);
+    in = {}; Controle::ler(in, true, DT); conf("controle: gatilhos soltos", in.fwd == 0, long(in.fwd * 100));
+    eixo(GAMEPAD_AXIS_RIGHT_TRIGGER, 1); in = {}; Controle::ler(in, true, DT); conf("controle: acelera no fundo", in.fwd > 0.99f, long(in.fwd * 100));
+    in = {}; Controle::ler(in, false, DT); conf("controle: a pe o mesmo gatilho corre", in.run && in.fwd == 0, 0);
+    eixo(GAMEPAD_AXIS_RIGHT_TRIGGER, -1); eixo(GAMEPAD_AXIS_LEFT_TRIGGER, 1); in = {}; Controle::ler(in, true, DT); conf("controle: freia", in.fwd < -0.99f, long(in.fwd * 100));
+    eixo(GAMEPAD_AXIS_LEFT_TRIGGER, -1); eixo(GAMEPAD_AXIS_LEFT_X, 0); eixo(GAMEPAD_AXIS_LEFT_Y, -1); eixo(GAMEPAD_AXIS_RIGHT_X, 1);
+    in = {}; Controle::ler(in, false, DT); conf("controle: anda para a frente e gira a camera", in.fwd > 0.99f && in.side == 0 && in.lookYaw < -0.03f, long(in.lookYaw * 1000));
+    manda(APERTA, 0, GAMEPAD_BUTTON_RIGHT_FACE_UP, 0); manda(APERTA, 0, GAMEPAD_BUTTON_MIDDLE_RIGHT, 0);
+    in = {}; const Controle::Extra x = Controle::ler(in, false, DT); conf("controle: Y entra, START pausa", in.pressE && x.pausa && !in.pular, 0);
+    manda(SOLTA, 0, GAMEPAD_BUTTON_RIGHT_FACE_UP, 0); manda(SOLTA, 0, GAMEPAD_BUTTON_MIDDLE_RIGHT, 0); manda(APERTA, 0, GAMEPAD_BUTTON_LEFT_FACE_DOWN, 0);
+    const ComandoMenu c = Controle::menu(); conf("controle: menu desce", c.passo == 1 && !c.ok && !c.voltar, c.passo);
+    manda(SOLTA, 0, GAMEPAD_BUTTON_LEFT_FACE_DOWN, 0); manda(DESLIGA, 0, 0, 0);
   }
   { // jogo salvo: ida e volta, arquivo antigo, arquivo principal estragado
     const std::string arq = std::string(GetApplicationDirectory()) + "teste-salvo.txt";

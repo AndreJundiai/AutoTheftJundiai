@@ -1,0 +1,66 @@
+#include "platform/Aparelho.hpp"
+#include "platform/Plataforma.hpp"
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#include <thread>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
+#if defined(ATJ_GLES)
+#include <GLES3/gl3.h>
+#elif defined(_WIN32)
+extern "C" __declspec(dllimport) const unsigned char *__stdcall glGetString(unsigned int); // opengl32: sem o windows.h inteiro
+constexpr unsigned int GL_RENDERER = 0x1F01;
+extern "C" __declspec(dllimport) int __stdcall GetPhysicallyInstalledSystemMemory(unsigned long long *);
+#else
+#include <GL/gl.h>
+#endif
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+#include <unistd.h>
+#endif
+
+namespace Aparelho {
+Ficha ler() {
+  Ficha f;
+  f.nucleos = int(std::thread::hardware_concurrency());
+  f.tipo = Plataforma::celular() ? Tipo::CELULAR : Tipo::PC;
+  if (const unsigned char *p = glGetString(GL_RENDERER)) f.placa = reinterpret_cast<const char *>(p);
+#if defined(__EMSCRIPTEN__)
+  f.tipo = Tipo::NAVEGADOR;
+  f.memoriaGB = float(EM_ASM_DOUBLE({ return navigator.deviceMemory || 0; })); // arredondado pelo navegador: 2, 4, 8…
+#elif defined(_WIN32)
+  if (unsigned long long kb = 0; GetPhysicallyInstalledSystemMemory(&kb)) f.memoriaGB = float(double(kb) / (1024. * 1024.));
+#elif defined(__linux__)
+  if (const long pag = sysconf(_SC_PHYS_PAGES), tam = sysconf(_SC_PAGE_SIZE); pag > 0 && tam > 0) f.memoriaGB = float(double(pag) * double(tam) / (1024. * 1024. * 1024.));
+#endif
+  return f;
+}
+
+/** Número logo depois de `prefixo` no nome da placa ("Adreno (TM) 610" → 610); -1 se não for dela. */
+static int modelo(const char *placa, const char *prefixo) {
+  const char *p = std::strstr(placa, prefixo);
+  if (!p) return -1;
+  for (p += std::strlen(prefixo); *p && (*p < '0' || *p > '9'); ++p) {}
+  return *p ? std::atoi(p) : -1;
+}
+static bool tem(const char *placa, std::initializer_list<const char *> nomes) {
+  return std::any_of(nomes.begin(), nomes.end(), [placa](const char *n) { return std::strstr(placa, n) != nullptr; });
+}
+
+int qualidadeInicial(const Ficha &f) {
+  if (tem(f.placa, {"llvmpipe", "softpipe", "SwiftShader", "GDI Generic", "Basic Render"})) return 0; // sem placa de vídeo
+  if (f.tipo == Tipo::PC) {
+    if (f.memoriaGB > 0 && f.memoriaGB < 5.5f) return 1;
+    if (tem(f.placa, {"Intel"}) && !tem(f.placa, {"Iris", "Arc"})) return 1; // vídeo integrado antigo
+    return 2;
+  }
+  // celular e navegador: nunca acima do MÉDIO por conta própria. Um aparelho de "3 GB" informa ~2,8.
+  if (f.memoriaGB > 0 && f.memoriaGB < 3.3f) return 0;
+  if (f.nucleos > 0 && f.nucleos <= 4 && f.tipo == Tipo::CELULAR) return 0;
+  if (const int a = modelo(f.placa, "Adreno"); a > 0 && a < 610) return 0;
+  if (tem(f.placa, {"Mali-T", "Mali-4", "Mali-G31", "Mali-G51", "PowerVR Rogue GE"})) return 0;
+  return 1;
+}
+}
