@@ -18,3 +18,4 @@ mocap/
 *.fbx
 *.blend1
 cpp/build-linux/
+cpp/build-es/

@@ -55,6 +55,8 @@ public:
   bool oculto(int i) const { return state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO; }
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
   void assustar(int i, float deX, float deZ, float seg);
+  /** Soco do jogador em (px,pz) virado para `rumo`: o 1º assusta (ou a pessoa encara), o 2º derruba; ela levanta e foge. Devolve se acertou. */
+  bool golpear(float px, float pz, float rumo, Wanted &w);
   /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
   int perto(float px, float pz, float raio) const;
   /** Modelo do pedestre i (o mesmo desenhado). */
@@ -68,6 +70,10 @@ public:
   std::array<float, N> rumo{};   // para onde olha enquanto PARADO
   std::array<bool, N> corredor{}; // quem está fazendo caminhada/corrida (tênis no pé, sem parar para conversar)
 private:
+  std::array<bool, N> levanta{};        // CAIDO que vai se levantar (timer negativo = já levantando)
+  std::array<std::uint8_t, N> golpes{}; // socos levados
+  void cair(int i, bool vaiLevantar, float deX, float deZ);
+  void updateCaido(int i, const RoadGraph &g, float dt, float dist);
   std::array<bool, N> lento{}; // de pé esperando passagem (não marcha no lugar)
   /** Avança a passada: 2π por ciclo, no comprimento medido do clipe (o pé não desliza). */
   void passo(int i, float dt, float v);

@@ -17,12 +17,13 @@ class Multidao {
 public:
   static constexpr int MAX_TIPOS = 48;
   enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
-                     CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, PILOTAR, N_CLIPES };
+                     CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, PILOTAR,
+                     AGACHAR, AGACHADO, LUTAR, LEVANTAR, N_CLIPES };
   /** Duração (s) de cada clipe no pacote: `fase = t / duracao(c)` toca na velocidade certa. */
-  static float duracao(Clipe c) { constexpr float D[N_CLIPES] = {3.2f, 1.f, 0.67f, 1.6f, 3.2f, 2.4f, 0.8f, 1.33f, 1.2f, 1.2f, 4.f, 4.f, 4.5f, 5.f, 5.f, 0.8f, 0.9f, 0.45f, 1.f, 1.f, 0.67f, 1.1f, 1.f, 3.f}; return D[c]; }
+  static float duracao(Clipe c) { constexpr float D[N_CLIPES] = {3.2f, 1.f, 0.67f, 1.6f, 3.2f, 2.4f, 0.8f, 1.33f, 1.2f, 1.2f, 4.f, 4.f, 4.5f, 5.f, 5.f, 0.8f, 0.9f, 0.45f, 1.f, 1.f, 0.67f, 1.1f, 1.f, 3.f, 3.f, 1.f, 1.2f, 2.2f}; return D[c]; }
   /** Clipe que toca uma vez e para no fim (os outros repetem). */
-  static bool umaVez(Clipe c) { return c == POUSAR || c == ENTRAR || c == REAGIR || c == DEITAR || c == DIRIGIR; }
-  /** Metros por ciclo de ANDAR/CORRER/FUGIR, medidos no próprio clipe: fase += metros / passada() e o pé não desliza. */
+  static bool umaVez(Clipe c) { return c == POUSAR || c == ENTRAR || c == REAGIR || c == DEITAR || c == DIRIGIR || c == LEVANTAR; }
+  /** Metros por ciclo de ANDAR/CORRER/FUGIR/AGACHADO, medidos no próprio clipe: fase += metros / passada() e o pé não desliza. */
   float passada(int tipo, Clipe c) const { return tipo < 0 || tipo >= n ? 1.4f : passo[mulher[tipo]][c] * escala[tipo]; }
   /** Clipe pelo nome do pacote ("apontar", "torcer"…); PARADO se não existir. */
   static Clipe clipePorNome(const char *nome);
@@ -56,19 +57,38 @@ public:
   // ---- controlador de animação ----
   static constexpr int MAX_ID = 128;
   enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 40, ID_JOGADOR = 60, ID_LIVRE = 61 }; // quem usa quais ids
-  static constexpr float MISTURA = 0.22f; // s: transição entre dois clipes
+  static constexpr float MISTURA = 0.25f; // s: transição entre dois clipes
   /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */
   float (*chao)(void *, float, float) = nullptr; void *chaoUd = nullptr;
   Vector3 atencao{0, -1e6f, 0}; // cabeça do jogador: quem está perto olha para ela
+  /** Apaga a memória de animação de todos (troca de cenário). */
+  void esquecer() { for (Mem &m : mem) m = Mem{}; relogio = 0; }
   /** Uma vez por quadro, antes dos desenhos. */
   void quadro(float dt) { dtQuadro = dt; relogio += dt; }
 
-private:
+  // ---- para os testes (tools/TesteAnimacao) ----
   static constexpr int OSSOS = 19;
-  struct Mem { Clipe c = PARADO, ant = PARADO; float fase = 0, faseAnt = 0, mist = 1, cabeca = 0, x = 1e9f, z = 0; };
+  /** Matrizes da última pessoa desenhada com este modelo: repouso -> pose, no espaço do modelo. */
+  const Matrix *ossos(int tipo) const { (void)tipo; return matrizes; }
+  Vector3 junta(int tipo, int osso) const { return mod[tipo].skeleton.bindPose[osso].translation; }
+  static int pai(int osso);
+  static const char *nomeClipe(Clipe c);
+  const Mesh &malha(int tipo) const { return mod[tipo].meshes[0]; }
+  const Material &material(int tipo) const { return mod[tipo].materials[mod[tipo].meshMaterial[0]]; }
+  float altura(int tipo) const { return escala[tipo]; }
+  bool ehMulher(int tipo) const { return mulher[tipo]; }
+
+private:
+  static constexpr int N_MATRIZES = OSSOS + 4; // + os auxiliares da torção: braço e antebraço, esquerdo e direito (o shader tem 24)
+  /** Memória de animação de uma pessoa: só ela usa. `vista` = pose que está na tela; `dif` = o que falta sumir da pose anterior. */
+  struct Mem {
+    Clipe c = PARADO; int tipo = -1; bool sombrinha = false;
+    float mist = 1, cabeca = 0, ik = -1, x = 1e9f, z = 0;
+    Quaternion vista[OSSOS], dif[OSSOS]; Vector3 vistaQuadril{}, difQuadril{};
+  };
   Mem mem[MAX_ID]{};
   float dtQuadro = 0, relogio = 0;
-  float passo[2][N_CLIPES]{};
+  float passo[2][N_CLIPES]{}, chaoClipe[2][N_CLIPES]{};
   Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
   const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco
   Mesh capacete{}, guardaChuva{};
@@ -77,7 +97,12 @@ private:
   void amostra(const ModelAnimation &a, float fase, Quaternion *r, Vector3 &quadril) const;
   void medirPassada(int g, Clipe c);
   void encadear(const Transform *repouso);
-  void pesNoChao(const Transform *repouso, float x, float z, float yaw, float esc);
+  void pesNoChao(const Transform *repouso, float x, float z, float yaw, float esc, float peso);
+  static void limitar(const Transform *repouso, Quaternion *loc);
+  void auxiliares(const Transform *repouso);
+  static void dividirTorcao(Model &m);
+  Matrix matrizes[N_MATRIZES]{}, deitadas[N_MATRIZES]{}; // da pessoa em desenho; `deitadas` só no OpenGL ES
+  bool es = false;
   Model mod[MAX_TIPOS]{};
   bool mulher[MAX_TIPOS]{};
   float escala[MAX_TIPOS]{}; // altura da pessoa em relação ao corpo médio

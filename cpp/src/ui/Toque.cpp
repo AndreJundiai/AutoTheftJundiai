@@ -30,7 +30,7 @@ void ler(Toque &tq, FrameInput &in) {
   const int n = GetTouchPointCount();
   const float W = uiW(), H = uiH();
   const BotoesToque b = botoes();
-  bool eA = false, tA = false, gA = false, vA = false, stickViu = false, camViu = false;
+  bool eA = false, tA = false, gA = false, vA = false, sA = false, aA = false, stickViu = false, camViu = false;
   const bool pulavaAntes = tq.freio; tq.freio = tq.buzina = false;
   for (int i = 0; i < n; ++i) {
     const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
@@ -42,6 +42,8 @@ void ler(Toque &tq, FrameInput &in) {
     if (dentro(p, b.e, b.rE)) eA = true;
     else if (dentro(p, b.freio, b.rM)) tq.freio = true; // a pé, o mesmo lugar é o PULAR
     else if (tq.dirigindo && dentro(p, b.buzina, b.rM)) tq.buzina = true;
+    else if (!tq.dirigindo && dentro(p, b.buzina, b.rM)) sA = true;
+    else if (!tq.dirigindo && dentro(p, b.camera, b.rT)) aA = true;
     else if (dentro(p, b.taxi, b.rM)) tA = true;
     else if (dentro(p, b.guia, b.rT)) gA = true;
     else if (tq.dirigindo && dentro(p, b.camera, b.rT)) vA = true;
@@ -78,7 +80,9 @@ void ler(Toque &tq, FrameInput &in) {
   in.pular = in.pular || (!tq.dirigindo && tq.freio && !pulavaAntes);
   in.run = in.run || (!tq.dirigindo && bruto >= aj.correrA); // joystick perto da borda = correr (como no JS)
   if (vA && !tq.v) in.camera = true;
-  tq.t = tA; tq.g = gA; tq.v = vA;
+  if (sA && !tq.soco) in.golpe = true;
+  if (aA && !tq.agacha) in.agachar = true;
+  tq.t = tA; tq.g = gA; tq.v = vA; tq.soco = sA; tq.agacha = aA;
 }
 /** Botão redondo do JS: fundo escuro translúcido, borda clara; amarelo enquanto apertado. */
 static void botao(const Font &f, Vector2 c, float r, const char *rot, float tam, bool apertado) {
@@ -102,7 +106,7 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   DrawCircleV(k, 25, Color{255, 255, 255, (unsigned char)(204 * a / 255)});
   botao(fb, b.e, b.rE, "E", 30, tq.e);
   if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); botao(fb, b.camera, b.rT, "CÂM", 11, tq.v); }
-  else botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio);
+  else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); botao(fb, b.buzina, b.rM, "SOCO", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); }
   botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
   botao(fb, b.guia, b.rT, "GUIA", 11, tq.g);
 }

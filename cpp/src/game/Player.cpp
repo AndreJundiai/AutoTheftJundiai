@@ -67,9 +67,14 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   // velocidade pedida: direção × curva do empurrão (correr ignora a deflexão, como no JS)
   const float m = std::min(1.f, std::sqrt(in.mx * in.mx + in.mz * in.mz));
   float alvo = 0;
+  if (in.agachar) abaixado = !abaixado;
+  if (in.pular || (in.run && m > 0.5f)) abaixado = false;
+  if (in.golpe && lutando <= 0 && noAr == 0) { lutando = Multidao::duracao(Multidao::LUTAR); abaixado = false; }
   costas = in.deCostas && m > 1e-3f;
   correndo = in.run && m > 0.5f && !costas && speed > a.andar ? correndo + dt : 0.f;
   if (m > 1e-3f) alvo = costas ? a.costas : in.run ? (correndo > a.folego ? a.disparada : a.correr) : a.andarMin + (a.andar - a.andarMin) * m;
+  if (abaixado) alvo = std::min(alvo, a.agachado);
+  if (lutando > 0) alvo = 0; // plantado enquanto soca
   const float dx = m > 1e-3f ? in.mx / m : 0.f, dz = m > 1e-3f ? in.mz / m : 0.f;
   const float wx = dx * alvo, wz = dz * alvo;
   // rampa linear até a velocidade pedida: acelera na mesma direção, freia (mais forte) para parar ou virar
@@ -109,9 +114,16 @@ void Player::animar(float dt) {
   pousando = std::max(0.f, pousando - dt);
   const int antes = clipe;
   float alvoInc = 0;
-  if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; return; }
+  if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; abaixado = impacto = false; lutando = 0; return; }
   if (noAr > (pulou ? 0.f : 0.14f)) { clipe = Multidao::CAIR; ocioso = 0; }
   else if (pousando > 0 && speed < 2.f) { clipe = Multidao::POUSAR; ocioso = 0; }
+  else if (lutando > 0) {
+    constexpr float GOLPES[2] = {0.30f, 0.66f}; // fase em que cada soco chega (tools/blender/clipes.py, lutar)
+    const float dur = Multidao::duracao(Multidao::LUTAR), f0 = 1.f - lutando / dur, f1 = f0 + dt / dur;
+    for (float g : GOLPES) impacto = impacto || (f0 < g && f1 >= g);
+    clipe = Multidao::LUTAR; lutando -= dt; ocioso = 0;
+  }
+  else if (abaixado) { clipe = speed > ajuste.paradoAbaixo ? Multidao::AGACHADO : Multidao::AGACHAR; ocioso = 0; }
   else if (speed > ajuste.paradoAbaixo) {
     ocioso = 0;
     constexpr float FOLGA = 0.4f; // para voltar ao clipe mais lento: não fica trocando no limite
@@ -128,7 +140,7 @@ void Player::animar(float dt) {
   girou *= std::max(0.f, 1.f - dt * 10.f);
   inclina += (alvoInc - inclina) * std::min(1.f, dt * 5.f);
   const auto c = Multidao::Clipe(clipe);
-  const auto locomocao = [](int k) { return k == Multidao::ANDAR || k == Multidao::CORRER || k == Multidao::FUGIR; };
+  const auto locomocao = [](int k) { return k == Multidao::ANDAR || k == Multidao::CORRER || k == Multidao::FUGIR || k == Multidao::AGACHADO; };
   if (antes != clipe && !(locomocao(antes) && locomocao(clipe))) fase = 0; // entre passos a fase continua: o mesmo pé no chão
   if (locomocao(clipe)) fase += (costas ? -1.f : 1.f) * dt * speed / md->passada(tipo, c);
   else fase += dt / Multidao::duracao(c);

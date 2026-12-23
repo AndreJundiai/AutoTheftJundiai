@@ -128,6 +128,8 @@ def grava(caminho, clipes, fem, origem):
 def converte_lidos(lidos, pasta=None, publicar=False, origem=''):
     """{'h': {clipe: (segundos, repouso, pose)}, 'm': {...}} -> anim_h e anim_m. publicar: grava no arquivo do repositório, e não no .local."""
     import _glb as G
+    import humano as H
+    import pisada
     for s in 'hm':
         if not lidos.get(s):
             continue
@@ -145,6 +147,7 @@ def converte_lidos(lidos, pasta=None, publicar=False, origem=''):
                 fecha_ciclo(r, q, max(5, len(r) // 10))
             if c in PASSADA:
                 r, q = alinha_fase(r, q, clipes[c][1], fem)
+                r, q = pisada.planta(r, q, H.esqueleto(fem)[0])
             clipes[c] = (np.linspace(0, dur, len(P)), r, q)
         grava(local, clipes, fem, 'Auto Theft Jundiai: blender/scripts/retarget_animations.py; ' + origem)
 

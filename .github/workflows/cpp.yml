@@ -15,6 +15,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # O celular e o navegador usam OpenGL ES, um caminho diferente do PC: foi por ele que o "homem elástico" passou sem nenhum teste ver.
+  # Este job compila o jogo em ES 3.0 e compara a pele da placa com a do processador.
+  animacao-es:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libgles-dev libegl-dev libcurl4-openssl-dev zlib1g-dev xvfb
+      - run: cmake -S cpp -B cpp/build-es -DCMAKE_BUILD_TYPE=Release -DOPENGL_VERSION="ES 3.0" && cmake --build cpp/build-es -j
+      - working-directory: cpp/build-es
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure -R animacao
+
   linux:
     runs-on: ubuntu-24.04
     steps:

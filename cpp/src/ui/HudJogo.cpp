@@ -111,7 +111,7 @@ void desenhar(const Ctx &c) {
     Hud::texto(FR, TextFormat("Estado: %s   Velocidade: %.0f km/h", est, ee.estado == Estado::DIRIGINDO ? std::fabs(ee.carro->speed(phys)) * 3.6f : player.speed * 3.6f), 26, 88, 15, RAYWHITE, false);
     if (mapa) Hud::texto(FR, TextFormat("Mapa: %d blocos · %d prédios · %d ruas · baixando %d", mapa->chunks(), mapa->buildings(), mapa->roads(), mapa->pending()), 26, 108, 14, Color{190, 230, 190, 255}, false);
     if (mapa) Hud::texto(FR, TextFormat("trânsito %d (polícia %d) · pedestres %d · sombra %s", transito.active(), transito.police(), pedestres.active(), comSombra ? "sim" : "não"), 26, 128, 14, Color{200, 200, 200, 255}, false);
-    Hud::texto(FR, "E entrar/sair · WASD · Shift correr · Espaço freio · T táxi · G Guia · H buzina · V câmera do carro · roda do mouse: zoom", 26, 146, 13, LIGHTGRAY, false);
+    Hud::texto(FR, "E entrar/sair · WASD · Shift correr · Espaço freio e pulo · C abaixar · X soco · T táxi · G Guia · H buzina · V câmera do carro · roda do mouse: zoom", 26, 146, 13, LIGHTGRAY, false);
   }
   float yEsq = debugHud ? 176.f : 56.f;
   if (cel && temMissoes) { // #mission do JS: max 46vw, borda amarela à esquerda, título 15, objetivo 14

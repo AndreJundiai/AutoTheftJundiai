@@ -5,7 +5,7 @@
  * Controles de TOQUE no estilo do jogo JS no celular (src/ui/TouchControls.js + hud.css, "pointer: coarse"):
  *  - joystick FLUTUANTE: nasce onde o dedo encosta na área da esquerda (42% × 62% de baixo); raio 55 (AjusteJoystick);
  *  - arrastar o dedo no resto da tela gira a câmera;
- *  - botões redondos à direita (grade como a do JS): E grande; FREIO, BUZINA e CÂMERA só dirigindo; TÁXI; GUIA abaixo do minimapa.
+ *  - botões redondos à direita (grade como a do JS): E grande; FREIO, BUZINA e CÂMERA só dirigindo (a pé, no mesmo lugar: PULAR, SOCO e AGACHAR); TÁXI; GUIA abaixo do minimapa.
  * As posições ficam num lugar só (BotoesToque) para o desenho e o toque baterem. Medidas no espaço lógico (uiW × uiH).
  */
 /**
@@ -25,7 +25,7 @@ struct AjusteJoystick {
 };
 
 struct Toque {
-  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false;
+  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false, soco = false, agacha = false;
   int stickId = -1; Vector2 stickO{};        // dedo do joystick e onde encostou
   int camId = -1; Vector2 camAntes{};        // dedo que gira a câmera
   bool dirigindo = false;                    // muda os botões (freio e buzina só no carro)

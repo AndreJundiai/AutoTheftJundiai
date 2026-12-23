@@ -136,6 +136,7 @@ set(ATJ_SRC
   src/audio/Som.cpp
   src/tools/TesteDados.cpp
   src/tools/TesteFisica.cpp
+  src/tools/TesteAnimacao.cpp
   src/platform/Plataforma.cpp
 )
 if(ANDROID)
@@ -219,6 +220,12 @@ add_test(NAME dados_mapa_real COMMAND atj --teste-dados)
 set_tests_properties(dados_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa")
 # dirigibilidade: ladeiras de 8, 15 e 20 graus, topo, freada e arrancada de cada carro (sem janela, segundos)
 add_test(NAME fisica_ladeiras COMMAND atj --teste-fisica)
+# homem elástico: pele da placa x processador, 1/10/30/50 pessoas, plano e ladeira, 12 a 144 quadros/s (rodar também no build ES)
+foreach(parte 1 2 3)
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-animacao-${parte})
+  add_test(NAME animacao_${parte} COMMAND atj --teste-animacao ${CMAKE_BINARY_DIR}/teste-animacao-${parte} ${parte})
+  set_tests_properties(animacao_${parte} PROPERTIES TIMEOUT 600)
+endforeach()
 add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/teste)
 # o mesmo roteiro no MAPA REAL de Jundiaí (blocos em threads, relevo, ruas, prédios); usa o cache depois da 1ª vez
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)

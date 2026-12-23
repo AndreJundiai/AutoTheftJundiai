@@ -246,7 +246,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão · T táxi · G Guia · H buzina · V câmera · mouse câmera
+# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · T táxi · G Guia · H buzina · V câmera · mouse câmera
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 

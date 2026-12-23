@@ -167,7 +167,7 @@ def feitos(mulher, bases):
                       peE=(.02, .10 * pulso(.5, .65, .8, 1, t), .40 * d), peD=(-.02, .10 * pulso(.6, .75, .9, 1, t), .36 * d), punhoE=60 * m)
 
     def reagir(t):
-        k = suave(0, .16, t) * (1 - suave(.62, 1, t))
+        k = suave(0, .34, t) * (1 - suave(.62, 1, t))  # menos que isso e o braço salta de um quadro para o outro
         tr = .012 * onda(t, 9) * k
         pend = lambda s: np.array([s * .24, om - c.braco * .93, .09])
         return c.pose(quad=(0, -.05 * k, -.10 * k), bacia=(-3 * k, 0, 0), tronco=(-10 * k, 0, 0), cabeca=(6 * k, 0, 0), maoE=pend(1) * (1 - k) + k * np.array([.20, om + .02 + tr, .34]),
@@ -209,5 +209,66 @@ def feitos(mulher, bases):
         return c.pose(quad=q - c.J[0], bacia=(10, 0, 0), tronco=(14 + onda(t), 0, 0), cabeca=(-18, 10 * onda(t), 0), maoE=em(.33, .53 + w, .235), maoD=em(-.33, .53 - w, .235), poloE=(1, -.6, -.4), poloD=(-1, -.6, -.4),
                       punhoE=-50, punhoD=50, peE=em(.19, -.16, -.02) - c.J[15], peD=em(-.19, -.16, -.02) - c.J[18], pontaE=(6, 8), pontaD=(6, -8), joelho=.30)
 
-    return [('conversar', 4.0, conversar), ('telefone', 4.0, telefone), ('ligacao', 4.5, ligacao), ('olhar', 5.0, olhar), ('espera', 5.0, espera), ('virar', .8, virar), ('cair', .9, cair),
+    def agachar(t):
+        r = onda(t, 1)
+        return c.pose(quad=(0, -.40 + .006 * r, -.10), bacia=(14, 0, 0), tronco=(26 + r, 4, 0), cabeca=(-34, -4 + 7 * onda(t, 1, .2), 0),
+                      maoE=(.17, qd - .22, .34), maoD=(-.15, qd - .16, .38), poloE=(1, -.5, -.5), poloD=(-1, -.5, -.5), punhoE=-30, punhoD=30,
+                      peE=(.03, 0, .16), peD=(-.03, .05, -.20), pontaE=(0, 8), pontaD=(24, -8), joelho=.25)
+
+    def agachado(t):
+        # andar abaixado: cada pé fica 60% do ciclo no chão, recuando em velocidade constante (o jogo mede a passada e o pé não desliza)
+        def pe(f):
+            f %= 1.0
+            if f < .6:
+                return .21 - .42 * f / .6, 0.0, 26 * suave(.42, .6, f)
+            u = (f - .6) / .4
+            return -.21 + .42 * suave(0, 1, u), .085 * np.sin(np.pi * u), 26 * (1 - suave(0, .55, u)) - 12 * pulso(.45, .8, .85, 1, u)
+        (ze, ye, ae), (zd, yd, ad) = pe(t), pe(t + .5)
+        s = onda(t, 1, .1)
+        alto = lambda a: .11 * np.sin(g(max(a, 0)))  # na ponta do pé o tornozelo sobe
+        return c.pose(quad=(.012 * s, -.33 + .012 * onda(t, 2), -.04), bacia=(12, 4 * s, 0), tronco=(24, -7 * s, 0), cabeca=(-30, 3 * s, 0),
+                      maoE=(.22, qd - .06, .26 - .10 * s), maoD=(-.22, qd - .06, .26 + .10 * s), poloE=(1, -.4, -.7), poloD=(-1, -.4, -.7),
+                      peE=(.01, ye + alto(ae), ze), peD=(-.01, yd + alto(ad), zd), pontaE=(ae, 4), pontaD=(ad, -4), joelho=.14)
+
+    def lutar(t):
+        # guarda, direto de esquerda (golpe em 0,30) e cruzado de direita (golpe em 0,66), voltando sempre à guarda
+        a, b, m = pulso(.12, .30, .33, .50, t), pulso(.46, .66, .69, .92, t), onda(t, 2)
+        E = np.array([.13, om - .02, .30]) * (1 - a) + a * np.array([.03, om + .02, .30 + c.braco * .62])
+        Dm = np.array([-.15, om - .05, .22]) * (1 - b) + b * np.array([-.02, om + .02, .28 + c.braco * .60])
+        return c.pose(quad=(.01 * m, -.10 + .008 * m, .05 * max(a, b)), bacia=(4, -14 - 6 * a + 26 * b, 0), tronco=(10, -8 - 12 * a + 30 * b, 0), cabeca=(-6, 20 + 14 * a - 46 * b, 0),
+                      maoE=E, maoD=Dm, poloE=(.9, -1, -.2), poloD=(-.9, -1, -.2), punhoE=-30 - 40 * a, punhoD=30 + 40 * b,
+                      peE=(.05, 0, .20), peD=(-.07, .03 + .02 * b, -.20), pontaE=(0, -4), pontaD=(14 + 8 * b, -30), joelho=.10)
+
+    def _quadros(chaves, t):
+        """Passa pelas poses-chave [(t, (D, quadril))] girando cada osso em relação ao pai: nenhum osso estica no caminho."""
+        k = 0
+        while k + 2 < len(chaves) and t > chaves[k + 1][0]:
+            k += 1
+        (ta, (A, qa)), (tb, (B, qb)) = chaves[k], chaves[k + 1]
+        u = suave(ta, tb, t)
+        D = np.empty_like(A)
+        for i, p in enumerate(H.PAI):
+            la, lb = (A[i], B[i]) if p < 0 else (A[p].T @ A[i], B[p].T @ B[i])
+            R = la.T @ lb
+            ang = np.arccos(np.clip((np.trace(R) - 1) / 2, -1, 1))
+            e = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+            l = la if ang < 1e-5 else la @ rot(e / np.linalg.norm(e), ang * u)
+            D[i] = l if p < 0 else D[p] @ l
+        return D, qa * (1 - u) + qb * u
+
+    def levantar(t):
+        # do fim de "deitar" (de costas) até de pé: senta apoiando a mão, junta os pés, agacha e sobe
+        if not chaves_levantar:
+            senta = c.pose(quad=(0, .13 - qd, -.30), bacia=(-14, 0, 0), tronco=(34, -8, 0), cabeca=(6, 0, 0), maoE=(.20, .42, .10), maoD=(-.34, .06, -.52), poloE=(1, -.3, -.4), poloD=(-1, .1, -.8),
+                           peE=(.04, .0, .22), peD=(-.04, .0, .36), joelho=.25)
+            junta = c.pose(quad=(0, .30 - qd, -.24), bacia=(18, 0, 0), tronco=(48, 0, 0), cabeca=(-22, 0, 0), maoE=(.24, .44, .22), maoD=(-.30, .16, -.18), poloE=(1, -.3, -.4), poloD=(-1, .1, -.8),
+                           peE=(.05, .0, .06), peD=(-.05, .03, -.04), pontaE=(6, 0), pontaD=(16, 0), joelho=.35)
+            meio = c.pose(quad=(0, -.30, -.12), bacia=(26, 0, 0), tronco=(40, 0, 0), cabeca=(-24, 0, 0), maoE=(.20, .60, .20), maoD=(-.20, .60, .20), poloE=(1, 0, -.6), poloD=(-1, 0, -.6),
+                          peE=(.03, 0, .04), peD=(-.03, 0, -.03), joelho=.2)
+            chaves_levantar.extend([(0, deitar(1.0)), (.34, senta), (.60, junta), (.80, meio), (1.0, c.pose())])
+        return _quadros(chaves_levantar, t)
+    chaves_levantar = []
+
+    return [('agachar', 3.0, agachar), ('agachado', 1.0, agachado), ('lutar', 1.2, lutar), ('levantar', 2.2, levantar),
+            ('conversar', 4.0, conversar), ('telefone', 4.0, telefone), ('ligacao', 4.5, ligacao), ('olhar', 5.0, olhar), ('espera', 5.0, espera), ('virar', .8, virar), ('cair', .9, cair),
             ('pousar', .45, pousar), ('entrar', 1.0, entrar), ('reagir', 1.0, reagir), ('fugir', bases['correr'][0][-1], fugir), ('deitar', 1.1, deitar), ('dirigir', 1.0, dirigir), ('pilotar', 3.0, pilotar)]

@@ -7,7 +7,7 @@
  * Comando de movimento a pé, já no mundo (a câmera converte o joystick/teclado).
  * |(mx,mz)| = quanto o jogador empurra (0..1): teclado = 1; joystick de toque = deflexão já sem a zona morta.
  */
-struct FootInput { float mx = 0, mz = 0; bool run = false, pular = false, deCostas = false; };
+struct FootInput { float mx = 0, mz = 0; bool run = false, pular = false, deCostas = false, agachar = false, golpe = false; };
 
 /**
  * AJUSTE DO MOVIMENTO A PÉ (dados, não números soltos no código). Velocidades máximas iguais às do jogo JS
@@ -29,6 +29,7 @@ struct AjustePe {
   float trote = 2.4f;        // m/s: de andar para correr
   float galope = 5.0f;       // m/s: de correr para a disparada, de passada mais longa
   float costas = 1.4f;       // m/s andando de costas (Ctrl + S)
+  float agachado = 1.1f;     // m/s abaixado (C liga e desliga; correr ou pular levanta)
   float pulo = 4.4f;         // m/s para cima (sobe ~1 m)
   float giro = 14.f;         // 1/s: rapidez com que o corpo vira para a direção comandada
   float gravidade = 9.81f;   // m/s²
@@ -63,6 +64,9 @@ public:
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */
   int clipeForcado = -1; float faseForcada = 0;
   int clipeAtual() const { return clipe; }
+  /** O soco acertou agora? (uma vez por golpe; quem decide em quem é Peds::golpear) */
+  bool golpeou() { const bool g = impacto; impacto = false; return g; }
+  bool estaAgachado() const { return abaixado; }
   float correndo = 0; // s correndo sem parar (disparada)
 private:
   JPH::Ref<JPH::CharacterVirtual> ch;
@@ -76,6 +80,7 @@ private:
   Multidao *md = nullptr;
   int tipo = -1, clipe = 0;
   float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, girou = 0, inclina = 0;
-  bool costas = false, pulou = false;
+  bool costas = false, pulou = false, abaixado = false, impacto = false;
+  float lutando = 0; // s que faltam da sequência de socos
   void animar(float dt);
 };

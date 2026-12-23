@@ -12,11 +12,58 @@
 namespace {
 // nomes dos clipes em anim_h.glb e anim_m.glb
 constexpr const char *NOME[Multidao::N_CLIPES] = {"parado", "andar", "correr", "acenar", "sentar", "apontar", "comemorar", "empurrar", "pular", "torcer",
-                                                    "conversar", "telefone", "ligacao", "olhar", "espera", "virar", "cair", "pousar", "entrar", "reagir", "fugir", "deitar", "dirigir", "pilotar"};
+                                                    "conversar", "telefone", "ligacao", "olhar", "espera", "virar", "cair", "pousar", "entrar", "reagir", "fugir", "deitar", "dirigir", "pilotar",
+                                                    "agachar", "agachado", "lutar", "levantar"};
 constexpr int PAI[19] = {-1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17}; // esqueleto comum (tools/blender/humano.py)
-constexpr int PESCOCO = 3, CABECA = 4, MAO_D = 12, COXA_E = 13, COXA_D = 16;
+constexpr int PESCOCO = 3, CABECA = 4, BRACO_E = 6, BRACO_D = 10, MAO_D = 12, COXA_E = 13, COXA_D = 16;
 float difAng(float a) { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; }
+Quaternion inv(Quaternion q) { return {-q.x, -q.y, -q.z, q.w}; } // unitário: inverso = conjugado
+Quaternion curto(Quaternion q) { return q.w < 0 ? Quaternion{-q.x, -q.y, -q.z, -q.w} : q; } // o lado de menor giro
+/** Parte de `q` que gira em torno de `eixo` (unitário): a torção. O resto (q * inv(torção)) só aponta o osso. */
+Quaternion torcao(Quaternion q, Vector3 eixo) {
+  const float d = q.x * eixo.x + q.y * eixo.y + q.z * eixo.z, n = std::sqrt(d * d + q.w * q.w);
+  return n < 1e-4f ? Quaternion{0, 0, 0, 1} : Quaternion{eixo.x * d / n, eixo.y * d / n, eixo.z * d / n, q.w / n};
+}
+/** Matriz de um osso: tira a posição de repouso (que não tem rotação), gira e leva para a pose. Rotação e posição, nunca escala. */
+Matrix daPose(Quaternion q, Vector3 p, Vector3 repouso) {
+  Matrix k = QuaternionToMatrix(q);
+  const Vector3 j = Vector3RotateByQuaternion(repouso, q);
+  k.m12 = p.x - j.x; k.m13 = p.y - j.y; k.m14 = p.z - j.z;
+  return k;
+}
 Quaternion misto(Quaternion a, Quaternion b, float t) { return QuaternionNlerp(a, a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? Quaternion{-b.x, -b.y, -b.z, -b.w} : b, t); }
+}
+
+/**
+ * O braço e o antebraço giram em torno do próprio eixo (virar a palma, levantar o braço). Com um osso só, a pele do ombro e do punho torce toda
+ * num ponto, como papel de bala. Aqui o peso é dividido com dois ossos auxiliares por braço, que a pose monta em `auxiliares`: junto do ombro
+ * a pele só aponta (sem torcer) e a torção entra aos poucos até o cotovelo; no antebraço ela acompanha a mão aos poucos até o punho.
+ */
+void Multidao::dividirTorcao(Model &m) {
+  for (int k = 0; k < m.meshCount; ++k) {
+    Mesh &a = m.meshes[k];
+    for (int v = 0; v < a.vertexCount; ++v) {
+      float w[N_MATRIZES] = {0};
+      for (int j = 0; j < 4; ++j) w[a.boneIndices[v * 4 + j]] += a.boneWeights[v * 4 + j];
+      const Vector3 p{a.vertices[v * 3], a.vertices[v * 3 + 1], a.vertices[v * 3 + 2]};
+      for (int l = 0; l < 2; ++l) for (int parte = 0; parte < 2; ++parte) {
+        const int b = (l ? BRACO_D : BRACO_E) + parte, aux = OSSOS + l * 2 + parte;
+        if (w[b] <= 0) continue;
+        const Vector3 o = m.skeleton.bindPose[b].translation, e = Vector3Subtract(m.skeleton.bindPose[b + 1].translation, o);
+        const float t = std::clamp(Vector3DotProduct(Vector3Subtract(p, o), e) / Vector3DotProduct(e, e), 0.f, 1.f);
+        const float cede = parte ? t : 1.f - t; // quanto vai para o auxiliar
+        w[aux] = w[b] * cede; w[b] *= 1.f - cede;
+      }
+      float soma = 0; // as 4 maiores influências, somando 1
+      for (int j = 0; j < 4; ++j) {
+        const int i = int(std::max_element(w, w + N_MATRIZES) - w);
+        a.boneIndices[v * 4 + j] = static_cast<unsigned char>(i); a.boneWeights[v * 4 + j] = w[i]; soma += w[i]; w[i] = 0;
+      }
+      for (int j = 0; j < 4; ++j) a.boneWeights[v * 4 + j] /= soma;
+    }
+    UpdateMeshBuffer(a, RL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEINDICES, a.boneIndices, a.vertexCount * 4, 0);
+    UpdateMeshBuffer(a, RL_DEFAULT_SHADER_ATTRIB_LOCATION_BONEWEIGHTS, a.boneWeights, a.vertexCount * 4 * int(sizeof(float)), 0);
+  }
 }
 
 bool Multidao::load(const char *pasta, const Fog::State &f) {
@@ -37,6 +84,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
   locsSkin[SHADER_LOC_VERTEX_BONEWEIGHTS] = f.locBoneWeights;
   locsSkin[SHADER_LOC_MATRIX_BONETRANSFORMS] = f.locBoneMatrices;
   skin = Shader{f.sh.id, locsSkin};
+  es = rlGetVersion() == RL_OPENGL_ES_20 || rlGetVersion() == RL_OPENGL_ES_30;
 
   for (char *p = lista; *p && n < MAX_TIPOS;) {
     char *fimLinha = std::strchr(p, '\n');
@@ -52,6 +100,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
           Texture2D &t = m.materials[k].maps[MATERIAL_MAP_DIFFUSE].texture;
           if (t.id != rlGetTextureIdDefault()) { GenTextureMipmaps(&t); SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR); }
         }
+        dividirTorcao(m);
         mod[n] = m;
         mulher[n] = g == 'm' || g == 'M';
         escala[n] = alt;
@@ -78,7 +127,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
     }
   }
   if (n == 0 || animCount[0] == 0 || animCount[1] == 0) { unload(); return false; }
-  for (int g = 0; g < 2; ++g) for (Clipe c : {ANDAR, CORRER, FUGIR}) medirPassada(g, c);
+  for (int g = 0; g < 2; ++g) for (Clipe c : {ANDAR, CORRER, FUGIR, AGACHADO}) medirPassada(g, c);
   { // telefone na mão: aparelho escuro com a tela acesa
     MeshData m; const Vector3 h{0.036f, 0.075f, 0.005f};
     const Vector3 p[8] = {{-h.x, -h.y, -h.z}, {h.x, -h.y, -h.z}, {h.x, h.y, -h.z}, {-h.x, h.y, -h.z}, {-h.x, -h.y, h.z}, {h.x, -h.y, h.z}, {h.x, h.y, h.z}, {-h.x, h.y, h.z}};
@@ -150,6 +199,9 @@ Multidao::Clipe Multidao::clipePorNome(const char *nome) {
   return PARADO;
 }
 
+int Multidao::pai(int osso) { return PAI[osso]; }
+const char *Multidao::nomeClipe(Clipe c) { return NOME[c]; }
+
 void Multidao::comecar() const {
   const float um = 1.f;
   SetShaderValue(fog->sh, fog->locSkin, &um, SHADER_UNIFORM_FLOAT);
@@ -170,22 +222,35 @@ void Multidao::amostra(const ModelAnimation &a, float fase, Quaternion *r, Vecto
   quadril = Vector3Lerp(A[0].translation, B[0].translation, u);
 }
 
-/** Quanto o corpo anda por ciclo: velocidade do pé para trás enquanto está apoiado (os clipes são "no lugar"). */
+/**
+ * Mede no próprio clipe, pela SOLA (calcanhar e ponta, não o tornozelo): a que altura fica o ponto mais baixo do ciclo (`chaoClipe`: a captura
+ * de movimento deixa a pessoa alguns centímetros no ar) e quantos metros o corpo anda por ciclo para o pé de apoio não deslizar (`passo`).
+ */
 void Multidao::medirPassada(int g, Clipe c) {
-  passo[g][c] = c == ANDAR ? 1.4f : 2.4f;
-  const ModelAnimation &a = anims[g][clipe[g][c]];
-  if (a.keyframeCount < 8) return;
-  float soma = 0; int k = 0;
-  for (int pe : {COXA_E + 2, COXA_D + 2}) {
-    float mn = 1e9f;
-    for (int f = 0; f < a.keyframeCount; ++f) mn = std::min(mn, a.keyframePoses[f][pe].translation.y);
-    for (int f = 0; f + 1 < a.keyframeCount; ++f) {
-      const Vector3 p = a.keyframePoses[f][pe].translation, q = a.keyframePoses[f + 1][pe].translation;
-      if (std::max(p.y, q.y) < mn + 0.025f && q.z < p.z) { soma += (p.z - q.z) * float(a.keyframeCount - 1); ++k; }
+  passo[g][c] = c == ANDAR ? 1.4f : 2.4f; chaoClipe[g][c] = 0;
+  int tipoRef = 0; while (tipoRef < n && mulher[tipoRef] != (g == 1)) ++tipoRef;
+  if (tipoRef == n) return;
+  const Transform *rep = mod[tipoRef].skeleton.bindPose;
+  constexpr int Q = 120; constexpr float ENCOSTA = 0.015f;
+  static Vector3 sola[Q + 1][2][2];
+  float baixo = 1e9f;
+  for (int q = 0; q <= Q; ++q) {
+    amostra(anims[g][clipe[g][c]], std::min(float(q) / Q, 0.9999f), rot, pos[0]); encadear(rep);
+    for (int k = 0; k < 2; ++k) for (int p = 0; p < 2; ++p) {
+      const int f = (k ? COXA_D : COXA_E) + 2;
+      sola[q][k][p] = Vector3Add(pos[f], Vector3RotateByQuaternion({0, -rep[f].translation.y, p ? 0.12f : -0.04f}, rot[f]));
+      baixo = std::min(baixo, sola[q][k][p].y);
     }
   }
-  if (k > 0) passo[g][c] = std::clamp(soma / float(k), 0.6f, 4.f);
-  TraceLog(LOG_INFO, "ATJ: passada %s (%s): %.2f m por ciclo", NOME[c], g ? "m" : "h", double(passo[g][c]));
+  chaoClipe[g][c] = baixo;
+  float soma = 0; int amostras = 0;
+  for (int q = 1; q <= Q; ++q) for (int k = 0; k < 2; ++k) {
+    const int p = sola[q][k][1].y < sola[q][k][0].y;
+    const Vector3 a = sola[q - 1][k][p], b = sola[q][k][p];
+    if (std::max(a.y, b.y) < baixo + ENCOSTA && b.z < a.z) { soma += (a.z - b.z) * Q; ++amostras; }
+  }
+  if (amostras > 0) passo[g][c] = std::clamp(soma / float(amostras), 0.5f, 4.f);
+  TraceLog(LOG_INFO, "ATJ: passada %s (%s): %.2f m por ciclo, sola a %.1f cm", NOME[c], g ? "m" : "h", double(passo[g][c]), double(baixo * 100));
 }
 
 /** Posição das juntas a partir das rotações: os ossos nunca esticam na mistura entre dois clipes. */
@@ -193,38 +258,76 @@ void Multidao::encadear(const Transform *rep) {
   for (int b = 1; b < OSSOS; ++b) pos[b] = Vector3Add(pos[PAI[b]], Vector3RotateByQuaternion(Vector3Subtract(rep[b].translation, rep[PAI[b]].translation), rot[PAI[b]]));
 }
 
-/** IK de duas barras nas pernas: cada pé vai à altura do terreno embaixo dele e acompanha a inclinação. */
-void Multidao::pesNoChao(const Transform *rep, float x, float z, float yaw, float esc) {
+/** Joelho e cotovelo não passam de reto: se a mistura de poses dobrou para o lado proibido, a 2ª barra volta para a linha da 1ª. */
+void Multidao::limitar(const Transform *rep, Quaternion *loc) {
+  constexpr float FOLGA = 0.06f; // seno: ~3,5 graus de hiperextensão, natural
+  for (int i : {BRACO_E, BRACO_D, COXA_E, COXA_D}) {
+    const float s = i >= COXA_E ? -1.f : 1.f; // canela dobra para trás, antebraço para a frente (+z)
+    const Vector3 d = Vector3RotateByQuaternion(Vector3Normalize(Vector3Subtract(rep[i + 2].translation, rep[i + 1].translation)), loc[i + 1]);
+    if (s * d.z >= -FOLGA) continue;
+    loc[i + 1] = QuaternionMultiply(QuaternionFromVector3ToVector3(d, Vector3Normalize({d.x, d.y, -s * FOLGA})), loc[i + 1]);
+  }
+}
+
+/**
+ * Pés no chão. IK de duas barras: cada pé vai à altura do terreno embaixo dele e acompanha a inclinação; a perna nunca passa do próprio
+ * comprimento (quem desce é o quadril). Depois, se alguma sola ainda ficou abaixo do chão, o corpo sobe. `peso` (0..1) liga e desliga aos poucos.
+ */
+void Multidao::pesNoChao(const Transform *rep, float x, float z, float yaw, float esc, float peso) {
   constexpr float LIMITE = 0.38f; // m: desnível maior que isso é muro ou buraco, não ladeira
   const float s = std::sin(yaw), c = std::cos(yaw), h0 = chao(chaoUd, x, z);
   float alvo[2]; Vector3 tornozelo[2];
   const int coxa[2] = {COXA_E, COXA_D};
   for (int k = 0; k < 2; ++k) {
     const Vector3 p = tornozelo[k] = pos[coxa[k] + 2];
-    alvo[k] = std::clamp(chao(chaoUd, x + (p.x * c + p.z * s) * esc, z + (p.z * c - p.x * s) * esc) - h0, -LIMITE, LIMITE) / esc;
+    alvo[k] = peso * std::clamp(chao(chaoUd, x + (p.x * c + p.z * s) * esc, z + (p.z * c - p.x * s) * esc) - h0, -LIMITE, LIMITE) / esc;
   }
-  if (std::fabs(alvo[0]) < 0.006f && std::fabs(alvo[1]) < 0.006f) return; // plano
-  const float subida = std::atan2(chao(chaoUd, x + s * 0.3f, z + c * 0.3f) - chao(chaoUd, x - s * 0.3f, z - c * 0.3f), 0.6f);
-  const float desce = std::min(0.f, std::min(alvo[0], alvo[1])); // o quadril acompanha o pé mais baixo
-  pos[0].y += desce;
-  encadear(rep);
-  const Quaternion pePlano = QuaternionFromAxisAngle({1, 0, 0}, -subida);
-  for (int k = 0; k < 2; ++k) {
-    const int i = coxa[k];
-    const Vector3 q = pos[i], joelho = pos[i + 1], velho = pos[i + 2];
-    const Vector3 T{tornozelo[k].x, tornozelo[k].y + alvo[k], tornozelo[k].z};
-    const float a = Vector3Distance(q, joelho), b = Vector3Distance(joelho, velho);
-    Vector3 v = Vector3Subtract(T, q); const float d0 = Vector3Length(v), d = std::clamp(d0, std::fabs(a - b) + 0.02f, (a + b) * 0.998f);
-    v = Vector3Scale(v, 1.f / std::max(d0, 1e-4f));
-    Vector3 polo = Vector3Add(Vector3Subtract(joelho, q), {0, 0, 0.05f}); // o joelho continua para onde já apontava
-    polo = Vector3Normalize(Vector3Subtract(polo, Vector3Scale(v, Vector3DotProduct(polo, v))));
-    const float cs = std::clamp((a * a + d * d - b * b) / (2 * a * d), -1.f, 1.f);
-    const Vector3 u = Vector3Add(Vector3Scale(v, cs), Vector3Scale(polo, std::sqrt(1 - cs * cs))), novoJ = Vector3Add(q, Vector3Scale(u, a)), novoT = Vector3Add(q, Vector3Scale(v, d));
-    rot[i] = QuaternionMultiply(QuaternionFromVector3ToVector3(Vector3Normalize(Vector3Subtract(joelho, q)), u), rot[i]);
-    rot[i + 1] = QuaternionMultiply(QuaternionFromVector3ToVector3(Vector3Normalize(Vector3Subtract(velho, joelho)), Vector3Normalize(Vector3Subtract(novoT, novoJ))), rot[i + 1]);
-    rot[i + 2] = QuaternionMultiply(pePlano, rot[i + 2]);
+  float tang = 0;
+  if (std::fabs(alvo[0]) > 0.003f || std::fabs(alvo[1]) > 0.003f) {
+    tang = peso * std::clamp((chao(chaoUd, x + s * 0.3f, z + c * 0.3f) - chao(chaoUd, x - s * 0.3f, z - c * 0.3f)) / 0.6f, -0.7f, 0.7f);
+    pos[0].y += std::min(0.f, std::min(alvo[0], alvo[1])); // o quadril acompanha o pé mais baixo
+    encadear(rep);
+    const Quaternion pePlano = QuaternionFromAxisAngle({1, 0, 0}, -std::atan(tang));
+    for (int k = 0; k < 2; ++k) {
+      const int i = coxa[k];
+      const Vector3 q = pos[i], joelho = pos[i + 1], velho = pos[i + 2];
+      const Vector3 T{tornozelo[k].x, tornozelo[k].y + alvo[k], tornozelo[k].z};
+      const float a = Vector3Distance(q, joelho), b = Vector3Distance(joelho, velho);
+      Vector3 v = Vector3Subtract(T, q); const float d0 = Vector3Length(v), d = std::clamp(d0, std::fabs(a - b) + 0.02f, (a + b) * 0.998f);
+      v = Vector3Scale(v, 1.f / std::max(d0, 1e-4f));
+      // o joelho continua no plano em que já dobrava; com a perna quase reta, quem decide é a frente da própria coxa (não a do corpo)
+      const Vector3 w = Vector3Normalize(Vector3Subtract(velho, q)), j = Vector3Subtract(joelho, q);
+      Vector3 polo = Vector3Add(Vector3Subtract(j, Vector3Scale(w, Vector3DotProduct(j, w))), Vector3Scale(Vector3RotateByQuaternion({0, 0, 1}, rot[i]), 0.04f));
+      polo = Vector3Normalize(Vector3Subtract(polo, Vector3Scale(v, Vector3DotProduct(polo, v))));
+      const float cs = std::clamp((a * a + d * d - b * b) / (2 * a * d), -1.f, 1.f);
+      const Vector3 u = Vector3Add(Vector3Scale(v, cs), Vector3Scale(polo, std::sqrt(1 - cs * cs))), novoJ = Vector3Add(q, Vector3Scale(u, a)), novoT = Vector3Add(q, Vector3Scale(v, d));
+      rot[i] = QuaternionMultiply(QuaternionFromVector3ToVector3(Vector3Normalize(j), u), rot[i]);
+      rot[i + 1] = QuaternionMultiply(QuaternionFromVector3ToVector3(Vector3Normalize(Vector3Subtract(velho, joelho)), Vector3Normalize(Vector3Subtract(novoT, novoJ))), rot[i + 1]);
+      rot[i + 2] = QuaternionMultiply(pePlano, rot[i + 2]);
+    }
+    encadear(rep);
   }
-  encadear(rep);
+  float fundo = 0;
+  for (int k = 0; k < 2; ++k) for (float sola : {-0.05f, 0.15f}) { // calcanhar e ponta
+    const int f = coxa[k] + 2;
+    const Vector3 q = Vector3Add(pos[f], Vector3RotateByQuaternion({0, -rep[f].translation.y, sola}, rot[f]));
+    fundo = std::max(fundo, alvo[k] + tang * (q.z - pos[f].z) - q.y);
+  }
+  if (fundo > 0.004f) { pos[0].y += (fundo - 0.004f) * std::min(1.f, peso * 4); encadear(rep); }
+}
+
+/** Ossos auxiliares da torção (ver dividirTorcao): braço sem torção e antebraço com a torção da mão. */
+void Multidao::auxiliares(const Transform *rep) {
+  for (int l = 0; l < 2; ++l) {
+    const int b = l ? BRACO_D : BRACO_E;
+    const Vector3 e0 = Vector3Normalize(Vector3Subtract(rep[b + 1].translation, rep[b].translation)), e1 = Vector3Normalize(Vector3Subtract(rep[b + 2].translation, rep[b + 1].translation));
+    const Quaternion braco = curto(QuaternionMultiply(inv(rot[b - 1]), rot[b])), mao = curto(QuaternionMultiply(inv(rot[b + 1]), rot[b + 2]));
+    // braço: com ele erguido acima da cabeça a "torção" passa de 90 graus só por causa da conta (o giro é do ombro inteiro); aí não se tira nada
+    const Quaternion t0 = torcao(braco, e0);
+    const float ang = 2 * std::acos(std::clamp(std::fabs(t0.w), 0.f, 1.f)), vale = 1.f - std::clamp((ang - 1.05f) / 0.9f, 0.f, 1.f); // 60 a 112 graus
+    const Quaternion q[2] = {QuaternionMultiply(rot[b], inv(QuaternionSlerp({0, 0, 0, 1}, curto(t0), vale * vale * (3 - 2 * vale)))), QuaternionMultiply(rot[b + 1], torcao(mao, e1))};
+    for (int k = 0; k < 2; ++k) matrizes[OSSOS + l * 2 + k] = daPose(q[k], pos[b + k], rep[b + k].translation);
+  }
 }
 
 void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, float yaw, int id, float inclina) {
@@ -237,58 +340,70 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   fase = umaVez(c) ? std::clamp(fase, 0.f, 1.f) : fase - std::floor(fase);
   Mem *e = id >= 0 && id < MAX_ID ? &mem[id] : nullptr;
   amostra(anims[g][clipe[g][c]], fase, rot, pos[0]);
-  if (e) {
-    if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f) { *e = Mem{}; e->c = c; } // outra pessoa na mesma vaga (ou teleporte)
-    if (e->c != c) { // troca de clipe: o antigo continua andando enquanto some
-      const bool locomocao = (e->c == ANDAR || e->c == CORRER || e->c == FUGIR) && (c == ANDAR || c == CORRER || c == FUGIR);
-      e->ant = e->c; e->faseAnt = locomocao ? fase : e->fase; e->c = c; e->mist = 0;
-    }
-    e->x = x; e->z = z; e->fase = fase;
-    if (e->mist < 1) {
-      e->mist = std::min(1.f, e->mist + dtQuadro / MISTURA);
-      e->faseAnt += dtQuadro / duracao(e->ant);
-      if (umaVez(e->ant)) e->faseAnt = std::min(e->faseAnt, 1.f); else e->faseAnt -= std::floor(e->faseAnt);
-      Quaternion r[OSSOS]; Vector3 q;
-      amostra(anims[g][clipe[g][e->ant]], e->faseAnt, r, q);
-      const float k = e->mist * e->mist * (3 - 2 * e->mist);
-      for (int b = 0; b < OSSOS; ++b) rot[b] = misto(r[b], rot[b], k);
-      pos[0] = Vector3Lerp(q, pos[0], k);
-    }
-  }
-  if (inclina != 0) for (int b : {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}) rot[b] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, inclina), rot[b]); // corpo à frente (disparada, ladeira)
+  pos[0].y -= chaoClipe[g][c];
   const bool sombrinha = comGuardaChuva(id, c);
   if (sombrinha) { // braço direito dobrado, a mão na frente do peito segurando o cabo (rotações globais a partir do repouso a 45°)
     const Vector3 rep45{-0.7071f, -0.7071f, 0};
     rot[MAO_D - 2] = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({-0.22f, -0.93f, 0.28f}));
     rot[MAO_D - 1] = rot[MAO_D] = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({0.28f, 0.62f, 0.72f}));
   }
-  // cabeça: acompanha o jogador que passa perto; sem ninguém, passeia devagar
-  if (perto && c != DEITAR && c != TELEFONE && c != ENTRAR) {
+  // Tudo que mistura poses trabalha com a rotação de cada osso EM RELAÇÃO AO PAI: misturar rotações globais dobra cotovelo e joelho ao contrário
+  Quaternion loc[OSSOS]; loc[0] = rot[0];
+  for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
+  if (e) {
+    if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f || e->tipo != t) { *e = Mem{}; e->tipo = t; } // outra pessoa na mesma vaga (ou teleporte)
+    else if (e->c != c || e->sombrinha != sombrinha) {
+      // Troca de clipe: guarda a diferença entre a pose que está na tela e a do clipe novo, e a diferença some aos poucos. O clipe novo já
+      // toca inteiro por baixo; se outra troca vier no meio, parte-se de novo do que está na tela. Nunca há dois clipes disputando os ossos.
+      for (int b = 0; b < OSSOS; ++b) e->dif[b] = curto(QuaternionMultiply(e->vista[b], inv(loc[b])));
+      e->difQuadril = Vector3Subtract(e->vistaQuadril, pos[0]); e->mist = 0;
+    }
+    e->x = x; e->z = z; e->c = c; e->sombrinha = sombrinha;
+    if (e->mist < 1) {
+      e->mist = std::min(1.f, e->mist + dtQuadro / MISTURA);
+      const float k = 1.f - e->mist * e->mist * (3 - 2 * e->mist);
+      for (int b = 0; b < OSSOS; ++b) loc[b] = QuaternionNormalize(QuaternionMultiply(QuaternionSlerp({0, 0, 0, 1}, e->dif[b], k), loc[b]));
+      pos[0] = Vector3Add(pos[0], Vector3Scale(e->difQuadril, k));
+    }
+  }
+  limitar(rep, loc);
+  if (e) { std::copy_n(loc, OSSOS, e->vista); e->vistaQuadril = pos[0]; }
+  rot[0] = loc[0];
+  for (int b = 1; b < OSSOS; ++b) rot[b] = QuaternionMultiply(rot[PAI[b]], loc[b]);
+  if (inclina != 0) for (int b = 1; b < COXA_E; ++b) rot[b] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, inclina), rot[b]); // corpo à frente (disparada, ladeira)
+  // cabeça: acompanha o jogador que passa perto; sem ninguém, passeia devagar. Nos clipes que já usam a cabeça ela volta ao lugar aos poucos
+  if (perto) {
+    constexpr float MAX_CABECA = 0.95f; // rad (~55 graus), dividido entre peito alto, pescoço e cabeça
+    const bool livre = c != DEITAR && c != TELEFONE && c != ENTRAR && c != OLHAR && c != LUTAR && c != LEVANTAR;
     static float semMemoria; // figurante: a cabeça depende só da distância
     float &cab = e ? e->cabeca : semMemoria;
-    float quer = 0.16f * std::sin(relogio * 0.53f + (e ? float(id) * 2.1f : x + z));
+    float quer = livre ? 0.16f * std::sin(relogio * 0.53f + (e ? float(id) * 2.1f : x + z)) : 0.f;
     const float ax = atencao.x - x, az = atencao.z - z, da = ax * ax + az * az;
-    if (id != ID_JOGADOR && da < 36.f && da > 0.2f && std::fabs(atencao.y - y) < 4.f) { const float r = difAng(std::atan2(ax, az) - yaw); if (std::fabs(r) < 1.75f) quer = std::clamp(r, -1.15f, 1.15f); }
+    if (livre && id != ID_JOGADOR && da < 36.f && da > 0.2f && std::fabs(atencao.y - y) < 4.f) { const float r = difAng(std::atan2(ax, az) - yaw); if (std::fabs(r) < 1.75f) quer = std::clamp(r, -MAX_CABECA, MAX_CABECA); }
     if (e) cab += (quer - cab) * std::min(1.f, dtQuadro * 4.5f); else cab = quer * std::clamp((6.f - std::sqrt(da)) * 0.7f, 0.15f, 1.f);
-    rot[PESCOCO] = QuaternionMultiply(QuaternionFromAxisAngle({0, 1, 0}, cab * 0.35f), rot[PESCOCO]);
+    rot[PESCOCO] = QuaternionMultiply(QuaternionFromAxisAngle({0, 1, 0}, cab * 0.5f), rot[PESCOCO]);
     rot[CABECA] = QuaternionMultiply(QuaternionFromAxisAngle({0, 1, 0}, cab), rot[CABECA]);
   }
   encadear(rep);
-  if (perto && chao && c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR) pesNoChao(rep, x, z, yaw, escala[t]);
-  // matriz de cada osso: tira a posição de repouso (que não tem rotação), gira e leva para a pose
-  for (int b = 0; b < OSSOS; ++b) {
-    Matrix k = QuaternionToMatrix(rot[b]);
-    const Vector3 j = Vector3RotateByQuaternion(rep[b].translation, rot[b]);
-    k.m12 = pos[b].x - j.x; k.m13 = pos[b].y - j.y; k.m14 = pos[b].z - j.z;
-    m.boneMatrices[b] = k;
+  if (perto && chao) {
+    const float quer = c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR && (c != LEVANTAR || fase > 0.6f) ? 1.f : 0.f;
+    float ik = quer;
+    if (e) ik = e->ik = e->ik < 0 ? quer : e->ik + std::clamp(quer - e->ik, -dtQuadro / MISTURA, dtQuadro / MISTURA);
+    if (ik > 0) pesNoChao(rep, x, z, yaw, escala[t], ik);
   }
+  for (int b = 0; b < OSSOS; ++b) matrizes[b] = daPose(rot[b], pos[b], rep[b].translation);
+  auxiliares(rep);
   const Matrix tam = MatrixScale(escala[t], escala[t], escala[t]);
   // no banco, o quadril da pose vai exatamente para a origem do assento (vale para qualquer altura de pessoa)
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
                                : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
   const int malha = perto ? 0 : 1;
   rlEnableShader(skin.id);
-  rlSetUniformMatrices(skin.locs[SHADER_LOC_MATRIX_BONETRANSFORMS], m.boneMatrices, m.skeleton.boneCount);
+  // O raylib guarda a matriz por linhas. No PC ele manda o OpenGL transpor; no OpenGL ES (celular e navegador) NÃO manda, e cada osso chegava
+  // ao shader deitado: era o "homem elástico". Ali quem transpõe somos nós. Prova: atj --teste-animacao no build ES.
+  const Matrix *envia = matrizes;
+  if (es) { for (int b = 0; b < N_MATRIZES; ++b) deitadas[b] = MatrixTranspose(matrizes[b]); envia = deitadas; }
+  rlSetUniformMatrices(skin.locs[SHADER_LOC_MATRIX_BONETRANSFORMS], envia, N_MATRIZES);
   DrawMesh(m.meshes[malha], m.materials[m.meshMaterial[malha]], corpo);
   if (c == PILOTAR) { // capacete preso à cabeça
     fim();

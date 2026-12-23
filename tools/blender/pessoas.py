@@ -20,6 +20,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clipes  # noqa: E402
+import pisada  # noqa: E402
 import humano as H  # noqa: E402
 import pintura as T  # noqa: E402
 from catalogo import PESSOAS  # noqa: E402
@@ -831,6 +832,26 @@ def _m_quat(M):
     return np.array([q.x, q.y, q.z, q.w])
 
 
+def amansa(rots, limite=18.0):
+    """Nenhuma junta gira mais que `limite` graus por quadro (30 por segundo): acima disso o membro salta e parece de borracha.
+    Suaviza só a junta e o trecho que passam; o primeiro e o último quadro não mudam (o ciclo continua fechando)."""
+    rots = rots.copy()
+    for i in range(rots.shape[1]):
+        for _ in range(60):
+            d = np.degrees(2 * np.arccos(np.clip(np.abs((rots[1:, i] * rots[:-1, i]).sum(1)), 0, 1)))
+            if d.max() <= limite:
+                break
+            ruim = np.zeros(len(rots), bool)
+            for k in np.nonzero(d > limite)[0]:
+                ruim[max(1, k - 2):k + 4] = True
+            ruim[-1] = False
+            q = rots[:, i]
+            m = q.copy()
+            m[1:-1] = 0.25 * q[:-2] + 0.5 * q[1:-1] + 0.25 * q[2:]
+            rots[ruim, i] = (m / np.linalg.norm(m, axis=1, keepdims=True))[ruim]
+    return rots
+
+
 def animacoes(saida):
     """Converte os clipes do pacote para as proporções dos corpos novos (os pés continuam tocando o chão)."""
     import struct
@@ -878,6 +899,10 @@ def animacoes(saida):
         prontos = {}
 
         def grava(nome, ts, rots, quad):
+            if nome in ('andar', 'correr', 'agachado'):
+                rots, quad = pisada.planta(rots, quad, J)
+            if nome not in ('andar', 'correr', 'fugir'):  # nas passadas a perna gira depressa mesmo, e mexer nela faria o pé deslizar
+                rots = amansa(rots)
             ent = g.acessor(ts.astype('f4'), limites=True)
             sam, ch = [], []
             for i in range(19):

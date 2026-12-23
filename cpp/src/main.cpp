@@ -86,6 +86,7 @@ using JPH::RVec3;
 
 int testeDados(); // tools/TesteDados.cpp
 int testeFisica(); // tools/TesteFisica.cpp
+int testeAnimacao(const char *pasta, const char *pessoas, int parte); // tools/TesteAnimacao.cpp
 using Ui::gUi; using Ui::uiW; using Ui::uiH; using Ui::escalaUi;
 
 /** Arquivo de dados: no PC em assets/ ao lado do executável (jogo empacotado) ou na pasta do repositório; no celular, dentro do APK. */
@@ -130,6 +131,7 @@ static void screenshot(const char *dir, const char *name) {
 int main(int argc, char **argv) {
   Log::iniciar(ATJ_VERSAO); // logs/atj-<data>.log (ver core/Log.hpp): antes de tudo, para pegar também o log do raylib
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fisica") == 0) { const int r = testeFisica(); Log::encerrar(); return r; }
+  if (argc >= 3 && std::strcmp(argv[1], "--teste-animacao") == 0) { const int r = testeAnimacao(argv[2], std::getenv("ATJ_PESSOAS") ? std::getenv("ATJ_PESSOAS") : ATJ_ASSETS "/models/pessoas", argc >= 4 ? std::atoi(argv[3]) : 0); Log::encerrar(); return r; }
   const bool testeDadosModo = argc >= 2 && std::strcmp(argv[1], "--teste-dados") == 0;
   if (testeDadosModo) { Http::init(); const int r = testeDados(); Http::shutdown(); Log::encerrar(); return r; }
   const bool testeCidade = argc >= 3 && std::strcmp(argv[1], "--teste") == 0;
@@ -553,6 +555,21 @@ int main(int argc, char **argv) {
         const float cy = std::cos(yaw), sy = std::sin(yaw); // mundo → comandos relativos à câmera
         if (L > 1.2f && simT > scriptStart) { in.fwd = -(d.x * sy + d.z * cy) / L; in.side = (d.x * cy - d.z * sy) / L; }
         static const bool coreo = std::getenv("ATJ_COREO") != nullptr; // teste: anda, corre, pula, dispara e para antes de ir ao carro
+        static const bool golpes = std::getenv("ATJ_GOLPES") != nullptr; // teste: agacha, anda abaixado, dá dois socos em quem estiver perto e espera a pessoa levantar
+        if (const float tc = simT - scriptStart; golpes && tc < 16.f) {
+          static int etapa = 0, alvo = -1; static float anota = 0;
+          in = FrameInput{}; in.fwd = tc > 1.5f && tc < 3.f ? 1.f : 0.f;
+          if (etapa == 0 && tc > 0.2f) { in.agachar = true; etapa = 1; }
+          else if (etapa == 1 && tc > 3.2f) { in.agachar = true; etapa = 2; }
+          else if (etapa == 2 && tc > 4.f) { // vai para trás do pedestre mais perto, olhando para ele
+            if (alvo = pedestres.perto(p.x, p.z, 200.f); alvo >= 0) {
+              const std::size_t a = std::size_t(alvo); const float r = pedestres.yaw[a];
+              player.teleport(JPH::RVec3(pedestres.x[a] - 0.75f * std::sin(r), pedestres.y[a] + 0.3f, pedestres.z[a] - 0.75f * std::cos(r))); player.heading = r; yaw = r + PI * 0.6f;
+              pedestres.parar(alvo, Multidao::CONVERSAR, 3.f, r); in.golpe = true; etapa = 3;
+            }
+          }
+          if (alvo >= 0 && simT - anota > 0.5f) { anota = simT; const std::size_t a = std::size_t(alvo); std::printf("golpes: t=%.1f clipe do jogador %s, pessoa ativa %d estado %d procurado %d\n", double(tc), Multidao::nomeClipe(Multidao::Clipe(player.clipeAtual())), int(pedestres.act[a]), int(pedestres.state[a]), procurado.level); }
+        } else
         if (const float tc = simT - scriptStart; coreo && tc < 8.f) {
           in.fwd = tc < 0 || (tc > 5.4f && tc < 7.f) ? 0.f : 1.f; in.side = 0; in.run = tc > 1.2f;
           in.pular = (tc > 2.f && tc < 2.05f) || (tc > 6.f && tc < 6.05f);
@@ -715,6 +732,7 @@ int main(int argc, char **argv) {
     if (ee.estado == Estado::DIRIGINDO) { drv.throttle = std::max(0.f, in.fwd); drv.brake = std::max(0.f, -in.fwd); drv.steer = in.side; drv.handbrake = in.handbrake ? 1.f : 0.f; }
     else if (ee.carro) drv.brake = 1; // entrando/saindo: freia
     for (Vehicle *v : cars) v->drive(phys, v == ee.carro ? drv : DriveInput{}, dt); // parado: o próprio freio segura
+    static bool agacha = false, soco = false;
     static bool pulo = false; // guardado até o próximo passo de física
     FootInput foot{};
     if (ee.estado == Estado::APE) { // a pé: o comando é relativo à câmera
@@ -722,10 +740,12 @@ int main(int argc, char **argv) {
       foot.mx = -sy * in.fwd + cy * in.side; foot.mz = -cy * in.fwd - sy * in.side;
       const float l = std::sqrt(foot.mx * foot.mx + foot.mz * foot.mz); if (l > 1) { foot.mx /= l; foot.mz /= l; }
       foot.run = in.run; foot.deCostas = in.deCostas; if (in.pular) pulo = true;
+      if (in.agachar) agacha = true;
+      if (in.golpe) soco = true;
     }
     acc += dt;
     while (acc >= STEP) {
-      if (ee.estado == Estado::APE) { foot.pular = pulo; player.updateFoot(phys, foot, STEP); pulo = false; }
+      if (ee.estado == Estado::APE) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.updateFoot(phys, foot, STEP); pulo = agacha = soco = false; }
       phys.step(STEP);
       acc -= STEP;
     }
@@ -769,6 +789,7 @@ int main(int argc, char **argv) {
       }
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
       if (mapa && npcs.update(dt, foco.x, foco.z, *mapa, grafo, ter)) mapa->busy = true;
+      if (player.golpeou()) pedestres.golpear(foco.x, foco.z, player.heading, procurado);
       if (mapa) {
         const float yj = dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
         vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo, dirigindo ? std::fabs(cv) : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || toque.buzina));
