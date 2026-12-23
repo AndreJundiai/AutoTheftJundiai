@@ -56,6 +56,11 @@ public:
   void draw(Physics &phys, const Material &mat, bool longe = false) const;
   /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
   void teleport(Physics &phys, float x, float y, float z, float heading);
+  /** Desenho suave em telas rápidas: a física anda de 1/60 em 1/60 s e a tela pode andar a 90, 120 ou 144 Hz.
+   *  `antesDoPasso` guarda a pose antes de cada passo; `suavizar(k)` põe a pose visível a k (0..1) do caminho até a atual.
+   *  position/forward/right, o desenho e o banco usam a pose visível: câmera, carro e motorista andam juntos. */
+  void antesDoPasso(Physics &phys);
+  void suavizar(Physics &phys, float k);
   Vector3 position(Physics &phys) const;
   Vector3 forward(Physics &phys) const;
   Vector3 right(Physics &phys) const;
@@ -72,6 +77,10 @@ public:
   Color cor = WHITE; // pintura (o carro roubado do trânsito passa a cor dele para cá)
 private:
   JPH::Vec3 vAntes = JPH::Vec3::sZero(); // velocidade no quadro anterior (batida = mudança brusca)
+  void firmar(Physics &phys);  // teleporte: não há caminho entre a pose velha e a nova
+  JPH::RMat44 visivel() const { return JPH::RMat44::sRotationTranslation(rotV, posV); }
+  JPH::RVec3 posA = JPH::RVec3::sZero(), posV = JPH::RVec3::sZero(); // antes do último passo · visível agora
+  JPH::Quat rotA = JPH::Quat::sIdentity(), rotV = JPH::Quat::sIdentity();
   float tSeta = 0;         // s até a seta desligar sozinha
   JPH::Ref<JPH::VehicleConstraint> vc;
 };

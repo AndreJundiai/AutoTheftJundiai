@@ -40,6 +40,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   bs.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
   bs.mMassPropertiesOverride.mMass = s.massKg;
   body = phys.bodies().CreateAndAddBody(bs, JPH::EActivation::Activate);
+  firmar(phys);
 
   JPH::VehicleConstraintSettings vs;
   vs.mMaxPitchRollAngle = JPH::DegreesToRadians(60.f);
@@ -123,31 +124,39 @@ ModelosCarro::Pose Vehicle::pose() const {
   return p;
 }
 
-Vector3 Vehicle::position(Physics &phys) const { RVec3 p = phys.bodies().GetPosition(body); return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
-Vector3 Vehicle::forward(Physics &phys) const { return toRl(phys.bodies().GetRotation(body).RotateAxisZ()); }
-Vector3 Vehicle::right(Physics &phys) const { return toRl(phys.bodies().GetRotation(body).RotateAxisX()); }
+void Vehicle::antesDoPasso(Physics &phys) { phys.bodies().GetPositionAndRotation(body, posA, rotA); }
+void Vehicle::suavizar(Physics &phys, float k) {
+  RVec3 p; Quat q; phys.bodies().GetPositionAndRotation(body, p, q);
+  posV = posA + (p - posA) * k; rotV = k >= 1.f ? q : rotA.SLERP(q, k).Normalized();
+}
+void Vehicle::firmar(Physics &phys) { antesDoPasso(phys); posV = posA; rotV = rotA; }
+
+Vector3 Vehicle::position(Physics &) const { return {float(posV.GetX()), float(posV.GetY()), float(posV.GetZ())}; }
+Vector3 Vehicle::forward(Physics &) const { return toRl(rotV.RotateAxisZ()); }
+Vector3 Vehicle::right(Physics &) const { return toRl(rotV.RotateAxisX()); }
 float Vehicle::speed(Physics &phys) const { return phys.bodies().GetLinearVelocity(body).Dot(phys.bodies().GetRotation(body).RotateAxisZ()); }
 
-void Vehicle::draw(Physics &phys, const Material &mat, bool longe) const {
+void Vehicle::draw(Physics &, const Material &mat, bool longe) const {
   const auto mundo = [this](const RMat44 &m) { Matrix r = toRlMatrix(m); r.m13 += piso; return r; };
-  ModelosCarro::desenharCorpo(type, cor, mat, mundo(phys.bodies().GetWorldTransform(body)), longe, pose());
-  for (unsigned i = 0; i < 4; ++i) ModelosCarro::desenharRoda(type, mat, mundo(vc->GetWheelWorldTransform(i, Vec3::sAxisY(), Vec3::sAxisX())), longe);
+  ModelosCarro::desenharCorpo(type, cor, mat, mundo(visivel()), longe, pose());
+  for (unsigned i = 0; i < 4; ++i) ModelosCarro::desenharRoda(type, mat, mundo(visivel() * vc->GetWheelLocalTransform(i, Vec3::sAxisY(), Vec3::sAxisX())), longe);
 }
 
 void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) {
   auto &bi = phys.bodies();
   bi.SetPositionAndRotation(body, RVec3(x, y, z), Quat::sRotation(Vec3::sAxisY(), heading), JPH::EActivation::Activate);
   bi.SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
+  firmar(phys);
   vAntes = Vec3::sZero(); // teleporte não é batida
 }
 
-void Vehicle::drawVidros(Physics &phys, const Material &mat) const {
-  Matrix m = toRlMatrix(phys.bodies().GetWorldTransform(body)); m.m13 += piso;
+void Vehicle::drawVidros(Physics &, const Material &mat) const {
+  Matrix m = toRlMatrix(visivel()); m.m13 += piso;
   ModelosCarro::desenharVidros(type, mat, m, pose());
 }
 
-Matrix Vehicle::banco(Physics &phys) const {
-  Matrix m = toRlMatrix(phys.bodies().GetWorldTransform(body)); m.m13 += piso;
+Matrix Vehicle::banco(Physics &) const {
+  Matrix m = toRlMatrix(visivel()); m.m13 += piso;
   const Vector3 b = ModelosCarro::banco(type);
   return MatrixMultiply(MatrixTranslate(b.x, b.y, b.z), m);
 }

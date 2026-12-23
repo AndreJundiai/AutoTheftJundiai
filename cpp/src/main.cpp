@@ -751,8 +751,14 @@ int main(int argc, char **argv) {
     acc += dt;
     while (acc >= STEP) {
       if (ee.estado == Estado::APE) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.updateFoot(phys, foot, STEP); pulo = agacha = soco = false; }
+      for (Vehicle *v : cars) v->antesDoPasso(phys);
       phys.step(STEP);
       acc -= STEP;
+    }
+    { // o que sobrou do quadro: desenha entre os dois últimos passos (nos testes, um passo por quadro: a pose exata)
+      const float k = teste ? 1.f : acc / STEP;
+      for (Vehicle *v : cars) v->suavizar(phys, k);
+      if (ee.estado == Estado::APE) player.suavizar(k);
     }
 
     Perfil::marca(Perfil::FISICA);

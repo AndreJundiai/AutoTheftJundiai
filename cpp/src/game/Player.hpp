@@ -56,7 +56,9 @@ public:
   void draw(float dt);
   void teleport(JPH::RVec3 pos);
   void unload();
-  Vector3 position() const;
+  /** Onde ele aparece neste quadro: entre os dois últimos passos da física (ver Vehicle::suavizar). */
+  Vector3 position() const { return visivel; }
+  void suavizar(float k);
   float heading = 0, speed = 0;
   bool visible = true;
   float piso = 0; // altura da calçada/rua desenhada sobre o relevo onde ele pisa (só visual, suavizada pelo laço)
@@ -80,6 +82,7 @@ private:
   Multidao *md = nullptr;
   int tipo = -1, clipe = 0;
   float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, girou = 0, inclina = 0;
+  Vector3 antes{}, visivel{}; // antes do último passo da física · neste quadro
   bool costas = false, pulou = false, abaixado = false, impacto = false;
   float lutando = 0; // s que faltam da sequência de socos
   void animar(float dt);

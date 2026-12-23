@@ -38,6 +38,7 @@ void Player::create(Physics &phys, RVec3 pos) {
   s.mMaxSlopeAngle = DegreesToRadians(50.f);
   s.mSupportingVolume = Plane(Vec3::sAxisY(), -R);
   ch = new CharacterVirtual(&s, pos, Quat::sIdentity(), 0, &phys.sys);
+  antes = visivel = {float(pos.GetX()), float(pos.GetY()), float(pos.GetZ())};
 }
 
 void Player::ligar(Multidao *m) { md = m; tipo = m ? m->indice("andre") : -1; if (tipo < 0) md = nullptr; }
@@ -58,12 +59,14 @@ void Player::carregarNathan(const char *path, const Shader &sh) {
   for (int i = 0; i < model.meshCount; ++i) TraceLog(LOG_INFO, "ATJ: malha %d: %d vertices, pesos %s, animVertices %s", i, model.meshes[i].vertexCount, model.meshes[i].boneWeights ? "sim" : "nao", model.meshes[i].animVertices ? "sim" : "nao");
 }
 
-void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(Vec3::sZero()); vx = vz = 0; }
+static Vector3 rl(RVec3 p) { return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
+void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(Vec3::sZero()); vx = vz = 0; antes = visivel = rl(pos); }
 
-Vector3 Player::position() const { RVec3 p = ch->GetPosition(); return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
+void Player::suavizar(float k) { visivel = Vector3Lerp(antes, rl(ch->GetPosition()), k); }
 
 void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   const AjustePe &a = ajuste;
+  antes = rl(ch->GetPosition());
   // velocidade pedida: direção × curva do empurrão (correr ignora a deflexão, como no JS)
   const float m = std::min(1.f, std::sqrt(in.mx * in.mx + in.mz * in.mz));
   float alvo = 0;
