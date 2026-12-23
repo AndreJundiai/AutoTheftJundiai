@@ -11,6 +11,8 @@ __pycache__/
 
 # Mixamo: a licença não permite publicar os arquivos soltos (docs/mixamo.md)
 mixamo/
+# captura de movimento baixada por blender/scripts/animacoes_livres.py
+mocap/
 *.local.glb
 *.local.txt
 *.fbx
