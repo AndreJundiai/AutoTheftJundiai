@@ -8,25 +8,40 @@
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
 #endif
+#include "rlgl.h"
+#if defined(_WIN32)
+extern "C" __declspec(dllimport) int __stdcall GetPhysicallyInstalledSystemMemory(unsigned long long *); // kernel32: sem o windows.h inteiro
+#endif
 #if defined(ATJ_GLES)
 #include <GLES3/gl3.h>
-#elif defined(_WIN32)
-extern "C" __declspec(dllimport) const unsigned char *__stdcall glGetString(unsigned int); // opengl32: sem o windows.h inteiro
-constexpr unsigned int GL_RENDERER = 0x1F01;
-extern "C" __declspec(dllimport) int __stdcall GetPhysicallyInstalledSystemMemory(unsigned long long *);
-#else
-#include <GL/gl.h>
 #endif
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
 #include <unistd.h>
 #endif
 
 namespace Aparelho {
+/** GL_RENDERER. No PC a função vem do contexto já aberto, como o raylib faz: ligar direto na libGL obrigaria a tê-la até para o --teste-dados. */
+static const char *placaDeVideo() {
+#if defined(ATJ_GLES)
+  const auto p = glGetString(GL_RENDERER);
+#else
+  constexpr unsigned int RENDERER = 0x1F01;
+#if defined(_WIN32)
+  using Funcao = const unsigned char *(__stdcall *)(unsigned int);
+#else
+  using Funcao = const unsigned char *(*)(unsigned int);
+#endif
+  const auto f = reinterpret_cast<Funcao>(rlGetProcAddress("glGetString"));
+  const auto p = f ? f(RENDERER) : nullptr;
+#endif
+  return p ? reinterpret_cast<const char *>(p) : "";
+}
+
 Ficha ler() {
   Ficha f;
   f.nucleos = int(std::thread::hardware_concurrency());
   f.tipo = Plataforma::celular() ? Tipo::CELULAR : Tipo::PC;
-  if (const unsigned char *p = glGetString(GL_RENDERER)) f.placa = reinterpret_cast<const char *>(p);
+  f.placa = placaDeVideo();
 #if defined(__EMSCRIPTEN__)
   f.tipo = Tipo::NAVEGADOR;
   f.memoriaGB = float(EM_ASM_DOUBLE({ return navigator.deviceMemory || 0; })); // arredondado pelo navegador: 2, 4, 8…
