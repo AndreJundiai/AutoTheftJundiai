@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "rlgl.h"
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -108,32 +109,68 @@ struct MeshData {
     col.shrink_to_fit();
   }
   /**
-   * Envia para a GPU (thread principal) e solta a cópia que o raylib guardaria na memória comum: com a cidade inteira ela passava de
-   * 400 MB e, no navegador, estourava o limite. Depois disto Mesh::vertices e os outros atributos são nulos.
+   * Envia para a GPU (thread principal), num só buffer intercalado e com cada atributo no menor formato que não muda a imagem:
+   *   posição 3 float (12) · normal 10-10-10-2 (4) · cor (4) · uv 2 meio-float (4) se couber em 1/512 m, senão 2 float (8) · material idem.
+   * São 28 a 36 bytes por vértice em vez de 44 em cinco buffers. Nada fica na memória comum (no navegador, a cidade inteira passava
+   * do limite): Mesh::vertices e os outros atributos são nulos, e não dá para usar UpdateMeshBuffer nestas malhas.
    */
   Mesh upload() const {
     Mesh m{};
     if (pos.empty()) return m;
-    m.vertexCount = int(verts());
-    m.triangleCount = int(idx.empty() ? verts() : idx.size()) / 3;
-    if (!idx.empty()) {
-      m.indices = (unsigned short *)MemAlloc(unsigned(idx.size() * sizeof(std::uint16_t)));
-      std::memcpy(m.indices, idx.data(), idx.size() * sizeof(std::uint16_t));
+    const std::size_t n = verts();
+    m.vertexCount = int(n);
+    m.triangleCount = int(idx.empty() ? n : idx.size()) / 3;
+    const bool uvMeio = cabeEmMeio(uv, 1.f / 512.f), infMeio = cabeEmMeio(inf, 1.f / 64.f); // material: a peça do carro vem em passos de 1/20
+    const int oUv = 20, oInf = oUv + (uvMeio ? 4 : 8), passo = oInf + (infMeio ? 4 : 8);
+    static std::vector<std::uint8_t> buf; // reaproveitado: só a thread principal envia
+    buf.resize(n * std::size_t(passo));
+    for (std::size_t i = 0; i < n; ++i) {
+      std::uint8_t *v = buf.data() + i * std::size_t(passo);
+      std::memcpy(v, &pos[i * 3], 12);
+      const std::uint32_t nn = dez(nrm[i * 3]) | dez(nrm[i * 3 + 1]) << 10 | dez(nrm[i * 3 + 2]) << 20;
+      std::memcpy(v + 12, &nn, 4); std::memcpy(v + 16, &col[i * 4], 4);
+      par(v + oUv, &uv[i * 2], uvMeio); par(v + oInf, &inf[i * 2], infMeio);
     }
-    m.vertices = (float *)MemAlloc(unsigned(pos.size() * sizeof(float)));
-    std::memcpy(m.vertices, pos.data(), pos.size() * sizeof(float));
-    m.normals = (float *)MemAlloc(unsigned(nrm.size() * sizeof(float)));
-    std::memcpy(m.normals, nrm.data(), nrm.size() * sizeof(float));
-    m.colors = (unsigned char *)MemAlloc(unsigned(col.size()));
-    std::memcpy(m.colors, col.data(), col.size());
-    m.texcoords = (float *)MemAlloc(unsigned(uv.size() * sizeof(float)));
-    std::memcpy(m.texcoords, uv.data(), uv.size() * sizeof(float));
-    m.texcoords2 = (float *)MemAlloc(unsigned(inf.size() * sizeof(float)));
-    std::memcpy(m.texcoords2, inf.data(), inf.size() * sizeof(float));
-    UploadMesh(&m, false);
-    for (float **p : {&m.vertices, &m.normals, &m.texcoords, &m.texcoords2}) { MemFree(*p); *p = nullptr; }
-    MemFree(m.colors); m.colors = nullptr;
-    if (m.indices) m.indices = (unsigned short *)MemRealloc(m.indices, sizeof(std::uint16_t)); // DrawMesh só olha se é nulo (os índices estão no VBO)
+    constexpr int BYTE = 0x1401, FLOAT_ = 0x1406, MEIO = 0x140B, INT_10 = 0x8D9F; // GL_UNSIGNED_BYTE, GL_FLOAT, GL_HALF_FLOAT, GL_INT_2_10_10_10_REV (GL 3.3 e ES 3.0)
+    m.vboId = static_cast<unsigned int *>(MemAlloc(9 * sizeof(unsigned int))); // tamanho que o UnloadMesh percorre (MAX_MESH_VERTEX_BUFFERS)
+    m.vaoId = rlLoadVertexArray(); rlEnableVertexArray(m.vaoId);
+    m.vboId[0] = rlLoadVertexBuffer(buf.data(), int(buf.size()), false);
+    const auto atributo = [&](unsigned loc, int comp, int tipo, bool norm, int desl) { rlSetVertexAttribute(loc, comp, tipo, norm, passo, desl); rlEnableVertexAttribute(loc); };
+    atributo(RL_DEFAULT_SHADER_ATTRIB_LOCATION_POSITION, 3, FLOAT_, false, 0);
+    atributo(RL_DEFAULT_SHADER_ATTRIB_LOCATION_NORMAL, 4, INT_10, true, 12);
+    atributo(RL_DEFAULT_SHADER_ATTRIB_LOCATION_COLOR, 4, BYTE, true, 16);
+    atributo(RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD, 2, uvMeio ? MEIO : FLOAT_, false, oUv);
+    atributo(RL_DEFAULT_SHADER_ATTRIB_LOCATION_TEXCOORD2, 2, infMeio ? MEIO : FLOAT_, false, oInf);
+    if (!idx.empty()) {
+      m.vboId[1] = rlLoadVertexBufferElement(idx.data(), int(idx.size() * sizeof(std::uint16_t)), false);
+      m.indices = static_cast<unsigned short *>(MemAlloc(sizeof(std::uint16_t))); // DrawMesh só olha se é nulo (os índices estão no VBO)
+    }
+    rlDisableVertexArray(); rlDisableVertexBuffer(); rlDisableVertexBufferElement();
     return m;
+  }
+
+private:
+  /** −1..1 em 10 bits com sinal (complemento de dois). */
+  static std::uint32_t dez(float f) { return std::uint32_t(std::int32_t(std::lround((f < -1.f ? -1.f : f > 1.f ? 1.f : f) * 511.f))) & 1023u; }
+  /** float → meio-float (arredonda; menor que 2^-14 vira 0). Vale para |f| < 65504. */
+  static std::uint16_t meio(float f) {
+    std::uint32_t u; std::memcpy(&u, &f, 4);
+    const std::uint32_t sinal = u >> 16 & 0x8000u; u &= 0x7fffffffu;
+    if (u < 0x38800000u) return std::uint16_t(sinal);
+    return std::uint16_t(sinal | ((u - 0x38000000u + 0x1000u) >> 13)); // + 0x1000: ao mais próximo (o vai-um passa certo para o expoente)
+  }
+  static float inteiro(std::uint16_t h) {
+    if (!(h & 0x7fffu)) return 0.f;
+    const std::uint32_t u = std::uint32_t(h & 0x8000u) << 16 | ((std::uint32_t(h & 0x7fffu) << 13) + 0x38000000u);
+    float f; std::memcpy(&f, &u, 4); return f;
+  }
+  /** Todos os valores voltam do meio-float com erro de até `erro`? */
+  static bool cabeEmMeio(const std::vector<float> &v, float erro) {
+    for (float f : v) if (!(std::fabs(f) < 60000.f) || std::fabs(inteiro(meio(f)) - f) > erro) return false;
+    return true;
+  }
+  static void par(std::uint8_t *v, const float *f, bool meioF) {
+    if (!meioF) { std::memcpy(v, f, 8); return; }
+    const std::uint16_t h[2] = {meio(f[0]), meio(f[1])}; std::memcpy(v, h, 4);
   }
 };
