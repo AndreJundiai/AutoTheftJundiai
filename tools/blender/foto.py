@@ -87,6 +87,10 @@ for n, a in enumerate(arqs):
                 i, f = ac.frame_range
                 q = i + (f - i) * float(fase)
                 cena.frame_set(int(q), subframe=q % 1)
+                fixa = [(b, b.matrix_basis.copy()) for b in o.pose.bones]  # cada pessoa guarda a própria fase
+                o.animation_data_clear()
+                for b, m in fixa:
+                    b.matrix_basis = m
         if o.type != 'MESH':
             continue
         base = o.data.name.split('.')[0]

@@ -13,10 +13,11 @@ def fabrica(caminho, nome_clipe, corpo=False):
     import bpy
     import humano as H
     import _glb as G
-    import import_mixamo as M
+    import _esqueletos as E
     from mathutils import Matrix
     from pessoas import _quat_m
     C.limpa()
+    MX = E.FAMILIAS['mixamo']
     J, P = H.esqueleto(False)
     T, R0 = J.copy(), np.tile(np.eye(3), (19, 1, 1))  # R0: leva o repouso do jogo ao repouso em T
     for i0, s in ((6, 1), (10, -1)):
@@ -32,13 +33,13 @@ def fabrica(caminho, nome_clipe, corpo=False):
     ob.select_set(True)
     ob.scale = (0.01,) * 3
     bpy.ops.object.mode_set(mode='EDIT')
-    bl = lambda p: (np.array(p) @ M.B) * 100
+    bl = lambda p: (np.array(p) @ E.B) * 100
     for i in range(19):
-        b = arm.edit_bones.new('mixamorig:' + M._PRINCIPAL[i])
+        b = arm.edit_bones.new('mixamorig:' + MX[i])
         b.head, b.tail = bl(T[i]), bl(Pt[i] if np.linalg.norm(Pt[i] - T[i]) > 0.02 else T[i] + [0, 0.1, 0])
         b.roll = 0.3 * i  # rolagem qualquer: não pode influir
         if H.PAI[i] >= 0:
-            b.parent = arm.edit_bones['mixamorig:' + M._PRINCIPAL[H.PAI[i]]]
+            b.parent = arm.edit_bones['mixamorig:' + MX[H.PAI[i]]]
     bpy.ops.object.mode_set(mode='POSE')
     ts, rots, quad = G.ler_anim(os.path.join(C.PESSOAS, 'anim_h.glb'))[nome_clipe]
     cena = bpy.context.scene
@@ -54,9 +55,9 @@ def fabrica(caminho, nome_clipe, corpo=False):
             pos[i] = quad[k] if p < 0 else pos[p] + D[p] @ (J[i] - J[p])
         verdade.append(D)
         for i in range(19):
-            pb = ob.pose.bones['mixamorig:' + M._PRINCIPAL[i]]
+            pb = ob.pose.bones['mixamorig:' + MX[i]]
             X = np.eye(4)
-            X[:3, :3] = M.B.T @ (D[i] @ R0[i].T) @ M.B @ np.array(pb.bone.matrix_local)[:3, :3]
+            X[:3, :3] = E.B.T @ (D[i] @ R0[i].T) @ E.B @ np.array(pb.bone.matrix_local)[:3, :3]
             X[:3, 3] = bl(pos[i])
             pb.matrix = Matrix(X.tolist())
             bpy.context.view_layer.update()
@@ -70,7 +71,7 @@ def fabrica(caminho, nome_clipe, corpo=False):
         for i in range(19):
             c = (T[i] + Pt[i]) / 2 if np.linalg.norm(Pt[i] - T[i]) > 0.02 else T[i]
             for v in bmesh.ops.create_cube(bm, size=1)['verts']:
-                v.co = bl(c + (np.array(v.co[:]) @ M.B.T) * 0.12)
+                v.co = bl(c + (np.array(v.co[:]) @ E.B.T) * 0.12)
                 w.append(i)
         me = bpy.data.meshes.new('Body')
         bm.to_mesh(me)
@@ -79,7 +80,7 @@ def fabrica(caminho, nome_clipe, corpo=False):
         cena.collection.objects.link(bo)
         bo.parent = ob
         for i in range(19):
-            bo.vertex_groups.new(name='mixamorig:' + M._PRINCIPAL[i]).add([v for v, x in enumerate(w) if x == i], 1.0, 'REPLACE')
+            bo.vertex_groups.new(name='mixamorig:' + MX[i]).add([v for v, x in enumerate(w) if x == i], 1.0, 'REPLACE')
         bo.modifiers.new('a', 'ARMATURE').object = ob
     bpy.ops.export_scene.fbx(filepath=caminho, add_leaf_bones=True, bake_anim=True, bake_anim_simplify_factor=0, object_types={'ARMATURE', 'MESH'})
     return np.array(verdade), np.array(quad)

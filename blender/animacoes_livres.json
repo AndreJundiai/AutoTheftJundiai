@@ -1,0 +1,22 @@
+{
+ "fonte": "CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), conversão para BVH de B. Hahne (cgspeed)",
+ "base": "https://raw.githubusercontent.com/una-dinosauria/cmu-mocap/09a07f54f3bbb58797325f009282d0b2048a2871/data",
+ "h": {
+  "andar": {"arquivo": "35_01", "descricao": "walk", "ciclo": [0.85, 1.4]},
+  "correr": {"arquivo": "35_17", "descricao": "run/jog", "ciclo": [0.5, 0.9]},
+  "conversar": {"arquivo": "19_08", "descricao": "conversation - explain with hand gestures", "ciclo": [3.6, 5]}
+ },
+ "m": {
+  "andar": {"arquivo": "113_25", "descricao": "Walk (woman)", "ciclo": [0.85, 1.4]},
+  "correr": {"arquivo": "09_03", "descricao": "run", "ciclo": [0.5, 0.9]},
+  "conversar": {"arquivo": "18_08", "descricao": "conversation - explain with hand gestures", "ciclo": [3.6, 5]}
+ },
+ "sha256": {
+  "35_01": "91d947f840845d00054dd331cb7e5c6a0195ee56406dc43273dbdc26467bc066",
+  "35_17": "50c6469efea1edbba0f7acd46b1fa72e0b74b78e1698aa1b441990bd2a78d730",
+  "19_08": "ec71249b3b3315325a57268e3d26b8b06fc895007573d60b78a9805e3295b845",
+  "113_25": "a13d2456f4f3b03800f7a49623168a90e3477ba2b11187ca748ff4cddf00d993",
+  "09_03": "275d24814053eb17d6c46e00f396c4138d98c62fe5d68940447fb4ec29c4c042",
+  "18_08": "b57e6ba15cf2bde4e6e4233da53425dde6d91952fb2bff17a89c5fce18a1a0ce"
+ }
+}

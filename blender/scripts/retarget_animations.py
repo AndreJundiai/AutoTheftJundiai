@@ -74,6 +74,35 @@ def fecha_ciclo(rots, quad, n=5):
     rots[-1], quad[-1] = np.where((rots[-1] * rots[0]).sum(1, keepdims=True) < 0, -rots[0], rots[0]), quad[0]
 
 
+def _pes(rots, fem):
+    """Vaivém dos tornozelos (esquerdo menos direito, para a frente) em cada quadro: diz em que ponto da passada o clipe está."""
+    import humano as H
+    from pessoas import _quat_m
+    J, _ = H.esqueleto(fem)
+    s = np.zeros(len(rots))
+    for k, r in enumerate(rots):
+        D0 = _quat_m(r[0])
+        for c, sinal in ((13, 1), (16, -1)):
+            D1 = D0 @ _quat_m(r[c])
+            s[k] += sinal * (D1 @ (J[c + 1] - J[c]) + D1 @ _quat_m(r[c + 1]) @ (J[c + 2] - J[c + 1]))[2]
+    return s
+
+
+def alinha_fase(rots, quad, modelo, fem):
+    """Gira o ciclo para começar com o mesmo pé do clipe `modelo`: o jogo troca andar por correr mantendo a fase."""
+    n = len(rots) - 1  # o último quadro repete o primeiro
+    a, b = _pes(rots[:-1], fem), _pes(modelo, fem)
+    b = np.interp(np.arange(n) / n, np.linspace(0, 1, len(b)), b)
+    a, b = a - a.mean(), b - b.mean()
+    k = int(np.argmax([np.roll(a, -i) @ b for i in range(n)]))
+    i = np.r_[np.arange(k, k + n) % n, k]
+    r = rots[i].copy()
+    for q in range(1, n + 1):  # o sinal dos quaternions segue contínuo na emenda
+        r[q] *= np.where((r[q] * r[q - 1]).sum(1, keepdims=True) < 0, -1, 1)
+    return r, quad[i].copy()
+
+
+PASSADA = {'andar', 'correr', 'fugir'}
 UMA_VEZ = {'pousar', 'reagir', 'pular'}
 
 
@@ -96,26 +125,38 @@ def grava(caminho, clipes, fem, origem):
     print(f'{os.path.relpath(caminho, C.RAIZ)}: {len(clipes)} clipes, {os.path.getsize(caminho) // 1024} KB')
 
 
-def converte(arquivos, pasta=None):
-    """{clipe: fbx} -> anim_h.local.glb e anim_m.local.glb."""
+def converte_lidos(lidos, pasta=None, publicar=False, origem=''):
+    """{'h': {clipe: (segundos, repouso, pose)}, 'm': {...}} -> anim_h e anim_m. publicar: grava no arquivo do repositório, e não no .local."""
     import _glb as G
+    for s in 'hm':
+        if not lidos.get(s):
+            continue
+        fem = s == 'm'
+        fim = '.glb' if publicar else '.local.glb'
+        local = os.path.join(pasta or C.PESSOAS, f'anim_{s}{fim}')
+        # parte do que já está instalado (assim as importações se somam)
+        clipes = G.ler_anim(local if os.path.exists(local) else C.precisa(os.path.join(C.PESSOAS, f'anim_{s}.glb')))
+        ruins = set(lidos[s]) - set(clipes)
+        if ruins:
+            raise SystemExit(f'ERRO: clipe desconhecido {sorted(ruins)}; existem {sorted(clipes)}')
+        for c, (dur, G0, P) in lidos[s].items():
+            r, q = adapta(G0, P, fem)
+            if c not in UMA_VEZ:
+                fecha_ciclo(r, q, max(5, len(r) // 10))
+            if c in PASSADA:
+                r, q = alinha_fase(r, q, clipes[c][1], fem)
+            clipes[c] = (np.linspace(0, dur, len(P)), r, q)
+        grava(local, clipes, fem, 'Auto Theft Jundiai: blender/scripts/retarget_animations.py; ' + origem)
+
+
+def converte(arquivos, pasta=None):
+    """{clipe: fbx do Mixamo} -> anim_h.local.glb e anim_m.local.glb."""
     import import_mixamo as M
     lidos = {}
     for c, f in arquivos.items():
-        dur, G0, P = M.le_animacao(f)
-        lidos[c] = (dur, G0, P)
-        print(f'{c}: {os.path.basename(f)}, {dur:.2f} s, {len(P)} quadros')
-    for s, fem in (('h', False), ('m', True)):
-        clipes = G.ler_anim(C.precisa(os.path.join(C.PESSOAS, f'anim_{s}.glb')))
-        ruins = set(lidos) - set(clipes)
-        if ruins:
-            raise SystemExit(f'ERRO: clipe desconhecido {sorted(ruins)}; existem {sorted(clipes)}')
-        for c, (dur, G0, P) in lidos.items():
-            r, q = adapta(G0, P, fem)
-            if c not in UMA_VEZ:
-                fecha_ciclo(r, q)
-            clipes[c] = (np.linspace(0, dur, len(P)), r, q)
-        grava(os.path.join(pasta or C.PESSOAS, f'anim_{s}.local.glb'), clipes, fem, 'Auto Theft Jundiai: blender/scripts/retarget_animations.py (contém animações do Mixamo: não redistribuir)')
+        lidos[c] = M.le_animacao(f)
+        print(f'{c}: {os.path.basename(f)}, {lidos[c][0]:.2f} s, {len(lidos[c][2])} quadros')
+    converte_lidos({'h': lidos, 'm': lidos}, pasta, origem='contém animações do Mixamo: não redistribuir')
     return 0
 
 
@@ -123,69 +164,29 @@ def personagem(fbx, nome, genero, altura):
     """Corpo com pele do Mixamo -> pessoa do jogo (duas malhas, 19 ossos), em public/models/pessoas/NOME.local.glb."""
     import bpy
     import andre
-    import humano as H
-    import import_mixamo as M
+    import _esqueletos as E
+    import _malhas as L
+    import importar_animacao as I
     if genero not in ('h', 'm'):
         raise SystemExit('ERRO: o gênero do esqueleto é h ou m')
-    arm, ossos = M.abre(fbx)
+    arm, _, ossos = I.abre(fbx)
     arm.data.pose_position = 'REST'
     bpy.context.view_layer.update()
     base = np.array(arm.matrix_world)
-    J0 = np.array([(M.B @ (base @ np.append(np.array(arm.data.bones[n].head_local), 1))[:3]) for n in ossos])
-    dedo = {l: next((b for b in arm.data.bones if M.curto(b.name) == f'{l}HandMiddle1'), None) for l in ('Left', 'Right')}
+    J0 = np.array([(E.B @ (base @ np.append(np.array(arm.data.bones[n].head_local), 1))[:3]) for n in ossos])
+    dedo = {l: next((b for b in arm.data.bones if E.curto(b.name) == f'{l}HandMiddle1'), None) for l in ('Left', 'Right')}
     P0 = np.array([J0[i + 1] for i in range(18)] + [J0[18]])
     P0[2], P0[3], P0[4] = J0[3], J0[4], J0[4] + [0, 0.2, 0]
     for i, l in ((8, 'Left'), (12, 'Right')):
-        P0[i] = M.B @ (base @ np.append(np.array(dedo[l].head_local), 1))[:3] if dedo[l] else 2 * J0[i] - J0[i - 1]
-    Vs, Ns, Us, Fs, Ws, n0, imagem = [], [], [], [], [], 0, None
-    for o in bpy.data.objects:
-        if o.type != 'MESH' or not o.vertex_groups:
-            continue
-        me = o.data
-        me.calc_loop_triangles()
-        Mw = np.array(o.matrix_world)
-        co = np.array([v.co[:] for v in me.vertices]) @ Mw[:3, :3].T + Mw[:3, 3]
-        W = np.zeros((len(co), 19))
-        alvo = {}
-        for g in o.vertex_groups:
-            f = M.familia(g.name)
-            b = arm.data.bones.get(g.name)
-            while f is None and b is not None and b.parent:
-                b = b.parent
-                f = M.familia(b.name)
-            alvo[g.index] = H.O[f] if f else 0
-        for v in me.vertices:
-            for g in v.groups:
-                W[v.index, alvo[g.group]] += g.weight
-        W[W.sum(1) < 1e-6, 0] = 1
-        W /= W.sum(1, keepdims=True)
-        li = np.array([l.vertex_index for l in me.loops])
-        uv = np.array([d.uv[:] for d in me.uv_layers[0].data]) if me.uv_layers else np.zeros((len(li), 2))
-        uv = np.stack([uv[:, 0], 1 - uv[:, 1]], 1)  # glTF conta v de cima para baixo
-        nor = np.array([c.vector[:] for c in me.corner_normals]) @ np.linalg.inv(Mw[:3, :3])
-        Vs.append(co[li] @ M.B.T); Ns.append(nor @ M.B.T); Us.append(uv); Ws.append(W[li])
-        Fs.append(np.array([t.loops[:] for t in me.loop_triangles]) + n0)
-        n0 += len(li)
-        for mt in me.materials:
-            for nd in (mt.node_tree.nodes if mt and mt.node_tree else []):
-                if nd.type == 'TEX_IMAGE' and nd.image and imagem is None and any(l.to_socket.name == 'Base Color' for s in nd.outputs for l in s.links):
-                    imagem = nd.image
-    if not Vs:
+        P0[i] = E.B @ (base @ np.append(np.array(dedo[l].head_local), 1))[:3] if dedo[l] else 2 * J0[i] - J0[i - 1]
+    corpos = [o for o in bpy.data.objects if o.type == 'MESH' and o.vertex_groups]
+    if not corpos:
         raise SystemExit(f'ERRO: {fbx}: sem malha com pele (baixe "With Skin")')
-    V, N, U, F, W = (np.concatenate(x) for x in (Vs, Ns, Us, Fs, Ws))
-    dados = None
-    if imagem:
-        tmp = os.path.join(M.PASTA, nome + '_cor.png')
-        if max(imagem.size) > 1024:
-            k = 1024 / max(imagem.size)
-            imagem.scale(int(imagem.size[0] * k), int(imagem.size[1] * k))
-        imagem.filepath_raw, imagem.file_format = tmp, 'PNG'
-        imagem.save()
-        dados = (open(tmp, 'rb').read(), 'image/png')
+    V, N, U, F, W, dados = L.le_corpo(corpos, L.pesos_dos_grupos(arm, ossos))
     chao = V[:, 1].min()
     destino = os.path.join(C.PESSOAS, nome + '.local.glb')
     andre.converte(V - [0, chao, 0], N, U, F, W, J0 - [0, chao, 0], P0 - [0, chao, 0], genero == 'm', dados, nome, 'Mixamo (não redistribuir o arquivo)', destino)
-    print(f'Acrescente em public/models/pessoas/pessoas.local.txt:  {nome}.local.glb {genero} {altura:.3f}')
+    C.registra_pessoa(nome, genero, altura)
     return 0
 
 
