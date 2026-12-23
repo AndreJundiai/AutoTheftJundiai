@@ -7,7 +7,10 @@
 #include "map/Projection.hpp"
 #include "map/Terrain.hpp"
 #include "map/MapConfig.hpp"
+#include "game/Salvo.hpp"
+#include "raylib.h"
 #include <cstdio>
+#include <string>
 
 int testeDados() {
   const int z = 14;
@@ -55,6 +58,21 @@ int testeDados() {
     conf("ritmo: desce até caber", b.nivel() == 2, b.nivel());
     rodar(b, 1 / 60.f, 60); conf("ritmo: sobe com folga", b.nivel() == 0, b.nivel());
     Ritmo c; rodar(c, 1 / 30.f, 60); conf("ritmo: tela de 30 Hz volta ao cheio", c.nivel() == 0, c.nivel());
+  }
+  { // jogo salvo: ida e volta, arquivo antigo, arquivo principal estragado
+    const std::string arq = std::string(GetApplicationDirectory()) + "teste-salvo.txt";
+    Salvo::apagar(arq);
+    Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
+    a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida";
+    conf("salvo: grava", Salvo::gravar(arq, a), 0);
+    conf("salvo: volta igual", Salvo::ler(arq, b) && a == b, b.missao);
+    conf("salvo: sem sobra", !FileExists((arq + ".novo").c_str()), 0);
+    a.dinheiro = 99.f; conf("salvo: por cima", Salvo::gravar(arq, a) && Salvo::ler(arq, b) && a == b, long(b.dinheiro));
+    char velho[] = "missao=3 dinheiro=80.00\n"; SaveFileText(arq.c_str(), velho);
+    conf("salvo: arquivo antigo", Salvo::ler(arq, b) && b.missao == 3 && b.id.empty(), b.missao);
+    char lixo[] = "mis"; SaveFileText(arq.c_str(), lixo); char bom[] = "missao=4 dinheiro=10.00 visitados=0 id=entrega\n"; SaveFileText((arq + ".novo").c_str(), bom);
+    conf("salvo: principal estragado usa o outro", Salvo::ler(arq, b) && b.id == "entrega", b.missao);
+    Salvo::apagar(arq);
   }
   std::printf("%s\n", falhas ? "REPROVADO" : "APROVADO");
   return falhas ? 1 : 0;

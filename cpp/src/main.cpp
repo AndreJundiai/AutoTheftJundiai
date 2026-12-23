@@ -54,6 +54,7 @@
 #include "render/Shadow.hpp"
 #include "render/Timecyc.hpp"
 #include "game/Player.hpp"
+#include "game/Salvo.hpp"
 #include "game/Vehicle.hpp"
 #include "game/EnterExit.hpp"
 #include "game/Guia.hpp"
@@ -212,7 +213,7 @@ int main(int argc, char **argv) {
   Titulo::Estado tit; Titulo::iniciar(tit);
   int missaoSave = -1; bool novoJogo = false;
   std::future<DomPose> domFut; DomPose domPose;
-  if (char *txt = FileExists(arquivoSave().c_str()) ? LoadFileText(arquivoSave().c_str()) : nullptr) { int m = -1; if (std::sscanf(txt, "missao=%d", &m) == 1) missaoSave = m; UnloadFileText(txt); }
+  if (Salvo::Dados d; Salvo::ler(arquivoSave(), d)) missaoSave = d.missao;
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
@@ -292,7 +293,7 @@ int main(int argc, char **argv) {
           }
         }
         if (voltar) continue; // de volta ao título (nada apagado)
-        if (a == Titulo::Acao::NOVO) { std::remove(arquivoSave().c_str()); novoJogo = true; missaoSave = -1; }
+        if (a == Titulo::Acao::NOVO) { Salvo::apagar(arquivoSave()); novoJogo = true; missaoSave = -1; }
         jogar = true;
         if (missaoSave < 0) { // jogo novo: introdução em cartelas (o mapa continua chegando por trás)
           float ti = 0;
@@ -345,17 +346,13 @@ int main(int argc, char **argv) {
   Toque toque; toque.on = Plataforma::celular() || std::getenv("ATJ_TOQUE") != nullptr;
   // jogo salvo: missão, dinheiro e lugares visitados (não nos testes)
   if (!teste && temMissoes && !novoJogo) {
-    if (char *txt = FileExists(arquivoSave().c_str()) ? LoadFileText(arquivoSave().c_str()) : nullptr) {
-      int m = 0, vis = 0; float din = 0; unsigned long long bits = 0; char idm[48] = "";
-      if (const int lidos = std::sscanf(txt, "missao=%d dinheiro=%f visitados=%llu id=%47s", &m, &din, &bits, idm); lidos >= 2) {
-        if (lidos < 4) m = missoes.deSaveAntigo(m); // salvo de antes das 12 missões
-        else if (std::strcmp(idm, "fim") == 0) m = missoes.total();
-        else if (const int k = missoes.indice(idm); k >= 0) m = k;
-        missoes.comecarEm(m); dinheiroSalvo = din;
-        for (int i = 0; i < 64; ++i) if (bits >> i & 1ull) { visitado[std::size_t(i)] = true; ++vis; }
-        nVisitados = vis;
-      }
-      UnloadFileText(txt);
+    if (Salvo::Dados d; Salvo::ler(arquivoSave(), d)) {
+      int m = d.missao;
+      if (d.id.empty()) m = missoes.deSaveAntigo(m); // salvo de antes das 12 missões
+      else if (d.id == "fim") m = missoes.total();
+      else if (const int k = missoes.indice(d.id.c_str()); k >= 0) m = k;
+      missoes.comecarEm(m); dinheiroSalvo = d.dinheiro;
+      for (int i = 0; i < 64; ++i) if (d.visitados >> i & 1ull) { visitado[std::size_t(i)] = true; ++nVisitados; }
     }
   }
   char dialogo[200] = ""; float dialogoT = 0;
@@ -516,6 +513,14 @@ int main(int argc, char **argv) {
   const bool ritmoOn = std::getenv("ATJ_RITMO") ? std::getenv("ATJ_RITMO")[0] != '0' : !teste;
   const float nevoaBase = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
   float nevoaAtual = nevoaBase;
+  // jogo salvo: na conclusão de missão, na pausa, ao sair e a cada 15 s se o dinheiro, a missão ou os lugares mudaram
+  Salvo::Relogio relogioSalvo; Salvo::Dados ultimoSalvo;
+  const auto salvarJogo = [&] {
+    if (teste || !temMissoes) return;
+    Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro; d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
+    for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) d.visitados |= 1ull << i;
+    if (!(d == ultimoSalvo) && Salvo::gravar(arquivoSave(), d)) ultimoSalvo = d;
+  };
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
   while (!WindowShouldClose()) {
     const double t0 = GetTime();
@@ -868,8 +873,7 @@ int main(int argc, char **argv) {
       switch (e.type) {
       case Ev::MissaoOk: {
         std::snprintf(toast, sizeof toast, "MISSÃO CONCLUÍDA! + R$ %.0f", e.b);
-        if (!teste) { unsigned long long bits = 0; for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) bits |= 1ull << i;
-          SaveFileText(arquivoSave().c_str(), TextFormat("missao=%d dinheiro=%.2f visitados=%llu id=%s\n", missoes.missao(), dinheiro + e.b, bits, missoes.missao() >= missoes.total() ? "fim" : missoes.id(missoes.missao()))); }
+        relogioSalvo.ja();
         Som::batida(0.2f);
         break;
       }
@@ -891,6 +895,7 @@ int main(int argc, char **argv) {
       toastT = 3;
     });
     toastT -= dt; cardT -= dt;
+    if (!teste && relogioSalvo.hora(dt)) salvarJogo();
     if (IsKeyPressed(KEY_F3)) debugHud = !debugHud;
 
     // ---- câmera em terceira pessoa (core/CameraRig, porte do CameraRig.js) ----
@@ -1304,6 +1309,8 @@ int main(int argc, char **argv) {
     if (teste && simT >= testeSeg) break;
     if (testeMissoes && (missoes.terminou() || missoes.missao() >= missaoAte) && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }
   }
+
+  salvarJogo();
 
   int code = 0;
   if (teste) {

@@ -97,6 +97,7 @@ set(ATJ_SRC
   src/world/World.cpp
   src/game/Vehicle.cpp
   src/game/Player.cpp
+  src/game/Salvo.cpp
   src/game/EnterExit.cpp
   src/net/Http.cpp
   src/map/PMTiles.cpp
