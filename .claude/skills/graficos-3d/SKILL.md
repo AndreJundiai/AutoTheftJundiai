@@ -10,23 +10,22 @@ Os modelos são **gerados por script no Blender**, nunca editados à mão. Um de
 | O quê | Gerador | Saída | Quem desenha |
 |---|---|---|---|
 | Veículos (12 tipos) | `tools/blender/carros.py` | `cpp/data/models/carros/` | `cpp/src/game/CarModels.cpp` |
-| Pessoas (28) | `tools/blender/pessoas.py` (+ `humano.py`, `pintura.py`) | `public/models/pessoas/` | `cpp/src/render/Multidao.cpp` |
+| Pessoas (36) | `blender/scripts/criar_personagem.py` → `tools/blender/pessoas.py` (+ `humano.py`, `pintura.py`) | `public/models/pessoas/` | `cpp/src/render/Multidao.cpp` |
 | Rua e posto (17 peças) | `tools/blender/mobiliario.py` | `cpp/data/models/rua/` | `cpp/src/map/Mobiliario.cpp` |
 | Peças de prédio (4) | `tools/blender/predios.py` | `cpp/data/models/rua/` | `cpp/src/map/Mobiliario.cpp` |
-| Protagonista | `tools/blender/andre.py` | `public/models/pessoas/andre.glb` | `cpp/src/render/Multidao.cpp` |
-| Aparência de cada pessoa | `tools/blender/catalogo.py` (só dados) | | |
+| Protagonista e corpos de fora | `blender/scripts/auto_rig.py` (+ `tools/blender/andre.py`) | `public/models/pessoas/andre.glb` | `cpp/src/render/Multidao.cpp` |
+| Aparência de cada pessoa | `tools/blender/catalogo.py` e `blender/characters/*.json` (só dados) | | |
 
-Comandos prontos (gerar tudo, `.blend` editável, LOD, colisores, otimizar, validar): `blender/scripts/` e `docs/blender.md`. Mixamo: `docs/mixamo.md`.
+Comandos prontos (gerar tudo, `.blend` editável, LOD, colisores, otimizar, validar): `blender/scripts/` e `docs/blender.md`. Pessoas, auto-rig e animações: `docs/personagens.md`. Mixamo: `docs/mixamo.md`.
 Depois de gerar, rode `optimize_models.py` e `validate_assets.py`; peça de rua nova também entra no enum de `Mobiliario.hpp`, em `NOMES` e em `conferir.py`.
 
 ## 1. Preparar (uma vez por máquina)
 
 ```bash
-python3 -m venv ~/bl && ~/bl/bin/pip install bpy==5.3.1 pygltflib pillow   # Blender como módulo do Python
-git clone https://github.com/makehumancommunity/mpfb2 ~/mpfb2              # corpo humano, dados CC0
-git -C ~/mpfb2 checkout 30c159e4632ce72a6c0c6ec9650987cf432608cc
-export MPFB_DADOS=~/mpfb2/src/mpfb/data
+bash blender/instalar.sh        # Blender (bpy 5.3.1), Rigify e MPFB2 em ~/.local/share/atj-estudio
 ```
+
+Depois, `bash blender/estudio.sh python SCRIPT` roda qualquer script com tudo ligado. Nos exemplos abaixo, `~/bl/bin/python` é esse Python.
 
 Carros não precisam do MakeHuman.
 
@@ -39,7 +38,8 @@ Carros não precisam do MakeHuman.
 
 Para o conjunto inteiro, rode 3 ou 4 processos ao mesmo tempo, cada um com alguns nomes.
 
-- **Mudar uma pessoa ou criar outra:** edite `catalogo.py`. Pessoa nova também entra em `pessoas.txt` (arquivo, gênero, escala).
+- **Mudar uma pessoa ou criar outra:** `bash blender/estudio.sh personagem modificar NOME campo=valor` ou `personagem novo ...`; a ficha e o `pessoas.txt` saem juntos.
+- **Refazer os clipes base** (`pessoas.py ... animacoes`) apaga a captura da CMU: rode `bash blender/estudio.sh livres --publicar` depois.
 - **Mudar a medida de um carro:** mude em `carros.py` **e** em `CarSpec` (`CarModels.cpp`). A colisão e a posição das rodas vêm de lá.
 
 ## 3. Olhar fora do jogo

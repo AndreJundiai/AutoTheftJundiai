@@ -5,14 +5,15 @@ Os `.blend` em `blender/vehicles/` e `blender/environment/` são gerados junto, 
 
 ## Instalar
 
-Blender 5.0 ou mais novo (testado só com o módulo 5.3.1), ou só o módulo do Python (foi com ele que tudo foi gerado e testado, na versão 5.3.1):
+No Linux (testado no Debian 11 e no Ubuntu 24.04), um comando instala tudo numa pasta só dele, sem `sudo`:
 
 ```bash
-python3 -m venv ~/bl && ~/bl/bin/pip install bpy==5.3.1 numpy pillow pygltflib
+bash blender/instalar.sh          # Blender 5.3.1 (módulo bpy), Rigify, MPFB2 e conferência
+bash blender/estudio.sh ajuda     # os comandos
 ```
 
-O módulo `bpy` pede Python 3.13 e GLIBC 2.28, então serve no Debian 11 (GLIBC 2.31), desde que você tenha o Python 3.13 (o do sistema é mais antigo).
-O Blender só é preciso para **gerar** modelos, não para jogar.
+Detalhes, versões e como criar personagens: `docs/personagens.md`. No Windows e no Mac, com Python 3.13: `pip install -r blender/requisitos.txt`.
+O Blender só é preciso para **gerar** modelos, não para jogar. Nos comandos abaixo, `~/bl/bin/python` é o Python do estúdio: `bash blender/estudio.sh python SCRIPT`.
 
 ## Refazer tudo
 
@@ -33,10 +34,12 @@ Se uma etapa falhar, o comando para, mostra o erro e sai com código 1.
 | `generate_lods.py arquivo.glb` | versão simples por redução automática (modelo editado à mão) | o próprio arquivo |
 | `optimize_models.py` | solda vértices, tira triângulo sem área, ordena para o cache da placa | os próprios arquivos |
 | `export_glb.py arquivo.blend` | `.blend` editado de volta para o jogo | `.glb` e medidas em `carros.txt` |
+| `criar_personagem.py`, `auto_rig.py`, `importar_animacao.py`, `animacoes_livres.py` | pessoas, esqueleto automático e animações | ver `personagens.md` |
 | `import_mixamo.py`, `retarget_animations.py` | animações e corpos do Mixamo | ver `mixamo.md` |
+| `testar_estudio.py`, `testar_auto_rig.py`, `testar_mixamo.py` | provas com gabarito | só relatório |
 | `validate_assets.py` | confere tudo; código 1 se houver erro | só relatório |
 
-As pessoas saem de `tools/blender/pessoas.py` e precisam dos dados do MakeHuman; passo a passo em `.claude/skills/graficos-3d/SKILL.md`.
+As pessoas saem de `tools/blender/pessoas.py`, com os dados do MakeHuman que o instalador traz.
 
 ## Editar um carro à mão
 

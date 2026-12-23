@@ -1,5 +1,7 @@
 # Animações e personagens do Mixamo
 
+> Não quer conta da Adobe? O projeto tem um caminho livre que faz o mesmo: `docs/personagens.md`.
+
 **Situação:** o importador está pronto e testado, mas **nenhum arquivo do Mixamo está no jogo**. O download exige entrar com uma conta da Adobe, e isso só
 você pode fazer. Enquanto isso o jogo usa clipes próprios para todas as ações: nada fica parado nem quebrado.
 

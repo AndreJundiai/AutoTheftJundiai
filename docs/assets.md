@@ -6,7 +6,8 @@ O jogo em C++ (`cpp/`) usa tudo. O jogo em JavaScript usa só as pessoas de `pub
 |---|---|---|---|
 | `cpp/data/models/carros/` | 12 veículos e `carros.txt` (dobradiça, volante e banco) | `blender/scripts/generate_vehicles.py` | `cpp/src/game/CarModels.cpp` |
 | `cpp/data/models/rua/` | 17 peças de rua, 4 peças de prédio e `colisores.txt` | `generate_urban_props.py`, `generate_buildings.py`, `generate_colliders.py` | `cpp/src/map/Mobiliario.cpp`, `cpp/src/ai/Semaforos.cpp` |
-| `public/models/pessoas/` | pessoas, `pessoas.txt` e animações | `tools/blender/pessoas.py`, `andre.py`, `clipes.py` | `cpp/src/render/Multidao.cpp` |
+| `public/models/pessoas/` | pessoas, `pessoas.txt` e animações | `blender/scripts/criar_personagem.py`, `auto_rig.py` e `animacoes_livres.py`, por cima de `tools/blender/pessoas.py`, `andre.py` e `clipes.py` | `cpp/src/render/Multidao.cpp` |
+| `blender/characters/` | ficha (JSON) das pessoas criadas ou mudadas por comando | `criar_personagem.py` | `tools/blender/catalogo.py` |
 | `blender/vehicles/`, `blender/environment/` | `.blend` editáveis | os mesmos scripts | só para edição |
 
 Montado pelo próprio jogo a partir do mapa, sem modelo pronto: prédios e casas, ruas, calçadas, meio-fio, faixas de pedestre, postes e fios, muros, árvores, cobertura do posto.
