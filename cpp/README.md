@@ -138,7 +138,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 
 ## Versão Android (APK)
 
-O CI compila a mesma base com o NDK (arm64-v8a, Android 8.0+, OpenGL ES 3.0) e publica
+O CI compila a mesma base com o NDK (arm64-v8a e armeabi-v7a, Android 8.0+, OpenGL ES 3.0) e publica
 `AutoTheftJundiai-cpp.apk` na Release `cpp-vN`, ao lado das versões de PC. O pacote é `br.jundiai.autotheft.cpp`,
 diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
 

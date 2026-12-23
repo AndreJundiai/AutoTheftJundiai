@@ -18,6 +18,7 @@ struct Estado {
   Texture2D brilho{};
   Vector3 pos[MAX + 1]{}; float d2[MAX + 1]{}; int n = 0;
   Vector3 halo[MAX_HALO]{}; int nHalo = 0;
+  Vector3 fixa[8]{}; int nFixa = 0; // lâmpadas de prédio (marquise do Dom Olívio): iluminam como os postes, sem halo
 };
 inline void load(Estado &s) {
   Image im = GenImageColor(64, 64, BLANK);
@@ -35,14 +36,16 @@ inline void atualizar(Estado &s, const Fog::State &fog, const Streamer *mapa, co
   if (noite <= 0.01f || !mapa || maxLuz <= 0) { SetShaderValue(fog.sh, fog.locNLuz, &zero, SHADER_UNIFORM_FLOAT); return; }
   const int cap = std::min(maxLuz, MAX) + 1; // a última só dá a distância em que a força zera
   const Vector3 f = Vector3Normalize(Vector3Subtract(cam.target, cam.position)), c = Vector3Add(cam.position, Vector3Scale(f, 22.f));
-  mapa->forEachLuz([&](const Vector3 &p) {
+  const auto candidata = [&](const Vector3 &p, bool comHalo) {
     const float dx = p.x - c.x, dz = p.z - c.z, d = dx * dx + dz * dz;
-    if (d < 220.f * 220.f && s.nHalo < MAX_HALO && (p.x - cam.position.x) * f.x + (p.z - cam.position.z) * f.z > 0) s.halo[s.nHalo++] = p;
+    if (comHalo && d < 220.f * 220.f && s.nHalo < MAX_HALO && (p.x - cam.position.x) * f.x + (p.z - cam.position.z) * f.z > 0) s.halo[s.nHalo++] = p;
     if (s.n == cap && d >= s.d2[cap - 1]) return;
     int k = s.n < cap ? s.n++ : cap - 1;
     while (k > 0 && s.d2[k - 1] > d) { s.d2[k] = s.d2[k - 1]; s.pos[k] = s.pos[k - 1]; --k; }
     s.d2[k] = d; s.pos[k] = p;
-  });
+  };
+  mapa->forEachLuz([&](const Vector3 &p) { candidata(p, true); });
+  for (int i = 0; i < s.nFixa; ++i) candidata(s.fixa[i], false);
   const float lim = s.n == cap ? std::sqrt(s.d2[cap - 1]) : 1e6f;
   const int n = std::min(s.n, cap - 1);
   float v[MAX * 4];

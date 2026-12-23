@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Monta o APK da versão C++ (sem Gradle): aapt2 (manifesto, ícone, assets) + libatj.so + zipalign + apksigner.
-# Uso: empacotar.sh <libatj.so> <saida.apk> [versionCode]
+# Uso: empacotar.sh <libatj.so de 64 bits> <saida.apk> [versionCode] [libatj.so de 32 bits]
+# O Android instala só a do aparelho: a de 32 bits é para os celulares baratos com Android 8 a 10 em 32 bits.
 # Assinatura: KS (keystore), KS_PASS e KS_ALIAS no ambiente (o CI usa os segredos do repositório ou a chave de debug).
 set -euo pipefail
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
-SO=$1; SAIDA=$2; VC=${3:-1}
+SO=$1; SAIDA=$2; VC=${3:-1}; SO32=${4:-}
 SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 [ -n "$SDK" ] || { echo "defina ANDROID_HOME (SDK do Android)"; exit 1; }
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
@@ -30,7 +31,8 @@ mkdir -p "$T/assets/video"; cp "$RAIZ/cpp/data/video/abertura.mpg" "$T/assets/vi
 # biblioteca do jogo, sem símbolos de depuração
 STRIP=$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-strip 2>/dev/null | head -1 || true)
 cp "$SO" "$T/apk/lib/arm64-v8a/libatj.so"
-[ -n "$STRIP" ] && "$STRIP" --strip-unneeded "$T/apk/lib/arm64-v8a/libatj.so"
+if [ -n "$SO32" ]; then mkdir -p "$T/apk/lib/armeabi-v7a"; cp "$SO32" "$T/apk/lib/armeabi-v7a/libatj.so"; fi
+if [ -n "$STRIP" ]; then for l in "$T"/apk/lib/*/libatj.so; do "$STRIP" --strip-unneeded "$l"; done; fi
 (cd "$T/apk" && zip -q -r "$T/base.apk" lib)
 
 "$BT/zipalign" -f -p 4 "$T/base.apk" "$T/alinhado.apk"

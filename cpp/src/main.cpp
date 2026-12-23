@@ -396,7 +396,7 @@ int main(int argc, char **argv) {
     for (int ch = 32; ch < 127; ++ch) cpsDom[nc++] = ch;
     for (int ch = 160; ch < 256; ++ch) if (ch != 0xAD) cpsDom[nc++] = ch; // 0xAD não existe na Inter
     Font fd = LoadFontEx(arquivo("fonts/Inter-Bold.otf", ATJ_MISSOES).c_str(), 150, cpsDom, nc);
-    dom.build(domPose, phys, fog.sh, fd);
+    if (dom.build(domPose, phys, fog.sh, fd)) luzes.nFixa = dom.lampadas(luzes.fixa);
     UnloadFont(fd);
   }
   float domX = 0, domZ = 0;

@@ -84,6 +84,8 @@ public:
   void caixa(float &x, float &z) const { pose.mundo(7.4f, -6.7f, x, z); }
   void porta(float &x, float &z) const { pose.mundo(0, 2.5f, x, z); }
   void inicio(float &x, float &z) const { pose.mundo(-2, DomCfg::SET - 9.5f, x, z); }
+  /** Lâmpadas da marquise que iluminam a calçada à noite; devolve quantas. */
+  int lampadas(Vector3 *v) const { int n = 0; for (float x : {-20.f, -4.f, 4.f, 20.f}) { v[n].y = pose.y + 3.f; pose.mundo(x, 2.2f, v[n].x, v[n].z); ++n; } return n; }
   /** Giro (yaw da câmera) para o André começar olhando a fachada. */
   float giroOlhandoLoja() const { return pose.h; }
 private:

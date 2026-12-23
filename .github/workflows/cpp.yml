@@ -112,13 +112,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Compilar a libatj.so (NDK, arm64-v8a, OpenGL ES 3.0)
+      - name: Compilar a libatj.so (NDK, 64 e 32 bits, OpenGL ES 3.0)
         run: |
           NDK="$ANDROID_NDK_LATEST_HOME"
           echo "NDK: $NDK"
-          cmake -S cpp -B cpp/build-android -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=cpp-v${{ github.run_number }} \
-            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
-          cmake --build cpp/build-android --target atj -j
+          for abi in arm64-v8a armeabi-v7a; do
+            cmake -S cpp -B cpp/build-android-$abi -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=cpp-v${{ github.run_number }} \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26
+            cmake --build cpp/build-android-$abi --target atj -j
+          done
           echo "ANDROID_NDK=$NDK" >> "$GITHUB_ENV"
       - name: Chave de assinatura
         env:
@@ -136,7 +138,7 @@ jobs:
             { echo "KS=$RUNNER_TEMP/debug.keystore"; echo "KS_ALIAS=androiddebugkey"; echo "KS_PASS=android"; } >> "$GITHUB_ENV"
           fi
       - name: Empacotar o APK
-        run: bash cpp/android/empacotar.sh cpp/build-android/libatj.so AutoTheftJundiai-cpp.apk ${{ github.run_number }}
+        run: bash cpp/android/empacotar.sh cpp/build-android-arm64-v8a/libatj.so AutoTheftJundiai-cpp.apk ${{ github.run_number }} cpp/build-android-armeabi-v7a/libatj.so
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -154,4 +156,4 @@ jobs:
           gh release create "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip android/*.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Auto Theft Jundiaí C++ v${{ github.run_number }}" \
-            --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; precisa de OpenGL ES 3.0 e celular de 64 bits). Linux (Debian 11, Ubuntu 20.04 ou mais novo, 64 bits): extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."
+            --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; Android 8 ou mais novo, 32 ou 64 bits, com OpenGL ES 3.0). Linux (Debian 11, Ubuntu 20.04 ou mais novo, 64 bits): extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."

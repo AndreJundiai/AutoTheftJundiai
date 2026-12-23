@@ -435,3 +435,34 @@ Cortar mobiliário distante: são 66 mil de 440 mil triângulos no MÉDIO, quase
 
 **Testes:** ctest 10/10 no PC, animação 3/3 no modo do celular, `npm test` 26/26, navegador a 779 MB (limite 1024). Controle testado com eventos simulados, sem aparelho.
 Números em `docs/performance.md`.
+
+## Rodada 16 — Frente do Dom Olívio, cena de amostra (2026-12-23)
+
+**Pedido:** gráficos semirrealistas, primeiro numa cena só, e Android 10 como aparelho mínimo.
+
+| Defeito | Correção |
+|---|---|
+| Letreiro da fachada lateral espelhado ("MOD") | eixo do texto corrigido; letras com espessura, acesas à noite |
+| Juntas e folhas quadriculadas ou quebradas de longe | materiais no shader, em metros: `Mat::PAINEL`, `VERDE`, `PEDRA`, `POLIDO`, `VITRINE`; mipmaps na textura |
+| Vidro só escurecia | espelha o céu e o contorno dos prédios conforme o ângulo |
+| Faixa de capim dentro da porta | soleira |
+| Interior escuro à noite | luz das lâmpadas; piso espelha as linhas do teto |
+| Calçada apagada à noite | quatro lâmpadas da marquise na lista de `render/Luzes` |
+| Capim borrado aos pés do jogador | fios de perto (ALTO e ULTRA), na cidade toda |
+
+**Medido** (servidor sem placa de vídeo, 1280×720, câmera parada, shader já em cache; ms da cena, antes → depois):
+
+| Câmera | BAIXO | ALTO |
+|---|---|---|
+| Porta | 41,6 → 42,8 (outra rodada: 43,7 → 46,6) | 101,9 → 108,7 |
+| Quina | 38,2 → 41,8 | 74,6 → 83,2 |
+
+O custo separado por efeito não saiu confiável: os executáveis com um material desligado mediram mais lentos que o completo. Numa placa de vídeo, medir com F3.
+A primeira execução de um shader novo inclui a compilação (61 ms na porta): aquecer antes de medir.
+
+**Defeito achado e não corrigido:** a loja (80 m) está em cima da Avenida Manoela Lacerda de Vergueiro; as duas pistas do mapa real passam por dentro dela.
+Há lugar livre em (125, 47), do outro lado da Rua do Retiro. Mudar mexe no mapa e nas missões: decisão do dono.
+
+**APK:** passa a levar também a biblioteca de 32 bits (armeabi-v7a), para celulares de Android 8 a 10 com sistema de 32 bits.
+
+**Captura:** `coletados/2026-12-23-dom-olivio-antes-depois.jpg`.

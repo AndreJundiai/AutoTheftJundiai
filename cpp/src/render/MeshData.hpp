@@ -16,7 +16,11 @@ namespace Mat { // materiais do shader do mundo (inf.x)
 constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VIDRO = 5, IGREJA = 6, MURO = 7,
                 TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18,
                 INTERIOR = 19, LUZ_INTERIOR = 20,
-                FOLHA = 21, LATARIA = 22, VIDRO_CARRO = 23, FAROL = 24, LANTERNA = 25; // interiores: luz das lâmpadas (sem sol nem sombra do telhado)
+                FOLHA = 21, LATARIA = 22, VIDRO_CARRO = 23, FAROL = 24, LANTERNA = 25, VIDRO_VAZADO = 26,
+                // fachadas modeladas (world/DomOlivio), uv em metros: painel de concreto com juntas, parede de folhas, pedra, piso polido (param = pé-direito), vitrine
+                PAINEL = 27, VERDE = 28, PEDRA = 29, POLIDO = 30, VITRINE = 31;
+                // INTERIOR: luz das lâmpadas, sem sol nem sombra do telhado; param 1 = usa a textura do modelo
+                // LISO: param -1 = sem a cor da pintura; -2 = também acende à noite (letreiro)
 }
 struct MeshData {
   std::vector<float> pos, nrm, uv, inf;
@@ -54,6 +58,10 @@ struct MeshData {
       pos.insert(pos.end(), {p[k].x, p[k].y, p[k].z}); nrm.insert(nrm.end(), {n[k].x, n[k].y, n[k].z});
       uv.insert(uv.end(), {0.f, v[k]}); inf.insert(inf.end(), {mat, param}); col.insert(col.end(), {c[k].r, c[k].g, c[k].b, alpha});
     }
+  }
+  /** Um vértice avulso (três fazem um triângulo): superfícies curvas com normal e uv próprios. */
+  void vert(Vector3 p, Vector3 n, Vector2 t, Color c) {
+    pos.insert(pos.end(), {p.x, p.y, p.z}); nrm.insert(nrm.end(), {n.x, n.y, n.z}); uv.insert(uv.end(), {t.x, t.y}); inf.insert(inf.end(), {mat, param}); col.insert(col.end(), {c.r, c.g, c.b, alpha});
   }
   void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cc, bool light = true) { tri(a, b, c, cc, light); tri(a, c, d, cc, light); }
   void quadUV(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ta, Vector2 tb, Vector2 tc, Vector2 td, Color cc) { triUV(a, b, c, ta, tb, tc, cc); triUV(a, c, d, ta, tc, td, cc); }

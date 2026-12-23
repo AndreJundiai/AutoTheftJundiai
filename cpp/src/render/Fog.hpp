@@ -148,7 +148,7 @@ void main() {
   vec3 V = camPos - fragPos; float dist = length(V); V /= dist;
   float dn = dist * fogDensity, f = clamp(1.0 - exp(-dn * dn), 0.0, 1.0), cl = max(dot(-V, sunDir), 0.0); cl *= cl;
   vec3 nev = fogColor + sunCol * uClarao * cl * cl;
-  if (f > 0.985 && m > 0.5) { finalColor = vec4(nev, m > 25.5 ? 0.0 : 1.0); return; }
+  if (f > 0.985 && m > 0.5) { finalColor = vec4(nev, (m > 25.5 && m < 26.5) || m > 30.5 ? 0.0 : 1.0); return; }
   vec2 uv = fragTexCoord;
   vec3 P = fragPos, N = normalize(fragNormal);
   vec3 vc = fragColor.rgb;
@@ -173,6 +173,7 @@ void main() {
       r = mix(r, min(L * uRecolor.xyz, vec3(1.0)), skin * (1.0 - blueish));
       c = pow(max(r, vec3(0.0)), vec3(1.0 / 2.2));
     }
+    if (fragInf.y < -1.5) emis = c * night * 0.9; // letreiro aceso
   } else if (m < 7.5) {
     // ---------------- FACHADAS (porte do wallMaterial do JS, com esquadrias, venezianas e sacadas) ----------------
     float zn = m - 1.0, hTop = fragInf.y;
@@ -301,7 +302,9 @@ void main() {
   } else if (m < 14.5) { // GRAMA; perto dos prédios (alfa baixo, ver ChunkBuilder::urbanizar) vira quintal de cimento e terra
     float n1 = vnoise(P.xz * 0.045), n2 = vnoise(P.xz * 0.6), n3 = vnoise(P.xz * 5.0), pert = 1.0 - clamp(max(wuv.x, length(fwidth(P.xz))) * 3.0 - 0.2, 0.0, 1.0);
     c = vc * (0.74 + 0.34 * n1) * (0.88 + 0.20 * n2) * (1.0 + (0.34 * n3 - 0.17) * pert);
-    c = mix(c, vec3(0.55, 0.52, 0.30), smoothstep(0.62, 0.9, vnoise(P.xz * 0.02 + 7.0)) * 0.40); // capim seco
+    c = mix(c, vec3(0.45, 0.44, 0.27), smoothstep(0.62, 0.9, vnoise(P.xz * 0.02 + 7.0)) * 0.36); // capim seco
+    float mt = uDetalhe * (1.0 - smoothstep(9.0, 24.0, dist)); // de perto: fios de capim em vez de borrão
+    if (mt > 0.0) { float fio = vnoise(vec2(P.x * 46.0 + P.z * 13.0, P.z * 11.0 - P.x * 4.0)) * 0.6 + vnoise(vec2(P.x * 9.0, P.z * 52.0 + P.x * 17.0)) * 0.4; c *= 1.0 + (fio - 0.5) * 1.15 * mt; }
     float urb = 1.0 - fragColor.a;
     if (urb > 0.01) {
       float k = smoothstep(0.30, 0.55, urb + (n2 - 0.5) * 0.35);
@@ -332,7 +335,7 @@ void main() {
   } else if (m < 18.5) { // meio-fio
     c = vec3(0.72, 0.71, 0.68) * (0.9 + 0.1 * hh(floor(P.xz * 3.0)));
   } else if (m < 20.5) { // INTERIOR (19) e lâmpada do teto (20): cor do vértice
-    c = vc;
+    c = vc; if (m < 19.5 && fragInf.y > 0.5) c *= texture(texture0, uv).rgb;
   } else if (m < 21.5) { // FOLHAGEM: tufos de folhas claros e escuros, borda recortada
     float f1 = vnoise(vec2(P.x + P.y * 0.7, P.z - P.y * 0.6) * 3.1), f2 = vnoise(vec2(P.x - P.y, P.z + P.y * 0.8) * 8.5);
     float folha = f1 * 0.55 + f2 * 0.45, beira = abs(dot(N, V));
@@ -348,8 +351,64 @@ void main() {
     c = vc; emis = vec3(1.0, 0.95, 0.8) * night * 1.4;
   } else if (m < 25.5) { // LANTERNA: posição à noite, forte no freio
     c = vc; emis = vec3(0.9, 0.06, 0.05) * (night * 0.7 + uLuzes.x * 1.3);
-  } else { // VIDRO transparente (carros de perto): escuro de frente, espelha o céu de lado
+  } else if (m < 26.5) { // VIDRO transparente (carros de perto): escuro de frente, espelha o céu de lado
     c = vc * 0.5; refl = 0.75; brilho = 1.0; alfa = 0.34 + 0.56 * pow(1.0 - abs(dot(V, N)), 2.5);
+  } else if (m < 27.5) { // PAINEL de concreto: placas de 1,5 m, junta funda e as diagonais em "V" da fachada
+    vec2 q = mod(uv, 1.5); vec2 e = min(q, 1.5 - q); float w = max(wuv.x, wuv.y);
+    float junta = 1.0 - faixa(q.x, 0.012, 1.488, wuv.x) * faixa(q.y, 0.012, 1.488, wuv.y);
+    vec2 g = mod(uv, vec2(12.0, 6.0)); float dv = (g.y - abs(g.x - 6.0)) * 0.7071, diag = faixa(dv, -0.03, 0.03, w);
+    vec2 id = floor(uv / 1.5);
+    c = vc * (0.93 + 0.07 * hh(id + 3.0)) * (0.95 + 0.07 * vnoise(uv * 2.3)) * (0.94 + 0.08 * vnoise(uv * 0.33));
+    c *= 1.0 - 0.13 * smoothstep(0.45, 0.9, vnoise(vec2(uv.x * 2.1, uv.y * 0.16))) * smoothstep(0.0, 1.3, e.y + 0.4); // escorrido de chuva
+    c *= (1.0 - 0.55 * junta) * (1.0 - 0.42 * diag);
+    float perto = 1.0 - smoothstep(18.0, 45.0, dist);
+    if (perto > 0.0) { // chanfro: a luz pega na quina de cada placa e do sulco
+      vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N)); vec2 b = smoothstep(vec2(0.05), vec2(0.012), e) * sign(q - 0.75);
+      float bd = smoothstep(0.09, 0.03, abs(dv)) * sign(dv);
+      N = normalize(N + (T * (b.x - bd * 0.5 * sign(6.0 - g.x)) + vec3(0.0, 1.0, 0.0) * (b.y - bd * 0.5)) * 0.45 * perto);
+    }
+    refl = 0.05;
+  } else if (m < 28.5) { // VERDE: jardim vertical e sebe, folha por folha (três camadas; a mais alta cobre as outras)
+    float px = max(wuv.x, wuv.y), longe = smoothstep(0.018, 0.075, px), alto = -1.0; vec3 fc = vec3(0.10, 0.15, 0.05); vec2 inc = vec2(0.0);
+    float mancha = vnoise(uv * 0.9), larga = vnoise(uv * 3.7);
+    if (longe < 1.0) for (int k = 0; k < 3; k++) {
+      float fk = float(k); vec2 p = mat2(0.82 - 0.41 * fk, 0.57 + 0.34 * fk, -0.57 - 0.34 * fk, 0.82 - 0.41 * fk) * uv * (8.5 + 2.0 * fk) + vec2(fk * 3.7, fk * 1.9), id = floor(p), q = p - id - 0.5;
+      float h1 = hh(id + fk * 17.0), h2 = hh(id.yx + fk * 5.0 + 2.0), a = h1 * 6.2832; vec2 r = vec2(cos(a) * q.x - sin(a) * q.y, sin(a) * q.x + cos(a) * q.y);
+      float corpo = 0.34 * (1.0 - 4.2 * r.x * r.x) - abs(r.y); // contorno da folha
+      if (corpo > 0.0 && h2 + fk * 0.25 > alto) {
+        alto = h2 + fk * 0.25; float nerv = 1.0 - 0.28 * smoothstep(0.035, 0.0, abs(r.y));
+        fc = mix(vec3(0.16, 0.26, 0.07), mix(vec3(0.33, 0.45, 0.12), vec3(0.55, 0.60, 0.25), step(0.72, h1)), h2) * (0.72 + 0.5 * smoothstep(0.0, 0.16, corpo)) * nerv;
+        inc = vec2(h1 - 0.5, h2 - 0.35) + vec2(0.0, r.y * 1.2);
+      }
+    }
+    fc = mix(fc, vec3(0.25, 0.34, 0.11) * (0.72 + 0.5 * larga), longe);
+    c = fc * vc * 1.45 * (0.72 + 0.5 * mancha) * (0.86 + 0.28 * larga);
+    vec3 T = normalize(abs(N.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), N));
+    N = normalize(N + (T * inc.x + cross(N, T) * inc.y) * 1.1 * (1.0 - longe));
+    emis = c * sunCol * 0.10 * pow(max(dot(-V, sunDir), 0.0), 2.0); brilho = 0.05 * (1.0 - longe) * step(0.0, alto); refl = 0.02;
+  } else if (m < 29.5) { // PEDRA assentada: fiadas de altura fixa, pedras de largura variada, junta funda
+    float fi = floor(uv.y / 0.21), x = uv.x / 0.42 + hh(vec2(fi, 3.0)) * 7.0, ix = floor(x), j0 = 0.22 * hh(vec2(ix, fi)), fx = x - ix;
+    if (fx < j0) { ix -= 1.0; fx += 1.0; }
+    float x0 = 0.22 * hh(vec2(ix, fi)), x1 = 1.0 + 0.22 * hh(vec2(ix + 1.0, fi)), fy = uv.y / 0.21 - fi; vec2 id = vec2(ix, fi);
+    vec2 e = vec2(min(fx - x0, x1 - fx) * 0.42, min(fy, 1.0 - fy) * 0.21) + (vnoise(uv * 14.0) - 0.5) * 0.012;
+    float pedra = smoothstep(0.004, 0.014 + max(wuv.x, wuv.y), min(e.x, e.y));
+    c = mix(vec3(0.30, 0.26, 0.21), mix(vec3(0.44, 0.35, 0.26), vec3(0.60, 0.52, 0.42), hh(id + 9.0)) * (0.80 + 0.36 * vnoise(uv * 11.0 + id)), pedra);
+    vec3 T = normalize(abs(N.y) > 0.7 ? vec3(1.0, 0.0, 0.0) : cross(vec3(0.0, 1.0, 0.0), N));
+    N = normalize(N + (T * smoothstep(0.05, 0.0, e.x) * sign(fx - (x0 + x1) * 0.5) + cross(N, T) * smoothstep(0.05, 0.0, e.y) * sign(fy - 0.5) + (vec3(hh(id), hh(id + 4.0), hh(id + 8.0)) - 0.5) * 0.35) * 0.7 * (1.0 - smoothstep(15.0, 40.0, dist)));
+  } else if (m < 30.5) { // PISO POLIDO: porcelanato de 1 m que espelha as linhas de luz do teto
+    vec2 q = fract(uv); float junta = 1.0 - faixa(q.x, 0.004, 0.996, wuv.x) * faixa(q.y, 0.004, 0.996, wuv.y);
+    c = vc * (0.95 + 0.05 * hh(floor(uv))) * (0.96 + 0.05 * vnoise(uv * 5.0)) * (1.0 - 0.28 * junta);
+    vec3 R = reflect(-V, N); float fr = 0.10 + 0.70 * pow(1.0 - max(dot(V, N), 0.0), 4.0);
+    mat2 J = mat2(dFdx(uv), dFdy(uv)) * inverse(mat2(dFdx(P.xz), dFdy(P.xz)) + mat2(1e-7, 0.0, 0.0, 1e-7)); // mundo → metros do piso
+    vec2 t = uv + J * (R.xz / max(R.y, 0.05)) * fragInf.y; float borrao = 0.12 + dist * 0.012;
+    float linha = smoothstep(0.17 + borrao, 0.17 - borrao * 0.5, abs(mod(t.x, 4.0) - 2.0)) * smoothstep(3.0, 2.6, abs(mod(t.y, 7.0) - 3.5));
+    emis = mix(vec3(0.30, 0.30, 0.31), vec3(1.0, 0.97, 0.9), linha) * fr; c *= 1.0 - fr;
+  } else { // VITRINE: transparente de frente; de lado espelha o céu, o chão e o contorno dos prédios do outro lado da rua
+    vec3 R = reflect(-V, N); float fr = 0.07 + 0.80 * pow(1.0 - abs(dot(V, N)), 3.0), az = atan(R.x, R.z) * 9.0;
+    float predios = step(R.y, 0.04 + 0.20 * hh(vec2(floor(az), 7.0)) + 0.05 * hh(vec2(floor(az * 2.7), 2.0)));
+    vec3 ref = R.y < 0.0 ? ambGround * 0.35 : mix(mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)), fogColor * vec3(0.50, 0.49, 0.50), predios * 0.85);
+    float gl = pow(max(dot(R, sunDir), 0.0), 420.0);
+    finalColor = vec4(mix((ref * fr + vc * 0.05) / (fr + 0.05) + sunCol * gl * 2.0 * (1.0 - night), nev, f), clamp(fr + 0.05 + gl, 0.0, 0.95)); return;
   }
   if (m < 0.5) { float pt = floor((fragInf.x - m) * 20.0 + 0.5); if (pt > 8.5) emis = vc * 0.75; else if (pt > 6.5) emis = vec3(1.0, 0.45, 0.04) * 1.2 * (pt < 7.5 ? uLuzes.y : uLuzes.z); } // setas
 
@@ -381,8 +440,8 @@ void main() {
   vec3 luz = amb * (1.0 + 0.6 * (1.0 - sh) * (1.0 - night)) + sunCol * nd * sh; // de dia a sombra recebe luz rebatida da rua
   if (night > 0.01) luz += luzesDaNoite(P, N) * night;
   vec3 col = c * luz + emis;
-  if (m > 18.5 && m < 20.5) { // dentro dos prédios: luz branca-quente das lâmpadas, de cima, sem sol nem sombra do telhado
-    col = m > 19.5 ? c * 1.35 : c * (vec3(1.0, 0.97, 0.9) * (0.72 + 0.28 * (N.y * 0.5 + 0.5)));
+  if ((m > 18.5 && m < 20.5) || (m > 29.5 && m < 30.5)) { // dentro dos prédios: luz branca-quente das lâmpadas, de cima, sem sol nem sombra do telhado
+    col = m > 29.5 ? c * 0.96 + emis : m > 19.5 ? c * 1.35 : c * (vec3(1.0, 0.97, 0.9) * (0.72 + 0.28 * (N.y * 0.5 + 0.5)));
   }
   if (uMolhado > 0.0 && night > 0.05 && m > 11.5 && m < 13.5) col += luzNoMolhado(P, N, V, mix(26.0, 90.0, poca)) * (uMolhado * night * (0.30 + 0.55 * poca));
   if (refl > 0.0) {

@@ -70,8 +70,8 @@ DomPose DomPose::achar(const std::vector<RoadPiece> &pistas, const std::vector<s
 namespace {
 constexpr int A = 1024;
 struct Reg { float x, y, w, h; };
-constexpr Reg FACHADA{0, 0, 512, 256}, LOGO{512, 0, 512, 256}, FOLHA{0, 256, 256, 256}, PEDRA{256, 256, 256, 128}, SEBE{256, 384, 256, 128},
-              PISO{512, 256, 256, 256}, TETO{768, 256, 256, 256}, VAGA{512, 512, 256, 256}, BRANCO{1000, 1000, 16, 16};
+// painéis, folhas, pedra e pisos são do shader (Mat::PAINEL...): aqui só o que tem desenho próprio
+constexpr Reg LOGO{0, 0, 1024, 512}, BRANCO{960, 960, 32, 32};
 constexpr Reg PRAT[3] = {{0, 512, 512, 128}, {0, 640, 512, 128}, {0, 768, 512, 128}};
 inline Reg placa(int k) { return Reg{768, 512 + 64.f * k, 256, 64}; }
 const char *PLACAS[6] = {"HORTIFRUTI", "PADARIA", "AÇOUGUE", "BEBIDAS", "MERCEARIA", "CAIXAS"};
@@ -82,13 +82,6 @@ unsigned rnd(unsigned &s) { s = s * 1664525u + 1013904223u; return s >> 8; }
 float rf(unsigned &s) { return float(rnd(s) & 0xffff) / 65535.f; }
 
 void rect(Image &im, float x, float y, float w, float h, Color c) { ImageDrawRectangle(&im, int(x), int(y), int(w), int(h), c); }
-// sujeira/variação em pontinhos (como os Math.random do canvas)
-void pontos(Image &im, Reg r, int n, int v0, int dv, int alpha, unsigned &s, int tam = 2) {
-  for (int i = 0; i < n; ++i) {
-    const unsigned char v = (unsigned char)(v0 + int(rf(s) * dv));
-    rect(im, r.x + rf(s) * (r.w - tam), r.y + rf(s) * (r.h - tam), float(tam), float(tam), Color{v, v, (unsigned char)std::max(0, v - 4), (unsigned char)alpha});
-  }
-}
 void texto(Image &im, const Font &f, const char *t, float x, float y, float tam, Color c, bool centro = false, float larg = 0) {
   if (centro) x += (larg - MeasureTextEx(f, t, tam, 0).x) * 0.5f;
   ImageDrawTextEx(&im, f, t, Vector2{x, y}, tam, 0, c);
@@ -96,45 +89,12 @@ void texto(Image &im, const Font &f, const char *t, float x, float y, float tam,
 
 Image gerarAtlas(const Font &f) {
   Image im = GenImageColor(A, A, BLANK);
-  unsigned s = 12345;
-  // painéis de concreto claro com juntas e as diagonais em "V"
-  rect(im, FACHADA.x, FACHADA.y, FACHADA.w, FACHADA.h, Color{217, 215, 210, 255});
-  pontos(im, FACHADA, 2600, 200, 30, 90, s);
-  for (int k = 0; k < 4; ++k) rect(im, 0, k * 64.f, 512, 2, Color{120, 118, 112, 190});
-  for (int k = 0; k < 8; ++k) rect(im, k * 64.f, 0, 2, 256, Color{120, 118, 112, 190});
-  ImageDrawLineEx(&im, Vector2{0, 0}, Vector2{256, 256}, 5, Color{150, 148, 142, 230});
-  ImageDrawLineEx(&im, Vector2{256, 256}, Vector2{512, 0}, 5, Color{150, 148, 142, 230});
-  // letreiro: selo vermelho "EMPÓRIO", "DOM" azul grande e "olivio" embaixo (fundo transparente)
-  rect(im, LOGO.x + 60, LOGO.y + 15, 150, 40, VERMELHO);
-  texto(im, f, "EMPÓRIO", LOGO.x + 66, LOGO.y + 17, 34, WHITE, true, 138);
-  texto(im, f, "DOM", LOGO.x + 49, LOGO.y + 58, 150, Color{0, 0, 0, 60});
-  texto(im, f, "DOM", LOGO.x + 45, LOGO.y + 54, 150, AZUL);
-  texto(im, f, "olivio", LOGO.x + 180, LOGO.y + 190, 58, AZUL);
-  // jardim vertical
-  rect(im, FOLHA.x, FOLHA.y, FOLHA.w, FOLHA.h, Color{61, 93, 34, 255});
-  for (int i = 0; i < 1600; ++i) {
-    const float r = rf(s);
-    const Color c = r < 0.35f ? Color{185, 194, 90, 255} : r < 0.7f ? Color{110, 143, 44, 255} : Color{47, 77, 27, 255};
-    ImageDrawCircle(&im, int(FOLHA.x + 3 + rf(s) * 250), int(FOLHA.y + 3 + rf(s) * 250), int(2 + rf(s) * 3), c);
-  }
-  // muro de pedra
-  rect(im, PEDRA.x, PEDRA.y, PEDRA.w, PEDRA.h, Color{106, 90, 72, 255});
-  for (int row = 0; row < 4; ++row)
-    for (int x = (row % 2) * -20; x < 256; x += 44) {
-      const unsigned char v = (unsigned char)(rf(s) * 40);
-      const float x0 = std::max(0.f, float(x + 2)), x1 = std::min(254.f, float(x + 42));
-      if (x1 > x0) rect(im, PEDRA.x + x0, PEDRA.y + row * 32.f + 2, x1 - x0, 28, Color{(unsigned char)(120 + v), (unsigned char)(100 + v), (unsigned char)(78 + v), 255});
-    }
-  // sebe
-  rect(im, SEBE.x, SEBE.y, SEBE.w, SEBE.h, Color{47, 84, 32, 255});
-  for (int i = 0; i < 1800; ++i) { const float v = rf(s); rect(im, SEBE.x + rf(s) * 252, SEBE.y + rf(s) * 125, 3, 2, Color{(unsigned char)(40 + v * 50), (unsigned char)(80 + v * 60), (unsigned char)(30 + v * 20), 255}); }
-  // piso cerâmico
-  rect(im, PISO.x, PISO.y, PISO.w, PISO.h, Color{232, 228, 220, 255});
-  pontos(im, PISO, 900, 210, 30, 128, s);
-  for (int i = 0; i <= 4; ++i) { rect(im, PISO.x + std::min(254, i * 64), PISO.y, 2, 256, Color{189, 182, 170, 255}); rect(im, PISO.x, PISO.y + std::min(254, i * 64), 256, 2, Color{189, 182, 170, 255}); }
-  // teto com luminárias
-  rect(im, TETO.x, TETO.y, TETO.w, TETO.h, Color{74, 76, 80, 255});
-  for (int x : {40, 160}) rect(im, TETO.x + x, TETO.y + 20, 56, 216, Color{255, 250, 240, 255});
+  // letreiro: selo vermelho "EMPÓRIO", "DOM" azul grande e "olivio" embaixo (fundo transparente, já na cor: a borda não escurece)
+  rect(im, LOGO.x, LOGO.y, LOGO.w, LOGO.h, Color{43, 63, 143, 0});
+  rect(im, LOGO.x + 120, LOGO.y + 30, 300, 80, VERMELHO);
+  texto(im, f, "EMPÓRIO", LOGO.x + 132, LOGO.y + 34, 68, WHITE, true, 276);
+  texto(im, f, "DOM", LOGO.x + 90, LOGO.y + 108, 300, AZUL);
+  texto(im, f, "olivio", LOGO.x + 360, LOGO.y + 380, 116, AZUL);
   // prateleiras cheias de embalagens (3 variações)
   const Color pal[3][7] = {{{217, 75, 75, 255}, {240, 180, 41, 255}, {46, 139, 87, 255}, {63, 127, 214, 255}, {255, 255, 255, 255}, {229, 122, 161, 255}, {255, 122, 0, 255}},
                            {{30, 158, 158, 255}, {107, 79, 163, 255}, {255, 255, 255, 255}, {63, 127, 214, 255}, {155, 209, 75, 255}, {242, 242, 242, 255}, {240, 180, 41, 255}},
@@ -153,18 +113,13 @@ Image gerarAtlas(const Font &f) {
       x += bw; ++k;
     }
   }
-  // estacionamento: asfalto com as linhas das vagas (2,5 m de largura numa textura de 10 m)
-  rect(im, VAGA.x, VAGA.y, VAGA.w, VAGA.h, Color{70, 71, 74, 255});
-  pontos(im, VAGA, 1400, 60, 40, 160, s);
-  for (int k = 0; k < 4; ++k) rect(im, VAGA.x + 2 + k * 64.f, VAGA.y + 8, 4, 104, Color{225, 225, 220, 255});
-  for (int k = 0; k < 4; ++k) rect(im, VAGA.x + 2 + k * 64.f, VAGA.y + 144, 4, 104, Color{225, 225, 220, 255});
   // placas das seções
   for (int k = 0; k < 6; ++k) {
     const Reg r = placa(k);
     rect(im, r.x, r.y, r.w, r.h, COR_PLACA[k]);
     texto(im, f, PLACAS[k], r.x, r.y + 12, 38, WHITE, true, r.w);
   }
-  rect(im, BRANCO.x - 8, BRANCO.y - 8, 32, 32, WHITE);
+  rect(im, BRANCO.x - 16, BRANCO.y - 16, 64, 64, WHITE);
   return im;
 }
 
@@ -173,11 +128,55 @@ struct Obra {
   const DomPose &p;
   MeshData *M = nullptr;
   Vector3 W(float lx, float ly, float lz) const { float x, z; p.mundo(lx, lz, x, z); return Vector3{x, p.y + ly, z}; }
+  /** Material do shader (uv em metros) nas próximas faces de `liso`; volta para a textura no fim. */
+  void liso(float mat, float x, float y, float z, float hx, float hy, float hz, Color c, int faces = 0x37, float param = 0) {
+    M->mat = mat; M->param = param; metros = true; box(x, y, z, hx, hy, hz, BRANCO, 0, c, faces); metros = false; M->mat = Mat::LISO; M->param = -1;
+  }
+  bool metros = false;
+  /** Parede de folhas: malha de nu × nv com calombos para fora; as bordas ficam no lugar. Canto o, eixos u e v, normal n (unitários, locais). */
+  void folhas(Vector3 o, Vector3 u, Vector3 v, float U, float V, Vector3 n, float fundo, Color c, unsigned semente, bool bordaSolta = false) {
+    const int nu = std::max(2, int(U / 0.45f)), nv = std::max(2, int(V / 0.45f)); unsigned s = semente;
+    std::vector<float> h(std::size_t((nu + 1) * (nv + 1)));
+    for (int j = 0; j <= nv; ++j) for (int i = 0; i <= nu; ++i) h[std::size_t(j * (nu + 1) + i)] = !bordaSolta && (i == 0 || j == 0 || i == nu || j == nv) ? 0.f : fundo * rf(s);
+    auto H = [&](int i, int j) { return h[std::size_t(std::clamp(j, 0, nv) * (nu + 1) + std::clamp(i, 0, nu))]; };
+    const float du = U / nu, dv = V / nv;
+    M->mat = Mat::VERDE; M->param = 0;
+    for (int j = 0; j < nv; ++j) for (int i = 0; i < nu; ++i) {
+      Vector3 P[4], N[4]; Vector2 T[4];
+      const int I[4] = {i, i + 1, i + 1, i}, J[4] = {j, j, j + 1, j + 1};
+      for (int k = 0; k < 4; ++k) {
+        const float a = I[k] * du, b = J[k] * dv, q = H(I[k], J[k]), gu = (H(I[k] + 1, J[k]) - H(I[k] - 1, J[k])) / (2 * du), gv = (H(I[k], J[k] + 1) - H(I[k], J[k] - 1)) / (2 * dv);
+        P[k] = W(o.x + u.x * a + v.x * b + n.x * q, o.y + u.y * a + v.y * b + n.y * q, o.z + u.z * a + v.z * b + n.z * q);
+        const float nx = n.x - u.x * gu - v.x * gv, ny = n.y - u.y * gu - v.y * gv, nz = n.z - u.z * gu - v.z * gv, l = 1.f / std::sqrt(nx * nx + ny * ny + nz * nz);
+        N[k] = Vector3{(nx * p.c + nz * p.s) * l, ny * l, (-nx * p.s + nz * p.c) * l}; T[k] = {o.x + o.z + a, o.y + b};
+      }
+      const float cx = u.y * v.z - u.z * v.y, cy = u.z * v.x - u.x * v.z, cz = u.x * v.y - u.y * v.x; const bool vira = cx * n.x + cy * n.y + cz * n.z < 0;
+      static const int A1[6] = {0, 1, 2, 0, 2, 3}, B1[6] = {0, 2, 1, 0, 3, 2};
+      for (int k = 0; k < 6; ++k) { const int q = vira ? B1[k] : A1[k]; M->vert(P[q], N[q], T[q], c); }
+    }
+    M->mat = Mat::LISO; M->param = -1;
+  }
+  /** Letreiro com espessura: camadas recortadas pela textura, da parede para fora; as de trás escuras fazem a lateral das letras. */
+  void letreiro(Vector3 o, Vector3 u, float U, float V, Vector3 n, Reg r) {
+    constexpr int CAM = 6;
+    for (int k = 0; k < CAM; ++k) {
+      const float d = 0.02f + 0.02f * float(k); M->param = k == CAM - 1 ? -2.f : -1.f;
+      face({o.x + n.x * d, o.y, o.z + n.z * d}, u, {0, 1, 0}, U, V, n, r, 0, 0, k == CAM - 1 ? WHITE : Color{178, 178, 186, 255});
+    }
+    M->param = -1;
+  }
   // retângulo: canto o, eixos u (U m) e v (V m), normal para fora n (tudo local); a textura repete a cada tu × tv metros
   // (0 = estica a região uma vez). Cada célula repetida vira um quad (a atlas não repete sozinha).
   void face(Vector3 o, Vector3 u, Vector3 v, float U, float V, Vector3 n, Reg r, float tu, float tv, Color c) {
     const Vector3 cr{u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x};
     const bool vira = cr.x * n.x + cr.y * n.y + cr.z * n.z < 0;
+    if (metros) { // material do shader: uma face só, uv em metros a partir do chão
+      const float b0 = std::fabs(v.y) > 0.5f ? o.y : 0.f;
+      auto Q = [&](float a, float b) { return W(o.x + u.x * a + v.x * b, o.y + u.y * a + v.y * b, o.z + u.z * a + v.z * b); };
+      const Vector3 A0 = Q(0, 0), B0 = Q(U, 0), C0 = Q(U, V), D0 = Q(0, V); const Vector2 tA{0, b0}, tB{U, b0}, tC{U, b0 + V}, tD{0, b0 + V};
+      if (!vira) M->quadUV(A0, B0, C0, D0, tA, tB, tC, tD, c); else M->quadUV(A0, D0, C0, B0, tA, tD, tC, tB, c);
+      return;
+    }
     const float su = tu > 0 ? tu : U, sv = tv > 0 ? tv : V;
     const int nu = std::max(1, int(std::ceil(U / su - 1e-3f))), nv = std::max(1, int(std::ceil(V / sv - 1e-3f)));
     const float px = 1.f / A;
@@ -218,8 +217,9 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
   Image im = gerarAtlas(fonte);
   atlas = LoadTextureFromImage(im);
   UnloadImage(im);
-  SetTextureFilter(atlas, TEXTURE_FILTER_BILINEAR);
+  GenTextureMipmaps(&atlas); SetTextureFilter(atlas, TEXTURE_FILTER_TRILINEAR); // sem mipmap, letreiro e embalagens cintilavam de longe
   MeshData mFora, mDentro, mVidro;
+  for (MeshData *m : {&mFora, &mDentro, &mVidro}) m->param = -1;
   Obra o{pose};
   std::vector<float> col; // colisores: (lx, lz, hx, hz)
   auto colisor = [&](float lx, float lz, float hx, float hz) { col.insert(col.end(), {lx, lz, hx, hz}); };
@@ -227,48 +227,90 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
   // ================= EXTERIOR =================
   o.M = &mFora;
   const float T = 0.3f, DOOR = 7, AW = 4;
-  const Color branco = WHITE;
+  const Color branco = WHITE, painel = hex(0xdad7d0);
   o.cor(0, -0.75f, -D / 2, W / 2 + 0.2f, 0.75f, D / 2 + 0.2f, hex(0xa9a59c), 0x33); // embasamento (esconde o relevo nas bordas)
-  o.box(0, 3.4f + (H - 3.4f) / 2, -T / 2, W / 2, (H - 3.4f) / 2, T / 2, FACHADA, 12, branco, TODAS, 6);  // frente, acima da vitrine
-  o.box(-W / 2 + T / 2, H / 2, -D / 2, T / 2, H / 2, D / 2, FACHADA, 12, branco, TODAS, 6);              // laterais e fundo
-  o.box(W / 2 - T / 2, H / 2, -D / 2, T / 2, H / 2, D / 2, FACHADA, 12, branco, TODAS, 6);
-  o.box(0, H / 2, -D + T / 2, W / 2, H / 2, T / 2, FACHADA, 12, branco, TODAS, 6);
-  o.box(-W / 2 + 6, 1.7f, -T / 2, 6, 1.7f, T / 2, FACHADA, 12, branco, TODAS, 6);                          // trecho cego atrás do jardim
+  o.liso(Mat::PAINEL, 0, 3.4f + (H - 3.4f) / 2, -T / 2, W / 2, (H - 3.4f) / 2, T / 2, painel, TODAS);  // frente, acima da vitrine
+  o.liso(Mat::PAINEL, -W / 2 + T / 2, H / 2, -D / 2, T / 2, H / 2, D / 2, painel, TODAS);              // laterais e fundo
+  o.liso(Mat::PAINEL, W / 2 - T / 2, H / 2, -D / 2, T / 2, H / 2, D / 2, painel, TODAS);
+  o.liso(Mat::PAINEL, 0, H / 2, -D + T / 2, W / 2, H / 2, T / 2, painel, TODAS);
+  o.liso(Mat::PAINEL, -W / 2 + 6, 1.7f, -T / 2, 6, 1.7f, T / 2, painel, TODAS);                          // trecho cego atrás do jardim
   // platibanda, cantoneiras e teto branco
   const Color platib = hex(0xf2f2ee);
   o.cor(0, H + 0.1f, 0, W / 2 + 0.3f, 0.3f, 0.3f, platib, TODAS); o.cor(0, H + 0.1f, -D, W / 2 + 0.3f, 0.3f, 0.3f, platib, TODAS);
   o.cor(-W / 2, H + 0.1f, -D / 2, 0.3f, 0.3f, D / 2, platib, TODAS); o.cor(W / 2, H + 0.1f, -D / 2, 0.3f, 0.3f, D / 2, platib, TODAS);
   o.cor(0, H - 0.1f, -D / 2, W / 2, 0.1f, D / 2, hex(0xe9e9e4), 4);
-  // marquise vermelha (frente + lateral esquerda) com colunas finas
-  o.cor(6, 3.55f, AW / 2, (W - 12) / 2, 0.275f, AW / 2, VERMELHO, TODAS);
-  o.cor(-W / 2 - AW / 2, 3.55f, -D * 0.4f, AW / 2, 0.275f, D * 0.4f, VERMELHO, TODAS);
-  for (float x = -W / 2 + 14; x <= W / 2 - 2; x += 8) o.cor(x, 1.65f, AW - 0.3f, 0.09f, 1.65f, 0.09f, hex(0xdedede), 0x33);
-  for (float z = -4; z >= -D * 0.8f; z -= 8) o.cor(-W / 2 - AW + 0.3f, 1.65f, z, 0.09f, 1.65f, 0.09f, hex(0xdedede), 0x33);
+  // marquise de chapa vermelha (frente + lateral esquerda): pintura que reflete, friso branco, forro claro com luminárias e colunas finas
+  o.liso(Mat::LATARIA, 6, 3.58f, AW / 2, (W - 12) / 2, 0.275f, AW / 2, VERMELHO, 0x17);
+  o.liso(Mat::LATARIA, -W / 2 - AW / 2, 3.58f, -D * 0.4f, AW / 2, 0.275f, D * 0.4f, VERMELHO, 0x37);
+  o.cor(6, 3.29f, AW / 2, (W - 12) / 2 - 0.04f, 0.03f, AW / 2 - 0.04f, hex(0xcfccc4), TODAS);
+  o.cor(-W / 2 - AW / 2, 3.29f, -D * 0.4f, AW / 2 - 0.04f, 0.03f, D * 0.4f - 0.04f, hex(0xcfccc4), TODAS);
+  o.cor(6, 3.87f, AW - 0.03f, (W - 12) / 2 + 0.03f, 0.03f, 0.06f, hex(0xf2f2ee), TODAS);
+  o.cor(-W / 2 - AW + 0.03f, 3.87f, -D * 0.4f, 0.06f, 0.03f, D * 0.4f + 0.03f, hex(0xf2f2ee), TODAS);
+  for (float x = -W / 2 + 14; x <= W / 2 - 2; x += 8) {
+    o.cor(x, 1.65f, AW - 0.3f, 0.07f, 1.65f, 0.07f, hex(0xdedede), 0x33); o.cor(x, 0.12f, AW - 0.3f, 0.16f, 0.03f, 0.16f, hex(0x8d8f92), 0x37);
+    o.liso(Mat::POSTE_LUZ, x + 4, 3.25f, 1.9f, 0.55f, 0.012f, 0.12f, hex(0xf6f2e6), TODAS);
+  }
+  for (float z = -4; z >= -D * 0.8f; z -= 8) { o.cor(-W / 2 - AW + 0.3f, 1.65f, z, 0.07f, 1.65f, 0.07f, hex(0xdedede), 0x33); o.liso(Mat::POSTE_LUZ, -W / 2 - 1.9f, 3.25f, z - 3.f, 0.12f, 0.012f, 0.55f, hex(0xf6f2e6), TODAS); }
   // montantes da vitrine
   const float gx0 = -W / 2 + 12;
   for (float x = gx0; x <= W / 2; x += 2.5f) if (std::fabs(x) > DOOR / 2) o.cor(x, 1.65f, -0.05f, 0.035f, 1.65f, 0.05f, hex(0x2a2d31), 0x33);
   o.cor(6, 3.32f, -0.05f, (W - 12) / 2, 0.05f, 0.06f, hex(0x2a2d31), TODAS);
+  o.cor(gx0 / 2 - DOOR / 4, 0.12f, -0.05f, (-DOOR / 2 - gx0) / 2, 0.12f, 0.07f, hex(0x2a2d31), 0x37); o.cor(W / 4 + DOOR / 4, 0.12f, -0.05f, (W / 2 - DOOR / 2) / 2, 0.12f, 0.07f, hex(0x2a2d31), 0x37); // rodapé do caixilho
+  for (float x : {-DOOR / 2, DOOR / 2}) o.cor(x, 1.6f, 0.f, 0.1f, 1.6f, 0.22f, hex(0x9a9da1), TODAS); // pórtico da entrada e o trilho da porta automática
+  o.cor(0, 3.05f, 0.f, DOOR / 2, 0.2f, 0.22f, hex(0x9a9da1), TODAS);
   // jardim vertical na quina (frente e lateral)
-  o.box(-W / 2 + 5.2f, (H - 0.6f) / 2, 0.15f, 5, (H - 0.6f) / 2, 0.125f, FOLHA, 3, branco, TODAS);
-  o.box(-W / 2 - 0.15f, (H - 0.6f) / 2, -3.6f, 0.125f, (H - 0.6f) / 2, 3.5f, FOLHA, 3, branco, TODAS);
-  // letreiro nas duas fachadas
-  o.face({-W / 2 + 15, 4.1f, 0.06f}, {1, 0, 0}, {0, 1, 0}, 14, 7, {0, 0, 1}, LOGO, 0, 0, branco);
-  o.face({-W / 2 - 0.36f, 4.1f, -D * 0.45f + 7}, {0, 0, -1}, {0, 1, 0}, 14, 7, {-1, 0, 0}, LOGO, 0, 0, branco);
+  const Color folha = hex(0xffffff), folhaSebe = hex(0xc4d8b8);
+  o.folhas({-W / 2 + 0.2f, 0, 0.05f}, {1, 0, 0}, {0, 1, 0}, 10, H - 0.6f, {0, 0, 1}, 0.42f, folha, 11);
+  o.folhas({-W / 2 - 0.05f, 0, -7.1f}, {0, 0, 1}, {0, 1, 0}, 7, H - 0.6f, {-1, 0, 0}, 0.42f, folha, 23);
+  // letreiro nas duas fachadas (na lateral, o eixo do texto corre para a rua: ao contrário ele saía espelhado)
+  o.letreiro({-W / 2 + 15, 4.3f, 0.f}, {1, 0, 0}, 14, 7, {0, 0, 1}, LOGO);
+  o.letreiro({-W / 2, 4.3f, -D * 0.45f - 7}, {0, 0, 1}, 14, 7, {-1, 0, 0}, LOGO);
   // muro de pedra com sebe junto à calçada (com o caminho da entrada aberto)
   const float z0 = SET - 8.5f;
   const float segs[2][2] = {{-W / 2, -4}, {4, W / 2}};
   for (const auto &sg : segs) {
     const float a = sg[0], b = sg[1];
-    o.box((a + b) / 2, 0.2f, z0, (b - a) / 2, 0.65f, 0.8f, PEDRA, 2, branco, TODAS);
-    o.box((a + b) / 2, 1.45f, z0, (b - a) / 2, 0.55f, 0.65f, SEBE, 2, branco, TODAS);
+    o.liso(Mat::PEDRA, (a + b) / 2, 0.2f, z0, (b - a) / 2, 0.65f, 0.8f, branco, TODAS); o.cor((a + b) / 2, 0.88f, z0, (b - a) / 2 + 0.04f, 0.035f, 0.85f, hex(0xa39c90), TODAS); // pingadeira
+    const float L = b - a, y0 = 0.9f, y1 = 1.85f, hz = 0.55f; // sebe podada com calombos: frente, fundo, topo e pontas
+    o.folhas({a, y0, z0 + hz}, {1, 0, 0}, {0, 1, 0}, L, y1 - y0, {0, 0, 1}, 0.16f, folhaSebe, 31); o.folhas({a, y0, z0 - hz}, {1, 0, 0}, {0, 1, 0}, L, y1 - y0, {0, 0, -1}, 0.16f, folhaSebe, 37);
+    o.folhas({a, y1, z0 - hz}, {1, 0, 0}, {0, 0, 1}, L, 2 * hz, {0, 1, 0}, 0.18f, folhaSebe, 41);
+    o.folhas({a, y0, z0 - hz}, {0, 0, 1}, {0, 1, 0}, 2 * hz, y1 - y0, {-1, 0, 0}, 0.1f, folhaSebe, 43); o.folhas({b, y0, z0 - hz}, {0, 0, 1}, {0, 1, 0}, 2 * hz, y1 - y0, {1, 0, 0}, 0.1f, folhaSebe, 47);
     colisor((a + b) / 2, z0, (b - a) / 2, 0.8f);
   }
   // calçada interna (concreto) do muro até a fachada
-  o.cor(0, 0.0f, (z0 - 0.8f) / 2, (W + 8) / 2, 0.1f, (z0 - 0.8f) / 2, hex(0xb8b4ab), 0x34);
+  o.liso(Mat::CALCADA, 0, 0.0f, (z0 - 0.8f) / 2, (W + 8) / 2, 0.1f, (z0 - 0.8f) / 2, branco, 0x34);
+  o.cor(0, 0.06f, -0.16f, DOOR / 2, 0.062f, 0.2f, hex(0x8d8f92), 4); // soleira
+  o.cor(0, 0.108f, 1.3f, 2.6f, 0.01f, 0.9f, hex(0x34363a), 4); // capacho
+  // vasos ao lado da porta, bancos e a fila de carrinhos, encostados na vitrine
+  for (float x : {-5.2f, 5.2f}) {
+    o.cor(x, 0.42f, 0.95f, 0.42f, 0.32f, 0.42f, hex(0x6d6e70), TODAS); colisor(x, 0.95f, 0.42f, 0.42f);
+    o.folhas({x - 0.4f, 0.72f, 1.3f}, {1, 0, 0}, {0, 1, 0}, 0.8f, 0.9f, {0, 0, 1}, 0.2f, folha, 53); o.folhas({x - 0.4f, 0.72f, 0.6f}, {1, 0, 0}, {0, 1, 0}, 0.8f, 0.9f, {0, 0, -1}, 0.2f, folha, 59);
+    o.folhas({x - 0.35f, 0.72f, 0.55f}, {0, 0, 1}, {0, 1, 0}, 0.8f, 0.9f, {-1, 0, 0}, 0.2f, folha, 61); o.folhas({x + 0.35f, 0.72f, 0.55f}, {0, 0, 1}, {0, 1, 0}, 0.8f, 0.9f, {1, 0, 0}, 0.2f, folha, 67);
+    o.folhas({x - 0.4f, 1.6f, 0.55f}, {1, 0, 0}, {0, 0, 1}, 0.8f, 0.8f, {0, 1, 0}, 0.25f, folha, 71);
+  }
+  for (float x : {-13.f, -20.f}) { // banco de ripas
+    for (int k = 0; k < 4; ++k) o.cor(x, 0.52f, 0.75f + 0.13f * float(k), 0.9f, 0.025f, 0.05f, hex(0x8a5a34), TODAS);
+    for (float d : {-0.7f, 0.7f}) o.cor(x + d, 0.3f, 0.95f, 0.04f, 0.2f, 0.22f, hex(0x3a3d42), TODAS);
+    colisor(x, 0.95f, 0.9f, 0.25f);
+  }
+  { const Color aro = hex(0xb9bec4); // carrinhos encaixados um no outro: grade de arame, alça vermelha e rodas
+    for (int k = 0; k < 9; ++k) {
+      const float x = 11.f + 0.32f * float(k), z = 1.15f, y = 0.1f;
+      for (float zz : {z - 0.28f, z + 0.28f}) {
+        for (float yy : {0.52f, 0.68f, 0.84f, 1.0f}) o.cor(x, y + yy, zz, 0.42f, 0.008f, 0.008f, aro, TODAS);
+        for (int i = 0; i < 6; ++i) o.cor(x - 0.4f + 0.16f * float(i), y + 0.76f, zz, 0.006f, 0.24f, 0.006f, aro, 0x33);
+        o.cor(x, y + 0.2f, zz, 0.4f, 0.014f, 0.014f, aro, TODAS); o.cor(x - 0.36f, y + 0.35f, zz, 0.014f, 0.16f, 0.014f, aro, 0x33);
+        for (float d : {-0.36f, 0.36f}) o.cor(x + d, y + 0.07f, zz, 0.06f, 0.06f, 0.018f, hex(0x222427), TODAS);
+      }
+      o.cor(x, y + 0.52f, z, 0.4f, 0.006f, 0.27f, hex(0x9aa0a6), TODAS); o.cor(x - 0.46f, y + 1.02f, z, 0.022f, 0.022f, 0.3f, VERMELHO, TODAS);
+    }
+    colisor(12.3f, 1.15f, 1.75f, 0.32f); }
   // estacionamentos laterais
   const float lots[2] = {-W / 2 - LOT / 2 - 4, W / 2 + LOT / 2};
   for (float lx : lots) {
-    o.box(lx, -0.5f, -D / 2 + 3, LOT / 2, 0.58f, (D + 6) / 2, VAGA, 10, branco, 4);
+    o.liso(Mat::ASFALTO, lx, -0.5f, -D / 2 + 3, LOT / 2, 0.58f, (D + 6) / 2, branco, 4);
+    for (float zf : {0.f, -21.f}) // duas fileiras de vagas de 2,5 × 5 m, costas com costas, com corredor de 6 m
+      for (int k = 0; k <= 12; ++k) { const float x = lx - LOT / 2 + 0.06f + 2.49f * float(k); o.cor(x, 0.09f, zf - 5.f, 0.05f, 0.012f, 5.f, hex(0xdcdcd6), 4); if (k == 0) o.cor(lx, 0.09f, zf - 5.f, LOT / 2, 0.012f, 0.05f, hex(0xdcdcd6), 4); }
     o.cor(lx, -0.5f, -D / 2 + 3, LOT / 2, 0.58f, (D + 6) / 2, hex(0x5a5b5e), 0x33);
   }
   // palmeiras: as mesmas do resto da cidade (map/Cenario), só na versão detalhada
@@ -276,7 +318,7 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
   { const std::size_t v0 = mFora.uv.size() / 2; const float mat0 = mFora.mat, param0 = mFora.param;
     MeshData descarte; int ip = 0;
     for (float px : palmX) for (float pz : palmZ) { const Vector3 q = o.W(px, 0, pz); Cenario::palmeira({mFora, descarte}, q.x, q.y, q.z, 1.1f, 0.12f + 0.035f * float(ip++)); }
-    for (std::size_t v = v0; v < mFora.uv.size() / 2; ++v) { mFora.uv[v * 2] = (BRANCO.x + 8) / A; mFora.uv[v * 2 + 1] = (BRANCO.y + 8) / A; } // esta malha usa o atlas: aponta para o branco
+    for (std::size_t v = v0; v < mFora.uv.size() / 2; ++v) { mFora.uv[v * 2] = (BRANCO.x + 16) / A; mFora.uv[v * 2 + 1] = (BRANCO.y + 16) / A; } // esta malha usa o atlas: aponta para o branco
     mFora.mat = mat0; mFora.param = param0; }
   // paredes como colisão (frente com o vão da porta)
   const float t2 = T / 2;
@@ -284,10 +326,14 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
   colisor((-W / 2 - DOOR / 2) / 2, -t2, (W / 2 - DOOR / 2) / 2, t2); colisor((W / 2 + DOOR / 2) / 2, -t2, (W / 2 - DOOR / 2) / 2, t2);
 
   // ================= INTERIOR =================
-  o.M = &mDentro;
+  o.M = &mDentro; mDentro.mat = Mat::INTERIOR; mDentro.param = 1; // luz das lâmpadas, com a textura das embalagens e placas
   const Color luz = hex(0xfff8ee);
-  o.face({-W / 2 + 0.3f, 0.12f, -0.3f}, {1, 0, 0}, {0, 0, -1}, W - 0.6f, D - 0.6f, {0, 1, 0}, PISO, 4, 4, luz);   // piso
-  o.face({-W / 2 + 0.3f, IH, -D + 0.3f}, {1, 0, 0}, {0, 0, 1}, W - 0.6f, D - 0.6f, {0, -1, 0}, TETO, 6, 6, branco); // teto com luminárias
+  o.metros = true; // porcelanato que espelha o teto; o teto escuro com linhas de luz a cada 4 × 7 m (as mesmas contas do shader)
+  mDentro.mat = Mat::POLIDO; mDentro.param = IH - 0.12f;
+  o.face({-W / 2 + 0.3f, 0.12f, -0.3f}, {1, 0, 0}, {0, 0, -1}, W - 0.6f, D - 0.6f, {0, 1, 0}, BRANCO, 0, 0, hex(0xe6e0d4));
+  o.metros = false; mDentro.mat = Mat::INTERIOR; mDentro.param = 1;
+  o.face({-W / 2 + 0.3f, IH, -D + 0.3f}, {1, 0, 0}, {0, 0, 1}, W - 0.6f, D - 0.6f, {0, -1, 0}, BRANCO, 0, 0, hex(0x55585d));
+  for (float x = -W / 2 + 2.3f; x < W / 2 - 1; x += 4) for (float z = -3.8f; z > -D + 3; z -= 7) { mDentro.mat = Mat::LUZ_INTERIOR; o.cor(x, IH - 0.05f, z, 0.16f, 0.04f, 2.8f, luz, TODAS); mDentro.mat = Mat::INTERIOR; }
   const Color parede = hex(0xefe9dc);
   o.cor(0, IH / 2, -D + 0.36f, W / 2 - 0.35f, IH / 2, 0.03f, parede, 16);
   o.cor(-W / 2 + 0.36f, IH / 2, -D / 2, 0.03f, IH / 2, D / 2 - 0.35f, parede, 1);
@@ -338,7 +384,7 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
 
   // ================= VIDRO (transparente, desenhado por último) =================
   o.M = &mVidro;
-  mVidro.alpha = 140;
+  mVidro.mat = Mat::VITRINE; o.metros = true;
   const Color vidroCor = hex(0x4a6070);
   const float left = (0 - DOOR / 2) - gx0, right = W / 2 - DOOR / 2;
   o.face({gx0, 0, -0.05f}, {1, 0, 0}, {0, 1, 0}, left, 3.3f, {0, 0, 1}, BRANCO, 0, 0, vidroCor);
