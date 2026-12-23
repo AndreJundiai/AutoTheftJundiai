@@ -9,12 +9,13 @@
  * leve aberração cromática nas bordas, granulação de película e vinheta.
  * Antes do filtro, FXAA (suaviza o serrilhado das faixas pintadas e das bordas dos prédios: a textura da cena não
  * tem MSAA e, no celular, é desenhada em menos linhas e ampliada).
+ * No Baixo (`leve`) fica só a cor: este passe roda em todos os pixels da tela, que no celular são ~7× os da cena.
  * A cena 3D é desenhada numa RenderTexture (criada uma vez; refeita só se a janela mudar de tamanho).
  */
 namespace Post {
 inline const char *FS = R"(#version 330
 in vec2 fragTexCoord; in vec4 fragColor;
-uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes; uniform float uBloom;
+uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes; uniform float uBloom; uniform float uLeve; // 1 = Baixo: só a cor (uma leitura por pixel)
 uniform sampler2D uProf; uniform float uAO; uniform vec2 uTela; // oclusão de ambiente (Ultra): profundidade da cena, força, foco da câmera
 out vec4 finalColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -55,7 +56,7 @@ float oclusao(vec2 uv) {
 }
 void main() {
   vec2 uv = fragTexCoord;
-  vec3 c = fxaa(uv);
+  vec3 c = uLeve > 0.5 ? texture(texture0, uv).rgb : fxaa(uv);
   if (uAO > 0.0) c *= oclusao(uv);
   if (uBloom > 0.0) { // médias da própria cena (mipmaps): as partes claras vazam para os lados
     vec3 b = max(textureLod(texture0, uv, 3.0).rgb - 0.80, 0.0) + max(textureLod(texture0, uv, 4.5).rgb - 0.72, 0.0) + max(textureLod(texture0, uv, 6.0).rgb - 0.66, 0.0);
@@ -68,12 +69,12 @@ void main() {
   iv = clamp(iv, 0.0, 1.0);
   iv = mix(iv, iv * iv * (3.0 - 2.0 * iv), 0.4);
   iv = iv * 0.985 + 0.01;
-  iv += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.018;
+  if (uLeve < 0.5) iv += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.018;
   float v = smoothstep(0.88, 0.32, length(uv - 0.5));
   finalColor = vec4(iv * mix(0.8, 1.0, v), 1.0);
 })";
-struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false; float ao = 0; int locAO = -1, locProf = -1, locTela = -1; float noite = 0.f, fovy = 60.f; }; // noite: o brilho das luzes é mais forte no escuro
-inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locAO = GetShaderLocation(s.sh, "uAO"); s.locProf = GetShaderLocation(s.sh, "uProf"); s.locTela = GetShaderLocation(s.sh, "uTela"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); }
+struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false, leve = false; int locLeve = -1; float ao = 0; int locAO = -1, locProf = -1, locTela = -1; float noite = 0.f, fovy = 60.f; }; // noite: o brilho das luzes é mais forte no escuro
+inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locAO = GetShaderLocation(s.sh, "uAO"); s.locProf = GetShaderLocation(s.sh, "uProf"); s.locTela = GetShaderLocation(s.sh, "uTela"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); s.locLeve = GetShaderLocation(s.sh, "uLeve"); }
 /** Textura da cena com a profundidade também em textura (a oclusão de ambiente a lê). */
 inline RenderTexture2D comProfundidade(int w, int h) {
   RenderTexture2D t{}; t.id = rlLoadFramebuffer();
@@ -119,6 +120,7 @@ inline void end(State &s, float time) {
   SetShaderValue(s.sh, s.locTime, &time, SHADER_UNIFORM_FLOAT);
   const float forca = s.bloom ? 0.20f + 0.75f * s.noite : 0.f;
   SetShaderValue(s.sh, s.locBloom, &forca, SHADER_UNIFORM_FLOAT);
+  const float leve = s.leve ? 1.f : 0.f; SetShaderValue(s.sh, s.locLeve, &leve, SHADER_UNIFORM_FLOAT);
   if (s.bloom) { // as reduções da imagem (feitas pela placa de vídeo) são o borrão do brilho
     int niveis = 0; SetTraceLogLevel(LOG_WARNING); // o raylib escreve uma linha no log a cada chamada: a cada quadro encheria o arquivo
     rlGenTextureMipmaps(s.rt.texture.id, s.w, s.h, s.rt.texture.format, &niveis); SetTraceLogLevel(LOG_INFO);

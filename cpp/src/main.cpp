@@ -475,6 +475,7 @@ int main(int argc, char **argv) {
     const float ao = qualidade == 3 ? 0.85f : 0.f; // oclusão de ambiente: só no Ultra
     if (ao != post.ao) { post.ao = ao; post.w = 0; } // a textura da cena muda de tipo: refeita no próximo quadro
     Fog::floatu(fog.sh, fog.locDetalhe, qualidade >= 2 && !Plataforma::celular() ? 1.f : 0.f);
+    post.leve = qualidade == 0; // sem suavização de borda nem granulação
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
     limTransito = transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
     transito.ajuste.detalheAte = qualidade == 0 ? 12.f : qualidade == 1 ? 18.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
@@ -1173,10 +1174,10 @@ int main(int argc, char **argv) {
       const Vector3 fw = Vector3Normalize(Vector3{cam.target.x - cam.position.x, 0, cam.target.z - cam.position.z});
       const Vector3 fc = Vector3Add(cam.target, Vector3Scale(fw, 60.f));
       Shadow::begin(sombra, fc, sunDir);
-      mapa->drawCasters(fc, Shadow::AREA * 0.75f, fog.depth);
+      mapa->drawCasters(fc, sombra.area * 0.75f, fog.depth);
       dom.drawCasters(fog.depth);
       for (Vehicle *v : cars) v->draw(phys, sombraMat, true);
-      transito.drawSombra(sombraMat, fc, Shadow::AREA * 0.75f, cam.position);
+      transito.drawSombra(sombraMat, fc, sombra.area * 0.75f, cam.position);
       Shadow::end();
     }
     Perfil::marca(Perfil::SOMBRA);

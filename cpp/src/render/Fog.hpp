@@ -65,7 +65,7 @@ uniform sampler2D texture0; uniform vec4 colDiffuse;
 uniform vec3 camPos; uniform vec3 fogColor; uniform float fogDensity;
 uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 ambSky; uniform vec3 ambGround; uniform vec3 skyRefl;
 uniform float night; uniform float time; uniform vec2 centro;
-uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel;
+uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel; uniform float uSombraLeve; // 1 = Médio: 4 leituras em vez de 9
 uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants; // gente de verdade (render/Gente): w = liga; xyz = tom de pele
 uniform vec4 uLuz[12]; uniform float uNLuz;     // postes acesos mais perto: posição e força
 uniform vec4 uFarol; uniform vec3 uFarolDir;    // farol do carro do jogador (w = força) e para onde aponta
@@ -128,9 +128,16 @@ float sombra(vec3 p, vec3 n) {
   vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
   if (q.x <= 0.0 || q.x >= 1.0 || q.y <= 0.0 || q.y >= 1.0 || q.z >= 1.0) return 1.0;
   float s = 0.0;
-  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
-    s += (q.z - 0.0012 > texture(shadowMap, q.xy + vec2(x, y) * shadowTexel).r) ? 0.0 : 1.0;
-  s /= 9.0;
+  if (uSombraLeve > 0.5) { // os 4 texels vizinhos, pesados pela posição: borda lisa com menos da metade das leituras
+    vec2 t = q.xy / shadowTexel - 0.5, f = fract(t), c = (floor(t) + 0.5) * shadowTexel; float z = q.z - 0.0012;
+    vec4 l = step(vec4(z), vec4(texture(shadowMap, c).r, texture(shadowMap, c + vec2(shadowTexel, 0.0)).r,
+                                texture(shadowMap, c + vec2(0.0, shadowTexel)).r, texture(shadowMap, c + vec2(shadowTexel)).r));
+    s = mix(mix(l.x, l.y, f.x), mix(l.z, l.w, f.x), f.y);
+  } else {
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
+      s += (q.z - 0.0012 > texture(shadowMap, q.xy + vec2(x, y) * shadowTexel).r) ? 0.0 : 1.0;
+    s /= 9.0;
+  }
   vec2 e = abs(q.xy - 0.5) * 2.0;
   return mix(s, 1.0, smoothstep(0.8, 1.0, max(e.x, e.y))); // some suave na borda da área com sombra
 }
@@ -399,7 +406,7 @@ out vec4 finalColor; void main() { finalColor = vec4(1.0); })";
 struct State {
   Shader sh{}, depth{};
   int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbSky = -1, locAmbGround = -1, locSkyRefl = -1;
-  int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1;
+  int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1, locSombraLeve = -1;
   int locLuz = -1, locNLuz = -1, locFarol = -1, locFarolDir = -1, locClarao = -1;
   int locRecolor = -1, locShirt = -1, locPants = -1;
   // esqueleto na GPU: o raylib acha estes locais sozinho, mas eles ficam FORA de sh.locs (senão o Nathan, que usa
@@ -416,7 +423,7 @@ inline State load(Color sky, float density) {
   s.locCam = L("camPos"); s.locFogCol = L("fogColor"); s.locDensity = L("fogDensity");
   s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbSky = L("ambSky"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
-  s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel");
+  s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel"); s.locSombraLeve = L("uSombraLeve");
   s.locLuz = L("uLuz"); s.locNLuz = L("uNLuz"); s.locFarol = L("uFarol"); s.locFarolDir = L("uFarolDir"); s.locClarao = L("uClarao");
   s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
   s.locMolhado = L("uMolhado"); s.locChuva = L("uChuva"); s.locDetalhe = L("uDetalhe");
