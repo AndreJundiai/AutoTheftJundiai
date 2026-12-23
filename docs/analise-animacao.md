@@ -25,7 +25,7 @@
 | Corpo de fora precisava já ter esqueleto | não dava para trazer um modelo parado | **resolvido**: auto-rig |
 | Só a primeira textura era lida | corpo com vários materiais saía de uma cor só | **resolvido**: vira uma textura única |
 | Mudar alguém exigia editar Python | difícil para quem não programa | **resolvido**: comando e ficha JSON |
-| Máximo de 32 modelos, com 31 usados | não cabia gente nova | **resolvido**: 48 |
+| Máximo de 32 modelos, com 29 usados | não cabia gente nova | **resolvido**: 48 |
 | Mensagem de erro dos scripts se perdia | o comando parava sem dizer por quê | **resolvido** |
 | 19 ossos, sem dedos e sem rosto | mão fixa, boca não mexe | continua: mais ossos pesam em cada pessoa desenhada |
 | Clipes por gênero, não por pessoa | todos os homens andam igual, só muda o ritmo | continua |

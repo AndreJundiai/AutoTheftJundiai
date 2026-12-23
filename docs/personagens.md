@@ -32,7 +32,8 @@ O instalador não mexe no sistema: traz o próprio Python 3.13, porque o do Debi
 
 **Assimp não foi instalado**: o Blender já lê e grava FBX, OBJ, BVH e glTF. GLB comprimido com Draco ou Meshopt não abre nesta versão do módulo; exporte sem compressão.
 
-`bash blender/instalar.sh --janela` baixa também o programa com janela, de download.blender.org. **Essa opção não foi testada.**
+`bash blender/instalar.sh --janela` baixa também o programa com janela, de download.blender.org, e confere o SHA-256.
+`bash blender/estudio.sh janela arquivo.blend` abre com o Rigify e o MPFB2 ligados. Num rig do Rigify, o Blender pergunta se pode rodar o script do arquivo: aceite nos `.blend` que você mesmo gerou, senão o painel de controles não aparece. Testado no Ubuntu 24.04, sem placa de vídeo.
 
 ## Pessoas
 

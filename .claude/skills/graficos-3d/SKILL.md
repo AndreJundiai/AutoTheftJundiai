@@ -10,7 +10,7 @@ Os modelos são **gerados por script no Blender**, nunca editados à mão. Um de
 | O quê | Gerador | Saída | Quem desenha |
 |---|---|---|---|
 | Veículos (12 tipos) | `tools/blender/carros.py` | `cpp/data/models/carros/` | `cpp/src/game/CarModels.cpp` |
-| Pessoas (36) | `blender/scripts/criar_personagem.py` → `tools/blender/pessoas.py` (+ `humano.py`, `pintura.py`) | `public/models/pessoas/` | `cpp/src/render/Multidao.cpp` |
+| Pessoas (35) | `blender/scripts/criar_personagem.py` → `tools/blender/pessoas.py` (+ `humano.py`, `pintura.py`) | `public/models/pessoas/` | `cpp/src/render/Multidao.cpp` |
 | Rua e posto (17 peças) | `tools/blender/mobiliario.py` | `cpp/data/models/rua/` | `cpp/src/map/Mobiliario.cpp` |
 | Peças de prédio (4) | `tools/blender/predios.py` | `cpp/data/models/rua/` | `cpp/src/map/Mobiliario.cpp` |
 | Protagonista e corpos de fora | `blender/scripts/auto_rig.py` (+ `tools/blender/andre.py`) | `public/models/pessoas/andre.glb` | `cpp/src/render/Multidao.cpp` |

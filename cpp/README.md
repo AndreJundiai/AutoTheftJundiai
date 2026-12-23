@@ -68,7 +68,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **7 modelos de carro** (`game/CarModels`): sedã, hatch, picape, táxi, esportivo, SUV e furgão, esculpidos no Blender por
   script (`tools/blender/carros.py`), com versão de perto (~13 mil triângulos) e de longe (~1,8 mil); rodas girando com a
   suspensão do Jolt; colisão em 2 caixas.
-- **28 pessoas** (`render/Multidao`): corpo humano do MakeHuman (CC0) com roupa, cabelo e textura feitos por script
+- **35 modelos de pessoa** (`render/Multidao`): corpo humano do MakeHuman (CC0) com roupa, cabelo e textura feitos por script
   (`tools/blender/pessoas.py`), esqueleto animado na GPU. Criar ou corrigir modelos: skill `graficos-3d`.
 - Começa no **Empório Dom Olívio (Rua do Retiro)**, na frente da loja, com os 5 carros estacionados na rua em frente.
   O prédio é modelado como no jogo web (`world/DomOlivio`, porte do `src/map/DomOlivio.js`): fachada de painéis com

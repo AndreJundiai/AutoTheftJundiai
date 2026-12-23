@@ -335,3 +335,39 @@ Na baixa são cerca de 5 ms a mais (13%). A causa provável é o carro dirigido,
 **Falta confirmar:** placa de vídeo e celular de verdade, um arquivo real do Mixamo e o fluxo do CI (só roda na `main`).
 
 **Captura:** `coletados/2026-12-22-blender-mixamo-upgrade.png`.
+
+## Rodada 13 — "Mixamo" livre: criar pessoas, esqueleto automático e animações (2026-12-23)
+
+**Pedido:** instalar e integrar uma solução gratuita parecida com o Mixamo. Branch `feature/open-animation-system`. Guia em `docs/personagens.md`, análise em `docs/analise-animacao.md`.
+
+**O que mudou no jogo:**
+
+- **Pessoas:** 35 modelos (eram 29), com seis pedestres novos criados por comando.
+- **André:** esqueleto refeito pelo auto-rig. A gola da camiseta não levanta mais.
+- **Andar, correr e conversar:** captura de movimento da CMU, diferente para homem e mulher.
+- **Pernas do jogador:** o clipe agora segue a velocidade (anda até 2,4 m/s, corre até 5, disparada acima disso).
+
+**Erros achados no caminho:**
+
+- As capturas começavam a passada com o outro pé, e a troca de andar para correr tropeçaria. O importador agora alinha a fase.
+- A primeira corrida feminina escolhida não fechava o ciclo. Foi trocada, e o importador avisa quando isso acontece.
+- A passada medida ficou mais curta (homem: andar de 1,98 para 1,29 m por ciclo; correr de 3,17 para 2,18 m). Com o clipe antigo os pedestres andavam em câmera lenta. Já o jogador, que anda a 3,2 m/s, daria 2,5 ciclos por segundo. Corrigido em `Player::animar`. Nenhum teste automático pega isso: foi visto no log.
+
+**Desempenho** (sem placa de vídeo, 1280×720, mesmo executável, modelos antigos e novos alternados, 20 m/s de passeio):
+
+| Medida | Antes | Depois |
+|---|---|---|
+| BAIXO, cena, 1ª rodada | 40,1 ms | 40,1 ms |
+| BAIXO, cena, 2ª rodada | 43,7 ms | 41,8 ms |
+| ALTO, cena, uma rodada | 86,8 ms | 80,0 ms |
+| memória no navegador | 775 MB | 780 MB |
+
+Sem diferença além da variação entre rodadas. No ALTO, a rodada nova desenhou 7% menos triângulos, então não é ganho real. Nada foi medido em placa de vídeo ou celular.
+
+**Teste afrouxado:** no corpo escaneado, a diferença de pele aceita passou de 3 para 3,5 cm (deu 3,0). O motivo está em `docs/personagens.md`. Em troca, os pesos passaram a ter limite próprio de 1 cm em todos os corpos.
+
+**Testes:** `ctest` 7 de 7, `npm test` 26 de 26, `npm run build`, auto-rig 13 de 13 corpos. O instalador passou no Ubuntu 24.04 e num contêiner Debian 11; o Blender com janela, só no Ubuntu.
+
+**Captura:** `coletados/2026-12-23-personagens-livres.png`.
+
+**Falta confirmar:** o computador do dono, um arquivo real do Mixamo.
