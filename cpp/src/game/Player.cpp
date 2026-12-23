@@ -114,8 +114,10 @@ void Player::animar(float dt) {
   else if (pousando > 0 && speed < 2.f) { clipe = Multidao::POUSAR; ocioso = 0; }
   else if (speed > ajuste.paradoAbaixo) {
     ocioso = 0;
-    const bool corre = clipe == Multidao::CORRER ? speed > 3.3f : speed > 3.7f; // folga: não fica trocando no limite
-    clipe = corre && !costas ? Multidao::CORRER : Multidao::ANDAR;
+    constexpr float FOLGA = 0.4f; // para voltar ao clipe mais lento: não fica trocando no limite
+    const bool dispara = speed > ajuste.galope - (clipe == Multidao::FUGIR ? FOLGA : 0.f);
+    const bool corre = speed > ajuste.trote - (clipe == Multidao::CORRER || clipe == Multidao::FUGIR ? FOLGA : 0.f);
+    clipe = costas ? Multidao::ANDAR : dispara ? Multidao::FUGIR : corre ? Multidao::CORRER : Multidao::ANDAR;
     alvoInc = speed > ajuste.correr + 0.4f ? 0.16f : 0.f;
   } else if (std::fabs(girou) > 0.6f) { clipe = Multidao::VIRAR; ocioso = 0; }
   else { // parado: respira e, de vez em quando, muda de apoio, olha em volta ou confere o celular
@@ -126,8 +128,9 @@ void Player::animar(float dt) {
   girou *= std::max(0.f, 1.f - dt * 10.f);
   inclina += (alvoInc - inclina) * std::min(1.f, dt * 5.f);
   const auto c = Multidao::Clipe(clipe);
-  if (antes != clipe && !(antes == Multidao::ANDAR && c == Multidao::CORRER) && !(antes == Multidao::CORRER && c == Multidao::ANDAR)) fase = 0;
-  if (c == Multidao::ANDAR || c == Multidao::CORRER) fase += (costas ? -1.f : 1.f) * dt * speed / md->passada(tipo, c);
+  const auto locomocao = [](int k) { return k == Multidao::ANDAR || k == Multidao::CORRER || k == Multidao::FUGIR; };
+  if (antes != clipe && !(locomocao(antes) && locomocao(clipe))) fase = 0; // entre passos a fase continua: o mesmo pé no chão
+  if (locomocao(clipe)) fase += (costas ? -1.f : 1.f) * dt * speed / md->passada(tipo, c);
   else fase += dt / Multidao::duracao(c);
   if (!Multidao::umaVez(c)) fase -= std::floor(fase);
 }

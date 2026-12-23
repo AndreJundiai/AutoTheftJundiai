@@ -25,6 +25,9 @@ struct AjustePe {
   float frear = 48.f;        // m/s² parando ou mudando de direção
   float disparada = 7.4f;    // m/s: depois de `folego` segundos correndo sem parar
   float folego = 2.2f;       // s
+  // clipe pela velocidade: acima disto as pernas girariam depressa demais (mais de ~2,3 passadas completas por segundo)
+  float trote = 2.4f;        // m/s: de andar para correr
+  float galope = 5.0f;       // m/s: de correr para a disparada, de passada mais longa
   float costas = 1.4f;       // m/s andando de costas (Ctrl + S)
   float pulo = 4.4f;         // m/s para cima (sobe ~1 m)
   float giro = 14.f;         // 1/s: rapidez com que o corpo vira para a direção comandada

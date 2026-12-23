@@ -462,7 +462,7 @@ int main(int argc, char **argv) {
     transito.ajuste.detalheAte = qualidade == 0 ? 12.f : qualidade == 1 ? 18.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
     limPedestres = pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
   }
-  // pessoas da rua: 28 modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
+  // pessoas da rua: modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
   Multidao multidao;
   if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
   multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : qualidade == 2 ? 15.f : 26.f;
