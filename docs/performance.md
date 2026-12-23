@@ -15,8 +15,8 @@ Escolha na tela de título, em QUALIDADE. Fica gravada. Para forçar uma: `ATJ_Q
 | | BAIXO | MÉDIO | ALTO | ULTRA |
 |---|---|---|---|---|
 | Resolução da cena | até 400 linhas | até 560 linhas | tela cheia (celular: 720) | tela cheia (celular: 720) |
-| Sombra do sol | não | 1024 | 2048 | 4096 |
-| Suavização (MSAA 4×) | não | não | sim | sim |
+| Sombra do sol | não | 1024 em 190 m, 4 leituras | 2048 em 300 m | 4096 em 300 m |
+| Filtro da imagem | só a cor | bordas suaves (FXAA) e cor | o mesmo | o mesmo |
 | Relevo fino e brilho das luzes (PC) | não | não | sim | sim |
 | Oclusão de ambiente | não | não | não | sim |
 | Carro detalhado até | 12 m | 18 m | 26 m | 42 m |
@@ -25,8 +25,9 @@ Escolha na tela de título, em QUALIDADE. Fica gravada. Para forçar uma: `ATJ_Q
 | Pedestres | 14 | 22 | todos | todos |
 | Mobiliário de rua | versão simples | completo de perto | completo de perto | completo de perto |
 
-O jogo começa no ALTO no PC e no MÉDIO no celular e no navegador. Se o aparelho não der conta, `core/Ritmo` baixa a
-resolução, a sombra e a distância sozinho.
+Sem escolha no menu vale **AUTO** (`platform/Aparelho`): parte de memória, núcleos e placa de vídeo. PC começa no ALTO (MÉDIO com menos de
+5,5 GB ou vídeo Intel antigo; BAIXO sem placa); celular e navegador no MÉDIO (BAIXO com menos de 3,3 GB ou placa fraca conhecida). Se o aparelho
+não der conta, `core/Ritmo` baixa a resolução, a sombra e a distância sozinho e, no AUTO, por fim a qualidade. A troca vale na hora, pela pausa.
 
 ## Medidas (2026-12-22)
 
@@ -59,6 +60,21 @@ O que foi investigado no BAIXO:
 
 Física, IA, mapa e HUD somam menos de 3 ms por quadro em todas as qualidades. O teste automático também reprova se o jogo
 alocar memória dentro do laço.
+
+## Rodada 15: antes e depois
+
+Servidor sem placa de vídeo, 1280×720, `ATJ_PASSEIO=20`, 5 s. Antes = `a305a05` (4 a 5 medidas); depois = Rodada 15 (2 medidas).
+
+| | BAIXO | MÉDIO | ALTO | ULTRA |
+|---|---|---|---|---|
+| Cena, antes (ms) | 43 a 49 | 67 a 77 | 92 a 102 | 126 a 130 |
+| Cena, depois (ms) | 39 a 40 | 57 a 61 | 88 | 103 a 114 |
+| Sombra, antes → depois (ms) | 0 | 6 a 7 → 4,4 | 6 a 8 → 6,5 | 8 a 9 → 7,6 |
+| Filtro e tela, antes → depois (ms) | 10 a 12 → 6,3 | 10 a 11 → 10,4 | 18 a 19 → 20 | 34 a 35 → 34 |
+| Pico de memória, antes → depois (GB) | 1,36 → 1,16 | 1,81 → 1,48 | 1,85 → 1,51 | 1,89 → 1,62 |
+
+A memória varia com os blocos do mapa que calham de estar carregados. Os vértices, no mesmo trajeto no ALTO, foram de 345 para 230 MB.
+Tempo de placa de vídeo, FPS e memória de um celular de verdade **não** foram medidos.
 
 ## Memória
 

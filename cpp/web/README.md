@@ -31,3 +31,12 @@ Precisa de HTTPS ou `localhost`, por causa do service worker.
 - **Notícias reais:** o Google Notícias e o g1 não permitem leitura por outra página (CORS). Para funcionar no
   navegador falta uma tarefa do GitHub Actions que publique as notícias em JSON junto do site.
 - Navegadores sem `SharedArrayBuffer` (aba anônima em alguns, navegadores antigos) mostram um aviso e não abrem o jogo.
+
+## Vídeo de abertura
+
+`cpp/data/video/abertura.mp4` (30 s, 1280×720, feito pelo dono do jogo) toca na página enquanto o jogo baixa. Fecha no fim, em PULAR, com Esc/Enter/Espaço,
+se o navegador não souber tocar ou se a rede parar por 6 s. O jogo espera a abertura para começar. Para trocar, grave outro arquivo com o mesmo nome:
+
+```bash
+ffmpeg -i original.mp4 -map_metadata -1 -c:v libx264 -crf 28 -preset veryslow -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart cpp/data/video/abertura.mp4
+```

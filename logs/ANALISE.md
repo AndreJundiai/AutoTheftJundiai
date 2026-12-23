@@ -412,3 +412,26 @@ O "antes" das linhas de cotovelo a sola foi medido com 24 clipes; o "depois", co
 **Limites:** não há ragdoll (a queda é animação); abaixado, o colisor do jogador continua da altura de pé; os dedos não se mexem, então o soco é de mão aberta. Nada foi testado em celular ou placa de vídeo de verdade.
 
 **Capturas:** `coletados/2026-12-23-homem-elastico-antes-depois.png`, `coletados/2026-12-23-soco-cair-levantar.jpg`.
+
+## Rodada 15 — Correções, desempenho e qualquer aparelho (2026-12-23)
+
+**Pedido:** itens 1 a 4 do plano de otimização e o vídeo do dono como abertura.
+
+| Defeito | Correção |
+|---|---|
+| Só salvava ao concluir missão, e guardava o prêmio em dobro | `game/Salvo`: a cada 15 s, na pausa e ao sair; arquivo ao lado + troca de nome |
+| Esc fechava o jogo; sem pausa | `ui/Pausa.hpp`; gráficos e som mudam na hora |
+| Quadros parados em telas de 75 a 144 Hz (erro de 100 a 140%) | pose entre os dois últimos passos da física (erro de 0,05%) |
+| Sem controle; interface minúscula em 4K e apertada em tablet | `core/Controle.hpp`, `ui/Escala.hpp` |
+| Todo aparelho começava na mesma qualidade | AUTO: `platform/Aparelho` e `core/Ritmo` |
+| 44 bytes por vértice | 28 a 36, num só buffer |
+| Sombra do MÉDIO cara e com faixas na borda | 190 m, 4 leituras com peso |
+| Filtro completo no BAIXO | só a cor |
+
+**Medido e não feito:** mais uma versão simples das pessoas (tirar todas as de perto não mudou o tempo) e dos carros (no máximo 6 ms de 98 no ALTO).
+Cortar mobiliário distante: são 66 mil de 440 mil triângulos no MÉDIO, quase tudo árvore e poste, e sumiria à vista.
+
+**Abertura:** no navegador, o vídeo toca enquanto o jogo baixa. No PC e no Android falta um decodificador: depende de aprovação do dono.
+
+**Testes:** ctest 10/10 no PC, animação 3/3 no modo do celular, `npm test` 26/26, navegador a 779 MB (limite 1024). Controle testado com eventos simulados, sem aparelho.
+Números em `docs/performance.md`.

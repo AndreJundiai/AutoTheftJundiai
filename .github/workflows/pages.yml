@@ -39,7 +39,7 @@ jobs:
           emcmake cmake -S cpp -B cpp/build-web -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=web-v${{ github.run_number }}
           cmake --build cpp/build-web -j
           mkdir -p dist/cpp
-          cp cpp/build-web/index.html cpp/build-web/coi-sw.js cpp/build-web/atj.js cpp/build-web/atj.wasm cpp/build-web/atj.data dist/cpp/
+          cp cpp/build-web/index.html cpp/build-web/coi-sw.js cpp/build-web/abertura.mp4 cpp/build-web/atj.js cpp/build-web/atj.wasm cpp/build-web/atj.data dist/cpp/
       # liga o Pages (fonte: GitHub Actions) se ainda estiver desligado
       - uses: actions/configure-pages@v5
         with:

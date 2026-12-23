@@ -14,6 +14,13 @@
   #barra div { height: 100%; width: 0; background: #f2b632; transition: width .2s; }
   #erro { color: #ff8a80; }
   a { color: #f2b632; }
+  /* abertura: por cima de tudo enquanto o jogo baixa; some no fim, ao pular ou se o vídeo não abrir */
+  #abertura { position: fixed; inset: 0; z-index: 5; background: #000; }
+  #abertura video { width: 100%; height: 100%; object-fit: contain; }
+  #abertura button { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); font: 700 15px system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.6); border: 2px solid rgba(255,255,255,.5); border-radius: 10px; padding: 11px 18px; cursor: pointer; }
+  #pular { right: max(18px, env(safe-area-inset-right)); }
+  #som { left: max(18px, env(safe-area-inset-left)); }
+  #abertura [hidden] { display: none; }
   /* celular em pé: o jogo é na horizontal (como o APK) */
   #girar { display: none; position: fixed; inset: 0; z-index: 10; background: #0b0d12; align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 24px; font-size: 18px; }
   #girar span { font-size: 56px; display: inline-block; transform: rotate(90deg); }
@@ -23,6 +30,11 @@
 <body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 <div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small style="opacity:.7">toque aqui para tela cheia</small></div>
+<div id="abertura" hidden>
+  <video playsinline preload="auto"></video>
+  <button id="som" hidden>🔊 Ligar o som</button>
+  <button id="pular">PULAR ▸</button>
+</div>
 <div id="carga">
   <h1>Auto Theft Jundiaí</h1>
   <p id="estado">Preparando…</p>
@@ -47,7 +59,31 @@ async function isolar() {
   return new Promise(() => {});
 }
 
-function iniciar() {
+// 2) Vídeo de abertura: toca enquanto o jogo baixa. O jogo só começa (e só então a música do título) quando ele acaba.
+//    Muitos navegadores só deixam tocar com som depois de um toque: aí começa mudo e mostra o botão do som.
+function abertura() {
+  return new Promise((fim) => {
+    const caixa = document.getElementById('abertura'), v = caixa.querySelector('video'), som = document.getElementById('som');
+    let parado = 0;
+    const acabar = () => {
+      if (caixa.hidden) return;
+      clearInterval(parado); removeEventListener('keydown', tecla);
+      caixa.hidden = true; v.pause(); v.removeAttribute('src'); v.load(); // solta a memória do vídeo
+      fim();
+    };
+    const tecla = (e) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); acabar(); } };
+    caixa.hidden = false;
+    v.addEventListener('ended', acabar); v.addEventListener('error', acabar);
+    document.getElementById('pular').addEventListener('click', acabar); addEventListener('keydown', tecla);
+    som.addEventListener('click', () => { v.muted = false; som.hidden = true; });
+    let antes = -1, vezes = 0; // rede lenta: 6 s sem andar e o jogo segue sem o vídeo
+    parado = setInterval(() => { vezes = document.hidden || v.currentTime !== antes ? 0 : vezes + 1; antes = v.currentTime; if (vezes >= 6) acabar(); }, 1000);
+    v.src = 'abertura.mp4';
+    v.play().catch(() => { v.muted = true; som.hidden = false; return v.play(); }).catch(() => {});
+  });
+}
+
+function iniciar(vista) {
   const canvas = document.getElementById('canvas');
   const toque = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   window.Module = {
@@ -59,6 +95,8 @@ function iniciar() {
       FS.mount(IDBFS, {}, '/salvo');
       addRunDependency('salvo');
       FS.syncfs(true, () => removeRunDependency('salvo'));
+      addRunDependency('abertura');
+      vista.then(() => removeRunDependency('abertura'));
     }],
     postRun: [() => {
       document.getElementById('carga').style.display = 'none';
@@ -101,7 +139,7 @@ if (matchMedia('(pointer: coarse)').matches) {
     return;
   }
   estado('Baixando o jogo…');
-  iniciar();
+  iniciar(abertura());
 })();
 </script>
 </body>

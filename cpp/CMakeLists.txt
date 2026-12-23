@@ -174,7 +174,7 @@ if(EMSCRIPTEN)
   target_compile_definitions(atj PRIVATE ATJ_GLES=1)
   # página e service worker ao lado do atj.js (pasta pronta para publicar)
   add_custom_command(TARGET atj POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
-    ${CMAKE_CURRENT_SOURCE_DIR}/web/index.html ${CMAKE_CURRENT_SOURCE_DIR}/web/coi-sw.js ${CMAKE_BINARY_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/web/index.html ${CMAKE_CURRENT_SOURCE_DIR}/web/coi-sw.js ${CMAKE_CURRENT_SOURCE_DIR}/data/video/abertura.mp4 ${CMAKE_BINARY_DIR})
 else()
 find_package(ZLIB REQUIRED)
 endif()
