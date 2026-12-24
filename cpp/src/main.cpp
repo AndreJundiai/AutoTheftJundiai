@@ -25,6 +25,7 @@
 #include "map/Mobiliario.hpp"
 #include "world/Clima.hpp"
 #include "map/Streamer.hpp"
+#include "render/Frustum.hpp"
 #include "map/Terrain.hpp"
 #include "render/Fog.hpp"
 #include "render/Post.hpp"
@@ -177,7 +178,7 @@ int main(int argc, char **argv) {
   Ceu::Estado ceu; Ceu::load(ceu);
   Luzes::Estado luzes; Luzes::load(luzes);
   Letreiros letreiros;
-  const Fog::State fog = Fog::load(SKY, 1.f / 520.f); // densidade da névoa: ver aplicarQualidade
+  Fog::State fog = Fog::load(SKY, 1.f / 520.f, qualidade <= 1); // BAIXO e MÉDIO: shader leve; // densidade da névoa: ver aplicarQualidade
   Material carMat = LoadMaterialDefault();
   carMat.shader = fog.sh;
   Material sombraMat = LoadMaterialDefault(); // carros na passada da sombra
@@ -212,7 +213,7 @@ int main(int argc, char **argv) {
   if (!cidadeTeste) lugaresIdx.start();
   // ponto de partida: o Dom Olívio (0, 0) ou o endereço escolhido no mapa de partida (ui/MapaInicio)
   bool inicioPadrao = true; float inicioX = 0, inicioZ = 0; char inicioNome[96] = "";
-  { float cx, cz; proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cx, cz); const float cc[2] = {cx, cz}; SetShaderValue(fog.sh, fog.locCentro, cc, SHADER_UNIFORM_VEC2); } // mosaico português no Centro
+  { float cx, cz; proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cx, cz); Fog::centro(fog, cx, cz); } // mosaico português no Centro
   std::unique_ptr<Streamer> mapa;
   World world;
   bool usaMapa = !cidadeTeste;
@@ -482,10 +483,13 @@ int main(int argc, char **argv) {
   const auto aplicarQualidade = [&] {
     const char *sEnv = std::getenv("ATJ_SOMBRA");
     sombraOn = sEnv ? sEnv[0] != '0' : qualidade >= 1; // como o JS: sombra do sol no Médio e no Alto
+    if (Fog::variante(fog, qualidade <= 1)) { multidao.religar(); ModelosCarro::religar(); } // BAIXO e MÉDIO: shader leve (render/FogLeve)
     linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? 560.f : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
-    nevoaBase = nevoaAtual = qualidade == 0 ? 1.f / 330.f : qualidade == 1 ? 1.f / 420.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
+    nevoaBase = nevoaAtual = qualidade == 0 ? 1.f / 200.f : qualidade == 1 ? 1.f / 300.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
     Fog::floatu(fog.sh, fog.locDensity, nevoaBase);
+    if (mapa) mapa->setLodProps(qualidade == 0 ? 35.f : qualidade == 1 ? 55.f : 80.f);
     if (mapa) mapa->setNevoa(nevoaBase); // distâncias de desenho = névoa opaca (nada some antes de a névoa cobrir)
+    dom.alcance = Streamer::distanciaOpaca(nevoaBase) + 45.f;
     if (const int res = qualidade < 2 ? Shadow::RES_CELULAR : qualidade == 3 ? Shadow::RES_ULTRA : Shadow::RES; sombra.res != res) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, res); }
     const float ao = qualidade == 3 ? 0.85f : 0.f; // oclusão de ambiente: só no Ultra
     if (ao != post.ao) { post.ao = ao; post.w = 0; } // a textura da cena muda de tipo: refeita no próximo quadro
@@ -493,7 +497,7 @@ int main(int argc, char **argv) {
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
     limTransito = transito.limite = qualidade == 0 ? 12 : qualidade == 1 ? 18 : Traffic::N;
-    transito.ajuste.detalheAte = qualidade == 0 ? 12.f : qualidade == 1 ? 18.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
+    transito.ajuste.detalheAte = qualidade == 0 ? 9.f : qualidade == 1 ? 14.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
     limPedestres = pedestres.limite = qualidade == 0 ? 14 : qualidade == 1 ? 22 : Peds::N;
     multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : qualidade == 2 ? 15.f : 26.f;
   };
@@ -591,7 +595,7 @@ int main(int argc, char **argv) {
     Alloc::quadroNovo();
     Perfil::inicio();
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
-    const float dt = teste ? STEP : std::min(GetFrameTime(), 0.05f);
+    const float dt = teste ? STEP : std::min(GetFrameTime(), 0.1f); // até 10 quadros/s o jogo anda na velocidade certa (com 0,05 virava câmera lenta abaixo de 20)
     if (!teste) Log::quadro(GetFrameTime(), t0, ee.estado == Estado::APE ? "a pe" : "dirigindo");
     { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("ATJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
     simT += dt;
@@ -673,7 +677,7 @@ int main(int argc, char **argv) {
       const bool esc = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACK), perdeu = focada && !IsWindowFocused(); focada = IsWindowFocused();
       { static bool feita = false; if (!feita && simT > 2.f && std::getenv("ATJ_PAUSA")) { feita = true; pausar(true); continue; } }
       if (esc && guiaAberto) guiaAberto = false;
-      else if (esc || pad.pausa || IsKeyPressed(KEY_P) || toque.pausa || (Plataforma::celular() && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
+      else if (esc || pad.pausa || IsKeyPressed(KEY_P) || toque.pausa || (Plataforma::celular() && simT > 1.f && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
       teclaT = teclaT || pad.taxi || IsKeyPressed(KEY_T); // o botão TÁXI do toque também vale
       if (pad.guia || IsKeyPressed(KEY_G)) guiaAberto = !guiaAberto;
       if (guiaAberto) {
@@ -1213,6 +1217,14 @@ int main(int argc, char **argv) {
     ClearBackground(Timecyc::toColor(tc.horizon));
     BeginMode3D(cam);
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
+    Frustum olhar; olhar.daCameraAtual();
+    // carros do jogador e estacionados: só os que aparecem na câmera e aquém da névoa
+    const auto carroVisivel = [&](const Vehicle &v) {
+      const Vector3 p = v.position(phys); const float r = carSpec(v.type).halfL + 1.f, longe = Streamer::distanciaOpaca(nevoaAtual);
+      return Vector3DistanceSqr(p, cam.position) < longe * longe && olhar.contem(BoundingBox{{p.x - r, p.y - 2.f, p.z - r}, {p.x + r, p.y + 4.f, p.z + r}});
+    };
+    // modelo completo: o carro em uso segue a distância da qualidade; os estacionados, no BAIXO, só colados na câmera
+    const auto carroDetalhado = [&](const Vehicle &v) { return Vector3Distance(v.position(phys), cam.position) <= (qualidade == 0 && ee.carro != &v ? 5.f : transito.ajuste.detalheAte); };
     dom.draw(cam.position);
     Ceu::desenhar(ceu, cam, float(GetScreenWidth()) / float(GetScreenHeight()), tc.skyTop, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), clarao, tc.night, simT, qualidade == 0 ? -clima.chuva() : 1.f - 0.55f * clima.chuva());
     { // sombra de contato embaixo de pessoas e carros (como o BlobShadows do JS)
@@ -1224,10 +1236,10 @@ int main(int argc, char **argv) {
           Manchas::add(manchas, pedestres.x[std::size_t(i)], chao(pedestres.x[std::size_t(i)], pedestres.z[std::size_t(i)]), pedestres.z[std::size_t(i)], 0.85f, 0.85f, 0);
       for (int i = 0; i < Traffic::N; ++i)
         if (transito.act[std::size_t(i)]) Manchas::add(manchas, transito.x[std::size_t(i)], chao(transito.x[std::size_t(i)], transito.z[std::size_t(i)]), transito.z[std::size_t(i)], carSpec(transito.type[std::size_t(i)]).halfW * 2.5f, carSpec(transito.type[std::size_t(i)]).halfL * 2.25f, transito.yaw[std::size_t(i)]);
-      for (Vehicle *v : cars) { const Vector3 c = v->position(phys), f = v->forward(phys); Manchas::add(manchas, c.x, chao(c.x, c.z), c.z, 2.3f, 4.9f, std::atan2(f.x, f.z)); }
+      for (Vehicle *v : cars) if (carroVisivel(*v)) { const Vector3 c = v->position(phys), f = v->forward(phys); Manchas::add(manchas, c.x, chao(c.x, c.z), c.z, 2.3f, 4.9f, std::atan2(f.x, f.z)); }
       Manchas::end();
     }
-    for (Vehicle *v : cars) v->draw(phys, carMat, Vector3Distance(v->position(phys), cam.position) > transito.ajuste.detalheAte);
+    for (Vehicle *v : cars) if (carroVisivel(*v)) v->draw(phys, carMat, !carroDetalhado(*v));
     multidao.olho = cam.position; multidao.quadro(dt);
     { const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; }
     transito.draw(carMat, simT, cam);
@@ -1267,7 +1279,7 @@ int main(int argc, char **argv) {
     }
     player.draw(dt);
     ModelosCarro::comecarVidros(); // vidros dos carros por último: mostram quem está dentro e o que está atrás
-    for (Vehicle *v : cars) if (Vector3Distance(v->position(phys), cam.position) <= transito.ajuste.detalheAte) v->drawVidros(phys, carMat);
+    for (Vehicle *v : cars) if (carroVisivel(*v) && carroDetalhado(*v)) v->drawVidros(phys, carMat);
     transito.drawVidros(carMat, cam);
     ModelosCarro::fimVidros();
     dom.drawVidro(cam.position);

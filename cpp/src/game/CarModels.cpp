@@ -45,9 +45,13 @@ void desenharPeca(const Mesh &c, CarType t, const Material &mat, const Matrix &m
 
 const CarSpec &carSpec(CarType t) { return SPECS[int(t)]; }
 
+void ModelosCarro::religar() {
+  locPecas = GetShaderLocation(sh, "uPecas"); locDobra = GetShaderLocation(sh, "uDobra"); locVolante = GetShaderLocation(sh, "uVolante"); locLuzes = GetShaderLocation(sh, "uLuzes"); locDano = GetShaderLocation(sh, "uDano"); locMeia = GetShaderLocation(sh, "uMeia");
+}
+
 bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
   sh = mundo;
-  locPecas = GetShaderLocation(sh, "uPecas"); locDobra = GetShaderLocation(sh, "uDobra"); locVolante = GetShaderLocation(sh, "uVolante"); locLuzes = GetShaderLocation(sh, "uLuzes"); locDano = GetShaderLocation(sh, "uDano"); locMeia = GetShaderLocation(sh, "uMeia");
+  religar();
   int prontos = 0;
   for (int t = 0; t < N_TIPOS_CARRO; ++t) {
     char arq[512];

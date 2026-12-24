@@ -1,4 +1,5 @@
 #include "world/DomOlivio.hpp"
+#include "render/Frustum.hpp"
 #include "map/ChunkBuilder.hpp"
 #include "physics/Physics.hpp"
 #include "render/MeshData.hpp"
@@ -398,16 +399,23 @@ void DomOlivio::unload(Physics &phys) {
   pose.ok = false;
 }
 
+/** A loja (raio de 45 m) aparece na câmera deste quadro? Colado nela, sempre. */
+bool DomOlivio::naCamera(Vector3, float d) const {
+  if (d < 60.f) return true;
+  Frustum fr; fr.daCameraAtual();
+  return fr.contem(BoundingBox{{pose.x - 45.f, pose.y - 5.f, pose.z - 45.f}, {pose.x + 45.f, pose.y + 25.f, pose.z + 45.f}});
+}
+
 void DomOlivio::draw(Vector3 cam) const {
   if (!pronto()) return;
   const float d = std::hypot(cam.x - pose.x, cam.z - pose.z);
-  if (d > 900.f) return;
+  if (d > alcance || !naCamera(cam, d)) return;
   DrawModel(fora, {0, 0, 0}, 1.f, WHITE);
   if (d < 160.f && dentro.meshCount) DrawModel(dentro, {0, 0, 0}, 1.f, WHITE);
 }
 
 void DomOlivio::drawVidro(Vector3 cam) const {
-  if (!pronto() || std::hypot(cam.x - pose.x, cam.z - pose.z) > 900.f) return;
+  if (!pronto() || std::hypot(cam.x - pose.x, cam.z - pose.z) > std::fmin(alcance, 250.f)) return;
   if (vidro.meshCount) { // transparente, por último e sem gravar profundidade
     rlDrawRenderBatchActive();
     rlDisableDepthMask();

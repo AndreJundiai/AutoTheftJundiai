@@ -1,4 +1,5 @@
 #include "map/Streamer.hpp"
+#include "rlgl.h"
 #include "core/AllocCounter.hpp"
 #include "core/Perfil.hpp"
 #include "render/Frustum.hpp"
@@ -16,6 +17,7 @@ static constexpr int MAX_THREADS = 64; static constexpr std::size_t MAX_PRONTOS 
 #endif
 
 Streamer::Streamer(Physics &p, const Projection &proj, Terrain &t, int n) : phys(p), ter(t), builder(proj, t) {
+  visiveis.reserve(1024);
   live.reserve(32); requested.reserve(32);
   mat = LoadMaterialDefault();
   if (n <= 0) n = std::min(4, std::max(2, int(std::thread::hardware_concurrency()) - 2)); // deixa núcleos para o jogo
@@ -223,19 +225,30 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
   Frustum fr; fr.daCameraAtual(); // dentro do BeginMode3D(cam): pirâmide da câmera do jogo
   mat.shader = fog;
   const Matrix id = MatrixIdentity();
-  // por tipo (chão → prédios → árvores) para manter a mesma ordem de desenho entre todos os blocos
-  for (std::uint8_t tipo = 0; tipo < Peca::TIPOS; ++tipo) {
-    const float lim = tipo == Peca::PROPS ? std::min(DIST_LOD_PROPS, distProps) : tipo == Peca::PROPS_LONGE ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
+  // tudo aqui é opaco: sem mistura de cores, a placa do celular descarta o que está escondido antes de pintar
+  rlDrawRenderBatchActive(); rlDisableColorBlend();
+  const auto pintar = [&](const PecaGPU &pc) { DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount; };
+  // prédios primeiro, do mais perto ao mais longe: o que eles tapam (outros prédios, rua, árvores) nem chega a ser pintado.
+  // Os outros tipos mantêm sempre a mesma ordem entre os blocos (chão com chão na mesma altura não pisca).
+  static constexpr std::uint8_t ORDEM[] = {Peca::PREDIOS, Peca::INTERIOR, Peca::SOLO, Peca::PROPS, Peca::PROPS_LONGE};
+  static_assert(sizeof ORDEM == Peca::TIPOS);
+  for (const std::uint8_t tipo : ORDEM) {
+    const float lim = tipo == Peca::PROPS ? std::min(distLodProps, distProps) : tipo == Peca::PROPS_LONGE ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
+    visiveis.clear();
     for (const Live &l : live)
       for (const PecaGPU &pc : l.pecas) {
         if (pc.tipo != tipo) continue;
         const float d2 = distancia2Caixa(cam.position, tipo == Peca::PROPS || tipo == Peca::PROPS_LONGE ? pc.celula : pc.caixa);
         if (d2 > lim2) continue; // além da névoa (ponto mais perto da célula)
-        if (tipo == Peca::PROPS_LONGE && d2 <= DIST_LOD_PROPS * DIST_LOD_PROPS) continue; // perto: a versão completa já foi
+        if (tipo == Peca::PROPS_LONGE && d2 <= distLodProps * distLodProps) continue; // perto: a versão completa já foi
         if (!fr.contem(pc.caixa)) continue;                           // fora da câmera
-        DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount;
+        if (tipo == Peca::PREDIOS && visiveis.size() < visiveis.capacity()) visiveis.push_back({d2, &pc}); else pintar(pc);
       }
+    if (tipo != Peca::PREDIOS) continue;
+    std::sort(visiveis.begin(), visiveis.end(), [](const Visivel &a, const Visivel &b) { return a.d2 < b.d2; });
+    for (const Visivel &v : visiveis) pintar(*v.peca);
   }
+  rlEnableColorBlend();
 }
 
 const char *Streamer::nomeRua(float x, float z) const {

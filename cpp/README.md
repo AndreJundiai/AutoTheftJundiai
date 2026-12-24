@@ -219,7 +219,8 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   garagem, ponto de ônibus, lixeira, caixa-d'água, antena, sacada e ar-condicionado. Cada um tem versão de perto e de longe.
 - Árvores, postes e detalhes usam células de 100 m (`CELULAS_PROPS`); chão e prédios, de 200 m. A versão detalhada só
   aparece a até 80 m (`DIST_LOD_PROPS`).
-- `render/Fog.hpp`: um shader para o mundo (fachadas com janela, porta e vitrine, telha, asfalto, calçada, folhagem, lataria).
+- `render/FogLeve.hpp`: o shader do BAIXO e do MÉDIO (luz por vértice, sem ruído nem `discard`); `render/Programa` troca um pelo outro com o jogo aberto.
+- `render/Fog.hpp`: shader completo do mundo, no ALTO e no ULTRA (fachadas com janela, porta e vitrine, telha, asfalto, calçada, folhagem, lataria).
   `render/Ceu`: sol, nuvens, lua e estrelas. `render/Luzes`: postes e faróis à noite. `render/Letreiros`: nome real das lojas.
   `render/Post`: cor e, no PC em qualidade alta, brilho das luzes.
 

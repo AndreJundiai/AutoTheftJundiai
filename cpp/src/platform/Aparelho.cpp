@@ -43,7 +43,7 @@ Ficha ler() {
   f.tipo = Plataforma::celular() ? Tipo::CELULAR : Tipo::PC;
   f.placa = placaDeVideo();
 #if defined(__EMSCRIPTEN__)
-  f.tipo = Tipo::NAVEGADOR;
+  f.tipo = Tipo::NAVEGADOR; f.toque = Plataforma::celular();
   f.memoriaGB = float(EM_ASM_DOUBLE({ return navigator.deviceMemory || 0; })); // arredondado pelo navegador: 2, 4, 8…
 #elif defined(_WIN32)
   if (unsigned long long kb = 0; GetPhysicallyInstalledSystemMemory(&kb)) f.memoriaGB = float(double(kb) / (1024. * 1024.));
@@ -71,11 +71,11 @@ int qualidadeInicial(const Ficha &f) {
     if (tem(f.placa, {"Intel"}) && !tem(f.placa, {"Iris", "Arc"})) return 1; // vídeo integrado antigo
     return 2;
   }
-  // celular e navegador: nunca acima do MÉDIO por conta própria. Um aparelho de "3 GB" informa ~2,8.
-  if (f.memoriaGB > 0 && f.memoriaGB < 3.3f) return 0;
-  if (f.nucleos > 0 && f.nucleos <= 4 && f.tipo == Tipo::CELULAR) return 0;
-  if (const int a = modelo(f.placa, "Adreno"); a > 0 && a < 610) return 0;
-  if (tem(f.placa, {"Mali-T", "Mali-4", "Mali-G31", "Mali-G51", "PowerVR Rogue GE"})) return 0;
-  return 1;
+  // Celular e navegador: nunca acima do MÉDIO por conta própria.
+  if (f.memoriaGB > 0 && f.memoriaGB < 3.3f) return 0; // um aparelho de "3 GB" informa ~2,8
+  if (f.tipo == Tipo::NAVEGADOR && !f.toque) return 1; // computador
+  // celular: BAIXO, que é o que tem de ficar fluido; MÉDIO só com placa reconhecida como forte e memória de sobra
+  if (f.memoriaGB > 5.5f && (modelo(f.placa, "Adreno") >= 640 || tem(f.placa, {"Mali-G76", "Mali-G77", "Mali-G78", "Mali-G61", "Mali-G71", "Mali-G72", "Immortalis", "Xclipse"}))) return 1;
+  return 0;
 }
 }

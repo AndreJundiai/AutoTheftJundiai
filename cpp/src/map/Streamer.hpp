@@ -50,6 +50,8 @@ public:
   /** Distâncias de desenho derivadas da névoa (do ponto mais perto da célula à câmera): nada além da névoa opaca;
    *  árvores e postes até FRACAO_PROPS dela (lá a névoa já cobre ~85%: somem sem "estalo"). */
   void setNevoa(float densidade) { distLonge = distanciaOpaca(densidade); distProps = distLonge * FRACAO_PROPS; }
+  /** Até onde árvores e postes usam a versão completa (m), conforme a qualidade. */
+  void setLodProps(float m) { distLodProps = m; }
   static constexpr float NEVOA_OPACA = 0.995f;  // fração da névoa a partir da qual nada aparece
   static constexpr float FRACAO_PROPS = 0.6f;   // árvores/postes: fração da distância opaca
   /** Todos os trechos de rua carregados (para a malha viária) — muda quando `version` muda. */
@@ -133,7 +135,9 @@ private:
   std::atomic<int> inFlight{0};
   bool stop = false;
   float distLonge = 1e9f, distProps = 900.f;
-  static constexpr float DIST_LOD_PROPS = 80.f; // célula a mais que isto da câmera: árvores e postes na versão simples
+  float distLodProps = 80.f; // célula a mais que isto da câmera: árvores e postes na versão simples (conforme a qualidade)
+  struct Visivel { float d2; const PecaGPU *peca; };
+  mutable std::vector<Visivel> visiveis; // prédios deste quadro, do mais perto ao mais longe (capacidade reservada)
   static constexpr float DIST_LOD_SOMBRA = 25.f; // o mesmo na sombra (a silhueta basta)
   static constexpr float DIST_INTERIOR = 60.f; // interior de prédio: só desenha com a câmera perto (o resto é escondido pelas paredes)
   // chegada em etapas (ver integrar): bloco pronto da thread, o Live sendo montado e onde parou

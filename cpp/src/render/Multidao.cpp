@@ -66,6 +66,14 @@ void Multidao::dividirTorcao(Model &m) {
   }
 }
 
+void Multidao::religar() {
+  if (!locsSkin) return;
+  std::memcpy(locsSkin, fog->sh.locs, RL_MAX_SHADER_LOCATIONS * sizeof(int));
+  locsSkin[SHADER_LOC_VERTEX_BONEIDS] = fog->locBoneIds;
+  locsSkin[SHADER_LOC_VERTEX_BONEWEIGHTS] = fog->locBoneWeights;
+  locsSkin[SHADER_LOC_MATRIX_BONETRANSFORMS] = fog->locBoneMatrices;
+}
+
 bool Multidao::load(const char *pasta, const Fog::State &f) {
   fog = &f;
   const std::string dir = std::string(pasta) + "/";
@@ -79,10 +87,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
   }
   // tabela de locs do shader do mundo + os atributos de osso (mesmo programa: os uniforms de luz e névoa valem)
   locsSkin = static_cast<int *>(MemAlloc(RL_MAX_SHADER_LOCATIONS * sizeof(int)));
-  std::memcpy(locsSkin, f.sh.locs, RL_MAX_SHADER_LOCATIONS * sizeof(int));
-  locsSkin[SHADER_LOC_VERTEX_BONEIDS] = f.locBoneIds;
-  locsSkin[SHADER_LOC_VERTEX_BONEWEIGHTS] = f.locBoneWeights;
-  locsSkin[SHADER_LOC_MATRIX_BONETRANSFORMS] = f.locBoneMatrices;
+  religar();
   skin = Shader{f.sh.id, locsSkin};
   es = rlGetVersion() == RL_OPENGL_ES_20 || rlGetVersion() == RL_OPENGL_ES_30;
 

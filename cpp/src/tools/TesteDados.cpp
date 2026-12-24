@@ -63,6 +63,7 @@ int testeDados() {
     Ritmo b; for (float t = 0; t < 30;) { const float dt = b.nivel() >= 2 ? 1 / 45.f : 1 / 30.f; b.quadro(dt); t += dt; }
     conf("ritmo: desce até caber", b.nivel() == 2, b.nivel());
     rodar(b, 1 / 60.f, 60); conf("ritmo: sobe com folga", b.nivel() == 0, b.nivel());
+    Ritmo d; rodar(d, 1 / 12.f, 2.2f); conf("ritmo: muito lento chega ao fundo em 2 s", d.nivel() == Ritmo::NIVEIS - 1, d.nivel());
     Ritmo c; rodar(c, 1 / 30.f, 60); conf("ritmo: tela de 30 Hz volta ao cheio", c.nivel() == 0, c.nivel());
   }
   { // qualidade inicial pelo aparelho, descida automática e escala da interface
@@ -71,8 +72,8 @@ int testeDados() {
     const Caso casos[] = {{"PC com placa", {Tipo::PC, 16, 12, "NVIDIA GeForce GTX 1060/PCIe/SSE2"}, 2}, {"PC sem informacao", {Tipo::PC, 0, 0, ""}, 2},
                           {"notebook com video integrado", {Tipo::PC, 8, 4, "Mesa Intel(R) UHD Graphics 620 (KBL GT2)"}, 1}, {"PC sem placa", {Tipo::PC, 16, 8, "llvmpipe (LLVM 17)"}, 0},
                           {"celular de 3 GB", {Tipo::CELULAR, 2.8f, 8, "PowerVR Rogue GE8320"}, 0}, {"celular de 4 GB, Adreno 506", {Tipo::CELULAR, 3.7f, 8, "Adreno (TM) 506"}, 0},
-                          {"celular de 6 GB, Adreno 619", {Tipo::CELULAR, 5.6f, 8, "Adreno (TM) 619"}, 1}, {"celular de 4 GB, Mali-G57", {Tipo::CELULAR, 3.7f, 8, "Mali-G57"}, 1},
-                          {"navegador que nao conta nada", {Tipo::NAVEGADOR, 0, 0, "WebKit WebGL"}, 1}, {"navegador com 2 GB", {Tipo::NAVEGADOR, 2, 8, "WebKit WebGL"}, 0}};
+                          {"celular de 6 GB, Adreno 619", {Tipo::CELULAR, 5.6f, 8, "Adreno (TM) 619"}, 0}, {"celular de 8 GB, Adreno 730", {Tipo::CELULAR, 7.4f, 8, "Adreno (TM) 730"}, 1}, {"celular de 4 GB, Mali-G57", {Tipo::CELULAR, 3.7f, 8, "Mali-G57"}, 0},
+                          {"navegador que nao conta nada", {Tipo::NAVEGADOR, 0, 0, "WebKit WebGL"}, 1}, {"navegador de celular", {Tipo::NAVEGADOR, 4, 8, "WebKit WebGL", true}, 0}, {"navegador com 2 GB", {Tipo::NAVEGADOR, 2, 8, "WebKit WebGL"}, 0}};
     for (const Caso &c : casos) { const int q = Aparelho::qualidadeInicial(c.f); conf((std::string("qualidade: ") + c.nome).c_str(), q == c.q, q); }
     Ritmo r; int k = 0; while (!r.esgotado() && k < 100000) { r.quadro(r.nivel() == Ritmo::NIVEIS - 1 ? 0.030f : 0.040f); ++k; } // melhora ao descer, mas não chega
     conf("ritmo: pede qualidade menor quando nada basta", r.esgotado() && r.nivel() == Ritmo::NIVEIS - 1, k);

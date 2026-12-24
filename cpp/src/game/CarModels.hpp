@@ -30,6 +30,8 @@ namespace ModelosCarro {
 struct Pose { float portaE = 0, portaD = 0, volante = 0; bool freio = false, setaE = false, setaD = false; float dano[4] = {0, 0, 0, 0}; }; // dano: amassado na frente, atrás, à esquerda, à direita
 /** Carrega todos os tipos de `pasta` (uma vez, fora do laço). `mundo`: shader do mundo (uniforms das peças móveis). */
 bool carregar(const char *pasta, const Shader &mundo);
+/** O shader do mundo foi trocado (Fog::variante): procura de novo os uniforms dos carros. */
+void religar();
 void descarregar();
 /** Quadril do motorista no espaço do carro (x positivo = lado esquerdo, o do volante no Brasil). */
 Vector3 banco(CarType t);

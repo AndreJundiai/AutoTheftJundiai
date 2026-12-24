@@ -127,7 +127,7 @@ set(ATJ_SRC
   src/game/Elenco.cpp
   src/render/Gente.cpp
   src/render/Pintor.cpp
-  src/render/Multidao.cpp
+  src/render/Multidao.cpp src/render/Programa.cpp
   src/render/ModeloGltf.cpp
   src/live/Noticias.cpp
   src/live/CenaReal.cpp

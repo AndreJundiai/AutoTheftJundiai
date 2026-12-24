@@ -15,18 +15,21 @@ Escolha na tela de título, em QUALIDADE. Fica gravada. Para forçar uma: `ATJ_Q
 | | BAIXO | MÉDIO | ALTO | ULTRA |
 |---|---|---|---|---|
 | Resolução da cena | até 400 linhas | até 560 linhas | tela cheia (celular: 720) | tela cheia (celular: 720) |
+| Shader do mundo | leve | leve | completo | completo |
+| Névoa opaca em | 460 m | 690 m | 1200 m | 1430 m |
+| Árvore e poste completos até | 35 m | 55 m | 80 m | 80 m |
 | Sombra do sol | não | 1024 em 190 m, 4 leituras | 2048 em 300 m | 4096 em 300 m |
 | Filtro da imagem | só a cor | bordas suaves (FXAA) e cor | o mesmo | o mesmo |
 | Relevo fino e brilho das luzes (PC) | não | não | sim | sim |
 | Oclusão de ambiente | não | não | não | sim |
-| Carro detalhado até | 12 m | 18 m | 26 m | 42 m |
+| Carro detalhado até | 9 m (estacionado: 5 m) | 14 m | 26 m | 42 m |
 | Pessoa detalhada até | 7 m | 10 m | 15 m | 26 m |
 | Carros no trânsito | 12 | 18 | todos | todos |
 | Pedestres | 14 | 22 | todos | todos |
 | Mobiliário de rua | versão simples | completo de perto | completo de perto | completo de perto |
 
 Sem escolha no menu vale **AUTO** (`platform/Aparelho`): parte de memória, núcleos e placa de vídeo. PC começa no ALTO (MÉDIO com menos de
-5,5 GB ou vídeo Intel antigo; BAIXO sem placa); celular e navegador no MÉDIO (BAIXO com menos de 3,3 GB ou placa fraca conhecida). Se o aparelho
+5,5 GB ou vídeo Intel antigo; BAIXO sem placa); celular, no aplicativo ou no navegador, começa no BAIXO (MÉDIO só com placa forte conhecida e mais de 5,5 GB); navegador do computador, no MÉDIO. Se o aparelho
 não der conta, `core/Ritmo` baixa a resolução, a sombra e a distância sozinho e, no AUTO, por fim a qualidade. A troca vale na hora, pela pausa.
 
 ## Medidas (2026-12-22)
@@ -80,6 +83,39 @@ Tempo de placa de vídeo, FPS e memória de um celular de verdade **não** foram
 
 Servidor sem placa de vídeo, 1280×720, câmera parada a 7 m das lojas, shader em cache, duas rodadas alternadas (ms da cena, antes → depois):
 BAIXO 40,5 → 42,7 e 30,6 → 30,2; ALTO 70,1 → 79,5 e 75,7 → 81,3. Tudo é conta no shader, até 42 m: nenhum triângulo, textura ou desenho a mais.
+
+## Rodada 18: só velocidade (2026-12-24)
+
+Pedido do dono: o jogo estava lento e piorava a cada versão. Nada de novo entrou; antes = `c362970` (cpp-v48).
+
+**Navegador num celular emulado** (Chromium sem placa de vídeo, 800×360, toque, qualidade automática, frente do Dom Olívio; oito medidas de 3 s por rodada, duas rodadas):
+
+| | Antes | Depois |
+|---|---|---|
+| Quadros por segundo | 4,3 a 7,7 (média 5,4) | 10,0 a 13,7 (média 12,1) |
+| Velocidade do tempo do jogo | câmera lenta (cada quadro valia no máximo 0,05 s: ~1/4 da real) | real, a partir de 10 quadros/s |
+| Ajuste automático | desce em ~10 s e **volta ao pesado** | chega ao mais leve em ~2 s e fica |
+
+**Servidor sem placa de vídeo** (1280×720, `ATJ_PASSEIO=20`, duas rodadas em série):
+
+| | BAIXO | MÉDIO | ALTO (uma rodada) |
+|---|---|---|---|
+| Cena, antes (ms) | 50,4 / 49,7 | 86,1 / 83,5 | 115,9 |
+| Cena, depois (ms) | 31,6 / 33,3 | 58,5 / 60,3 | 115,2 |
+| Triângulos do mapa | 165 → 79 mil | 265 → 181 mil | 352 → 332 mil |
+
+O celular abria no MÉDIO e agora abre no BAIXO: sombra + cena + tela, de ~106 para ~40 ms nesta máquina.
+
+O que mudou:
+
+- `render/FogLeve.hpp`: shader próprio do BAIXO e do MÉDIO. Luz por vértice; sem ruído, loja por dentro, pedra e folha uma a uma. Sem
+  `discard`, que no celular obriga a placa a pintar até o que está escondido.
+- `render/Programa`: troca o shader com o jogo aberto, mantendo o id. Quem guarda local de uniform refaz em `religar()` (Multidao, ModelosCarro).
+- `Streamer::draw`: prédios primeiro, do mais perto ao mais longe, sem mistura de cores.
+- Carros estacionados e o Dom Olívio só são desenhados quando aparecem na câmera.
+- Névoa mais perto e árvores completas só de perto no BAIXO e no MÉDIO.
+
+**Não medido:** celular de verdade. O ganho de não usar `discard` e de pintar de perto para longe depende da placa do aparelho.
 
 ## Memória
 

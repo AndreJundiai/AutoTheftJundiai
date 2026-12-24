@@ -499,3 +499,24 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 **Não conferido:** os muros novos em captura de perto, a missão 13 jogada por uma pessoa (o teste pula o trajeto do `seguir`) e nada em celular de verdade.
 
 **Captura:** `coletados/2026-12-23-ruas-antes-depois.jpg`.
+
+## Rodada 18 — 2026-12-24 — só velocidade
+
+**Recebido:** o dono joga e diz que está muito lento e que cada versão piora. Sem log nem modelo do aparelho.
+
+| Causa encontrada | Correção |
+|---|---|
+| Abaixo de 20 quadros/s o jogo entrava em câmera lenta (passo máximo de 0,05 s) | passo máximo de 0,1 s |
+| Celular e navegador abriam no MÉDIO, com sombra, e o ajuste levava uns 10 s para descer | celular abre no BAIXO; o ajuste desce dois níveis por vez em 0,7 s |
+| Em aparelho muito lento o ajuste desistia e voltava ao gráfico pesado | com menos de 24 quadros/s fica no mais leve |
+| Um shader só, enorme, em todas as qualidades, com `discard` | shader leve no BAIXO e no MÉDIO |
+| Prédio escondido era pintado; carro e loja fora da câmera eram desenhados | ordem de perto para longe e corte pela câmera |
+| No celular, o quadro longo do carregamento abria o jogo em pausa | o primeiro segundo não conta |
+
+**Medido:** celular emulado no navegador, 5,4 → 12,1 quadros/s; cena do BAIXO, 50 → 32 ms. Tabelas em `docs/performance.md`.
+
+**Lição:** as rodadas 15 a 17 mediram o BAIXO e o ALTO, mas não o caminho que o celular fazia de verdade (AUTO). A partir de agora toda mudança visual passa também pelo celular emulado no navegador.
+
+**Não conferido:** celular de verdade.
+
+**Captura:** `coletados/2026-12-24-celular-emulado-antes-depois.jpg`.

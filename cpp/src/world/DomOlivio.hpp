@@ -89,7 +89,9 @@ public:
   int lampadas(Vector3 *v) const { int n = 0; for (float x : {-20.f, -4.f, 4.f, 20.f}) { v[n].y = pose.y + 3.f; pose.mundo(x, 2.2f, v[n].x, v[n].z); ++n; } return n; }
   /** Giro (yaw da câmera) para o André começar olhando a fachada. */
   float giroOlhandoLoja() const { return pose.h; }
+  float alcance = 900.f; // distância de desenho (m): a névoa opaca da qualidade em uso
 private:
+  bool naCamera(Vector3 cam, float d) const;
   DomPose pose;
   Model fora{}, dentro{}, vidro{};
   Texture2D atlas{};

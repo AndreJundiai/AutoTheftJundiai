@@ -32,6 +32,8 @@ public:
 
   /** Carrega os modelos listados em `pasta`/pessoas.txt (linhas "arquivo.glb h|m"). */
   bool load(const char *pasta, const Fog::State &fog);
+  /** O shader do mundo foi trocado (Fog::variante): copia de novo a tabela de locais. */
+  void religar();
   void unload();
   bool pronto() const { return n > 0; }
   int tipos() const { return n; }

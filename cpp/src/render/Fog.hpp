@@ -1,7 +1,9 @@
 #pragma once
 #include "raylib.h"
 #include "raymath.h"
+#include "render/FogLeve.hpp"
 #include "render/Glsl.hpp"
+#include "render/Programa.hpp"
 /**
  * SHADER DO MUNDO (um só para mapa, carros, pessoas e árvores — compilado uma vez na abertura).
  * Porte para GLSL 330 dos materiais do jogo JS (src/map/WorldBuilder.js):
@@ -26,6 +28,10 @@ uniform float time;
 uniform mat4 boneMatrices[24]; uniform float uSkin; // uSkin = 1 só enquanto a Multidao desenha
 uniform vec4 uPecas; uniform vec3 uDobra; uniform vec3 uVolante; uniform vec4 uDano; uniform vec2 uMeia; // uDano: amassado frente, trás, esquerda, direita (0..1); uMeia: meia largura e meio comprimento · carro: abertura das portas (rad), giro do volante; dobradiça; centro do volante
 out vec2 fragTexCoord; out vec2 fragInf; out vec4 fragColor; out vec3 fragPos; out vec3 fragNormal;
+#ifdef LEVE // luz pronta no vértice (ver render/FogLeve.hpp)
+out vec3 fragLuz; out float fragSol;
+uniform vec3 sunDir; uniform vec3 ambSky; uniform vec3 ambGround; uniform float night; uniform vec4 uLuz[12]; uniform float uNLuz;
+#endif
 void main() {
   fragTexCoord = vertexTexCoord; fragInf = vertexTexCoord2; fragColor = vertexColor;
   vec4 p = vec4(vertexPosition, 1.0); vec3 n = vertexNormal;
@@ -56,6 +62,19 @@ void main() {
   }
   fragPos = (matModel * p).xyz;
   fragNormal = mat3(matModel) * n;
+#ifdef LEVE
+  vec3 N = normalize(fragNormal);
+  fragNormal = N; fragSol = max(dot(N, sunDir), 0.0); fragLuz = mix(ambGround, ambSky, N.y * 0.5 + 0.5);
+  if (night > 0.01) {
+    vec3 soma = vec3(0.0);
+    for (int i = 0; i < 6; i++) { // postes mais perto: alcance de 22 m
+      if (float(i) >= uNLuz) break;
+      vec3 L = uLuz[i].xyz - fragPos; float d2 = dot(L, L), a = max(1.0 - d2 / 484.0, 0.0);
+      soma += vec3(1.0, 0.74, 0.42) * (uLuz[i].w * a * a * (0.22 + 0.78 * max(dot(N, L * inversesqrt(d2 + 0.01)), 0.0)));
+    }
+    fragLuz += 0.95 * (1.0 - exp(-soma * 0.62)) * night;
+  }
+#endif
   gl_Position = mvp * p;
 })";
 
@@ -522,6 +541,7 @@ out vec4 finalColor; void main() { finalColor = vec4(1.0); })";
 
 struct State {
   Shader sh{}, depth{};
+  bool leve = false; float centro[2] = {0, 0};
   int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbSky = -1, locAmbGround = -1, locSkyRefl = -1;
   int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1, locSombraLeve = -1;
   int locLuz = -1, locNLuz = -1, locFarol = -1, locFarolDir = -1, locClarao = -1;
@@ -531,12 +551,14 @@ struct State {
   int locMolhado = -1, locChuva = -1, locDetalhe = -1;
   int locSkin = -1, locBoneIds = -1, locBoneWeights = -1, locBoneMatrices = -1;
 };
-inline State load(Color sky, float density) {
-  State s; s.sh = LoadShaderFromMemory(Glsl::fonte(VS).c_str(), Glsl::fonte(FS).c_str());
-  s.sh.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(s.sh, "matModel");
+inline std::string fonteLeve(const char *src) { std::string t = Glsl::fonte(src); t.insert(t.find("in vec"), "#define LEVE 1\n"); return t; }
+/** Refaz a tabela de locais (mudam quando o programa é religado) e os valores fixos. */
+inline void locais(State &s) {
+  auto L = [&](const char *n) { return GetShaderLocation(s.sh, n); };
+  s.sh.locs[SHADER_LOC_MATRIX_MVP] = L("mvp"); s.sh.locs[SHADER_LOC_COLOR_DIFFUSE] = L("colDiffuse"); s.sh.locs[SHADER_LOC_MAP_DIFFUSE] = L("texture0");
+  s.sh.locs[SHADER_LOC_MATRIX_MODEL] = L("matModel");
   s.sh.locs[SHADER_LOC_VERTEX_TEXCOORD02] = GetShaderLocationAttrib(s.sh, "vertexTexCoord2");
   s.sh.locs[SHADER_LOC_VERTEX_NORMAL] = GetShaderLocationAttrib(s.sh, "vertexNormal");
-  auto L = [&](const char *n) { return GetShaderLocation(s.sh, n); };
   s.locCam = L("camPos"); s.locFogCol = L("fogColor"); s.locDensity = L("fogDensity");
   s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbSky = L("ambSky"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
@@ -549,14 +571,29 @@ inline State load(Color sky, float density) {
   s.locBoneWeights = GetShaderLocationAttrib(s.sh, "vertexBoneWeights");
   s.locBoneMatrices = L("boneMatrices");
   s.sh.locs[SHADER_LOC_VERTEX_BONEIDS] = -1; s.sh.locs[SHADER_LOC_VERTEX_BONEWEIGHTS] = -1; s.sh.locs[SHADER_LOC_MATRIX_BONETRANSFORMS] = -1;
-  { const float z0 = 0; SetShaderValue(s.sh, s.locSkin, &z0, SHADER_UNIFORM_FLOAT); }
-  { const float r0[4] = {1, 1, 1, 0}; SetShaderValue(s.sh, s.locRecolor, r0, SHADER_UNIFORM_VEC4); }
+  const float zero = 0, r0[4] = {1, 1, 1, 0};
+  SetShaderValue(s.sh, s.locSkin, &zero, SHADER_UNIFORM_FLOAT); SetShaderValue(s.sh, s.locShadowOn, &zero, SHADER_UNIFORM_FLOAT);
+  SetShaderValue(s.sh, s.locRecolor, r0, SHADER_UNIFORM_VEC4); SetShaderValue(s.sh, s.locCentro, s.centro, SHADER_UNIFORM_VEC2);
+}
+inline State load(Color sky, float density, bool leve = false) {
+  State s; s.leve = leve;
+  s.sh = leve ? LoadShaderFromMemory(fonteLeve(VS).c_str(), Glsl::fonte(FS_LEVE).c_str()) : LoadShaderFromMemory(Glsl::fonte(VS).c_str(), Glsl::fonte(FS).c_str());
+  locais(s);
   const float c[3] = {sky.r / 255.f, sky.g / 255.f, sky.b / 255.f};
   SetShaderValue(s.sh, s.locFogCol, c, SHADER_UNIFORM_VEC3);
   SetShaderValue(s.sh, s.locDensity, &density, SHADER_UNIFORM_FLOAT);
-  const float zero = 0; SetShaderValue(s.sh, s.locShadowOn, &zero, SHADER_UNIFORM_FLOAT);
   s.depth = LoadShaderFromMemory(Glsl::fonte(VS_DEPTH).c_str(), Glsl::fonte(FS_DEPTH).c_str());
   return s;
+}
+/** Centro da cidade (mosaico português nas calçadas): guardado para voltar quando o programa é religado. */
+inline void centro(State &s, float x, float z) { s.centro[0] = x; s.centro[1] = z; SetShaderValue(s.sh, s.locCentro, s.centro, SHADER_UNIFORM_VEC2); }
+/** Troca entre o shader completo e o leve com o jogo aberto (menu de pausa ou qualidade automática). true = trocou: os
+ *  uniforms de cada quadro voltam no próximo, os de qualidade quem chama refaz. */
+inline bool variante(State &s, bool leve) {
+  if (s.leve == leve) return false;
+  if (!Programa::religar(s.sh.id, leve ? fonteLeve(VS).c_str() : Glsl::fonte(VS).c_str(), Glsl::fonte(leve ? FS_LEVE : FS).c_str())) return false;
+  s.leve = leve; locais(s);
+  return true;
 }
 inline void vec3u(const Shader &sh, int loc, Vector3 v) { const float p[3] = {v.x, v.y, v.z}; SetShaderValue(sh, loc, p, SHADER_UNIFORM_VEC3); }
 inline void floatu(const Shader &sh, int loc, float v) { SetShaderValue(sh, loc, &v, SHADER_UNIFORM_FLOAT); }
