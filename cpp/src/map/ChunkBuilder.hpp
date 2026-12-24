@@ -1,5 +1,6 @@
 #pragma once
 #include "map/MVT.hpp"
+#include "map/Nomes.hpp"
 #include "map/PMTiles.hpp"
 #include "map/Projection.hpp"
 #include "map/Terrain.hpp"
@@ -20,7 +21,7 @@
 /** Trecho de rua de carro (malha viária do trânsito e posição dos carros). */
 struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; float piso = 0.15f; }; // piso: m do asfalto desenhado acima do relevo · nome: índice em ChunkData::nomesRuas
 /** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
-struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; }; // interior: o prédio dele é explorável (world/Interiores)
+struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; std::string real; }; // nome: o da placa (fictício, map/Nomes); real: o do mapa, sem acento, só para saber o que é o lugar · interior: o prédio dele é explorável (world/Interiores)
 class Guia;
 /** Nome de uma loja na fachada (render/Letreiros desenha os mais perto): centro, normal da parede e meia largura. */
 struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
@@ -56,6 +57,8 @@ struct ChunkData {
   std::vector<PlaceInfo> places;
   std::vector<LetreiroInfo> letreiros;
   std::vector<Vector3> troncos;         // árvores e postes: x, raio (m), z (a câmera das conversas desvia)
+  std::vector<Vector4> barreiras;       // paredes, bancos, muros e abrigos em cima das calçadas: segmento x,z → x,z na altura da cintura (ai/NavCalcadas desvia)
+  std::vector<std::array<float, 6>> macicos; // chão dos prédios que tocam uma calçada, em triângulos (x,z)×3: ninguém nasce nem anda ali
   std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
   std::vector<PontoOnibus> pontosOnibus;
   std::vector<ParqueInfo> parques;      // parques vivos do bloco (pista, bancos, praça)
@@ -72,6 +75,8 @@ class ChunkBuilder {
 public:
   ChunkBuilder(const Projection &p, Terrain &t);
   void setGuia(const Guia *g) { guia = g; }
+  /** Nomes fictícios das placas (só leitura depois de carregado). */
+  void setNomes(const Nomes *n) { nomes = n; }
   /** Tipos de interior (só leitura depois de carregado): prédios de lugares perto do Dom viram exploráveis. */
   void setInteriores(const CatalogoInteriores *c) { interiores = c; }
   /** Parques vivos (só leitura depois de carregado): áreas verdes grandes perto do Dom ganham pista, bancos e gente. */
@@ -120,6 +125,7 @@ private:
   Terrain &ter;
   PMTiles pmBuild, pmTrans, pmBase, pmPlaces;
   const Guia *guia = nullptr;
+  const Nomes *nomes = nullptr;
   const CatalogoInteriores *interiores = nullptr;
   const CatalogoParques *parques = nullptr;
   std::map<std::string, TileP> cache; // tiles decodificados (os blocos vizinhos usam os mesmos)

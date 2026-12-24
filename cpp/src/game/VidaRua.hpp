@@ -35,16 +35,30 @@ public:
   int perto(const Peds &peds, float px, float pz) const;
   /** Puxa assunto com o pedestre i. */
   void conversar(int i, Peds &peds, float px, float pz);
+  /** Duas falas do socorro: quem liga para a ambulância e o socorrista. */
+  void pedirSocorro(int i, Peds &peds) { calma[std::size_t(i)] = 0; dizer(i, peds, SOCORRO, 3.4f); calma[std::size_t(i)] = 30; }
+  void falarSocorrista(int dono, Vector3 p);
+  /** Fala de balcão de quem está dentro de uma loja, em (x,y,z). */
+  void falarNaLoja(int i, Peds &peds) { dizer(i, peds, LOJA, 2.8f); }
+  /** Diz um texto qualquer com balão e voz. */
+  void dizerTexto(int dono, const char *texto, Vector3 p, int variante, bool mulher, float seg);
+  class Voz *voz = nullptr; // sem ela, só a legenda
+  float chuva = 0;          // 0..1 (assunto do tempo)
   Baloes baloes;
   int conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
 
 private:
-  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, N_TEMAS };
+  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, N_TEMAS };
   static constexpr int MAX_P = 64, PONTOS = 8, POR_PONTO = 4;
   const char *fala(Tema t);
+  /** Assunto de quem puxa conversa: depende da pessoa (animada, resmungona), da hora e do tempo. */
+  Tema assunto(int variante);
+  std::array<int, 3> ultimas[N_TEMAS]; // as 3 últimas frases de cada tema não voltam
+  int nUlt[N_TEMAS]{};
   void dizer(int i, Peds &peds, Tema t, float seg = 3.2f);
   std::vector<std::string> falas[N_TEMAS];
   std::array<float, MAX_P> calma{}; // s até o pedestre poder reagir de novo
+  std::array<bool, MAX_P> pediu{}; // já fez o pedido no balcão
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
   std::array<float, MAX_P> papoT{}; // s até a próxima fala da conversa
   // pontos de ônibus perto do jogador (refeito 1×/s)

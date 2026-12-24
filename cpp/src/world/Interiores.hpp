@@ -50,7 +50,7 @@ struct InteriorInfo {
   struct Vaga { float x = 0, z = 0, yaw = 0, x2 = 0, z2 = 0; std::uint8_t pose = 0; };
   enum Pose : std::uint8_t { PARADO, SENTADO, ANDANDO };
   static constexpr int MAX_VAGAS = 16;
-  int tipo = -1;
+  int tipo = -1; bool comida = false; // comida: enche na hora do almoço
   std::string nome;                 // nome do lugar (placa e HUD)
   float portaX = 0, portaZ = 0;     // vão da porta (no plano da fachada)
   float foraX = 0, foraZ = 0;       // um passo para fora da porta, na calçada
@@ -59,12 +59,25 @@ struct InteriorInfo {
   float acX = 0, acZ = 0;           // onde o jogador faz a ação (frente do balcão ou caixa eletrônico)
   Vaga vagas[MAX_VAGAS];
   int nVagas = 0;
+  /** Caminho livre de móveis da porta até o balcão, e os lugares na frente dele: quem entra da rua anda por aqui (ai/Peds::visitar). */
+  static constexpr int MAX_BALCAO = 2;
+  Vector2 rota[3]{}; int nRota = 0; // 0 = não há caminho reto (a pessoa entra e some da vista)
+  Vector2 balcao[MAX_BALCAO]{}; int nBalcao = 0; float balcaoYaw = 0;
   std::vector<Vector2> contorno;    // contorno do prédio (dentro/fora)
   float cx = 0, cz = 0, raio = 0;   // círculo que cobre o prédio (teste rápido)
   std::uint32_t semente = 0;
   /** (x,z) dentro do contorno? */
   bool dentro(float x, float z) const;
 };
+
+/** Movimento das lojas pela hora: 0 fechado (madrugada), 1 cheio (almoço). `comida`: lanchonete, padaria, restaurante, bar. */
+inline float movimentoLoja(float h, bool comida) {
+  const auto pico = [h](float c, float larg) { const float d = (h - c) / larg; return d > -1 && d < 1 ? (1 - d * d) * (1 - d * d) : 0.f; };
+  if (h < 6.f || h > 23.f) return 0;
+  const float base = h < 7.5f ? (h - 6.f) * 0.2f : h < 21.f ? 0.3f : 0.3f * (23.f - h) * 0.5f;
+  const float v = base + (comida ? 0.75f : 0.35f) * pico(12.4f, 1.8f) + 0.4f * pico(18.3f, 2.2f) + (comida ? 0.25f : 0.05f) * pico(8.f, 1.6f);
+  return v > 1.f ? 1.f : v;
+}
 
 /** Malha de UM interior (vira um pedaço próprio do bloco, desenhado só de perto). */
 struct MalhaInterior { MeshData malha; BoundingBox caixa{}; };

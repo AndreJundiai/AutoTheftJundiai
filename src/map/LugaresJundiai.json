@@ -191,7 +191,8 @@
     "PONTE TORTA",
     "PATRIMÔNIO HISTÓRICO"
    ],
-   "texto": "Ponte histórica de pedra sobre o rio Jundiaí, um dos patrimônios mais conhecidos da cidade."
+   "texto": "Ponte de tijolos de 1888 sobre o rio Guapeva, um dos patrimônios mais conhecidos da cidade.",
+   "osmWay": 860791964
   },
   {
    "id": "paco",
@@ -237,30 +238,30 @@
   },
   {
    "id": "jundiai-shopping",
-   "nome": "Jundiaí Shopping",
+   "nome": "Shopping da Colônia",
    "categoria": "Shopping",
    "busca": "^(pra[çc]a )?jundia[ií] ?shopping( - jundia[ií])?$",
    "consultas": [
     "Jundiaí Shopping"
    ],
    "placa": [
-    "JUNDIAÍSHOPPING",
-    ""
+    "SHOPPING",
+    "DA COLÔNIA"
    ],
    "texto": "Um dos grandes shoppings da cidade, com lojas, cinema e praça de alimentação.",
    "raio_km": 6
   },
   {
    "id": "maxi-shopping",
-   "nome": "Maxi Shopping",
+   "nome": "Shopping Vale Verde",
    "categoria": "Shopping",
    "busca": "^maxi shopping( jundia[ií])?$",
    "consultas": [
     "Maxi Shopping Jundiaí"
    ],
    "placa": [
-    "MAXI SHOPPING",
-    "JUNDIAÍ"
+    "SHOPPING",
+    "VALE VERDE"
    ],
    "texto": "Shopping tradicional de Jundiaí, com lojas, serviços e praça de alimentação."
   },
@@ -274,13 +275,13 @@
    ],
    "placa": [
     "ESTÁDIO JAYME CINTRA",
-    "PAULISTA F.C."
+    "FUTEBOL"
    ],
-   "texto": "Casa do Paulista Futebol Clube, o Galo da Japi."
+   "texto": "Estádio de futebol tradicional da cidade."
   },
   {
    "id": "sao-vicente",
-   "nome": "Hospital São Vicente de Paulo",
+   "nome": "Hospital da Colina",
    "categoria": "Saúde",
    "busca": "^hospital s[ãa]o vicente( de paulo)?$",
    "consultas": [
@@ -288,9 +289,9 @@
    ],
    "placa": [
     "HOSPITAL",
-    "SÃO VICENTE"
+    "DA COLINA"
    ],
-   "texto": "Um dos principais hospitais de Jundiaí."
+   "texto": "Hospital da cidade, com pronto-socorro."
   },
   {
    "id": "terminal-vila-arens",
@@ -308,15 +309,15 @@
   },
   {
    "id": "sesc",
-   "nome": "Sesc Jundiaí",
+   "nome": "Centro de Cultura e Esporte",
    "categoria": "Cultura",
    "busca": "^sesc jundia[ií]$",
    "consultas": [
     "Sesc Jundiaí"
    ],
    "placa": [
-    "SESC",
-    "JUNDIAÍ"
+    "CENTRO DE CULTURA",
+    "E ESPORTE"
    ],
    "texto": "Centro de cultura, esporte e lazer, com programação para todas as idades."
   }

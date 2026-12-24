@@ -5,6 +5,7 @@
 #include "core/EventBus.hpp"
 #include "raylib.h"
 #include <array>
+#include <cmath>
 
 class Terrain;
 class Gente;
@@ -26,9 +27,21 @@ public:
   static constexpr int N = 36;
   /** Quantas pessoas no máximo (celular: menos). */
   int limite = N;
-  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA };
+  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA, INDO_A }; // INDO_A: vai a um ponto e lá faz um gesto (irAte)
   /** Etapas da visita a uma loja (estado NALOJA): vai até a porta, entra, fica lá dentro (não é desenhado) e sai. */
   enum Visita : std::uint8_t { INDO, ENTRANDO, DENTRO, SAINDO };
+  /** Atropelamento e esquiva: a reação depende da velocidade do carro (m/s). */
+  struct Ajuste {
+    float tropeca = 1.2f;    // 4 km/h: tropeça e sai do caminho
+    float derruba = 4.5f;    // 16 km/h: cai e levanta sozinho
+    float arremessa = 10.f;  // 36 km/h: é jogado (física) e precisa da ambulância
+    float aviso = 0.95f;     // s antes do choque em que a pessoa percebe o carro
+    float chancePular = 0.8f, chanceDistraido = 0.3f; // pular para o lado: atento / no celular ou conversando
+    float tPulo = 0.55f;     // s do pulo (a distância é a que falta para sair da frente)
+  } ajuste;
+  /** Física dos arremessados (nulo = cai no lugar). */
+  class Corpos *corpos = nullptr;
+  float carroL = 2.1f, carroW = 0.9f; // meio comprimento e meia largura do veículo do jogador
   void init();
   void unload();
   /** (cx,cz,cv): carro do jogador (cv < 0 = a pé). */
@@ -47,20 +60,46 @@ public:
   void drawStatic(const Material &mat, float x, float y, float z, float yaw, int variant, float aceno = 0, bool real = true, int genero = -1) const;
   /** Para o pedestre i por `seg` segundos virado para `rumo`, com o gesto `clipe` (Multidao::Clipe); depois ele
    *  segue o caminho. Só para quem está andando (ou já parado: troca o gesto). */
-  void parar(int i, int clipe, float seg, float rumo);
+  void parar(int i, int clipe, float seg, float rumo, bool quemGuia = false);
   /** Manda o pedestre i entrar na loja: `fora` = um passo antes da porta (na calçada), `porta` = o vão, `chaoY` = piso; fica `seg` s lá dentro.
    *  Só para quem está andando, com a calçada navegável pronta e sem rua no caminho. Devolve se aceitou. */
   bool visitar(int i, const RoadGraph &g, Vector2 fora, Vector2 porta, float chaoY, float seg);
+  /** O mesmo com o interior do mapa: anda até um lugar livre do balcão, fica `seg` s sendo atendido e volta. */
+  bool visitar(int i, const RoadGraph &g, const struct InteriorInfo &in, float seg);
+  /** Sendo atendido no balcão agora? */
+  bool noBalcao(int i) const { return act[std::size_t(i)] && state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO && nCam[std::size_t(i)] > 0 && passoCam[std::size_t(i)] == nCam[std::size_t(i)]; }
+  std::uint32_t lojaDe(int i) const { return lojaSem[std::size_t(i)]; }
+  /** Quantos estão dentro (ou a caminho) do interior de semente `sem`. */
+  int naLoja(std::uint32_t sem) const { int n = 0; for (std::size_t i = 0; i < std::size_t(N); ++i) n += act[i] && state[i] == NALOJA && lojaSem[i] == sem; return n; }
   /** Está dentro de uma loja (não aparece nem reage)? */
-  bool oculto(int i) const { return state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO; }
+  bool oculto(int i) const { return state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO && nCam[std::size_t(i)] == 0; }
+  /** GUIADOS (game/Moradores): pessoa com destino próprio. Anda, desvia, foge e cai como qualquer uma, mas a rua não puxa conversa
+   *  com ela nem a manda para lojas. `var`: variante do modelo; devolve o pedestre ou -1 (sem vaga ou sem calçada). */
+  int nascerGuiado(RoadGraph &g, float px, float pz, int var, float vel);
+  void guiar(int i, const RoadGraph &g, float px, float pz);
+  bool chegou(int i) const { return chegouGuia[std::size_t(i)]; }
+  void largarGuiado(int i) { sairDaMalha(i); act[std::size_t(i)] = guiado[std::size_t(i)] = false; varFixa[std::size_t(i)] = -1; }
+  std::array<bool, N> guiado{};
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
   void assustar(int i, float deX, float deZ, float seg);
+  /** Vai (correndo) até perto de (px,pz) pela calçada e lá fica `seg` s com o gesto, virado para o ponto. Devolve se aceitou. */
+  bool irAte(int i, float px, float pz, int clipe, float seg);
+  /** Arremessado e ainda no chão (só a ambulância resolve)? */
+  bool grave(int i) const { return act[std::size_t(i)] && state[std::size_t(i)] == CAIDO && !levanta[std::size_t(i)]; }
+  /** O socorro cuida do pedestre i: ele não some mais sozinho. `levar` põe na maca; `recolher` tira da rua. */
+  std::array<bool, N> socorrido{}, fora{}; // fora: pulou para o asfalto e ainda não voltou
+  void levar(int i, float px, float py, float pz, float yw) { const auto k = std::size_t(i); x[k] = px; y[k] = py; z[k] = pz; yaw[k] = yw; naMaca[k] = true; }
+  void recolher(int i) { sairDaMalha(i); act[std::size_t(i)] = false; socorrido[std::size_t(i)] = naMaca[std::size_t(i)] = false; }
+  bool pulo_(int i) const { return pulo[std::size_t(i)] > 0; } // pulando para o lado agora
+  bool tropecou(int i) const { return tropeco[std::size_t(i)] > 0; }
+  int pulos = 0, tropecos = 0, quedas = 0, arremessos = 0; // estatísticas (teste)
+  float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
   /** Soco do jogador em (px,pz) virado para `rumo`: o 1º assusta (ou a pessoa encara), o 2º derruba; ela levanta e foge. Devolve se acertou. */
   bool golpear(float px, float pz, float rumo, Wanted &w);
   /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
   int perto(float px, float pz, float raio) const;
   /** Modelo do pedestre i (o mesmo desenhado). */
-  int variante(int i) const { return shirt[std::size_t(i)] * 4 + pants[std::size_t(i)] + i * 7; }
+  int variante(int i) const { return varFixa[std::size_t(i)] >= 0 ? varFixa[std::size_t(i)] : shirt[std::size_t(i)] * 4 + pants[std::size_t(i)] + i * 7; }
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   std::array<bool, N> act{};
   std::array<State, N> state{};
@@ -70,10 +109,22 @@ public:
   std::array<float, N> rumo{};   // para onde olha enquanto PARADO
   std::array<bool, N> corredor{}; // quem está fazendo caminhada/corrida (tênis no pé, sem parar para conversar)
 private:
+  std::array<bool, N> chegouGuia{}; std::array<float, N> guiaX{}, guiaZ{}; std::array<int, N> varFixa = [] { std::array<int, N> v{}; v.fill(-1); return v; }();
   std::array<bool, N> levanta{};        // CAIDO que vai se levantar (timer negativo = já levantando)
   std::array<std::uint8_t, N> golpes{}; // socos levados
   void cair(int i, bool vaiLevantar, float deX, float deZ);
-  void updateCaido(int i, const RoadGraph &g, float dt, float dist);
+  void updateCaido(int i, const RoadGraph &g, const Terrain &ter, float dt, float dist);
+  /** Carro do jogador encostando: tropeça, cai ou é arremessado conforme a velocidade. true = foi ao chão. */
+  bool contato(int i, float cx, float cz, float cv, const Terrain &ter, Wanted &w, EventBus<> &bus);
+  /** Carro vindo em cima: pula para o lado, se perceber a tempo. */
+  void esquivar(int i, const RoadGraph &g, float cx, float cz, float cv);
+  /** Fora da malha das calçadas (pulou para o asfalto): termina o pulo, recupera o fôlego e volta andando. */
+  void updateFora(int i, const RoadGraph &g, const Terrain &ter, float dt);
+  std::array<int, N> corpo{};             // corpo da física (-1 = nenhum)
+  std::array<bool, N> naMaca{};
+  std::array<float, N> pulo{}, tropeco{}, esquivaCD{}, lado_{}, vPulo_{}, dirPX{}, dirPZ{}, giroVoo{}, distVoo{}, batX{}, batZ{}, destSeg{}; std::array<int, N> destClipe{};
+  float ultCX = 1e9f, ultCZ = 0, dirX = 0, dirZ = 1; // por onde o carro anda
+  void rumoDoCarro(float cx, float cz) { const float dx = cx - ultCX, dz = cz - ultCZ, l = std::sqrt(dx * dx + dz * dz); if (l > 0.02f && l < 6.f) { dirX = dx / l; dirZ = dz / l; } ultCX = cx; ultCZ = cz; }
   std::array<bool, N> lento{}; // de pé esperando passagem (não marcha no lugar)
   /** Avança a passada: 2π por ciclo, no comprimento medido do clipe (o pé não desliza). */
   void passo(int i, float dt, float v);
@@ -89,9 +140,11 @@ private:
   /** Vai pisar na rua agora e não pode? (sinal aberto para os carros ou carro chegando) */
   bool esperaParaAtravessar(int i, const RoadGraph &g, float vx, float vz) const;
   void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv);
+  std::array<float, N> refX{}, refZ{}, semSair{}; // há quanto tempo não sai do lugar (calçada interrompida)
   std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
   std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};
   std::array<Visita, N> visita{};
+  std::array<std::array<Vector2, 4>, N> cam{}; std::array<int, N> nCam{}, passoCam{}, lugarBalcao{}; std::array<std::uint32_t, N> lojaSem{}; std::array<float, N> balcaoYaw{};
   std::array<float, N> foraX{}, foraZ{}, portaX{}, portaZ{}, lojaY{}, lojaT{};
   /** Um passo da visita (etapas fora da malha de calçadas). */
   void updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt);

@@ -31,7 +31,7 @@
 -- `se = função` numa etapa: ela só existe se a função devolver verdadeiro. `ligacao` e `diario` podem ser função também.
 -- As escolhas ficam em `decisoes[<id da missão>] = 1 ou 2` e vão para o jogo salvo.
 -- Objetos: maleta, sacola, caixa_uva, envelope.
--- Lugares: os ids do Guia (src/map/LugaresJundiai.json) ou os pontos de jogo "caixa" (caixa do Dom Olívio),
+-- Lugares: os ids do Guia (src/map/LugaresJundiai.json) ou os pontos de jogo "caixa" (caixa do Bela Vinha),
 -- "dom" (porta do Dom) e "casa" (onde o André começa). A POSIÇÃO vem dos dados do mapa em tempo de execução.
 --
 -- A história nasceu das 8 missões do jogo web e cresceu: 13 missões com personagens em 3D. O jogo salvo guarda o `id`
@@ -65,15 +65,15 @@ function parceiro() if decisoes.segunda_lista == 2 then return "ze" end end
 
 missoes = {
   {
-    id = "compras_no_dom", titulo = "Compras no Dom", recompensa = 40,
-    diario = "Fiz as compras da mãe no Dom Olívio. Ela disse que o Zé andava me procurando, com cara de quem aprontou.",
-    ligacao = { de = "Mãe", texto = "André, passa no Dom Olívio aqui na Rua do Retiro e compra pão, leite e café, por favor! Eu te espero na rua de baixo." },
+    id = "compras_no_dom", titulo = "Compras no Bela Vinha", recompensa = 40,
+    diario = "Fiz as compras da mãe no Bela Vinha. Ela disse que o Zé andava me procurando, com cara de quem aprontou.",
+    ligacao = { de = "Mãe", texto = "André, passa no Bela Vinha aqui na Rua do Retiro e compra pão, leite e café, por favor! Eu te espero na rua de baixo." },
     etapas = {
-      { tipo = "comprar", lugar = "caixa", custo = 30.30, da = "sacola", texto = "Entre no Dom Olívio, pegue as compras e pague no caixa" },
+      { tipo = "comprar", lugar = "caixa", custo = 30.30, da = "sacola", texto = "Entre no Bela Vinha, pegue as compras e pague no caixa" },
       { tipo = "falar", com = "mae", distancia = 140, tira = true, texto = "Leve a sacola até a sua mãe",
         falas = {
           { "mae", "Até que enfim, filho! Achei que tinha ido buscar o café lá na roça.", "acenar" },
-          { "andre", "Fila no caixa, mãe. O Dom tava cheio." },
+          { "andre", "Fila no caixa, mãe. O Bela Vinha tava cheio." },
           { "mae", "Pão quentinho... Você é um anjo. Ó, o Zé passou procurando você. Tava com uma cara de quem aprontou.", "apontar" },
           { "andre", "O Zé sempre tá com essa cara." },
           { "mae", "Juízo, hein! E não volta tarde.", "parado" },

@@ -191,7 +191,19 @@ void vaga(InteriorInfo &info, const Moldura &f, float u, float v, float yaw, std
 }
 
 /** Balcão de atendimento no fundo (com prateleira atrás e caixa registradora). */
-void balcaoFundo(Obra &o, const TipoInterior &t, float u0, float u1, float v1, bool vitrine, InteriorInfo &info, std::uint32_t sem) {
+/** Caminho de quem entra: da porta (u = 0) pelo corredor livre (`uc`: onde ele fica no fundo) até a faixa na frente do balcão. */
+void caminho(InteriorInfo &info, const Moldura &f, float uCor, float u0, float u1, float v0, float v1, float b0, float b1) {
+  const auto p = [&](float u, float v) { const Vector3 q = f.p(u, v, 0); return Vector2{q.x, q.z}; };
+  if (u0 > -0.4f || u1 < 0.4f || uCor < u0 + 0.4f || uCor > u1 - 0.4f) return; // a porta não dá no salão
+  info.nRota = 0;
+  info.rota[info.nRota++] = p(0, std::max(0.9f, v0 + 0.55f));
+  if (std::fabs(uCor) > 0.3f) info.rota[info.nRota++] = p(uCor, std::max(0.9f, v0 + 0.55f));
+  info.rota[info.nRota++] = p(uCor, v1 - 2.1f);
+  info.balcao[0] = p(std::clamp(b0, u0 + 0.5f, u1 - 0.5f), v1 - 2.1f); info.balcao[1] = p(std::clamp(b1, u0 + 0.5f, u1 - 0.5f), v1 - 2.1f);
+  info.nBalcao = InteriorInfo::MAX_BALCAO; info.balcaoYaw = f.yaw(0, 1);
+}
+
+void balcaoFundo(Obra &o, const TipoInterior &t, float u0, float u1, float v0, float v1, bool vitrine, InteriorInfo &info, std::uint32_t sem) {
   const Moldura &f = o.f;
   const float uc = (u0 + u1) * 0.5f, Lc = std::min(u1 - u0 - 1.6f, 4.5f), vb = v1 - 1.3f;
   o.caixa(uc, vb, Lc * 0.5f, 0.3f, 0, vitrine ? 0.9f : 1.0f, t.balcao, true);
@@ -215,6 +227,7 @@ void balcaoFundo(Obra &o, const TipoInterior &t, float u0, float u1, float v1, b
   const Vector3 at = f.p(uc - Lc * 0.3f, v1 - 0.8f, 0), ac = f.p(uc + Lc * 0.3f, vb - 0.9f, 0);
   info.atX = at.x; info.atZ = at.z; info.atYaw = f.yaw(0, -1);
   info.acX = ac.x; info.acZ = ac.z;
+  caminho(info, f, 0, u0, u1, v0, v1, uc - Lc * 0.3f, uc + Lc * 0.02f);
 }
 
 void prateleiras(Obra &o, const TipoInterior &t, float u0, float u1, float v0, float v1, InteriorInfo &info, std::uint32_t sem) {
@@ -286,7 +299,7 @@ void atendimento(Obra &o, const TipoInterior &t, float u0, float u1, float v0, f
   info.atX = at.x; info.atZ = at.z; info.atYaw = f.yaw(0, -1);
   const Vector3 ac = f.p(u0 + 1.15f, v0 + 0.9f, 0);
   info.acX = ac.x; info.acZ = ac.z;
-  for (int q = 0; q < 4; ++q) vaga(info, f, uc + (q % 2 ? 0.12f : -0.1f), vb - 0.9f - float(q) * 0.85f, f.yaw(0, 1), InteriorInfo::PARADO);
+  caminho(info, f, uc, u0, u1, v0, v1, uc - 0.9f, uc + 0.9f); // entra pela fila; a fila é de quem vem da rua
   if (nA > 1) vaga(info, f, u0 + 1.15f, v0 + 1.9f, f.yaw(-1, 0), InteriorInfo::PARADO); // alguém no 2º caixa eletrônico
 }
 }
@@ -371,22 +384,20 @@ bool montar(const CatalogoInteriores &cat, int tipo, const std::vector<Vector3> 
   switch (t.layout) {
     case TipoInterior::ATENDIMENTO: atendimento(o, t, u0, u1, v0, v1, info); break;
     case TipoInterior::PRATELEIRAS:
-      balcaoFundo(o, t, u0, u1, v1, false, info, sem);
-      vaga(info, f, (u0 + u1) * 0.5f - 0.5f, v1 - 2.3f, f.yaw(0, 1), InteriorInfo::PARADO); // fila do caixa
+      balcaoFundo(o, t, u0, u1, v0, v1, false, info, sem);
       prateleiras(o, t, u0, u1, v0, v1, info, sem);
       break;
     case TipoInterior::VITRINE:
-      balcaoFundo(o, t, u0, u1, v1, true, info, sem);
-      vaga(info, f, (u0 + u1) * 0.5f + 0.6f, v1 - 2.3f, f.yaw(0, 1), InteriorInfo::PARADO);
+      balcaoFundo(o, t, u0, u1, v0, v1, true, info, sem);
       mesas(o, t, u0, u1, v0 + 0.4f, v1 - 2.8f, info, sem);
       break;
     case TipoInterior::MESAS:
-      balcaoFundo(o, t, u0, u1, v1, false, info, sem);
+      balcaoFundo(o, t, u0, u1, v0, v1, false, info, sem);
       mesas(o, t, u0, u1, v0 + 0.4f, v1 - 2.8f, info, sem);
       break;
   }
   // ---- pontos de jogo ----
-  info.tipo = tipo; info.chaoY = chaoY; info.semente = sem;
+  info.tipo = tipo; info.comida = t.layout == TipoInterior::MESAS || t.layout == TipoInterior::VITRINE; info.chaoY = chaoY; info.semente = sem;
   info.portaX = f.ox; info.portaZ = f.oz; info.foraX = f.ox - f.ix * 1.2f; info.foraZ = f.oz - f.iz * 1.2f;
   info.contorno.clear(); info.cx = 0; info.cz = 0;
   for (const Vector3 &q : pts) { info.contorno.push_back({q.x, q.z}); info.cx += q.x; info.cz += q.z; }

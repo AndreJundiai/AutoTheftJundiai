@@ -19,6 +19,8 @@ public:
   /** Posição (metros locais) do lugar `i` do Guia, se já achado. */
   bool get(int i, float &x, float &z) const;
   int found() const;
+  /** Meio de um objeto do OpenStreetMap: do cache em disco ou, com `baixar`, da API (uma vez só). Qualquer thread. */
+  static bool doOsm(long long way, bool baixar, double &lon, double &lat);
   float progress() const { return done.load() / float(total.load() > 0 ? total.load() : 1); }
   bool finished() const { return fin.load(); }
 private:

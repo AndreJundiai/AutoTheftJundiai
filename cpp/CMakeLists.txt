@@ -115,6 +115,7 @@ set(ATJ_SRC
   src/map/Endereco.cpp
   src/game/CarModels.cpp
   src/game/Guia.cpp
+  src/map/Nomes.cpp
   src/ai/RoadGraph.cpp
   src/ai/Traffic.cpp
   src/ai/Peds.cpp
@@ -123,6 +124,10 @@ set(ATJ_SRC
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp
+  src/game/Socorro.cpp
+  src/game/Fofoca.cpp
+  src/game/Moradores.cpp
+  src/ui/Caderno.cpp
   src/game/VidaRua.cpp
   src/game/Elenco.cpp
   src/render/Gente.cpp
@@ -138,8 +143,10 @@ set(ATJ_SRC
   src/game/Taxi.cpp
   src/game/NamedNpcs.cpp
   src/audio/Som.cpp
+  src/audio/Voz.cpp
   src/tools/TesteDados.cpp
   src/tools/TesteRoteiro.cpp
+  src/tools/TesteFofoca.cpp
   src/tools/TesteFisica.cpp
   src/tools/TesteAnimacao.cpp
   src/platform/Plataforma.cpp
@@ -163,6 +170,7 @@ if(EMSCRIPTEN)
   file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros ${CMAKE_CURRENT_SOURCE_DIR}/data/models/rua DESTINATION ${ATJ_WEB_DADOS}/models)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca DESTINATION ${ATJ_WEB_DADOS})
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
             ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
@@ -246,6 +254,23 @@ set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-pega)
 add_test(NAME roteiro_pega_moto COMMAND atj --teste-mapa 24 ${CMAKE_BINARY_DIR}/teste-pega)
 set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_VEICULO=7;ATJ_PEGA=1;ATJ_FROTA=11;ATJ_QUALIDADE=0;ATJ_TELA=640x360" TIMEOUT 600)
+# bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede; atropelo em 3 velocidades, esquiva e ambulância
+foreach(t "lojas,610,ATJ_TESTE_LOJAS" "atropelo,300,ATJ_ATROPELA")
+  string(REPLACE "," ";" p ${t})
+  list(GET p 0 nome)
+  list(GET p 1 seg)
+  list(GET p 2 var)
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-${nome})
+  add_test(NAME bairro_${nome} COMMAND atj --teste-mapa ${seg} ${CMAKE_BINARY_DIR}/teste-${nome})
+  set_tests_properties(bairro_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_HORA=12;ATJ_QUALIDADE=2;ATJ_TELA=320x180;ATJ_SEM_DESENHO=1;${var}=1" TIMEOUT 600)
+endforeach()
+# a fofoca: 1000 partidas só na lógica (solução única) e o caso jogado inteiro no mapa real até os dois finais
+add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)
+foreach(final bom ruim)
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-caso-${final})
+  add_test(NAME caso_${final} COMMAND atj --teste-mapa 1800 ${CMAKE_BINARY_DIR}/teste-caso-${final})
+  set_tests_properties(caso_${final} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_HORA=9;ATJ_QUALIDADE=1;ATJ_TELA=960x540;ATJ_SEM_DESENHO=1;ATJ_TESTE_CASO=${final}" TIMEOUT 600)
+endforeach()
 # as 13 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 4 partes para rodarem juntas
 foreach(parte "1,4" "5,8" "9,12" "13,13")
   string(REPLACE "," "-" nome ${parte})

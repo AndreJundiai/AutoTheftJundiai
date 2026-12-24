@@ -25,14 +25,14 @@ struct AjusteJoystick {
 };
 
 struct Toque {
-  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false, soco = false, agacha = false, pausa = false;
+  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false, soco = false, agacha = false, pausa = false, notas = false, tNotas = false;
   int stickId = -1; Vector2 stickO{};        // dedo do joystick e onde encostou
   int camId = -1; Vector2 camAntes{};        // dedo que gira a câmera
   bool dirigindo = false;                    // muda os botões (freio e buzina só no carro)
   AjusteJoystick ajuste;
 };
 /** Onde fica cada botão (o desenho e o toque usam o mesmo lugar). */
-struct BotoesToque { Vector2 e, freio, buzina, taxi, guia, camera, pausa; float rE, rM, rT; };
+struct BotoesToque { Vector2 e, freio, buzina, taxi, guia, camera, pausa, notas; float rE, rM, rT; };
 
 namespace ToqueUi {
 BotoesToque botoes();

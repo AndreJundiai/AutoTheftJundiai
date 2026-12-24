@@ -1,5 +1,6 @@
 #include "game/VidaRua.hpp"
 #include "ai/Peds.hpp"
+#include "audio/Voz.hpp"
 #include "map/Streamer.hpp"
 #include "render/Multidao.hpp"
 #include <algorithm>
@@ -9,7 +10,8 @@
 #include <nlohmann/json.hpp>
 
 namespace {
-constexpr const char *CHAVES[] = {"bom_dia", "boa_tarde", "boa_noite", "papo", "conversa", "onibus", "buzina", "susto", "batida", "esbarrao", "policia"};
+constexpr const char *CHAVES[] = {"bom_dia", "boa_tarde", "boa_noite", "papo", "conversa", "onibus", "buzina", "susto", "batida", "esbarrao", "policia",
+                                    "almoco", "madrugada", "chuva", "animado", "resmungo", "loja", "tropeco", "queda", "grito", "socorro", "socorrista"};
 constexpr int DONO_PONTO = 1000; // balões de quem espera o ônibus (os pedestres usam 0..N-1)
 std::uint32_t embaralha(std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 /** Lugar da pessoa k no ponto: ao longo do banco (as 2 primeiras sentadas) ou em pé ao lado. */
@@ -28,6 +30,7 @@ void lugarNoPonto(float x, float z, float yaw, bool banco, int k, std::uint32_t 
 bool VidaRua::carregar(const std::string &caminho) {
   static_assert(Peds::N <= MAX_P);
   par.fill(-1);
+  for (auto &u : ultimas) u.fill(-1);
   std::ifstream f(caminho);
   const nlohmann::json j = f ? nlohmann::json::parse(f, nullptr, false) : nlohmann::json();
   if (!j.is_object() || !j.contains("rua")) { TraceLog(LOG_WARNING, "ATJ: falas da rua: chave 'rua' ausente em %s", caminho.c_str()); return false; }
@@ -44,12 +47,39 @@ bool VidaRua::carregar(const std::string &caminho) {
 
 const char *VidaRua::fala(Tema tm) {
   const auto &v = falas[tm];
-  return v.empty() ? "" : v[std::size_t(frand() * float(v.size())) % v.size()].c_str();
+  if (v.empty()) return "";
+  const int n = int(v.size()), evitar = std::min(3, n - 1); // tema curto evita menos
+  auto &u = ultimas[tm]; int k = int(frand() * float(n)) % n;
+  for (int volta = 0; volta < n; ++volta, k = (k + 1) % n) {
+    bool repetida = false;
+    for (int j = 0; j < evitar; ++j) repetida |= u[std::size_t((nUlt[tm] + 2 - j) % 3)] == k;
+    if (!repetida) break;
+  }
+  u[std::size_t(nUlt[tm])] = k; nUlt[tm] = (nUlt[tm] + 1) % 3;
+  return v[std::size_t(k)].c_str();
 }
 
+VidaRua::Tema VidaRua::assunto(int variante) {
+  const float r = frand(); const unsigned jeito = unsigned(variante) * 2654435761u >> 28; // 0..15: o jeito da pessoa não muda
+  if (chuva > 0.2f && r < 0.45f) return CHUVA;
+  if ((hora >= 23.f || hora < 5.f) && r < 0.6f) return MADRUGADA;
+  if (hora >= 11.f && hora < 13.5f && r < 0.35f) return ALMOCO;
+  if (jeito < 4 && r < 0.75f) return ANIMADO;
+  if (jeito >= 12 && r < 0.75f) return RESMUNGO;
+  return PAPO;
+}
+
+void VidaRua::dizerTexto(int dono, const char *s, Vector3 onde, int variante, bool mulher, float seg) {
+  if (!*s) return;
+  if (voz) { const auto j = Voz::jeito(variante, mulher); if (voz->dizer(dono, s, j, {onde.x, onde.y + 1.6f, onde.z})) seg = std::max(seg, voz->duracao(s, j) + 0.4f); }
+  baloes.falar(dono, s, onde.x, onde.y, onde.z, seg); // a legenda aparece com ou sem voz
+}
+
+void VidaRua::falarSocorrista(int dono, Vector3 p) { dizerTexto(dono, fala(SOCORRISTA), p, dono, false, 3.f); }
+
 void VidaRua::dizer(int i, Peds &p, Tema tm, float seg) {
-  const char *s = fala(tm);
-  if (*s) baloes.falar(i, s, p.x[std::size_t(i)], p.y[std::size_t(i)], p.z[std::size_t(i)], seg);
+  const int v = p.variante(i);
+  dizerTexto(i, fala(tm), {p.x[std::size_t(i)], p.y[std::size_t(i)], p.z[std::size_t(i)]}, v, p.multidao && p.multidao->pronto() && p.multidao->ehMulher(p.multidao->tipo(v)), seg);
 }
 
 int VidaRua::perto(const Peds &p, float px, float pz) const { return p.perto(px, pz, 2.2f); }
@@ -57,7 +87,7 @@ int VidaRua::perto(const Peds &p, float px, float pz) const { return p.perto(px,
 void VidaRua::conversar(int i, Peds &p, float px, float pz) {
   const std::size_t k = std::size_t(i);
   p.parar(i, frand() < 0.25f ? Multidao::APONTAR : Multidao::CONVERSAR, 4.5f, std::atan2(px - p.x[k], pz - p.z[k]));
-  dizer(i, p, PAPO, 4.5f);
+  dizer(i, p, assunto(p.variante(i)), 4.5f);
   calma[k] = 12;
 }
 
@@ -71,19 +101,25 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
   for (int i = 0; i < Peds::N; ++i) {
     const std::size_t k = std::size_t(i);
     calma[k] -= dt;
-    if (!p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA) { par[k] = -1; continue; }
+    if (!p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA) {
+      par[k] = -1;
+      if (p.noBalcao(i) && !pediu[k] && std::hypot(p.x[k] - px, p.z[k] - pz) < 14.f) { pediu[k] = true; dizer(i, p, LOJA, 2.8f); } // faz o pedido
+      continue;
+    }
+    pediu[k] = false;
     baloes.mover(i, p.x[k], p.y[k], p.z[k]);
+    if (voz) voz->mover(i, {p.x[k], p.y[k] + 1.6f, p.z[k]});
     const float dx = p.x[k] - px, dz = p.z[k] - pz, d = std::sqrt(dx * dx + dz * dz), frente = (dx * fx + dz * fz) / (d + 1e-3f);
     // conversa em andamento: alterna falas e gestos; acaba quando um dos dois sai
     if (const int o = par[k]; o >= 0) {
-      if (p.state[k] != Peds::PARADO || !p.act[std::size_t(o)] || par[std::size_t(o)] != i) par[k] = -1;
+      if (p.guiado[k] || p.state[k] != Peds::PARADO || !p.act[std::size_t(o)] || par[std::size_t(o)] != i) par[k] = -1;
       else if (i < o && (papoT[k] -= dt) <= 0) {
         papoT[k] = 3.f + frand() * 1.5f;
         const bool eu = frand() < 0.5f; const int quem = eu ? i : o, ouve = eu ? o : i;
         const float g = frand();
         p.parar(quem, g < 0.15f ? Multidao::APONTAR : g < 0.22f ? Multidao::TORCER : Multidao::CONVERSAR, p.timer[std::size_t(quem)], p.rumo[std::size_t(quem)]);
         p.parar(ouve, ouve % 2 ? Multidao::ESPERA : Multidao::PARADO, p.timer[std::size_t(ouve)], p.rumo[std::size_t(ouve)]);
-        if (d < 22.f) dizer(quem, p, CONVERSA, 2.8f);
+        if (d < 22.f) dizer(quem, p, frand() < 0.7f ? CONVERSA : assunto(p.variante(quem)), 2.8f);
       }
     }
     if (calma[k] > 0) continue;
@@ -102,7 +138,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
       continue;
     }
     if (d < 0.95f && vel > 3.2f) { p.parar(i, Multidao::REAGIR, 1.3f, paraMim); dizer(i, p, ESBARRAO, 2.4f); calma[k] = 8; ++reacoes; } // trombou correndo
-    else if (d < 3.4f && d > 0.9f && par[k] < 0 && !p.corredor[k] && p.state[k] == Peds::ANDANDO) { // cruzou com o jogador
+    else if (d < 3.4f && d > 0.9f && par[k] < 0 && !p.guiado[k] && !p.corredor[k] && p.state[k] == Peds::ANDANDO) { // cruzou com o jogador
       calma[k] = 14.f + frand() * 20.f;
       if (frand() < 0.55f) { p.parar(i, Multidao::ACENAR, 1.6f, paraMim); dizer(i, p, hora < 5.f || hora >= 18.5f ? BOA_NOITE : hora < 12.f ? BOM_DIA : BOA_TARDE, 2.6f); ++reacoes; }
     }
@@ -111,7 +147,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
   if ((tCelular -= dt) <= 0) {
     tCelular = 1.1f;
     const int i = int(frand() * float(Peds::N)) % Peds::N; const std::size_t k = std::size_t(i);
-    if (p.act[k] && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
+    if (p.act[k] && !p.guiado[k] && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
       const float g = frand(), seg = 6.f + frand() * 10.f;
       p.parar(i, g < 0.45f ? Multidao::TELEFONE : g < 0.75f ? Multidao::LIGACAO : g < 0.9f ? Multidao::ESPERA : Multidao::OLHAR, seg, p.yaw[k] + (frand() - 0.5f) * 1.2f);
       calma[k] = seg + 15.f; ++celulares;
@@ -122,10 +158,10 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
     tPares = 0.4f;
     for (int i = 0; i < Peds::N; ++i) {
       const std::size_t a = std::size_t(i);
-      if (!p.act[a] || p.state[a] != Peds::ANDANDO || p.corredor[a] || par[a] >= 0 || calma[a] > 0) continue;
+      if (!p.act[a] || p.guiado[a] || p.state[a] != Peds::ANDANDO || p.corredor[a] || par[a] >= 0 || calma[a] > 0) continue;
       for (int j = i + 1; j < Peds::N; ++j) {
         const std::size_t b = std::size_t(j);
-        if (!p.act[b] || p.state[b] != Peds::ANDANDO || p.corredor[b] || par[b] >= 0 || calma[b] > 0) continue;
+        if (!p.act[b] || p.guiado[b] || p.state[b] != Peds::ANDANDO || p.corredor[b] || par[b] >= 0 || calma[b] > 0) continue;
         const float dx = p.x[b] - p.x[a], dz = p.z[b] - p.z[a], d2 = dx * dx + dz * dz;
         if (d2 > 2.4f * 2.4f || d2 < 0.5f) continue;
         if (frand() > 0.7f) { calma[a] = 15; continue; } // nem todo mundo se conhece
@@ -139,12 +175,12 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
   // lojas abertas perto: alguém que passa na porta entra
   if (mapa && (tLoja -= dt) <= 0) {
     tLoja = 1.5f;
-    if (hora >= 7.f && hora < 21.5f) mapa->forEachInterior([&](const InteriorInfo &q) {
-      if (std::hypot(q.portaX - px, q.portaZ - pz) > 100.f || frand() > 0.35f) return;
+    mapa->forEachInterior([&](const InteriorInfo &q) {
+      if (std::hypot(q.portaX - px, q.portaZ - pz) > 100.f || frand() > 0.7f * movimentoLoja(hora, q.comida)) return;
       for (int i = 0; i < Peds::N; ++i) {
         const std::size_t k = std::size_t(i);
-        if (!p.act[k] || p.state[k] != Peds::ANDANDO || par[k] >= 0 || calma[k] > 0 || std::hypot(p.x[k] - q.foraX, p.z[k] - q.foraZ) > 13.f) continue;
-        if (p.visitar(i, grafo, {q.foraX, q.foraZ}, {q.portaX, q.portaZ}, q.chaoY, 12.f + frand() * 25.f)) { calma[k] = 60.f; ++visitas; return; }
+        if (!p.act[k] || p.guiado[k] || p.state[k] != Peds::ANDANDO || par[k] >= 0 || calma[k] > 0 || std::hypot(p.x[k] - q.foraX, p.z[k] - q.foraZ) > 13.f) continue;
+        if (p.visitar(i, grafo, q, 8.f + frand() * 14.f)) { calma[k] = 60.f; ++visitas; return; }
       }
     });
   }
@@ -162,7 +198,8 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
       if (n == 0 || o.banco || std::hypot(o.x - px, o.z - pz) > 16.f) continue;
       const int k = int(frand() * float(n)) % n; float x, z; bool sent;
       lugarNoPonto(o.x, o.z, o.yaw, o.banco, k, embaralha(o.sem + std::uint32_t(k)), x, z, sent);
-      if (const char *s = fala(ONIBUS); *s) baloes.falar(DONO_PONTO + q, s, x, mapa->height(x, z) + (sent ? -0.35f : 0.2f), z, 3.2f);
+      const int v = int(embaralha(o.sem + std::uint32_t(k)) % 97u);
+      dizerTexto(DONO_PONTO + q, fala(ONIBUS), {x, mapa->height(x, z) + (sent ? -0.35f : 0.2f), z}, v, p.multidao && p.multidao->pronto() && p.multidao->ehMulher(p.multidao->tipo(v)), 3.2f);
       break;
     }
   }
@@ -176,11 +213,27 @@ int VidaRua::pessoasNoPonto(const Ponto &o) const {
 }
 
 void VidaRua::evento(const Event &e, Peds &p, float x, float z) {
+  const int vit = int(e.b);
+  if (e.type == Ev::Tropecou) { if (vit >= 0 && vit < Peds::N && calma[std::size_t(vit)] <= 6) { dizer(vit, p, TROPECO, 2.4f); calma[std::size_t(vit)] = 8; } return; }
   if (e.type != Ev::Batida && e.type != Ev::Atropelou) return;
   int falaram = 0;
+  if (e.type == Ev::Atropelou && vit >= 0 && vit < Peds::N) { // quem viu de perto grita e corre; a vítima que está bem reclama
+    x = p.x[std::size_t(vit)]; z = p.z[std::size_t(vit)];
+    int gritos = 0;
+    for (int i = 0; i < Peds::N; ++i) {
+      const std::size_t k = std::size_t(i);
+      if (i == vit || !p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA) continue;
+      if (const float d = std::hypot(p.x[k] - x, p.z[k] - z); d < 11.f) {
+        if (gritos < 2) { dizer(i, p, GRITO, 2.f); ++gritos; }
+        if (d < 6.f || i % 3 == 0) p.assustar(i, x, z, 1.8f + frand());
+        calma[k] = 6; ++reacoes;
+      }
+    }
+    if (!p.grave(vit)) dizer(vit, p, QUEDA, 3.f);
+  }
   for (int i = 0; i < Peds::N; ++i) {
     const std::size_t k = std::size_t(i);
-    if (!p.act[k] || p.state[k] != Peds::ANDANDO || calma[k] > 0) continue;
+    if (!p.act[k] || p.guiado[k] || p.state[k] != Peds::ANDANDO || calma[k] > 0) continue;
     const float d = std::hypot(p.x[k] - x, p.z[k] - z);
     if (d < 6.f || d > 26.f) continue;
     p.parar(i, frand() < 0.6f ? Multidao::APONTAR : Multidao::PARADO, 4.f + frand() * 3.f, std::atan2(x - p.x[k], z - p.z[k]));

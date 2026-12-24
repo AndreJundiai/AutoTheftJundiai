@@ -37,7 +37,7 @@ void Interiores::draw(const Peds &peds, const Material &mat, const NamedNpcs &np
     for (int i = 0; i < NamedNpcs::N; ++i) if (npcs.act[std::size_t(i)] && std::fabs(npcs.x[std::size_t(i)] - in.atX) + std::fabs(npcs.z[std::size_t(i)] - in.atZ) < 0.6f) temNpc = true;
     if (!temNpc) peds.drawStatic(mat, in.atX, in.chaoY, in.atZ, in.atYaw, int(in.semente % 24u), 0.f, true);
     // clientes: animados pela hora (sem estado por pessoa)
-    const int n = std::min(in.nVagas, tp.clientes);
+    const int n = int(float(std::min(in.nVagas, tp.clientes)) * movimentoLoja(hora, in.comida) + 0.5f); // cheio no almoço, vazio de madrugada
     for (int i = 0; i < n; ++i) {
       const InteriorInfo::Vaga &g = in.vagas[i];
       const int var = int((in.semente >> 3) + std::uint32_t(i) * 7u);

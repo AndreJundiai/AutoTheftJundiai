@@ -94,17 +94,13 @@ void desenharCartao(const Live::Noticias &n, float px, float pz, const Hud::Font
   }
   if (melhor < 0) return;
   const Live::EventoReal &e = n.eventos[std::size_t(melhor)];
-  const float w = std::fmin(360.f, W - 40.f), x = (W - w) * 0.5f, y = H * 0.16f;
-  const float hTit = Hud::quebrar(f.reg, e.titulo, 0, 0, w - 24.f, 11.f, WHITE, false);
-  Hud::cartao(x, y, w, 40.f + hTit, 215);
-  DrawRectangle(int(x), int(y + 8), 4, int(24 + hTit), cor(e.tipo));
+  // só o tipo e o lugar: a manchete pode citar gente de verdade, e no jogo ninguém é real
+  const float w = std::fmin(300.f, W - 40.f), x = (W - w) * 0.5f, y = H * 0.16f;
+  Hud::cartao(x, y, w, 34.f, 215);
+  DrawRectangle(int(x), int(y + 8), 4, 18, cor(e.tipo));
   static char cab[160];
-  std::snprintf(cab, sizeof cab, "NOTÍCIA REAL · %s%s%s", e.rotulo, e.localExato ? " · " : " · local aproximado", e.localExato ? e.lugar : "");
-  Hud::texto(f.bold, cab, x + 12, y + 8, 10.f, cor(e.tipo), false);
-  Hud::quebrar(f.reg, e.titulo, x + 12, y + 22, w - 24.f, 11.f, WHITE);
-  static char fonte[80];
-  std::snprintf(fonte, sizeof fonte, "Fonte: %s", e.fonte);
-  Hud::texto(f.reg, fonte, x + 12, y + 26 + hTit, 8.5f, Color{190, 190, 190, 255}, false);
+  std::snprintf(cab, sizeof cab, "NA CIDADE AGORA · %s", e.rotulo);
+  Hud::texto(f.bold, cab, x + 14, y + 11, 11.f, cor(e.tipo), false);
 }
 
 int pontos(const Live::Noticias &n, Minimapa::Ponto *out, int cap) {

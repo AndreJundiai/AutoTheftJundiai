@@ -1,0 +1,48 @@
+{
+  "_sobre": "O CASO DA FOFOCA (cpp/src/game/Moradores e Fofoca): moradores FICTÍCIOS, falas e valores. As falas viram som em tools/voz/gerar.py (falas_do_caso): mudou um texto aqui, gere de novo. 'modelo': arquivo em public/models/pessoas. 'voz': f, m ou s e a afinação. 'prefere': tipos de lugar (interiores.json) por período do dia.",
+  "moradores": [
+    { "id": "cida", "nome": "Cida", "com": "a Cida", "oficio": "salgadeira", "mulher": true, "modelo": "multidao_04", "voz": "f", "afinacao": 0.97,
+      "oi": "Oi, bem! Senta um pouco, que eu estou com a língua coçando.", "manha": ["padaria", "mercado"], "tarde": ["lanchonete", "mercado"], "noite": ["bar", "restaurante"] },
+    { "id": "toninho", "nome": "Seu Toninho", "com": "o Seu Toninho", "oficio": "aposentado", "mulher": false, "modelo": "multidao_05", "voz": "s", "afinacao": 0.90,
+      "oi": "Opa! Chega mais, que nessa idade a gente só tem tempo.", "manha": ["padaria", "farmacia"], "tarde": ["bar", "restaurante"], "noite": ["bar", "lanchonete"] },
+    { "id": "jessi", "nome": "Jéssi", "com": "a Jéssi", "oficio": "caixa de mercado", "mulher": true, "modelo": "multidao_09", "voz": "f", "afinacao": 1.12,
+      "oi": "E aí! Fala rapidinho, que daqui a pouco eu volto pro caixa.", "manha": ["mercado", "padaria"], "tarde": ["mercado", "lanchonete"], "noite": ["lanchonete", "loja"] },
+    { "id": "valdir", "nome": "Valdir", "com": "o Valdir", "oficio": "frentista", "mulher": false, "modelo": "multidao_06", "voz": "m", "afinacao": 0.94,
+      "oi": "Ô, meu amigo! Veio abastecer de novidade, é?", "manha": ["posto", "padaria"], "tarde": ["posto", "restaurante"], "noite": ["bar", "posto"] },
+    { "id": "nair", "nome": "Dona Nair", "com": "a Dona Nair", "oficio": "costureira", "mulher": true, "modelo": "multidao_19", "voz": "f", "afinacao": 0.86,
+      "oi": "Deus te abençoe, meu bem. Eu não sou de fofoca, mas escuta essa.", "manha": ["farmacia", "padaria"], "tarde": ["loja", "mercado"], "noite": ["restaurante", "padaria"] },
+    { "id": "juninho", "nome": "Juninho", "com": "o Juninho", "oficio": "motoboy", "mulher": false, "modelo": "multidao_23", "voz": "m", "afinacao": 1.10,
+      "oi": "Salve! Manda, que eu rodo o bairro inteiro e sei de tudo.", "manha": ["lanchonete", "posto"], "tarde": ["restaurante", "lanchonete"], "noite": ["lanchonete", "bar"] }
+  ],
+  "manias": ["dobra os números", "põe cinco a mais", "troca o lugar pelo seguinte", "culpa o vizinho seguinte", "esconde o nome", "empurra para o dia seguinte"],
+  "alguem": "uma pessoa aí",
+  "boatos": [
+    { "fez": "estragou", "manchete": "Estão dizendo que a festa da uva do bairro acabou!" },
+    { "fez": "sumiu com", "manchete": "Estão dizendo que roubaram a festa do bairro!" },
+    { "fez": "vendeu escondido", "manchete": "Estão dizendo que venderam a festa do bairro!" }
+  ],
+  "diz": "Diz que", "radio": "No rádio falaram que", "ganhou": "ganhou",
+  "coisa": "caixas de uva",
+  "numeros": ["nenhuma", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte", "vinte e uma", "vinte e duas", "vinte e três", "vinte e quatro", "vinte e cinco", "vinte e seis", "vinte e sete", "vinte e oito", "vinte e nove", "trinta"],
+  "lugares": { "banco": "lá no banco", "farmacia": "lá na farmácia", "padaria": "lá na padaria", "restaurante": "lá no restaurante", "lanchonete": "lá na lanchonete", "bar": "lá no bar", "posto": "lá no posto", "mercado": "lá no mercado", "loja": "lá na loja" },
+  "dias": ["no domingo.", "na segunda.", "na terça.", "na quarta.", "na quinta.", "na sexta.", "no sábado."],
+  "batida": { "voce": "você", "atropelou": "atropelou", "quantos": ["uma pessoa", "duas pessoas", "seis pessoas"], "dia": "hoje mesmo." },
+  "fonte": "Quem me contou foi",
+  "falas": {
+    "nada": "Boato? Ainda não ouvi nada não, ué.",
+    "desconfia": "Ué, disseram por aí que foi você que inventou essa história. Vou pensar se falo com você.",
+    "avisado": "Pode deixar. Se vierem me contar, eu não passo pra frente.",
+    "tarde": "Agora já é tarde, que eu já ouvi e já contei.",
+    "segredo": "Nossa! Pode deixar, isso morre aqui comigo.",
+    "injusta": "Eu? Eu nunca faria isso! Você acabou de me magoar. Não me procure mais.",
+    "magoado": "Com você eu não falo mais.",
+    "confessa": "Tá bom, fui eu. Inventei tudo, e a história cresceu sozinha. Agora conserta isso, se conseguir.",
+    "leva": "Entendi. Vou contar isso agora mesmo.",
+    "certo": "Chegou certinho! A festa está salva!",
+    "errado": "Ih, chegou tudo trocado. Ninguém acreditou."
+  },
+  "segredos": ["vai se mudar pra praia", "ganhou na loteria", "tem medo de galinha", "vai virar cantor", "perdeu a chave do carro no rio", "não gosta de pão de queijo"],
+  "retorno": "Olha, estão falando por aí que você",
+  "ajuste": { "raio_m": 380, "velocidade": 1.6, "onibus_a_partir_de_m": 260, "velocidade_onibus": 7.5, "fica_min_s": 22, "fica_max_s": 48, "encontro_s": 4, "hospital_s": 45,
+    "confianca": { "inicio": 100, "espalhou": 5, "por_minuto": 1.5, "isca": 5, "acusar_errado": 35, "contra_errado": 12, "contra_voce": 4, "avisou": 3 } }
+}

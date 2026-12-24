@@ -39,7 +39,7 @@ public:
    * área, e troca a malha quando a thread termina. Devolve true quando ESTE quadro alocou (copiou as ruas para a
    * thread ou trocou a malha): o chamador marca o quadro como de carregamento.
    */
-  bool update(const RoadGraph &g, float px, float pz);
+  bool update(const RoadGraph &g, float px, float pz, const class Streamer *mapa = nullptr); // mapa: bancos, muros e paredes que invadem a calçada
   /** Multidão pronta para uso (já existe uma malha). */
   bool pronta() const { return crowd != nullptr; }
   /** Muda a cada troca de malha: quem guarda índices de agente precisa recriá-los. */
@@ -54,7 +54,7 @@ public:
 
 private:
   struct Resultado;
-  void montar(std::vector<float> ruas, float cx, float cz);
+  void montar(std::vector<float> ruas, std::vector<float> barreiras, std::vector<float> macicos, float cx, float cz);
   void trocar();
   dtNavMesh *nav = nullptr;
   dtNavMeshQuery *query = nullptr;
@@ -64,6 +64,7 @@ private:
   std::uint32_t grafoVer = ~0u, ver = 0;
   std::uint64_t ruasHash = 0;         // assinatura das ruas da malha pedida por último: iguais = não refaz
   float cx = 1e9f, cz = 1e9f;          // centro da malha atual/pedida
+  std::vector<float> barTmp, macTmp;
   std::vector<float> ruasTmp;         // cópia das ruas para a thread (reaproveitada)
   bool montando = false;
 };

@@ -1,3 +1,4 @@
+#include "game/PlacesIndex.hpp"
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
@@ -356,11 +357,11 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         const bool dentro = tmp.dentroPredio(pl.x, pl.z);
         if (!dentro && pl.lugar < 0) continue;
         if (!dentro && std::hypot(pl.x - mx, pl.z - mz) > 30.f) continue; // lugar do Guia: o prédio mais perto (até 30 m)
-        cats += ' '; cats += pl.categoria; cats += ' '; cats += Guia::semAcento(pl.nome);
+        cats += ' '; cats += pl.categoria; cats += ' '; cats += pl.real;
         if (pl.lugar >= 0) lugarGuia = pl.lugar;
         // interior: o 1º lugar DENTRO do prédio cujo tipo (só dele: categoria + nome) está em interiores.json
         if (dentro && lugarDentro < 0 && interiores && dom.ok) {
-          const int ti = interiores->tipoDe(pl.categoria + ' ' + Guia::semAcento(pl.nome));
+          const int ti = interiores->tipoDe(pl.categoria + ' ' + pl.real);
           if (ti >= 0) { lugarDentro = int(pi); tipoLugar = ti; }
         }
       }
@@ -1105,7 +1106,10 @@ void ChunkBuilder::buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx,
       if ((Lg.raioKm > 0 && dc > Lg.raioKm) || (Lg.raioMinKm > 0 && dc < Lg.raioMinKm)) lugar = -1;
     }
     const MVT::Value *cat = L.prop(f, "basic_category");
-    c.places.push_back({x, zz, lugar, nm->s, cat && cat->kind == MVT::Value::STR ? cat->s : std::string()});
+    if (double lo, la; lugar >= 0 && guia->lugares[std::size_t(lugar)].osmWay && PlacesIndex::doOsm(guia->lugares[std::size_t(lugar)].osmWay, false, lo, la)) continue; // o mapa marca no ponto errado: vai no certo (build)
+    std::string categoria = cat && cat->kind == MVT::Value::STR ? cat->s : std::string(), real = Guia::semAcento(nm->s);
+    std::string placa = lugar >= 0 ? guia->lugares[std::size_t(lugar)].nome : nomes ? nomes->ficticio(real, nm->s, categoria) : nm->s;
+    c.places.push_back({x, zz, lugar, std::move(placa), std::move(categoria), false, std::move(real)});
   }
 }
 
@@ -1150,6 +1154,11 @@ bool ChunkBuilder::build(ChunkData &c) {
   auto faixa = [&](int z, auto &&fn) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); };
   // 1º os lugares (dizem o que é cada prédio), 2º prédios, ruas e áreas, 3º calçadas e árvores
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmPlaces, "p", 14, tx, ty)) if (const MVT::Layer *L = t->layer("place")) buildPlaces(c, *L, 14, tx, ty); });
+  for (std::size_t i = 0; guia && i < guia->lugares.size(); ++i) if (const Lugar &Lg = guia->lugares[i]; Lg.osmWay) {
+    double lo, la; if (!PlacesIndex::doOsm(Lg.osmWay, false, lo, la)) continue;
+    float qx, qz; proj.toXZ(lo, la, qx, qz);
+    if (qx >= c.x0 && qx < x1 && qz >= c.z0 && qz < z1) c.places.push_back({qx, qz, int(i), Lg.nome, Lg.categoria, false, Guia::semAcento(Lg.nome)});
+  }
   // ruas antes dos prédios: a porta dos prédios exploráveis fica na fachada virada para a rua mais perto
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmTrans, "t", 14, tx, ty)) if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty, o); });
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, o); });
@@ -1162,6 +1171,36 @@ bool ChunkBuilder::build(ChunkData &c) {
   buildSidewalksAndTrees(c, o);
   urbanizar(c, o);
   std::vector<float> &cv = o.cv; std::vector<std::uint32_t> &ci = o.ci;
+  { // barreiras das calçadas: corta cada triângulo da colisão 0,9 m acima do chão e guarda o que cai perto de uma rua
+    constexpr float C = 4.f; const int n = int(std::ceil(ChunkData::SIZE / C));
+    std::vector<char> perto(std::size_t(n * n), 0);
+    for (const RoadPiece &r : c.roadPieces) {
+      const float L = std::hypot(r.bx - r.ax, r.bz - r.az); const int passos = 1 + int(L / 3.f), al = int(std::ceil((r.w * 0.5f + 3.2f) / C));
+      for (int k = 0; k <= passos; ++k) {
+        const float u = float(k) / float(passos); const int ix = int((r.ax + (r.bx - r.ax) * u - c.x0) / C), iz = int((r.az + (r.bz - r.az) * u - c.z0) / C);
+        for (int z = std::max(0, iz - al); z <= std::min(n - 1, iz + al); ++z) for (int x = std::max(0, ix - al); x <= std::min(n - 1, ix + al); ++x) perto[std::size_t(z * n + x)] = 1;
+      }
+    }
+    std::vector<std::uint32_t> tr;
+    for (const Obra::Poly &b : o.predios) {
+      bool junto = false;
+      const int ix0 = std::max(0, int((b.x0 - c.x0) / C)), iz0 = std::max(0, int((b.z0 - c.z0) / C)), ix1 = std::min(n - 1, int((b.x1 - c.x0) / C)), iz1 = std::min(n - 1, int((b.z1 - c.z0) / C));
+      for (int z = iz0; z <= iz1 && !junto; ++z) for (int x = ix0; x <= ix1 && !junto; ++x) junto = perto[std::size_t(z * n + x)];
+      tr.clear();
+      if (!junto || !Tri::earcut(b.p, tr)) continue;
+      for (std::size_t i = 0; i + 2 < tr.size(); i += 3) c.macicos.push_back({b.p[tr[i]].x, b.p[tr[i]].z, b.p[tr[i + 1]].x, b.p[tr[i + 1]].z, b.p[tr[i + 2]].x, b.p[tr[i + 2]].z});
+    }
+    for (std::size_t i = 0; i + 2 < ci.size(); i += 3) {
+      const float *q[3] = {&cv[ci[i] * 3], &cv[ci[i + 1] * 3], &cv[ci[i + 2] * 3]};
+      bool junto = false;
+      for (const float *a : q) { const int ix = int((a[0] - c.x0) / C), iz = int((a[2] - c.z0) / C); junto |= ix >= 0 && iz >= 0 && ix < n && iz < n && perto[std::size_t(iz * n + ix)]; }
+      if (!junto) continue;
+      float d[3]; for (int k = 0; k < 3; ++k) d[k] = q[k][1] - ter.height(q[k][0], q[k][2]) - 0.9f;
+      float s[4]; int m = 0;
+      for (int k = 0; k < 3 && m < 4; ++k) { const int j = (k + 1) % 3; if ((d[k] < 0) != (d[j] < 0)) { const float u = d[k] / (d[k] - d[j]); s[m++] = q[k][0] + (q[j][0] - q[k][0]) * u; s[m++] = q[k][2] + (q[j][2] - q[k][2]) * u; } }
+      if (m == 4 && std::hypot(s[2] - s[0], s[3] - s[1]) > 0.05f) c.barreiras.push_back({s[0], s[1], s[2], s[3]});
+    }
+  }
   if (!ci.empty()) { // colisão dos prédios: uma MeshShape por bloco
     JPH::VertexList V; JPH::IndexedTriangleList I;
     V.reserve(cv.size() / 3); I.reserve(ci.size() / 3);

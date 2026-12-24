@@ -13,6 +13,7 @@ struct Lugar {
   std::string nomeAscii, textoAscii; // sem acento (a fonte padrão do raylib só tem ASCII)
   std::regex re;
   float raioKm = 0, raioMinKm = 0;
+  long long osmWay = 0; // objeto do OpenStreetMap a perguntar em tempo de execução quando o ponto do mapa está errado (0 = não)
 };
 class Guia {
 public:

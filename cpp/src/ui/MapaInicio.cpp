@@ -72,7 +72,7 @@ Tela::Tela(const Hud::Fontes &f, const Guia &g, const PlacesIndex &idx, const Pr
   est.carregar(arquivoEstilo);
   zoom = est.zoomInicial;
   cx = Merc::x(MapConfig::INICIO_LON); cy = Merc::y(MapConfig::INICIO_LAT);
-  escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Dom Olívio", "Rua do Retiro · onde a história começa", true);
+  escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Bela Vinha", "Rua do Retiro · onde a história começa", true);
   Image vazio = GenImageColor(MapaTiles::LADO, MapaTiles::LADO, est.fundo);
   for (Slot &s : slots) { s.tex = LoadTextureFromImage(vazio); SetTextureFilter(s.tex, TEXTURE_FILTER_BILINEAR); }
   UnloadImage(vazio);
@@ -255,13 +255,13 @@ void Tela::atualizarLugares() {
 }
 
 void Tela::desenharLugares(float W, float H) {
-  // Empório Dom Olívio (o ponto de partida da história): sempre
+  // Empório Bela Vinha (o ponto de partida da história): sempre
   const Vector2 d = telaDe(Merc::x(MapConfig::INICIO_LON), Merc::y(MapConfig::INICIO_LAT), W, H);
   if (zoom >= 12.f) {
     DrawCircleV(d, 10, BRANCO); DrawCircleV(d, 8.5f, LARANJA);
     DrawRectangleRec({d.x - 4, d.y - 1, 8, 5}, BRANCO); Hud::tri({d.x - 5.5f, d.y - 1}, {d.x + 5.5f, d.y - 1}, {d.x, d.y - 5.5f}, BRANCO); // casinha
     if (zoom >= 13.5f) {
-      const char *t = "Empório Dom Olívio";
+      const char *t = "Empório Bela Vinha";
       for (int a = 0; a < 8; ++a) { const float an = float(a) * 0.785398f; DrawTextEx(fontes.bold, t, {d.x + 14 + std::cos(an) * 1.4f, d.y - 8 + std::sin(an) * 1.4f}, 13, 0, BRANCO); }
       DrawTextEx(fontes.bold, t, {d.x + 14, d.y - 8}, 13, 0, Color{196, 88, 0, 255});
     }
@@ -349,8 +349,8 @@ void Tela::desenharCartao(float W, float H, bool toque) {
   const double d = distM(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, selLon, selLat);
   char dist[64];
   if (selPadrao) std::snprintf(dist, sizeof dist, "Ponto de partida padrão");
-  else if (d < 1000) std::snprintf(dist, sizeof dist, "a %d m do Dom Olívio", int(d / 10) * 10);
-  else std::snprintf(dist, sizeof dist, "a %.1f km do Dom Olívio", d / 1000.0);
+  else if (d < 1000) std::snprintf(dist, sizeof dist, "a %d m do Bela Vinha", int(d / 10) * 10);
+  else std::snprintf(dist, sizeof dist, "a %.1f km do Bela Vinha", d / 1000.0);
   for (char *c = dist; *c; ++c) if (*c == '.' && c[1] >= '0' && c[1] <= '9') *c = ','; // 2,3 km
   DrawTextEx(fontes.reg, dist, {rCartao.x + 20, rCartao.y + 68}, 13, 0, CINZA_CLARO);
   // JOGAR AQUI
@@ -369,7 +369,7 @@ void Tela::desenharCartao(float W, float H, bool toque) {
     const bool sd = dentro(mp, rDom) && !toque;
     DrawRectangleRounded(rDom, 1, 12, sd ? Color{232, 240, 254, 255} : BRANCO);
     DrawRectangleRoundedLinesEx(rDom, 1, 12, 1.2f, Color{218, 220, 224, 255});
-    const char *t = "Começar no Dom Olívio";
+    const char *t = "Começar no Bela Vinha";
     DrawTextEx(fontes.bold, t, {rDom.x + rDom.width * 0.5f - MeasureTextEx(fontes.bold, t, 15, 0).x * 0.5f, rDom.y + 11}, 15, 0, est.azul);
   }
   // zoom + e −, à direita, acima do cartão (ou no canto, na tela larga)
@@ -540,7 +540,7 @@ Acao Tela::quadro(float W, float H, float escala, float dt) {
     } else if (!tecladoNaTela && dentro(mp, rJogar)) { naUi = true; acao = Acao::JOGAR; }
     else if (!tecladoNaTela && dentro(mp, rDom)) {
       naUi = true;
-      escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Dom Olívio", "Rua do Retiro · onde a história começa", true);
+      escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Bela Vinha", "Rua do Retiro · onde a história começa", true);
       voarPara(selLon, selLat, std::fmax(zoom, 16.f)); esperaRev = false;
     } else if (dentro(mp, rMais)) { naUi = true; vooT = -1; zoomEm(zoom + 1, {W * 0.5f, H * 0.5f}, W, H); }
     else if (dentro(mp, rMenos)) { naUi = true; vooT = -1; zoomEm(zoom - 1, {W * 0.5f, H * 0.5f}, W, H); }
@@ -582,7 +582,7 @@ Acao Tela::quadro(float W, float H, float escala, float dt) {
         }
         const Vector2 dp = telaDe(Merc::x(MapConfig::INICIO_LON), Merc::y(MapConfig::INICIO_LAT), W, H);
         if (std::hypot(dp.x - mp.x, dp.y - mp.y) < 16.f) {
-          escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Dom Olívio", "Rua do Retiro · onde a história começa", true); esperaRev = false;
+          escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Bela Vinha", "Rua do Retiro · onde a história começa", true); esperaRev = false;
         } else if (achou >= 0) {
           const Lugar &l = guia.lugares[std::size_t(achou)];
           char sub[112]; std::snprintf(sub, sizeof sub, "%s · Guia de Jundiaí", l.categoria.c_str());

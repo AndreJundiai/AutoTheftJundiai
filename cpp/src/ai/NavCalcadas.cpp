@@ -1,6 +1,7 @@
 #include "ai/NavCalcadas.hpp"
 #include "core/AllocCounter.hpp"
 #include "core/Perfil.hpp"
+#include "map/Streamer.hpp"
 #include "raylib.h"
 #include "Recast.h"
 #include "DetourNavMesh.h"
@@ -22,14 +23,19 @@ constexpr float AG_ALTURA = 1.8f, AG_RAIO = 0.3f, AG_DEGRAU = 0.4f;
 constexpr float RUA_MIN = 5.5f;      // vias mais estreitas que isso não têm calçada (vielas, trilhas)
 constexpr float CALC_DENTRO = 0.3f, CALC_FORA = 2.8f; // faixa da calçada, medida a partir da borda do leito
 constexpr float ESQUINA = 7.f;       // quanto a calçada passa da ponta do trecho: liga as esquinas e vira a faixa de pedestre
+constexpr float BEIRA = 3.4f;          // m de asfalto junto ao meio-fio: só para contornar o que fecha a calçada (custo alto); há prédio do mapa que avança 1,6 m na rua
+constexpr unsigned char AREA_BEIRA = 2; constexpr float CUSTO_BEIRA = 8.f;
+constexpr float BARREIRA = 0.38f;     // m: folga até o centro de quem passa
 constexpr unsigned short FLAG_ANDAR = 1;
 
 /** Triângulos planos (y = 0) das calçadas: a altura de verdade vem do relevo na hora de desenhar. */
 struct Geo {
   std::vector<float> v;   // x,y,z
   std::vector<int> t;     // 3 índices por triângulo
+  std::vector<unsigned char> beira; // 1 = beira da rua (por triângulo)
   std::vector<float> bb;  // caixa (minx,minz,maxx,maxz) por triângulo
-  void quad(float x0, float z0, float x1, float z1, float x2, float z2, float x3, float z3) {
+  void quad(float x0, float z0, float x1, float z1, float x2, float z2, float x3, float z3, bool naRua = false) {
+    beira.insert(beira.end(), 2, naRua);
     const int b = int(v.size() / 3);
     const float p[12] = {x0, 0, z0, x1, 0, z1, x2, 0, z2, x3, 0, z3};
     v.insert(v.end(), p, p + 12);
@@ -53,7 +59,7 @@ struct Geo {
 struct Ctx : rcContext { Ctx() : rcContext(false) {} };
 
 /** Monta UM ladrilho (tx,tz) da malha; devolve os dados do Detour (ou nullptr se não tem calçada nele). */
-unsigned char *montarLadrilho(Ctx &ctx, const Geo &geo, const float orig[3], int tx, int tz, int &tamanho) {
+unsigned char *montarLadrilho(Ctx &ctx, const Geo &geo, const std::vector<float> &barreiras, const std::vector<float> &macicos, const float orig[3], int tx, int tz, int &tamanho) {
   rcConfig cfg{};
   cfg.cs = CS; cfg.ch = CH;
   cfg.walkableSlopeAngle = 50.f;
@@ -77,12 +83,13 @@ unsigned char *montarLadrilho(Ctx &ctx, const Geo &geo, const float orig[3], int
   // triângulos que tocam o ladrilho (com a borda)
   static thread_local std::vector<int> tris;
   static thread_local std::vector<unsigned char> areas;
+  static thread_local std::vector<unsigned char> naRua; naRua.clear();
   tris.clear();
   const int nt = int(geo.t.size() / 3);
   for (int i = 0; i < nt; ++i) {
     const float *b = &geo.bb[std::size_t(i) * 4];
     if (b[2] < cfg.bmin[0] || b[0] > cfg.bmax[0] || b[3] < cfg.bmin[2] || b[1] > cfg.bmax[2]) continue;
-    tris.insert(tris.end(), &geo.t[std::size_t(i) * 3], &geo.t[std::size_t(i) * 3] + 3);
+    tris.insert(tris.end(), &geo.t[std::size_t(i) * 3], &geo.t[std::size_t(i) * 3] + 3); naRua.push_back(geo.beira[std::size_t(i)]);
   }
   if (tris.empty()) return nullptr;
   const int n = int(tris.size() / 3);
@@ -98,6 +105,7 @@ unsigned char *montarLadrilho(Ctx &ctx, const Geo &geo, const float orig[3], int
   do {
     if (!hf || !rcCreateHeightfield(&ctx, *hf, cfg.width, cfg.height, cfg.bmin, cfg.bmax, cfg.cs, cfg.ch)) break;
     rcMarkWalkableTriangles(&ctx, cfg.walkableSlopeAngle, geo.v.data(), nv, tris.data(), n, areas.data());
+    for (int i = 0; i < n; ++i) if (naRua[std::size_t(i)] && areas[std::size_t(i)]) areas[std::size_t(i)] = AREA_BEIRA;
     if (!rcRasterizeTriangles(&ctx, geo.v.data(), nv, tris.data(), areas.data(), n, *hf, cfg.walkableClimb)) break;
     rcFilterLowHangingWalkableObstacles(&ctx, cfg.walkableClimb, *hf);
     rcFilterLedgeSpans(&ctx, cfg.walkableHeight, cfg.walkableClimb, *hf);
@@ -105,6 +113,19 @@ unsigned char *montarLadrilho(Ctx &ctx, const Geo &geo, const float orig[3], int
     chf = rcAllocCompactHeightfield();
     if (!chf || !rcBuildCompactHeightfield(&ctx, cfg.walkableHeight, cfg.walkableClimb, *hf, *chf)) break;
     if (!rcErodeWalkableArea(&ctx, cfg.walkableRadius, *chf)) break;
+    for (std::size_t i = 0; i + 5 < macicos.size(); i += 6) { // dentro de prédio não é calçada
+      const float *q = &macicos[i];
+      if (std::max({q[0], q[2], q[4]}) < cfg.bmin[0] || std::min({q[0], q[2], q[4]}) > cfg.bmax[0] || std::max({q[1], q[3], q[5]}) < cfg.bmin[2] || std::min({q[1], q[3], q[5]}) > cfg.bmax[2]) continue;
+      const float v[9] = {q[0], 0, q[1], q[2], 0, q[3], q[4], 0, q[5]};
+      rcMarkConvexPolyArea(&ctx, v, 3, -2.f, 2.f, RC_NULL_AREA, *chf);
+    }
+    for (std::size_t i = 0; i + 3 < barreiras.size(); i += 4) { // ninguém passa a menos de BARREIRA m de parede, banco ou poste
+      const float ax = barreiras[i], az = barreiras[i + 1], bx = barreiras[i + 2], bz = barreiras[i + 3];
+      if (std::max(ax, bx) + 1.f < cfg.bmin[0] || std::min(ax, bx) - 1.f > cfg.bmax[0] || std::max(az, bz) + 1.f < cfg.bmin[2] || std::min(az, bz) - 1.f > cfg.bmax[2]) continue;
+      const float L = std::sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) + 1e-4f, ux = (bx - ax) / L * BARREIRA, uz = (bz - az) / L * BARREIRA;
+      const float v[12] = {ax - ux - uz, 0, az - uz + ux, bx + ux - uz, 0, bz + uz + ux, bx + ux + uz, 0, bz + uz - ux, ax - ux + uz, 0, az - uz - ux};
+      rcMarkConvexPolyArea(&ctx, v, 4, -2.f, 2.f, RC_NULL_AREA, *chf);
+    }
     if (!rcBuildDistanceField(&ctx, *chf)) break;
     if (!rcBuildRegions(&ctx, *chf, cfg.borderSize, cfg.minRegionArea, cfg.mergeRegionArea)) break;
     cset = rcAllocContourSet();
@@ -115,7 +136,7 @@ unsigned char *montarLadrilho(Ctx &ctx, const Geo &geo, const float orig[3], int
     dm = rcAllocPolyMeshDetail();
     if (!dm || !rcBuildPolyMeshDetail(&ctx, *pm, *chf, cfg.detailSampleDist, cfg.detailSampleMaxError, *dm)) break;
     if (pm->nverts == 0 || pm->nverts >= 0xffff || pm->npolys == 0) break;
-    for (int i = 0; i < pm->npolys; ++i) pm->flags[i] = pm->areas[i] == RC_WALKABLE_AREA ? FLAG_ANDAR : 0;
+    for (int i = 0; i < pm->npolys; ++i) pm->flags[i] = pm->areas[i] == RC_WALKABLE_AREA || pm->areas[i] == AREA_BEIRA ? FLAG_ANDAR : 0;
     dtNavMeshCreateParams p{};
     p.verts = pm->verts; p.vertCount = pm->nverts;
     p.polys = pm->polys; p.polyAreas = pm->areas; p.polyFlags = pm->flags; p.polyCount = pm->npolys; p.nvp = pm->nvp;
@@ -161,7 +182,7 @@ bool NavCalcadas::ponto(float x, float z, float raio, dtPolyRef &ref, float out[
   return dtStatusSucceed(query->findNearestPoly(c, ext, filtro, &ref, out)) && ref != 0;
 }
 
-bool NavCalcadas::update(const RoadGraph &g, float px, float pz) {
+bool NavCalcadas::update(const RoadGraph &g, float px, float pz, const Streamer *mapa) {
   if (montando) {
     if (!pronto.load(std::memory_order_acquire)) return false;
     const Perfil::Medida med(Perfil::OP_CALCADAS);
@@ -194,15 +215,23 @@ bool NavCalcadas::update(const RoadGraph &g, float px, float pz) {
     for (float f : r) { std::uint32_t u; std::memcpy(&u, &f, 4); k = (k ^ u) * 1099511628211ull; }
     soma += k ^ (k >> 29);
   }
+  std::vector<float> &bar = barTmp; bar.clear();
+  if (mapa) mapa->forEachBarreira([&](const Vector4 &b) {
+    if (std::max(b.x, b.z) < px - lim || std::min(b.x, b.z) > px + lim || std::max(b.y, b.w) < pz - lim || std::min(b.y, b.w) > pz + lim) return;
+    const float r[4] = {b.x, b.y, b.z, b.w}; bar.insert(bar.end(), r, r + 4);
+  });
+  std::vector<float> &mac = macTmp; mac.clear();
+  if (mapa) mapa->forEachMacico([&](const std::array<float, 6> &m) { if (std::fabs(m[0] - px) < lim + 60.f && std::fabs(m[1] - pz) < lim + 60.f) mac.insert(mac.end(), m.begin(), m.end()); });
+  soma += std::uint64_t(bar.size() + mac.size() * 7) * 0x9e3779b97f4a7c15ull;
   if (!longe && soma == ruasHash) return true;
   ruasHash = soma;
   pronto.store(false);
   montando = true;
-  th = std::thread([this, r = ruas, x = px, z = pz]() mutable { montar(std::move(r), x, z); });
+  th = std::thread([this, r = ruas, b = bar, m = mac, x = px, z = pz]() mutable { montar(std::move(r), std::move(b), std::move(m), x, z); });
   return true;
 }
 
-void NavCalcadas::montar(std::vector<float> ruas, float x0, float z0) {
+void NavCalcadas::montar(std::vector<float> ruas, std::vector<float> barreiras, std::vector<float> macicos, float x0, float z0) {
   Alloc::threadDeFundo();
   const auto t0 = std::chrono::steady_clock::now();
   Resultado *r = new Resultado;
@@ -221,6 +250,8 @@ void NavCalcadas::montar(std::vector<float> ruas, float x0, float z0) {
       const float p0x = sx + nx * d0, p0z = sz + nz * d0, p1x = ex + nx * d0, p1z = ez + nz * d0;
       const float p2x = ex + nx * d1, p2z = ez + nz * d1, p3x = sx + nx * d1, p3z = sz + nz * d1;
       geo.quad(p0x, p0z, p1x, p1z, p2x, p2z, p3x, p3z);
+      const float db = std::max(0.3f, w * 0.5f - BEIRA) * float(lado); // da calçada para o asfalto, sem passar da ponta da rua
+      geo.quad(ax + nx * db, az + nz * db, bx + nx * db, bz + nz * db, bx + nx * d0, bz + nz * d0, ax + nx * d0, az + nz * d0, true);
     }
   }
   r->triangulos = int(geo.t.size() / 3);
@@ -240,7 +271,7 @@ void NavCalcadas::montar(std::vector<float> ruas, float x0, float z0) {
     for (int tz = 0; tz < nl && !parando.load(); ++tz)
       for (int tx = 0; tx < nl && !parando.load(); ++tx) {
         int tam = 0;
-        unsigned char *d = montarLadrilho(ctx, geo, orig, tx, tz, tam);
+        unsigned char *d = montarLadrilho(ctx, geo, barreiras, macicos, orig, tx, tz, tam);
         if (!d) continue;
         if (dtStatusFailed(nav->addTile(d, tam, DT_TILE_FREE_DATA, 0, nullptr))) dtFree(d);
         else ++r->ladrilhos;
@@ -272,9 +303,10 @@ void NavCalcadas::trocar() {
     dtObstacleAvoidanceParams oa = *crowd->getObstacleAvoidanceParams(0);
     oa.velBias = 0.5f; oa.adaptiveDivs = 5; oa.adaptiveRings = 2; oa.adaptiveDepth = 2;
     crowd->setObstacleAvoidanceParams(0, &oa);
+    crowd->getEditableFilter(0)->setAreaCost(AREA_BEIRA, CUSTO_BEIRA);
     filtro = crowd->getFilter(0);
     ++ver;
   }
-  TraceLog(LOG_INFO, "ATJ: calçadas (Recast): %d ladrilhos, %d triângulos de calçada, montada em %.0f ms", r->ladrilhos, r->triangulos, double(r->ms));
+  TraceLog(LOG_INFO, "ATJ: calçadas (Recast): %d ladrilhos, %d triângulos de calçada, %d barreiras, montada em %.0f ms", r->ladrilhos, r->triangulos, int(barTmp.size() / 4), double(r->ms));
   delete r;
 }

@@ -68,15 +68,15 @@ const ceilTex = () => cv(256, 256, (g, w, h) => {
   g.fillStyle = '#4a4c50'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#fffaf0'; for (const x of [40, 160]) g.fillRect(x, 20, 56, 216);
 });
-// letreiro: selo vermelho "EMPÓRIO", "DOM" azul grande e "olivio" embaixo (fundo transparente)
+// letreiro: selo vermelho "EMPÓRIO", "BELA" verde grande e "vinha" embaixo (fundo transparente)
 const logoTex = () => cv(1024, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   g.fillStyle = '#d3202a'; g.fillRect(120, 30, 300, 80);
   g.fillStyle = '#fff'; g.font = '900 56px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('EMPÓRIO', 140, 72);
-  g.fillStyle = '#2b3f8f'; g.font = 'italic 900 300px "Arial Black", Arial, sans-serif'; g.textBaseline = 'alphabetic';
-  g.shadowColor = 'rgba(0,0,0,0.25)'; g.shadowOffsetY = 6; g.fillText('DOM', 90, 380);
+  g.fillStyle = '#1c5c3e'; g.font = 'italic 900 250px "Arial Black", Arial, sans-serif'; g.textBaseline = 'alphabetic';
+  g.shadowColor = 'rgba(0,0,0,0.25)'; g.shadowOffsetY = 6; g.fillText('BELA', 60, 380);
   g.shadowColor = 'transparent';
-  g.font = '700 110px Georgia, serif'; g.fillText('olivio', 360, 490);
+  g.font = '700 110px Georgia, serif'; g.fillText('vinha', 360, 490);
 });
 // frente de prateleira cheia de embalagens (caixas, garrafas, latas) — 3 variações para os corredores
 const shelfTex = (seed) => cv(512, 128, (g, w, h) => {

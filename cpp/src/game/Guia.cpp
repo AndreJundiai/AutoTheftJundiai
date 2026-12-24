@@ -52,6 +52,7 @@ bool Guia::load(const std::string &path) {
     L.id = l.value("id", ""); L.nome = l.value("nome", ""); L.categoria = l.value("categoria", ""); L.texto = l.value("texto", "");
     if (l.contains("placa") && l["placa"].is_array()) { L.placa1 = l["placa"][0].get<std::string>(); if (l["placa"].size() > 1) L.placa2 = l["placa"][1].get<std::string>(); }
     L.raioKm = l.value("raio_km", 0.f); L.raioMinKm = l.value("raio_min_km", 0.f);
+    L.osmWay = l.value("osmWay", 0LL);
     try { L.re = std::regex(semAcento(l.value("busca", "")), std::regex::icase | std::regex::ECMAScript); } catch (...) { continue; }
     L.nomeAscii = ascii(L.nome); L.textoAscii = ascii(L.texto);
     lugares.push_back(std::move(L));

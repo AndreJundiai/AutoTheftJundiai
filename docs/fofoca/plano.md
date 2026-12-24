@@ -87,3 +87,22 @@ Três mudanças para nos afastar dele:
 - [Gossip: a village whodunit](https://github.com/5mooregs/GM-LC-CS-with-AI-Final-Project), [Hearsay](https://dev.to/yash_gurav_31d3dc3cc193d1/i-gave-npcs-a-graph-database-now-the-whole-village-knows-i-stole-an-apple-18p0), [deduction_game](https://github.com/kultcher/deduction_game/pull/613), [Dwarf Fortress](https://dwarffortresswiki.org/index.php/DF2014:Rumor), [Shadows of Doubt](https://store.steampowered.com/app/986130/Shadows_of_Doubt/), [Shadow of Mordor](https://www.engadget.com/gaming/shadow-of-mordors-innovative-nemesis-system-is-locked-behind-a-patent-until-2036-195437208.html), [RDR2](https://www.gamespot.com/articles/red-dead-redemption-2s-world-is-full-of-snitches/1100-6462203/), [GTA VI](https://gamingroute.com/gta-6-features-list/), [171](https://canaltech.com.br/games/171-o-gta-brasileiro-e-lancado-para-pc-em-acesso-antecipado-229847/)
 - [Camadas do GeoJundiaí](https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/), [altitude oficial](https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/informacoes-geograficas/), [biodiversidade da serra](https://serradojapi.jundiai.sp.gov.br/atributos/bio/), [Ponte Torta](https://jundiai.sp.gov.br/noticias/2014/10/23/prefeitura-inicia-projeto-de-recuperacao-da-ponte-torta)
 - [Google Open Buildings](https://sites.research.google/open-buildings/), [créditos da Overture](https://docs.overturemaps.org/attribution), [licença do Copernicus](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf), [licenças das vozes Piper](https://loudness.ai/research/piper-tts-voices-ranked/), [Kokoro](https://bestllmfor.com/guide/kokoro-tts-voix-locale/)
+
+## 6. Como ficou (Fases 1 e 2)
+
+**Jogar um caso**
+1. Siga o cartão "FOFOCA" no canto. No primeiro caso ele ensina um passo de cada vez.
+2. Chegue perto de um morador e aperte **E**. Pergunte do boato e da notícia do rádio. A notícia é verdadeira: o que a pessoa mudar nela é a sua mania.
+3. No caderno (**N**, ou o botão **NOTAS**), marque a mania de cada um. O caderno desfaz a conta e compara com quem a pessoa aponta: verde bate, vermelho não bate.
+4. Na dúvida, conte um segredo falso diferente para cada suspeito e veja qual volta.
+5. Acuse. Errar custa 35% da confiança da cidade; em zero, a mentira vence.
+6. Acertando, falta limpar o nome: monte a frase que, depois de duas manias, chega certa à banca.
+
+**Como funciona por dentro**
+- `game/Fofoca`: só regras, sem desenho. Uma transmissão que deixaria o caso sem solução única é segurada até o próximo encontro.
+- `game/Moradores`: a rotina dos seis. Eles existem o tempo todo como dados e só ganham corpo a menos de 78 m do jogador. O boato só passa quando dois ficam 4 s no mesmo lugar.
+- `ui/Caderno`: as telas. Só mostra o que o jogador ouviu.
+- `data/fofoca/caso.json`: nomes, manias, boatos, falas e valores de ajuste. `tools/voz/gerar.py` grava as falas novas.
+- O número de casos jogados fica em `atj-fofoca.txt`. O jogo salvo das missões não mudou.
+
+**Atropelar alguém perto de um morador** também vira boato: ele conta o que viu, trocado pela mania dele.

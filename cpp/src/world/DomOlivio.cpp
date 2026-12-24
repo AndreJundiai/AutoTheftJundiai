@@ -60,7 +60,7 @@ constexpr Reg PRAT[3] = {{0, 512, 512, 128}, {0, 640, 512, 128}, {0, 768, 512, 1
 inline Reg placa(int k) { return Reg{768, 512 + 64.f * k, 256, 64}; }
 const char *PLACAS[6] = {"HORTIFRUTI", "PADARIA", "AÇOUGUE", "BEBIDAS", "MERCEARIA", "CAIXAS"};
 const Color COR_PLACA[6] = {{46, 139, 87, 255}, {211, 32, 42, 255}, {211, 32, 42, 255}, {43, 63, 143, 255}, {43, 63, 143, 255}, {211, 32, 42, 255}};
-const Color VERMELHO{211, 32, 42, 255}, AZUL{43, 63, 143, 255};
+const Color VERMELHO{126, 30, 58, 255}, AZUL{28, 92, 62, 255};
 
 unsigned rnd(unsigned &s) { s = s * 1664525u + 1013904223u; return s >> 8; }
 float rf(unsigned &s) { return float(rnd(s) & 0xffff) / 65535.f; }
@@ -73,12 +73,12 @@ void texto(Image &im, const Font &f, const char *t, float x, float y, float tam,
 
 Image gerarAtlas(const Font &f) {
   Image im = GenImageColor(A, A, BLANK);
-  // letreiro: selo vermelho "EMPÓRIO", "DOM" azul grande e "olivio" embaixo (fundo transparente, já na cor: a borda não escurece)
+  // letreiro: selo vermelho "EMPÓRIO", "BELA" verde grande e "vinha" embaixo (fundo transparente, já na cor: a borda não escurece)
   rect(im, LOGO.x, LOGO.y, LOGO.w, LOGO.h, Color{43, 63, 143, 0});
   rect(im, LOGO.x + 120, LOGO.y + 30, 300, 80, VERMELHO);
   texto(im, f, "EMPÓRIO", LOGO.x + 132, LOGO.y + 34, 68, WHITE, true, 276);
-  texto(im, f, "DOM", LOGO.x + 90, LOGO.y + 108, 300, AZUL);
-  texto(im, f, "olivio", LOGO.x + 360, LOGO.y + 380, 116, AZUL);
+  texto(im, f, "BELA", LOGO.x + 40, LOGO.y + 118, 270, AZUL);
+  texto(im, f, "vinha", LOGO.x + 390, LOGO.y + 380, 116, AZUL);
   // prateleiras cheias de embalagens (3 variações)
   const Color pal[3][7] = {{{217, 75, 75, 255}, {240, 180, 41, 255}, {46, 139, 87, 255}, {63, 127, 214, 255}, {255, 255, 255, 255}, {229, 122, 161, 255}, {255, 122, 0, 255}},
                            {{30, 158, 158, 255}, {107, 79, 163, 255}, {255, 255, 255, 255}, {63, 127, 214, 255}, {155, 209, 75, 255}, {242, 242, 242, 255}, {240, 180, 41, 255}},

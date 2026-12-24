@@ -88,6 +88,7 @@ int RoadGraph::nearestEdge(float x, float z, float &t, float maxDist) const {
     const Edge &e = edges[adj[k]]; const Node &O = nodes[e.a == std::uint32_t(n) ? e.b : e.a];
     for (std::uint32_t j = O.first; j < O.first + O.count; ++j) test(adj[j]);
   }
+  if (best < 0) for (std::uint32_t e = 0; e < std::uint32_t(edges.size()); ++e) test(e); // meio de um trecho comprido: o nó mais perto é de outra rua
   return best;
 }
 

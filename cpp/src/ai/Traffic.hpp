@@ -93,7 +93,7 @@ public:
    *  em relação à rua (batida); `lado` (m) desloca para o lado. Fica até `liberar`. Devolve o índice ou -1. */
   int spawnParado(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, bool police, float giro, float lado, float frente);
   /** Carro em FUGA a partir de (x,z) até o nó `dest` (pelo A*), rápido. Devolve o índice ou -1. */
-  int spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest);
+  int spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest, CarType tipo = CarType::ESPORTIVO);
   /** Viatura que nasce perto de (x,z) e persegue o carro `alvoCarro` (sirene ligada). Devolve o índice ou -1. */
   int spawnPerseguidor(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int alvoCarro);
   /** Tira do trânsito um carro encenado. */

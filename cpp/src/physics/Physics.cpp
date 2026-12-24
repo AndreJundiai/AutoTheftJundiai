@@ -23,9 +23,11 @@ Physics::Physics() {
   bpLayers = std::make_unique<BroadPhaseLayerInterfaceTable>(Layer::COUNT, 2);
   bpLayers->MapObjectToBroadPhaseLayer(Layer::STATIC, BroadPhaseLayer(0));
   bpLayers->MapObjectToBroadPhaseLayer(Layer::MOVING, BroadPhaseLayer(1));
+  bpLayers->MapObjectToBroadPhaseLayer(Layer::SOLTO, BroadPhaseLayer(1));
   pairFilter = std::make_unique<ObjectLayerPairFilterTable>(Layer::COUNT);
   pairFilter->EnableCollision(Layer::MOVING, Layer::STATIC);
   pairFilter->EnableCollision(Layer::MOVING, Layer::MOVING);
+  pairFilter->EnableCollision(Layer::SOLTO, Layer::STATIC);
   objVsBp = std::make_unique<ObjectVsBroadPhaseLayerFilterTable>(*bpLayers, 2, *pairFilter, Layer::COUNT);
 
   sys.Init(/*bodies*/ 8192, /*mutexes*/ 0, /*pares*/ 8192, /*contatos*/ 4096, *bpLayers, *objVsBp, *pairFilter);

@@ -109,7 +109,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
     const float d = std::hypot(p.x - px, p.z - pz);
     if (d >= bd || p.nome.size() < 3) return;
     for (int i = 0; i < N; ++i) if (act[i] && std::strncmp(chave[i], p.nome.c_str(), sizeof chave[i] - 1) == 0) return;
-    if (profissaoDe(p.nome, p.categoria) < 0) return; // lugar sem funcionário (como no JS)
+    if (profissaoDe(p.real, p.categoria) < 0) return; // lugar sem funcionário (como no JS)
     bd = d; best = &p;
   });
   int slot = -1;
@@ -133,7 +133,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
       if (d < bi && in.nome == best->nome) { bi = d; nx = in.atX; nz = in.atZ; ny = in.chaoY; yaw[slot] = in.atYaw; }
     });
   }
-  const int pr = profissaoDe(best->nome, best->categoria);
+  const int pr = profissaoDe(best->real, best->categoria);
   if (pr < 0) return mudou;
   const unsigned h = hashS(best->nome);
   Rng r{int(h)};

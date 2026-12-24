@@ -60,8 +60,17 @@
       "clientes": 12
     },
     {
+      "id": "posto", "nome": "Loja do Posto",
+      "palavras": ["gas_station", "posto", "convenience", "conveniencia"],
+      "layout": "prateleiras",
+      "piso": "#d6dadd", "parede": "#f4f5f2", "destaque": "#1e804e", "balcao": "#e8ebe6", "detalhe": "#f0c030",
+      "produtos": ["#e0533a", "#3a7bd5", "#f0c030", "#5cb85c", "#ffffff", "#8a4b2a"],
+      "acao": { "texto": "tomar um café e comer um salgado", "preco": 14, "efeito": "vida", "valor": 35, "msg": "Café passado na hora e um salgado: +35 de vida." },
+      "clientes": 4
+    },
+    {
       "id": "mercado", "nome": "Mercado",
-      "palavras": ["supermarket", "grocery", "convenience", "mercado", "mercearia", "atacad", "hortifruti", "emporio", "wholesale"],
+      "palavras": ["supermarket", "grocery", "mercado", "mercearia", "atacad", "hortifruti", "emporio", "wholesale"],
       "layout": "prateleiras",
       "piso": "#e2e0d8", "parede": "#f4f3ee", "destaque": "#c62828", "balcao": "#efefef", "detalhe": "#2e7d32",
       "produtos": ["#c62828", "#f9a825", "#2e7d32", "#1565c0", "#ffffff", "#6d4c41"],

@@ -544,3 +544,29 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 **Limitações:** as ruas em encosta são inclinadas de lado, como o relevo, e o carro anda inclinado nelas. Na moto não há queda do piloto na batida. Nada foi testado em celular de verdade.
 
 **Captura:** `coletados/2026-12-24-carros-e-motos.jpg`.
+
+## Rodada 20 — 2026-12-24 — a fofoca (Fases 1 e 2)
+
+**Recebido:** o dono aprovou o plano de `docs/fofoca/plano.md`, com as três mudanças e nomes fictícios.
+
+| Problema achado no caminho | Causa | Correção |
+|---|---|---|
+| Pedestre parado na calçada, de frente para a parede | o contorno dos prédios avança até 1,6 m sobre a rua e a calçada passava por dentro deles | prédios recortados da malha de calçada; faixa na beira da rua; quem fica preso dá meia-volta |
+| Pessoa sumia depois de sair da loja | a busca da rua mais próxima só olhava perto do cruzamento mais próximo | procura em todas quando não acha |
+| Voz nunca tocava nos testes | a distância era medida antes da câmera do quadro | medida depois |
+| Marca real num letreiro | "park" casava com "parking" | só palavra inteira |
+| Ponte Torta 200 m fora do lugar | ponto errado no cadastro de lugares | pergunta ao OpenStreetMap durante o jogo, uma vez, e guarda |
+| Morador passava da porta, ia à esquina e voltava | o último nó da rota fica depois do destino | pontas da rota cortadas |
+| Mensageiro da verdade ficava passeando | a rotina continuava valendo | quem leva o recado vai direto |
+| Moradora com corpo de homem | o nome do modelo no arquivo de dados tinha ".glb" sobrando, sem aviso | corrigido, e agora o log avisa |
+| Cartão da fofoca em cima da missão | mesmo canto da tela | fica abaixo do destino |
+
+**Testes novos:** `fofoca_logica` (1.000 partidas), `caso_bom` e `caso_ruim` (o caso inteiro jogado no mapa real por um jogador automático), `bairro_lojas` (10 min de gente entrando e saindo) e `bairro_atropelo` (três velocidades). `--teste-dados` confere também se toda fala tem gravação.
+
+**Como a pessoa joga e o que falta testar:** ver `docs/fofoca/plano.md`, seção 6.
+
+**Resultado:** ctest 18/18 no PC (o `roteiro_mapa_real` estourou o tempo numa rodada em que outra compilação ocupava o processador e passou sozinho em 326 s); animação e lógica 4/4 no modo do celular; jogo web antigo 26/26 e 40/40. Celular emulado no navegador: 12,7 antes; 12,1 e 15,0 quadros/s depois, dentro da variação da medida.
+
+**Não conferido:** celular de verdade; o som das vozes (o teste mede volume e duração, ninguém ouviu); o ritmo do caso com uma pessoa jogando (o jogador automático anda por teleporte e levou de 1 a 15 min).
+
+**Captura:** `coletados/2026-12-24-fofoca-caso.jpg`.

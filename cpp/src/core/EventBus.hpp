@@ -4,7 +4,8 @@
 // Barramento de eventos SEM alocação: fila circular de capacidade fixa com eventos POD.
 // Sistemas publicam (push) e outros leem (drain) — física, HUD, áudio e missões não se conhecem.
 enum class Ev : std::uint8_t { EntrouNoCarro, SaiuDoCarro, EntradaRecusada, SaidaBloqueada, Batida, Atropelou, Preso, PoliciaPerdeu,
-                                Chegou, MissaoInicio, MissaoEtapa, MissaoOk, MissaoFalhou, CorridaOk, LugarVisitado, Coletou };
+                                Chegou, MissaoInicio, MissaoEtapa, MissaoOk, MissaoFalhou, CorridaOk, LugarVisitado, Coletou,
+                                Tropecou, SocorroChegou, Internado }; // Atropelou/Tropecou/Internado: b = número do pedestre
 struct Event { Ev type; float a = 0, b = 0; };
 
 template <std::size_t N = 64>

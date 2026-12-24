@@ -40,6 +40,7 @@ public:
   /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
   void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
   void setGuia(const Guia *g) { builder.setGuia(g); }
+  void setNomes(const Nomes *n) { builder.setNomes(n); }
   /** Lugar do Dom Olívio (ver ChunkBuilder::acharDom): antes do 1º update. */
   DomPose acharDom(float sx, float sz) { return builder.acharDom(sx, sz); }
   /** Começa a baixar (só para o cache em disco) os dados dos 3×3 blocos em volta de (px, pz) — chamar logo antes do
@@ -69,6 +70,15 @@ public:
     }
     return false;
   }
+  /** O que atrapalha a passagem nas calçadas, como segmentos (x,z)-(x,z): paredes, bancos, muros, troncos. */
+  template <class F> void forEachBarreira(F &&f) const {
+    for (const Live &l : live) {
+      for (const Vector4 &b : l.barreiras) f(b);
+      for (const Vector3 &p : l.troncos) f(Vector4{p.x - p.y, p.z, p.x + p.y, p.z});
+    }
+  }
+  template <class F> void forEachMacico(F &&f) const { for (const Live &l : live) for (const auto &m : l.macicos) f(m); }
+  template <class F> void forEachRua(F &&f) const { for (const Live &l : live) for (const RoadPiece &r : l.pieces) f(r); }
   template <class F> void forEachLuz(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.luzes) f(p); }
   template <class F> void forEachPontoOnibus(F &&f) const { for (const Live &l : live) for (const PontoOnibus &p : l.pontosOnibus) f(p); }
   /** Parques vivos carregados (world/Parques). */
@@ -100,7 +110,7 @@ private:
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
     std::vector<LetreiroInfo> letreiros;
-    std::vector<Vector3> luzes, troncos;
+    std::vector<Vector3> luzes, troncos; std::vector<Vector4> barreiras; std::vector<std::array<float, 6>> macicos;
     std::vector<PontoOnibus> pontosOnibus;
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;

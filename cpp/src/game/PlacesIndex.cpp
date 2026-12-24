@@ -3,6 +3,8 @@
 #include "map/MapConfig.hpp"
 #include "map/MVT.hpp"
 #include "map/PMTiles.hpp"
+#include "net/Http.hpp"
+#include <nlohmann/json.hpp>
 #include <cmath>
 
 bool PlacesIndex::get(int i, float &x, float &z) const {
@@ -12,6 +14,20 @@ bool PlacesIndex::get(int i, float &x, float &z) const {
   return true;
 }
 int PlacesIndex::found() const { std::lock_guard<std::mutex> lk(m); int n = 0; for (const P &p : pos) n += p.ok; return n; }
+
+bool PlacesIndex::doOsm(long long way, bool baixar, double &lon, double &lat) {
+  const std::string id = std::to_string(way), arq = Http::cacheDir() + "/osm/way-" + id + ".json";
+  std::vector<std::uint8_t> bytes;
+  const bool doCache = Http::readFile(arq, bytes);
+  if (!doCache && (!baixar || Http::get("https://api.openstreetmap.org/api/0.6/way/" + id + "/full.json", bytes) != 200)) return false;
+  const nlohmann::json j = nlohmann::json::parse(bytes.begin(), bytes.end(), nullptr, false);
+  int n = 0; lon = lat = 0; // meio dos pontos do objeto
+  if (j.is_object() && j.contains("elements")) for (const auto &e : j["elements"]) if (e.value("type", "") == "node") { lat += e.value("lat", 0.0); lon += e.value("lon", 0.0); ++n; }
+  if (!n) return false;
+  lon /= n; lat /= n;
+  if (!doCache) Http::writeFile(arq, bytes);
+  return true;
+}
 
 void PlacesIndex::run() {
   Alloc::threadDeFundo();
@@ -49,5 +65,10 @@ void PlacesIndex::run() {
         if (!p.ok || nm->s.size() < p.len || (nm->s.size() == p.len && dc < p.dc)) p = {true, x, zz, nm->s.size(), dc};
       }
     }
+  for (std::size_t i = 0; i < guia.lugares.size() && !stop; ++i) if (guia.lugares[i].osmWay) { // o ponto do Overture está noutro lugar
+    double lon, lat; if (!doOsm(guia.lugares[i].osmWay, true, lon, lat)) continue; // sem rede: fica o ponto do mapa
+    float x, zz; proj.toXZ(lon, lat, x, zz);
+    std::lock_guard<std::mutex> lk(m); pos[i] = {true, x, zz, 0, 0};
+  }
   fin = true;
 }

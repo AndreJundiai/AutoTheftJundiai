@@ -109,7 +109,7 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
-    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
     TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);

@@ -1,5 +1,10 @@
 // Teste dos dados do mapa SEM janela: baixa/decodifica o tile do Centro de Jundiaí (Overture) e o relevo e
 // confere quantidades mínimas. Uso: atj --teste-dados
+#include "game/Moradores.hpp"
+#include "audio/Voz.hpp"
+#include "map/Nomes.hpp"
+#include <fstream>
+#include <nlohmann/json.hpp>
 #include "ai/RoadGraph.hpp"
 #include "core/Ritmo.hpp"
 #include "map/MVT.hpp"
@@ -117,6 +122,30 @@ int testeDados() {
     char lixo[] = "mis"; SaveFileText(arq.c_str(), lixo); char bom[] = "missao=4 dinheiro=10.00 visitados=0 id=entrega\n"; SaveFileText((arq + ".novo").c_str(), bom);
     conf("salvo: principal estragado usa o outro", Salvo::ler(arq, b) && b.id == "entrega", b.missao);
     Salvo::apagar(arq);
+  }
+  { // nomes: marca real nunca aparece; praça, parque e museu mantêm o nome público
+    Nomes nm; const bool leu = nm.carregar(ATJ_MISSOES "/fofoca/nomes.json"); int vazou = 0;
+    for (const char *cat : {"parking", "gas_station", "supermarket", "pharmacy", "bank", "coffee_shop", "shopping_center", "professional_services", ""}) if (nm.ficticio("Marca Tal", "Marca Tal", cat).find("Marca") != std::string::npos) ++vazou;
+    conf("nomes de comércio fictícios", leu && vazou == 0, vazou);
+    conf("lugar público mantém o nome", nm.ficticio("Parque Tal", "Parque Tal", "park") == "Parque Tal", 1);
+  }
+  { // vozes: toda fala da rua e dos atendentes tem gravação nas duas vozes, e a mistura devolve som na duração certa
+    Voz voz; const bool leu = voz.carregar(ATJ_MISSOES "/fofoca/vozes.bin");
+    std::ifstream fj(ATJ_NPCS "/profissoes.json"); const nlohmann::json j = nlohmann::json::parse(fj, nullptr, false);
+    long textos = 0, sem = 0; std::string um;
+    const auto ver = [&](const nlohmann::json &l) { for (const auto &s : l) { const std::string t = s.get<std::string>(); ++textos; um = t; for (char v : {'f', 'm'}) if (voz.duracao(t.c_str(), {v, 1.f}) < 0.2f) { ++sem; std::printf("sem voz (%c): %s\n", v, t.c_str()); } } };
+    if (j.is_object()) { for (const auto &t : j["rua"]) if (t.is_array()) ver(t); for (const auto &p : j["profissoes"]) if (p.contains("falas")) ver(p["falas"]); }
+    conf("falas com voz gravada", leu && textos > 100 && sem == 0, textos);
+    Moradores mo; int pedacos = 0; const bool caso = mo.carregar(ATJ_MISSOES "/fofoca/caso.json");
+    const int mudos = caso ? mo.semGravacao(voz, pedacos) : -1; conf("falas do caso com voz gravada", caso && mudos == 0 && pedacos > 500, pedacos);
+    voz.update({0, 0, 0}, {0, 0, 1});
+    const float dur = voz.duracao(um.c_str(), {'f', 1.f}); const bool tocou = voz.dizer(1, um.c_str(), {'f', 1.f}, {0, 0, 2.f});
+    static float buf[2048]; double e = 0; long n = 0; float pico = 0;
+    while (voz.falando(1) && n < 44100 * 20) { for (float &x : buf) x = 0; voz.misturar(buf, 1024); for (float x : buf) { e += double(x) * double(x); pico = std::max(pico, std::fabs(x)); } n += 1024; }
+    conf("voz decodificada (ms)", tocou && std::fabs(float(n) / 44100.f - dur) < 0.05f && e / double(n) > 1e-3 && pico < 1.6f, long(dur * 1000));
+    conf("voz longe não toca", !voz.dizer(2, um.c_str(), {'f', 1.f}, {0, 0, 60.f}), 60);
+    int juntas = 0; for (int k = 0; k < 6; ++k) juntas += voz.dizer(10 + k, um.c_str(), {'f', 1.f}, {1, 0, 1});
+    conf("no máximo 3 vozes juntas", juntas == Voz::SIMULTANEAS, juntas);
   }
   falhas += testeRoteiro(ATJ_MISSOES "/missoes.lua");
   std::printf("%s\n", falhas ? "REPROVADO" : "APROVADO");

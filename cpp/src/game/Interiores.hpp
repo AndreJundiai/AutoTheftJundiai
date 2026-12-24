@@ -25,6 +25,7 @@ public:
   const CatalogoInteriores &catalogo() const { return cat; }
   /** A cada quadro: escolhe os interiores perto do jogador (até K) e em qual ele está. */
   void update(float dt, float px, float pz, const Streamer &mapa);
+  float hora = 12; // hora do jogo (movimento das lojas)
   /** Clientes e atendente genérico dos interiores ativos (só com a câmera perto). */
   void draw(const Peds &peds, const Material &mat, const NamedNpcs &npcs, Vector3 cam) const;
   /** Texto da ação disponível onde o jogador está (ou nullptr). Buffer interno (válido até a próxima chamada). */

@@ -254,7 +254,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
+# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · T táxi · G Guia · N caderno da fofoca · H buzina · V câmera · mouse câmera · Esc ou P pausa
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 
@@ -292,6 +292,16 @@ O teste de missões salva uma foto por conversa (`cena-MM-E-L.png`) e por etapa 
   (g1) ou de `lugaresPorPalavra` (rodovia, estação, centro...); sem nada disso, "local aproximado".
 - Fontes e palavras-chave ficam no JSON: para acrescentar uma fonte, é só pôr a URL do RSS em `fontes`.
 - Testes: desligado (rede); `ATJ_NOTICIAS=1` liga, `ATJ_NOTICIA_AQUI=1` traz as cenas para perto do jogador.
+
+## A fofoca (`game/Fofoca`, `game/Moradores`, `ui/Caderno`)
+
+Um caso de detetive no bairro da partida: seis moradores, um boato, um mentiroso sorteado. Como jogar e como funciona: `docs/fofoca/plano.md`, seção 6.
+Dados em `data/fofoca/`. Vozes: `tools/voz/gerar.py` (só regrava o que mudou).
+
+```bash
+ctest -R "fofoca|caso|bairro"                       # lógica (1.000 partidas), o caso até os dois finais, lojas e atropelamento
+ATJ_TESTE_CASO=bom ATJ_CASO=7 ./atj --teste-mapa 1200 /tmp/caso   # outro caso, com fotos das telas
+```
 
 ## No navegador (WebAssembly)
 

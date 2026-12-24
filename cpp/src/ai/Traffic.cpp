@@ -445,7 +445,7 @@ int Traffic::spawnParado(Physics &phys, RoadGraph &g, const Terrain &ter, float 
   return i;
 }
 
-int Traffic::spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float px, float pz, int destNode) {
+int Traffic::spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float px, float pz, int destNode, CarType tipo) {
   const int i = vaga();
   if (i < 0) return -1;
   float tt; const int e = g.nearestEdge(px, pz, tt, 80.f);
@@ -453,7 +453,7 @@ int Traffic::spawnFuga(Physics &phys, RoadGraph &g, const Terrain &ter, float px
   if (act[i]) despawn(phys, i);
   act[i] = true; cop[i] = false; alvo[i] = false; freio[i] = false; cena[i] = true; parado[i] = false; fuga[i] = true; persegue[i] = -1;
   edge[i] = e; dir[i] = 1; t[i] = tt; speed[i] = 10;
-  type[i] = CarType::ESPORTIVO; freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0; mesh[i] = int(frand() * (N_CORES - 0.01f)); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
+  type[i] = tipo; freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0; mesh[i] = int(frand() * (N_CORES - 0.01f)); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);
   vestir(phys, i);
   return i;

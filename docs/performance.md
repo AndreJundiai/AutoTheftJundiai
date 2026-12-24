@@ -135,6 +135,10 @@ triângulos na área carregada. Correções:
 - As malhas são compactadas assim que cada célula fica pronta, e o espaço que sobra é devolvido.
 - Ar-condicionado e caixa-d'água altos usam a versão simples também de perto.
 
+## Fofoca, Fases 1 e 2 (2026-12-24)
+
+Celular emulado no navegador (800 × 360, sem placa de vídeo), 24 s de jogo: 12,7 quadros/s antes; 12,1 e 15,0 em duas medidas depois. Sem diferença que a medida enxergue. Zero alocação do sistema por quadro no `roteiro_mapa_real`.
+
 ## Como medir no seu computador
 
 1. Jogue e aperte **F3**: aparece o painel com o tempo de quadro. O log em `logs/` grava o desempenho a cada 60 s.
