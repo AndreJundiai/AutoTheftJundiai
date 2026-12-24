@@ -2,6 +2,7 @@
 #include "map/ChunkBuilder.hpp"
 #include "physics/Physics.hpp"
 #include "raylib.h"
+#include <array>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -48,8 +49,13 @@ public:
   void prebaixar(float px, float pz);
   /** Névoa opaca (f >= NEVOA_OPACA) para a densidade do shader: 1 − exp(−(d·dens)²) = F → d = √(−ln(1−F)) / dens. */
   static float distanciaOpaca(float densidade) { return std::sqrt(-std::log(1.f - NEVOA_OPACA)) / densidade; }
+  /** Distância (m) a partir da qual o mapa da rua some na névoa (world/Serra continua dali). */
+  float opaca() const { return distLonge; }
   /** Distâncias de desenho derivadas da névoa (do ponto mais perto da célula à câmera): nada além da névoa opaca;
    *  árvores e postes até FRACAO_PROPS dela (lá a névoa já cobre ~85%: somem sem "estalo"). */
+  /** Está debaixo da mata da serra? (falso fora dos blocos carregados) */
+  bool naMata(float x, float z) const;
+  float altitudeOrigem() const { return ter.origem(); }
   void setNevoa(float densidade) { distLonge = distanciaOpaca(densidade); distProps = distLonge * FRACAO_PROPS; }
   /** Até onde árvores e postes usam a versão completa (m), conforme a qualidade. */
   void setLodProps(float m) { distLodProps = m; }
@@ -69,6 +75,12 @@ public:
       if (dx * dx + dz * dz < (p.y + 0.12f) * (p.y + 0.12f)) return true;
     }
     return false;
+  }
+  /** Árvore da serra mais perto do ponto, até `raio` metros; falso se não há. */
+  bool troncoPerto(float x, float z, float raio, Vector3 &sai) const {
+    float m = raio * raio; bool achou = false;
+    for (const Live &l : live) for (const Vector3 &p : l.arvoresMata) { const float dx = p.x - x, dz = p.z - z, d = dx * dx + dz * dz; if (d < m) { m = d; sai = p; achou = true; } }
+    return achou;
   }
   /** O que atrapalha a passagem nas calçadas, como segmentos (x,z)-(x,z): paredes, bancos, muros, troncos. */
   template <class F> void forEachBarreira(F &&f) const {
@@ -110,8 +122,9 @@ private:
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
     std::vector<LetreiroInfo> letreiros;
-    std::vector<Vector3> luzes, troncos; std::vector<Vector4> barreiras; std::vector<std::array<float, 6>> macicos;
+    std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<std::array<float, 6>> macicos;
     std::vector<PontoOnibus> pontosOnibus;
+    std::vector<std::uint8_t> mata; // ChunkData::mata
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;
     std::vector<std::string> nomesRuas;

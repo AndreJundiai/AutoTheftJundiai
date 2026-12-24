@@ -570,3 +570,15 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 **Não conferido:** celular de verdade; o som das vozes (o teste mede volume e duração, ninguém ouviu); o ritmo do caso com uma pessoa jogando (o jogador automático anda por teleporte e levou de 1 a 15 min).
 
 **Captura:** `coletados/2026-12-24-fofoca-caso.jpg`.
+
+## Rodada 21 — 2026-12-24 — Serra do Japi (Fase 3)
+
+- **CI do Windows reprovou o commit 16601cd**: faltava `#include <array>` em `NavCalcadas.cpp`, `ChunkBuilder.hpp` e `Streamer.hpp`. O gcc e o clang aceitam sem; o compilador da Microsoft não. Corrigido.
+- **Horizonte em lascas:** a malha da serra aparecia só em tiras. Primeiro culpei a profundidade (duas tentativas erradas). A causa: eu apagava `mesh.indices` depois de enviar à placa e o raylib usa esse ponteiro para decidir se desenha com índice. Os índices ficam.
+- **Milhares de árvores fora de `troncos`:** as da mata vão em `arvoresMata`, para o desvio das calçadas não percorrer todas.
+
+**Medido** (qualidade mínima, 800 × 360, sem placa de vídeo, quadro médio): olhando para a serra, 29,6 e 31,4 ms com ela e 29,2 e 29,8 sem; no meio da mata, 24,8 a 25,9 ms. Celular emulado no navegador: 13,1 e 11,3 quadros/s (antes da serra, 12,1 e 15,0): a medida varia mais do que a diferença. ctest 18/18, celular 4/4, jogo web 26/26 e 40/40.
+
+**Não conferido:** celular de verdade; o som da mata e a voz do vigia (não consigo ouvir).
+
+**Captura:** `coletados/2026-12-24-serra.jpg`.

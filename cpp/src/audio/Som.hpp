@@ -14,6 +14,8 @@ void batida(float intensidade); // 0..1
 bool ativo();
 /** A pé: passos (velocidade em m/s), ambiente da cidade e passarinhos de dia (como o jogo JS). */
 void ambiente(float pe, bool noite);
+/** Mata em volta, 0..1: cigarras e grilos, vento nas copas, mais pássaros; a cidade some. */
+void mata(float forca);
 /** Opção do menu: som ligado/desligado (volume geral). */
 /** Barulho da chuva (0..1; mais baixo dentro de carro ou prédio). */
 void chuva(float forca);

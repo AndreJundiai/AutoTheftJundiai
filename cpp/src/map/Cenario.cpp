@@ -122,6 +122,33 @@ void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua) 
   d.perto.mat = d.longe.mat = Mat::LISO;
 }
 
+void arvoreMata(Dupla d, float x, float y, float z, float esc, float var, bool alta) {
+  d.perto.param = d.longe.param = 0; d.perto.mat = d.longe.mat = Mat::LISO;
+  const float s = std::fmod(var * 53.f, 1.f), th = (alta ? 3.2f : 8.5f) * esc, r = (alta ? 3.1f : 5.6f) * esc, ry = (alta ? 1.7f : 3.4f) * esc, a = var * 19.f, tomba = alta ? 0.9f * esc : 0.5f;
+  const Color casca = s < 0.2f ? Color{132, 124, 112, 255} : Color{82, 66, 52, 255};
+  const Vector3 pe{x, y - 0.3f, z}, topo{x + std::cos(a) * tomba, y + th, z + std::sin(a) * tomba};
+  tronco(d.perto, pe, topo, 0.026f * th + 0.06f, 0.08f, 4, casca); tronco(d.longe, pe, topo, 0.026f * th + 0.06f, 0.08f, 3, casca);
+  // verdes misturados; umas poucas prateadas (como a embaúba) e floridas de amarelo
+  const Color copa = s > 0.97f ? Color{204, 168, 52, 255} : s > 0.91f ? hsv(96, 0.16f, 0.60f) : alta ? hsv(74 + var * 26, 0.42f, 0.40f + 0.10f * s) : hsv(92 + var * 34, 0.55f, 0.24f + 0.16f * s);
+  d.perto.mat = d.longe.mat = Mat::FOLHA;
+  if (alta) tufo(d.perto, {topo.x, topo.y + ry * 0.55f, topo.z}, r, ry, copa, var, 4, 7);
+  else { tufo(d.perto, {topo.x, topo.y + ry * 0.75f, topo.z}, r * 0.86f, ry * 0.8f, copa, var, 4, 7); tufo(d.perto, {topo.x + std::cos(a * 1.7f) * r * 0.42f, topo.y + ry * 0.15f, topo.z + std::sin(a * 1.7f) * r * 0.42f}, r * 0.72f, ry * 0.6f, vezes(copa, 0.86f), var + 0.4f, 3, 6); }
+  tufo(d.longe, {topo.x, topo.y + ry * 0.55f, topo.z}, r * 1.06f, ry, copa, var, 3, 5);
+  d.perto.mat = d.longe.mat = Mat::LISO;
+}
+
+void arbusto(MeshData &perto, float x, float y, float z, float r, float var) {
+  perto.param = 0; perto.mat = Mat::FOLHA;
+  tufo(perto, {x, y + r * 0.45f, z}, r, r * 0.75f, hsv(86 + var * 40, 0.50f, 0.22f + 0.14f * var), var, 3, 6);
+  perto.mat = Mat::LISO;
+}
+
+void pedra(Dupla d, float x, float y, float z, float r, float var) {
+  d.perto.param = d.longe.param = 0; d.perto.mat = d.longe.mat = Mat::LISO;
+  const Color c = vezes({122, 118, 108, 255}, 0.8f + 0.3f * var);
+  tufo(d.perto, {x, y + r * 0.12f, z}, r, r * 0.55f, c, var, 4, 7); tufo(d.longe, {x, y + r * 0.12f, z}, r, r * 0.55f, c, var, 3, 5);
+}
+
 Vector3 poste(Dupla d, float x, float y, float z, float dx, float dz) {
   constexpr float H = 8.2f, HL = 6.6f; // altura do poste e da luminária
   const Vector3 pe{x, y - 0.1f, z}, topo{x, y + H, z}, lamp{x + dx * 2.0f, y + HL + 0.35f, z + dz * 2.0f};

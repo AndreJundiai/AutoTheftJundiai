@@ -68,6 +68,8 @@
 #include "game/PlacesIndex.hpp"
 #include "game/Moradores.hpp"
 #include "ui/Caderno.hpp"
+#include "world/Bichos.hpp"
+#include "world/Serra.hpp"
 #include "tools/RoteiroCaso.hpp"
 #include "ui/MapaInicio.hpp"
 #include "ui/Pausa.hpp"
@@ -554,6 +556,8 @@ int main(int argc, char **argv) {
   // profundidade ao longe ~6× melhor, sem "z-fighting" no asfalto; o longe vai a 2 km (a névoa esconde antes)
   rlSetClipPlanes(0.3, 2000.0);
   Clima clima; clima.carregar();
+  Serra serra; Bichos bichos; float naMata = 0, neblina = 0; bool avisouSerra = false; // a serra no horizonte, os bichos e a mata em volta (0..1)
+  if (mapa) { if (!std::getenv("ATJ_SEM_SERRA")) serra.iniciar(proj); bichos.criar(fog.sh); }
   if (const char *ch = std::getenv("ATJ_CHUVA")) clima.fixar(float(std::atof(ch))); else if (teste) clima.fixar(0.f); // testes: tempo seco, sempre igual
   CameraRig rig;
   rig.iniciar(dom.pronto() ? dom.giroOlhandoLoja() : roadH + PI * 0.5f);
@@ -574,7 +578,7 @@ int main(int argc, char **argv) {
   float tPerseg = 0, minDistPolicia = 1e9f; int maxPolicia = 0, maxTransito = 0, maxPedestres = 0; bool shotPolicia = false;
   bool shotAlto = false, shotCarros = false, shot0 = false, shot1 = false, shot2 = false, fotoNoQuadro = false; bool shotCurva = false, shotMonta = false; float maxAlto = 0; // maxAlto: m acima do relevo (nenhum veículo pode ser arremessado)
   float tMonta = 0;
-  const float scriptStart = testeMapa ? 1.2f : 0.5f; // no mapa: antes, duas fotos (vista do alto e os carros)
+  const float scriptStart = std::getenv("ATJ_LEVAR") ? 14.f : testeMapa ? 1.2f : 0.5f; // no mapa: antes, duas fotos (vista do alto e os carros); ATJ_LEVAR: espera os blocos do outro lugar
 
   if (dinheiroSalvo >= 0) dinheiro = dinheiroSalvo;
   // piso desenhado (relevo + calçada/rua) para os personagens
@@ -641,7 +645,7 @@ int main(int argc, char **argv) {
       autoQ = --qualidade; aplicarQualidade(); ritmo = Ritmo{};
       Log::info("ATJ: qualidade automatica: baixou para %d", qualidade);
     }
-    if (const float alvo = nevoaBase * ritmo.atual().nevoa * (1.f + 0.7f * clima.chuva()); std::fabs(alvo - nevoaAtual) > 1e-6f) { // a névoa anda devagar: nada some de repente
+    if (const float alvo = nevoaBase * ritmo.atual().nevoa * (1.f + 0.7f * clima.chuva()) * (1.f + 1.8f * neblina); std::fabs(alvo - nevoaAtual) > 1e-6f) { // a névoa anda devagar: nada some de repente
       nevoaAtual += std::clamp(alvo - nevoaAtual, -nevoaBase * 0.15f * dt, nevoaBase * 0.15f * dt);
       Fog::floatu(fog.sh, fog.locDensity, nevoaAtual);
       if (mapa) mapa->setNevoa(nevoaAtual);
@@ -964,6 +968,14 @@ int main(int argc, char **argv) {
         vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo, dirigindo ? std::fabs(cv) : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina));
         const float alvoPiso = dirigindo || interiores.dentroDe() ? 0.f : grafo.elevacao(cp.x, cp.z);
         player.piso += (alvoPiso - player.piso) * std::min(1.f, dt * 12.f);
+      }
+      if (mapa) { // serra: mata em volta (som, bichos), neblina de manhã no alto e o aviso da área protegida
+        const bool dentro = mapa->naMata(foco.x, foco.z); const float alt = mapa->height(foco.x, foco.z) + mapa->altitudeOrigem();
+        naMata += ((dentro ? 1.f : 0.f) - naMata) * std::min(1.f, dt * 0.8f);
+        const float cedo = hora < 5.f || hora > 10.f ? 0.f : hora < 6.f ? hora - 5.f : hora < 8.f ? 1.f : (10.f - hora) * 0.5f;
+        neblina += (cedo * std::clamp((alt - 830.f) / 170.f, 0.f, 1.f) - neblina) * std::min(1.f, dt * 0.5f);
+        bichos.update(dt, foco.x, foco.z, dirigindo ? std::fabs(cv) : player.speed, dirigindo, hora < 6.f || hora > 18.5f, *mapa);
+        if (dentro && alt > 860.f && !avisouSerra) { avisouSerra = true; std::snprintf(toast, sizeof toast, "Serra do Japi, área protegida: fique na trilha, não leve nada e não dê comida aos bichos"); toastT = 9.f; }
       }
       if (mapa) { interiores.hora = hora; interiores.update(dt, foco.x, foco.z, *mapa); parques.update(dt, foco.x, foco.z, hora, *mapa); }
       // táxi
@@ -1321,6 +1333,8 @@ int main(int argc, char **argv) {
     const auto carroDetalhado = [&](const Vehicle &v) { return Vector3Distance(v.position(phys), cam.position) <= (qualidade == 0 && ee.carro != &v ? 5.f : transito.ajuste.detalheAte); };
     dom.draw(cam.position);
     Ceu::desenhar(ceu, cam, float(GetScreenWidth()) / float(GetScreenHeight()), tc.skyTop, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), clarao, tc.night, simT, qualidade == 0 ? -clima.chuva() : 1.f - 0.55f * clima.chuva());
+    serra.quadro(); serra.desenhar(cam, float(GetScreenWidth()) / float(GetScreenHeight()), {tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI), tc.ambSky, clarao * 0.4f, tc.night, std::clamp(0.9f * clima.chuva() + 1.1f * neblina, 0.f, 1.f), mapa ? mapa->opaca() : 2000.f});
+    bichos.desenhar(cam);
     { // sombra de contato embaixo de pessoas e carros (como o BlobShadows do JS)
       auto chao = [&](float x, float z) { return mapa ? mapa->height(x, z) : 0.f; };
       Manchas::begin();
@@ -1451,6 +1465,7 @@ int main(int argc, char **argv) {
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
                 menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0),
                 ee.carro && duasRodas(ee.carro->type));
+    Som::mata(naMata);
     Som::ambiente(ee.estado == Estado::DIRIGINDO ? 0.f : player.speed, tc.night > 0.5f);
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----
@@ -1552,6 +1567,7 @@ int main(int argc, char **argv) {
   gente.unload();
   multidao.unload(); elenco.unload();
   Ceu::unload(ceu); Luzes::unload(luzes);
+  serra.descarregar(); bichos.descarregar();
   UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
   voz.descarregar(); Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)

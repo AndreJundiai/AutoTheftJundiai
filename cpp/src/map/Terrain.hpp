@@ -1,6 +1,7 @@
 #pragma once
 #include "map/Projection.hpp"
 #include "world/DomOlivio.hpp"
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <map>
@@ -14,11 +15,14 @@
  */
 class Terrain {
 public:
-  explicit Terrain(const Projection &p) : proj(p) {}
+  /** `zoom` menor cobre mais longe com menos detalhe (world/Serra usa 11: ~70 m por ponto). */
+  explicit Terrain(const Projection &p, int zoom = 13) : Z(zoom), proj(p) {}
   /** Garante os tiles que cobrem o retângulo (metros locais). Pode baixar: só em thread de carregamento. */
   bool ensure(float x0, float z0, float x1, float z1);
   /** Altura (m) em x,z; 0 onde o tile ainda não carregou. */
   float height(float x, float z) const;
+  /** Altitude (m acima do mar) da origem: altura + origem() = altitude. */
+  float origem() const { return h0; }
   void setOrigin() { h0 = 0; h0 = height(0, 0); }
   /** Terraplenagem do Dom Olívio: a área da loja e dos estacionamentos fica plana em `p.y` e o relevo em volta
    *  volta ao natural em 14 m. Chamar ANTES de montar os blocos de perto (os blocos leem a altura já nivelada). */
@@ -26,7 +30,10 @@ public:
   /** Altura natural (sem a terraplenagem). */
   float heightNatural(float x, float z) const;
 private:
-  static constexpr int Z = 13;
+  const int Z;
+  /** O relevo aberto mede a copa das árvores, não o chão: na serra o pico sai com 1.318 m e o oficial é 1.290,6 m. O desconto
+   *  cresce com a altitude, de zero a 850 m (cidade) até 27 m no topo; é um ajuste pelo pico, não uma medida da mata. */
+  static float semCopa(float h) { const float k = (h - 850.f) / 468.f; return h <= 850.f ? h : h - 27.4f * std::min(1.f, k) * (2.f - std::min(1.f, k)); }
   const Projection &proj;
   std::map<std::int64_t, std::shared_ptr<std::vector<float>>> tiles;
   mutable std::shared_mutex m;

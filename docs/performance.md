@@ -139,6 +139,10 @@ triângulos na área carregada. Correções:
 
 Celular emulado no navegador (800 × 360, sem placa de vídeo), 24 s de jogo: 12,7 quadros/s antes; 12,1 e 15,0 em duas medidas depois. Sem diferença que a medida enxergue. Zero alocação do sistema por quadro no `roteiro_mapa_real`.
 
+## Serra do Japi (2026-12-24)
+
+Qualidade mínima, 800 × 360, sem placa de vídeo: 29,6 e 31,4 ms por quadro olhando para a serra, 29,2 e 29,8 sem ela (`ATJ_SEM_SERRA=1`); no meio da mata, 24,8 a 25,9 ms. Celular emulado no navegador: 13,1 e 11,3 quadros/s.
+
 ## Como medir no seu computador
 
 1. Jogue e aperte **F3**: aparece o painel com o tempo de quadro. O log em `logs/` grava o desempenho a cada 60 s.

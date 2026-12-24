@@ -78,7 +78,8 @@ int NamedNpcs::profissaoDe(const std::string &nomeLugar, const std::string &cat)
   std::memcpy(kn, k, nk); std::size_t n = nk;
   kn[n++] = ' '; n += Guia::semAcento(nomeLugar.data(), nomeLugar.size(), kn + n, sizeof kn - n); kn[n] = 0;
   const char *id = nullptr;
-  if (tem(kn, "bakery|padaria|panifica")) id = "padeiro";
+  if (std::strncmp(kn + nk + 1, "serra do japi", 13) == 0) id = "guarda"; // vigia da área protegida (só o lugar com esse nome: há condomínio e recanto "Serra do Japi")
+  else if (tem(kn, "bakery|padaria|panifica")) id = "padeiro";
   else if (tem(kn, "supermarket|grocery|wholesale|convenience|mercado|atacad")) id = "caixa";
   else if (tem(kn, "fuel|posto|gas_station")) id = "frentista";
   else if (tem(k, "pharmacy|chemist|farmacia|drogaria")) id = "farmaceutico";
@@ -98,7 +99,7 @@ int NamedNpcs::profissaoDe(const std::string &nomeLugar, const std::string &cat)
 }
 
 bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadGraph &g, const Terrain &ter) {
-  if ((t -= dt) > 0 || g.empty() || profs.empty()) return false;
+  if ((t -= dt) > 0 || (g.empty() && !mapa.naMata(px, pz)) || profs.empty()) return false;
   t = 0.5f;
   bool mudou = false;
   // sai quem ficou longe
@@ -124,6 +125,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
     nx = qx + vx / vl * (E.w * 0.5f + 1.6f); nz = qz + vz / vl * (E.w * 0.5f + 1.6f);
     yaw[slot] = std::atan2(-vx, -vz); // de frente para a rua
   }
+  else { nx += 1.9f; nz -= 1.2f; } // sem rua perto (serra): ao lado da placa do lugar
   // prédio explorável (world/Interiores): o funcionário fica atrás do balcão, no piso do interior
   float ny = -1e9f;
   if (best->interior) {
@@ -151,6 +153,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
   if (idade >= 50) std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", mulher ? "Dona" : "Seu", pn.c_str(), mulher ? P.f.c_str() : P.m.c_str(), best->nome.c_str());
   else std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", pn.c_str(), sob.c_str(), mulher ? P.f.c_str() : P.m.c_str(), best->nome.c_str());
   std::snprintf(chave[slot], sizeof chave[slot], "%s", best->nome.c_str());
+  TraceLog(LOG_INFO, "ATJ: NPC de lugar: %s em %.0f, %.0f", nome[slot], double(nx), double(nz));
   act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ny > -1e8f ? ny : ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0; this->mulher[slot] = mulher;
   return true;
 }

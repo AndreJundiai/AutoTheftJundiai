@@ -106,3 +106,13 @@ Três mudanças para nos afastar dele:
 - O número de casos jogados fica em `atj-fofoca.txt`. O jogo salvo das missões não mudou.
 
 **Atropelar alguém perto de um morador** também vira boato: ele conta o que viu, trocado pela mania dele.
+
+## 7. Como ficou (Fase 3: Serra do Japi)
+
+- **Relevo:** o mesmo do mapa (Terrarium, elevation-tiles-prod), em dois níveis: o fino em volta do jogador e um de 26 × 26 km, com um ponto a cada ~180 m, para o horizonte (`world/Serra`). Nenhum morro foi inventado.
+- **Altitude:** o dado mede a copa das árvores; o pico saía com 1.318 m. `Terrain::semCopa` desconta de zero (850 m) até 27 m (topo) e o ponto mais alto do relevo fino fica em 1.290,6 m, o número da prefeitura. É um ajuste pelo pico, não uma medida da mata: no meio da encosta o erro continua desconhecido. Na malha do horizonte, mais grossa, o pico aparece com 1.275 m.
+- **Mata:** polígonos de floresta do Overture (dados do OpenStreetMap e do ESA WorldCover), só acima de 820 m. Mata alta embaixo; acima de ~1.100 m, árvores baixas e tortas e lajedos. O limite de 1.100 m é o do pedido; não achei fonte que o confirme.
+- **Córregos** do mapa, neblina das 5h às 10h no alto, som de mata (cigarra, vento, mais pássaros), aviso de área protegida e vigia ao lado da placa.
+- **Bichos:** quati, serelepe e bugio, os três presentes nas listas de fauna da serra. Fogem de quem chega perto; não dá para ferir.
+- **Comparação com fotos:** olhei quatro fotos do site da prefeitura (vista do alto e copa vista de cima), só como referência. Mudei duas coisas por causa delas: a copa ficou fechada e os morros ao longe, azul-acinzentados. Não achei uma foto tirada do mesmo ponto e ângulo de uma vista do jogo; a comparação lado a lado no mesmo ângulo **não foi feita**.
+- **Como ver:** da cidade, olhe para o sudoeste. No Guia, "Serra do Japi" leva até a placa.

@@ -9,6 +9,7 @@
 #include "world/DomOlivio.hpp"
 #include "world/Interiores.hpp"
 #include "world/Parques.hpp"
+#include <array>
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <functional>
@@ -57,6 +58,7 @@ struct ChunkData {
   std::vector<PlaceInfo> places;
   std::vector<LetreiroInfo> letreiros;
   std::vector<Vector3> troncos;         // árvores e postes: x, raio (m), z (a câmera das conversas desvia)
+  std::vector<Vector3> arvoresMata;     // árvores da serra (x, raio, z): fora de `troncos` porque são milhares e nenhuma calçada passa por elas
   std::vector<Vector4> barreiras;       // paredes, bancos, muros e abrigos em cima das calçadas: segmento x,z → x,z na altura da cintura (ai/NavCalcadas desvia)
   std::vector<std::array<float, 6>> macicos; // chão dos prédios que tocam uma calçada, em triângulos (x,z)×3: ninguém nasce nem anda ali
   std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
@@ -66,6 +68,9 @@ struct ChunkData {
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
   std::vector<std::string> nomesRuas;
+  static constexpr int MATA = 64;       // lado da grade da mata (12,5 m por quadradinho)
+  enum : std::uint8_t { SEM_MATA, FLORESTA, LAJEDO };
+  std::vector<std::uint8_t> mata;       // só nos blocos da serra (acima de 820 m): o que cobre cada quadradinho; vazio = nada
   int nBuildings = 0, nRoads = 0, nPostos = 0;
   bool ok = false;
 };
@@ -102,6 +107,9 @@ private:
   using TileP = std::shared_ptr<const MVT::Tile>;
   TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
   struct Obra; // dados temporários da montagem de um bloco (contornos de prédio, calçadas e árvores a pôr)
+  /** Mata, lajedos e córregos da serra (world/Serra cuida do horizonte): polígonos de cobertura do Overture. */
+  void lerMata(ChunkData &c);
+  void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void buildTerrain(ChunkData &c);
   void buildSidewalksAndTrees(ChunkData &c, Obra &o);
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);

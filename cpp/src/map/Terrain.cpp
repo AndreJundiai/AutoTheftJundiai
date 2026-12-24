@@ -22,7 +22,7 @@ bool Terrain::loadTile(int x, int y) {
   ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   auto h = std::make_shared<std::vector<float>>(std::size_t(img.width) * img.height);
   const unsigned char *px = static_cast<const unsigned char *>(img.data);
-  for (std::size_t i = 0; i < h->size(); ++i) (*h)[i] = px[i * 4] * 256.f + px[i * 4 + 1] + px[i * 4 + 2] / 256.f - 32768.f;
+  for (std::size_t i = 0; i < h->size(); ++i) (*h)[i] = semCopa(px[i * 4] * 256.f + px[i * 4 + 1] + px[i * 4 + 2] / 256.f - 32768.f);
   UnloadImage(img);
   std::unique_lock lk(m);
   tiles[keyOf(x, y)] = std::move(h);

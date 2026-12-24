@@ -109,7 +109,8 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
-    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.mata = std::move(c.mata);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
     TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
@@ -125,6 +126,15 @@ void Streamer::integrar() {
     break;
   }
   }
+}
+
+bool Streamer::naMata(float x, float z) const {
+  const int cx = int(std::floor(x / ChunkData::SIZE)), cz = int(std::floor(z / ChunkData::SIZE)); constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA);
+  for (const Live &l : live) if (l.cx == cx && l.cz == cz && !l.mata.empty()) {
+    const int i = std::clamp(int((x - float(cx) * ChunkData::SIZE) / Q), 0, ChunkData::MATA - 1), k = std::clamp(int((z - float(cz) * ChunkData::SIZE) / Q), 0, ChunkData::MATA - 1);
+    return l.mata[std::size_t(k * ChunkData::MATA + i)] == ChunkData::FLORESTA;
+  }
+  return false;
 }
 
 void Streamer::unload(std::size_t i) {

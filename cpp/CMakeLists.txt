@@ -121,6 +121,8 @@ set(ATJ_SRC
   src/ai/Peds.cpp
   src/ai/NavCalcadas.cpp
   src/world/Interiores.cpp
+  src/world/Serra.cpp
+  src/world/Bichos.cpp
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp

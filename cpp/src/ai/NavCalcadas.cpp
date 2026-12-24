@@ -8,6 +8,7 @@
 #include "DetourNavMeshBuilder.h"
 #include "DetourNavMeshQuery.h"
 #include "DetourCrowd.h"
+#include <array>
 #include <algorithm>
 #include <chrono>
 #include <cmath>

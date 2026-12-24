@@ -14,6 +14,12 @@ struct Dupla { MeshData &perto, &longe; };
 void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua);
 /** Palmeira com folhas em arco dobradas na nervura (também usada no estacionamento do Dom Olívio). */
 void palmeira(Dupla d, float x, float y, float z, float esc, float var);
+/** Árvore da mata da serra: alta e de copa fechada embaixo; baixa, torta e mais clara na mata de altitude (`alta`). Bem mais leve que a da rua. */
+void arvoreMata(Dupla d, float x, float y, float z, float esc, float var, bool alta);
+/** Moita do chão da mata (só na versão de perto). */
+void arbusto(MeshData &perto, float x, float y, float z, float r, float var);
+/** Bloco de pedra dos lajedos. */
+void pedra(Dupla d, float x, float y, float z, float r, float var);
 /** Poste de concreto com cruzeta e luminária sobre a rua; (dx,dz) aponta para a rua. Devolve o ponto da lâmpada. */
 Vector3 poste(Dupla d, float x, float y, float z, float dx, float dz);
 /** Três fios com barriga entre dois postes (pés em a e b). */

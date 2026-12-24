@@ -132,6 +132,7 @@
       },
       "falas": ["Cuidado que o chão tá molhado.", "Ninguém respeita o horário do lixo.", "O síndico vive reclamando de mim.", "Já viu a vista lá de cima da Serra do Japi?"]
     },
+    "guarda": { "m": "guarda da serra", "f": "guarda da serra", "turno": "dia", "look": { "shirt": "#4b5d3a", "pants": "#3a3f2e" }, "falas": ["Bom dia! Aqui é área protegida. Fique na trilha, por favor.", "Não dê comida para os quatis. Eles ficam mansos e acabam doentes.", "Lixo volta com quem trouxe. Aqui não tem quem recolha.", "De manhã a neblina fecha tudo. Espere ela subir antes de ir ao alto."] },
     "aposentado": {
       "m": "aposentado",
       "f": "aposentada",

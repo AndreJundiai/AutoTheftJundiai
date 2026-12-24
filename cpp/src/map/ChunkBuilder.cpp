@@ -128,6 +128,80 @@ void ChunkBuilder::toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int 
 }
 
 // ---------------- terreno: malha 128×128 + HeightFieldShape (mesmas amostras) ----------------
+namespace {
+constexpr float ALT_MATA = 820.f, ALT_ALTA = 1100.f; // m acima do mar: onde o jogo desenha a mata da serra; onde ela vira mata de altitude
+/** Ruído suave 0..1 com manchas de `t` metros. */
+float manchas(float x, float z, float t) {
+  x /= t; z /= t; const float ix = std::floor(x), iz = std::floor(z); float u = x - ix, v = z - iz; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  const auto r = [&](float a, float b) { return rnd(std::uint64_t(std::int64_t(a) * 73856093 ^ std::int64_t(b) * 19349663), 5); };
+  return (r(ix, iz) * (1 - u) + r(ix + 1, iz) * u) * (1 - v) + (r(ix, iz + 1) * (1 - u) + r(ix + 1, iz + 1) * u) * v;
+}
+}
+
+void ChunkBuilder::lerMata(ChunkData &c) {
+  const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE, mar = ter.origem();
+  float alto = -1e9f; for (int a = 0; a <= 8; ++a) for (int b = 0; b <= 8; ++b) alto = std::max(alto, ter.height(c.x0 + ChunkData::SIZE * float(a) / 8, c.z0 + ChunkData::SIZE * float(b) / 8));
+  if (alto + mar < ALT_MATA) return; // cidade: nada muda
+  constexpr int M = ChunkData::MATA; constexpr float Q = ChunkData::SIZE / float(M);
+  std::vector<std::uint8_t> g(std::size_t(M * M), 0); bool tem = false;
+  std::vector<MVT::Ring> rings; std::vector<Vector3> pts; std::vector<float> cortes[M];
+  paraCadaTile(c.x0, c.z0, x1, z1, 13, [&](int tx, int ty) {
+    TileP t = tile(pmBase, "a", 13, tx, ty); if (!t) return;
+    for (const char *camada : {"land", "land_cover"}) if (const MVT::Layer *L = t->layer(camada)) for (const MVT::Feature &f : L->features) {
+      const MVT::Value *sub = L->prop(f, "subtype");
+      if (f.type != 3 || !sub || sub->kind != MVT::Value::STR || sub->s != "forest") continue;
+      for (auto &k : cortes) k.clear();
+      MVT::geometry(f, rings);
+      for (const MVT::Ring &r : rings) { // varredura par/ímpar: os buracos saem sozinhos
+        toLocal(r, L->extent, 13, tx, ty, pts);
+        for (std::size_t i = 0, j = pts.size() - 1; i < pts.size(); j = i++) {
+          const Vector3 A = pts[j], B = pts[i]; if (A.z == B.z) continue;
+          const float za = std::min(A.z, B.z), zb = std::max(A.z, B.z);
+          for (int q = std::max(0, int(std::ceil((za - c.z0) / Q - 0.5f))); q < M; ++q) { const float z = c.z0 + (float(q) + 0.5f) * Q; if (z >= zb) break; cortes[q].push_back(A.x + (B.x - A.x) * (z - A.z) / (B.z - A.z)); }
+        }
+      }
+      for (int q = 0; q < M; ++q) {
+        std::sort(cortes[q].begin(), cortes[q].end());
+        for (std::size_t k = 0; k + 1 < cortes[q].size(); k += 2) for (int i = std::max(0, int(std::ceil((cortes[q][k] - c.x0) / Q - 0.5f))); i < M && c.x0 + (float(i) + 0.5f) * Q < cortes[q][k + 1]; ++i) g[std::size_t(q * M + i)] = 1;
+      }
+    }
+  });
+  for (int q = 0; q < M; ++q) for (int i = 0; i < M; ++i) {
+    std::uint8_t &v = g[std::size_t(q * M + i)]; if (!v) continue;
+    const float x = c.x0 + (float(i) + 0.5f) * Q, z = c.z0 + (float(q) + 0.5f) * Q, alt = ter.height(x, z) + mar;
+    v = alt < ALT_MATA ? ChunkData::SEM_MATA : alt > ALT_ALTA + 30.f && manchas(x, z, 46.f) > 0.70f ? ChunkData::LAJEDO : ChunkData::FLORESTA; tem |= v != 0;
+  }
+  if (tem) c.mata = std::move(g);
+}
+
+void ChunkBuilder::buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty) {
+  std::vector<MVT::Ring> rings; std::vector<Vector3> pts; const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
+  c.areas.mat = Mat::AGUA; bool visto = false;
+  for (const MVT::Feature &f : L.features) {
+    const MVT::Value *cls = L.prop(f, "class");
+    if (f.type != 2 || !cls || cls->kind != MVT::Value::STR || cls->s != "stream") continue;
+    MVT::geometry(f, rings);
+    for (const MVT::Ring &r : rings) {
+      toLocal(r, L.extent, z, tx, ty, pts);
+      Vector3 ea{}, eb{}; bool ant = false;
+      for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+        const float dx = pts[i + 1].x - pts[i].x, dz = pts[i + 1].z - pts[i].z, l = std::hypot(dx, dz); if (l < 0.3f) continue;
+        const int n = std::max(1, int(l / 6.f)); // pedaços curtos: a água acompanha o relevo
+        for (int k = 0; k <= n; ++k) {
+          const float x = pts[i].x + dx * float(k) / float(n), zz = pts[i].z + dz * float(k) / float(n), w = 0.75f + 0.35f * manchas(x, zz, 9.f);
+          if (x < c.x0 || x >= x1 || zz < c.z0 || zz >= z1 || ter.height(x, zz) + ter.origem() < ALT_MATA) { ant = false; continue; }
+          const float ax = x - dz / l * w, az = zz + dx / l * w, bx = x + dz / l * w, bz = zz - dx / l * w;
+          const Vector3 a{ax, ter.height(ax, az) + 0.14f, az}, b{bx, ter.height(bx, bz) + 0.14f, bz};
+          if (ant && c.areas.verts() && !visto) { visto = true; TraceLog(LOG_INFO, "ATJ: corrego no bloco (%d,%d) em %.0f, %.0f", c.cx, c.cz, double(x), double(zz)); }
+          if (ant) { c.areas.quadOut(ea, eb, b, a, WATER, {x, a.y - 5.f, zz}); }
+          ea = a; eb = b; ant = true;
+        }
+      }
+    }
+  }
+  c.areas.mat = Mat::LISO;
+}
+
 void ChunkBuilder::buildTerrain(ChunkData &c) {
   const int N = ChunkData::GRID;
   const float sp = ChunkData::SIZE / float(N - 1);
@@ -141,6 +215,13 @@ void ChunkBuilder::buildTerrain(ChunkData &c) {
     const float slope = std::fabs(a.y - cc.y) / sp, v = rnd(std::uint64_t(c.cx * 7919 + ix) * 104729 + std::uint64_t(c.cz * 31 + iz), 1);
     const float k = std::min(1.f, slope * 1.6f);
     Color g{(unsigned char)(112 + 40 * k + v * 14), (unsigned char)(118 - 6 * k + v * 12), (unsigned char)(66 + 18 * k), 255}; // capim mais seco que o dos parques
+    if (!c.mata.empty()) { // chão da serra: folha seca embaixo da mata, pedra nos lajedos
+      const float mx = (a.x + cc.x) * 0.5f - c.x0, mz = (a.z + cc.z) * 0.5f - c.z0; constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA);
+      const auto q = c.mata[std::size_t(std::clamp(int(mz / Q), 0, ChunkData::MATA - 1) * ChunkData::MATA + std::clamp(int(mx / Q), 0, ChunkData::MATA - 1))];
+      if (q == ChunkData::FLORESTA) g = {(unsigned char)(56 + v * 13), (unsigned char)(54 + v * 13), (unsigned char)(33 + v * 8), 255};
+      if (q == ChunkData::LAJEDO) g = {(unsigned char)(88 + v * 26), (unsigned char)(88 + v * 24), (unsigned char)(74 + v * 20), 255};
+      c.terrain.mat = q == ChunkData::LAJEDO ? Mat::LISO : Mat::GRAMA;
+    }
     c.terrain.tri(a, d, cc, g); c.terrain.tri(a, cc, b, g); // normais para cima (material GRAMA: manchas no shader)
   }
   JPH::HeightFieldShapeSettings hs(h.data(), Vec3(c.x0, 0, c.z0), Vec3(sp, 1, sp), std::uint32_t(N));
@@ -996,6 +1077,28 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     Cenario::arvore(dupla(c), t.x, ter.height(t.x, t.z) + 0.05f, t.z, 0.85f + 0.6f * rnd(sd, 2), rnd(sd, 3), false);
     ++nArv;
   }
+  if (!c.mata.empty()) { // mata da serra: na parte alta, árvores baixas a cada ~8 m; embaixo, mais altas e uma em cada cinco falta, com moitas entre uma e outra; a trilha e a estrada ficam livres
+    constexpr float P = 8.f; const float mar = ter.origem(); constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA);
+    for (float gx = std::ceil(c.x0 / P) * P; gx < c.x0 + ChunkData::SIZE; gx += P) for (float gz = std::ceil(c.z0 / P) * P; gz < c.z0 + ChunkData::SIZE; gz += P) {
+      const std::uint64_t sd = std::uint64_t(std::int64_t(gx * 3)) * 83492791u ^ std::uint64_t(std::int64_t(gz * 3));
+      const float x = gx + rnd(sd, 1) * P * 0.9f, z = gz + rnd(sd, 2) * P * 0.9f;
+      if (x >= c.x0 + ChunkData::SIZE || z >= c.z0 + ChunkData::SIZE) continue;
+      const auto q = c.mata[std::size_t(std::min(ChunkData::MATA - 1, int((z - c.z0) / Q)) * ChunkData::MATA + std::min(ChunkData::MATA - 1, int((x - c.x0) / Q)))];
+      if (q == ChunkData::SEM_MATA || o.dentroPredio(x, z) || naPista(x, z, 1.6f)) continue;
+      bool clareira = false; for (const PlaceInfo &p : c.places) clareira |= std::hypot(p.x - x, p.z - z) < 9.f; // lugar com nome (o do vigia): chão livre em volta
+      if (clareira) continue;
+      const float y = ter.height(x, z);
+      if (q == ChunkData::LAJEDO) { if (rnd(sd, 3) < 0.35f) Cenario::pedra(dupla(c), x, y, z, 0.7f + 1.6f * rnd(sd, 4), rnd(sd, 5)); continue; }
+      const bool alta = y + mar > ALT_ALTA + 50.f * (rnd(sd, 6) - 0.5f);
+      for (int k = 0; k < 2; ++k) { // moitas
+        const float mx = x + (rnd(sd, 7 + k * 20) - 0.5f) * 8.f, mz = z + (rnd(sd, 8 + k * 20) - 0.5f) * 8.f;
+        if (mx >= c.x0 && mx < c.x0 + ChunkData::SIZE && mz >= c.z0 && mz < c.z0 + ChunkData::SIZE && !naPista(mx, mz, 1.6f)) Cenario::arbusto(dupla(c).perto, mx, ter.height(mx, mz), mz, 0.6f + 1.1f * rnd(sd, 9 + k * 20), rnd(sd, 10 + k * 20));
+      }
+      if (!alta && rnd(sd, 11) < 0.2f) continue;
+      c.arvoresMata.push_back({x, 0.35f, z});
+      Cenario::arvoreMata(dupla(c), x, y, z, 0.78f + 0.5f * rnd(sd, 3), rnd(sd, 4), alta);
+    }
+  }
 }
 
 // ---------------- parques e água: polígono triangulado e subdividido para acompanhar o relevo ----------------
@@ -1149,6 +1252,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   c.x0 = c.cx * ChunkData::SIZE; c.z0 = c.cz * ChunkData::SIZE;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
   ter.ensure(c.x0 - 20, c.z0 - 20, x1 + 20, z1 + 20);
+  lerMata(c);
   buildTerrain(c);
   Obra o;
   auto faixa = [&](int z, auto &&fn) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); };
@@ -1166,6 +1270,7 @@ bool ChunkBuilder::build(ChunkData &c) {
     if (TileP t = tile(pmBase, "a", 13, tx, ty)) {
       if (const MVT::Layer *L = t->layer("land_use")) buildAreas(c, *L, 13, tx, ty, false, o);
       if (const MVT::Layer *L = t->layer("water")) buildAreas(c, *L, 13, tx, ty, true, o);
+      if (const MVT::Layer *L = t->layer("water"); L && !c.mata.empty()) buildCorregos(c, *L, 13, tx, ty);
     }
   });
   buildSidewalksAndTrees(c, o);
