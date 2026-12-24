@@ -9,10 +9,11 @@
  * Refeita só quando um bloco entra/sai (quadro de carregamento). Consultas e A* usam buffers PRÉ-ALOCADOS no
  * rebuild: no laço do jogo nada aloca.
  */
+class Terrain;
 class RoadGraph {
 public:
   struct Node { float x, z; std::uint32_t first, count; }; // arestas em adj[first .. first+count)
-  struct Edge { std::uint32_t a, b; float len, w; };
+  struct Edge { std::uint32_t a, b; float len, w, piso; }; // piso: altura do asfalto desenhado acima do relevo
   std::vector<Node> nodes;
   std::vector<Edge> edges;
   std::vector<std::uint32_t> adj; // índices de aresta por nó
@@ -22,9 +23,13 @@ public:
   bool empty() const { return edges.empty(); }
   /** Aresta mais perto de (x,z) e o ponto nela (t em metros desde o nó a). -1 se vazio. */
   int nearestEdge(float x, float z, float &t, float maxDist = 1e9f) const;
-  static constexpr float PISO_RUA = 0.15f; // m: asfalto desenhado acima do relevo (ChunkBuilder: 0,10 a 0,23 conforme a rua)
+  static constexpr float PISO_RUA = 0.15f; // m: asfalto desenhado acima do relevo quando não se sabe a rua (ChunkBuilder: 0,10 a 0,23 conforme a rua)
+  /** `elevacao` devolveu leito de rua? (terreno = 0; calçada = 0,26) */
+  static constexpr bool leito(float elev) { return elev > 0.05f && elev < 0.25f; }
   /** Quanto o piso desenhado fica acima do relevo em (x,z): calçada (com meio-fio), leito da rua ou terreno (0). */
   float elevacao(float x, float z) const;
+  /** Como `elevacao`, mas exata para rodas: o asfalto é desenhado em placas retas de até 8 m (ChunkBuilder) e o relevo por baixo é ondulado. */
+  float elevacaoRodas(const Terrain &ter, float x, float z) const;
   /** Ponto na CALÇADA mais perto de (x,z), longe das esquinas, e o rumo de quem olha para a rua. false = sem rua perto. */
   bool naCalcada(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const;
   /** Nó mais perto (grade espacial). */

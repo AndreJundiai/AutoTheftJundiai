@@ -21,19 +21,42 @@ struct AjusteCarro {
   float arrasto = 0.42f;      // N por (m/s)²: 0,5 · ar · Cd · área frontal de um carro de passeio
   float aderencia = 0.9f;     // N por (m/s)² para baixo: a carroceria não decola em lombada e topo de ladeira
   float parado = 0.7f;        // m/s: abaixo disto, sem acelerar, o freio segura o carro na ladeira
-  float freioMotor = 0.02f;   // fração do freio quando solta o acelerador
+  float freioMotor = 0.3f;    // m/s² a menos quando solta o acelerador (força no carro, não freio de roda: resto de freio deixava a roda travada)
   float pesoNoAr = 5.f;       // m/s² a mais de queda com as 4 rodas no ar: assenta logo depois do topo da ladeira
   float molaHz = 1.7f, molaAmort = 0.75f; // suspensão: frequência e amortecimento (0,5 do Jolt quica)
   float volanteRapidez = 6.f; // 1/s
   float esterco = 34.f, estercoRapido = 9.f; // graus das rodas da frente parado e a 35 m/s
+  float derrapaExtra = 2.5f;   // graus de esterço além do que o pneu segura na velocidade (mais que isto o carro virava pião)
+  float curvaMax = 9.f;       // m/s² de curva que o pneu segura no seco
+  float traseira = 1.2f;     // aderência lateral das rodas de trás em relação às da frente: a traseira não ultrapassa a frente
+  float curvaRe = 0.55f;      // de ré quem esterça é a roda de trás do movimento: metade da curva, senão o carro gira
+  float lento = 4.5f, freioLento = 1.6f; // m/s e m/s²: solto no plano, abaixo disto ele vai parando
+  float reMax = 8.5f;          // m/s: a ré é uma marcha curta (32 km/h)
   float batidaMin = 3.2f, batidaDano = 0.055f; // m/s de tranco para amassar; dano por m/s acima disso
 };
 inline constexpr AjusteCarro AJUSTE_CARRO{};
 
+/** AJUSTE DA MOTO (dados): o que muda em relação ao carro. Massa (com o piloto) e torque ficam em CarSpec. */
+struct AjusteMoto {
+  float meiaLargura = 0.14f;  // m: colisão estreita, para o pedal não raspar no chão com a moto deitada
+  float deita = 40.f;         // graus de inclinação máxima na curva
+  float curva = 37.f, curvaRapido = 31.f; // graus que o guidão pede: devagar e a 30 m/s (o pneu segura; mais que isto ela derrapava e caía)
+  float guidao = 4.2f;        // 1/s: a moto precisa deitar antes de virar
+  float motorInercia = 0.12f, motorAtrito = 0.05f; // kg·m² e 1/s: com os do carro (0,5 e 0,2) o atrito comia o motor e ela parava em 57 km/h
+  float mola = 4200.f, amort = 850.f; // N·m/rad e N·m·s/rad da força que deita e levanta a moto
+  float esterco = 30.f;       // graus do guidão parado (andando, o Jolt limita pela inclinação)
+  float reMax = 1.4f;         // m/s: empurra com o pé, moto não tem ré
+  float freioFrente = 340.f, freioTras = 130.f, freioMao = 500.f; // N·m
+  float arrasto = 0.36f;      // N por (m/s)²
+  float aprumo = 26.f, aprumoAmort = 7.f; // 1/s² e 1/s: no ar ou caída, volta a ficar em pé
+};
+inline constexpr AjusteMoto AJUSTE_MOTO{};
+
 /** Comandos do motorista (vêm do teclado, do joystick de toque ou da IA). Separado da física. */
-struct DriveInput { float throttle = 0, steer = 0, brake = 0, handbrake = 0; };
+struct DriveInput { float throttle = 0, steer = 0, brake = 0, handbrake = 0; bool estacionado = false; }; // estacionado: ninguém ao volante, freios travados
 
 /**
+ * Moto: a mesma classe com 2 rodas e o controlador de motocicleta do Jolt (deita na curva e se equilibra sozinha).
  * Carro com física real do Jolt: corpo rígido (carroceria + cabine) + VehicleConstraint (4 rodas com
  * suspensão, motor, câmbio e diferencial traseiro). Modelo do tipo escolhido (CarModels): 1 malha da
  * carroceria + 4 rodas desenhadas na pose real da suspensão. Criado fora do laço; no laço só recebe
@@ -56,6 +79,8 @@ public:
   void draw(Physics &phys, const Material &mat, bool longe = false) const;
   /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
   void teleport(Physics &phys, float x, float y, float z, float heading);
+  /** Se caiu abaixo do relevo (o bloco do mapa ainda não chegou), volta para cima dele com a mesma velocidade. */
+  void resgatar(Physics &phys, float chao);
   /** Desenho suave em telas rápidas: a física anda de 1/60 em 1/60 s e a tela pode andar a 90, 120 ou 144 Hz.
    *  `antesDoPasso` guarda a pose antes de cada passo; `suavizar(k)` põe a pose visível a k (0..1) do caminho até a atual.
    *  position/forward/right, o desenho e o banco usam a pose visível: câmera, carro e motorista andam juntos. */
@@ -68,14 +93,24 @@ public:
   float halfW() const { return carSpec(type).halfW; }
   JPH::BodyID body;
   CarType type = CarType::SEDAN;
-  float piso = 0;    // m: altura do piso desenhado acima do chão da física (as rodas não afundam no asfalto)
+  /** Altura do piso DESENHADO (asfalto, calçada ou terreno) em (x,z) do mundo. */
+  using Altura = float (*)(void *, float, float);
+  /** Mede, em cada roda, quanto o piso desenhado fica acima do ponto em que ela toca o chão da física. Um veículo por quadro basta. */
+  void medirPiso(Altura altura, void *u);
+  /** Leva o desenho até a medida (suave): as rodas ficam no asfalto e a carroceria acompanha a inclinação dele. */
+  void assentar(float dt);
   float porta[2] = {0, 0}; // abertura das portas da frente (0 fechada .. 1 aberta): esquerda, direita
   float volante = 0;       // -1 esquerda .. 1 direita (suavizado: o volante e as rodas não pulam)
   float dano[4] = {0, 0, 0, 0}; // amassado: frente, trás, esquerda, direita (0..1)
   bool freando = false;
+  /** Quantas rodas o veículo tem (moto: 0 = frente, 1 = trás). */
+  float giroRoda(unsigned i) const; // m/s na borda do pneu (testes)
+  unsigned nRodas() const { return duasRodas(type) ? 2u : 4u; }
   int seta = 0;            // -1 esquerda, 1 direita (pisca)
   Color cor = WHITE; // pintura (o carro roubado do trânsito passa a cor dele para cá)
 private:
+  Matrix noPiso() const; // pose visível já assentada no piso desenhado
+  float pisoAlvo[4]{}, pisoRoda[4]{}; // m acima do chão da física, por roda
   JPH::Vec3 vAntes = JPH::Vec3::sZero(); // velocidade no quadro anterior (batida = mudança brusca)
   void firmar(Physics &phys);  // teleporte: não há caminho entre a pose velha e a nova
   JPH::RMat44 visivel() const { return JPH::RMat44::sRotationTranslation(rotV, posV); }

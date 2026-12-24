@@ -87,12 +87,13 @@ void init() {
 }
 void shutdown() { if (!ok) return; UnloadAudioStream(motor); UnloadAudioStream(efeitos); CloseAudioDevice(); ok = false; }
 bool ativo() { return ok; }
-void update(float vel, float acel, bool dirigindo, float sirene, bool buzina) {
+void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bool moto) {
   if (!ok) return;
   // rotação "com câmbio": sobe e cai a cada marcha conforme a velocidade
   const float v = std::fabs(vel) * 3.6f, marcha = std::fmin(5.f, std::floor(v / 28.f));
   const float rpm = dirigindo ? 850.f + (v - marcha * 28.f) / 28.f * 4200.f + acel * 600.f : 0.f;
-  aRpm = rpm; aAcel = acel; aVolMotor = dirigindo ? 1.f : 0.f;
+  const float agudo = moto ? 1.75f : 1.f; // motor pequeno de moto gira mais alto
+  aRpm = rpm * agudo; aAcel = acel; aVolMotor = dirigindo ? 1.f : 0.f;
   aSirene = sirene >= 0 ? std::fmax(0.f, 1.f - sirene / 160.f) : 0.f;
   aBuzina = buzina ? 1.f : 0.f;
 }

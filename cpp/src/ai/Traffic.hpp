@@ -116,6 +116,9 @@ public:
   std::array<CarType, N> type{};
   std::array<bool, N> freando{};     // luz de freio
   std::array<int, N> seta{};         // -1 esquerda, 0, 1 direita
+  std::array<float, N> pisoAlvo{}, inclF{}, inclL{}, inclAlvoF{}, inclAlvoL{}; // inclinação do asfalto além da do relevo (m/m): ao longo e de lado
+  std::uint32_t quadroPiso = 0;
+  std::array<float, N> piso{}; // m: altura do asfalto desenhado desta rua (as rodas não afundam nem flutuam)
   std::array<float, N> volante{}, travado{}; // giro do volante (-1..1); s parado atrás de alguém
   std::array<JPH::BodyID, N> body{};
   std::array<std::array<int, PATH>, N> path{};

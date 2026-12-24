@@ -38,8 +38,9 @@ Physics::~Physics() {
   Factory::sInstance = nullptr;
 }
 
-BodyID Physics::addStaticBox(Vec3 he, RVec3 c) {
+BodyID Physics::addStaticBox(Vec3 he, RVec3 c, bool chao) {
   BodyCreationSettings s(new BoxShape(he), c, Quat::sIdentity(), EMotionType::Static, Layer::STATIC);
+  if (chao) s.mFriction = ATRITO_CHAO;
   return bodies().CreateAndAddBody(s, EActivation::DontActivate);
 }
 

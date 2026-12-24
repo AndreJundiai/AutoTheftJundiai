@@ -9,6 +9,7 @@ O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a v
 - cidade de teste (quarteirões com prédios: **uma malha só, 1 draw call**; cada prédio é uma caixa estática no Jolt);
 - **Nathan** (o mesmo modelo glTF do jogo web) andando com animação interpolada, sobre o `CharacterVirtual` do Jolt;
 - **carro com física de verdade** (Jolt `WheeledVehicleController`: 4 rodas com suspensão, motor, câmbio, diferencial traseiro, freio de mão);
+- **moto pilotável** (Jolt `MotorcycleController`: deita na curva, se equilibra e levanta do tombo). Há uma estacionada atrás do primeiro carro, e E também pega as do trânsito;
 - **entrar e sair do carro** como máquina de estados (estilo GTA), desacoplada por **barramento de eventos**;
 - **pedestres com navegação de verdade** (Recast & Detour): malha das calçadas montada numa thread a partir das ruas reais; cada pedestre é um agente do DetourCrowd, atravessa na esquina e desvia dos outros e do jogador (`src/ai/NavCalcadas`);
 - **prédios exploráveis** perto do Empório Dom Olívio (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, mercado e loja ganha porta na fachada virada para a rua, toldo e letreiro na cor da marca e o térreo mobiliado (balcão, gôndolas, mesas, guichês, caixas eletrônicos), com atendente, clientes e compra que recupera a vida (ou saque no banco);
@@ -49,7 +50,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 | `src/core/EventBus.hpp` | barramento de eventos sem alocação |
 | `src/physics/Physics.*` | Jolt: camadas, alocador temporário de 16 MB, threads, caixas estáticas |
 | `src/world/World.*` | cidade de teste (malha mesclada) |
-| `src/game/Vehicle.*` | carro com rodas (Jolt) |
+| `src/game/Vehicle.*` | carro e moto (Jolt); ajustes em `AJUSTE_CARRO` e `AJUSTE_MOTO` |
 | `src/game/Player.*` | jogador a pé + Nathan animado |
 | `src/game/EnterExit.*` | máquina de estados entrar/sair |
 

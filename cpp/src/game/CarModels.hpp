@@ -10,7 +10,9 @@
 enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, COUNT };
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
 /** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); moto, ônibus, caminhão, viatura e ambulância são do trânsito. */
-constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO; }
+constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO || t == CarType::MOTO; }
+/** Duas rodas: outra física (deita na curva), sem portas e com o piloto à vista. */
+constexpr bool duasRodas(CarType t) { return t == CarType::MOTO; }
 
 struct CarSpec {
   const char *nome;

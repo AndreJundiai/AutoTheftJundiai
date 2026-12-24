@@ -520,3 +520,27 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 **Não conferido:** celular de verdade.
 
 **Captura:** `coletados/2026-12-24-celular-emulado-antes-depois.jpg`.
+
+## Rodada 19 — 2026-12-24 — carros e motos
+
+**Recebido:** o dono pediu para consertar os carros e as motos, achando a causa de cada problema.
+
+| Problema | Causa | Correção |
+|---|---|---|
+| Carro fraco, roda girando em falso | o chão do mapa usava o atrito padrão do Jolt (0,2); a pista de teste usava 0,9 e por isso nada acusava | `ATRITO_CHAO` único para mapa, cidade de teste e testes |
+| Carro anda de ré enquanto a pessoa entra | o jogo pisava no freio, e freio parado é ré | `DriveInput::estacionado` (freios travados) |
+| Veículo pego do trânsito arremessado a 800 m de altura | o corpo de quem nascia na vaga liberada ia de -500 m até a rua em um passo | o corpo já nasce no lugar (`Traffic::vestir`) |
+| Pião nas curvas rápidas e na ré | esterço além do que o pneu segura; frente e trás com a mesma aderência | esterço limitado pela velocidade, traseira 20 % mais firme, ré até uns 36 km/h |
+| Roda travada depois de soltar o freio | o freio motor era um resto de freio na roda | freio motor vira força no carro |
+| Solto no plano, o carro não parava | a marcha lenta empurrava | abaixo de 16 km/h ele para sozinho |
+| Rodas afundadas no asfalto | altura fixa de 15 cm; o asfalto fica de 10 a 40 cm acima do chão físico | cada roda mede o asfalto desenhado; carroceria acompanha |
+| Moto não podia ser pilotada | excluída de `dirigivel()`, física só de 4 rodas, piloto só com pose de carro | `MotorcycleController` do Jolt, uma moto estacionada na largada, E também pega a do trânsito |
+| Veículo rápido cai do mundo se o mapa atrasa | não havia chão ainda | `Vehicle::resgatar` |
+
+**Medido (mapa real, rua do Dom Olívio, acelerador no fundo por 3,5 s):** carro, máxima de 19 → 68 km/h (o roteiro do teste também mudou nesta rodada, então a comparação é aproximada); moto pega do trânsito, 83 km/h em outra rua. Derrapagem na curva a 108 km/h, pior modelo: 73° → 9°. Ré: 65 → 33 a 36 km/h.
+
+**Testes novos:** `--teste-fisica` ganhou curvas, ré, freio de mão, chuva e tombo, e inclui a moto; `roteiro_moto` e `roteiro_pega_moto`. Resultado: ctest 13/13 no PC, animação 3/3 no modo do celular, zero alocação no laço. Celular emulado no navegador: 12,1 → 12,7 quadros/s em média (dentro da variação).
+
+**Limitações:** as ruas em encosta são inclinadas de lado, como o relevo, e o carro anda inclinado nelas. Na moto não há queda do piloto na batida. Nada foi testado em celular de verdade.
+
+**Captura:** `coletados/2026-12-24-carros-e-motos.jpg`.

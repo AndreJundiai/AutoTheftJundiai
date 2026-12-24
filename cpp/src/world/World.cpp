@@ -41,7 +41,7 @@ void World::build(Physics &phys, int blocks, float bs, float st) {
   const float cell = bs + st;
   half = blocks * cell * 0.5f;
   // chão: caixa estática grande + plano com textura xadrez (asfalto/calçada da fase 1)
-  phys.addStaticBox(Vec3(half + 200, 0.5f, half + 200), RVec3(0, -0.5f, 0));
+  phys.addStaticBox(Vec3(half + 200, 0.5f, half + 200), RVec3(0, -0.5f, 0), true);
   Image img = GenImageChecked(512, 512, 32, 32, Color{78, 80, 84, 255}, Color{92, 94, 98, 255});
   groundTex = LoadTextureFromImage(img); UnloadImage(img);
   ground = LoadModelFromMesh(GenMeshPlane((half + 200) * 2, (half + 200) * 2, 1, 1));

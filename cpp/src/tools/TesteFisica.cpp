@@ -1,6 +1,7 @@
 // atj --teste-fisica: dirigibilidade em pista sintética, sem janela nem mapa (determinístico, poucos segundos).
 // Para cada carro dirigível: segura parado na ladeira, sobe saindo do zero, desce ganhando velocidade, passa o topo da
-// ladeira sem decolar, para em distância plausível e nunca atravessa o chão.
+// ladeira sem decolar, para em distância plausível e nunca atravessa o chão. No plano: curvas de 18 a 108 km/h sem virar
+// pião, ré curta, freio de mão, e a moto deita na curva e levanta do tombo.
 #include "game/Vehicle.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -18,18 +19,77 @@ void laje(Physics &p, float x, float y, float z, float comp, float graus) {
   const JPH::Quat q = JPH::Quat::sRotation(JPH::Vec3::sAxisX(), -graus * DEG2RAD);
   const JPH::Vec3 c = JPH::Vec3(x, y, z) - q.RotateAxisY() * 0.5f;
   JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(8.f, 0.5f, comp * 0.5f)), JPH::RVec3(c), q, JPH::EMotionType::Static, Layer::STATIC);
-  s.mFriction = 0.9f;
+  s.mFriction = ATRITO_CHAO;
   p.bodies().CreateAndAddBody(s, JPH::EActivation::DontActivate);
 }
 float chaoEm(float z, float g) { // perfil: plano até 0, rampa de 60 m, topo plano de 80 m
   const float h = std::tan(g * DEG2RAD);
   return z <= 0 ? 0.f : z < 60 ? z * h : 60 * h;
 }
+/** Plano: curva em cada velocidade, ré, freio de mão e freada na curva. Um veículo por vez, na pista larga. */
+struct Curva { float giro = 0, derrapa = 0, inclina = 0, vfim = 0, vmin = 0; };
+Curva manobra(Physics &p, Vehicle &v, float v0, const DriveInput &in, float seg) {
+  v.volante = 0; v.teleport(p, 0, 0.8f, 0, 0);
+  for (int k = 0; k < 40; ++k) { v.drive(p, {}, DT); p.step(DT); v.suavizar(p, 1); }
+  p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, v0));
+  Curva r; Vector3 fa = v.forward(p);
+  for (int k = 0; k < int(seg / DT); ++k) {
+    v.drive(p, in, DT); p.step(DT); v.suavizar(p, 1);
+    const Vector3 f = v.forward(p); r.giro += std::atan2(fa.z * f.x - fa.x * f.z, fa.x * f.x + fa.z * f.z) * RAD2DEG; fa = f; // − = direita
+    const JPH::Vec3 l = p.bodies().GetRotation(v.body).Conjugated() * p.bodies().GetLinearVelocity(v.body);
+    if (l.Length() > 3.f) r.derrapa = std::max(r.derrapa, std::fabs(std::atan2(l.GetX(), std::fabs(l.GetZ()))) * RAD2DEG); // ângulo entre para onde aponta e para onde vai
+    r.inclina = std::max(r.inclina, std::fabs(std::asin(std::clamp(v.right(p).y, -1.f, 1.f))) * RAD2DEG); r.vmin = std::min(r.vmin, v.speed(p));
+  }
+  r.vfim = v.speed(p); return r;
+}
+template <class F> void testeCurvas(F &&confere) {
+  std::printf("curvas, re e freio de mao no plano\n");
+  Physics p;
+  JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(900.f, 0.5f, 900.f)), JPH::RVec3(0, -0.5f, 0), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC);
+  s.mFriction = ATRITO_CHAO; p.bodies().CreateAndAddBody(s, JPH::EActivation::DontActivate);
+  for (int t = 0; t < N_TIPOS_CARRO; ++t) {
+    if (!dirigivel(CarType(t))) continue;
+    const char *nome = carSpec(CarType(t)).nome; const bool moto = duasRodas(CarType(t));
+    Vehicle v; v.create(p, JPH::RVec3(0, 0.8f, 0), 0, CarType(t), WHITE);
+    for (float v0 : {5.f, 12.f, 20.f, 30.f}) {
+      const Curva c = manobra(p, v, v0, {v0 < 25 ? 0.4f : 0.6f, 1, 0, 0}, 3); char q[48];
+      std::snprintf(q, sizeof q, "derrapa na curva a %.0f km/h (graus)", double(v0 * 3.6f)); confere(c.derrapa < 18.f, nome, q, c.derrapa);
+      std::snprintf(q, sizeof q, "vira a %.0f km/h em 3 s (graus)", double(v0 * 3.6f)); confere(-c.giro > (moto ? 1000.f : 1500.f) / (v0 + 10.f), nome, q, -c.giro);
+      if (moto) { std::snprintf(q, sizeof q, "deita a %.0f km/h (graus)", double(v0 * 3.6f)); confere(c.inclina > 15 && c.inclina < 45, nome, q, c.inclina); }
+    }
+    Curva c = manobra(p, v, 0, {0, 0, 1, 0}, 5); confere(c.vmin < -1.f && c.vmin > (moto ? -3.f : -10.f), nome, "re (m/s)", c.vmin);
+    c = manobra(p, v, 0, {0, 1, 1, 0}, 4); confere(c.derrapa < 25.f, nome, "derrapa na re com curva (graus)", c.derrapa);
+    c = manobra(p, v, 14, {0, 1, 0, 1}, 2); confere(-c.giro > 40.f, nome, "freio de mao vira (graus)", -c.giro);
+    c = manobra(p, v, 20, {0, 1, 1, 0}, 2.5f); confere(c.derrapa < 25.f && c.inclina < 45.f, nome, "freada na curva derrapa (graus)", c.derrapa);
+    c = manobra(p, v, 0, {1, 0, 0, 0}, 14); confere(c.vfim > 30.f && c.vfim < 45.f, nome, "velocidade apos 14 s (m/s)", c.vfim);
+    c = manobra(p, v, 6, {}, 8); confere(std::fabs(c.vfim) < 0.1f, nome, "solto no plano para sozinho (m/s)", c.vfim);
+    { // freia, solta o pedal ainda andando: as rodas têm de voltar a girar com o carro
+      v.teleport(p, 0, 0.8f, 0, 0); for (int k = 0; k < 40; ++k) { v.drive(p, {}, DT); p.step(DT); }
+      p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, 20.f)); for (int k = 0; k < 90; ++k) { v.drive(p, k < 45 ? DriveInput{0, 0, 1, 0} : DriveInput{}, DT); p.step(DT); v.suavizar(p, 1); }
+      const float raz = v.giroRoda(0) / std::max(1.f, v.speed(p)); confere(v.speed(p) > 3.f && raz > 0.85f && raz < 1.15f, nome, "roda gira depois de soltar o freio (x)", raz);
+    }
+    v.aderenciaPista = 0.72f; // chuva
+    c = manobra(p, v, 0, {1, 0, 0, 0}, 4); confere(c.vfim > 9.f, nome, "chuva: velocidade apos 4 s (m/s)", c.vfim);
+    c = manobra(p, v, 14, {0.4f, 1, 0, 0}, 3); confere(c.derrapa < 25.f && -c.giro > 30.f, nome, "chuva: derrapa a 50 km/h (graus)", c.derrapa);
+    v.aderenciaPista = 1.f;
+    { // com a pessoa entrando o carro fica parado (freio de mão; antes o jogo pisava no freio, que parado é ré)
+      v.teleport(p, 0, 0.8f, 0, 0); Vector3 q0{};
+      for (int k = 0; k < 180; ++k) { if (k == 60) q0 = v.position(p); v.drive(p, {0, 0, 0, 0, true}, DT); p.step(DT); v.suavizar(p, 1); } // 1 s para assentar da manobra anterior
+      const Vector3 q = v.position(p); const float d = std::hypot(q.x - q0.x, q.z - q0.z); confere(d < 0.05f, nome, "anda com a pessoa entrando (m)", d);
+    }
+    if (moto) { // tombo: volta a ficar em pé sozinha
+      v.teleport(p, 0, 0.8f, 0, 0); p.bodies().SetRotation(v.body, JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), 57 * DEG2RAD), JPH::EActivation::Activate);
+      for (int k = 0; k < 180; ++k) { v.drive(p, {}, DT); p.step(DT); v.suavizar(p, 1); }
+      confere(std::fabs(v.right(p).y) < 0.06f, nome, "em pe 3 s depois do tombo", std::fabs(v.right(p).y));
+    }
+    v.teleport(p, 800.f, -50.f - float(t) * 5, 0, 0);
+  }
+}
 }
 
 int testeFisica() {
   int falhas = 0;
-  auto confere = [&](bool ok, const char *carro, const char *oque, float valor) { std::printf("  %s %-10s %-34s %.2f\n", ok ? "ok   " : "FALHA", carro, oque, double(valor)); falhas += !ok; };
+  auto confere = [&](bool ok, const char *carro, const char *oque, float valor) { std::printf("  %s %-10s %-38s %.2f\n", ok ? "ok   " : "FALHA", carro, oque, double(valor)); falhas += !ok; };
   for (float g : {8.f, 15.f, 20.f}) { // as ruas mais íngremes de Jundiaí ficam por volta de 15 a 20 %; 20 graus = 36 %
     std::printf("ladeira de %.0f graus (%.0f %%)\n", double(g), double(100 * std::tan(g * DEG2RAD)));
     Physics p;
@@ -52,8 +112,11 @@ int testeFisica() {
       naLadeira(8); roda(1.f, {}, nada); roda(4.f, {1, 0, 0, 0}, confereChao);
       confere(v.speed(p) > 4.5f, nome, "velocidade apos 4 s subindo (m/s)", v.speed(p));
       // 3) descida solto a partir de 3 m/s: a gravidade acelera
-      naLadeira(50); roda(0.5f, {}, nada); p.bodies().SetLinearVelocity(v.body, naRampa.RotateAxisZ() * -3.f); roda(2.5f, {}, confereChao);
-      confere(-v.speed(p) > 3.2f, nome, "descendo solto (m/s)", -v.speed(p));
+      // (o carro desce de costas; a moto, de frente: engrenada, ela não rola para trás)
+      const float sentido = duasRodas(CarType(t)) ? 1.f : -1.f;
+      naLadeira(50); if (sentido > 0) p.bodies().SetRotation(v.body, JPH::Quat::sRotation(JPH::Vec3::sAxisY(), PI) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), g * DEG2RAD), JPH::EActivation::Activate);
+      roda(0.5f, {}, nada); p.bodies().SetLinearVelocity(v.body, naRampa.RotateAxisZ() * -3.f); roda(2.5f, {}, confereChao);
+      confere(sentido * v.speed(p) > 3.2f, nome, "descendo solto (m/s)", sentido * v.speed(p));
       // 4) topo da ladeira a 14 m/s: quanto sai do chão
       v.teleport(p, 0, 0.8f, -15, 0); roda(0.5f, {}, nada); p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, 14.f)); roda(0.1f, {}, nada);
       v.consertar(); float alto = 0, vTopo = 0; const float repouso = v.position(p).y;
@@ -74,6 +137,7 @@ int testeFisica() {
       v.teleport(p, 500.f + t * 10, -50, 0, 0);
     }
   }
+  testeCurvas(confere);
   { // telas rápidas: a física anda a 60 Hz; o que se vê tem de andar por igual em cada quadro (Vehicle::suavizar)
     std::printf("movimento por quadro a 16 m/s (maior diferenca para o quadro ideal, em %%)\n");
     Physics p; laje(p, 0, 0, 0, 400, 0);

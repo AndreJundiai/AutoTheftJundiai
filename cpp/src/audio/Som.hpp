@@ -9,7 +9,7 @@ namespace Som {
 void init();
 void shutdown();
 /** Todo quadro: vel (m/s, 0 a pé), acelerador 0..1, dirigindo, distância da viatura mais perto em perseguição (m, <0 = nenhuma), buzina. */
-void update(float vel, float acel, bool dirigindo, float sirene, bool buzina);
+void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bool moto = false);
 void batida(float intensidade); // 0..1
 bool ativo();
 /** A pé: passos (velocidade em m/s), ambiente da cidade e passarinhos de dia (como o jogo JS). */

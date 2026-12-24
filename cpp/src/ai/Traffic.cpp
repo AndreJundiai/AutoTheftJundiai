@@ -51,7 +51,11 @@ CarType Traffic::sortearTipo() {
   return CarType::HATCH;
 }
 
-void Traffic::vestir(Physics &phys, int i) { phys.bodies().SetShape(body[i], caixas[int(cop[i] ? CarType::VIATURA : type[i])], false, JPH::EActivation::DontActivate); }
+void Traffic::vestir(Physics &phys, int i) { phys.bodies().SetShape(body[i], caixas[int(cop[i] ? CarType::VIATURA : type[i])], false, JPH::EActivation::DontActivate);
+  // o corpo nasce já no lugar: levado por MoveKinematic, ele vinha de 500 m embaixo do mapa em um passo (30.000 m/s) e arremessava quem tocasse
+  phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]), JPH::EActivation::Activate);
+  phys.bodies().SetLinearAndAngularVelocity(body[i], JPH::Vec3::sZero(), JPH::Vec3::sZero());
+}
 
 bool Traffic::vemCarro(float px, float pz, float seg) const {
   for (int i = 0; i < N; ++i) {
@@ -102,6 +106,7 @@ bool Traffic::spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool 
 void Traffic::despawn(Physics &phys, int i) {
   act[i] = false;
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(0, -500.f - i * 6, 0), JPH::Quat::sIdentity(), JPH::EActivation::DontActivate);
+  phys.bodies().SetLinearAndAngularVelocity(body[i], JPH::Vec3::sZero(), JPH::Vec3::sZero()); // guardado e parado
 }
 
 int Traffic::nextEdge(const RoadGraph &g, int i) const {
@@ -143,11 +148,18 @@ void Traffic::pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool
   const float hF = ter.height(x[i] + fx * 1.6f, z[i] + fz * 1.6f), hB = ter.height(x[i] - fx * 1.6f, z[i] - fz * 1.6f);
   y[i] = (hF + hB) * 0.5f + LIFT;
   pitch[i] = -std::atan2(hF - hB, 3.2f);
+  if (snap || (quadroPiso + std::uint32_t(i)) % 6u == 0) { // um sexto do trânsito por quadro: asfalto desenhado na frente, atrás e dos lados
+    const auto asfalto = [&](float f, float l) { const float qx = x[i] + fx * f + fz * l, qz = z[i] + fz * f - fx * l; return ter.height(qx, qz) + g.elevacaoRodas(ter, qx, qz); };
+    const float aF = asfalto(1.4f, 0), aB = asfalto(-1.4f, 0), aE = asfalto(0, 0.7f), aD = asfalto(0, -0.7f);
+    pisoAlvo[i] = (aF + aB + aE + aD) * 0.25f - (hF + hB) * 0.5f; inclAlvoF[i] = (aF - aB) / 2.8f - (hF - hB) / 3.2f; inclAlvoL[i] = (aE - aD) / 1.4f;
+  }
+  const float kp = snap ? 1.f : std::min(1.f, dt * 8.f);
+  piso[i] += (pisoAlvo[i] - piso[i]) * kp; inclF[i] += (inclAlvoF[i] - inclF[i]) * kp; inclL[i] += (inclAlvoL[i] - inclL[i]) * kp;
 }
 
 void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cv, Vector3 camF, float simT) {
   if (g.empty()) return;
-  relogio = simT; buzinando = std::max(0.f, buzinando - dt);
+  relogio = simT; ++quadroPiso; buzinando = std::max(0.f, buzinando - dt);
   // malha refeita (bloco entrou/saiu): reencaixa cada carro na aresta mais perto da posição atual
   if (graphVersion != g.version) {
     graphVersion = g.version;
@@ -312,7 +324,9 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
 
 Matrix Traffic::matriz(int i) const { // o asfalto é desenhado acima do chão da física
   const Matrix giro = MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(yaw[i]));
-  return MatrixMultiply(type[i] == CarType::MOTO && !cop[i] ? MatrixMultiply(MatrixRotateZ(volante[i] * std::min(0.5f, speed[i] * 0.06f)), giro) : giro, MatrixTranslate(x[i], y[i] + RoadGraph::PISO_RUA, z[i])); // a moto deita na curva
+  Matrix m = MatrixMultiply(type[i] == CarType::MOTO && !cop[i] ? MatrixMultiply(MatrixRotateZ(volante[i] * std::min(0.5f, speed[i] * 0.06f)), giro) : giro, MatrixTranslate(x[i], y[i] + piso[i], z[i])); // a moto deita na curva
+  m.m9 += inclF[i]; if (type[i] != CarType::MOTO) m.m1 += inclL[i]; // acompanha a inclinação do asfalto desenhado (poucos graus)
+  return m;
 }
 
 ModelosCarro::Pose Traffic::poseDesenho(int i) const {

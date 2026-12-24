@@ -692,12 +692,12 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
         const Vector3 &p = pts[i], &q = pts[i + 1];
         const float mx = (p.x + q.x) * 0.5f, mz = (p.z + q.z) * 0.5f;
-        if (car && mx >= c.x0 - 80 && mx < x1 + 80 && mz >= c.z0 - 80 && mz < z1 + 80) o.pistas.push_back({p.x, p.z, q.x, q.z, w, nomeIdx});
+        if (car && mx >= c.x0 - 80 && mx < x1 + 80 && mz >= c.z0 - 80 && mz < z1 + 80) o.pistas.push_back({p.x, p.z, q.x, q.z, w, nomeIdx, lift});
         if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue; // cada trecho pertence a um bloco só
         const float dx = q.x - p.x, dz = q.z - p.z, len = std::sqrt(dx * dx + dz * dz);
         if (len < 0.05f) continue;
         const float ux = dx / len, uz = dz / len, nx = -uz * w * 0.5f, nz = ux * w * 0.5f;
-        if (car) c.roadPieces.push_back({p.x, p.z, q.x, q.z, w, nomeIdx});
+        if (car) c.roadPieces.push_back({p.x, p.z, q.x, q.z, w, nomeIdx, lift});
         const bool zA = esqA && i == 0 && len > 16, zB = esqB && i + 2 == pts.size() && len > 16;
         if (car && rank >= 1 && rank <= 4) o.calcadas.push_back({p.x, p.z, q.x, q.z, w, flag == 2, nRua, lift, zA, zB});
         R.mat = mat; R.param = float(flag + (zA ? 4 : 0) + (zB ? 8 : 0) + 16 * int(len));

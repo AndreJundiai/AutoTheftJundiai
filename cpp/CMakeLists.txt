@@ -234,10 +234,18 @@ foreach(parte 1 2 3)
   set_tests_properties(animacao_${parte} PROPERTIES TIMEOUT 600)
 endforeach()
 add_test(NAME roteiro_entrar_sair COMMAND atj --teste 14 ${CMAKE_BINARY_DIR}/teste)
+# o mesmo com a moto: monta com E, anda, faz curva, freia e desce
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-moto)
+add_test(NAME roteiro_moto COMMAND atj --teste 16 ${CMAKE_BINARY_DIR}/teste-moto)
+set_tests_properties(roteiro_moto PROPERTIES ENVIRONMENT "ATJ_VEICULO=7")
 # o mesmo roteiro no MAPA REAL de Jundiaí (blocos em threads, relevo, ruas, prédios); usa o cache depois da 1ª vez
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
 add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 32 ${CMAKE_BINARY_DIR}/teste-mapa)
 set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 600)
+# pega uma moto que está passando no trânsito, no mapa real, anda e desce (o veículo não pode ser arremessado nem cair do mapa)
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-pega)
+add_test(NAME roteiro_pega_moto COMMAND atj --teste-mapa 24 ${CMAKE_BINARY_DIR}/teste-pega)
+set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_VEICULO=7;ATJ_PEGA=1;ATJ_FROTA=11;ATJ_QUALIDADE=0;ATJ_TELA=640x360" TIMEOUT 600)
 # as 13 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 4 partes para rodarem juntas
 foreach(parte "1,4" "5,8" "9,12" "13,13")
   string(REPLACE "," "-" nome ${parte})

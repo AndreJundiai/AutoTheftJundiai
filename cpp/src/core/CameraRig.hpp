@@ -18,6 +18,7 @@ struct CameraRig {
   enum Modo { ATRAS, LONGE, DENTRO, N_MODOS };
   int modo = ATRAS;
   bool dentro = false;  // neste quadro a câmera está dentro do carro
+  float porte = 1.f;    // tamanho do veículo: a moto pede a câmera mais perto
   float zoom = 1.f;     // roda do mouse: 0,6 a 1,8 × a distância
   float olharLado = 0, olharCima = 0; // de dentro: para onde a cabeça está virada (volta sozinha)
   float ocioso = 0;     // segundos sem mexer na câmera

@@ -98,7 +98,9 @@ void Streamer::integrar() {
   case Etapa::CORPOS: { // corpos estáticos do Jolt (chão e prédios) num quadro só deles
     const Perfil::Medida med(Perfil::OP_CORPOS);
     auto &bi = phys.bodies();
-    if (c.groundShape) novo.ground = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+    JPH::BodyCreationSettings chao(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC);
+    chao.mFriction = ATRITO_CHAO; // sem isto vale o 0,2 do Jolt: as rodas patinavam e o carro levava 3,5 s para chegar a 20 km/h
+    if (c.groundShape) novo.ground = bi.CreateAndAddBody(chao, JPH::EActivation::DontActivate);
     if (c.buildShape) novo.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
     etapa = Etapa::ENTRA;
     break;

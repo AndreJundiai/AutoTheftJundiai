@@ -179,9 +179,9 @@ void Peds::proximaAresta(int i, const RoadGraph &g) {
 
 bool Peds::esperaParaAtravessar(int i, const RoadGraph &g, float vx, float vz) const {
   const float v = std::sqrt(vx * vx + vz * vz);
-  if (v < 0.3f || pisoAlvo[i] <= RoadGraph::PISO_RUA + 0.01f) return false; // parado, ou já está no meio da rua: termina de atravessar
+  if (v < 0.3f || !(pisoAlvo[i] > 0.25f)) return false; // parado, ou já está no meio da rua: termina de atravessar
   const float ux = vx / v, uz = vz / v, qx = x[i] + ux * 1.3f, qz = z[i] + uz * 1.3f;
-  if (std::fabs(g.elevacao(qx, qz) - RoadGraph::PISO_RUA) > 0.01f) return false; // o próximo passo ainda é calçada
+  if (!RoadGraph::leito(g.elevacao(qx, qz))) return false; // o próximo passo ainda é calçada
   if (sinais) if (const int k = sinais->perto(x[i], z[i], 16.f); k >= 0) return sinais->luz(k, -uz, ux) != Semaforos::VERMELHO; // os carros que cruzam o caminho
   return transito && (transito->vemCarro(x[i] + ux * 3.f, z[i] + uz * 3.f, 2.6f) || transito->vemCarro(x[i] + ux * 6.f, z[i] + uz * 6.f, 2.6f));
 }
@@ -298,7 +298,7 @@ bool Peds::visitar(int i, const RoadGraph &g, Vector2 fora, Vector2 porta, float
   if (i < 0 || i >= N || !act[i] || state[i] != ANDANDO || corredor[i] || ag[i] < 0 || !nav || !nav->pronta()) return false;
   for (int k = 1; k < 5; ++k) { // atravessar a rua no meio da quadra, não
     const float u = float(k) * 0.2f;
-    if (std::fabs(g.elevacao(x[i] + (fora.x - x[i]) * u, z[i] + (fora.y - z[i]) * u) - RoadGraph::PISO_RUA) < 0.01f) return false;
+    if (RoadGraph::leito(g.elevacao(x[i] + (fora.x - x[i]) * u, z[i] + (fora.y - z[i]) * u))) return false;
   }
   dtPolyRef ref; float p[3];
   if (!nav->ponto(fora.x, fora.y, 3.f, ref, p)) return false;

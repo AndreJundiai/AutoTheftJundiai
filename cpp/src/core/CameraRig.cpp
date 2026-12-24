@@ -52,7 +52,7 @@ void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCar
       pitch += (Clamp(0.28f - std::asin(Clamp(frenteCarro.y, -0.6f, 0.6f)) * 0.7f, 0.08f, 0.7f) - pitch) * std::min(1.f, 2.f * dt);
     }
   } else { target.y += 1.55f; vCarro = 0; }
-  const float wantD = (dirigindo ? (modo == LONGE ? 12.5f : 8.f) + vCarro * 0.08f : 4.2f) * zoom;
+  const float wantD = (dirigindo ? (modo == LONGE ? 12.5f : 8.f) * porte + vCarro * 0.08f : 4.2f) * zoom;
   dist += (wantD - dist) * std::min(1.f, 3.f * dt);
   cam.fovy += (70.f + vCarro * 0.35f - cam.fovy) * std::min(1.f, 3.f * dt);
   if (distFixa > 0) dist = distFixa;

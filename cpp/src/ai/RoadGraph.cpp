@@ -1,4 +1,5 @@
 #include "ai/RoadGraph.hpp"
+#include "map/Terrain.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -23,7 +24,7 @@ void RoadGraph::build(const std::vector<const std::vector<RoadPiece> *> &pieces)
   for (const auto *list : pieces) for (const RoadPiece &p : *list) {
     const std::uint32_t a = node(p.ax, p.az), b = node(p.bx, p.bz);
     if (a == b) continue;
-    edges.push_back({a, b, std::hypot(p.bx - p.ax, p.bz - p.az), p.w});
+    edges.push_back({a, b, std::hypot(p.bx - p.ax, p.bz - p.az), p.w, p.piso});
   }
   // adjacência (CSR): conta, prefixo, preenche
   for (const Edge &e : edges) { ++nodes[e.a].count; ++nodes[e.b].count; }
@@ -95,8 +96,21 @@ float RoadGraph::elevacao(float x, float z) const {
   if (i < 0) return 0.f;
   const Edge &e = edges[std::size_t(i)]; const Node &A = nodes[e.a], &B = nodes[e.b];
   const float u = t / e.len, d = std::hypot(A.x + (B.x - A.x) * u - x, A.z + (B.z - A.z) * u - z) - e.w * 0.5f;
-  if (d < 0) return PISO_RUA;                    // leito
+  if (d < 0) return e.piso;                    // leito
   return e.w >= 5.5f && d < 2.5f ? 0.26f : 0.f;  // calçada de 2,4 m
+}
+
+float RoadGraph::elevacaoRodas(const Terrain &ter, float x, float z) const {
+  float t; const int i = nearestEdge(x, z, t, 14.f);
+  if (i < 0) return 0.f;
+  const Edge &e = edges[std::size_t(i)]; const Node &A = nodes[e.a], &B = nodes[e.b];
+  const float ux = (B.x - A.x) / e.len, uz = (B.z - A.z) / e.len, lado = (x - A.x) * -uz + (z - A.z) * ux, meia = e.w * 0.5f; // lado: m para a esquerda da linha do meio
+  if (std::fabs(lado) >= meia) return elevacao(x, z);
+  const float placas = std::max(1.f, std::ceil(e.len / 8.f)), passo = e.len / placas, s = std::min(std::floor(t / passo), placas - 1.f) * passo;
+  const float k = std::clamp((t - s) / passo, 0.f, 1.f), v = lado / meia * 0.5f + 0.5f;
+  const auto canto = [&](float ao, float l) { return ter.height(A.x + ux * ao - uz * l, A.z + uz * ao + ux * l); };
+  const float ini = canto(s, -meia) * (1 - v) + canto(s, meia) * v, fim = canto(s + passo, -meia) * (1 - v) + canto(s + passo, meia) * v;
+  return std::clamp(ini + (fim - ini) * k - ter.height(x, z), -0.25f, 0.45f) + e.piso;
 }
 
 bool RoadGraph::naCalcada(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const {

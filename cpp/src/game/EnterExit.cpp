@@ -18,6 +18,10 @@ using JPH::IgnoreSingleBodyFilter;
 // porta da frente: lado esquerdo do carro (lado = +1: o eixo x do carro aponta para a esquerda de quem dirige) ou direito (−1), no nível do chão
 Vector3 EnterExit::portaMotorista(Physics &phys, const Vehicle &v, float lado) {
   const Vector3 c = v.position(phys), r = v.right(phys), f = v.forward(phys);
+  if (duasRodas(v.type)) { // moto: ao lado do banco. A lateral vem da frente, para não subir quando ela está deitada
+    const float n = std::fmax(0.01f, std::hypot(f.x, f.z)), lx = f.z / n, lz = -f.x / n;
+    return {c.x + lx * lado * 0.62f - f.x * 0.2f, c.y - 0.1f, c.z + lz * lado * 0.62f - f.z * 0.2f};
+  }
   return {c.x + r.x * lado * (v.halfW() + 0.7f) + f.x * 0.3f, c.y - 0.1f, c.z + r.z * lado * (v.halfW() + 0.7f) + f.z * 0.3f}; // altura do carro (relevo)
 }
 
@@ -47,6 +51,15 @@ float EnterExit::distPorta(Physics &phys, const Vehicle &v, Vector3 p, float *la
 
 // abre a porta, senta e fecha: clipe ENTRAR + corpo levado da calçada ao banco + folha da porta
 void EnterExit::sentar(Physics &phys, Player &pl, float k) {
+  if (duasRodas(carro->type)) { // moto: chega ao lado, olha para a frente dela e passa a perna (sem porta)
+    const Vector3 fora = portaMotorista(phys, *carro, ladoEntrada), c = carro->position(phys), f = carro->forward(phys);
+    montado = k >= 0.7f;
+    const Vector3 q = Vector3Lerp(fora, {c.x - f.x * 0.22f, fora.y + 0.12f, c.z - f.z * 0.22f}, std::clamp(k / 0.7f, 0.f, 1.f));
+    pl.teleport(RVec3(q.x, q.y, q.z));
+    pl.heading = std::atan2(f.x, f.z); pl.speed = 0; pl.visible = !montado; pl.clipeForcado = -1;
+    return;
+  }
+  montado = false;
   const auto S = [](float a, float b, float x) { const float u = std::clamp((x - a) / (b - a), 0.f, 1.f); return u * u * (3 - 2 * u); };
   const Vector3 fora = portaMotorista(phys, *carro, ladoEntrada), c = carro->position(phys), l = carro->right(phys), f = carro->forward(phys);
   const Vector3 b = ModelosCarro::banco(carro->type); // quadril de quem dirige, no espaço do carro
@@ -91,7 +104,7 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
       if (std::hypot(para.x - de.x, para.z - de.z) > 0.15f) pl.heading = std::atan2(para.x - de.x, para.z - de.z);
       return;
     }
-    const float k = std::min(1.f, (t - tAndar) / tune.tempoSentar);
+    const float k = std::min(1.f, (t - tAndar) / (duasRodas(carro->type) ? tune.tempoMontar : tune.tempoSentar));
     sentar(phys, pl, k);
     if (k >= 1) { estado = Estado::DIRIGINDO; pl.visible = false; pl.clipeForcado = -1; carro->porta[ladoEntrada > 0 ? 0 : 1] = 0; bus.push({Ev::EntrouNoCarro}); }
     return;
@@ -110,13 +123,15 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
       }
     }
     estado = Estado::SAINDO; t = 0; para = s;
-    if (ladoEntrada != 0) { sentar(phys, pl, 1); pl.visible = true; }
+    if (ladoEntrada != 0) { sentar(phys, pl, 1); if (!montado) pl.visible = true; }
     return;
   }
   case Estado::SAINDO: {
     t += dt;
-    if (ladoEntrada != 0) { sentar(phys, pl, 1.f - std::min(1.f, t / tune.tempoSair)); para = portaMotorista(phys, *carro, ladoEntrada); }
-    if (t >= tune.tempoSair) {
+    const float tSair = duasRodas(carro->type) ? tune.tempoApear : tune.tempoSair;
+    if (ladoEntrada != 0) { sentar(phys, pl, 1.f - std::min(1.f, t / tSair)); para = portaMotorista(phys, *carro, ladoEntrada); }
+    if (t >= tSair) {
+      montado = false;
       pl.clipeForcado = -1; carro->porta[0] = carro->porta[1] = 0;
       pl.teleport(RVec3(para.x, para.y + 0.3f, para.z));
       pl.visible = true; estado = Estado::APE; carro = nullptr;
