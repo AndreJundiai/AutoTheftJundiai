@@ -1,5 +1,7 @@
 #pragma once
 #include "ai/Peds.hpp"
+#include "game/Guia.hpp"
+#include "game/PlacesIndex.hpp"
 #include "map/Streamer.hpp"
 #include "physics/Physics.hpp"
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -10,20 +12,30 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 /**
  * TESTE DAS LOJAS (ATJ_TESTE_LOJAS=1 com --teste-mapa <segundos>): a pessoa entra, é atendida e sai, por muito tempo.
  * A cada passo de cada pedestre, um raio da física liga a posição anterior à nova: se bater em parede ou móvel, atravessou.
  * Parado sem motivo (andando sem sair do lugar por 25 s, ou visita de mais de 100 s) conta como travado.
+ * ATJ_TESTE_LOJAS=catedral (id do Guia): lá, com hospital, teatro e catedral abertos, em vez de perto do Dom.
  */
 struct RoteiroLojas {
-  bool ligado = false; float px = 0, pz = 0;
-  /** Escolhe o ponto com mais lojas em volta (uma vez, com o mapa carregado). */
-  bool ir(float simT, const Streamer &mapa) {
+  bool ligado = false; float px = 0, pz = 0, partidaX = 0, partidaZ = 0;
+  bool fim = false; // 10 minutos de jogo conferidos
+  /** Escolhe o ponto com mais lojas em volta (com o mapa carregado) e devolve verdadeiro quando o jogador deve ir para (px, pz). */
+  bool ir(float simT, const Streamer &mapa, bool calcadaRefazendo, const Guia &guia, const PlacesIndex &onde) {
     if (simT < 2.f || foi) return false;
-    foi = true; int melhor = 0;
+    const bool espera = mapa.pending() > 0 || calcadaRefazendo;
+    const char *id = std::getenv("ATJ_TESTE_LOJAS"); longe = id && std::strcmp(id, "1") != 0;
+    if (longe) { // leva até o lugar do Guia e espera os blocos dele
+      for (std::size_t i = 0; i < guia.lugares.size(); ++i) if (guia.lugares[i].id == id && onde.get(int(i), px, pz) && (!mapa.ready(px, pz) || espera || (esperou += 1) < 60)) return true;
+      if (esperou < 60) return false; // o Guia ainda não achou o lugar
+    } else if (espera) return false;
+    else { px = partidaX; pz = partidaZ; }
+    foi = true; int melhor = 0; const float cx = px, cz = pz;
     mapa.forEachInterior([&](const InteriorInfo &a) {
       int n = 0; mapa.forEachInterior([&](const InteriorInfo &b) { n += b.nRota > 0 && std::hypot(a.foraX - b.foraX, a.foraZ - b.foraZ) < 70.f; });
-      ++nInt; nRota += a.nRota > 0;
+      ++nInt; nRota += a.nRota > 0; if (std::hypot(a.foraX - cx, a.foraZ - cz) > (longe ? 250.f : 420.f)) return;
       if (n > melhor) { melhor = n; px = a.foraX; pz = a.foraZ; }
     });
     if (const char *d = std::getenv("ATJ_VER_BARREIRA")) { // diagnóstico: o que fecha a calçada em volta de x,z
@@ -37,7 +49,7 @@ struct RoteiroLojas {
   }
   void quadro(float dt, const Peds &p, Physics &phys, const Streamer &mapa) {
     if (!foi) return;
-    t += dt;
+    t += dt; fim = t >= 600.f;
     const JPH::NarrowPhaseQuery &q = phys.sys.GetNarrowPhaseQuery();
     const JPH::SpecifiedObjectLayerFilter estatico(Layer::STATIC);
     for (std::size_t i = 0; i < std::size_t(Peds::N); ++i) {
@@ -50,6 +62,7 @@ struct RoteiroLojas {
           const JPH::Vec3 nor = lock.Succeeded() ? lock.GetBody().GetWorldSpaceSurfaceNormal(h.mSubShapeID2, r.GetPointOnRay(h.mFraction)) : JPH::Vec3::sZero();
           // comprimento da peça batida na direção da parede: poste e lixeira são estreitos; parede não
           ++atravessou; porEstado[std::min<int>(7, p.state[i])]++;
+          if (atravessou <= 40 && p.state[i] == Peds::NALOJA) mapa.forEachInterior([&](const InteriorInfo &in) { if (in.semente == p.lojaDe(int(i))) std::printf("  em %s: porta (%.1f, %.1f), calçada (%.1f, %.1f), piso %.1f m acima da calçada; de (%.2f, %.2f)\n", in.nome.c_str(), double(in.portaX), double(in.portaZ), double(in.foraX), double(in.foraZ), double(in.chaoY - mapa.height(in.foraX, in.foraZ)), double(ax[i]), double(az[i])); });
           if (atravessou <= 40) std::printf("ATRAVESSOU: pedestre %d estado %d em (%.1f, %.1f) altura %.1f tipo %d normal %.1f %.1f %.1f dentro %d\n", int(i), int(p.state[i]), double(p.x[i]), double(p.z[i]), double(p.y[i] - mapa.height(p.x[i], p.z[i])),
                                                lock.Succeeded() ? int(lock.GetBody().GetShape()->GetSubType()) : -1, double(nor.GetX()), double(nor.GetY()), double(nor.GetZ()), int(p.fora[i]));
         }
@@ -57,7 +70,7 @@ struct RoteiroLojas {
       }
       // visitas
       const bool dentro = ok && p.state[i] == Peds::NALOJA;
-      if (dentro && !p.oculto(int(i))) { tv[i] += dt; if (p.noBalcao(int(i)) && !noB[i]) { noB[i] = true; ++atendidos; } }
+      if (dentro && !p.oculto(int(i))) { tv[i] += dt; if (p.noBalcao(int(i)) && !noB[i]) { noB[i] = true; ++atendidos; mapa.forEachInterior([&](const InteriorInfo &in) { if (in.semente == p.lojaDe(int(i))) ++porTipo[std::size_t(in.tipo) % porTipo.size()]; }); } }
       else { if (tv[i] > 0 && noB[i] && ok) { ++sairam; maior = std::max(maior, tv[i]); } else if (tv[i] > 0 && noB[i]) { if (++sumiram <= 8) std::printf("SUMIU: pedestre %d ativo %d estado %d em (%.1f, %.1f), a %.0f m do jogador, visita de %.0f s\n", int(i), int(p.act[i]), int(p.state[i]), double(p.x[i]), double(p.z[i]), double(std::hypot(p.x[i] - px, p.z[i] - pz)), double(tv[i])); } tv[i] = 0; noB[i] = false; }
       if (tv[i] > 100.f) { ++travou; tv[i] = -1e6f; std::printf("TRAVOU na loja: pedestre %d em (%.1f, %.1f)\n", int(i), double(p.x[i]), double(p.z[i])); }
       if (ok && p.state[i] == Peds::ANDANDO && std::hypot(p.x[i] - lx[i], p.z[i] - lz[i]) < 0.6f && tinha[i]) { if ((tp[i] += dt) > 25.f) { ++parou; tp[i] = 0; std::printf("PAROU na calçada: pedestre %d em (%.1f, %.1f)\n", int(i), double(p.x[i]), double(p.z[i])); } }
@@ -80,13 +93,13 @@ struct RoteiroLojas {
   int resumo() const {
     std::printf("lojas: %.0f s de jogo · %d atendidos no balcão · %d saíram · %d sumiram · %d ainda dentro · visita mais longa %.0f s · %ld passos conferidos · atravessaram: %d · travaram na loja: %d · pararam na calçada: %d\n",
                 double(t), atendidos, sairam, sumiram, atendidos - sairam - sumiram, double(maior), passos, atravessou, travou, parou);
-    std::printf("por estado:"); for (int k : porEstado) std::printf(" %d", k); std::printf("\n");
+    std::printf("por estado:"); for (int k : porEstado) std::printf(" %d", k); std::printf("\natendidos por tipo de lugar:"); for (int k : porTipo) std::printf(" %d", k); std::printf("\n");
     const bool bom = atendidos >= 5 && sumiram == 0 && sairam >= atendidos / 2 && atravessou == 0 && travou == 0 && parou == 0;
     std::printf("%s\n", bom ? "APROVADO" : "REPROVADO"); return bom ? 0 : 1;
   }
   char foto[40] = ""; Vector3 olho{}, alvo{}; bool pronta = false;
 private:
   bool fachada = false; int nFoto = 0; unsigned vistos = 0; float tFoto = 3;
-  bool foi = false; int nInt = 0, nRota = 0, atendidos = 0, sairam = 0, sumiram = 0, atravessou = 0, porEstado[8]{}, travou = 0, parou = 0; long passos = 0; float t = 0, maior = 0;
+  bool foi = false, longe = false; int esperou = 0; std::array<int, 24> porTipo{}; int nInt = 0, nRota = 0, atendidos = 0, sairam = 0, sumiram = 0, atravessou = 0, porEstado[8]{}, travou = 0, parou = 0; long passos = 0; float t = 0, maior = 0;
   std::array<float, Peds::N> ax{}, az{}, lx{}, lz{}, tv{}, tp{}; std::array<bool, Peds::N> tinha{}, noB{};
 };

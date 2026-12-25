@@ -128,6 +128,9 @@ int testeDados() {
     for (const char *cat : {"parking", "gas_station", "supermarket", "pharmacy", "bank", "coffee_shop", "shopping_center", "professional_services", ""}) if (nm.ficticio("Marca Tal", "Marca Tal", cat).find("Marca") != std::string::npos) ++vazou;
     conf("nomes de comércio fictícios", leu && vazou == 0, vazou);
     conf("lugar público mantém o nome", nm.ficticio("Parque Tal", "Parque Tal", "park") == "Parque Tal", 1);
+    const std::string f = nm.doTipo("Boteco Alvorada", "farmacia");
+    conf("o nome combina com o salão", (f == "Farmácia Alvorada" || f == "Drogaria Alvorada") && nm.doTipo("Pizzaria Tico-tico", "restaurante") == "Pizzaria Tico-tico" && nm.doTipo("Casa de Tintas Coruja", "roupas").find("Tintas") == std::string::npos &&
+         nm.doTipo("Bazar Paineira", "loja") == "Bazar Paineira" && nm.doTipo("Parque Tal", "bar") == "Parque Tal", 1);
   }
   { // vozes: toda fala da rua e dos atendentes tem gravação nas duas vozes, e a mistura devolve som na duração certa
     Voz voz; const bool leu = voz.carregar(ATJ_MISSOES "/fofoca/vozes.bin");

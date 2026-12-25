@@ -23,7 +23,7 @@ bool CatalogoParques::carregar(const std::string &caminho) {
     ParqueEspecial p;
     p.nome = e.value("nome", ""); p.lugar = e.value("lugar", "");
     for (const auto &w : e.value("palavras", nlohmann::json::array())) p.palavras.push_back(w.get<std::string>());
-    p.monumentoUva = e.value("monumento", "") == "uva"; p.pavilhao = e.value("pavilhao", false);
+    p.monumentoUva = e.value("monumento", "") == "uva"; p.pavilhao = e.value("pavilhao", false); p.estufa = e.value("estufa", false); p.raio = e.value("raio_m", 0.f);
     p.pessoasDia = e.value("pessoas_dia", pessoasDia);
     especiais.push_back(std::move(p));
   }
@@ -128,6 +128,42 @@ void pavilhao(Obra &o, float x, float y, float z) {
   o.caixa(x, z, 1, 0, 10.5f, 6.5f, y - 0.4f, y + 0.12f, Color{200, 196, 186, 255}, true); // piso do pavilhão
 }
 
+/** Estufa de vidro de 14 × 7 m, aberta nas duas pontas, com bancadas de mudas. */
+void estufa(Obra &o, float x, float y, float z) {
+  const Color ferro{226, 232, 230, 255}, vidro{150, 190, 180, 255}, terra{92, 64, 44, 255};
+  static constexpr Color FOLHA[4] = {{58, 128, 62, 255}, {92, 158, 70, 255}, {44, 104, 66, 255}, {130, 170, 78, 255}};
+  o.caixa(x, z, 1, 0, 7.2f, 3.7f, y - 0.4f, y + 0.08f, Color{196, 192, 182, 255}, true);
+  for (float a = -7.f; a <= 7.01f; a += 3.5f) { // pórticos
+    for (float b : {-3.5f, 3.5f}) o.caixa(x + a, z + b, 1, 0, 0.06f, 0.06f, y, y + 2.6f, ferro, true);
+    for (float s : {-1.f, 1.f}) o.m.quad2({x + a - 0.05f, y + 2.55f, z + s * 3.5f}, {x + a + 0.05f, y + 2.55f, z + s * 3.5f}, {x + a + 0.05f, y + 4.1f, z}, {x + a - 0.05f, y + 4.1f, z}, ferro);
+  }
+  o.caixa(x, z, 1, 0, 7.05f, 0.06f, y + 4.05f, y + 4.17f, ferro);
+  int k = 0;
+  for (float b : {-2.6f, 2.6f}) { // bancadas junto do vidro; o meio fica livre para andar
+    o.caixa(x, z + b, 1, 0, 6.4f, 0.5f, y + 0.55f, y + 0.72f, terra, true);
+    for (float a = -6.f; a <= 6.01f; a += 0.8f, ++k) o.caixa(x + a, z + b, 0.8f, 0.6f, 0.24f, 0.24f, y + 0.72f, y + 1.0f + 0.22f * float((k * 7) % 4), FOLHA[k % 4]);
+  }
+  for (float b : {-3.5f, 3.5f}) for (float s : {-1.f, 1.f}) o.colTri({x + s * 7.f, y, z + b}, {x - s * 7.f, y, z + b}, {x + s * 7.f, y + 2.6f, z + b});
+  o.m.mat = Mat::VIDRO_CARRO;
+  for (float s : {-1.f, 1.f}) {
+    o.m.quad2({x - 7.f, y + 0.1f, z + s * 3.5f}, {x + 7.f, y + 0.1f, z + s * 3.5f}, {x + 7.f, y + 2.55f, z + s * 3.5f}, {x - 7.f, y + 2.55f, z + s * 3.5f}, vidro);
+    o.m.quad2({x - 7.f, y + 2.55f, z + s * 3.5f}, {x + 7.f, y + 2.55f, z + s * 3.5f}, {x + 7.f, y + 4.1f, z}, {x - 7.f, y + 4.1f, z}, vidro);
+  }
+  o.m.mat = Mat::LISO;
+}
+
+/** Canteiro baixo de flores, com guia de pedra. */
+void canteiro(Obra &o, float x, float y, float z, float ux, float uz, int k) {
+  static constexpr Color FLOR[5] = {{222, 62, 74, 255}, {244, 190, 48, 255}, {236, 236, 228, 255}, {170, 84, 184, 255}, {238, 128, 58, 255}};
+  o.caixa(x, z, ux, uz, 2.0f, 0.9f, y - 0.3f, y + 0.22f, Color{186, 180, 168, 255}, true);
+  o.caixa(x, z, ux, uz, 1.85f, 0.75f, y + 0.22f, y + 0.27f, Color{84, 60, 42, 255});
+  for (int i = 0; i < 12; ++i) {
+    const float a = (float(i % 6) - 2.5f) * 0.6f, b = i < 6 ? -0.36f : 0.36f, px = x + ux * a - uz * b, pz = z + uz * a + ux * b;
+    o.caixa(px, pz, 0.7071f, 0.7071f, 0.17f, 0.17f, y + 0.27f, y + 0.46f, Color{66, 132, 60, 255});
+    o.caixa(px, pz, 0.7071f, 0.7071f, 0.14f, 0.14f, y + 0.46f, y + 0.62f, FLOR[(k + i / 3) % 5]);
+  }
+}
+
 void monumentoUva(Obra &o, float x, float y, float z) {
   o.caixa(x, z, 1, 0, 1.6f, 1.6f, y - 0.4f, y + 1.1f, Color{196, 190, 178, 255}, true); // pedestal
   static constexpr Color UVA[3] = {{104, 38, 116, 255}, {128, 52, 140, 255}, {86, 30, 98, 255}};
@@ -146,7 +182,7 @@ void monumentoUva(Obra &o, float x, float y, float z) {
 }
 
 namespace ParqueGeo {
-bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Vector3> &pts, int especial, std::uint32_t sem,
+bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Vector3> &pts, int especial, std::uint32_t sem, const std::function<bool(float, float)> &livre,
             MeshData &m, std::vector<float> &cv, std::vector<std::uint32_t> &ci, ParqueInfo &info) {
   const std::size_t n = pts.size();
   if (n < 3) return false;
@@ -186,7 +222,7 @@ bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Ve
   const float gs = std::max(6.f, std::max(maxx - minx, maxz - minz) / 50.f);
   for (float x = minx + gs * 0.5f; x < maxx; x += gs)
     for (float z = minz + gs * 0.5f; z < maxz; z += gs) {
-      if (!dentroPoly(pts, x, z)) continue;
+      if (!dentroPoly(pts, x, z) || !livre(x, z)) continue; // praça com igreja no meio: não é dentro da igreja
       const float d = distBorda(pts, x, z);
       if (d > melhor) { melhor = d; info.pracaX = x; info.pracaZ = z; }
     }
@@ -214,12 +250,12 @@ bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Ve
     float nx = std::cos(yaw), nz = -std::sin(yaw); // perpendicular à pista
     if (nx * (info.pracaX - p.x) + nz * (info.pracaZ - p.y) < 0) { nx = -nx; nz = -nz; } // para o lado da praça
     const float bx = p.x + nx * 2.3f, bz = p.y + nz * 2.3f;
-    if (dentroPoly(pts, bx, bz)) {
+    if (dentroPoly(pts, bx, bz) && livre(bx, bz)) {
       const float by = ter.height(bx, bz), byaw = std::atan2(-nx, -nz); // de frente para a pista
       banco(o, bx, by, bz, byaw);
       info.bancos[info.nBancos++] = {bx - nx * 0.15f, bz - nz * 0.15f, byaw};
     }
-    if (k % 2 == 0) { const float lx = p.x - nx * 1.9f, lz = p.y - nz * 1.9f; poste(o, lx, ter.height(lx, lz), lz); }
+    if (k % 2 == 0) { const float lx = p.x - nx * 1.9f, lz = p.y - nz * 1.9f; if (livre(lx, lz)) poste(o, lx, ter.height(lx, lz), lz); }
   }
   // ---- praça: quiosques; no especial, pavilhão e monumento ----
   const ParqueEspecial *esp = especial >= 0 && especial < int(cat.especiais.size()) ? &cat.especiais[std::size_t(especial)] : nullptr;
@@ -228,8 +264,19 @@ bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Ve
   const Color tetos[3] = {{214, 72, 52, 255}, {46, 120, 190, 255}, {236, 170, 40, 255}};
   int nq = 0;
   for (float d : {9.f, -9.f}) {
-    const float qx = info.pracaX + d, qz = info.pracaZ + (esp ? 0 : 3.f);
-    if (dentroPoly(pts, qx, qz) && distBorda(pts, qx, qz) > 4.f) quiosque(o, qx, ter.height(qx, qz), qz, tetos[(sem + std::uint32_t(nq++)) % 3]);
+    const float qx = info.pracaX + (esp && esp->estufa ? d * 1.5f : d), qz = info.pracaZ + (esp ? 0 : 3.f);
+    if (dentroPoly(pts, qx, qz) && distBorda(pts, qx, qz) > 4.f && livre(qx, qz) && livre(qx + 3.f, qz) && livre(qx - 3.f, qz) && livre(qx, qz + 3.f) && livre(qx, qz - 3.f)) quiosque(o, qx, ter.height(qx, qz), qz, tetos[(sem + std::uint32_t(nq++)) % 3]);
+  }
+  if (esp && esp->estufa) {
+    for (float d : {17.f, -17.f, 26.f, -26.f}) { // a estufa ao lado da praça, onde couber
+      const float ex2 = info.pracaX, ez2 = info.pracaZ + d; bool cabe = true;
+      for (float a : {-8.f, 0.f, 8.f}) for (float b : {-4.5f, 4.5f}) cabe &= dentroPoly(pts, ex2 + a, ez2 + b) && livre(ex2 + a, ez2 + b);
+      if (cabe) { info.temEstufa = true; info.estufaX = ex2; info.estufaZ = ez2; estufa(o, ex2, ter.height(ex2, ez2) + 0.15f, ez2); break; }
+    }
+    for (int i = 0; i < 8; ++i) { // roda de canteiros, com passagem entre eles
+      const float a = 0.3927f + 0.7854f * float(i), kx = info.pracaX + std::cos(a) * 6.5f, kz = info.pracaZ + std::sin(a) * 6.5f;
+      if (dentroPoly(pts, kx, kz) && livre(kx, kz)) canteiro(o, kx, ter.height(kx, kz), kz, -std::sin(a), std::cos(a), i);
+    }
   }
   if (esp && esp->pavilhao) {
     for (float d : {20.f, -20.f}) {

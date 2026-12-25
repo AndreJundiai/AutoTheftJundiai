@@ -82,6 +82,7 @@
 #include "game/Socorro.hpp"
 #include "tools/RoteiroAtropelo.hpp"
 #include "tools/RoteiroLojas.hpp"
+#include "tools/RoteiroLugares.hpp"
 #include "game/VidaRua.hpp"
 #include "game/Elenco.hpp"
 #include "net/Http.hpp"
@@ -213,7 +214,7 @@ int main(int argc, char **argv) {
   guia.load(arquivo("LugaresJundiai.json", ATJ_DATA));
   Nomes nomes; nomes.carregar(arquivo("fofoca/nomes.json", ATJ_MISSOES)); // placas com nomes fictícios
   Interiores interiores; // prédios exploráveis perto do Dom (tipos em src/map/interiores.json)
-  if (!interiores.carregar(arquivo("interiores.json", ATJ_DATA))) TraceLog(LOG_WARNING, "ATJ: interiores.json não encontrado: prédios fechados");
+  if (!interiores.carregar(arquivo("interiores.json", ATJ_DATA), qualidade == 0)) TraceLog(LOG_WARNING, "ATJ: interiores.json não encontrado: prédios fechados");
   ParqueVivo parques; // parques vivos perto do Dom (src/map/parques.json): pista, bancos e gente
   if (!parques.carregar(arquivo("parques.json", ATJ_DATA))) TraceLog(LOG_WARNING, "ATJ: parques.json não encontrado: parques sem gente");
   std::vector<Texture2D> signTex;
@@ -462,6 +463,7 @@ int main(int argc, char **argv) {
     cars[i] = &carros[i];
   }
   Vehicle &car = carros[teste && std::getenv("ATJ_VEICULO") ? std::clamp(std::atoi(std::getenv("ATJ_VEICULO")), 0, N_CARROS - 1) : 0]; // o do roteiro de teste (7 = moto)
+  Vehicle *ultimoCarro = nullptr; // o último que dirigiu: é ele que a garagem traz de volta
   EnterExit ee; bool naMoto = false; // naMoto: último veículo era moto (textos)
   EventBus<> bus;
   // ---- fase 3: malha viária, trânsito + polícia, pedestres, procurado ----
@@ -494,6 +496,9 @@ int main(int argc, char **argv) {
   int iHosp = -1; for (std::size_t k = 0; k < guia.lugares.size() && iHosp < 0; ++k) if (guia.lugares[k].placa1 == "HOSPITAL") iHosp = int(k);
   RoteiroLojas lojas; lojas.ligado = teste && std::getenv("ATJ_TESTE_LOJAS");
   RoteiroAtropelo atropelo; atropelo.ligado = teste && std::getenv("ATJ_ATROPELA");
+  RoteiroLugares lugares; if (testeMapa) lugares.iniciar();
+  float fotoEm[8]; int nFotoEm = 0, proxFoto = 0; // capturas: ATJ_FOTO_EM=5,12 (segundos de jogo)
+  if (const char *f = std::getenv("ATJ_FOTO_EM")) for (const char *q = f; *q && nFotoEm < 8;) { fotoEm[nFotoEm++] = float(std::atof(q)); while (*q && *q != ',') ++q; if (*q) ++q; }
   pedestres.sinais = &sinais; pedestres.transito = &transito;
   int limTransito = Traffic::N, limPedestres = Peds::N; // teto da qualidade; a hora do dia modula
   NavCalcadas calcadas; // calçadas navegáveis (Recast & Detour) para a multidão
@@ -672,7 +677,10 @@ int main(int argc, char **argv) {
       if (ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
       else atropelo.quadro(dt, simT, pedestres, socorro, transito, *ee.carro, phys, *mapa);
     } else if (testeMapa && lojas.ligado) { // o jogador fica parado perto das lojas; quem anda é a cidade
-      if (lojas.ir(simT, *mapa)) { player.teleport(RVec3(lojas.px, mapa->height(lojas.px, lojas.pz) + 0.3f, lojas.pz)); }
+      if (lojas.partidaX == 0.f) { const auto p = player.position(); lojas.partidaX = float(p.x); lojas.partidaZ = float(p.z); }
+      if (lojas.ir(simT, *mapa, calcadas.refazendo(), guia, lugaresIdx)) { player.teleport(RVec3(lojas.px, mapa->height(lojas.px, lojas.pz) + 0.3f, lojas.pz)); }
+    } else if (lugares.ligado) { // entra andando num lugar de cada tipo e usa a ação
+      lugares.quadro(dt, in, yaw, player, ee, bus, phys, *mapa, interiores, {dinheiro, vida, hora, dia, dialogo, cars, lugaresIdx, guia, temCaso && moradores.pronto, moradores.contadas, npcs});
     } else if (teste && !testeMissoes) {
       static const bool pega = std::getenv("ATJ_PEGA") != nullptr; // teste: em vez do veículo estacionado, pega um igual que está passando no trânsito
       if (ee.carro && mapa) { const Vector3 p = ee.carro->position(phys); maxAlto = std::max(maxAlto, p.y - mapa->height(p.x, p.z)); }
@@ -781,7 +789,24 @@ int main(int argc, char **argv) {
     // E na frente do balcão/caixa eletrônico de um prédio explorável: compra (ou saque) antes de tudo
     if (in.pressE && ee.estado == Estado::APE) {
       const Vector3 pp = player.position();
-      if (interiores.usar(pp.x, pp.z, dinheiro, vida, dialogo, sizeof dialogo)) { dialogoT = 5; in.pressE = false; }
+      if (interiores.usar(pp.x, pp.z, dinheiro, vida, dialogo, sizeof dialogo)) {
+        dialogoT = 5; in.pressE = false;
+        if (interiores.pedido == TipoInterior::DESCANSO) { if (hora >= 7.f) ++dia; hora = 7.f; salvarJogo(); }
+        else if (interiores.pedido == TipoInterior::CONSERTO) { // o carro amassado mais perto da porta
+          Vehicle *m = nullptr; float bd = 45.f;
+          for (Vehicle *v : cars) { const Vector3 q = v->position(phys); const float d = std::hypot(q.x - interiores.onde->foraX, q.z - interiores.onde->foraZ); if (d < bd && v->amassado()) { bd = d; m = v; } }
+          if (m) m->consertar(); else { dinheiro += interiores.pago; std::snprintf(dialogo, sizeof dialogo, "Não vi nenhum carro amassado aqui na frente. Traga o seu até a porta."); }
+        } else if (interiores.pedido == TipoInterior::GARAGEM) { // o último carro usado volta para a frente da garagem
+          Vehicle *v = ultimoCarro ? ultimoCarro : cars[0]; Vector3 rp; float rh;
+          if (mapa && mapa->nearestRoad(interiores.onde->foraX, interiores.onde->foraZ, rp, rh)) { v->consertar(); v->teleport(phys, rp.x, mapa->height(rp.x, rp.z) + 0.8f, rp.z, rh + PI); }
+        }
+        if (const InteriorInfo &l = *interiores.onde; temCaso && !interiores.catalogo().tipos[std::size_t(l.tipo)].propria) { // todo lugar é ponto de fofoca
+          const int q = Interiores::quemAtende(l, npcs), v = q >= 0 ? npcs.variante[std::size_t(q)] : Interiores::varianteAtende(l);
+          const Multidao *md = pedestres.multidao; const bool ela = q >= 0 ? npcs.mulher[std::size_t(q)] : md && md->pronto() && md->ehMulher(md->tipo(v));
+          moradores.fofocaDoBalcao(l.semente, {l.atX, l.chaoY, l.atZ}, Voz::jeito(v, ela));
+        }
+        interiores.pedidoFeito();
+      }
     }
     if (in.pressE && ee.estado == Estado::APE) {
       const Vector3 pp = player.position();
@@ -803,6 +828,8 @@ int main(int argc, char **argv) {
           }
       }
       if (!in.pressE) {}
+      else if (const auto q = std::size_t(std::max(k, 0)); k >= 0 && !portaPerto && temCaso && npcs.vez[q] % 2 == 1 && // conversa sim, conversa não, quem é do lugar conta onde viu um morador
+               moradores.fofocaDoBalcao(std::uint32_t(int(npcs.x[q]) * 73856093) ^ std::uint32_t(int(npcs.z[q]) * 19349663), {npcs.x[q], npcs.y[q], npcs.z[q]}, Voz::jeito(npcs.variante[q], npcs.mulher[q]))) in.pressE = false;
       else if (k >= 0 && !portaPerto) { const char *f = npcs.falar(k); std::snprintf(dialogo, sizeof dialogo, "%s: \"%s\"", npcs.quem(k), f); dialogoT = 6;
         voz.dizer(3000 + k, f, Voz::jeito(npcs.variante[std::size_t(k)], npcs.mulher[std::size_t(k)]), {npcs.x[std::size_t(k)], npcs.y[std::size_t(k)] + 1.6f, npcs.z[std::size_t(k)]}); in.pressE = false; }
       else if (!portaPerto) if (const int q = vidaRua.perto(pedestres, pp.x, pp.z); q >= 0) { vidaRua.conversar(q, pedestres, pp.x, pp.z); in.pressE = false; } // qualquer um na rua
@@ -878,6 +905,7 @@ int main(int argc, char **argv) {
     // ---- entrar/sair (máquina de estados) ----
     { static const char *d = teste ? std::getenv("ATJ_DIRIGE") : nullptr; if (d && simT > 1.f) { if (ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[std::clamp(std::atoi(d), 0, N_CARROS - 1)], bus); in.pressE = false; } } // capturas: ATJ_DIRIGE=<carro> já começa ao volante
     ee.update(phys, player, cars, N_CARROS, in.pressE, dt, bus);
+    if (ee.estado == Estado::DIRIGINDO) ultimoCarro = ee.carro;
 
     Perfil::marca(Perfil::ENTRADA);
     // ---- comandos para o carro ou para o jogador, e física em passo fixo ----
@@ -1126,18 +1154,21 @@ int main(int argc, char **argv) {
     if (testeMapa && mapa && std::getenv("ATJ_FOTO_INTERIORES") && simT >= float(std::atof(std::getenv("ATJ_FOTO_INTERIORES"))) && fotoInt < 8 && simT >= fotoIntT) {
       const InteriorInfo *esc[4]{}; int ne = 0;
       if (fotoInt == 0) mapa->forEachInterior([&](const InteriorInfo &in) { TraceLog(LOG_INFO, "ATJ: interior: %s (%s) a %.0f m", in.nome.c_str(), interiores.catalogo().tipos[std::size_t(in.tipo)].id.c_str(), double(std::hypot(in.cx - foco.x, in.cz - foco.z))); });
-      for (const char *qual : {"farmacia", "padaria", "lanchonete", "mercado", "banco", "bar", "restaurante", "loja"}) // um de cada tipo
+      static const char *so = std::getenv("ATJ_SO_TIPO"); // só este tipo de lugar
+      if (so) mapa->forEachInterior([&](const InteriorInfo &in) { if (interiores.catalogo().tipos[std::size_t(in.tipo)].id == so && (ne == 0 || std::hypot(in.cx - player.position().x, in.cz - player.position().z) < std::hypot(esc[0]->cx - player.position().x, esc[0]->cz - player.position().z))) { esc[0] = &in; ne = 1; } });
+      else for (const char *qual : {"farmacia", "padaria", "lanchonete", "mercado", "banco", "bar", "restaurante", "loja"}) // um de cada tipo
         mapa->forEachInterior([&](const InteriorInfo &in) {
           if (ne >= 4 || interiores.catalogo().tipos[std::size_t(in.tipo)].id != qual) return;
           for (int k = 0; k < ne; ++k) if (esc[k]->tipo == in.tipo) return;
           esc[ne++] = &in;
         });
       fotoIntT = simT + 1.5f;
-      if (fotoInt / 2 < ne) {
-        const InteriorInfo &in = *esc[fotoInt / 2];
-        const float ix = in.portaX - in.foraX, iz = in.portaZ - in.foraZ, il = std::hypot(ix, iz) + 1e-3f, nx = ix / il, nz = iz / il;
+      if (fotoInt / 2 < (so && ne ? 2 : ne)) { // um tipo só: fachada, frente, esquerda e direita
+        const InteriorInfo &in = *esc[so ? 0 : fotoInt / 2];
+        const float nx = in.nx, nz = in.nz;
         if (fotoInt % 2 == 0) { cam.position = {in.portaX - nx * 9.f + nz * 2.5f, in.chaoY + 3.6f, in.portaZ - nz * 9.f - nx * 2.5f}; cam.target = {in.portaX, in.chaoY + 2.f, in.portaZ}; }
         else { cam.position = {in.portaX + nx * 0.7f, in.chaoY + 2.3f, in.portaZ + nz * 0.7f}; cam.target = {in.portaX + nx * 7.f, in.chaoY + 0.9f, in.portaZ + nz * 7.f}; }
+        if (so && fotoInt >= 2) { const float g = fotoInt == 2 ? 1.f : -1.f; cam.position = {in.portaX + nx * 0.7f, in.chaoY + 2.3f, in.portaZ + nz * 0.7f}; cam.target = {in.portaX + nx * 3.5f + nz * 5.f * g, in.chaoY + 0.9f, in.portaZ + nz * 3.5f - nx * 5.f * g}; }
         interiores.update(0.f, in.portaX + nx * 2.f, in.portaZ + nz * 2.f, *mapa); // gente dentro deste prédio
         fotoIntAgora = true;
       } else fotoInt = 8;
@@ -1297,9 +1328,11 @@ int main(int argc, char **argv) {
     Perfil::marca(Perfil::CAMERA);
     // testes de comportamento (ATJ_SEM_DESENHO=1): só desenha o quadro que vira foto; a simulação corre muito mais rápido
     static const bool semDesenho = teste && std::getenv("ATJ_SEM_DESENHO") != nullptr;
-    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta)) {
+    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
       Perfil::marca(Perfil::IA); ++frames;
-      if (simT >= testeSeg || atropelo.fim) break;
+      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim) break;
+      if (mapa && mapa->pending() > 0) WaitTime(0.004); // sem desenho o jogo corre: dá tempo às threads do mapa e das calçadas
+      if (calcadas.refazendo()) WaitTime(0.012);
       continue;
     }
     // ---- desenho ----
@@ -1420,8 +1453,9 @@ int main(int argc, char **argv) {
       const char *dicaPerto = ee.estado == Estado::APE ? interiores.dica(player.position().x, player.position().z) : nullptr;
       if (!dicaPerto && temCaso && ee.estado == Estado::APE && !caderno.aberto()) if (const int q = moradores.perto(pedestres, player.position().x, player.position().z); q >= 0) dicaPerto = TextFormat("[E] falar com %s", moradores.conhecido[std::size_t(q)] ? moradores.gente[std::size_t(q)].nome.c_str() : "essa pessoa");
       if (!dicaPerto && ee.estado == Estado::APE && npcs.perto(player.position().x, player.position().z) < 0) if (const int q = vidaRua.perto(pedestres, player.position().x, player.position().z); q >= 0 && !vidaRua.baloes.falando(q)) dicaPerto = "[E] Puxar assunto";
-      static Minimapa::Ponto pts[Live::MAX_EVENTOS + Moradores::N]; int nPts = 0; // notícias e moradores conhecidos (laranja: já sabe o boato)
+      static Minimapa::Ponto pts[Live::MAX_EVENTOS + Moradores::N + 2]; int nPts = 0; // notícias e moradores conhecidos (laranja: já sabe o boato)
       for (int k = 0; k < nPtsNoticias; ++k) pts[nPts++] = ptsNoticias[k];
+      for (const Vector2 &q : interiores.minhas) if (q.x != 0 || q.y != 0) pts[nPts++] = {q.x, q.y, Color{70, 210, 120, 255}}; // casa e garagem do jogador
       if (temCaso && moradores.pronto) for (int k = 0; k < Moradores::N; ++k) if (const auto q = std::size_t(k); moradores.conhecido[q] || caderno.marcado == k) pts[nPts++] = {moradores.x[q], moradores.z[q], caderno.marcado == k ? Color{232, 96, 190, 255} : moradores.jogo.m[q].sabe ? Color{255, 150, 40, 255} : Color{240, 240, 240, 255}};
       const HudJogo::Ctx hc{fontes, phys, player, ee, mapa.get(), transito, pedestres, grafo, missoes, taxi, guia, lugaresIdx, npcs,
                             procurado, tc, toque, visitado, hora, dia, simT, dt, dinheiro, yaw, debugHud, comSombra, temMissoes, temMarc,
@@ -1470,8 +1504,6 @@ int main(int argc, char **argv) {
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----
     { // ATJ_FOTO_EM=2,12: capturas da tela nesses segundos do teste (tela-2.png, tela-12.png) — para comparar o HUD
-      static float fotoEm[8]; static int nFotoEm = -1, proxFoto = 0;
-      if (nFotoEm < 0) { nFotoEm = 0; if (const char *f = std::getenv("ATJ_FOTO_EM")) for (const char *q = f; *q && nFotoEm < 8;) { fotoEm[nFotoEm++] = float(std::atof(q)); while (*q && *q != ',') ++q; if (*q) ++q; } }
       const char *demo = std::getenv("ATJ_DEMO");
       if (demo && !teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(demo, TextFormat("jogo-%d.png", int(fotoEm[proxFoto]))); if (++proxFoto == nFotoEm) break; }
       static float fv[2]; static int nf = -1, kf = 0; // ATJ_FILME=inicio,passo: uma captura a cada `passo` segundos (até 40), para ver o movimento
@@ -1482,6 +1514,7 @@ int main(int argc, char **argv) {
     if (atropelo.ligado && atropelo.fotoAgora()) { screenshot(saida, atropelo.foto); fotoNoQuadro = true; }
     if (lojas.ligado && lojas.pronta) { screenshot(saida, lojas.foto); fotoNoQuadro = true; }
     if (roteiroCaso.ligado && roteiroCaso.pronta) { screenshot(saida, roteiroCaso.foto); roteiroCaso.pronta = false; fotoNoQuadro = true; }
+    if (lugares.pronta) { screenshot(saida, lugares.foto); lugares.pronta = false; fotoNoQuadro = true; }
     if (fotoEtapa) { screenshot(saida, TextFormat("etapa-%02d-%d.png", missoes.missao() + 1, missoes.etapa())); fotoNoQuadro = true; }
     if (testeMissoes && missoes.cena()) { // uma foto por fala de cada conversa da história
       static int fm = -1, fe = -1, fl = -1; const Dialogo &d = *missoes.cena();
@@ -1533,6 +1566,7 @@ int main(int argc, char **argv) {
   if (teste) std::printf("vozes: %d falas com som, %d só com legenda (longe, sem vaga ou sem gravação)\n", voz.tocadas, voz.mudas);
   int code = 0;
   if (lojas.ligado) code = lojas.resumo();
+  else if (lugares.ligado) code = lugares.resumo();
   else if (roteiroCaso.ligado) code = roteiroCaso.resumo(moradores);
   else if (atropelo.ligado) code = atropelo.resumo(pedestres, socorro);
   else if (teste) {

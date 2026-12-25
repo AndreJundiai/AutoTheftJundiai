@@ -582,3 +582,35 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 **Não conferido:** celular de verdade; o som da mata e a voz do vigia (não consigo ouvir).
 
 **Captura:** `coletados/2026-12-24-serra.jpg`.
+
+## Rodada 22 — 2026-12-25 — os outros lugares (Fase 4)
+
+**Entrou:** hospital, delegacia, teatro, catedral, oficina, loja de roupas, casa e garagem; todo balcão virou ponto de fofoca. Ver `docs/fofoca/plano.md`, seção 8.
+
+O teste antigo olhava só a rua do Dom Olívio. Dois testes novos, no mapa inteiro carregado, acharam defeitos que já estavam publicados:
+
+| Problema achado | Causa | Correção |
+|---|---|---|
+| 34 de 345 portas (10%) não deixavam entrar | prédio desenhado duas vezes na emenda do mapa; vizinho dentro do salão; poste, lixeira ou árvore no pé da rampa; piso abaixo do terreno; rampa terminando na parede do vizinho | cada prédio sai de um ladrilho só; o salão evita vizinhos; objetos ficam fora da entrada; piso acima do terreno; a rampa escolhe o lado livre |
+| Clientes atravessavam a quina da parede ao sair (Centro) | iam em linha reta do salão ao pé da rampa lateral | passam pelo patamar, de frente para a porta |
+| Pedestres cortavam a quina de prédios (Polytheama, hospital) | prédio que pertence ao bloco vizinho não entrava na malha da calçada | a conta das barreiras vai 48 m além do bloco; folga até a parede de 0,38 para 0,52 m |
+| Hospital do Guia nunca abria | o ponto dele cai no pátio, fora de qualquer prédio | o bloco do pronto-socorro assume o nome e o ponto do Guia |
+| Garagem trazia sempre o primeiro carro | o "último carro usado" não era guardado | guardado ao dirigir |
+| Farmácia com nome de boteco (6 de ~360) | nome fictício sorteado sem olhar o tipo do salão | tabela de nomes por tipo e teste que confere |
+| Ar-condicionado e sacada no vão da porta | a decoração da fachada não sabia da porta | o vão fica livre |
+| Na tela do celular, aviso em cima do nome do lugar | mesma altura | o aviso desce e espera o balão sumir |
+
+**Conhecido e não corrigido:** trechos de rua também se repetem na emenda dos ladrilhos (até 18% num bloco). Juntar as pontas altera a rede do trânsito; fica para uma rodada só disso.
+
+**Testes novos:** `bairro_lugares` (o jogador entra andando em um lugar de cada tipo, usa, ouve a fofoca e sai) e `bairro_centro`, `bairro_hospital` e `bairro_teatro` (10 min de gente entrando e saindo em cada região).
+
+**Resultado:** 10 min de gente entrando e saindo, em quatro regiões e três rodadas: ninguém atravessou parede, travou ou sumiu. 17 de 17 tipos de lugar usados a pé; 344, 329 e 271 portas conferidas em três regiões (há repetição entre elas), nenhuma fechada.
+- Celular (OpenGL ES): animação e lógica 4/4 e os 17 lugares com a tela de celular. Jogo web antigo: 26/26 e 40/40. Versão C++ no navegador, celular emulado: abre, carrega e joga.
+- PC: 20 de 22 testes aprovados e nenhum reprovado; parei ali porque o dono pediu foco em navegador e APK. O `bairro_lugares` passou à parte; o `roteiro_mapa_real` ficou para o GitHub.
+- Quadros: iguais à versão anterior, medidas alternadas (`docs/performance.md`). No navegador emulado deu 9,5 e 10,6 quadros/s; não dá para comparar com os 11 a 15 de ontem, porque a máquina de teste está mais lenta hoje: o mesmo executável da v52 fazia 32,7 ms por quadro e agora faz 46,9.
+
+**GitHub mais rápido:** a Release esperava 20 minutos pelos testes do Linux, um por um. Agora o APK sai assim que o Android compila; os testes rodam em quatro máquinas ao mesmo tempo e os arquivos de PC entram depois na mesma Release.
+
+**Não conferido:** celular de verdade; o som das falas novas (o teste mede volume e duração, ninguém ouviu).
+
+**Captura:** `coletados/2026-12-25-lugares.jpg`.

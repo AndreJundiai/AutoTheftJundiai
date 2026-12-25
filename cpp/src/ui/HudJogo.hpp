@@ -37,7 +37,7 @@ struct Ctx {
   const Minimapa::Ponto *pontos = nullptr; int nPontos = 0; // notícias reais no minimapa
   float vida = 100.f;                 // 0..100 (barra embaixo do dinheiro)
   const char *dicaAcao = nullptr;     // "[E] comprar…" dentro de um prédio explorável
-  const char *lugarDentro = nullptr, *tipoDentro = nullptr; // nome e tipo do lugar em que o jogador está
+  const char *lugarDentro = nullptr, *tipoDentro = nullptr; // nome e tipo do lugar em que o jogador está (sem tipo: a casa e a garagem dele)
   float chuva = 0; // 0..1: troca o sol do relógio por nuvem
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */

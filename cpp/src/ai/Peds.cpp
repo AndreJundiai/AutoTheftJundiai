@@ -287,7 +287,7 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
       continue;
     }
     if (state[i] == NALOJA) { // a caminho da porta
-      if (std::hypot(x[i] - foraX[i], z[i] - foraZ[i]) < 1.1f) { sairDaMalha(i); visita[i] = ENTRANDO; }
+      if (std::hypot(x[i] - entrada[i].p[0].x, z[i] - entrada[i].p[0].y) < 1.1f) { sairDaMalha(i); visita[i] = ENTRANDO; passoCam[i] = 0; }
       else if ((timer[i] -= dt) <= 0) { state[i] = ANDANDO; mirar(i, g); } // não achou caminho: desiste
       continue;
     }
@@ -333,21 +333,8 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
   }
 }
 
-bool Peds::visitar(int i, const RoadGraph &g, Vector2 fora, Vector2 porta, float chaoY, float seg) {
-  if (i < 0 || i >= N || !act[i] || guiado[i] || state[i] != ANDANDO || corredor[i] || ag[i] < 0 || !nav || !nav->pronta()) return false;
-  for (int k = 1; k < 5; ++k) { // atravessar a rua no meio da quadra, não
-    const float u = float(k) * 0.2f;
-    if (RoadGraph::leito(g.elevacao(x[i] + (fora.x - x[i]) * u, z[i] + (fora.y - z[i]) * u))) return false;
-  }
-  dtPolyRef ref; float p[3];
-  if (!nav->ponto(fora.x, fora.y, 3.f, ref, p)) return false;
-  nCam[i] = 0; lojaSem[i] = 0; foraX[i] = p[0]; foraZ[i] = p[2]; portaX[i] = porta.x; portaZ[i] = porta.y; lojaY[i] = chaoY; lojaT[i] = seg;
-  state[i] = NALOJA; visita[i] = INDO; timer[i] = 18.f;
-  nav->crowd->requestMoveTarget(ag[i], ref, p);
-  return true;
-}
-
 bool Peds::visitar(int i, const RoadGraph &g, const InteriorInfo &in, float seg) {
+  if (i < 0 || i >= N || !act[i] || guiado[i] || state[i] != ANDANDO || corredor[i] || ag[i] < 0 || !nav || !nav->pronta()) return false;
   int livre = -1; // lugar do balcão que ninguém ocupa
   for (int b = 0; b < in.nBalcao && livre < 0; ++b) {
     bool tem = false;
@@ -355,16 +342,31 @@ bool Peds::visitar(int i, const RoadGraph &g, const InteriorInfo &in, float seg)
     if (!tem) livre = b;
   }
   if (in.nRota > 0 && livre < 0) return false; // cheio
-  if (!visitar(i, g, {in.foraX, in.foraZ}, {in.portaX, in.portaZ}, in.chaoY, seg)) return false;
-  lojaSem[i] = in.semente; lugarBalcao[i] = livre; balcaoYaw[i] = in.balcaoYaw;
+  for (int k = 1; k < 5; ++k) { // atravessar a rua no meio da quadra, não
+    const float u = float(k) * 0.2f;
+    if (RoadGraph::leito(g.elevacao(x[i] + (in.foraX - x[i]) * u, z[i] + (in.foraZ - z[i]) * u))) return false;
+  }
+  dtPolyRef ref; float p[3];
+  if (!nav->ponto(in.foraX, in.foraZ, 3.f, ref, p)) return false;
+  Entrada &e = entrada[i]; e = {};
+  e.p[e.n++] = {p[0], p[2]}; e.p[e.n++] = {in.foraX, in.foraZ};
+  if (in.patamar > 0) e.p[e.n++] = {in.portaX - in.nx * 0.8f, in.portaZ - in.nz * 0.8f};
+  const float ate = in.nRota > 0 ? 0.35f : 1.6f; // com caminho por dentro, o vão basta
+  e.p[e.n++] = {in.portaX + in.nx * ate, in.portaZ + in.nz * ate};
+  e.px = in.portaX; e.pz = in.portaZ; e.nx = in.nx; e.nz = in.nz; e.patamar = in.patamar;
+  const float rx = in.foraX - in.portaX, rz = in.foraZ - in.portaZ; // alcance: a que distância da porta a rampa encosta no chão
+  e.alcance = in.patamar > 0 ? std::max(in.patamar + 0.5f, std::fabs(rx * in.nz - rz * in.nx) - 0.6f) : std::max(0.5f, -(rx * in.nx + rz * in.nz) - 0.3f);
+  lojaY[i] = in.chaoY; lojaT[i] = seg; lojaSem[i] = in.semente; lugarBalcao[i] = livre; balcaoYaw[i] = in.balcaoYaw; nCam[i] = 0;
   for (int k = 0; k < in.nRota; ++k) cam[i][std::size_t(k)] = in.rota[k];
   if (in.nRota > 0) { cam[i][std::size_t(in.nRota)] = in.balcao[livre]; nCam[i] = in.nRota + 1; }
+  state[i] = NALOJA; visita[i] = INDO; timer[i] = 18.f;
+  nav->crowd->requestMoveTarget(ag[i], ref, p);
   return true;
 }
 
 void Peds::updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt) {
   if (visita[i] == DENTRO) {
-    if (nCam[i] == 0) { if ((lojaT[i] -= dt) <= 0) visita[i] = SAINDO; return; } // sem caminho: some lá dentro
+    if (nCam[i] == 0) { if ((lojaT[i] -= dt) <= 0) { visita[i] = SAINDO; passoCam[i] = 0; } return; } // sem caminho: some lá dentro
     // passoCam: 0..n-1 indo ao ponto k do caminho; n = no balcão; n+1..2n = voltando
     const int n = nCam[i], q = passoCam[i];
     if (q == n) {
@@ -373,7 +375,7 @@ void Peds::updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt)
       return;
     }
     const int k = q < n ? q : 2 * n - 1 - q; // volta pelos mesmos pontos (o primeiro da volta é o próprio balcão)
-    if (k < 0) { visita[i] = SAINDO; return; }
+    if (k < 0) { visita[i] = SAINDO; passoCam[i] = 0; return; }
     const Vector2 a = cam[i][std::size_t(k)];
     const float vx = a.x - x[i], vz = a.y - z[i], d = std::sqrt(vx * vx + vz * vz), v = std::min(speed[i], 1.15f), m = std::min(1.f, v * dt / (d + 1e-3f));
     x[i] += vx * m; z[i] += vz * m; y[i] = lojaY[i];
@@ -382,23 +384,25 @@ void Peds::updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt)
     if (d < 0.1f && ++passoCam[i] == n) { phase[i] = 0; gesto[i] = i % 3 == 0 ? Multidao::APONTAR : i % 3 == 1 ? Multidao::CONVERSAR : Multidao::ESPERA; }
     return;
   }
-  // reta entre a calçada e um ponto 1,6 m para dentro do vão
-  const float dx = portaX[i] - foraX[i], dz = portaZ[i] - foraZ[i], L = std::sqrt(dx * dx + dz * dz) + 1e-3f;
-  const bool entra = visita[i] == ENTRANDO;
-  const float ate = nCam[i] > 0 ? 0.35f : 1.6f; // com caminho por dentro, o vão basta
-  const float ax = entra ? portaX[i] + dx / L * ate : foraX[i], az = entra ? portaZ[i] + dz / L * ate : foraZ[i];
-  const float vx = ax - x[i], vz = az - z[i], d = std::sqrt(vx * vx + vz * vz), v = std::min(speed[i], 1.3f), k = std::min(1.f, v * dt / (d + 1e-3f));
+  // da calçada ao vão pelos pontos da entrada, sempre de frente para a porta; na saída, os mesmos pontos ao contrário
+  const Entrada &e = entrada[i]; const bool entra = visita[i] == ENTRANDO;
+  const Vector2 a = e.p[entra ? passoCam[i] : e.n - 1 - passoCam[i]];
+  const float vx = a.x - x[i], vz = a.y - z[i], d = std::sqrt(vx * vx + vz * vz), v = std::min(speed[i], 1.3f), k = std::min(1.f, v * dt / (d + 1e-3f));
   x[i] += vx * k; z[i] += vz * k;
-  yaw[i] += std::remainder(std::atan2(vx, vz) - yaw[i], 2 * PI) * std::min(1.f, dt * 8.f);
+  if (d > 0.05f) yaw[i] += std::remainder(std::atan2(vx, vz) - yaw[i], 2 * PI) * std::min(1.f, dt * 8.f);
   passo(i, dt, v);
-  const float s = std::clamp(((x[i] - foraX[i]) * dx + (z[i] - foraZ[i]) * dz) / (L * L), 0.f, 1.f), rua = ter.height(x[i], z[i]) + pisoAlvo[i]; // 0 na calçada, 1 no vão
+  // altura: a rampa sobe do chão (a `alcance` m da porta) até o piso, e o patamar é plano; ao lado da rampa, o chão
+  const float rx = x[i] - e.px, rz = z[i] - e.pz, lado = std::fabs(rx * e.nz - rz * e.nx), frente = -(rx * e.nx + rz * e.nz);
+  const bool naRampa = e.patamar > 0 ? frente < 1.8f : lado < 1.3f;
+  const float s = naRampa ? std::clamp((e.alcance - (e.patamar > 0 ? lado : frente)) / (e.alcance - e.patamar), 0.f, 1.f) : 0.f, rua = ter.height(x[i], z[i]) + pisoAlvo[i];
   y[i] += (rua + (lojaY[i] - rua) * s - y[i]) * std::min(1.f, dt * 12.f);
   if (d > 0.12f) return;
+  if (passoCam[i] + 1 < e.n) { ++passoCam[i]; return; }
   if (entra) { visita[i] = DENTRO; passoCam[i] = 0; return; }
   state[i] = ANDANDO; // de volta à calçada: segue a rua dali
-  float tt; const int e = g.nearestEdge(x[i], z[i], tt, 30.f);
-  if (e < 0) { act[i] = false; return; }
-  edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1;
+  float tt; const int ar = g.nearestEdge(x[i], z[i], tt, 30.f);
+  if (ar < 0) { act[i] = false; return; }
+  edge[i] = ar; dir[i] = frand() < 0.5f ? 1 : -1;
   if (!entrarNaMalha(i, g)) act[i] = false;
 }
 

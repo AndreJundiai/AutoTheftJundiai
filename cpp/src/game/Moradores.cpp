@@ -15,6 +15,7 @@ using namespace Fofoca;
 
 namespace {
 constexpr float APARECE = 78.f, SOME = 115.f, OUVE = 9.f; // m: ganha corpo, perde corpo, distância para escutar a conversa dos outros
+constexpr float PAUSA = 60.f, FALA = 5.5f; // s: entre duas fofocas no mesmo balcão; balão de quem atende
 bool madrugada(float h) { return h < 5.f || h >= 23.f; }
 std::vector<std::string> lista(const nlohmann::json &j, const char *k) { std::vector<std::string> v; for (const auto &s : j.value(k, nlohmann::json::array())) v.push_back(s.get<std::string>()); return v; }
 }
@@ -32,6 +33,7 @@ bool Moradores::carregar(const std::string &caminho) {
   for (const auto &b : j["boatos"]) boatos.push_back({b.value("fez", ""), b.value("manchete", "")});
   manias = lista(j, "manias"); dias = lista(j, "dias"); numeros = lista(j, "numeros"); segredos = lista(j, "segredos"); alguem = j.value("alguem", "");
   diz = j.value("diz", ""); radio = j.value("radio", ""); ganhou = j.value("ganhou", ""); coisa = j.value("coisa", ""); fonte = j.value("fonte", ""); retorno = j.value("retorno", "");
+  if (const auto b = j.value("balcao", nlohmann::json::object()); b.is_object()) { bcDiz = b.value("diz", ""); bcFoi = b.value("foi", ""); }
   for (const auto &[k, v] : j["falas"].items()) falas.emplace_back(k, v.get<std::string>());
   for (const auto &[k, v] : j["lugares"].items()) ondeTipo.emplace_back(k, v.get<std::string>());
   const auto &bt = j["batida"]; bVoce = bt.value("voce", ""); bFez = bt.value("atropelou", ""); bDia = bt.value("dia", "");
@@ -57,7 +59,7 @@ void Moradores::vestir(const Multidao &m) { // procura uma variante que caia no 
 void Moradores::novoCaso(std::uint32_t semente, int antes) {
   partidas = antes; boato = antes; rng = semente * 747796405u + 7u;
   jogo.nova(semente, antes == 0);
-  conhecido.fill(false); jaFalou.fill(0); sabeBatida.fill(false); conversando = -1; contraFase = 0; contraX = contraC = -1;
+  conhecido.fill(false); jaFalou.fill(0); sabeBatida.fill(false); conversando = -1; contraFase = 0; contraX = contraC = -1; calmaBalcao = 0; novoNoMapa = -1;
   for (Fila &f : fila) f.n = f.k = 0;
   if (pronto) for (int i = 0; i < N; ++i) if (estado[std::size_t(i)] == NO_LUGAR) falta[std::size_t(i)] = 5 + frand() * 20;
 }
@@ -97,6 +99,27 @@ void Moradores::falarSegredo(int i, int s) {
   std::snprintf(legBuf[std::size_t(i)].data(), 256, "%s", f.buf[4]); legenda(i, 5.f);
 }
 
+bool Moradores::fofocaDoBalcao(std::uint32_t ponto, Vector3 quem, Voz::Jeito v) {
+  if (!pronto || acabou() || (ponto == pontoBalcao && calmaBalcao > 0)) return false;
+  const auto onde = [&](std::size_t k) -> const Lugar & { return lugares[std::size_t(estado[k] == NO_LUGAR ? lugar[k] : destino[k])]; };
+  int m = -1; // quem está em casa ou no hospital ninguém viu; quem está neste mesmo lugar o jogador já vê
+  for (int q = 0; q < N; ++q) {
+    const auto k = std::size_t((vezBalcao + q) % N);
+    if (estado[k] == EM_CASA || estado[k] == HOSPITAL || std::hypot(onde(k).x - quem.x, onde(k).z - quem.z) < 40.f) continue;
+    if (!conhecido[k]) { m = int(k); break; }
+    if (m < 0) m = int(k);
+  }
+  if (m < 0) return false;
+  const auto k = std::size_t(m); vezBalcao = m + 1; pontoBalcao = ponto; calmaBalcao = PAUSA; ++contadas;
+  Fila &f = fila[BALCAO]; f.n = 2; f.k = 0; f.seg = 0; // os mesmos pedaços gravados por tools/voz/gerar.py
+  std::snprintf(f.buf[0], 96, "%s %s %s", bcDiz.c_str(), gente[k].com.c_str(), bcFoi.c_str());
+  f.p[0] = f.buf[0]; f.p[1] = onde(k).onde.c_str();
+  std::snprintf(legBuf[BALCAO].data(), 256, "%s %s.", f.p[0], f.p[1]); legenda(BALCAO, FALA);
+  posBalcao = quem; vozBalcao = v;
+  if (!conhecido[k]) { conhecido[k] = true; novoNoMapa = m; }
+  return true;
+}
+
 void Moradores::viramAtropelo(float px, float pz) {
   if (!pronto) return;
   bool viu = false; float bd = 1e9f;
@@ -126,7 +149,7 @@ bool Moradores::falarBatida(int i) {
 
 int Moradores::semGravacao(const Voz &v, int &total) {
   int falta = 0; total = 0;
-  const auto ver = [&](int i) { const Fila &f = fila[std::size_t(i)]; for (int k = 0; k < f.n; ++k) { ++total; if (v.duracao(f.p[k], gente[std::size_t(i)].voz) <= 0) { ++falta; TraceLog(LOG_WARNING, "ATJ: sem voz: %s", f.p[k]); } } };
+  const auto ver = [&](int i) { const Fila &f = fila[std::size_t(i)]; for (int k = 0; k < f.n; ++k) { ++total; if (v.duracao(f.p[k], i == BALCAO ? vozBalcao : gente[std::size_t(i)].voz) <= 0) { ++falta; TraceLog(LOG_WARNING, "ATJ: sem voz: %s", f.p[k]); } } };
   for (std::size_t l = 0; l < std::size_t(LUGARES) && l < ondeTipo.size(); ++l) lugares[l].onde = ondeTipo[l].second;
   for (int i = 0; i < N; ++i) {
     for (boato = 0; boato < int(boatos.size()); ++boato) for (int q = -1; q < N; ++q) { falarVersao(i, {q, 3 + (q + 1) * 4, (q + 1) % LUGARES, q + 1}, false); if (q >= 0) falarFonte(i, q); ver(i); falarVersao(i, {q, 30 - std::max(q, 0), 0, 0}, true); ver(i); }
@@ -135,7 +158,9 @@ int Moradores::semGravacao(const Voz &v, int &total) {
     falarOi(i); ver(i);
     for (int m = 0; m < MANIAS; ++m) { jogo.m[std::size_t(i)].mania = Mania(m); sabeBatida[std::size_t(i)] = true; lugarBatida = 0; falarBatida(i); ver(i); }
   }
-  boato = 0;
+  pronto = true; // quem atende pode ter qualquer uma das três vozes
+  for (const char t : {'f', 'm', 's'}) for (int i = 0; i < N; ++i) { calmaBalcao = 0; if (fofocaDoBalcao(1, {1e4f, 0, 1e4f}, {t, 1.f})) ver(BALCAO); }
+  pronto = false; boato = 0;
   return falta;
 }
 
@@ -161,6 +186,7 @@ bool Moradores::escolherLugares(const Streamer &mapa, const RoadGraph &g, float 
   struct C { float d = 1e9f; Lugar l; }; std::vector<C> c(tipos.size());
   mapa.forEachInterior([&](const InteriorInfo &in) {
     if (in.tipo < 0 || std::size_t(in.tipo) >= c.size()) return;
+    if (std::none_of(ondeTipo.begin(), ondeTipo.end(), [&](const auto &o) { return o.first == tipos[std::size_t(in.tipo)]; })) return; // hospital, teatro, a casa do jogador…: não entram no caso
     const float d = std::hypot(in.portaX - ax, in.portaZ - az); C &q = c[std::size_t(in.tipo)];
     if (d >= q.d || d > raio) return;
     q.d = d; q.l.x = in.foraX; q.l.z = in.foraZ; q.l.rumo = std::atan2(in.foraX - in.portaX, in.foraZ - in.portaZ); q.l.tipo = in.tipo; std::snprintf(q.l.nome, sizeof q.l.nome, "%s", in.nome.c_str());
@@ -378,14 +404,15 @@ void Moradores::update(float dt, float hora, RoadGraph &g, const Streamer &mapa,
     }
   }
   // vozes: um pedaço depois do outro; o balão e o som acompanham a pessoa
-  for (int i = 0; i < N; ++i) {
-    const auto k = std::size_t(i); Fila &f = fila[k]; const int c = corpo[k], dono = DONO + i;
-    if (c < 0) { f.n = f.k = 0; balaoNovo[k] = false; continue; }
-    const Vector3 pos{x[k], p.y[std::size_t(c)], z[k]};
+  if ((calmaBalcao -= dt) < PAUSA - FALA && novoNoMapa >= 0) { avisar("%s agora aparece no seu mapa.", gente[std::size_t(novoNoMapa)].nome.c_str()); novoNoMapa = -1; }
+  for (int i = 0; i <= BALCAO; ++i) {
+    const auto k = std::size_t(i); Fila &f = fila[k]; const int c = i < N ? corpo[k] : -1, dono = DONO + i;
+    if (i < N ? c < 0 : std::hypot(posBalcao.x - px, posBalcao.z - pz) > Voz::ALCANCE) { f.n = f.k = 0; balaoNovo[k] = false; continue; }
+    const Vector3 pos = i < N ? Vector3{x[k], p.y[std::size_t(c)], z[k]} : posBalcao;
     if (balaoNovo[k]) { bal.falar(dono, leg[k], pos.x, pos.y, pos.z, balaoSeg[k]); balaoNovo[k] = false; if (voz) voz->calar(dono); }
     bal.mover(dono, pos.x, pos.y, pos.z);
     if (!voz) continue;
     voz->mover(dono, {pos.x, pos.y + 1.6f, pos.z});
-    if (f.k < f.n && !voz->falando(dono) && voz->vaga()) voz->dizer(dono, f.p[f.k++], gente[k].voz, {pos.x, pos.y + 1.6f, pos.z}, 1.15f);
+    if (f.k < f.n && !voz->falando(dono) && voz->vaga()) voz->dizer(dono, f.p[f.k++], i < N ? gente[k].voz : vozBalcao, {pos.x, pos.y + 1.6f, pos.z}, 1.15f);
   }
 }

@@ -12,7 +12,8 @@ O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a v
 - **moto pilotável** (Jolt `MotorcycleController`: deita na curva, se equilibra e levanta do tombo). Há uma estacionada atrás do primeiro carro, e E também pega as do trânsito;
 - **entrar e sair do carro** como máquina de estados (estilo GTA), desacoplada por **barramento de eventos**;
 - **pedestres com navegação de verdade** (Recast & Detour): malha das calçadas montada numa thread a partir das ruas reais; cada pedestre é um agente do DetourCrowd, atravessa na esquina e desvia dos outros e do jogador (`src/ai/NavCalcadas`);
-- **prédios exploráveis** perto do Empório Dom Olívio (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, mercado e loja ganha porta na fachada virada para a rua, toldo e letreiro na cor da marca e o térreo mobiliado (balcão, gôndolas, mesas, guichês, caixas eletrônicos), com atendente, clientes e compra que recupera a vida (ou saque no banco);
+- **prédios exploráveis** (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): 17 tipos. Num raio de 1.900 m do Empório Dom Olívio (900 m em aparelho fraco), o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, posto, mercado, oficina, loja e loja de roupas ganha porta na fachada virada para a rua, rampa, toldo e letreiro e o térreo mobiliado, com atendente, clientes e compra que recupera a vida (ou saque no banco). Hospital, delegacia, Teatro Polytheama e Catedral abrem onde ficam de verdade; o jogador tem casa (dormir até as 7h) e garagem (traz o último carro usado);
+- **ponto de fofoca**: em qualquer balcão, quem atende conta onde viu um morador do caso, que passa a aparecer no mapa (`Moradores::fofocaDoBalcao`);
 - **parques vivos** (`src/world/Parques`, `src/game/ParqueVivo`, dados em `src/map/parques.json`): as áreas verdes grandes ganham pista de caminhada, bancos, postes e quiosques; o Parque da Uva ganha também o pavilhão e o monumento do cacho de uva. Gente caminhando, correndo, sentada e na praça conforme a hora;
 - **mapa de partida** (`src/ui/MapaInicio`, `src/map/MapaTiles`, `src/map/Endereco`, estilo em `data/mapa.json`): depois de JOGAR abre um mapa de Jundiaí com cara de app de mapa, desenhado com os dados do próprio jogo (Overture Maps: ruas com nome, prédios, água e parques; lugares do Guia). Dá para buscar um endereço — o geocodificador do OpenStreetMap acha a rua e os endereços do Overture (rua, número e CEP de cada imóvel) dão o ponto exato do número — ou tocar no mapa; o jogo começa ali, com o André na calçada e os carros estacionados na rua. Sem escolher, começa no Dom Olívio. No celular, teclado na tela;
 - **zero alocação no sistema dentro do laço**, provado pelo teste (o Jolt usa um **pool/arena** de 32 MB reservado no início).
@@ -118,7 +119,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Táxi** (`game/Taxi`, tecla **T** dentro do táxi): passageiro acenando na calçada, destino no Guia, taxímetro
   (bandeirada + km; R$ 5,04/km bandeira 2 da Prefeitura), gorjeta, batida deixa bravo, com polícia ele desce.
 - **NPCs com nome** (`game/NamedNpcs`): funcionário de cada lugar real por perto (padeiro, frentista, caixa…), **E** conversa.
-- **Guia de Jundiaí** (tecla **G**): os 22 lugares, distância, curiosidade, marcar no GPS (coluna de luz); chegar perto mostra a curiosidade.
+- **Guia de Jundiaí** (tecla **G**): os 23 lugares, distância, curiosidade, marcar no GPS (coluna de luz); chegar perto mostra a curiosidade.
 
 ## Fase 5: HUD, som, toque, jogo salvo e versões de PC — PRONTA (Android: ver "Versão Android")
 
@@ -269,6 +270,8 @@ andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laç
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,
 0 alocações no sistema, 18 blocos do pool reaproveitados por quadro (o Jolt).
 
+No GitHub os testes rodam em 4 máquinas ao mesmo tempo (`testes` em `.github/workflows/cpp.yml`); um teste novo precisa cair em um dos quatro filtros de lá.
+
 Variáveis só de teste: `ATJ_MISSOES_DE=4,6` (intervalo de missões), `ATJ_OLHO=x,z,altura,giro,inclinação[r]` (câmera parada;
 `r` = na rua mais perto; `ponto` = no ponto de ônibus mais perto), `ATJ_FOTO_EM=2,5`, `ATJ_FOTO_PESSOAS=2`, `ATJ_HORA`, `ATJ_TELA`.
 O teste de missões salva uma foto por conversa (`cena-MM-E-L.png`) e por etapa de objeto, escolha ou perseguição (`etapa-MM-E.png`).
@@ -301,7 +304,11 @@ Dados em `data/fofoca/`. Vozes: `tools/voz/gerar.py` (só regrava o que mudou).
 ```bash
 ctest -R "fofoca|caso|bairro"                       # lógica (1.000 partidas), o caso até os dois finais, lojas e atropelamento
 ATJ_TESTE_CASO=bom ATJ_CASO=7 ./atj --teste-mapa 1200 /tmp/caso   # outro caso, com fotos das telas
+ATJ_TESTE_LUGARES=1 ./atj --teste-mapa 1200 /tmp/lugares          # entra andando em um lugar de cada tipo e usa a ação (=hospital,casa: só esses)
+ATJ_TESTE_LOJAS=catedral ./atj --teste-mapa 2400 /tmp/centro      # 10 min de gente entrando e saindo em volta de um lugar do Guia (1 = perto do Dom)
 ```
+Nos dois últimos, `ATJ_SEM_DESENHO=1` roda bem mais rápido (só desenha as fotos) e `ATJ_VER_BARREIRA=x,z` escreve o que fecha a calçada em volta de um ponto.
+O teste dos lugares também confere com raios a porta de **todos** os lugares do mapa carregado: nada pode estar entre a calçada e o salão.
 
 ## No navegador (WebAssembly)
 

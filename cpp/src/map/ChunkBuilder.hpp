@@ -22,7 +22,7 @@
 /** Trecho de rua de carro (malha viária do trânsito e posição dos carros). */
 struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; float piso = 0.15f; }; // piso: m do asfalto desenhado acima do relevo · nome: índice em ChunkData::nomesRuas
 /** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
-struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; std::string real; }; // nome: o da placa (fictício, map/Nomes); real: o do mapa, sem acento, só para saber o que é o lugar · interior: o prédio dele é explorável (world/Interiores)
+struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; std::string real; bool naPorta = false; }; // naPorta: placa do Guia levada para a porta do prédio aberto; // nome: o da placa (fictício, map/Nomes); real: o do mapa, sem acento, só para saber o que é o lugar · interior: o prédio dele é explorável (world/Interiores)
 class Guia;
 /** Nome de uma loja na fachada (render/Letreiros desenha os mais perto): centro, normal da parede e meia largura. */
 struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
@@ -70,6 +70,8 @@ struct ChunkData {
   std::vector<std::string> nomesRuas;
   static constexpr int MATA = 64;       // lado da grade da mata (12,5 m por quadradinho)
   enum : std::uint8_t { SEM_MATA, FLORESTA, LAJEDO };
+  std::vector<Vector3> casas;           // candidatas a casa do jogador (x, distância, z); `casasFeitas`: 1 = casa, 2 = e a garagem
+  int casasFeitas = 0;
   std::vector<std::uint8_t> mata;       // só nos blocos da serra (acima de 820 m): o que cobre cada quadradinho; vazio = nada
   int nBuildings = 0, nRoads = 0, nPostos = 0;
   bool ok = false;
@@ -107,6 +109,11 @@ private:
   using TileP = std::shared_ptr<const MVT::Tile>;
   TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
   struct Obra; // dados temporários da montagem de um bloco (contornos de prédio, calçadas e árvores a pôr)
+  struct Vizinhos; // prédios em volta de um lugar que vai abrir
+  /** Casa e garagem do jogador: casas comuns perto do Dom, de frente para a rua (candidatas em ordem de distância). */
+  void candidatasCasa(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
+  /** Terminais de ônibus: o mapa só tem o nome e o ponto; a plataforma coberta vai no vão livre mais perto. */
+  void terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista);
   /** Mata, lajedos e córregos da serra (world/Serra cuida do horizonte): polígonos de cobertura do Overture. */
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
@@ -116,11 +123,12 @@ private:
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o);
   /** Toldo, letreiro e rampa da porta de um prédio explorável (malha dos prédios + colisão). */
-  void fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float chaoRua,
-                     const std::vector<Vector3> &pts);
+  void fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float ateRua, InteriorInfo &info,
+                     const std::vector<Vector3> &pts, const Vizinhos &viz);
   struct PredioBox { float x0, z0, x1, z1; };
   void letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, float gmin, int portaAresta, float portaU, float chaoY);
-  void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area);
+  struct Vao { int aresta; float u, topo; }; // porta de um lugar explorável: aresta do contorno (-1 = nenhuma), onde nela e até que altura
+  void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta);
   void urbanizar(ChunkData &c, const Obra &o);
   void mobiliar(ChunkData &c, Obra &o, Mobiliario::Peca p, float x, float y, float z, float fx, float fz);
   void mobiliarNaPista(ChunkData &c, Obra &o, std::size_t trecho, const std::function<bool(float, float, float)> &naPista);

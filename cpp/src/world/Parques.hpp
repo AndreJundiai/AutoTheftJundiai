@@ -3,6 +3,8 @@
 #include "raylib.h"
 #include <cstdint>
 #include <string>
+#include <algorithm>
+#include <functional>
 #include <vector>
 
 class Terrain;
@@ -21,12 +23,14 @@ class Terrain;
 struct ParqueEspecial {
   std::string nome, lugar;          // nome no HUD; id do lugar no Guia (LugaresJundiai.json)
   std::vector<std::string> palavras; // casam com o nome da área (sem acento, minúsculo)
-  bool monumentoUva = false, pavilhao = false;
+  bool monumentoUva = false, pavilhao = false, estufa = false; // estufa: de vidro, com canteiros de flores em volta da praça
+  float raio = 0;                   // 0 = o do catálogo
   int pessoasDia = 0;
 };
 
 /** Catálogo lido de parques.json (uma vez; depois só leitura, inclusive pelas threads). */
 struct CatalogoParques {
+  float raioMax() const { float r = raio; for (const ParqueEspecial &e : especiais) r = std::max(r, e.raio); return r; }
   bool carregar(const std::string &caminho);
   float raio = 1600.f, areaMin = 5000.f, recuo = 9.f, bancoCada = 16.f;
   Color pista{176, 96, 78, 255};
@@ -36,6 +40,7 @@ struct CatalogoParques {
 
 /** Pontos de jogo de um parque montado (coordenadas do mundo). */
 struct ParqueInfo {
+  bool temEstufa = false; float estufaX = 0, estufaZ = 0; // as árvores sorteadas não caem em cima dela nem dos canteiros
   static constexpr int MAX_PISTA = 64, MAX_BANCOS = 24;
   struct Banco { float x, z, yaw; };
   std::string nome;                  // "Parque da Uva" ou o nome da área (pode ser vazio)
@@ -59,6 +64,6 @@ namespace ParqueGeo {
  * Monta pista, bancos, postes, quiosques (e, se especial, pavilhão e monumento) do parque de contorno `pts`
  * (y ignorado). Malha em `m` (iluminada pelo sol), colisão em cv/ci. False (nada escrito) se não cabe a pista.
  */
-bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Vector3> &pts, int especial, std::uint32_t semente,
+bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Vector3> &pts, int especial, std::uint32_t semente, const std::function<bool(float, float)> &livre,
             MeshData &m, std::vector<float> &cv, std::vector<std::uint32_t> &ci, ParqueInfo &info);
 }

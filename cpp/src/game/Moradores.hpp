@@ -20,7 +20,7 @@ class Peds; class RoadGraph; class Streamer; class Baloes; class Multidao;
  */
 class Moradores {
 public:
-  static constexpr int N = Fofoca::N, LUGARES = Fofoca::LUGARES, CAMINHO = 160, DONO = 5000;
+  static constexpr int N = Fofoca::N, LUGARES = Fofoca::LUGARES, CAMINHO = 160, DONO = 5000, BALCAO = N; // BALCAO: quem atende num lugar também tem fila de voz e balão
   enum Estado : std::uint8_t { NO_LUGAR, ANDANDO, ONIBUS, EM_CASA, HOSPITAL };
   struct Pessoa { std::string id, nome, com, oficio, oi; bool mulher = false; Voz::Jeito voz{'f', 1.f}; std::string modelo; std::vector<std::string> prefere[3]; int variante = 0; };
   struct Lugar { float x = 0, z = 0, rumo = 0; int tipo = -1; char nome[64]{}; std::string onde; };
@@ -66,6 +66,10 @@ public:
   void falarFonte(int i, int fonte);
   void falarSegredo(int i, int segredo);
   void falarOi(int i) { dizer(i, gente[std::size_t(i)].oi.c_str()); }
+  /** PONTO DE FOFOCA: quem atende em qualquer lugar da cidade conta onde viu um morador do caso — de preferência um que o jogador ainda
+   *  não conhece, e ele passa a aparecer no mapa. Uma por visita (`ponto` = identidade do lugar). Devolve se falou. */
+  bool fofocaDoBalcao(std::uint32_t ponto, Vector3 quem, Voz::Jeito v);
+  int contadas = 0; // fofocas de balcão ouvidas (teste)
   const char *texto(const char *chave) const;
   const char *ultimaFala(int i) const { return leg[std::size_t(i)]; }
   /** Onde a pessoa está ou para onde vai ("na padaria", "indo para o mercado", "no hospital"). */
@@ -105,8 +109,9 @@ private:
   Peds *rua = nullptr;
   std::array<int, N> ultimo{}; // corpo que acabou de sumir (a ambulância avisa logo depois)
   std::array<float, N> semCorpo{}, paradoHa{}, refX{}, refZ{}; std::array<unsigned, N> jaFalou{};
-  std::array<Fila, N> fila; std::array<std::array<char, 256>, N> legBuf{}; std::array<const char *, N> leg{};
-  std::array<bool, N> balaoNovo{}; std::array<float, N> balaoSeg{};
+  std::array<Fila, N + 1> fila; std::array<std::array<char, 256>, N + 1> legBuf{}; std::array<const char *, N + 1> leg{};
+  std::array<bool, N + 1> balaoNovo{}; std::array<float, N + 1> balaoSeg{};
+  std::string bcDiz, bcFoi; Vector3 posBalcao{}; Voz::Jeito vozBalcao{'f', 1.f}; std::uint32_t pontoBalcao = 0; float calmaBalcao = 0; int vezBalcao = 0, novoNoMapa = -1; // novoNoMapa: o aviso sai quando o balão some
   int contraFase = 0, contraX = -1, contraC = -1; Fofoca::Versao contraV{};
   float velocidade = 1.6f, onibusDe = 260, velOnibus = 7.5f, ficaMin = 22, ficaMax = 48, tEncontro = 4, tHospital = 45, raio = 380, tProcura = 0;
   std::uint32_t rng = 7;

@@ -17,6 +17,7 @@ void Interiores::update(float dt, float px, float pz, const Streamer &mapa) {
   float d2[K]; nAtivos = 0; nCarregados = 0; dentro = nullptr;
   mapa.forEachInterior([&](const InteriorInfo &in) {
     ++nCarregados;
+    if (const TipoInterior &tp = cat.tipos[std::size_t(in.tipo)]; tp.propria) minhas[tp.efeito == TipoInterior::GARAGEM] = {in.portaX, in.portaZ};
     const float dx = in.cx - px, dz = in.cz - pz, d = std::sqrt(dx * dx + dz * dz) - in.raio;
     if (d < 0.5f && in.dentro(px, pz)) dentro = &in;
     if (d > RAIO) return;
@@ -27,15 +28,18 @@ void Interiores::update(float dt, float px, float pz, const Streamer &mapa) {
   });
 }
 
+int Interiores::quemAtende(const InteriorInfo &in, const NamedNpcs &npcs) {
+  for (int i = 0; i < NamedNpcs::N; ++i) if (npcs.act[std::size_t(i)] && std::fabs(npcs.x[std::size_t(i)] - in.atX) + std::fabs(npcs.z[std::size_t(i)] - in.atZ) < 0.6f) return i;
+  return -1;
+}
+
 void Interiores::draw(const Peds &peds, const Material &mat, const NamedNpcs &npcs, Vector3 cam) const {
   for (int a = 0; a < nAtivos; ++a) {
     const InteriorInfo &in = *ativo[a];
     if ((in.cx - cam.x) * (in.cx - cam.x) + (in.cz - cam.z) * (in.cz - cam.z) > (in.raio + 35.f) * (in.raio + 35.f)) continue;
     const TipoInterior &tp = cat.tipos[std::size_t(in.tipo)];
     // atendente genérico se o NPC com nome não estiver no balcão
-    bool temNpc = false;
-    for (int i = 0; i < NamedNpcs::N; ++i) if (npcs.act[std::size_t(i)] && std::fabs(npcs.x[std::size_t(i)] - in.atX) + std::fabs(npcs.z[std::size_t(i)] - in.atZ) < 0.6f) temNpc = true;
-    if (!temNpc) peds.drawStatic(mat, in.atX, in.chaoY, in.atZ, in.atYaw, int(in.semente % 24u), 0.f, true);
+    if (!tp.propria && quemAtende(in, npcs) < 0) peds.drawStatic(mat, in.atX, in.chaoY, in.atZ, in.atYaw, varianteAtende(in), 0.f, true);
     // clientes: animados pela hora (sem estado por pessoa)
     const int n = int(float(std::min(in.nVagas, tp.clientes)) * movimentoLoja(hora, in.comida) + 0.5f); // cheio no almoço, vazio de madrugada
     for (int i = 0; i < n; ++i) {
@@ -90,17 +94,19 @@ bool Interiores::usar(float px, float pz, float &dinheiro, float &vida, char *ms
   const InteriorInfo &in = *ativo[a];
   const TipoInterior &tp = cat.tipos[std::size_t(in.tipo)];
   if (tp.acaoTexto.empty()) return false;
+  onde = &in;
   if (tp.espera > 0) { // saque: uma vez a cada `espera` segundos por lugar
     Espera *e = nullptr;
     for (Espera &q : espera) if (q.sem == in.semente) e = &q;
-    if (e && t < e->ate) { std::snprintf(msg, cap, "Limite de saque atingido. Volte daqui a %.0f s.", double(e->ate - t)); return true; }
+    if (e && t < e->ate) { if (tp.acaoEspera.empty()) std::snprintf(msg, cap, "Limite de saque atingido. Volte daqui a %.0f s.", double(e->ate - t)); else std::snprintf(msg, cap, "%s", tp.acaoEspera.c_str()); return true; }
     if (!e) { e = &espera[0]; for (Espera &q : espera) if (q.ate < e->ate) e = &q; }
     e->sem = in.semente; e->ate = t + tp.espera;
   }
   if (tp.preco > dinheiro) { std::snprintf(msg, cap, "Dinheiro insuficiente: custa R$ %.2f.", double(tp.preco)); return true; }
   dinheiro -= tp.preco;
+  if (tp.efeito == TipoInterior::CONSERTO || tp.efeito == TipoInterior::DESCANSO || tp.efeito == TipoInterior::GARAGEM) { pedido = tp.efeito; pago = tp.preco; }
   if (tp.efeito == TipoInterior::DINHEIRO) dinheiro += tp.valor;
-  else vida = std::min(100.f, vida + tp.valor);
+  else if (tp.efeito != TipoInterior::NADA) vida = std::min(100.f, vida + tp.valor);
   std::snprintf(msg, cap, "%s", tp.acaoMsg.c_str());
   return true;
 }

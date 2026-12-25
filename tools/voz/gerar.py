@@ -70,6 +70,7 @@ def falas_do_caso(c):
     t += ['%s %s %s' % (c['radio'], q, c['ganhou']) for q in quem]
     t += ['%s %s' % (n, c['coisa']) for n in c['numeros'][3:]]
     t += list(c['lugares'].values()) + c['dias'] + ['%s %s.' % (c['fonte'], q) for q in quem[:-1]]
+    b = c['balcao']; t += ['%s %s %s' % (b['diz'], q, b['foi']) for q in quem[:-1]]
     b = c['batida']; t += ['%s %s %s' % (c['diz'], q, b['atropelou']) for q in quem + [b['voce']]] + b['quantos'] + [b['dia']]
     t += list(c['falas'].values()) + ['%s %s.' % (c['retorno'], x) for x in c['segredos']]
     return [(v, x) for x in t for v in vozes] + [(m['voz'], m['oi']) for m in c['moradores']]

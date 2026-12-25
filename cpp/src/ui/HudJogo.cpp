@@ -97,10 +97,10 @@ void desenhar(const Ctx &c) {
   }
   // nome do lugar em que o jogador entrou (prédio explorável)
   if (c.lugarDentro) {
-    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), Hud::largura(FR, c.tipoDentro, ts)) + 36, yp = cel ? 52.f : 62.f;
-    Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + ts + 20, 190);
+    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), c.tipoDentro ? Hud::largura(FR, c.tipoDentro, ts) : 0.f) + 36, yp = cel ? 52.f : 62.f;
+    Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + (c.tipoDentro ? ts + 20 : 15), 190);
     Hud::textoCentro(FB, c.lugarDentro, W / 2.f, yp + 7, tp, Color{255, 212, 0, 255});
-    Hud::textoCentro(FR, c.tipoDentro, W / 2.f, yp + 11 + tp, ts, LIGHTGRAY);
+    if (c.tipoDentro) Hud::textoCentro(FR, c.tipoDentro, W / 2.f, yp + 11 + tp, ts, LIGHTGRAY);
   }
   if (!cel) Hud::texto(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), W - 22 - Hud::largura(FR, TextFormat("%d FPS  ·  F3 info", GetFPS()), 14), 90, 14, Color{220, 220, 220, 190});
   // painel de depuração (F3)
@@ -182,7 +182,7 @@ void desenhar(const Ctx &c) {
   }
   // aviso rápido (baixo, centro)
   if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão
-    const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = std::fmax(H * 0.18f, yEsq + 4);
+    const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = std::fmax(std::fmax(H * 0.18f, yEsq + 4), c.lugarDentro ? 104.f : 0.f); // dentro de um lugar, abaixo do nome dele
     Hud::quebrar(FB, toast, W / 2.f - lw / 2, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
   else if (toastT > 0 && toast[0]) { const float lw = Hud::largura(FR, toast, 18) + 36; Hud::cartao(W / 2.f - lw / 2, H - 150, lw, 36, 200); Hud::textoCentro(FR, toast, W / 2.f, H - 142, 18, Color{150, 240, 130, 255}); }
   // diálogo com NPC / convite para falar

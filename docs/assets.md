@@ -57,8 +57,8 @@ Detalhes em `public/models/pessoas/CREDITOS.md`. Nada foi tirado de outros jogos
 - pl_mpeg (Dominic Szablewski, MIT, commit `c871f2b`): toca o `.mpg` no PC e no Android.
 - Loja, folhagem, pedra, piso, vitrine e carrinhos: feitos em código neste repositório, sem arquivo de terceiros.
 
-## Vozes (2026-12-24)
+## Vozes (2026-12-25)
 
-- `cpp/data/fofoca/vozes.bin`: 687 falas sintéticas em português, 10,1 MB, 21 minutos, geradas por `tools/voz/gerar.py`.
+- `cpp/data/fofoca/vozes.bin`: 719 falas sintéticas em português, 10,5 MB, 22 minutos, geradas por `tools/voz/gerar.py`.
 - Modelo Kokoro-82M (hexgrad, Apache 2.0) com o programa kokoro-onnx (MIT). Vozes prontas do modelo (`pf_dora`, `pm_alex`, `pm_santa`); nenhuma imita pessoa conhecida.
 - O crédito aparece na tela de título. O modelo não vai no jogo, só o som gerado.

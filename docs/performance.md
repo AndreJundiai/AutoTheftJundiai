@@ -143,6 +143,18 @@ Celular emulado no navegador (800 × 360, sem placa de vídeo), 24 s de jogo: 12
 
 Qualidade mínima, 800 × 360, sem placa de vídeo: 29,6 e 31,4 ms por quadro olhando para a serra, 29,2 e 29,8 sem ela (`ATJ_SEM_SERRA=1`); no meio da mata, 24,8 a 25,9 ms. Celular emulado no navegador: 13,1 e 11,3 quadros/s.
 
+## Os outros lugares (Fase 4, 2026-12-25)
+
+Qualidade mínima, 800 × 360, sem placa de vídeo, duas medidas de cada versão, alternadas. "Antes" é a versão publicada `cpp-v52`.
+
+| Onde | Quadro médio antes | depois | Memória de pico antes | depois | Montar um bloco antes | depois |
+|---|---|---|---|---|---|---|
+| Dom Olívio | 46,9 ms | 46,8 ms | 1.168 MB | 1.154 MB | 722 ms | 636 ms |
+| Catedral | 45,8 ms | 46,2 ms | 1.158 MB | 1.187 MB | 789 ms | 609 ms |
+
+- Quadro e memória: a diferença é menor que a variação entre duas medidas iguais.
+- Os blocos montam mais rápido porque 2.632 dos 35.000 prédios (7,5%) eram montados e desenhados duas vezes, na emenda entre dois ladrilhos do mapa. Agora, uma vez só.
+
 ## Como medir no seu computador
 
 1. Jogue e aperte **F3**: aparece o painel com o tempo de quadro. O log em `logs/` grava o desempenho a cada 60 s.

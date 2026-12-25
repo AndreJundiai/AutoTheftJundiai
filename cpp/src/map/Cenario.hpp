@@ -31,6 +31,8 @@ void frente(MeshData &m, Vector3 a, Vector3 b, float nx, float nz, Frente tipo, 
 void carro(Dupla d, float x, float y, float z, float yaw, Color cor, bool suv);
 /** Ponto de ônibus: cobertura, banco e totem; (dx,dz) aponta para a rua. */
 void pontoOnibus(Dupla d, float x, float y, float z, float dx, float dz);
+/** Um módulo de 5 m da plataforma coberta do terminal, ao longo de (ex,ez): piso em `y` no começo e `y2` no fim, teto em `teto`. */
+void terminalModulo(Dupla d, float x, float z, float ex, float ez, float y, float y2, float teto, bool banco);
 void lixeira(MeshData &perto, float x, float y, float z);
 void caixaDagua(Dupla d, float x, float y, float z, float r);
 /** Antena parabólica pequena na laje. */

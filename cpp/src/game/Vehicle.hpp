@@ -74,6 +74,7 @@ public:
   void drawVidros(Physics &phys, const Material &mat) const;
   /** O que se vê do carro: portas, volante, freio, setas e amassados. */
   ModelosCarro::Pose pose() const;
+  bool amassado() const { return dano[0] + dano[1] + dano[2] + dano[3] > 0.01f; }
   void consertar() { for (float &d : dano) d = 0; }
   /** `longe`: versão simples do modelo (mapa de sombra, carro distante). */
   void draw(Physics &phys, const Material &mat, bool longe = false) const;

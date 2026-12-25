@@ -1,5 +1,5 @@
 {
-  "_sobre": "O CASO DA FOFOCA (cpp/src/game/Moradores e Fofoca): moradores FICTÍCIOS, falas e valores. As falas viram som em tools/voz/gerar.py (falas_do_caso): mudou um texto aqui, gere de novo. 'modelo': arquivo em public/models/pessoas. 'voz': f, m ou s e a afinação. 'prefere': tipos de lugar (interiores.json) por período do dia.",
+  "_sobre": "O CASO DA FOFOCA (cpp/src/game/Moradores e Fofoca): moradores FICTÍCIOS, falas e valores. As falas viram som em tools/voz/gerar.py (falas_do_caso): mudou um texto aqui, gere de novo. 'balcao': quem atende em qualquer lugar conta onde viu um morador (diz + morador + foi + lugar). 'modelo': arquivo em public/models/pessoas. 'voz': f, m ou s e a afinação. 'prefere': tipos de lugar (interiores.json) por período do dia.",
   "moradores": [
     { "id": "cida", "nome": "Cida", "com": "a Cida", "oficio": "salgadeira", "mulher": true, "modelo": "multidao_04", "voz": "f", "afinacao": 0.97,
       "oi": "Oi, bem! Senta um pouco, que eu estou com a língua coçando.", "manha": ["padaria", "mercado"], "tarde": ["lanchonete", "mercado"], "noite": ["bar", "restaurante"] },
@@ -24,10 +24,11 @@
   "diz": "Diz que", "radio": "No rádio falaram que", "ganhou": "ganhou",
   "coisa": "caixas de uva",
   "numeros": ["nenhuma", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove", "vinte", "vinte e uma", "vinte e duas", "vinte e três", "vinte e quatro", "vinte e cinco", "vinte e seis", "vinte e sete", "vinte e oito", "vinte e nove", "trinta"],
-  "lugares": { "banco": "lá no banco", "farmacia": "lá na farmácia", "padaria": "lá na padaria", "restaurante": "lá no restaurante", "lanchonete": "lá na lanchonete", "bar": "lá no bar", "posto": "lá no posto", "mercado": "lá no mercado", "loja": "lá na loja" },
+  "lugares": { "banco": "lá no banco", "farmacia": "lá na farmácia", "padaria": "lá na padaria", "restaurante": "lá no restaurante", "lanchonete": "lá na lanchonete", "bar": "lá no bar", "posto": "lá no posto", "mercado": "lá no mercado", "loja": "lá na loja", "oficina": "lá na oficina", "roupas": "lá na loja de roupas" },
   "dias": ["no domingo.", "na segunda.", "na terça.", "na quarta.", "na quinta.", "na sexta.", "no sábado."],
   "batida": { "voce": "você", "atropelou": "atropelou", "quantos": ["uma pessoa", "duas pessoas", "seis pessoas"], "dia": "hoje mesmo." },
   "fonte": "Quem me contou foi",
+  "balcao": { "diz": "Olha,", "foi": "foi" },
   "falas": {
     "nada": "Boato? Ainda não ouvi nada não, ué.",
     "desconfia": "Ué, disseram por aí que foi você que inventou essa história. Vou pensar se falo com você.",

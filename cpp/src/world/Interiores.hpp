@@ -19,14 +19,16 @@
 
 /** Um tipo de interior (uma entrada de interiores.json). */
 struct TipoInterior {
-  enum Layout : std::uint8_t { PRATELEIRAS, MESAS, ATENDIMENTO, VITRINE };
-  enum Efeito : std::uint8_t { VIDA, DINHEIRO };
+  enum Layout : std::uint8_t { PRATELEIRAS, MESAS, ATENDIMENTO, VITRINE, OFICINA, ARARAS, HOSPITAL, DELEGACIA, PLATEIA, CASA };
+  enum Efeito : std::uint8_t { VIDA, DINHEIRO, CONSERTO, DESCANSO, GARAGEM, NADA }; // CONSERTO, DESCANSO e GARAGEM quem cumpre é o jogo (Interiores::pedido)
   std::string id, nome;
-  std::vector<std::string> palavras;
+  std::vector<std::string> palavras, comeca, permite; // permite: palavras de `excluir` que não barram este tipo
+  float raio = 0, areaMax = 0;                // 0 = os do catálogo
+  bool propria = false;                       // casa e garagem do jogador
   Layout layout = PRATELEIRAS;
   Color piso{}, parede{}, destaque{}, balcao{}, detalhe{};
   std::vector<Color> produtos;
-  std::string acaoTexto, acaoMsg;
+  std::string acaoTexto, acaoMsg, acaoEspera;
   float preco = 0, valor = 0, espera = 0; // espera: segundos até poder repetir a ação (saque)
   Efeito efeito = VIDA;
   int clientes = 3;
@@ -35,10 +37,14 @@ struct TipoInterior {
 /** Catálogo lido de interiores.json (uma vez, fora do laço; depois só leitura, inclusive pelas threads). */
 class CatalogoInteriores {
 public:
-  bool carregar(const std::string &caminho);
-  /** Tipo cujo alguma palavra aparece em `texto` (sem acento, minúsculo) no começo de uma palavra; -1 se nenhum
+  bool carregar(const std::string &caminho, bool fraco = false); // fraco: aparelho modesto usa 'raio_fraco_m' (menos memória)
+  /** Tipo cujo `nome` começa como em `comeca`, ou cuja alguma palavra aparece na categoria ou no nome (sem acento, minúsculo) no começo de uma palavra; -1 se nenhum
    *  ou se o texto tem uma palavra de `excluir`. */
-  int tipoDe(const std::string &texto) const;
+  int tipoDe(const std::string &categoria, const std::string &nome) const;
+  float raioDe(int t) const { const float r = tipos[std::size_t(t)].raio; return r > 0 ? r : raio; }
+  float areaDe(int t) const { const float a = tipos[std::size_t(t)].areaMax; return a > 0 ? a : areaMax; }
+  /** Tipo pelo id; -1 se não há. */
+  int id(const char *q) const { for (std::size_t i = 0; i < tipos.size(); ++i) if (tipos[i].id == q) return int(i); return -1; }
   std::vector<TipoInterior> tipos;
   std::vector<std::string> excluir; // lugares com estas palavras nunca abrem (clínica, escritório, academia…)
   float raio = 900.f, areaMin = 35.f, areaMax = 3500.f;
@@ -53,7 +59,9 @@ struct InteriorInfo {
   int tipo = -1; bool comida = false; // comida: enche na hora do almoço
   std::string nome;                 // nome do lugar (placa e HUD)
   float portaX = 0, portaZ = 0;     // vão da porta (no plano da fachada)
-  float foraX = 0, foraZ = 0;       // um passo para fora da porta, na calçada
+  float nx = 0, nz = 0;             // normal da porta, para dentro
+  float foraX = 0, foraZ = 0;       // um passo para fora da porta, na calçada (ou o pé da rampa)
+  float patamar = 0;                // rampa encostada na fachada: meia largura do patamar em frente à porta (0 = degrau ou rampa reta)
   float chaoY = 0;                  // altura do piso
   float atX = 0, atZ = 0, atYaw = 0; // atendente atrás do balcão
   float acX = 0, acZ = 0;           // onde o jogador faz a ação (frente do balcão ou caixa eletrônico)
@@ -91,6 +99,8 @@ namespace InteriorGeo {
  */
 bool montar(const CatalogoInteriores &cat, int tipo, const std::vector<Vector3> &pts, int aresta, float portaU, float chaoY, float tetoY,
             std::uint32_t semente, MalhaInterior &out, std::vector<float> &cv, std::vector<std::uint32_t> &ci, InteriorInfo &info);
+/** Quanto a porta no meio da aresta serve para um salão grande (m² aproveitáveis; 0 = não dá no salão). */
+float nota(const std::vector<Vector3> &pts, int aresta, float portaU);
 /** Largura e altura do vão da porta (a parede de fora do prédio é recortada com estas medidas). */
 constexpr float PORTA_L = 1.8f, PORTA_H = 2.5f;
 }

@@ -116,3 +116,22 @@ Três mudanças para nos afastar dele:
 - **Bichos:** quati, serelepe e bugio, os três presentes nas listas de fauna da serra. Fogem de quem chega perto; não dá para ferir.
 - **Comparação com fotos:** olhei quatro fotos do site da prefeitura (vista do alto e copa vista de cima), só como referência. Mudei duas coisas por causa delas: a copa ficou fechada e os morros ao longe, azul-acinzentados. Não achei uma foto tirada do mesmo ponto e ângulo de uma vista do jogo; a comparação lado a lado no mesmo ângulo **não foi feita**.
 - **Como ver:** da cidade, olhe para o sudoeste. No Guia, "Serra do Japi" leva até a placa.
+
+## 8. Como ficou (Fase 4: os outros lugares)
+
+**O que entrou**
+- **Hospital, delegacia, Teatro Polytheama e Catedral**, por dentro e no prédio de verdade; **oficina** e **loja de roupas** no bairro; a **sua casa** e a **sua garagem**; estufa no Jardim Botânico; Terminal Central no Guia.
+- São 17 tipos de lugar. A pessoa entra pela porta, anda até o balcão e usa: atendimento no hospital, conserto na oficina, ensaio no teatro, dormir em casa até as 7h.
+- **Todo balcão virou ponto de fofoca.** Quem atende conta onde viu um morador do caso, com voz e legenda, e ele passa a aparecer no mapa. Vale uma fofoca por visita. Funcionários dos lugares do Guia também contam, na segunda conversa.
+
+**Como funciona por dentro**
+- O boato em si continua passando só entre os seis moradores, em cinco lugares a até 380 m do Dom Olívio. Hospital, delegacia, teatro e catedral informam, mas não são parada de boato: ficam longe demais para um caso de 10 a 15 minutos.
+- A balconista não diz quem mentiu nem repete o boato; só diz onde a pessoa está. A solução única do caso não muda.
+- Os lugares são escolhidos em tempo de execução, pelo nome e pelo tipo no Overture. Nenhuma coordenada fica no jogo.
+
+**Mapa da prefeitura (GeoJundiaí):** não foi usado. Falta a autorização por escrito; o mapa atual (Overture/OpenStreetMap) continua.
+
+**O que ainda não está bom**
+- Cerca de 1 em cada 4 lugares candidatos continua fechado: o piso ficaria mais de 1,6 m acima da rua.
+- Trechos de rua perto da emenda entre dois ladrilhos do mapa aparecem repetidos (até 18% num bloco). Não mexi: juntar as pontas altera a rede do trânsito.
+

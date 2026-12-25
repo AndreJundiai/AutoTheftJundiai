@@ -305,7 +305,8 @@ void Streamer::drawSigns(const Camera3D &cam, const Texture2D *tex, int nTex) co
     const float d = std::hypot(p.x - cam.position.x, p.z - cam.position.z);
     if (d > 320.f) continue;
     const float g = ter.height(p.x, p.z);
-    DrawCylinder({p.x, g, p.z}, 0.12f, 0.12f, 3.2f, 8, Color{90, 92, 96, 255});                      // poste
-    DrawBillboard(cam, tex[p.lugar], {p.x, g + 4.0f, p.z}, 3.6f, WHITE);                                // placa marrom com o nome
+    const float tam = p.naPorta ? 1.1f + 2.5f * std::clamp((d - 30.f) / 60.f, 0.f, 1.f) : 3.6f; // altura da placa (a largura é 2,7×): ao lado de uma porta, cresce só com a distância
+    DrawCylinder({p.x, g, p.z}, 0.12f, 0.12f, 1.4f + tam * 0.5f, 8, Color{90, 92, 96, 255});           // poste
+    DrawBillboard(cam, tex[p.lugar], {p.x, g + 2.2f + tam * 0.5f, p.z}, tam, WHITE);                    // placa marrom com o nome
   }
 }

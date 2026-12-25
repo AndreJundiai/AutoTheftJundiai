@@ -26,7 +26,7 @@ constexpr float CALC_DENTRO = 0.3f, CALC_FORA = 2.8f; // faixa da calçada, medi
 constexpr float ESQUINA = 7.f;       // quanto a calçada passa da ponta do trecho: liga as esquinas e vira a faixa de pedestre
 constexpr float BEIRA = 3.4f;          // m de asfalto junto ao meio-fio: só para contornar o que fecha a calçada (custo alto); há prédio do mapa que avança 1,6 m na rua
 constexpr unsigned char AREA_BEIRA = 2; constexpr float CUSTO_BEIRA = 8.f;
-constexpr float BARREIRA = 0.38f;     // m: folga até o centro de quem passa
+constexpr float BARREIRA = 0.52f;     // m: folga até o centro de quem passa
 constexpr unsigned short FLAG_ANDAR = 1;
 
 /** Triângulos planos (y = 0) das calçadas: a altura de verdade vem do relevo na hora de desenhar. */

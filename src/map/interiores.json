@@ -1,90 +1,129 @@
 {
-  "_sobre": "Interiores exploráveis dos lugares reais (Overture places) perto do Empório Dom Olívio. O prédio do mapa ganha porta na fachada virada para a rua e o térreo é mobiliado conforme o tipo. 'palavras' casam com a categoria e o nome do lugar (sem acento, minúsculo), sempre no começo de uma palavra (as de até 3 letras, como 'bar', precisam ser a palavra inteira); a ordem importa (o primeiro que casar vence). 'layout': prateleiras | mesas | atendimento | vitrine. 'acao.efeito': vida (recupera a vida) | dinheiro (soma 'valor' em R$). Cores em #rrggbb.",
-  "raio_m": 900,
+  "_sobre": "Interiores exploráveis dos lugares reais (Overture places) perto do Empório Dom Olívio. O prédio do mapa ganha porta na fachada virada para a rua e o térreo é mobiliado conforme o tipo. 'palavras' casam com a categoria e o nome do lugar (sem acento, minúsculo), sempre no começo de uma palavra (as de até 3 letras, como 'bar', precisam ser a palavra inteira); a ordem importa (o primeiro que casar vence). 'layout': prateleiras | mesas | atendimento | vitrine | oficina | araras | hospital | delegacia | plateia | casa. 'comeca': o NOME do lugar começa assim (a categoria do mapa não serve: 'hospital' inclui consultório). 'raio_fraco_m': o raio nos aparelhos modestos (menos memória). 'permite': palavras de 'excluir' que não barram este tipo; 'raio_m' e 'area_max_m2' do tipo valem no lugar dos gerais; 'propria': não vem do nome, é uma casa comum perto do Dom escolhida em tempo de execução. 'acao.efeito': vida (recupera a vida) | dinheiro (soma 'valor' em R$) | conserto | descanso | garagem | nada. Cores em #rrggbb.",
+  "raio_m": 1900,
+  "raio_fraco_m": 900,
   "area_min_m2": 35,
   "area_max_m2": 3500,
   "excluir": ["aplicativo", "delivery_service", "software", "clinic", "clinica", "medical", "medico", "doctor", "dentist", "odonto", "hospital", "health", "saude", "gym", "fitness", "academia", "crossfit", "fight", "luta", "consult", "corretora", "insurance", "seguros", "lawyer", "advoc", "contab", "accountant", "real_estate", "imobili", "school", "escola", "colegio", "church", "igreja", "office", "escritorio", "veterin", "beauty", "salao", "barber", "nail", "estetica", "spa", "hotel", "motel", "dra", "dr"],
   "tipos": [
     {
-      "id": "banco", "nome": "Banco",
+      "id": "hospital", "nome": "Hospital", "layout": "hospital", "raio_m": 2600, "area_max_m2": 30000, "clientes": 10,
+      "palavras": ["emergency_department", "emergency_room"], "comeca": ["hospital", "pronto socorro", "pronto atendimento", "santa casa"], "permite": ["hospital", "health", "saude", "medical", "medico", "clinic", "clinica"],
+      "piso": "#dfe6e6", "parede": "#f4f8f7", "destaque": "#2f8f86", "balcao": "#ffffff", "detalhe": "#cfd8da",
+      "produtos": ["#ffffff", "#8fc7c1", "#e06060"],
+      "acao": {"texto": "pedir atendimento", "preco": 0, "efeito": "vida", "valor": 100, "espera_s": 180, "msg": "Curativo feito e pressão medida. Pode ir, e vá devagar!", "msg_espera": "Você acabou de ser atendido. Deixe a vez para quem precisa."}
+    },
+    {
+      "id": "delegacia", "nome": "Delegacia", "layout": "delegacia", "raio_m": 2600, "area_max_m2": 12000, "clientes": 5,
+      "palavras": ["distrito policial", "delegacia de policia", "delegacia de defesa", "delegacia seccional"], "permite": ["office", "escritorio"],
+      "piso": "#cfd0cc", "parede": "#e9e8e1", "destaque": "#2b3a55", "balcao": "#8a6a48", "detalhe": "#c9a23a",
+      "produtos": ["#2b3a55", "#c9a23a", "#ffffff"],
+      "acao": {"texto": "perguntar do plantão", "preco": 0, "efeito": "nada", "valor": 0, "msg": "\"Fofoca não é crime, mas acusar a pessoa errada dá confusão. Junte provas antes.\""}
+    },
+    {
+      "id": "teatro", "nome": "Teatro", "layout": "plateia", "raio_m": 2600, "area_max_m2": 12000, "clientes": 12,
+      "palavras": [], "comeca": ["teatro polytheama"], "permite": ["office"],
+      "piso": "#6d2b2b", "parede": "#e8d3a8", "destaque": "#8c1f28", "balcao": "#5a2d1c", "detalhe": "#d8a93a",
+      "produtos": ["#8c1f28", "#d8a93a"],
+      "acao": {"texto": "sentar e ver um trecho do ensaio", "preco": 10, "efeito": "vida", "valor": 30, "msg": "O ensaio estava bonito. Você saiu mais leve."}
+    },
+    {
+      "id": "catedral", "nome": "Catedral", "layout": "plateia", "raio_m": 2600, "area_max_m2": 12000, "clientes": 10,
+      "palavras": [], "comeca": ["catedral nossa senhora", "catedral de nossa senhora", "catedral diocesana"], "permite": ["church", "igreja", "office"],
+      "piso": "#c9bfae", "parede": "#f3ead2", "destaque": "#6b4a2f", "balcao": "#7a5436", "detalhe": "#d8b75a",
+      "produtos": ["#6b4a2f", "#ffffff"],
+      "acao": {"texto": "sentar um pouco em silêncio", "preco": 0, "efeito": "vida", "valor": 20, "espera_s": 120, "msg": "Um minuto de silêncio no meio da correria. Fez bem.", "msg_espera": "Você já descansou aqui há pouco."}
+    },
+    {
+      "id": "oficina", "nome": "Oficina", "layout": "oficina", "clientes": 2,
+      "palavras": ["car_repair", "auto_repair", "automotive", "mecanica", "auto center", "autocenter", "centro automotivo", "funilaria", "borracharia", "oficina mecanica", "tire"],
+      "piso": "#8f8f8c", "parede": "#dcdcd6", "destaque": "#c4511d", "balcao": "#6f7780", "detalhe": "#f0c030",
+      "produtos": ["#c4511d", "#2c3e50", "#f0c030", "#8a8f96", "#1f1f22"],
+      "acao": {"texto": "mandar arrumar a lataria do carro lá fora", "preco": 80, "efeito": "conserto", "valor": 0, "msg": "Lataria no lugar e pintura retocada!"}
+    },
+    {
+      "id": "roupas", "nome": "Loja de Roupas", "layout": "araras", "clientes": 4,
+      "palavras": ["clothing", "clothes", "shoe", "boutique", "fashion", "calcados", "roupas", "moda", "modas", "vestuario", "jeans"],
+      "piso": "#e4dccf", "parede": "#fbf6ee", "destaque": "#b0446a", "balcao": "#efe3d4", "detalhe": "#d4a017",
+      "produtos": ["#c2185b", "#1565c0", "#f5f0e6", "#2e7d32", "#f9a825", "#37474f", "#e57373"],
+      "acao": {"texto": "comprar um boné", "preco": 35, "efeito": "vida", "valor": 10, "msg": "Boné novo, sol nenhum. O pessoal da loja aprovou."}
+    },
+    {
+      "id": "banco", "nome": "Banco", "layout": "atendimento", "clientes": 7,
       "palavras": ["caixa economica", "bank", "banco", "atm", "loterica", "lottery"],
-      "layout": "atendimento",
       "piso": "#d9d4c8", "parede": "#f2f2ee", "destaque": "#1d5fa8", "balcao": "#e9e4da", "detalhe": "#f39a1e",
       "produtos": ["#1d5fa8", "#f39a1e", "#ffffff"],
-      "acao": { "texto": "sacar R$ 100 no caixa eletrônico", "preco": 0, "efeito": "dinheiro", "valor": 100, "espera_s": 120, "msg": "Saque feito. Confira o dinheiro antes de sair da agência!" },
-      "clientes": 7
+      "acao": {"texto": "sacar R$ 100 no caixa eletrônico", "preco": 0, "efeito": "dinheiro", "valor": 100, "espera_s": 120, "msg": "Saque feito. Confira o dinheiro antes de sair da agência!"}
     },
     {
-      "id": "farmacia", "nome": "Farmácia",
+      "id": "farmacia", "nome": "Farmácia", "layout": "prateleiras", "clientes": 5,
       "palavras": ["pharmacy", "chemist", "farmacia", "drogaria", "drogasil", "droga raia", "drogao", "formula", "manipulacao", "suplement", "supplement"],
-      "layout": "prateleiras",
       "piso": "#e9ecea", "parede": "#f6f8f7", "destaque": "#1f9a52", "balcao": "#ffffff", "detalhe": "#d23a3a",
       "produtos": ["#e04040", "#3a7bd5", "#f0c030", "#ffffff", "#5cb85c", "#f08cc0"],
-      "acao": { "texto": "comprar remédio e curativo", "preco": 25, "efeito": "vida", "valor": 100, "msg": "Remédio tomado e curativo feito: vida cheia de novo." },
-      "clientes": 5
+      "acao": {"texto": "comprar remédio e curativo", "preco": 25, "efeito": "vida", "valor": 100, "msg": "Remédio tomado e curativo feito: vida cheia de novo."}
     },
     {
-      "id": "padaria", "nome": "Padaria",
+      "id": "padaria", "nome": "Padaria", "layout": "vitrine", "clientes": 7,
       "palavras": ["bakery", "padaria", "panificadora", "panifica", "confeitaria"],
-      "layout": "vitrine",
       "piso": "#c9b49a", "parede": "#f3e6d0", "destaque": "#8a4b20", "balcao": "#e8dcc6", "detalhe": "#d79b45",
       "produtos": ["#c98a3e", "#e0b26a", "#8a5226", "#f2dfb4", "#b5652a"],
-      "acao": { "texto": "pedir pão na chapa e pingado", "preco": 12, "efeito": "vida", "valor": 35, "msg": "Pão na chapa com pingado: recuperou um pouco da vida." },
-      "clientes": 7
+      "acao": {"texto": "pedir pão na chapa e pingado", "preco": 12, "efeito": "vida", "valor": 35, "msg": "Pão na chapa com pingado: recuperou um pouco da vida."}
     },
     {
-      "id": "restaurante", "nome": "Restaurante",
+      "id": "restaurante", "nome": "Restaurante", "layout": "mesas", "clientes": 12,
       "palavras": ["restaurant", "restaurante", "pizz", "cantina", "churrasc", "steakhouse", "sushi", "japanese", "italian", "brazilian_restaurant", "buffet", "self service"],
-      "layout": "mesas",
       "piso": "#8e6a4c", "parede": "#efe2cf", "destaque": "#9c2f2a", "balcao": "#6b4a32", "detalhe": "#f1d48a",
       "produtos": ["#ffffff", "#c0392b", "#f1c40f", "#27ae60"],
-      "acao": { "texto": "almoçar o prato feito", "preco": 32, "efeito": "vida", "valor": 70, "msg": "PF caprichado: arroz, feijão, bife e salada. Vida recuperada." },
-      "clientes": 12
+      "acao": {"texto": "almoçar o prato feito", "preco": 32, "efeito": "vida", "valor": 70, "msg": "PF caprichado: arroz, feijão, bife e salada. Vida recuperada."}
     },
     {
-      "id": "lanchonete", "nome": "Lanchonete",
+      "id": "lanchonete", "nome": "Lanchonete", "layout": "mesas", "clientes": 10,
       "palavras": ["fast_food", "lanchonete", "lanches", "burger", "hamburg", "pastel", "cafe", "coffee", "cafeteria", "acai", "sorvete", "ice_cream", "sandwich", "food"],
-      "layout": "mesas",
       "piso": "#d8d2c4", "parede": "#fff4dc", "destaque": "#e5672a", "balcao": "#e0d6c0", "detalhe": "#2e8b57",
       "produtos": ["#e5672a", "#f4c430", "#ffffff", "#7a3b1e"],
-      "acao": { "texto": "comer um lanche com suco", "preco": 22, "efeito": "vida", "valor": 50, "msg": "X-salada e suco de laranja: bem melhor agora." },
-      "clientes": 10
+      "acao": {"texto": "comer um lanche com suco", "preco": 22, "efeito": "vida", "valor": 50, "msg": "X-salada e suco de laranja: bem melhor agora."}
     },
     {
-      "id": "bar", "nome": "Bar",
+      "id": "bar", "nome": "Bar", "layout": "mesas", "clientes": 12,
       "palavras": ["bar", "pub", "boteco", "choperia", "cervejaria", "brewery", "nightclub", "adega"],
-      "layout": "mesas",
       "piso": "#6e6258", "parede": "#d9c7a6", "destaque": "#b5341f", "balcao": "#5a3b26", "detalhe": "#e3b23c",
       "produtos": ["#e3b23c", "#2c5f2d", "#7a2e1f", "#ffffff"],
-      "acao": { "texto": "pedir porção de mandioca e guaraná", "preco": 28, "efeito": "vida", "valor": 45, "msg": "Mandioca frita e guaraná gelado. Recuperou a vida." },
-      "clientes": 12
+      "acao": {"texto": "pedir porção de mandioca e guaraná", "preco": 28, "efeito": "vida", "valor": 45, "msg": "Mandioca frita e guaraná gelado. Recuperou a vida."}
     },
     {
-      "id": "posto", "nome": "Loja do Posto",
+      "id": "posto", "nome": "Loja do Posto", "layout": "prateleiras", "clientes": 4,
       "palavras": ["gas_station", "posto", "convenience", "conveniencia"],
-      "layout": "prateleiras",
       "piso": "#d6dadd", "parede": "#f4f5f2", "destaque": "#1e804e", "balcao": "#e8ebe6", "detalhe": "#f0c030",
       "produtos": ["#e0533a", "#3a7bd5", "#f0c030", "#5cb85c", "#ffffff", "#8a4b2a"],
-      "acao": { "texto": "tomar um café e comer um salgado", "preco": 14, "efeito": "vida", "valor": 35, "msg": "Café passado na hora e um salgado: +35 de vida." },
-      "clientes": 4
+      "acao": {"texto": "tomar um café e comer um salgado", "preco": 14, "efeito": "vida", "valor": 35, "msg": "Café passado na hora e um salgado: +35 de vida."}
     },
     {
-      "id": "mercado", "nome": "Mercado",
+      "id": "mercado", "nome": "Mercado", "layout": "prateleiras", "clientes": 7,
       "palavras": ["supermarket", "grocery", "mercado", "mercearia", "atacad", "hortifruti", "emporio", "wholesale"],
-      "layout": "prateleiras",
       "piso": "#e2e0d8", "parede": "#f4f3ee", "destaque": "#c62828", "balcao": "#efefef", "detalhe": "#2e7d32",
       "produtos": ["#c62828", "#f9a825", "#2e7d32", "#1565c0", "#ffffff", "#6d4c41"],
-      "acao": { "texto": "comprar uma fruta e água", "preco": 8, "efeito": "vida", "valor": 25, "msg": "Banana e água gelada: um fôlego a mais." },
-      "clientes": 7
+      "acao": {"texto": "comprar uma fruta e água", "preco": 8, "efeito": "vida", "valor": 25, "msg": "Banana e água gelada: um fôlego a mais."}
     },
     {
-      "id": "loja", "nome": "Loja",
+      "id": "loja", "nome": "Loja", "layout": "prateleiras", "clientes": 4,
       "palavras": ["clothing", "clothes", "shoe", "boutique", "fashion", "store", "shop", "loja", "magazine", "calcados", "papelaria", "electronics", "celular", "otica", "optician", "presentes", "variedades"],
-      "layout": "prateleiras",
       "piso": "#d6d0c8", "parede": "#faf7f2", "destaque": "#5b3a8c", "balcao": "#efe9e0", "detalhe": "#d4a017",
       "produtos": ["#5b3a8c", "#c2185b", "#00897b", "#f57c00", "#ffffff", "#37474f"],
-      "acao": { "texto": "comprar um boné", "preco": 40, "efeito": "vida", "valor": 10, "msg": "Boné novo! Visual de quem conhece Jundiaí." },
-      "clientes": 4
+      "acao": {"texto": "comprar um boné", "preco": 40, "efeito": "vida", "valor": 10, "msg": "Boné novo! Visual de quem conhece Jundiaí."}
+    },
+    {
+      "id": "casa", "nome": "Sua casa", "layout": "casa", "propria": true, "clientes": 0,
+      "palavras": [],
+      "piso": "#a9825a", "parede": "#f1e7d6", "destaque": "#4f7a5b", "balcao": "#e9dcc3", "detalhe": "#c98a3e",
+      "produtos": ["#4f7a5b", "#c98a3e", "#ffffff"],
+      "acao": {"texto": "dormir até as 7h", "preco": 0, "efeito": "descanso", "valor": 100, "msg": "Bom dia! Café passado, vida nova."}
+    },
+    {
+      "id": "garagem", "nome": "Sua garagem", "layout": "oficina", "propria": true, "clientes": 0,
+      "palavras": [],
+      "piso": "#9a9a96", "parede": "#d9d6cc", "destaque": "#4f7a5b", "balcao": "#7b8288", "detalhe": "#c98a3e",
+      "produtos": ["#4f7a5b", "#2c3e50", "#c98a3e", "#8a8f96"],
+      "acao": {"texto": "trazer seu carro para a porta", "preco": 0, "efeito": "garagem", "valor": 0, "msg": "Seu carro está na porta, desamassado."}
     }
   ]
 }

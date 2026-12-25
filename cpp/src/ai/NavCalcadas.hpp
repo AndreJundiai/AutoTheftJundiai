@@ -42,6 +42,8 @@ public:
   bool update(const RoadGraph &g, float px, float pz, const class Streamer *mapa = nullptr); // mapa: bancos, muros e paredes que invadem a calçada
   /** Multidão pronta para uso (já existe uma malha). */
   bool pronta() const { return crowd != nullptr; }
+  /** Refazendo a malha numa thread agora? (os testes sem desenho esperam: o tempo do jogo corre mais que ela) */
+  bool refazendo() const { return montando; }
   /** Muda a cada troca de malha: quem guarda índices de agente precisa recriá-los. */
   std::uint32_t versao() const { return ver; }
   /** Ponto da malha mais perto de (x,z), procurando até `raio` m. Escreve o ponto em `out` (x,y,z). */

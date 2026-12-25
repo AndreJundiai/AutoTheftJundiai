@@ -2,6 +2,7 @@
   "_sobre": "NOMES FICTÍCIOS dos comércios (cpp/src/map/Nomes.cpp). O mapa real só diz ONDE existe uma farmácia; o nome da placa é inventado aqui: um prefixo do grupo + um apelido, escolhidos pelo endereço (o mesmo prédio tem sempre o mesmo nome). 'publicos': categorias de lugar público, que mantêm o nome de verdade (praça, parque, estação). 'palavras' são procuradas na categoria e no nome do mapa, sem acento e em minúsculas; vale o primeiro grupo que casar. Coincidência com um comércio existente é acaso.",
   "publicos": ["plaza", "square", "park", "museum", "library", "train_station", "bus_station", "government", "city_hall", "monument", "landmark", "theatre", "theater", "stadium", "cemetery", "bridge"],
   "grupos": [
+    { "palavras": ["distrito policial", "delegacia de policia", "delegacia de defesa", "delegacia seccional"], "prefixos": ["Delegacia"] },
     { "palavras": ["pharmacy", "chemist", "farmacia", "drogaria", "drogasil", "droga raia", "drogao", "manipulacao"], "prefixos": ["Farmácia", "Drogaria"] },
     { "palavras": ["bakery", "padaria", "panifica", "confeitaria"], "prefixos": ["Padaria", "Panificadora"] },
     { "palavras": ["pizz"], "prefixos": ["Pizzaria"] },
@@ -15,7 +16,7 @@
     { "palavras": ["bank", "banco", "atm", "caixa economica"], "prefixos": ["Banco"], "inteira": true },
     { "palavras": ["loterica", "lottery"], "prefixos": ["Lotérica"] },
     { "palavras": ["car_repair", "automotive", "mecanica", "auto center", "borracharia", "tire"], "prefixos": ["Oficina", "Auto Mecânica"] },
-    { "palavras": ["hospital", "emergency_room"], "prefixos": ["Hospital"] },
+    { "palavras": ["hospital", "emergency_department", "emergency_room"], "prefixos": ["Hospital"] },
     { "palavras": ["dentist", "odonto"], "prefixos": ["Odonto"] },
     { "palavras": ["clinic", "doctor", "medic", "health", "saude", "laborator"], "prefixos": ["Clínica"] },
     { "palavras": ["veterin", "pet"], "prefixos": ["Pet"], "inteira": true },
@@ -37,5 +38,18 @@
     { "palavras": ["store", "shop", "loja", "retail"], "prefixos": ["Loja", "Bazar"] }
   ],
   "padrao": ["Casa", "Bazar"],
+  "_tipos": "lugar explorável: o começo do nome tem de combinar com o salão (id de src/map/interiores.json); outro ramo é trocado pelo primeiro que servir",
+  "tipos": {
+    "oficina": ["Oficina", "Auto Mecânica"],
+    "roupas": ["Modas", "Boutique"],
+    "banco": ["Banco", "Lotérica"],
+    "farmacia": ["Farmácia", "Drogaria"],
+    "padaria": ["Padaria", "Panificadora"],
+    "restaurante": ["Restaurante", "Cantina", "Pizzaria"],
+    "lanchonete": ["Lanchonete", "Lanches", "Café", "Sorveteria"],
+    "bar": ["Bar", "Boteco"],
+    "posto": ["Auto Posto"],
+    "mercado": ["Mercado", "Mercearia"]
+  },
   "apelidos": ["Boa Hora", "do Ipê", "da Colina", "Três Pontes", "Sol Nascente", "Bem-te-vi", "do Sabiá", "Vento Sul", "Beira-Rio", "Flor de Maio", "Jequitibá", "Manacá", "Quaresmeira", "Pé de Serra", "Lua Cheia", "Bom Retorno", "da Ladeira", "do Coreto", "Cambuci", "Jatobá", "Pitangueira", "Jabuticaba", "Grão Dourado", "do Quintal", "da Esquina", "Primavera", "do Trilho", "Maria-Fumaça", "Niágara Rosa", "da Parreira", "do Lampião", "Cata-vento", "Bico-doce", "Tico-tico", "Coruja", "do Relógio", "da Mangueira", "Paineira", "Serra Azul", "Orvalho", "Girassol", "da Figueira", "Nhô Tonho", "Dona Cota", "Seu Quim", "Compadre", "da Comadre", "Bom Conselho", "Lavoura", "Pedra Lisa", "Neblina", "Alvorada", "do Chafariz", "Jardim Velho", "Rio Manso", "Canto do Galo", "Moinho", "Cerejeira", "Estrela-d'Alva", "Porteira"]
 }

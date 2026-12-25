@@ -256,15 +256,17 @@ set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-pega)
 add_test(NAME roteiro_pega_moto COMMAND atj --teste-mapa 24 ${CMAKE_BINARY_DIR}/teste-pega)
 set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_VEICULO=7;ATJ_PEGA=1;ATJ_FROTA=11;ATJ_QUALIDADE=0;ATJ_TELA=640x360" TIMEOUT 600)
-# bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede; atropelo em 3 velocidades, esquiva e ambulância
-foreach(t "lojas,610,ATJ_TESTE_LOJAS" "atropelo,300,ATJ_ATROPELA")
+# bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede (perto do Dom, no Centro, no hospital e no teatro); atropelo em 3 velocidades, esquiva e ambulância;
+# o jogador entra andando num lugar de cada tipo (também os do Centro), usa a ação e sai
+foreach(t "lojas,2400,ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_TESTE_LOJAS=catedral" "hospital,2400,ATJ_TESTE_LOJAS=sao-vicente" "teatro,2400,ATJ_TESTE_LOJAS=polytheama"
+          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1")
   string(REPLACE "," ";" p ${t})
   list(GET p 0 nome)
   list(GET p 1 seg)
   list(GET p 2 var)
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-${nome})
   add_test(NAME bairro_${nome} COMMAND atj --teste-mapa ${seg} ${CMAKE_BINARY_DIR}/teste-${nome})
-  set_tests_properties(bairro_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_HORA=12;ATJ_QUALIDADE=2;ATJ_TELA=320x180;ATJ_SEM_DESENHO=1;${var}=1" TIMEOUT 600)
+  set_tests_properties(bairro_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_HORA=12;ATJ_QUALIDADE=2;ATJ_TELA=320x180;ATJ_SEM_DESENHO=1;${var}" TIMEOUT 600)
 endforeach()
 # a fofoca: 1000 partidas só na lógica (solução única) e o caso jogado inteiro no mapa real até os dois finais
 add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)

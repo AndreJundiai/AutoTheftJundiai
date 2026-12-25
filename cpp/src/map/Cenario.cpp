@@ -274,6 +274,20 @@ void pontoOnibus(Dupla d, float x, float y, float z, float dx, float dz) {
   caixa(d.perto, {x + ex * 2.4f + dx * 0.3f, y + 2.6f, z + ez * 2.4f + dz * 0.3f}, ex, ez, 0.04f, 0.28f, 0.28f, Color{38, 92, 150, 255}, true);
 }
 
+void terminalModulo(Dupla d, float x, float z, float ex, float ez, float y, float y2, float teto, bool banco) {
+  const float nx = -ez, nz = ex, ym = (y + y2) * 0.5f; const Color azul{38, 92, 150, 255}, claro{226, 228, 226, 255};
+  const auto P = [&](float a, float b, float h) { return Vector3{x + ex * a + nx * b, h, z + ez * a + nz * b}; };
+  for (MeshData *m : {&d.perto, &d.longe}) {
+    m->mat = Mat::LISO; m->param = 0;
+    m->quadOut(P(-2.5f, -2.4f, y), P(2.5f, -2.4f, y2), P(2.5f, 2.4f, y2), P(-2.5f, 2.4f, y), Color{188, 186, 178, 255}, P(0, 0, ym - 5.f)); // piso da plataforma
+    caixa(*m, P(0, 0, teto + 0.12f), ex, ez, 2.52f, 0.12f, 3.0f, claro, true);                                                             // cobertura
+    for (float s : {-1.f, 1.f}) caixa(*m, P(0, s * 3.0f, teto + 0.1f), ex, ez, 2.52f, 0.24f, 0.05f, azul, true);                             // testeira
+    caixa(*m, P(0, 0, (ym + teto) * 0.5f), ex, ez, 0.12f, (teto - ym) * 0.5f + 0.1f, 0.12f, FERRO);                                         // coluna
+  }
+  for (float s : {-1.f, 1.f}) d.perto.quad2(P(-2.5f, s * 2.4f, y + 0.012f), P(2.5f, s * 2.4f, y2 + 0.012f), P(2.5f, s * 2.1f, y2 + 0.012f), P(-2.5f, s * 2.1f, y + 0.012f), Color{236, 190, 40, 255}); // faixa amarela
+  if (banco) for (float s : {-1.f, 1.f}) caixa(d.perto, P(1.4f, s * 0.45f, ym + 0.45f), ex, ez, 0.85f, 0.04f, 0.2f, azul, true);
+}
+
 void lixeira(MeshData &m, float x, float y, float z) {
   m.mat = Mat::LISO; m.param = 0;
   tronco(m, {x, y, z}, {x, y + 0.95f, z}, 0.04f, 0.04f, 4, FERRO);

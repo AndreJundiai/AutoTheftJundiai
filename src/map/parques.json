@@ -1,5 +1,5 @@
 {
-  "_sobre": "Parques vivos perto do Empório Dom Olívio: as áreas verdes reais (Overture land_use) maiores que 'area_min_m2' ganham pista de caminhada, bancos, postes, quiosques e gente (correndo, caminhando, sentada). Os 'especiais' (achados pelo nome da área ou por um lugar do Guia dentro dela) ganham também pavilhão e monumento. 'pessoas_dia' vale das 7h às 19h; 'pessoas_noite' no resto.",
+  "_sobre": "Parques vivos perto do Empório Dom Olívio: as áreas verdes reais (Overture land_use) maiores que 'area_min_m2' ganham pista de caminhada, bancos, postes, quiosques e gente (correndo, caminhando, sentada). Os 'especiais' (achados pelo nome da área ou por um lugar do Guia dentro dela) ganham também pavilhão e monumento. 'estufa' põe estufa de vidro e canteiros de flores; 'raio_m' do especial vale no lugar do geral. 'pessoas_dia' vale das 7h às 19h; 'pessoas_noite' no resto.",
   "raio_m": 1600,
   "area_min_m2": 5000,
   "recuo_pista_m": 9,
@@ -15,6 +15,14 @@
       "monumento": "uva",
       "pavilhao": true,
       "pessoas_dia": 48
+    },
+    {
+      "nome": "Jardim Botânico",
+      "lugar": "jardim-botanico",
+      "palavras": ["jardim botanico"],
+      "estufa": true,
+      "raio_m": 2600,
+      "pessoas_dia": 26
     }
   ]
 }

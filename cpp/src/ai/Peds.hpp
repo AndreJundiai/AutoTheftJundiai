@@ -61,10 +61,8 @@ public:
   /** Para o pedestre i por `seg` segundos virado para `rumo`, com o gesto `clipe` (Multidao::Clipe); depois ele
    *  segue o caminho. Só para quem está andando (ou já parado: troca o gesto). */
   void parar(int i, int clipe, float seg, float rumo, bool quemGuia = false);
-  /** Manda o pedestre i entrar na loja: `fora` = um passo antes da porta (na calçada), `porta` = o vão, `chaoY` = piso; fica `seg` s lá dentro.
+  /** Manda o pedestre i entrar no lugar: anda até um lugar livre do balcão, fica `seg` s sendo atendido e volta.
    *  Só para quem está andando, com a calçada navegável pronta e sem rua no caminho. Devolve se aceitou. */
-  bool visitar(int i, const RoadGraph &g, Vector2 fora, Vector2 porta, float chaoY, float seg);
-  /** O mesmo com o interior do mapa: anda até um lugar livre do balcão, fica `seg` s sendo atendido e volta. */
   bool visitar(int i, const RoadGraph &g, const struct InteriorInfo &in, float seg);
   /** Sendo atendido no balcão agora? */
   bool noBalcao(int i) const { return act[std::size_t(i)] && state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO && nCam[std::size_t(i)] > 0 && passoCam[std::size_t(i)] == nCam[std::size_t(i)]; }
@@ -145,7 +143,10 @@ private:
   std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};
   std::array<Visita, N> visita{};
   std::array<std::array<Vector2, 4>, N> cam{}; std::array<int, N> nCam{}, passoCam{}, lugarBalcao{}; std::array<std::uint32_t, N> lojaSem{}; std::array<float, N> balcaoYaw{};
-  std::array<float, N> foraX{}, foraZ{}, portaX{}, portaZ{}, lojaY{}, lojaT{};
+  std::array<float, N> lojaY{}, lojaT{};
+  /** Da calçada ao vão, fora da malha: calçada → pé da rampa → patamar (rampa encostada na fachada) → vão da porta. */
+  struct Entrada { Vector2 p[4]{}; int n = 0; float px = 0, pz = 0, nx = 0, nz = 0, alcance = 1, patamar = 0; };
+  std::array<Entrada, N> entrada{};
   /** Um passo da visita (etapas fora da malha de calçadas). */
   void updateVisita(int i, const RoadGraph &g, const Terrain &ter, float dt);
   std::array<float, N> piso{}, pisoAlvo{}; // altura da calçada/rua sobre o relevo (suavizada)

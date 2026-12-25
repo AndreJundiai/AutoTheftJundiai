@@ -320,6 +320,20 @@
     "E ESPORTE"
    ],
    "texto": "Centro de cultura, esporte e lazer, com programação para todas as idades."
+  },
+  {
+   "id": "terminal-central",
+   "nome": "Terminal Central",
+   "categoria": "Transporte",
+   "busca": "^terminal (urbano )?central",
+   "consultas": [
+    "Terminal Central, Jundiaí"
+   ],
+   "placa": [
+    "TERMINAL",
+    "CENTRAL"
+   ],
+   "texto": "Terminal de ônibus do Centro, onde a cidade inteira passa e conversa."
   }
  ]
 }

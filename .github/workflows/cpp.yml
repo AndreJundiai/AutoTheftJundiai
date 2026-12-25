@@ -26,8 +26,18 @@ jobs:
       - working-directory: cpp/build-es
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure -R animacao
 
-  linux:
+  # Os testes em 4 máquinas ao mesmo tempo, cada uma com a sua parte (um por um, levavam 15 minutos); não seguram a Release.
+  # Teste novo no CMake: conferir se o nome cai em uma, e só uma, das expressões abaixo.
+  testes:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { parte: basico, filtro: '^(dados|fisica|animacao|roteiro)_' }
+          - { parte: bairro, filtro: '^(bairro|fofoca|caso)_' }
+          - { parte: missoes-a, filtro: '^missoes_(1|5)-' }
+          - { parte: missoes-b, filtro: '^missoes_(9|13)-' }
     steps:
       - uses: actions/checkout@v4
       - name: Dependências (X11/OpenGL, curl, zlib, tela virtual)
@@ -36,11 +46,22 @@ jobs:
         run: |
           cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=cpp-v${{ github.run_number }}
           cmake --build cpp/build -j
-      - name: Testes (dados, roteiros, missões até o fim)
+      - name: Testes (${{ matrix.parte }})
         working-directory: cpp/build
         # ATJ_RASTREAR=1: se um quadro alocar, o teste mostra a pilha de quem alocou (para corrigir sem adivinhar)
-        run: ATJ_RASTREAR=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure
-      # o executável publicado é outro: compilado com GLIBC 2.31, para rodar também no Debian 11 e no Ubuntu 20.04 (cpp/linux/compilar.sh)
+        run: ATJ_RASTREAR=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure --no-tests=error -R '${{ matrix.filtro }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-cpp-${{ matrix.parte }}
+          path: cpp/build/teste*/*.png
+          if-no-files-found: ignore
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # o executável publicado é compilado com GLIBC 2.31, para rodar também no Debian 11 e no Ubuntu 20.04 (cpp/linux/compilar.sh)
       - name: Compilar para GLIBC 2.31 (Debian 11)
         run: |
           docker run --rm -v "$PWD:$PWD" -w "$PWD" ubuntu:20.04 bash cpp/linux/compilar.sh "$PWD/cpp/build-linux" -DATJ_VERSAO=cpp-v${{ github.run_number }}
@@ -63,14 +84,6 @@ jobs:
         with:
           name: linux
           path: AutoTheftJundiai-cpp-linux.tar.gz
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: capturas-cpp
-          path: |
-            cpp/build/teste/*.png
-            cpp/build/teste-mapa/*.png
-            cpp/build/teste-missoes/*.png
 
   windows:
     runs-on: windows-latest
@@ -145,16 +158,32 @@ jobs:
           name: android
           path: AutoTheftJundiai-cpp.apk
 
+  # O APK sai primeiro (pedido do dono: navegador e celular na frente): a Release não espera o PC nem os testes de lógica.
   release:
-    needs: [linux, windows, android]
+    needs: [android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
+        with: { name: android, path: android }
       - name: Publicar Release cpp-vN
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip android/*.apk \
+          gh release create "cpp-v${{ github.run_number }}" android/*.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
             --title "Auto Theft Jundiaí C++ v${{ github.run_number }}" \
             --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; Android 8 ou mais novo, 32 ou 64 bits, com OpenGL ES 3.0). Linux (Debian 11, Ubuntu 20.04 ou mais novo, 64 bits): extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."
+
+  # Os arquivos de PC entram na mesma Release quando ficam prontos.
+  release-pc:
+    needs: [release, linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: linux, path: linux }
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: windows }
+      - name: Juntar à Release cpp-vN
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "cpp-v${{ github.run_number }}" linux/*.tar.gz windows/*.zip --repo "${{ github.repository }}" --clobber

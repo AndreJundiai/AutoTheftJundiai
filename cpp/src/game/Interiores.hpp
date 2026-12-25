@@ -21,7 +21,7 @@ class NamedNpcs;
 class Interiores {
 public:
   /** Lê os tipos de interiores.json (fora do laço). */
-  bool carregar(const std::string &caminho) { return cat.carregar(caminho); }
+  bool carregar(const std::string &caminho, bool fraco) { return cat.carregar(caminho, fraco); }
   const CatalogoInteriores &catalogo() const { return cat; }
   /** A cada quadro: escolhe os interiores perto do jogador (até K) e em qual ele está. */
   void update(float dt, float px, float pz, const Streamer &mapa);
@@ -32,10 +32,17 @@ public:
   const char *dica(float px, float pz) const;
   /** Faz a ação (E). Mexe no dinheiro e na vida; escreve a mensagem em `msg`. Devolve true se fez algo. */
   bool usar(float px, float pz, float &dinheiro, float &vida, char *msg, std::size_t cap);
+  /** Quem está atrás do balcão: o NPC com nome (índice em NamedNpcs) ou -1 = o atendente genérico, de aparência `varianteAtende`. */
+  static int quemAtende(const InteriorInfo &in, const NamedNpcs &npcs);
+  static int varianteAtende(const InteriorInfo &in) { return int(in.semente % 24u); }
+  /** Efeito da última ação que o jogo precisa cumprir (conserto, descanso, garagem) e o lugar da última ação; quem lê, limpa com `pedidoFeito`. */
+  TipoInterior::Efeito pedido = TipoInterior::NADA; const InteriorInfo *onde = nullptr; float pago = 0;
+  void pedidoFeito() { pedido = TipoInterior::NADA; onde = nullptr; }
   /** Nome do lugar em que o jogador está (ou nullptr). */
   const char *dentroDe() const { return dentro ? dentro->nome.c_str() : nullptr; }
-  /** Tipo (nome genérico: "Farmácia") do lugar em que o jogador está (ou nullptr). */
-  const char *tipoDentro() const { return dentro ? cat.tipos[std::size_t(dentro->tipo)].nome.c_str() : nullptr; }
+  /** Tipo (nome genérico: "Farmácia") do lugar em que o jogador está; nullptr se nenhum ou se é a casa ou a garagem dele (o nome já diz tudo). */
+  const char *tipoDentro() const { return dentro && !cat.tipos[std::size_t(dentro->tipo)].propria ? cat.tipos[std::size_t(dentro->tipo)].nome.c_str() : nullptr; }
+  Vector2 minhas[2]{}; // portas da casa e da garagem do jogador (0,0 = ainda não carregou), para o minimapa
   int carregados() const { return nCarregados; }
 
 private:
