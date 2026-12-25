@@ -95,6 +95,7 @@ bool VidaRua::dizerDoTipo(int i, Peds &p, float seg) {
 void VidaRua::trabalhar(int i, Peds &p, float dt, float dist) {
   const TipoRua *q = p.tipoDe(i); const std::size_t k = std::size_t(i);
   if (!q || q->paraMax <= 0 || p.state[k] != Peds::ANDANDO || par[k] >= 0 || (parada[k] -= dt) > 0) return;
+  if (!p.naCalcada(i)) { parada[k] = 0.6f; return; } // termina de atravessar
   const float seg = q->paraMin + frand() * (q->paraMax - q->paraMin);
   parada[k] = q->andaMin + frand() * (q->andaMax - q->andaMin);
   p.parar(i, q->gesto, seg, p.yaw[k] + (frand() - 0.5f) * 1.2f); ++trabalhos;
@@ -169,7 +170,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
   if ((tCelular -= dt) <= 0) {
     tCelular = 1.1f;
     const int i = int(frand() * float(Peds::N)) % Peds::N; const std::size_t k = std::size_t(i);
-    if (p.act[k] && !p.guiado[k] && !p.ocupado(i) && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
+    if (p.act[k] && !p.guiado[k] && !p.ocupado(i) && p.naCalcada(i) && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
       const float g = frand(), seg = 6.f + frand() * 10.f;
       p.parar(i, g < 0.45f ? Multidao::TELEFONE : g < 0.75f ? Multidao::LIGACAO : g < 0.9f ? Multidao::ESPERA : Multidao::OLHAR, seg, p.yaw[k] + (frand() - 0.5f) * 1.2f);
       calma[k] = seg + 15.f; ++celulares;
@@ -180,10 +181,10 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
     tPares = 0.4f;
     for (int i = 0; i < Peds::N; ++i) {
       const std::size_t a = std::size_t(i);
-      if (!p.act[a] || p.guiado[a] || p.state[a] != Peds::ANDANDO || p.corredor[a] || par[a] >= 0 || calma[a] > 0) continue;
+      if (!p.act[a] || p.guiado[a] || p.state[a] != Peds::ANDANDO || p.corredor[a] || !p.naCalcada(int(a)) || par[a] >= 0 || calma[a] > 0) continue;
       for (int j = i + 1; j < Peds::N; ++j) {
         const std::size_t b = std::size_t(j);
-        if (!p.act[b] || p.guiado[b] || p.state[b] != Peds::ANDANDO || p.corredor[b] || par[b] >= 0 || calma[b] > 0) continue;
+        if (!p.act[b] || p.guiado[b] || p.state[b] != Peds::ANDANDO || p.corredor[b] || !p.naCalcada(int(b)) || par[b] >= 0 || calma[b] > 0) continue;
         const float dx = p.x[b] - p.x[a], dz = p.z[b] - p.z[a], d2 = dx * dx + dz * dz;
         if (d2 > 2.4f * 2.4f || d2 < 0.5f) continue;
         if (frand() > 0.7f) { calma[a] = 15; continue; } // nem todo mundo se conhece

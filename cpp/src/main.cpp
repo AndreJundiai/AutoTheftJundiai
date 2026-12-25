@@ -537,7 +537,7 @@ int main(int argc, char **argv) {
     Fog::floatu(fog.sh, fog.locDetalhe, qualidade >= 2 && !Plataforma::celular() ? 1.f : 0.f);
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
-    limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : Traffic::N;
+    limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : 32; // com 38 as ruas perto do jogador travavam; as vagas que sobram são da polícia
     transito.ajuste.detalheAte = qualidade == 0 ? 9.f : qualidade == 1 ? 14.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
     transito.ajuste.rodasAte = qualidade == 0 ? 38.f : 70.f; transito.ajuste.motoqueiroAte = qualidade == 0 ? 50.f : 80.f; // roda é um desenho a mais cada: de longe, no aparelho fraco, não se nota
     limPedestres = pedestres.limite = qualidade == 0 ? 18 : qualidade == 1 ? 28 : Peds::N;

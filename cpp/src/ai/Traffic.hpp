@@ -64,6 +64,7 @@ struct AjusteTransito {
  */
 class Traffic {
 public:
+  static constexpr float SALTO = 120.f, ENCHE = 4.f; // m num quadro só = mudou de lugar; s que a rua tem para encher de uma vez (vale também para ai/Peds)
   static constexpr int N_CORES = 11; // cores de carroceria (ai/Traffic.cpp, CORES)
   static constexpr int N = 38, MAX_POLICE = 4, PATH = 96;
   /** Quantos carros civis no máximo (celular: menos; a polícia e o alvo de missão não contam). */
@@ -153,7 +154,7 @@ private:
   std::array<float, N> tFis{}, tQuieto{}, tocou{}, desvX{}, desvZ{}, desvY{}; // tocou: m/s com que o jogador bateu (0 = não)
   std::array<Quaternion, N> rotF{};
   std::array<Vector3, N> vAntes{};
-  bool spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax);
+  bool spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax, bool aVista = false);
   void pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool snap = false);
   void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
@@ -168,6 +169,8 @@ private:
   Mesh sirenR{}, sirenB{}, sirenOff{};
   std::uint32_t graphVersion = 0, rng = 12345;
   float spawnT = 0;
+  // começo do jogo ou salto no mapa (táxi, missão): a rua enche de uma vez, também onde a câmera vê, até lotar ou acabar o tempo
+  float enche = 0, antesX = 1e9f, antesZ = 1e9f;
   float zx[MAX_ZONAS]{}, zz[MAX_ZONAS]{}, zr[MAX_ZONAS]{}, zv[MAX_ZONAS]{};
   int vaga() const; // índice livre (ou um civil comum para reaproveitar), -1 se não houver
   std::uint32_t quadro = 0; // conta os quadros (escalona o LOD de atualização entre os carros)

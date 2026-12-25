@@ -652,18 +652,20 @@ Pedido do dono: "coloca mais trânsito e mais tipos de NPCs". Medido com o mesmo
 
 | Qualidade | Carros a até 60 m, antes | agora | Pessoas a até 40 m, antes | agora |
 |---|---|---|---|---|
-| Baixa | 1,1 | 6,6 | 3,4 | 4,8 |
-| Média | 0,9 | 14,1 | 6,6 | 6,7 |
-| Alta | 1,6 | 16,6 | 8,1 | 13,0 |
+| Baixa | 1,1 | 5,8 a 9,7 | 3,4 | 4,3 a 4,5 |
+| Média | 0,9 | 14,5 a 20,5 | 6,6 | 6,0 a 11,0 |
+| Alta | 1,6 | 15,0 a 21,5 | 8,1 | 13,6 a 15,4 |
 
-Os números variam de uma rodada para outra (na baixa, de 6,6 a 10,7 carros).
+Aos 5 s de jogo já há de 12 a 26 carros a até 120 m, conforme a qualidade (antes a rua levava uns 20 s para encher).
 
 **Causa da rua vazia:** os carros existiam, mas espalhados por até 280 m. Agora nascem perto, escondidos, vindo na direção do jogador.
 
 **Pessoas:** 13 tipos com roupa, objeto, passo, horário, trabalho e falas com voz (11 modelos novos, 13 objetos, um cachorro na guia).
 
-**Achados no caminho:** o sistema de calçadas aceitava 40 pessoas contando o jogador; com a rua cheia, quem saía da loja sumia (`bairro_centro`, `bairro_hospital` e `bairro_teatro` reprovaram). Subiu para 48. As texturas novas em 1024 custavam mais memória; ficaram em 512, como as da multidão. No raspão lateral de um carro a pessoa agora só tropeça. O teste de queda media também atropelamento, porque a rua deixou de ser vazia: agora ele tira os carros de perto.
+**Achados no caminho:** o gari e o violeiro paravam para trabalhar no meio da travessia e seguravam o trânsito por até 57 s; agora ninguém para no asfalto (maior parada em 8 rodadas: 20 s). O sistema de calçadas aceitava 40 pessoas contando o jogador; com a rua cheia, quem saía da loja sumia (`bairro_centro`, `bairro_hospital` e `bairro_teatro` reprovaram). Subiu para 48. As texturas novas em 1024 custavam mais memória; ficaram em 512, como as da multidão. No raspão lateral de um carro a pessoa agora só tropeça. O teste de queda media também atropelamento, porque a rua deixou de ser vazia: agora ele tira os carros de perto.
 
-**Custo no aparelho fraco simulado** (qualidade baixa, por software, sem GPU, v54 → agora, execuções alternadas): parado no Dom 38,4 → 41,4, 40,2 → 40,5 e 39,1 → 41,9, 36,6 → 38,7 e 36,5 → 40,8 ms por quadro (cerca de 2,5 ms a mais); dirigindo 39,7 → 39,8 ms. Memória 1116 → 1156 MB. Não foi medido em celular de verdade.
+**Custo no aparelho fraco simulado** (qualidade baixa, por software, sem GPU, v54 → agora, execuções alternadas): parado no Dom 38,4 → 41,4, 40,2 → 40,5 e 39,1 → 41,9, 36,6 → 38,7 e 36,5 → 40,8 ms por quadro; na versão final 34,3 → 36,5 e 33,7 → 36,6 (cerca de 2,5 ms a mais); dirigindo 39,7 → 39,8 ms. Memória 1116 → 1156 MB. Não foi medido em celular de verdade.
 
 ![Tipos de pessoas](coletados/2026-12-25-tipos-de-pessoas.jpg)
+
+![Mesma rua, antes e depois](coletados/2026-12-25-rua-cheia.jpg)

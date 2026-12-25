@@ -64,6 +64,8 @@ public:
   std::array<int, N> tipo = [] { std::array<int, N> v{}; v.fill(-1); return v; }(); // -1 = pessoa comum
   const TipoRua *tipoDe(int i) const { return tipos && tipo[std::size_t(i)] >= 0 ? &(*tipos)[tipo[std::size_t(i)]] : nullptr; }
   /** Mãos cheias (vassoura, carrinho, guia…): não mexe no celular nem entra em loja. */
+  /** Em cima da calçada (e não atravessando): só aí alguém para, senão o trânsito trava. */
+  bool naCalcada(int i) const { return pisoAlvo[std::size_t(i)] > 0.25f; }
   bool ocupado(int i) const { const TipoRua *q = tipoDe(i); return q && q->ocupado; }
   /** Semáforos e trânsito: antes de pisar na rua, espera o sinal fechar para os carros ou a rua ficar livre. */
   const Semaforos *sinais = nullptr; const Traffic *transito = nullptr;
@@ -145,7 +147,7 @@ private:
   /** Avança a passada: 2π por ciclo, no comprimento medido do clipe (o pé não desliza). */
   void passo(int i, float dt, float v);
   int clipeAndando(int i) const;
-  bool spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Vector3 camF);
+  bool spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Vector3 camF, bool aVista = false);
   /** Põe o pedestre i na multidão do Detour (no ponto mais perto da calçada) e manda ir ao fim da quadra. */
   bool entrarNaMalha(int i, const RoadGraph &g);
   /** Destino: ponta da calçada no fim da aresta atual (lado `side`). */
@@ -173,5 +175,7 @@ private:
   Mesh torso[6]{}, legs[4]{}, arms[6]{};
   std::uint32_t graphVersion = 0, rng = 777;
   float spawnT = 0;
+  // começo do jogo ou salto no mapa (táxi, missão): a rua enche de uma vez, também onde a câmera vê, até lotar ou acabar o tempo
+  float enche = 0, antesX = 1e9f, antesZ = 1e9f;
   float frand() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) * (1.f / 16777216.f); }
 };

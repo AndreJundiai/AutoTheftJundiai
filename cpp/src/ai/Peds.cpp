@@ -54,15 +54,15 @@ void Peds::init() {
 }
 void Peds::unload() { for (Mesh &m : torso) UnloadMesh(m); for (Mesh &m : arms) UnloadMesh(m); for (Mesh &m : legs) UnloadMesh(m); }
 
-bool Peds::spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Vector3 camF) {
+bool Peds::spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Vector3 camF, bool aVista) {
   for (int tries = 0; tries < 10; ++tries) {
-    const float a = frand() * 2 * PI, r = ajuste.nasceDe + frand() * (ajuste.nasceAte - ajuste.nasceDe);
+    const float a = frand() * 2 * PI, de = aVista ? 9.f : ajuste.nasceDe, r = de + frand() * (ajuste.nasceAte - de);
     const float sx = px + std::cos(a) * r, sz = pz + std::sin(a) * r;
     float tt;
     const int e = g.nearestEdge(sx, sz, tt, 40.f);
     if (e < 0 || g.edges[std::size_t(e)].len < 4 || g.edges[std::size_t(e)].w < 5.5f) continue; // calçada de rua de verdade
     { const RoadGraph::Edge &E = g.edges[std::size_t(e)]; const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b]; const float u = tt / E.len, qx = A.x + (B.x - A.x) * u, qz = A.z + (B.z - A.z) * u, vx = qx - px, vz = qz - pz, vl = std::sqrt(vx * vx + vz * vz) + 1e-3f;
-      if (vl < 18.f || ((vx * camF.x + vz * camF.z) / vl > 0.3f && vl < 100.f && !(fisica && transito && transito->escondido(*fisica, ter, px, pz, qx, qz)))) continue; } // não aparece na frente da câmera
+      if (vl < (aVista ? 7.f : 18.f) || (!aVista && (vx * camF.x + vz * camF.z) / vl > 0.3f && vl < 100.f && !(fisica && transito && transito->escondido(*fisica, ter, px, pz, qx, qz)))) continue; } // não aparece na frente da câmera
     guiado[i] = false; varFixa[i] = -1; act[i] = true; state[i] = ANDANDO; edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1; side[i] = frand() < 0.5f ? 1 : -1;
     t[i] = dir[i] > 0 ? tt : g.edges[std::size_t(e)].len - tt; corredor[i] = frand() < 0.10f; speed[i] = corredor[i] ? 2.5f + frand() * 0.5f : 1.0f + frand() * 0.6f; phase[i] = frand() * 6;
     shirt[i] = int(frand() * 6) % 6; pants[i] = int(frand() * 4) % 4; timer[i] = 0; golpes[i] = 0; levanta[i] = false; pulo[i] = tropeco[i] = esquivaCD[i] = 0; fora[i] = false; socorrido[i] = naMaca[i] = false;
@@ -103,7 +103,10 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
       if (ag[i] >= 0) mirar(i, g);
     }
   }
-  if ((spawnT -= dt) <= 0 && active() < limite) { spawnT = 0.25f; for (int i = 0; i < N; ++i) if (!act[i]) { spawn(i, g, ter, px, pz, camF); break; } }
+  if (std::hypot(px - antesX, pz - antesZ) > Traffic::SALTO) enche = Traffic::ENCHE;
+  antesX = px; antesZ = pz;
+  if ((enche -= dt) > 0) { if (active() >= limite) enche = 0; else spawnT = 0; }
+  if ((spawnT -= dt) <= 0 && active() < limite) { spawnT = 0.25f; for (int i = 0; i < N; ++i) if (!act[i]) { spawn(i, g, ter, px, pz, camF, enche > 0); break; } }
   if (nav && nav->pronta()) { updateNav(g, ter, w, bus, dt, px, pz, cx, cz, cv, camF); return; }
   const bool driving = cv >= 0;
   for (int i = 0; i < N; ++i) {
@@ -420,6 +423,7 @@ void Peds::parar(int i, int clipe, float seg, float r, bool quemGuia) {
   if (i < 0 || i >= N || !act[i] || (guiado[i] && !quemGuia) || (state[i] != ANDANDO && state[i] != PARADO)) return;
   if (ocupado(i) && clipe != Multidao::REAGIR && clipe != Multidao::OLHAR && clipe != Multidao::ESPERA) clipe = Multidao::PARADO; // com as mãos cheias não gesticula
   if (state[i] != PARADO || gesto[i] != clipe) phase[i] = 0;
+  if (!guiado[i] && !naCalcada(i)) seg = std::min(seg, 1.2f); // no meio da travessia, só um instante
   state[i] = PARADO; gesto[i] = clipe; timer[i] = seg; rumo[i] = r;
   if (ag[i] >= 0 && nav && nav->crowd) nav->crowd->resetMoveTarget(ag[i]);
 }

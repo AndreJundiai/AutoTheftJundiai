@@ -84,7 +84,7 @@ bool Traffic::escondido(const Physics &phys, const Terrain &ter, float ax, float
   return phys.sys.GetNarrowPhaseQuery().CastRay(raio, h, {}, JPH::SpecifiedObjectLayerFilter(Layer::STATIC));
 }
 
-bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax) {
+bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax, bool aVista) {
   if (g.empty()) return false;
   for (int tries = 0; tries < 12; ++tries) {
     const float a = frand() * 2 * PI, r = rmin + frand() * (rmax - rmin);
@@ -100,7 +100,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
     if (!livre) continue;
     // fora da vista: atrás da câmera, bem longe ou com um prédio na frente (não "brota" diante do jogador)
     const float vx = ex - px, vz = ez - pz, vl = std::sqrt(vx * vx + vz * vz);
-    if (!police && (vl < rmin * 0.8f || ((vx * camF.x + vz * camF.z) / vl > 0.25f && vl < 170.f && !escondido(phys, ter, px, pz, ex, ez)))) continue;
+    if (!police && (vl < rmin * 0.8f || (!aVista && (vx * camF.x + vz * camF.z) / vl > 0.25f && vl < 170.f && !escondido(phys, ter, px, pz, ex, ez)))) continue;
     freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0;
     act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; edge[i] = e; 
     { // quase sempre vindo para o lado do jogador: o movimento fica onde se vê, com os mesmos carros
@@ -189,6 +189,9 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   // ---- nascer / sumir ----
   int nCop = 0; for (int i = 0; i < N; ++i) nCop += act[i] && cop[i];
   const int wantCop = w.level > 0 ? std::min(MAX_POLICE, w.level + 1) : 0;
+  if (std::hypot(px - antesX, pz - antesZ) > SALTO) enche = ENCHE;
+  antesX = px; antesZ = pz;
+  if ((enche -= dt) > 0) { if (active() - nCop >= limite) enche = 0; else spawnT = 0; }
   if ((spawnT -= dt) <= 0) {
     spawnT = 0.35f;
     const bool police = nCop < wantCop;
@@ -203,7 +206,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     if (police || active() - nCop < limite)
     for (int i = 0; i < N; ++i) if (!act[i]) { // no máximo 1 por vez
-      if (spawn(phys, ter, i, g, px, pz, camF, police, police ? 90.f : ajuste.nasceDe, police ? 160.f : ajuste.nasceAte)) { pose(i, g, ter, dt, true); vestir(phys, i); }
+      if (spawn(phys, ter, i, g, px, pz, camF, police, police ? 90.f : enche > 0 ? 28.f : ajuste.nasceDe, police ? 160.f : ajuste.nasceAte, enche > 0)) { pose(i, g, ter, dt, true); vestir(phys, i); }
       break;
     }
   }
