@@ -122,6 +122,11 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
         if (d < 22.f) dizer(quem, p, frand() < 0.7f ? CONVERSA : assunto(p.variante(quem)), 2.8f);
       }
     }
+    if (!dirigindo && vel > 4.f && d < 0.8f && frente > 0.2f && !p.tropecou(i)) { // trombou correndo: cambaleia; em disparada, vai ao chão
+      if (vel > 6.6f && !p.guiado[k] && par[k] < 0) derrubou = i; else p.esbarrar(i);
+      ++esbarroes; if (calma[k] <= 0) dizer(i, p, ESBARRAO, 2.4f);
+      calma[k] = 8; ++reacoes; continue;
+    }
     if (calma[k] > 0) continue;
     const float paraMim = std::atan2(-dx, -dz);
     if (dirigindo) {
@@ -137,8 +142,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
       if (d < 5.f && p.state[k] != Peds::FUGINDO) { p.assustar(i, px, pz, 2.5f); dizer(i, p, POLICIA, 2.6f); calma[k] = 12; ++reacoes; }
       continue;
     }
-    if (d < 0.95f && vel > 3.2f) { p.parar(i, Multidao::REAGIR, 1.3f, paraMim); dizer(i, p, ESBARRAO, 2.4f); calma[k] = 8; ++reacoes; } // trombou correndo
-    else if (d < 3.4f && d > 0.9f && par[k] < 0 && !p.guiado[k] && !p.corredor[k] && p.state[k] == Peds::ANDANDO) { // cruzou com o jogador
+    if (d < 3.4f && d > 0.9f && par[k] < 0 && !p.guiado[k] && !p.corredor[k] && p.state[k] == Peds::ANDANDO) { // cruzou com o jogador
       calma[k] = 14.f + frand() * 20.f;
       if (frand() < 0.55f) { p.parar(i, Multidao::ACENAR, 1.6f, paraMim); dizer(i, p, hora < 5.f || hora >= 18.5f ? BOA_NOITE : hora < 12.f ? BOM_DIA : BOA_TARDE, 2.6f); ++reacoes; }
     }
@@ -248,7 +252,7 @@ void VidaRua::draw(const Peds &p, const Streamer &mapa, Vector3 cam) const {
   md->comecar();
   for (int q = 0; q < nPontos; ++q) {
     const Ponto &o = pontos[std::size_t(q)];
-    if (std::hypot(o.x - cam.x, o.z - cam.z) > 80.f) continue;
+    if (std::hypot(o.x - cam.x, o.z - cam.z) > 80.f || (o.banco && mapa.faltaPeca(o.x, o.z, 1.5f))) continue; // levaram o banco: ninguém fica sentado no ar
     const int n = pessoasNoPonto(o);
     for (int k = 0; k < n; ++k) {
       const std::uint32_t h = embaralha(o.sem + std::uint32_t(k)); float x, z; bool sent;

@@ -60,7 +60,7 @@ void Player::carregarNathan(const char *path, const Shader &sh) {
 }
 
 static Vector3 rl(RVec3 p) { return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
-void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(Vec3::sZero()); vx = vz = 0; antes = visivel = rl(pos); }
+void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(Vec3::sZero()); vx = vz = 0; antes = visivel = rl(pos); topo = float(pos.GetY()); queda = 0; }
 
 void Player::suavizar(float k) { visivel = Vector3Lerp(antes, rl(ch->GetPosition()), k); }
 
@@ -84,17 +84,21 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   const float ex = wx - vx, ez = wz - vz, el = std::sqrt(ex * ex + ez * ez);
   if (el > 1e-5f) {
     const bool ganhando = (wx * vx + wz * vz) >= (vx * vx + vz * vz) - 1e-4f; // só cresce na direção atual
-    const float passo = (ganhando ? a.acelerar : a.frear) * dt;
+    const float passo = (ganhando ? a.acelerar : a.frear) * dt * (noAr > a.tolerancia ? a.noAr : 1.f);
     if (el <= passo) { vx = wx; vz = wz; }
     else { vx += ex * (passo / el); vz += ez * (passo / el); }
   }
   Vec3 v(vx, ch->GetLinearVelocity().GetY(), vz);
   const bool apoiado = ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround;
+  const float y = float(ch->GetPosition().GetY());
+  pousando = std::max(0.f, pousando - dt);
+  pediuPulo = in.pular ? a.memoria : pediuPulo - dt;
   if (apoiado && !(pulou && noAr < 0.1f)) { // chão: o tombo só pede "pouso" se foi alto
     if (noAr > 0.12f && vyMin < -2.6f) pousando = std::clamp(-vyMin * 0.075f, 0.25f, 0.45f);
-    noAr = 0; vyMin = 0; pulou = false;
-  } else noAr += dt;
-  if (apoiado && in.pular && noAr == 0 && pousando <= 0) { v.SetY(a.pulo); pulou = true; noAr = 0.001f; }
+    if (noAr > 0) queda = topo - y;
+    noAr = 0; vyMin = 0; pulou = false; topo = y;
+  } else { noAr += dt; topo = std::max(topo, y); }
+  if (pediuPulo > 0 && !pulou && noAr <= a.tolerancia && pousando <= 0.36f) { v.SetY(a.pulo); pulou = true; noAr = 0.001f; pediuPulo = pousando = 0; }
   else if (apoiado && !pulou) v.SetY(0);
   else v.SetY(v.GetY() - a.gravidade * dt);
   ch->SetLinearVelocity(v);
@@ -114,7 +118,6 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
 
 /** Máquina de estados: escolhe o clipe pelo que o corpo está fazendo; a Multidao mistura a troca. */
 void Player::animar(float dt) {
-  pousando = std::max(0.f, pousando - dt);
   const int antes = clipe;
   float alvoInc = 0;
   if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; abaixado = impacto = false; lutando = 0; return; }
@@ -156,6 +159,7 @@ void Player::draw(float dt) {
     if (!visible) return;
     const Vector3 p = position();
     md->comecar();
+    if (solto) { md->desenharSolto(tipo, osso, {quadril.x, quadril.y + piso, quadril.z}, p.x, p.y + piso, p.z, heading, Multidao::ID_JOGADOR); md->fim(); return; }
     md->desenhar(tipo, Multidao::Clipe(clipe), fase, p.x, p.y + (noAr > 0 ? piso * 0.5f : piso), p.z, heading, Multidao::ID_JOGADOR, inclina);
     md->fim();
     return;

@@ -53,6 +53,16 @@ public:
    */
   void desenhar(int tipo, Clipe clipe, float fase, float x, float y, float z, float yaw, int id = -1, float inclina = 0);
 
+  /** Pose que está na tela da pessoa `id`, em rotações do mundo (19 ossos): é dela que o corpo solto parte. false = nunca desenhada. */
+  bool poseNaTela(int id, float yaw, Quaternion *rot) const;
+  /**
+   * Corpo solto pela física (ai/Corpos): `rotM` = rotação de cada osso no mundo, `quadril` no mundo. Guarda a pose na memória de `id` como se
+   * a pessoa estivesse com os pés em (x,y,z) virada para `yaw`: o clipe seguinte (DEITAR, LEVANTAR) parte dela sem salto.
+   */
+  void desenharSolto(int tipo, const Quaternion *rotM, Vector3 quadril, float x, float y, float z, float yaw, int id);
+  /** Onde fica quem está deitado de costas (fim de DEITAR) com este quadril e esta cabeça: pés em (x,z), virado para `yaw`. */
+  void deitado(int tipo, const Quaternion *rotM, Vector3 quadril, float &x, float &z, float &yaw) const;
+
   /** Pessoa dentro de um veículo: o quadril fica em `base` (matriz do assento no mundo). Clipes DIRIGIR (fase = volante), PILOTAR e SENTAR. */
   void desenharNoBanco(int tipo, Clipe clipe, float fase, const Matrix &base, int id = -1);
 
@@ -85,6 +95,7 @@ private:
   /** Memória de animação de uma pessoa: só ela usa. `vista` = pose que está na tela; `dif` = o que falta sumir da pose anterior. */
   struct Mem {
     Clipe c = PARADO; int tipo = -1; bool sombrinha = false;
+    float dura = MISTURA; // s da mistura em curso (mais longa ao sair do corpo solto)
     float mist = 1, cabeca = 0, ik = -1, x = 1e9f, z = 0;
     Quaternion vista[OSSOS], dif[OSSOS]; Vector3 vistaQuadril{}, difQuadril{};
   };
@@ -95,6 +106,8 @@ private:
   const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco
   Mesh capacete{}, guardaChuva{};
   bool comGuardaChuva(int id, Clipe c) const { return chuva > 0.15f && id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6 && (c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR); }
+  Vector3 quadrilDeitado[2]{}; // fim do clipe DEITAR (homem, mulher)
+  void enviar(int t, bool perto, const Matrix &corpo);
   Mesh fone{}; Material matFone{};
   void amostra(const ModelAnimation &a, float fase, Quaternion *r, Vector3 &quadril) const;
   void medirPassada(int g, Clipe c);

@@ -28,6 +28,8 @@ public:
   void update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus);
   /** O jogador já está no assento: quem desenha é o veículo (motorista ao volante ou piloto na moto). */
   bool noAssento() const { return estado == Estado::DIRIGINDO || (carro && duasRodas(carro->type) && (estado == Estado::ENTRANDO || estado == Estado::SAINDO) && montado); }
+  /** Jogado para fora numa batida (moto): fica a pé onde estava, sem animação de saída. */
+  void ejetar(Physics &phys, Player &pl, EventBus<> &bus);
   Vehicle *carro = nullptr; // carro em que está (ou entrando/saindo)
   /** Coloca o jogador direto dentro do carro (testes). */
   void forcar(Player &pl, Vehicle *v, EventBus<> &bus) { carro = v; estado = Estado::DIRIGINDO; pl.visible = false; pl.clipeForcado = -1; bus.push({Ev::EntrouNoCarro}); }

@@ -614,3 +614,34 @@ O teste antigo olhava só a rua do Dom Olívio. Dois testes novos, no mapa intei
 **Não conferido:** celular de verdade; o som das falas novas (o teste mede volume e duração, ninguém ouviu).
 
 **Captura:** `coletados/2026-12-25-lugares.jpg`.
+
+## Rodada 23 — 2026-12-25 — batidas, quedas e corpos soltos
+
+Pedido do dono: aplicar a skill "física e impactos". O texto dela não chegou a esta máquina; o trabalho seguiu a descrição (gravidade, pulo, queda, colisões, esbarrões, raspões, atropelamentos, corpo solto, objetos que caem) e os números da skill `mecanicas-mundo-aberto`.
+
+Medido com o mesmo teste (`bairro_batidas`), carro a 50 km/h:
+
+| Batida | Antes | Agora |
+|---|---|---|
+| Parede | parava, mas o jogo não avisava nem machucava | parada, amassado, som, tremor da câmera e vida perdida |
+| Raspão a 15 graus | 76% da velocidade, sem efeito nenhum | 77%, com faísca, ruído de lata e risco |
+| Poste | sem colisão | para o carro |
+| Árvore | o carro atravessava com 87% da velocidade | para o carro |
+| Carro do trânsito | parede imóvel (tranco de 13,5 m/s) | é empurrado e amassa (tranco de 6 a 8 m/s); depois volta para a faixa |
+| Placa, lixeira, banco, orelhão | não medido | soltam-se e voam; o carro segue com 80% a 89% da velocidade |
+
+**A pé:** pulo aceito até 0,1 s depois da beirada e com o botão apertado até 0,12 s antes de pousar; comando mais fraco no ar; esbarrão correndo faz a pessoa cambalear, em disparada ela cai.
+
+**Regras novas:** queda acima de 4 m tira vida; carro do trânsito derruba o jogador; moto acima de 40 km/h numa batida joga o piloto longe e fica caída; bater em parede, poste e árvore tira vida. Depois de levantar, 2,5 s sem poder ser derrubado de novo.
+
+**Corpo solto:** 11 partes com juntas (`ai/Corpos`), no máximo 4 ao mesmo tempo, sem sangue; o personagem levanta a partir da pose em que parou.
+
+**Achados no caminho:** a viatura não freava para o jogador a pé (agora cerca sem atropelar); no teste de esquiva os postes sólidos empurravam o carro teletransportado, e por isso ele roda sem os objetos (72 de 100 escapam; 99 de 140 na v53).
+
+**Quadros:** 43,7 ms contra 43,4 ms da v53, medidas alternadas: a diferença é menor que a variação. Bloco do mapa: 638 ms contra 779 ms em média. No navegador (celular emulado, sem placa de vídeo): 11,8 quadros/s; na v53, entre 8 e 12.
+
+**Testes:** 11 de 12 no PC na primeira rodada (missões 1 a 13, roteiros, atropelamento, batidas); o `bairro_tombos` reprovou porque a pessoa sorteada saiu do caminho: agora tenta outra, e passou 4 de 4. Na versão do APK: batidas aprovadas; nos tombos, 5 de 6 e o da moto não achou parede a tempo (o teste agora espera o mapa); atropelamento aprovado na segunda rodada.
+
+**Não conferido:** celular de verdade; os sons novos (ninguém ouviu).
+
+**Captura:** `coletados/2026-12-25-batidas.jpg`.

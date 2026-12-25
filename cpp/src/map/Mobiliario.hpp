@@ -22,4 +22,7 @@ bool tem(Peca p);
 void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z, float fx, float fz, float largura = 1.f, float subida = 0.f, float lateral = 0.f, bool simples = false);
 /** Meia largura, meia profundidade e altura do colisor (0 = sem colisão). De colisores.txt. */
 bool colisor(Peca p, float &hw, float &hl, float &h, float &dz);
+/** Peça que se solta do chão numa pancada: massa (kg) e velocidade (m/s) a partir da qual ela cede. massa 0 = não se solta. */
+struct Fixacao { float massa = 0, solta = 0; };
+Fixacao fixacao(Peca p);
 }

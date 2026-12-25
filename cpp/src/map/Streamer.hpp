@@ -89,6 +89,19 @@ public:
       for (const Vector3 &p : l.troncos) f(Vector4{p.x - p.y, p.z, p.x + p.y, p.z});
     }
   }
+  template <class F> void forEachArvoreMata(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.arvoresMata) f(p); }
+  /** Placas, lixeiras, bancos...: o que pode ser arrancado (world/Objetos). */
+  template <class F> void forEachSolto(F &&f) const { for (const Live &l : live) for (const Solto &s : l.soltos) f(s); }
+  /** Tira do desenho do bloco a peça solta em (x,z): daí em diante quem a desenha é world/Objetos. */
+  void arrancar(float x, float z);
+  /** Alguma peça arrancada a menos de `r` m daqui? (quem estava sentado no banco sai) */
+  bool faltaPeca(float x, float z, float r) const {
+    bool sim = false; if (arrancadas) forEachSolto([&](const Solto &s) { sim = sim || (s.arrancado && (s.x - x) * (s.x - x) + (s.z - z) * (s.z - z) < r * r); });
+    return sim;
+  }
+  int arrancadas = 0;
+  /** Árvores e postes: x, raio, z. */
+  template <class F> void forEachTronco(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.troncos) f(p); }
   template <class F> void forEachMacico(F &&f) const { for (const Live &l : live) for (const auto &m : l.macicos) f(m); }
   template <class F> void forEachRua(F &&f) const { for (const Live &l : live) for (const RoadPiece &r : l.pieces) f(r); }
   template <class F> void forEachLuz(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.luzes) f(p); }
@@ -122,7 +135,7 @@ private:
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
     std::vector<LetreiroInfo> letreiros;
-    std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<std::array<float, 6>> macicos;
+    std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<Solto> soltos; std::vector<std::array<float, 6>> macicos;
     std::vector<PontoOnibus> pontosOnibus;
     std::vector<std::uint8_t> mata; // ChunkData::mata
     JPH::BodyID ground, build;

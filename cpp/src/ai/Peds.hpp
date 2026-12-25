@@ -94,6 +94,10 @@ public:
   float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
   /** Soco do jogador em (px,pz) virado para `rumo`: o 1º assusta (ou a pessoa encara), o 2º derruba; ela levanta e foge. Devolve se acertou. */
   bool golpear(float px, float pz, float rumo, Wanted &w);
+  /** Jogador em disparada tromba no pedestre i: vai ao chão e levanta sozinho. */
+  /** Jogador correndo esbarra no pedestre i: cambaleia. */
+  void esbarrar(int i);
+  void atropelarAPe(int i, const Terrain &ter, float px, float pz, float vx, float vz);
   /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
   int perto(float px, float pz, float raio) const;
   /** Modelo do pedestre i (o mesmo desenhado). */
@@ -119,8 +123,11 @@ private:
   /** Fora da malha das calçadas (pulou para o asfalto): termina o pulo, recupera o fôlego e volta andando. */
   void updateFora(int i, const RoadGraph &g, const Terrain &ter, float dt);
   std::array<int, N> corpo{};             // corpo da física (-1 = nenhum)
+  std::array<bool, N> frio{};             // ficou caído na pose em que o corpo parou (até a maca)
+  std::array<std::array<Quaternion, 19>, N> osso{}; std::array<Vector3, N> quadril{};
+  void lancarCorpo(int i, const Terrain &ter, Vector3 vel);
   std::array<bool, N> naMaca{};
-  std::array<float, N> pulo{}, tropeco{}, esquivaCD{}, lado_{}, vPulo_{}, dirPX{}, dirPZ{}, giroVoo{}, distVoo{}, batX{}, batZ{}, destSeg{}; std::array<int, N> destClipe{};
+  std::array<float, N> pulo{}, tropeco{}, esquivaCD{}, lado_{}, vPulo_{}, dirPX{}, dirPZ{}, distVoo{}, batX{}, batZ{}, destSeg{}; std::array<int, N> destClipe{};
   float ultCX = 1e9f, ultCZ = 0, dirX = 0, dirZ = 1; // por onde o carro anda
   void rumoDoCarro(float cx, float cz) { const float dx = cx - ultCX, dz = cz - ultCZ, l = std::sqrt(dx * dx + dz * dz); if (l > 0.02f && l < 6.f) { dirX = dx / l; dirZ = dz / l; } ultCX = cx; ultCZ = cz; }
   std::array<bool, N> lento{}; // de pé esperando passagem (não marcha no lugar)

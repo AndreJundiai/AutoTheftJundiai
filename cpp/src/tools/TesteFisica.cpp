@@ -2,6 +2,7 @@
 // Para cada carro dirigível: segura parado na ladeira, sobe saindo do zero, desce ganhando velocidade, passa o topo da
 // ladeira sem decolar, para em distância plausível e nunca atravessa o chão. No plano: curvas de 18 a 108 km/h sem virar
 // pião, ré curta, freio de mão, e a moto deita na curva e levanta do tombo.
+#include "game/Player.hpp"
 #include "game/Vehicle.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -42,6 +43,27 @@ Curva manobra(Physics &p, Vehicle &v, float v0, const DriveInput &in, float seg)
   }
   r.vfim = v.speed(p); return r;
 }
+/** A pé: pulo perdoado na beirada, botão guardado antes do pouso, comando fraco no ar e a altura da queda. */
+template <class F> void testePulo(F &&confere) {
+  std::printf("a pe: pulo e queda\n");
+  Physics p; laje(p, 0, 0, 0, 200, 0); laje(p, 0, 6, -20, 20, 0); // chão e uma laje a 6 m que acaba em z = -10
+  Player j; j.create(p, JPH::RVec3(0, 6.1f, -14)); FootInput frente{0, 1, true, false}, nada{};
+  const auto passo = [&](FootInput i) { j.updateFoot(p, i, DT); p.step(DT); j.suavizar(1); };
+  const auto beirada = [&] { j.teleport(JPH::RVec3(0, 6.1f, -14)); for (int k = 0; k < 20; ++k) passo(nada); for (int k = 0; k < 200 && j.position().y > 5.97f; ++k) passo(frente); };
+  for (const bool cedo : {true, false}) { // pede o pulo logo depois da beirada (vale) e tarde demais (não vale)
+    beirada(); for (int k = 0; k < (cedo ? 1 : 14); ++k) passo(frente);
+    const float y0 = j.position().y; FootInput pula = frente; pula.pular = true; passo(pula); float alto = 0;
+    for (int k = 0; k < 40; ++k) { passo(frente); alto = std::max(alto, j.position().y - y0); }
+    confere(cedo ? alto > 0.7f : alto < 0.05f, "andre", cedo ? "pulo logo depois da beirada sobe (m)" : "pulo tarde demais nao sobe (m)", alto);
+  }
+  beirada(); for (int k = 0; k < 200 && j.position().y > 0.05f; ++k) passo(nada);
+  for (int k = 0; k < 5; ++k) passo(nada);
+  const float h = j.caiuDe(); confere(h > 5.6f && h < 6.4f, "andre", "mede a queda de 6 m", h);
+  j.teleport(JPH::RVec3(0, 0.05f, 0)); for (int k = 0; k < 40; ++k) passo(nada);
+  j.caiuDe(); FootInput pula{}; pula.pular = true; passo(pula); bool pediu = false; float segundo = 0; // pula, e aperta de novo ainda no ar, a menos de 0,12 s do chão
+  for (int k = 0; k < 90; ++k) { const float y = j.position().y; const bool agora = !pediu && k > 30 && y < 0.3f; passo(agora ? pula : nada); pediu |= agora; if (pediu && k > 62) segundo = std::max(segundo, j.position().y); }
+  confere(pediu && segundo > 0.6f, "andre", "botao apertado antes do pouso pula (m)", segundo);
+}
 template <class F> void testeCurvas(F &&confere) {
   std::printf("curvas, re e freio de mao no plano\n");
   Physics p;
@@ -67,6 +89,11 @@ template <class F> void testeCurvas(F &&confere) {
       v.teleport(p, 0, 0.8f, 0, 0); for (int k = 0; k < 40; ++k) { v.drive(p, {}, DT); p.step(DT); }
       p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, 20.f)); for (int k = 0; k < 90; ++k) { v.drive(p, k < 45 ? DriveInput{0, 0, 1, 0} : DriveInput{}, DT); p.step(DT); v.suavizar(p, 1); }
       const float raz = v.giroRoda(0) / std::max(1.f, v.speed(p)); confere(v.speed(p) > 3.f && raz > 0.85f && raz < 1.15f, nome, "roda gira depois de soltar o freio (x)", raz);
+    }
+    if (moto) { // depois de derrubar o piloto ela deita e fica no chão; ao subir de novo, volta a andar
+      v.teleport(p, 0, 0.8f, 0, 0); v.tombar(p); for (int k = 0; k < 180; ++k) { v.drive(p, {0, 0, 0, 0, true}, DT); p.step(DT); v.suavizar(p, 1); }
+      const float deitada = std::fabs(std::asin(std::clamp(v.right(p).y, -1.f, 1.f))) * RAD2DEG; confere(deitada > 55.f, nome, "caida fica deitada (graus)", deitada);
+      v.erguer(p); c = manobra(p, v, 0, {1, 0, 0, 0}, 4); confere(c.vfim > 10.f, nome, "erguida volta a andar (m/s)", c.vfim);
     }
     v.aderenciaPista = 0.72f; // chuva
     c = manobra(p, v, 0, {1, 0, 0, 0}, 4); confere(c.vfim > 9.f, nome, "chuva: velocidade apos 4 s (m/s)", c.vfim);
@@ -137,7 +164,7 @@ int testeFisica() {
       v.teleport(p, 500.f + t * 10, -50, 0, 0);
     }
   }
-  testeCurvas(confere);
+  testeCurvas(confere); testePulo(confere);
   { // telas rápidas: a física anda a 60 Hz; o que se vê tem de andar por igual em cada quadro (Vehicle::suavizar)
     std::printf("movimento por quadro a 16 m/s (maior diferenca para o quadro ideal, em %%)\n");
     Physics p; laje(p, 0, 0, 0, 400, 0);

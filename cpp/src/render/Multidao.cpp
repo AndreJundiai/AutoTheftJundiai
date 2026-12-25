@@ -248,6 +248,7 @@ void Multidao::medirPassada(int g, Clipe c) {
     }
   }
   chaoClipe[g][c] = baixo;
+  if (c == ANDAR) amostra(anims[g][clipe[g][DEITAR]], 1.f, rot, quadrilDeitado[g]);
   float soma = 0; int amostras = 0;
   for (int q = 1; q <= Q; ++q) for (int k = 0; k < 2; ++k) {
     const int p = sola[q][k][1].y < sola[q][k][0].y;
@@ -335,6 +336,50 @@ void Multidao::auxiliares(const Transform *rep) {
   }
 }
 
+/** Manda os ossos montados em `matrizes` para a placa e desenha a malha. */
+void Multidao::enviar(int t, bool perto, const Matrix &corpo) {
+  Model &m = mod[t];
+  const int malha = perto ? 0 : 1;
+  rlEnableShader(skin.id);
+  // O raylib guarda a matriz por linhas. No PC ele manda o OpenGL transpor; no OpenGL ES (celular e navegador) NÃO manda, e cada osso chegava
+  // ao shader deitado: era o "homem elástico". Ali quem transpõe somos nós. Prova: atj --teste-animacao no build ES.
+  const Matrix *envia = matrizes;
+  if (es) { for (int b = 0; b < N_MATRIZES; ++b) deitadas[b] = MatrixTranspose(matrizes[b]); envia = deitadas; }
+  rlSetUniformMatrices(skin.locs[SHADER_LOC_MATRIX_BONETRANSFORMS], envia, N_MATRIZES);
+  DrawMesh(m.meshes[malha], m.materials[m.meshMaterial[malha]], corpo);
+}
+
+bool Multidao::poseNaTela(int id, float yaw, Quaternion *r) const {
+  if (id < 0 || id >= MAX_ID || mem[id].tipo < 0) return false;
+  r[0] = QuaternionMultiply(QuaternionFromAxisAngle({0, 1, 0}, yaw), mem[id].vista[0]);
+  for (int b = 1; b < OSSOS; ++b) r[b] = QuaternionMultiply(r[PAI[b]], mem[id].vista[b]);
+  return true;
+}
+
+void Multidao::deitado(int t, const Quaternion *r, Vector3 q, float &x, float &z, float &yaw) const {
+  const Vector3 tronco = Vector3RotateByQuaternion({0, 1, 0}, r[2]); // do quadril para a cabeça
+  if (std::hypot(tronco.x, tronco.z) > 0.2f) yaw = std::atan2(-tronco.x, -tronco.z);
+  const Vector3 d = quadrilDeitado[t >= 0 && mulher[t]]; const float s = std::sin(yaw), c = std::cos(yaw), e = t >= 0 ? escala[t] : 1.f;
+  x = q.x - (d.x * c + d.z * s) * e; z = q.z - (d.z * c - d.x * s) * e;
+}
+
+void Multidao::desenharSolto(int t, const Quaternion *rM, Vector3 q, float x, float y, float z, float yaw, int id) {
+  if (t < 0 || t >= n) return;
+  const Transform *rep = mod[t].skeleton.bindPose; const Quaternion volta = QuaternionFromAxisAngle({0, 1, 0}, -yaw); const float e = escala[t];
+  for (int b = 0; b < OSSOS; ++b) rot[b] = QuaternionMultiply(volta, rM[b]);
+  pos[0] = Vector3Scale(Vector3RotateByQuaternion({q.x - x, q.y - y, q.z - z}, volta), 1.f / e);
+  if (id >= 0 && id < MAX_ID) {
+    Mem &m = mem[id]; m.tipo = t; m.c = N_CLIPES; m.x = x; m.z = z; m.mist = 1; m.ik = 0; m.cabeca = 0; m.sombrinha = false;
+    m.vista[0] = rot[0]; for (int b = 1; b < OSSOS; ++b) m.vista[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
+    m.vistaQuadril = pos[0];
+  }
+  encadear(rep);
+  for (int b = 0; b < OSSOS; ++b) matrizes[b] = daPose(rot[b], pos[b], rep[b].translation);
+  auxiliares(rep);
+  const float dx = q.x - olho.x, dy = q.y - olho.y, dz = q.z - olho.z;
+  enviar(t, dx * dx + dy * dy + dz * dz < detalheAte * detalheAte, MatrixMultiply(MatrixMultiply(MatrixScale(e, e, e), MatrixRotateY(yaw)), MatrixTranslate(x, y, z)));
+}
+
 void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, float yaw, int id, float inclina) {
   if (t < 0 || t >= n) return;
   Model &m = mod[t];
@@ -361,11 +406,11 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
       // Troca de clipe: guarda a diferença entre a pose que está na tela e a do clipe novo, e a diferença some aos poucos. O clipe novo já
       // toca inteiro por baixo; se outra troca vier no meio, parte-se de novo do que está na tela. Nunca há dois clipes disputando os ossos.
       for (int b = 0; b < OSSOS; ++b) e->dif[b] = curto(QuaternionMultiply(e->vista[b], inv(loc[b])));
-      e->difQuadril = Vector3Subtract(e->vistaQuadril, pos[0]); e->mist = 0;
+      e->difQuadril = Vector3Subtract(e->vistaQuadril, pos[0]); e->mist = 0; e->dura = e->c == N_CLIPES ? 0.7f : MISTURA; // N_CLIPES: vinha do corpo solto
     }
     e->x = x; e->z = z; e->c = c; e->sombrinha = sombrinha;
     if (e->mist < 1) {
-      e->mist = std::min(1.f, e->mist + dtQuadro / MISTURA);
+      e->mist = std::min(1.f, e->mist + dtQuadro / e->dura);
       const float k = 1.f - e->mist * e->mist * (3 - 2 * e->mist);
       for (int b = 0; b < OSSOS; ++b) loc[b] = QuaternionNormalize(QuaternionMultiply(QuaternionSlerp({0, 0, 0, 1}, e->dif[b], k), loc[b]));
       pos[0] = Vector3Add(pos[0], Vector3Scale(e->difQuadril, k));
@@ -402,14 +447,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   // no banco, o quadril da pose vai exatamente para a origem do assento (vale para qualquer altura de pessoa)
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
                                : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
-  const int malha = perto ? 0 : 1;
-  rlEnableShader(skin.id);
-  // O raylib guarda a matriz por linhas. No PC ele manda o OpenGL transpor; no OpenGL ES (celular e navegador) NÃO manda, e cada osso chegava
-  // ao shader deitado: era o "homem elástico". Ali quem transpõe somos nós. Prova: atj --teste-animacao no build ES.
-  const Matrix *envia = matrizes;
-  if (es) { for (int b = 0; b < N_MATRIZES; ++b) deitadas[b] = MatrixTranspose(matrizes[b]); envia = deitadas; }
-  rlSetUniformMatrices(skin.locs[SHADER_LOC_MATRIX_BONETRANSFORMS], envia, N_MATRIZES);
-  DrawMesh(m.meshes[malha], m.materials[m.meshMaterial[malha]], corpo);
+  enviar(t, perto, corpo);
   if (c == PILOTAR) { // capacete preso à cabeça
     fim();
     DrawMesh(capacete, matFone, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixTranslate(0, 0.105f, 0.02f), QuaternionToMatrix(rot[CABECA])), MatrixTranslate(pos[CABECA].x, pos[CABECA].y, pos[CABECA].z)), corpo));

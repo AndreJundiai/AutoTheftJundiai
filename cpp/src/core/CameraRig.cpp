@@ -38,6 +38,13 @@ void CameraRig::updateDentro(float dt, const Matrix &b, float vCarro) {
   cam.fovy += (72.f + vCarro * 0.2f - cam.fovy) * std::min(1.f, 6.f * dt);
 }
 
+void CameraRig::sacudir(float dt) {
+  if (tremor < 0.003f) { tremor = 0; return; }
+  tSac += dt; const float a = std::sin(tSac * 61.f) * tremor, b = std::sin(tSac * 47.f + 1.f) * tremor;
+  cam.position.x += a * std::cos(yaw); cam.position.z -= a * std::sin(yaw); cam.position.y += b * 0.6f; cam.target.y += b * 0.4f;
+  tremor *= std::exp(-dt * 7.f);
+}
+
 void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCarro, float vCarro, bool mexeu, const Physics &phys,
                        float (*altura)(const void *, float, float), const void *ud) {
   ocioso = mexeu ? 0.f : ocioso + dt;

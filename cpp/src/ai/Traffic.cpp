@@ -59,7 +59,7 @@ void Traffic::vestir(Physics &phys, int i) { phys.bodies().SetShape(body[i], cai
 
 bool Traffic::vemCarro(float px, float pz, float seg) const {
   for (int i = 0; i < N; ++i) {
-    if (!act[i] || speed[i] < 1.2f) continue;
+    if (!act[i] || speed[i] < 1.2f || fis[i] == AVARIADO) continue;
     const float vx = px - x[i], vz = pz - z[i], fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), along = vx * fx + vz * fz;
     if (along > -1.f && along < speed[i] * seg + 3.f && std::fabs(vx * fz - vz * fx) < 2.4f) return true;
   }
@@ -105,6 +105,8 @@ bool Traffic::spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool 
 
 void Traffic::despawn(Physics &phys, int i) {
   act[i] = false;
+  if (fis[i] == SOLTO) phys.bodies().SetMotionType(body[i], JPH::EMotionType::Kinematic, JPH::EActivation::DontActivate);
+  fis[i] = NA_FAIXA; dano[i] = {}; tocou[i] = desvX[i] = desvZ[i] = desvY[i] = 0;
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(0, -500.f - i * 6, 0), JPH::Quat::sIdentity(), JPH::EActivation::DontActivate);
   phys.bodies().SetLinearAndAngularVelocity(body[i], JPH::Vec3::sZero(), JPH::Vec3::sZero()); // guardado e parado
 }
@@ -135,12 +137,12 @@ void Traffic::pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool
   const RoadGraph::Node &A = g.nodes[dir[i] > 0 ? E.a : E.b], &B = g.nodes[dir[i] > 0 ? E.b : E.a];
   const float u = std::clamp(t[i] / E.len, 0.f, 1.f), dx = B.x - A.x, dz = B.z - A.z, L = std::sqrt(dx * dx + dz * dz) + 1e-6f;
   const float off = laneOffset(E.w), rx = -dz / L, rz = dx / L; // direita do sentido (x = leste, z = sul): mão direita
-  const float nx = A.x + dx * u + rx * off, nz = A.z + dz * u + rz * off;
+  const float nx = A.x + dx * u + rx * off + desvX[i], nz = A.z + dz * u + rz * off + desvZ[i]; // desv: ainda voltando de uma batida
   // suaviza a troca de faixa nas esquinas (mesma rapidez com qualquer dt: o LOD de longe passa dt maior)
   const float quadros60 = dt * 60.f;
   const float k = snap ? 1.f : 1.f - std::pow(1.f - ajuste.suavePos, quadros60);
   x[i] += (nx - x[i]) * k; z[i] += (nz - z[i]) * k;
-  const float want = std::atan2(dx, dz);
+  const float want = std::atan2(dx, dz) + desvY[i];
   float d = want - yaw[i]; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI;
   volante[i] = snap ? 0.f : volante[i] + (std::clamp(-d * 1.4f, -1.f, 1.f) - volante[i]) * std::min(1.f, dt * 7.f);
   yaw[i] = snap ? want : yaw[i] + d * (1.f - std::pow(1.f - ajuste.suaveRumo, quadros60));
@@ -157,9 +159,9 @@ void Traffic::pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool
   piso[i] += (pisoAlvo[i] - piso[i]) * kp; inclF[i] += (inclAlvoF[i] - inclF[i]) * kp; inclL[i] += (inclAlvoL[i] - inclL[i]) * kp;
 }
 
-void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cv, Vector3 camF, float simT) {
+void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &, float dt, float px, float pz, float cv, Vector3 camF, float simT) {
   if (g.empty()) return;
-  relogio = simT; ++quadroPiso; buzinando = std::max(0.f, buzinando - dt);
+  relogio = simT; ++quadroPiso; bateuViatura = std::max(0.f, bateuViatura - dt); buzinando = std::max(0.f, buzinando - dt);
   // malha refeita (bloco entrou/saiu): reencaixa cada carro na aresta mais perto da posição atual
   if (graphVersion != g.version) {
     graphVersion = g.version;
@@ -195,6 +197,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   for (int i = 0; i < N; ++i) {
     if (!act[i]) continue;
     const float d = std::hypot(x[i] - px, z[i] - pz);
+    if (fis[i] == AVARIADO && !cena[i] && d > 70.f && tFis[i] < -8.f && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // tombado: o guincho leva quando ninguém vê
     if (alvo[i] || cena[i]) continue; // o carro da missão / do acontecimento só sai quando quem criou manda
     if (d > 280.f || (cop[i] && w.level == 0 && d > 120.f)) despawn(phys, i);
   }
@@ -206,6 +209,11 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     const float d = std::hypot(x[i] - px, z[i] - pz);
     // LOD: civil longe só faz a IA completa a cada `passoLonge` quadros (escalonado pelo índice); nos outros, desliza
     dtAcum[i] += dtQuadro;
+    if (tocou[i] > 0) { // o jogador bateu neste carro
+      if (hitCD[i] <= 0 && tocou[i] > 6.f) { hitCD[i] = 1.5f; if (cop[i]) { w.add(1); bateuViatura = 1.f; } else if (tocou[i] > 11.f) w.add(1); }
+      tocou[i] = 0;
+    }
+    if (fis[i] != NA_FAIXA && updateSolto(phys, g, ter, i, dtQuadro)) { dtAcum[i] = 0; hitCD[i] -= dtQuadro; continue; }
     if (parado[i]) { dtAcum[i] = 0; continue; } // encenado parado: nem IA nem física (corpo já está no lugar)
     if (!cop[i] && !alvo[i] && !cena[i] && d > ajuste.longe && (quadro + std::uint32_t(i)) % std::uint32_t(std::max(1, ajuste.passoLonge)) != 0) {
       x[i] += std::sin(yaw[i]) * speed[i] * dtQuadro; z[i] += std::cos(yaw[i]) * speed[i] * dtQuadro;
@@ -233,8 +241,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (!forcando)
       for (int k = 0; k < N; ++k)
         if (k != i && act[k] && std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz > -0.6f) test(x[k], z[k], carSpec(type[k]).halfL * 0.95f, carSpec(type[k]).halfW + 0.15f, k); // quem vem na outra mão não conta
+    if (!chase || cv < 0) test(px, pz, cv >= 0 ? 2.1f : 0.4f, cv >= 0 ? 1.0f : 0.7f, -2); // a pé, até a viatura freia: ela cerca, não atropela
     if (!chase) {
-      test(px, pz, cv >= 0 ? 2.1f : 0.4f, cv >= 0 ? 1.0f : 0.7f, -2);
       if (d < 90.f) for (int k = 0; k < nPed; ++k) if (pedAct[k]) test(pedX[k], pedZ[k], 0.9f, 0.45f, -3);
     }
     if (vao < ajuste.folga) target = 0; else if (vao < alcance) target = std::min(target, (vao - ajuste.folga) * 1.1f + 0.4f);
@@ -272,6 +280,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       if (quem == -2 && travado[i] > 2.5f && std::fmod(travado[i], 4.f) < 0.5f && d < 30.f) buzinando = 0.3f;
     } else if (speed[i] > 1.5f || noSinal) travado[i] = std::max(0.f, travado[i] - (forcando ? 3.f * dt : ajuste.impaciencia));
     if (forcando) target = std::min(target, 2.5f);
+    if (fis[i] == VOLTANDO) target = std::min(target, 4.f);
     freando[i] = target < speed[i] - 0.8f || (speed[i] < 0.3f && target < 0.3f);
     speed[i] += std::clamp(target - speed[i], (pesado ? -6.f : -9.f) * dt, (pesado ? 1.6f : type[i] == CarType::MOTO ? 4.5f : 3.f) * (chase ? 1.4f : 1.f) * dt);
     if (speed[i] < 0) speed[i] = 0;
@@ -311,18 +320,13 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       x[i] += vx / vl * std::min(speed[i] * dt, std::max(0.f, vl - 4.5f)); z[i] += vz / vl * std::min(speed[i] * dt, std::max(0.f, vl - 4.5f));
       yaw[i] = std::atan2(vx, vz); y[i] = ter.height(x[i], z[i]) + LIFT;
     }
-    // batida do carro do jogador neste carro (o Jolt empurra; aqui vira evento para o procurado e o HUD)
-    if (cv >= 0 && hitCD[i] <= 0 && d < carSpec(type[i]).halfL + 1.3f && std::fabs(cv) > 6.f && !alvo[i]) {
-      hitCD[i] = 1.5f;
-      bus.push({Ev::Batida, std::fabs(cv), cop[i] ? 1.f : 0.f});
-      if (cop[i]) w.add(1); else if (std::fabs(cv) > 11.f) w.add(1);
-    }
     // corpo cinemático acompanha (o Jolt calcula a velocidade: colisão de verdade com o carro do jogador)
     phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
   }
 }
 
 Matrix Traffic::matriz(int i) const { // o asfalto é desenhado acima do chão da física
+  if (fis[i] == SOLTO || fis[i] == AVARIADO) return MatrixMultiply(QuaternionToMatrix(rotF[i]), MatrixTranslate(x[i], y[i] + piso[i], z[i]));
   const Matrix giro = MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(yaw[i]));
   Matrix m = MatrixMultiply(type[i] == CarType::MOTO && !cop[i] ? MatrixMultiply(MatrixRotateZ(volante[i] * std::min(0.5f, speed[i] * 0.06f)), giro) : giro, MatrixTranslate(x[i], y[i] + piso[i], z[i])); // a moto deita na curva
   m.m9 += inclF[i]; if (type[i] != CarType::MOTO) m.m1 += inclL[i]; // acompanha a inclinação do asfalto desenhado (poucos graus)
@@ -331,7 +335,8 @@ Matrix Traffic::matriz(int i) const { // o asfalto é desenhado acima do chão d
 
 ModelosCarro::Pose Traffic::poseDesenho(int i) const {
   ModelosCarro::Pose p; const bool pisca = std::fmod(relogio + float(i) * 0.13f, 0.8f) < 0.45f;
-  p.volante = volante[i]; p.freio = freando[i];
+  p.volante = volante[i]; p.freio = freando[i]; for (std::size_t k = 0; k < 4; ++k) p.dano[k] = dano[i][k];
+  const bool alerta = fis[i] == AVARIADO; if (alerta) { p.setaE = p.setaD = pisca; return p; }
   p.setaE = pisca && (seta[i] < 0 || (parado[i] && !cop[i])); p.setaD = pisca && (seta[i] > 0 || (parado[i] && !cop[i])); // parado no acidente: pisca-alerta
   return p;
 }

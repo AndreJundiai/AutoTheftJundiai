@@ -31,6 +31,8 @@ public:
   /** Sentido da rua principal (unitário). */
   Vector2 sentido(int k) const { return {s[std::size_t(k)].dx, s[std::size_t(k)].dz}; }
   int total() const { return n; }
+  /** Postes dos sinais: x, raio, z. */
+  template <class F> void forEachPoste(F &&f) const { for (int i = 0; i < np; ++i) f(Vector3{postes[std::size_t(i)].x, 0.2f, postes[std::size_t(i)].z}); }
 
   /** Modelo do Blender (tools/blender/mobiliario.py): poste com braço e as três lentes. */
   bool carregar(const char *arquivo);

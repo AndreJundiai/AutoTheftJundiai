@@ -420,9 +420,25 @@ void Peds::assustar(int i, float deX, float deZ, float seg) {
 }
 
 void Peds::cair(int i, bool vaiLevantar, float deX, float deZ) {
-  pulo[i] = tropeco[i] = 0; fora[i] = false;
+  pulo[i] = tropeco[i] = 0; fora[i] = frio[i] = false;
   state[i] = CAIDO; levanta[i] = vaiLevantar; timer[i] = vaiLevantar ? TEMPO_TOMBO : TEMPO_CAIDO; phase[i] = 0; golpes[i] = 0;
   fogeX[i] = deX; fogeZ[i] = deZ;
+}
+
+void Peds::lancarCorpo(int i, const Terrain &ter, Vector3 vel) {
+  Quaternion q[19]; const bool tem = multidao && multidao->poseNaTela(Multidao::ID_PEDESTRE + i, yaw[i], q);
+  corpo[i] = corpos ? corpos->lancar({x[i], std::max(y[i], ter.height(x[i], z[i])) + 0.96f, z[i]}, vel, tem ? q : nullptr, yaw[i]) : -1;
+  frio[i] = false; if (corpo[i] >= 0) corpos->pose(corpo[i], osso[i].data(), quadril[i]);
+}
+
+void Peds::esbarrar(int i) {
+  if (const auto k = std::size_t(i); act[k] && state[k] != CAIDO && state[k] != NALOJA && tropeco[k] <= 0) { tropeco[k] = Multidao::duracao(Multidao::REAGIR); phase[k] = 0; ++tropecos; }
+}
+
+void Peds::atropelarAPe(int i, const Terrain &ter, float px, float pz, float vx, float vz) {
+  if (i < 0 || !act[i] || state[i] == CAIDO || state[i] == NALOJA) return;
+  cair(i, true, px, pz); batX[i] = x[i]; batZ[i] = z[i]; distVoo[i] = 0; ++quedas;
+  lancarCorpo(i, ter, {vx * 0.45f, 0.6f, vz * 0.45f}); sairDaMalha(i);
 }
 
 bool Peds::contato(int i, float cx, float cz, float cv, const Terrain &ter, Wanted &w, EventBus<> &bus) {
@@ -436,14 +452,13 @@ bool Peds::contato(int i, float cx, float cz, float cv, const Terrain &ter, Want
     bus.push({Ev::Tropecou, v, float(i)});
     return false;
   }
-  yaw[i] = std::atan2(-dirX, -dirZ); // de frente para quem bateu: cai de costas
   const bool forte = v >= ajuste.arremessa;
   cair(i, !forte, cx, cz); (forte ? arremessos : quedas)++;
   batX[i] = x[i]; batZ[i] = z[i]; distVoo[i] = 0;
   if (corpos) { // a física leva o corpo: pouco na queda, longe no arremesso
     const float k = forte ? 0.85f : 0.45f, sobe = forte ? std::min(5.f, 1.6f + v * 0.16f) : 0.8f, lat = forte ? 1.4f : 0.6f, vk = std::min(v, 24.f) * k;
-    corpo[i] = corpos->lancar({x[i] + dirX * 0.35f, std::max(y[i], ter.height(x[i], z[i])) + (forte ? 0.75f : 0.45f), z[i] + dirZ * 0.35f}, {dirX * vk + dirZ * s * lat, sobe, dirZ * vk - dirX * s * lat});
-    giroVoo[i] = forte ? s * std::min(5.f, v * 0.22f) : 0.f;
+    lancarCorpo(i, ter, {dirX * vk + dirZ * s * lat, sobe, dirZ * vk - dirX * s * lat});
+    if (corpo[i] < 0) yaw[i] = std::atan2(-dirX, -dirZ); // sem corpo livre: o clipe cai de costas
   }
   w.add(1); bus.push({Ev::Atropelou, v, float(i)});
   return true;
@@ -504,12 +519,15 @@ void Peds::updateCaido(int i, const RoadGraph &g, const Terrain &ter, float dt, 
   phase[i] += dt; timer[i] -= dt;
   if (corpo[i] >= 0) { // a física ainda leva o corpo
     float v; const Vector3 p = corpos->ler(corpo[i], v);
-    x[i] = p.x; z[i] = p.z; y[i] = std::max(p.y, ter.height(p.x, p.z));
+    corpos->pose(corpo[i], osso[i].data(), quadril[i]);
+    if ((quadro + std::uint32_t(i)) % 4u == 0) pisoAlvo[i] = g.elevacao(p.x, p.z);
+    piso[i] += (pisoAlvo[i] - piso[i]) * std::min(1.f, dt * 8.f); quadril[i].y += piso[i];
+    if (multidao) multidao->deitado(multidao->tipo(variante(i)), osso[i].data(), quadril[i], x[i], z[i], yaw[i]); else { x[i] = p.x; z[i] = p.z; }
+    y[i] = std::max(p.y, ter.height(p.x, p.z)) + piso[i];
     distVoo[i] = std::hypot(p.x - batX[i], p.z - batZ[i]);
-    giroVoo[i] *= std::exp(-dt * (v > 1.5f ? 0.4f : 4.f)); yaw[i] += giroVoo[i] * dt;
-    if ((v < 0.35f && phase[i] > 0.6f) || phase[i] > 6.f) { corpos->soltar(corpo[i]); corpo[i] = -1; }
+    if ((v < 0.35f && phase[i] > 0.6f) || phase[i] > 6.f) { corpos->soltar(corpo[i]); corpo[i] = -1; frio[i] = !levanta[i]; phase[i] = Multidao::duracao(Multidao::DEITAR); }
     else if (levanta[i]) timer[i] = std::max(timer[i], 1.4f); // só levanta depois de parar
-  } else if (!naMaca[i]) { // assenta no piso desenhado (calçada ou asfalto, acima do relevo da física)
+  } else if (!naMaca[i] && !frio[i]) { // assenta no piso desenhado (calçada ou asfalto, acima do relevo da física)
     if ((quadro + std::uint32_t(i)) % 8u == 0) pisoAlvo[i] = g.elevacao(x[i], z[i]);
     piso[i] = pisoAlvo[i]; y[i] += (ter.height(x[i], z[i]) + piso[i] - y[i]) * std::min(1.f, dt * 10.f);
   }
@@ -563,6 +581,7 @@ void Peds::draw(const Material &mat) const {
       if (!act[i] || oculto(i)) continue;
       const int t = multidao->tipo(variante(i)), id = Multidao::ID_PEDESTRE + i;
       if (state[i] == CAIDO && levanta[i] && timer[i] < 0) { multidao->desenhar(t, Multidao::LEVANTAR, -timer[i] / Multidao::duracao(Multidao::LEVANTAR), x[i], y[i], z[i], yaw[i], id); continue; }
+      if (state[i] == CAIDO && !naMaca[i] && (corpo[i] >= 0 || frio[i])) { multidao->desenharSolto(t, osso[i].data(), quadril[i], x[i], y[i], z[i], yaw[i], id); continue; }
       if (state[i] == CAIDO) { multidao->desenhar(t, Multidao::DEITAR, phase[i] / Multidao::duracao(Multidao::DEITAR), x[i], y[i], z[i], yaw[i], id); continue; }
       if (pulo[i] > 0) { multidao->desenhar(t, Multidao::PULAR, 1.f - pulo[i] / ajuste.tPulo, x[i], y[i] + std::sin(std::max(0.f, pulo[i] / ajuste.tPulo) * PI) * 0.35f, z[i], yaw[i], id); continue; }
       if (fora[i] && timer[i] > 0) { multidao->desenhar(t, Multidao::REAGIR, 1.f - timer[i], x[i], y[i], z[i], yaw[i], id); continue; }

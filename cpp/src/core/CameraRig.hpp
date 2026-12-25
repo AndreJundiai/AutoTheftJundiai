@@ -21,6 +21,8 @@ struct CameraRig {
   float porte = 1.f;    // tamanho do veículo: a moto pede a câmera mais perto
   float zoom = 1.f;     // roda do mouse: 0,6 a 1,8 × a distância
   float olharLado = 0, olharCima = 0; // de dentro: para onde a cabeça está virada (volta sozinha)
+  float tremor = 0;     // m: sacode na batida e some sozinho
+  float tSac = 0;
   float ocioso = 0;     // segundos sem mexer na câmera
 
   /** Começa olhando na direção `yaw0` (lê ATJ_CAMERA). */
@@ -31,6 +33,9 @@ struct CameraRig {
   void aproximar(float passos) { zoom = zoom - passos * 0.1f < 0.6f ? 0.6f : zoom - passos * 0.1f > 1.8f ? 1.8f : zoom - passos * 0.1f; }
   /** De dentro do carro: `banco` = matriz do quadril do motorista. */
   void updateDentro(float dt, const Matrix &banco, float vCarro);
+  /** Sacudida da pancada (m/s). */
+  void bater(float dv) { tremor = tremor > dv * 0.018f ? tremor : dv * 0.018f > 0.35f ? 0.35f : dv * 0.018f; }
+  void sacudir(float dt);
   /** Gira pela entrada do quadro (mouse ou dedo). */
   void olhar(float dYaw, float dPitch);
   /**

@@ -57,6 +57,7 @@ int carregar(const std::string &pasta, bool simples) {
     }
     UnloadFileText(t);
   }
+  for (int i : {int(PARE), int(PLACA_40), int(PLACA_60), int(PLACA_PEDESTRE)}) if (caixas[i].hw <= 0) caixas[i] = {0.05f, 0.05f, 2.45f, -0.02f}; // o cano da placa
   TraceLog(n == N_PECAS ? LOG_INFO : LOG_WARNING, "ATJ: mobiliario urbano: %d de %d pecas", n, int(N_PECAS));
   return n;
 }
@@ -84,5 +85,18 @@ void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z
 bool colisor(Peca p, float &hw, float &hl, float &h, float &dz) {
   const Colisor &c = caixas[p]; hw = c.hw; hl = c.hl; h = c.h; dz = c.dz;
   return c.hw > 0 && tem(p);
+}
+
+Fixacao fixacao(Peca p) {
+  switch (p) {
+  case LIXEIRA: return {22, 1.2f};
+  case PARE: case PLACA_40: case PLACA_60: case PLACA_PEDESTRE: return {26, 3.5f};
+  case BANCO: return {75, 4.f};
+  case BICICLETARIO: return {45, 3.5f};
+  case JARDINEIRA: return {240, 3.f}; // pesada, mas só apoiada
+  case ORELHAO: return {95, 5.f};
+  case HIDRANTE: return {80, 6.5f};
+  default: return {};
+  }
 }
 }

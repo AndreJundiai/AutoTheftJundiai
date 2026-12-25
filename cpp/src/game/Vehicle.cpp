@@ -90,7 +90,9 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   vs.mController = ctl;
   JPH::Body *b = phys.sys.GetBodyLockInterfaceNoLock().TryGetBody(body);
   vc = new JPH::VehicleConstraint(*b, vs);
-  vc->SetVehicleCollisionTester(moto ? new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING, 1.f) : new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING));
+  static const JPH::SpecifiedObjectLayerFilter soChao(Layer::STATIC); // a roda não sobe em lixeira caída nem no capô dos outros
+  JPH::Ref<JPH::VehicleCollisionTester> pneu = moto ? new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING, 1.f) : new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING);
+  pneu->SetObjectLayerFilter(&soChao); vc->SetVehicleCollisionTester(pneu);
   vc->SetCombineFriction([this](JPH::uint roda, float &ao, float &de, const JPH::Body &chao, const JPH::SubShapeID &) { // a conta do Jolt × a pista molhada
     const float k = std::sqrt(chao.GetFriction()) * aderenciaPista; ao = std::sqrt(ao) * k; de = std::sqrt(de) * k;
     if (roda >= nRodas() / 2) de *= AJUSTE_CARRO.traseira; // a frente escorrega antes: o carro abre a curva em vez de rodar
@@ -109,6 +111,8 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   // batida: tranco maior que qualquer freada ou curva em um quadro amassa o lado que levou a pancada
   if (dt > 0 && !vAntes.IsNearZero()) {
     const Vec3 d = q.Conjugated() * (v - vAntes); const float tx = d.GetX(), tz = d.GetZ(), tranco = std::sqrt(tx * tx + tz * tz) - 14.f * dt;
+    if (tranco > (tTranco > 0 ? 0.8f : aj.batidaMin)) { somaTranco += tranco; if (tTranco <= 0) tTranco = 0.1f; }
+    if (tTranco > 0 && (tTranco -= dt) <= 0) { pancada = somaTranco; somaTranco = 0; }
     if (tranco > aj.batidaMin) {
       const int lado = std::fabs(tz) > std::fabs(tx) ? (tz < 0 ? 0 : 1) : (tx < 0 ? 2 : 3);
       dano[lado] = std::min(1.f, dano[lado] + (tranco - aj.batidaMin) * aj.batidaDano + 0.08f);
@@ -150,7 +154,11 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   // ar: arrasto contra o movimento e carga para baixo com roda no chão; no ar, cai um pouco mais depressa
   unsigned tocando = 0; for (unsigned i = 0; i < nRodas(); ++i) tocando += vc->GetWheel(i)->HasContact();
   const bool noChao = tocando > 0;
-  if (duasRodas(type) && tocando < 2 && dt > 0 && bi.IsActive(body)) { // o Jolt só equilibra com as duas rodas no chão: no salto e depois do tombo, quem levanta é o piloto
+  if (tombada && dt > 0 && bi.IsActive(body)) { // caída: o peso baixo a poria de pé sozinha; aqui ela vai até o chão e fica
+    const Vec3 f = q.RotateAxisZ(), w = bi.GetAngularVelocity(body); const float rola = std::atan2((q * Vec3::sAxisX()).GetY(), (q * Vec3::sAxisY()).GetY());
+    bi.SetAngularVelocity(body, w + f * (((1.4f - rola) * 40.f - w.Dot(f) * 9.f) * std::min(dt, 0.05f)));
+  }
+  if (duasRodas(type) && !tombada && tocando < 2 && dt > 0 && bi.IsActive(body)) { // o Jolt só equilibra com as duas rodas no chão: no salto e depois do tombo, quem levanta é o piloto
     const Vec3 f = q.RotateAxisZ(); const float rola = std::asin(std::clamp((q * Vec3::sAxisX()).GetY(), -1.f, 1.f)); // + = lado esquerdo para cima
     const Vec3 w = bi.GetAngularVelocity(body); const float dw = (-rola * AJUSTE_MOTO.aprumo - w.Dot(f) * AJUSTE_MOTO.aprumoAmort) * std::min(dt, 0.05f);
     bi.SetAngularVelocity(body, w + f * dw);
@@ -216,7 +224,20 @@ void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) 
   bi.SetPositionAndRotation(body, RVec3(x, y, z), Quat::sRotation(Vec3::sAxisY(), heading), JPH::EActivation::Activate);
   bi.SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
   firmar(phys);
-  vAntes = Vec3::sZero(); // teleporte não é batida
+  vAntes = Vec3::sZero(); somaTranco = tTranco = pancada = 0; // teleporte não é batida
+}
+
+void Vehicle::tombar(Physics &phys) {
+  if (!duasRodas(type)) return;
+  tombada = true; static_cast<JPH::MotorcycleController *>(vc->GetController())->EnableLeanController(false); vc->SetMaxPitchRollAngle(JPH::JPH_PI);
+  auto &bi = phys.bodies(); const Vec3 f = bi.GetRotation(body).RotateAxisZ(); // já sai inclinada 25 graus: o resto o peso faz
+  bi.SetRotation(body, (Quat::sRotation(f, 25.f * DEG2RAD) * bi.GetRotation(body)).Normalized(), JPH::EActivation::Activate);
+  bi.SetAngularVelocity(body, bi.GetAngularVelocity(body) + f * 3.f);
+}
+void Vehicle::erguer(Physics &phys) {
+  if (!tombada) return;
+  tombada = false; static_cast<JPH::MotorcycleController *>(vc->GetController())->EnableLeanController(true); vc->SetMaxPitchRollAngle(JPH::DegreesToRadians(60.f));
+  const Vector3 c = position(phys), f = forward(phys); teleport(phys, c.x, c.y + 0.35f, c.z, std::atan2(f.x, f.z));
 }
 
 void Vehicle::resgatar(Physics &phys, float chao) {

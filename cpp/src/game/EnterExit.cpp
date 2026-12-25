@@ -75,6 +75,14 @@ void EnterExit::sentar(Physics &phys, Player &pl, float k) {
   carro->porta[ladoEntrada > 0 ? 0 : 1] = S(0.10f, 0.36f, k) * (1.f - S(0.86f, 1.f, k));
 }
 
+void EnterExit::ejetar(Physics &phys, Player &pl, EventBus<> &bus) {
+  if (estado != Estado::DIRIGINDO || !carro) return;
+  const Vector3 c = carro->position(phys), f = carro->forward(phys);
+  pl.heading = std::atan2(f.x, f.z); pl.teleport(RVec3(c.x, c.y + 0.25f, c.z)); pl.visible = true; pl.clipeForcado = -1;
+  carro->tombar(phys); montado = false; estado = Estado::APE; carro = nullptr;
+  bus.push({Ev::SaiuDoCarro, 1.f}); // 1 = jogado
+}
+
 void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus) {
   switch (estado) {
   case Estado::APE: {
@@ -89,7 +97,7 @@ void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCar
     }
     if (!best) return;
     if (std::fabs(best->speed(phys)) > tune.velMaxEntrar) { bus.push({Ev::EntradaRecusada, best->speed(phys)}); return; }
-    carro = best; estado = Estado::ENTRANDO; t = 0;
+    carro = best; estado = Estado::ENTRANDO; t = 0; best->erguer(phys);
     de = p; para = portaMotorista(phys, *best, bl); ladoEntrada = bl;
     tAndar = std::clamp(std::hypot(para.x - p.x, para.z - p.z) / tune.vAndar, 0.12f, tune.andarMax);
     return;

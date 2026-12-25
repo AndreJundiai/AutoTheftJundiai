@@ -91,6 +91,9 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   **corpo cinemático** no Jolt (o seu carro bate neles de verdade). Os 5 modelos de carro em 6 cores.
 - **Polícia** (no mesmo pool): com estrelas, até 4 viaturas com giroflex perseguem pelo **A\*** e, perto, vão direto.
   **Preso** se ficar 3 s parado com viatura colada (fiança de 10%); a polícia **perde o rastro** longe por 12 s.
+- **Batidas e quedas** (rodada 23): placas, lixeiras, bancos e orelhões se soltam (`world/Objetos`); poste, semáforo e árvore param o
+  carro; o carro do trânsito atingido sai da faixa, amassa e volta (`ai/TrafficBatida`); raspão com faísca e ruído (`physics/Raspao`);
+  corpo solto de 11 partes para pedestre e jogador (`ai/Corpos`, `game/Tombo`). Ajustes: `AjusteTransito`, `AjustePe` e `Mobiliario::fixacao`.
 - **Pedestres em ECS** (`ai/Peds`, pool de 36): andam na calçada, fogem de carro rápido, **caem** se atropelados
   (procurado +1). Boneco leve com braços e pernas balançando.
 - **LOD:** blocos longe desenham os prédios sem janelas. **Placas de turismo** nos lugares do Guia (o mesmo
@@ -302,6 +305,7 @@ Um caso de detetive no bairro da partida: seis moradores, um boato, um mentiroso
 Dados em `data/fofoca/`. Vozes: `tools/voz/gerar.py` (só regrava o que mudou).
 
 ```bash
+ctest -R "batidas|tombos"                            # batidas de carro e tombos do jogador
 ctest -R "fofoca|caso|bairro"                       # lógica (1.000 partidas), o caso até os dois finais, lojas e atropelamento
 ATJ_TESTE_CASO=bom ATJ_CASO=7 ./atj --teste-mapa 1200 /tmp/caso   # outro caso, com fotos das telas
 ATJ_TESTE_LUGARES=1 ./atj --teste-mapa 1200 /tmp/lugares          # entra andando em um lugar de cada tipo e usa a ação (=hospital,casa: só esses)

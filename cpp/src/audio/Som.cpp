@@ -7,7 +7,7 @@
 namespace {
 constexpr int RATE = 44100;
 std::atomic<float> aChuva{0.f}, aMata{0};
-std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aPe{0}, aAmb{0}, aPassaro{0};
+std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
 std::uint32_t ruido = 22222u;
@@ -32,7 +32,7 @@ void cbMotor(void *buf, unsigned int frames) {
 
 // EFEITOS: sirene brasileira (dois tons alternando ~2×/s), buzina (dois tons), pancada (ruído que decai)
 void cbEfeitos(void *buf, unsigned int frames) {
-  static float t = 0, p1 = 0, p2 = 0, h1 = 0, h2 = 0, bat = 0;
+  static float t = 0, p1 = 0, p2 = 0, h1 = 0, h2 = 0, bat = 0, rasp = 0, r1 = 0, r2 = 0, rp = 0;
   // ambiente: ruído grave filtrado (cidade ao longe); passos: estalo curto de ruído; passarinho: piado em varredura
   static float ch1 = 0, ch2 = 0, amb1 = 0, amb2 = 0, passoFase = 0, passoEnv = 0, passoLp = 0, passaroT = 2.f, pioT = -1, pioF = 0, pioPh = 0;
   static float mt1 = 0, mt2 = 0, cig = 0;
@@ -46,6 +46,10 @@ void cbEfeitos(void *buf, unsigned int frames) {
     if (sv > 0) { const float f = std::fmod(t, 0.5f) < 0.25f ? 960.f : 770.f; p1 += f / RATE; if (p1 > 1) p1 -= 1; s += (p1 < 0.5f ? 0.6f : -0.6f) * sv * 0.25f; }
     if (bz > 0) { h1 += 400.f / RATE; h2 += 500.f / RATE; if (h1 > 1) h1 -= 1; if (h2 > 1) h2 -= 1; s += ((h1 < 0.5f ? 0.5f : -0.5f) + (h2 < 0.5f ? 0.5f : -0.5f)) * 0.18f; }
     if (bat > 0.001f) { p2 += 55.f / RATE; s += (noise() * 0.7f + std::sin(p2 * 6.2832f) * 0.6f) * bat * 0.6f; bat *= 0.9993f; }
+    if (const float vr = aRaspao.load(std::memory_order_relaxed); vr > 0.01f || rasp > 0.001f) { // lata: ruído agudo que treme
+      rasp += (vr - rasp) * 0.002f; const float n = noise(); r1 += (n - r1) * 0.55f; r2 += (r1 - r2) * 0.12f; rp += (1450.f + 300.f * std::sin(t * 37.f)) / RATE; if (rp > 1) rp -= 1;
+      s += ((r1 - r2) * 0.30f + std::sin(rp * 6.2832f) * (r1 - r2) * 0.25f) * rasp;
+    }
     // ---- cidade ao longe (dois passa-baixas em série no ruído) ----
     const float va = aAmb.load(std::memory_order_relaxed);
     amb1 += (noise() - amb1) * 0.02f; amb2 += (amb1 - amb2) * 0.05f;
@@ -107,6 +111,7 @@ void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bo
   aBuzina = buzina ? 1.f : 0.f;
 }
 void batida(float k) { if (ok) aBatida = std::fmin(1.f, k); }
+void raspao(float k) { aRaspao = std::fmin(1.f, k); }
 void ambiente(float pe, bool noite) {
   if (!ok) return;
   aPe = pe; aAmb = noite ? 0.03f : 0.055f; aPassaro = noite || pe < 0 ? 0.f : 1.f;

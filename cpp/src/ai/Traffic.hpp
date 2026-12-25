@@ -2,9 +2,11 @@
 #include "ai/RoadGraph.hpp"
 #include "core/EventBus.hpp"
 #include "game/CarModels.hpp"
+#include "physics/Caixa2D.hpp"
 #include "physics/Physics.hpp"
 #include "raylib.h"
 #include <array>
+#include <cmath>
 
 class Terrain;
 class Multidao;
@@ -40,6 +42,10 @@ struct AjusteTransito {
   float motoristaAte = 26.f, motoqueiroAte = 80.f; // m da câmera: gente ao volante; piloto da moto (moto sem piloto se nota)
   float folga = 1.3f;       // m entre para-choques parado
   float freada = 4.5f;      // m/s²: freada confortável (sinal, pedestre)
+  float toque = 1.2f;       // m/s: encostão mais fraco que isto não tira o carro da faixa
+  float atrito = 0.3f;      // do carro solto (com o do asfalto dá ~5 m/s²: pneu arrastando)
+  float susto = 7.f, sustoPolicia = 1.5f; // s parado de pisca-alerta depois da batida
+  float amassa = 2.2f, danoPorMs = 0.06f; // m/s de tranco para amassar; dano por m/s
   float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar
 };
 
@@ -49,7 +55,8 @@ struct AjusteTransito {
  *    escolhem o caminho nos cruzamentos (preferem seguir reto);
  *  - nascem num anel em volta do jogador (fora da vista) e somem longe: só existe o que está perto;
  *  - viaturas (mesmo pool) perseguem o jogador com A* pela malha e, perto, vão direto;
- *  - cada carro é um corpo CINEMÁTICO no Jolt: o carro do jogador bate neles de verdade.
+ *  - cada carro é um corpo CINEMÁTICO no Jolt enquanto segue a faixa. Ao ser atingido vira corpo DINÂMICO com a massa dele
+ *    (TrafficBatida.cpp): é empurrado, roda, amassa e empurra outros; depois liga o pisca-alerta e volta devagar para a faixa.
  * Nada aloca no laço (malhas, corpos e buffers são criados no início).
  */
 class Traffic {
@@ -77,6 +84,17 @@ public:
   /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */
   bool vemCarro(float px, float pz, float seg) const;
   AjusteTransito ajuste;
+  /** Antes de cada passo da física: solta da faixa quem vai ser atingido por um veículo de `b` (ou por outro carro solto). */
+  void antesDoPasso(Physics &phys, const Batedor *b, int n, float dt);
+  /** Carros soltos agora, para quebrar as coisas da rua (world/Objetos). Devolve quantos pôs em `b`. */
+  int batedores(const Physics &phys, Batedor *b, int cabe) const;
+  enum Fisica : std::uint8_t { NA_FAIXA, SOLTO, AVARIADO, VOLTANDO };
+  std::array<Fisica, N> fis{};
+  std::array<std::array<float, 4>, N> dano{}; // amassado: frente, trás, esquerda, direita
+  float bateuViatura = 0;  // s: o jogador acabou de bater numa viatura (HUD)
+  int soltos = 0;          // quantos já foram tirados da faixa a pancada (teste)
+  /** Carro em movimento que toca a pessoa em (px,pz)? Devolve o índice ou -1. */
+  int atinge(float px, float pz, float raio, float vmin) const;
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   int police() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i] && cop[i]; return n; }
   /** Viatura mais perto do ponto (distância), ou 1e9. */
@@ -123,6 +141,13 @@ public:
   std::array<JPH::BodyID, N> body{};
   std::array<std::array<int, PATH>, N> path{};
 private:
+  void soltarDaFaixa(Physics &phys, int i);
+  /** Um quadro de quem está solto ou avariado. true = não roda a IA neste quadro. */
+  bool updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt);
+  Caixa2D caixa(int i) const { const CarSpec &s = carSpec(cop[std::size_t(i)] ? CarType::VIATURA : type[std::size_t(i)]); return {x[std::size_t(i)], z[std::size_t(i)], std::sin(yaw[std::size_t(i)]), std::cos(yaw[std::size_t(i)]), s.halfW, s.halfL}; }
+  std::array<float, N> tFis{}, tQuieto{}, tocou{}, desvX{}, desvZ{}, desvY{}; // tocou: m/s com que o jogador bateu (0 = não)
+  std::array<Quaternion, N> rotF{};
+  std::array<Vector3, N> vAntes{};
   bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax);
   void pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool snap = false);
   void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;

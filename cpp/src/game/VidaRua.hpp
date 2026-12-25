@@ -26,6 +26,7 @@ class VidaRua {
 public:
   bool carregar(const std::string &caminho);
   /** Uma vez por quadro, depois de Peds::update. `buzina`: o jogador está buzinando. */
+  int esbarroes = 0, derrubou = -1; // trombadas do jogador a pé · pedestre que foi ao chão agora (o laço aplica e limpa)
   void update(float dt, Peds &peds, const Streamer *mapa, const RoadGraph &grafo, const Wanted &procurado, float hora, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina);
   /** Eventos do jogo (batida, atropelamento): curiosos em volta. */
   void evento(const Event &e, Peds &peds, float x, float z);

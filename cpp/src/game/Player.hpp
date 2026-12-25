@@ -31,6 +31,9 @@ struct AjustePe {
   float costas = 1.4f;       // m/s andando de costas (Ctrl + S)
   float agachado = 1.1f;     // m/s abaixado (C liga e desliga; correr ou pular levanta)
   float pulo = 4.4f;         // m/s para cima (sobe ~1 m)
+  float tolerancia = 0.10f;  // s: ainda pula depois de passar da beirada
+  float memoria = 0.12f;     // s: o botão apertado pouco antes de pousar vale
+  float noAr = 0.35f;        // quanto do comando vale no ar (o corpo segue o embalo)
   float giro = 14.f;         // 1/s: rapidez com que o corpo vira para a direção comandada
   float gravidade = 9.81f;   // m/s²
   float paradoAbaixo = 0.25f; // m/s: abaixo disso conta como parado (animação e rumo)
@@ -68,6 +71,13 @@ public:
   int clipeAtual() const { return clipe; }
   /** O soco acertou agora? (uma vez por golpe; quem decide em quem é Peds::golpear) */
   bool golpeou() { const bool g = impacto; impacto = false; return g; }
+  /** Metros da queda que acabou agora, do ponto mais alto ao chão (uma vez por queda; 0 = nenhuma). */
+  float caiuDe() { const float q = queda; queda = 0; return q; }
+  /** Trombou em alguém: perde embalo. */
+  void frearNoTranco(float resta) { vx *= resta; vz *= resta; correndo = 0; }
+  void pararGolpes() { lutando = 0; impacto = abaixado = false; }
+  // corpo solto (game/Tombo): enquanto `solto`, a pose vem da física
+  bool solto = false; Quaternion osso[19]{}; Vector3 quadril{};
   bool estaAgachado() const { return abaixado; }
   float correndo = 0; // s correndo sem parar (disparada)
 private:
@@ -81,7 +91,7 @@ private:
   float vx = 0, vz = 0;
   Multidao *md = nullptr;
   int tipo = -1, clipe = 0;
-  float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, girou = 0, inclina = 0;
+  float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, topo = 0, queda = 0, pediuPulo = 0, girou = 0, inclina = 0;
   Vector3 antes{}, visivel{}; // antes do último passo da física · neste quadro
   bool costas = false, pulou = false, abaixado = false, impacto = false;
   float lutando = 0; // s que faltam da sequência de socos

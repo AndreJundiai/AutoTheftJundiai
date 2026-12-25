@@ -26,6 +26,12 @@ struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool inte
 class Guia;
 /** Nome de uma loja na fachada (render/Letreiros desenha os mais perto): centro, normal da parede e meia largura. */
 struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
+/** Peça da rua que pode ser arrancada (world/Objetos): onde está e que índices ocupa nas malhas do bloco (perto e longe, até 2 pedaços cada). */
+struct Solto {
+  float x, y, z, fx, fz; std::uint8_t peca; bool arrancado = false;
+  std::uint32_t v0[2]{}, v1[2]{}; // vértices em props e propsLonge (só na montagem)
+  struct Faixa { int peca = -1; std::uint32_t ini = 0, n = 0; } faixa[4];
+};
 /** Ponto de ônibus: gente espera nele (ai/VidaRua). */
 struct PontoOnibus { float x, z, yaw; bool banco = false; }; // banco: só um banco de rua (até duas pessoas sentadas)
 
@@ -61,6 +67,7 @@ struct ChunkData {
   std::vector<Vector3> arvoresMata;     // árvores da serra (x, raio, z): fora de `troncos` porque são milhares e nenhuma calçada passa por elas
   std::vector<Vector4> barreiras;       // paredes, bancos, muros e abrigos em cima das calçadas: segmento x,z → x,z na altura da cintura (ai/NavCalcadas desvia)
   std::vector<std::array<float, 6>> macicos; // chão dos prédios que tocam uma calçada, em triângulos (x,z)×3: ninguém nasce nem anda ali
+  std::vector<Solto> soltos;            // placas, lixeiras, bancos...: o que um carro arranca
   std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
   std::vector<PontoOnibus> pontosOnibus;
   std::vector<ParqueInfo> parques;      // parques vivos do bloco (pista, bancos, praça)
@@ -130,6 +137,8 @@ private:
   struct Vao { int aresta; float u, topo; }; // porta de um lugar explorável: aresta do contorno (-1 = nenhuma), onde nela e até que altura
   void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta);
   void urbanizar(ChunkData &c, const Obra &o);
+  /** Põe uma peça que pode ser arrancada (ou, sem fixação, uma comum). */
+  void colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe);
   void mobiliar(ChunkData &c, Obra &o, Mobiliario::Peca p, float x, float y, float z, float fx, float fz);
   void mobiliarNaPista(ChunkData &c, Obra &o, std::size_t trecho, const std::function<bool(float, float, float)> &naPista);
   void posto(ChunkData &c, Obra &o, const std::vector<Vector3> &pts, bool comTotem);

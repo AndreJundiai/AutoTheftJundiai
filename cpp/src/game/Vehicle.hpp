@@ -103,6 +103,12 @@ public:
   float porta[2] = {0, 0}; // abertura das portas da frente (0 fechada .. 1 aberta): esquerda, direita
   float volante = 0;       // -1 esquerda .. 1 direita (suavizado: o volante e as rodas não pulam)
   float dano[4] = {0, 0, 0, 0}; // amassado: frente, trás, esquerda, direita (0..1)
+  /** Pancada que acabou de acontecer (m/s de velocidade perdida de uma vez), entregue uma vez; 0 = nada. */
+  /** Moto sem piloto depois da batida: deita e fica no chão até alguém subir (`erguer`). */
+  void tombar(Physics &phys);
+  void erguer(Physics &phys);
+  bool tombada = false;
+  float bateu() { const float b = pancada; pancada = 0; return b; }
   bool freando = false;
   /** Quantas rodas o veículo tem (moto: 0 = frente, 1 = trás). */
   float giroRoda(unsigned i) const; // m/s na borda do pneu (testes)
@@ -117,6 +123,7 @@ private:
   JPH::RMat44 visivel() const { return JPH::RMat44::sRotationTranslation(rotV, posV); }
   JPH::RVec3 posA = JPH::RVec3::sZero(), posV = JPH::RVec3::sZero(); // antes do último passo · visível agora
   JPH::Quat rotA = JPH::Quat::sIdentity(), rotV = JPH::Quat::sIdentity();
+  float pancada = 0, somaTranco = 0, tTranco = 0; // a mesma batida dura alguns quadros: soma e entrega de uma vez
   float tSeta = 0;         // s até a seta desligar sozinha
   JPH::Ref<JPH::VehicleConstraint> vc;
 };

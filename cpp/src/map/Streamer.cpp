@@ -89,6 +89,7 @@ void Streamer::integrar() {
     while (proxPeca < c.pecas.size()) {
       PecaMalha &p = c.pecas[proxPeca++];
       if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo, p.celula});
+      else for (Solto &s : c.soltos) for (Solto::Faixa &f : s.faixa) if (f.peca > int(novo.pecas.size())) --f.peca; // pedaço vazio não vai para a GPU
       p.malha = MeshData{}; // solta a cópia da CPU já
       if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > orcamentoMs) break;
     }
@@ -109,7 +110,7 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
-    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.mata = std::move(c.mata);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
@@ -143,6 +144,20 @@ void Streamer::unload(std::size_t i) {
   auto &bi = phys.bodies();
   for (JPH::BodyID id : {L.ground, L.build}) if (!id.IsInvalid()) { bi.RemoveBody(id); bi.DestroyBody(id); }
   live.erase(live.begin() + std::ptrdiff_t(i));
+}
+
+void Streamer::arrancar(float x, float z) {
+  ++arrancadas;
+  static constexpr std::uint16_t ZEROS[1536]{}; // triângulos sem área: a peça some do desenho do bloco sem refazer nada
+  for (Live &l : live) for (Solto &s : l.soltos) if (s.x == x && s.z == z && !s.arrancado) {
+    s.arrancado = true;
+    rlDisableVertexArray(); // o buffer de índices faz parte do VAO ligado: não mexer no de ninguém
+    for (const Solto::Faixa &f : s.faixa) if (f.peca >= 0 && f.peca < int(l.pecas.size()) && l.pecas[std::size_t(f.peca)].malha.indices)
+      for (std::uint32_t k = 0; k < f.n; k += std::uint32_t(std::size(ZEROS)))
+        rlUpdateVertexBufferElements(l.pecas[std::size_t(f.peca)].malha.vboId[1], ZEROS, int(std::min(f.n - k, std::uint32_t(std::size(ZEROS))) * 2), int((f.ini + k) * 2));
+    rlDisableVertexBufferElement();
+    return;
+  }
 }
 
 void Streamer::soltarMalhas(int n) {

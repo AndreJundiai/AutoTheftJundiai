@@ -53,7 +53,7 @@ void anexar(MeshData &a, const MeshData &b) {
  * um prédio que atravessa a divisa entra inteiro nas caixas das duas células (o recorte nunca abre buraco).
  * Roda na thread de carregamento (aloca à vontade); a ordem dos triângulos dentro da célula é preservada.
  */
-void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N, std::vector<PecaMalha> &out) {
+void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N, std::vector<PecaMalha> &out, std::vector<Solto> *soltos = nullptr, int versao = 0) {
   const std::size_t nTri = m.verts() / 3;
   if (!nTri) return;
   const float LADO = ChunkData::SIZE / float(N);
@@ -64,8 +64,17 @@ void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N
     const float cx = (p[0] + p[3] + p[6]) * (1.f / 3.f), cz = (p[2] + p[5] + p[8]) * (1.f / 3.f);
     const int ix = std::clamp(int(std::floor((cx - x0) / LADO)), 0, N - 1), iz = std::clamp(int(std::floor((cz - z0) / LADO)), 0, N - 1);
     cel[t] = std::uint8_t(iz * N + ix);
-    ++conta[cel[t]];
   }
+  std::vector<std::uint16_t> dono; // triângulo → peça que pode ser arrancada + 1: ela fica inteira na célula do próprio pé
+  if (soltos && !soltos->empty()) {
+    dono.assign(nTri, 0);
+    for (std::size_t s = 0; s < soltos->size() && s < 65535; ++s) {
+      const Solto &q = (*soltos)[s];
+      const int ix = std::clamp(int(std::floor((q.x - x0) / LADO)), 0, N - 1), iz = std::clamp(int(std::floor((q.z - z0) / LADO)), 0, N - 1);
+      for (std::size_t t = q.v0[versao] / 3; t < q.v1[versao] / 3; ++t) { cel[t] = std::uint8_t(iz * N + ix); dono[t] = std::uint16_t(s + 1); }
+    }
+  }
+  for (std::size_t t = 0; t < nTri; ++t) ++conta[cel[t]];
   constexpr std::size_t MAX_TRI = ChunkData::MAX_VERTS / 3;
   for (int c = 0; c < N * N; ++c) {
     std::size_t resta = std::size_t(conta[std::size_t(c)]), t = 0;
@@ -78,6 +87,13 @@ void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N
       Vector3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
       for (std::size_t k = 0; k < n; ++t) {
         if (cel[t] != c) continue;
+        if (!dono.empty() && dono[t]) { // onde a peça ficou no buffer de índices deste pedaço
+          Solto &q = (*soltos)[dono[t] - 1u]; const int p = int(out.size());
+          for (int f = versao * 2; f < versao * 2 + 2; ++f) {
+            if (q.faixa[f].peca < 0) q.faixa[f] = {p, std::uint32_t(k * 3), 0};
+            if (q.faixa[f].peca == p) { q.faixa[f].n += 3; break; }
+          }
+        }
         d.pos.insert(d.pos.end(), m.pos.begin() + std::ptrdiff_t(t * 9), m.pos.begin() + std::ptrdiff_t(t * 9 + 9));
         d.nrm.insert(d.nrm.end(), m.nrm.begin() + std::ptrdiff_t(t * 9), m.nrm.begin() + std::ptrdiff_t(t * 9 + 9));
         d.uv.insert(d.uv.end(), m.uv.begin() + std::ptrdiff_t(t * 6), m.uv.begin() + std::ptrdiff_t(t * 6 + 6));
@@ -1040,9 +1056,27 @@ void ChunkBuilder::solido(Obra &o, float x, float y, float z, float ex, float ez
   o.ci.insert(o.ci.end(), {k + 4, k + 5, k + 6, k + 4, k + 6, k + 7, k + 4, k + 6, k + 5, k + 4, k + 7, k + 6});
 }
 
+void ChunkBuilder::colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe) {
+  if (!Mobiliario::tem(p)) return;
+  Solto s{x, y, z, fx, fz, std::uint8_t(p)};
+  s.v0[0] = std::uint32_t(c.props.verts()); s.v0[1] = std::uint32_t(c.propsLonge.verts());
+  Mobiliario::colocar(c.props, longe ? &c.propsLonge : nullptr, p, x, y, z, fx, fz);
+  s.v1[0] = std::uint32_t(c.props.verts()); s.v1[1] = std::uint32_t(c.propsLonge.verts());
+  c.soltos.push_back(s);
+}
+
 /** Peça do Blender com a colisão dela. */
 void ChunkBuilder::mobiliar(ChunkData &c, Obra &o, Mobiliario::Peca p, float x, float y, float z, float fx, float fz) {
   if (o.naEntrada(x, z, 0.9f)) return; // placa ou bomba bem na porta de um lugar
+  if (Mobiliario::fixacao(p).massa > 0) { // solta: o corpo é de world/Objetos; a calçada continua desviando dela
+    colocarSolto(c, p, x, y, z, fx, fz, true);
+    if (float hw, hl, h, d; Mobiliario::colisor(p, hw, hl, h, d)) {
+      const float ex = fz * hw, ez = -fx * hw, cx = x + fx * d, cz = z + fz * d;
+      const Vector2 q[4] = {{cx - ex - fx * hl, cz - ez - fz * hl}, {cx + ex - fx * hl, cz + ez - fz * hl}, {cx + ex + fx * hl, cz + ez + fz * hl}, {cx - ex + fx * hl, cz - ez + fz * hl}};
+      for (int k = 0; k < 4; ++k) c.barreiras.push_back({q[k].x, q[k].y, q[(k + 1) % 4].x, q[(k + 1) % 4].y});
+    }
+    return;
+  }
   Mobiliario::colocar(c.props, &c.propsLonge, p, x, y, z, fx, fz);
   if (float hw, hl, h, d; Mobiliario::colisor(p, hw, hl, h, d)) solido(o, x + fx * d, y, z + fz * d, fx, fz, hw, hl, h);
 }
@@ -1066,7 +1100,7 @@ void ChunkBuilder::mobiliarNaPista(ChunkData &c, Obra &o, std::size_t trecho, co
   auto placa = [&](Mobiliario::Peca p, float ao, float sen) {
     const Vector2 q = ponto(ao, sen * (borda + 0.38f));
     if (o.dentroPredio(q.x, q.y) || naPista(q.x, q.y, 0.15f)) return;
-    colocar(c.props, &c.propsLonge, p, q.x, ter.height(q.x, q.y) + 0.26f, q.y, -ux * sen, -uz * sen);
+    colocarSolto(c, p, q.x, ter.height(q.x, q.y) + 0.26f, q.y, -ux * sen, -uz * sen, true);
   };
   for (int ponta = 0; ponta < 2; ++ponta) {
     if (!(ponta ? s.zB : s.zA)) continue;
@@ -1257,7 +1291,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
               if (temUlt && std::hypot(ax - ultPoste.x, az - ultPoste.z) < 60.f) Cenario::fios(c.props, ultPoste, {ax, ay, az});
               ultPoste = {ax, ay, az}; temUlt = true; andou = 0; posteAqui = true; ++nPoste;
               if (rnd(sd, 11) < 0.5f && !o.naEntrada(ax + ux * 0.8f, az + uz * 0.8f, 1.2f)) {
-                if (Mobiliario::tem(Mobiliario::LIXEIRA)) Mobiliario::colocar(c.props, nullptr, Mobiliario::LIXEIRA, ax + ux * 0.8f, ay, az + uz * 0.8f, lx, lz);
+                if (Mobiliario::tem(Mobiliario::LIXEIRA)) colocarSolto(c, Mobiliario::LIXEIRA, ax + ux * 0.8f, ay, az + uz * 0.8f, lx, lz, false);
                 else Cenario::lixeira(c.props, ax + ux * 0.8f, ay, az + uz * 0.8f);
               }
             }
@@ -1596,8 +1630,8 @@ bool ChunkBuilder::build(ChunkData &c) {
   c.areas = {}; c.roads = {};
   particionar(solo, Peca::SOLO, c.x0, c.z0, ChunkData::CELULAS, c.pecas); solo = {};
   particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, ChunkData::CELULAS, c.pecas); c.buildings = {};
-  particionar(c.props, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.props = {};
-  particionar(c.propsLonge, Peca::PROPS_LONGE, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas);
+  particionar(c.props, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas, &c.soltos, 0); c.props = {};
+  particionar(c.propsLonge, Peca::PROPS_LONGE, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas, &c.soltos, 1);
   c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {}; c.propsLonge = {};
   c.ok = c.groundShape != nullptr;
   return c.ok;
