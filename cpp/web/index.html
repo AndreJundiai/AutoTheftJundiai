@@ -48,13 +48,15 @@ const estado = (t, erro) => { const e = document.getElementById('estado'); e.tex
 const barra = (f) => { document.querySelector('#barra div').style.width = Math.round(f * 100) + '%'; };
 
 async function isolar() {
-  if (window.crossOriginIsolated) return true;
+  if (window.crossOriginIsolated) { sessionStorage.removeItem('atj-recarregou'); return true; }
   if (!('serviceWorker' in navigator)) return false;
-  if (sessionStorage.getItem('atj-recarregou')) return false; // já tentou: não fica em laço
+  // Ctrl+F5 abre a página sem o service worker: recarregar de novo resolve. Até 3 vezes, para não ficar em laço.
+  const vezes = +sessionStorage.getItem('atj-recarregou') || 0;
+  if (vezes >= 3) { sessionStorage.removeItem('atj-recarregou'); return false; }
   estado('Ativando threads do navegador (a página vai recarregar uma vez)…');
   await navigator.serviceWorker.register('coi-sw.js');
   await navigator.serviceWorker.ready;
-  sessionStorage.setItem('atj-recarregou', '1');
+  sessionStorage.setItem('atj-recarregou', String(vezes + 1));
   location.reload();
   return new Promise(() => {});
 }
@@ -83,11 +85,14 @@ function abertura() {
   });
 }
 
+const VERSAO = '@ATJ_VERSAO@'; // posta pelo CMake: cada versão baixa os próprios arquivos, sem misturar com os guardados
+
 function iniciar(vista) {
   const canvas = document.getElementById('canvas');
   const toque = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   window.Module = {
     canvas,
+    locateFile: (arq, pasta) => pasta + arq + '?v=' + VERSAO,
     atjCelular: toque, // Plataforma::celular() no navegador
     preRun: [() => {
       // jogo salvo e opções ficam no IndexedDB (pasta /salvo/)
@@ -118,7 +123,7 @@ function iniciar(vista) {
   };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); estado('O navegador perdeu o WebGL — recarregue a página.', true); document.getElementById('carga').style.display = 'flex'; });
   const s = document.createElement('script');
-  s.src = 'atj.js';
+  s.src = 'atj.js?v=' + VERSAO;
   s.onerror = () => estado('Não foi possível baixar o jogo (atj.js).', true);
   document.body.appendChild(s);
 }
@@ -135,7 +140,7 @@ if (matchMedia('(pointer: coarse)').matches) {
 
 (async () => {
   if (!(await isolar())) {
-    estado('Este navegador não liberou as threads (SharedArrayBuffer). Use Chrome, Edge ou Firefox atualizados, fora da aba anônima.', true);
+    estado('Este navegador não liberou as threads (SharedArrayBuffer). Aperte F5. Se continuar, use Chrome, Edge ou Firefox atualizados, fora da aba anônima.', true);
     return;
   }
   estado('Baixando o jogo…');
