@@ -48,7 +48,9 @@ Cada peça é copiada para a malha do bloco, então não custa um desenho a mais
 
 ## Origem e licença
 
-Tudo é gerado aqui, menos o corpo humano do MakeHuman (CC0), parte das animações (CC0) e o corpo do André (Renderpeople, CC-BY 4.0, modificado).
+As texturas do mundo no jogo C++ (`cpp/data/materiais/`) partem de fotos CC0 do ambientCG e do Poly Haven; a lista exata está em `tools/texturas/fontes.py`.
+
+O resto é gerado aqui, menos o corpo humano do MakeHuman (CC0), parte das animações (CC0) e o corpo do André (Renderpeople, CC-BY 4.0, modificado).
 Detalhes em `public/models/pessoas/CREDITOS.md`. Nada foi tirado de outros jogos.
 
 ## Abertura e frente do Dom Olívio (2026-12-23)

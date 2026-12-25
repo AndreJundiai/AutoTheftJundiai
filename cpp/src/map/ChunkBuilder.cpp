@@ -442,7 +442,7 @@ void torre(MeshData &m, float cx, float cz, float dx, float dz, float s, float b
   }
 }
 /** Perto e longe do bloco: o Streamer escolhe qual desenhar pela distância da célula. */
-inline Cenario::Dupla dupla(ChunkData &c) { return {c.props, c.propsLonge}; }
+inline Cenario::Dupla dupla(ChunkData &c) { return {c.props, c.propsLonge, &c.ramos}; }
 }
 
 // ---------------- fachada de prédio explorável: toldo e letreiro na cor da marca e rampa até o piso ----------------
@@ -1381,7 +1381,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
       const bool alta = y + mar > ALT_ALTA + 50.f * (rnd(sd, 6) - 0.5f);
       for (int k = 0; k < 2; ++k) { // moitas
         const float mx = x + (rnd(sd, 7 + k * 20) - 0.5f) * 8.f, mz = z + (rnd(sd, 8 + k * 20) - 0.5f) * 8.f;
-        if (mx >= c.x0 && mx < c.x0 + ChunkData::SIZE && mz >= c.z0 && mz < c.z0 + ChunkData::SIZE && !naPista(mx, mz, 1.6f)) Cenario::arbusto(dupla(c).perto, mx, ter.height(mx, mz), mz, 0.6f + 1.1f * rnd(sd, 9 + k * 20), rnd(sd, 10 + k * 20));
+        if (mx >= c.x0 && mx < c.x0 + ChunkData::SIZE && mz >= c.z0 && mz < c.z0 + ChunkData::SIZE && !naPista(mx, mz, 1.6f)) Cenario::arbusto(dupla(c), mx, ter.height(mx, mz), mz, 0.6f + 1.1f * rnd(sd, 9 + k * 20), rnd(sd, 10 + k * 20));
       }
       if (!alta && rnd(sd, 11) < 0.2f) continue;
       c.arvoresMata.push_back({x, 0.35f, z});
@@ -1632,6 +1632,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, ChunkData::CELULAS, c.pecas); c.buildings = {};
   particionar(c.props, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas, &c.soltos, 0); c.props = {};
   particionar(c.propsLonge, Peca::PROPS_LONGE, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas, &c.soltos, 1);
+  particionar(c.ramos, Peca::RAMOS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.ramos = {};
   c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {}; c.propsLonge = {};
   c.ok = c.groundShape != nullptr;
   return c.ok;

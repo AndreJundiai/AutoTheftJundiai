@@ -45,7 +45,8 @@ float oclusao(vec2 uv) {
   vec2 px = 1.0 / uRes;
   float l = inv(uv - vec2(px.x, 0.0)), r = inv(uv + vec2(px.x, 0.0)), b = inv(uv - vec2(0.0, px.y)), t = inv(uv + vec2(0.0, px.y));
   vec2 g = vec2(abs(l - i0) < abs(r - i0) ? i0 - l : r - i0, abs(b - i0) < abs(t - i0) ? i0 - b : t - i0) * uRes; // lado liso da borda
-  float a = hash(floor(uv * uRes)) * 6.2832, oc = 0.0;
+  vec2 pq = mod(floor(uv * uRes), 2.0); float a = (pq.x + 2.0 * pq.y + 2.0 * mod(pq.x * pq.y, 2.0)) * 0.25 * 0.5236 * 3.0, // 4 giros em xadrez: o olho junta, sem chuvisco
+         oc = 0.0;
   vec2 raio = min(vec2(0.55 * i0) * uTela, vec2(0.09));
   for (int k = 0; k < 12; k++) {
     float q = (float(k) + 0.5) / 12.0; vec2 o = vec2(cos(a), sin(a)) * sqrt(q) * raio; a += 2.3999632;
@@ -57,21 +58,26 @@ float oclusao(vec2 uv) {
 void main() {
   vec2 uv = fragTexCoord;
   vec3 c = uLeve > 0.5 ? texture(texture0, uv).rgb : fxaa(uv);
+  if (uLeve < 0.5) { // nitidez: devolve o detalhe fino que a suavização e a ampliação tiram, sem criar halo nas bordas fortes
+    vec2 px = 1.0 / uRes; vec3 n1 = texture(texture0, uv + vec2(px.x, 0.0)).rgb, n2 = texture(texture0, uv - vec2(px.x, 0.0)).rgb, n3 = texture(texture0, uv + vec2(0.0, px.y)).rgb, n4 = texture(texture0, uv - vec2(0.0, px.y)).rgb;
+    vec3 lo = min(c, min(min(n1, n2), min(n3, n4))), hi = max(c, max(max(n1, n2), max(n3, n4)));
+    c = clamp(c + (c - (n1 + n2 + n3 + n4) * 0.25) * 0.55, lo, hi);
+  }
   if (uAO > 0.0) c *= oclusao(uv);
   if (uBloom > 0.0) { // médias da própria cena (mipmaps): as partes claras vazam para os lados
     vec3 b = max(textureLod(texture0, uv, 3.0).rgb - 0.80, 0.0) + max(textureLod(texture0, uv, 4.5).rgb - 0.72, 0.0) + max(textureLod(texture0, uv, 6.0).rgb - 0.66, 0.0);
     c += b * uBloom;
   }
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 iv = mix(vec3(l), c, 0.90);
-  iv *= vec3(1.05, 1.0, 0.92);
-  iv = mix(iv, iv * vec3(0.86, 0.97, 1.02), (1.0 - smoothstep(0.0, 0.45, l)) * 0.45);
+  vec3 iv = mix(vec3(l), c, 0.98);
+  iv *= vec3(1.06, 1.045, 1.0);
+  iv = mix(iv, iv * vec3(0.86, 0.97, 1.02), (1.0 - smoothstep(0.0, 0.45, l)) * 0.35);
   iv = clamp(iv, 0.0, 1.0);
-  iv = mix(iv, iv * iv * (3.0 - 2.0 * iv), 0.4);
+  iv = mix(iv, iv * iv * (3.0 - 2.0 * iv), 0.22);
   iv = iv * 0.985 + 0.01;
-  if (uLeve < 0.5) iv += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.018;
+  if (uLeve < 0.5) iv += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.006; // só o bastante para o céu não ficar em degraus
   float v = smoothstep(0.88, 0.32, length(uv - 0.5));
-  finalColor = vec4(iv * mix(0.8, 1.0, v), 1.0);
+  finalColor = vec4(iv * mix(0.88, 1.0, v), 1.0);
 })";
 struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false, leve = false; int locLeve = -1; float ao = 0; int locAO = -1, locProf = -1, locTela = -1; float noite = 0.f, fovy = 60.f; }; // noite: o brilho das luzes é mais forte no escuro
 inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locAO = GetShaderLocation(s.sh, "uAO"); s.locProf = GetShaderLocation(s.sh, "uProf"); s.locTela = GetShaderLocation(s.sh, "uTela"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); s.locLeve = GetShaderLocation(s.sh, "uLeve"); }

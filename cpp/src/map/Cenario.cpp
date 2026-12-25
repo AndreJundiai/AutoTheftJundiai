@@ -27,8 +27,52 @@ void tronco(MeshData &m, Vector3 a, Vector3 b, float r0, float r1, int n, Color 
     m.triN(t1, m1, c3, v); m.triN(t2, m2, c3, v);
   }
 }
+/** Tronco de árvore: o mesmo prisma, com a casca dando a volta (uv em repetições da textura). */
+void casco(MeshData &m, Vector3 a, Vector3 b, float r0, float r1, int n, Color cor) {
+  const float antes = m.mat, alt = std::hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 0.8f; m.mat = Mat::CASCA;
+  for (int k = 0; k < n; ++k) {
+    const float p0 = PI2 * k / n, p1 = PI2 * (k + 1) / n, u0 = float(k) / n, u1 = float(k + 1) / n;
+    const Vector3 n0{std::cos(p0), 0, std::sin(p0)}, n1{std::cos(p1), 0, std::sin(p1)};
+    const Vector3 A{a.x + n0.x * r0, a.y, a.z + n0.z * r0}, B{a.x + n1.x * r0, a.y, a.z + n1.z * r0}, C{b.x + n1.x * r1, b.y, b.z + n1.z * r1}, D{b.x + n0.x * r1, b.y, b.z + n0.z * r1};
+    m.vert(A, n0, {u0, 0}, cor); m.vert(C, n1, {u1, alt}, cor); m.vert(B, n1, {u1, 0}, cor); m.vert(A, n0, {u0, 0}, cor); m.vert(D, n0, {u0, alt}, cor); m.vert(C, n1, {u1, alt}, cor);
+  }
+  m.mat = antes;
+}
+/** Ramos em volta da copa: `n` cartões com folhas recortadas, espalhados por igual na casca do elipsoide, com a luz de esfera. */
+void ramos(MeshData *p, Vector3 c, float rx, float ry, Color cor, float var, int n, bool flor) {
+  if (!comRamos || !p) return;
+  MeshData &m = *p; m.mat = Mat::RAMO; m.param = flor ? 1.f : 0.f;
+  for (int k = 0; k < n; ++k) {
+    const float cy = 1.f - 1.72f * (float(k) + 0.5f) / float(n), sr = std::sqrt(std::max(0.f, 1.f - cy * cy)), ph = 2.39996f * float(k) + var * 30.f; // espiral de Fibonacci; o fundo da copa fica aberto
+    const auto h = [&](float q) { const float f = std::sin((float(k) + var * 71.f) * q) * 4373.f; return f - std::floor(f); };
+    const Vector3 N{std::cos(ph) * sr, cy, std::sin(ph) * sr}; const float t = (0.40f + 0.22f * h(12.9f)) * rx;
+    const Vector3 o{c.x + N.x * rx * 0.88f, c.y + N.y * ry * 0.88f, c.z + N.z * rx * 0.88f};
+    // plano do cartão: entre deitado na copa e saindo dela, girado ao acaso
+    const float g = h(78.2f) * PI2, inc = 0.35f + 0.75f * h(39.4f);
+    Vector3 U{-std::sin(ph), 0, std::cos(ph)}, W{-cy * std::cos(ph), sr, -cy * std::sin(ph)}; // tangentes da esfera
+    const Vector3 u1{U.x * std::cos(g) + W.x * std::sin(g), W.y * std::sin(g), U.z * std::cos(g) + W.z * std::sin(g)}, w0{W.x * std::cos(g) - U.x * std::sin(g), W.y * std::cos(g), W.z * std::cos(g) - U.z * std::sin(g)};
+    const Vector3 w1{w0.x * std::cos(inc) + N.x * std::sin(inc), w0.y * std::cos(inc) + N.y * std::sin(inc), w0.z * std::cos(inc) + N.z * std::sin(inc)};
+    const Color cc = vezes(cor, (0.80f + 0.34f * h(54.7f)) * (0.72f + 0.28f * (cy * 0.5f + 0.5f)));
+    const auto P = [&](float a, float b) { return Vector3{o.x + (u1.x * a + w1.x * b) * t, o.y + (u1.y * a + w1.y * b) * t, o.z + (u1.z * a + w1.z * b) * t}; };
+    const Vector3 q[4] = {P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)}; const Vector2 uv[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (int i : {0, 1, 2, 0, 2, 3}) m.vert(q[i], N, uv[i], cc); // um lado só: quem desenha as peças de perto não esconde as costas
+  }
+}
+/** Capim em volta do pé: `n` touceiras em pé (textura de lâminas), num anel de raio r. */
+void capim(MeshData *p, Vector3 c, float r, float alt, float var, int n) {
+  if (!comRamos || !p) return;
+  MeshData &m = *p; m.mat = Mat::RAMO; m.param = 2.f;
+  for (int k = 0; k < n; ++k) {
+    const float a = PI2 * (float(k) + 0.6f * std::sin(var * 40.f + float(k) * 2.1f)) / float(n), g = a + 1.2f + float(k), h = alt * (0.75f + 0.4f * std::fabs(std::sin(float(k) * 3.7f + var * 9.f))), l = h * 0.75f;
+    const Vector3 o{c.x + std::cos(a) * r, c.y - 0.03f, c.z + std::sin(a) * r}, u{std::cos(g) * l, 0, std::sin(g) * l}, N{std::cos(a) * 0.25f, 0.95f, std::sin(a) * 0.25f};
+    const Vector3 q[4] = {{o.x - u.x, o.y, o.z - u.z}, {o.x + u.x, o.y, o.z + u.z}, {o.x + u.x, o.y + h, o.z + u.z}, {o.x - u.x, o.y + h, o.z - u.z}}; const Vector2 uv[4] = {{0, 0.01f}, {1, 0.01f}, {1, 0.99f}, {0, 0.99f}};
+    const Color cc = hsv(76 + 22 * std::fabs(std::sin(var * 31.f + float(k))), 0.40f, 0.50f);
+    for (int i : {0, 1, 2, 0, 2, 3}) m.vert(q[i], N, uv[i], i < 2 ? vezes(cc, 0.6f) : cc);
+  }
+}
 /** Tufo de folhas: elipsoide irregular com normais de esfera (a luz corre lisa) e base escura. */
-void tufo(MeshData &m, Vector3 c, float rx, float ry, Color cor, float var, int NL, int NG) {
+void tufo(MeshData &m, Vector3 c, float rx, float ry, Color cor, float var, int NL, int NG, bool miolo = false) {
+  if (miolo && comRamos) { rx *= 0.86f; ry *= 0.86f; cor = vezes(cor, 0.80f); } // os ramos fazem o contorno: a copa lisa vira o miolo escuro
   constexpr int ML = 6, MG = 10;
   Vector3 P[ML + 1][MG], N[ML + 1][MG]; Color C[ML + 1];
   for (int a = 0; a <= NL; ++a) {
@@ -62,8 +106,8 @@ void palmeira(Dupla d, float x, float y, float z, float esc, float var) {
   const Vector3 pe{x, y, z}, meio{x + incl * 0.35f, y + h * 0.5f, z}, topo{x + incl, y + h, z};
   const Color casca{128, 112, 92, 255};
   d.perto.mat = d.longe.mat = Mat::LISO;
-  tronco(d.perto, pe, meio, 0.20f * esc, 0.14f * esc, 5, casca); tronco(d.perto, meio, topo, 0.14f * esc, 0.11f * esc, 5, casca);
-  tronco(d.longe, pe, topo, 0.18f * esc, 0.12f * esc, 3, casca);
+  casco(d.perto, pe, meio, 0.20f * esc, 0.14f * esc, 5, casca); casco(d.perto, meio, topo, 0.14f * esc, 0.11f * esc, 5, casca);
+  casco(d.longe, pe, topo, 0.18f * esc, 0.12f * esc, 3, casca);
   d.perto.mat = d.longe.mat = Mat::FOLHA;
   const Color verde = hsv(92 + var * 12, 0.52f, 0.38f);
   constexpr int NF = 11;
@@ -99,10 +143,10 @@ void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua) 
   const Color casca{94, 74, 58, 255};
   if (!rua && s > 0.86f) { // cipreste
     d.perto.mat = d.longe.mat = Mat::LISO;
-    tronco(d.perto, {x, y, z}, {x, y + 1.2f * esc, z}, 0.16f * esc, 0.13f * esc, 5, casca); tronco(d.longe, {x, y, z}, {x, y + 1.2f * esc, z}, 0.16f * esc, 0.13f * esc, 3, casca);
+    casco(d.perto, {x, y, z}, {x, y + 1.2f * esc, z}, 0.16f * esc, 0.13f * esc, 5, casca); casco(d.longe, {x, y, z}, {x, y + 1.2f * esc, z}, 0.16f * esc, 0.13f * esc, 3, casca);
     d.perto.mat = d.longe.mat = Mat::FOLHA;
     const Color c = hsv(125 + var * 15, 0.45f, 0.36f);
-    tufo(d.perto, {x, y + 3.6f * esc, z}, 0.95f * esc, 3.1f * esc, c, var, 6, 7); tufo(d.longe, {x, y + 3.6f * esc, z}, 0.95f * esc, 3.1f * esc, c, var, 3, 5);
+    tufo(d.perto, {x, y + 3.6f * esc, z}, 0.95f * esc, 3.1f * esc, c, var, 6, 7, true); tufo(d.longe, {x, y + 3.6f * esc, z}, 0.95f * esc, 3.1f * esc, c, var, 3, 5);
     d.perto.mat = d.longe.mat = Mat::LISO;
     return;
   }
@@ -111,13 +155,16 @@ void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua) 
   if (ipe) copa = s < 0.78f ? Color{232, 178, 38, 255} : s < 0.83f ? Color{206, 104, 158, 255} : Color{150, 92, 176, 255}; // amarelo, rosa, roxo
   const float th = 2.35f * esc, r = (ipe ? 1.65f : 2.05f) * esc, a2 = var * 11.f, cy = y + th + 1.05f * esc;
   d.perto.mat = d.longe.mat = Mat::LISO;
-  tronco(d.perto, {x, y, z}, {x, y + th, z}, 0.21f * esc, 0.12f * esc, 6, casca); tronco(d.longe, {x, y, z}, {x, y + th, z}, 0.20f * esc, 0.13f * esc, 3, casca);
+  casco(d.perto, {x, y, z}, {x, y + th, z}, 0.21f * esc, 0.12f * esc, 6, casca); casco(d.longe, {x, y, z}, {x, y + th, z}, 0.20f * esc, 0.13f * esc, 3, casca);
   const Vector3 g1{x + std::cos(a2) * r * 0.62f, cy + 0.35f * esc, z + std::sin(a2) * r * 0.62f}, g2{x + std::cos(a2 + 2.3f) * r * 0.58f, cy + 0.05f * esc, z + std::sin(a2 + 2.3f) * r * 0.58f};
-  tronco(d.perto, {x, y + th * 0.85f, z}, g1, 0.09f * esc, 0.04f * esc, 3, casca); tronco(d.perto, {x, y + th * 0.8f, z}, g2, 0.08f * esc, 0.04f * esc, 3, casca); // galhos
+  casco(d.perto, {x, y + th * 0.85f, z}, g1, 0.09f * esc, 0.04f * esc, 3, casca); casco(d.perto, {x, y + th * 0.8f, z}, g2, 0.08f * esc, 0.04f * esc, 3, casca); // galhos
   d.perto.mat = d.longe.mat = Mat::FOLHA;
-  tufo(d.perto, {x, cy + 0.55f * esc, z}, r * 0.92f, 1.40f * esc, copa, var, 5, 8);
-  tufo(d.perto, g1, r * 0.68f, 0.98f * esc, vezes(copa, 1.08f), var + 0.3f, 4, 7);
-  tufo(d.perto, g2, r * 0.66f, 0.92f * esc, vezes(copa, 0.90f), var + 0.6f, 4, 7);
+  tufo(d.perto, {x, cy + 0.55f * esc, z}, r * 0.92f, 1.40f * esc, copa, var, 5, 8, true);
+  tufo(d.perto, g1, r * 0.68f, 0.98f * esc, vezes(copa, 1.08f), var + 0.3f, 4, 7, true);
+  tufo(d.perto, g2, r * 0.66f, 0.92f * esc, vezes(copa, 0.90f), var + 0.6f, 4, 7, true);
+  capim(d.ramos, {x, y, z}, 0.34f, 0.42f, var, 7); capim(d.ramos, {x, y, z}, 0.62f, 0.30f, var + 0.4f, 6);
+  const int nr = rua ? 26 : 22; ramos(d.ramos, {x, cy + 0.55f * esc, z}, r * 0.92f, 1.40f * esc, copa, var, nr, ipe);
+  ramos(d.ramos, g1, r * 0.68f, 0.98f * esc, vezes(copa, 1.08f), var + 0.3f, nr / 2, ipe); ramos(d.ramos, g2, r * 0.66f, 0.92f * esc, vezes(copa, 0.90f), var + 0.6f, nr / 2, ipe);
   tufo(d.longe, {x + (std::cos(a2) + std::cos(a2 + 2.3f)) * r * 0.18f, cy + 0.38f * esc, z + (std::sin(a2) + std::sin(a2 + 2.3f)) * r * 0.18f}, r * 1.20f, 1.50f * esc, vezes(copa, 0.98f), var, 3, 6);
   d.perto.mat = d.longe.mat = Mat::LISO;
 }
@@ -127,19 +174,22 @@ void arvoreMata(Dupla d, float x, float y, float z, float esc, float var, bool a
   const float s = std::fmod(var * 53.f, 1.f), th = (alta ? 3.2f : 8.5f) * esc, r = (alta ? 3.1f : 5.6f) * esc, ry = (alta ? 1.7f : 3.4f) * esc, a = var * 19.f, tomba = alta ? 0.9f * esc : 0.5f;
   const Color casca = s < 0.2f ? Color{132, 124, 112, 255} : Color{82, 66, 52, 255};
   const Vector3 pe{x, y - 0.3f, z}, topo{x + std::cos(a) * tomba, y + th, z + std::sin(a) * tomba};
-  tronco(d.perto, pe, topo, 0.026f * th + 0.06f, 0.08f, 4, casca); tronco(d.longe, pe, topo, 0.026f * th + 0.06f, 0.08f, 3, casca);
+  casco(d.perto, pe, topo, 0.026f * th + 0.06f, 0.08f, 4, casca); casco(d.longe, pe, topo, 0.026f * th + 0.06f, 0.08f, 3, casca);
   // verdes misturados; umas poucas prateadas (como a embaúba) e floridas de amarelo
   const Color copa = s > 0.97f ? Color{204, 168, 52, 255} : s > 0.91f ? hsv(96, 0.16f, 0.60f) : alta ? hsv(74 + var * 26, 0.42f, 0.40f + 0.10f * s) : hsv(92 + var * 34, 0.55f, 0.24f + 0.16f * s);
   d.perto.mat = d.longe.mat = Mat::FOLHA;
-  if (alta) tufo(d.perto, {topo.x, topo.y + ry * 0.55f, topo.z}, r, ry, copa, var, 4, 7);
-  else { tufo(d.perto, {topo.x, topo.y + ry * 0.75f, topo.z}, r * 0.86f, ry * 0.8f, copa, var, 4, 7); tufo(d.perto, {topo.x + std::cos(a * 1.7f) * r * 0.42f, topo.y + ry * 0.15f, topo.z + std::sin(a * 1.7f) * r * 0.42f}, r * 0.72f, ry * 0.6f, vezes(copa, 0.86f), var + 0.4f, 3, 6); }
+  ramos(d.ramos, {topo.x, topo.y + ry * 0.55f, topo.z}, r * 0.95f, ry, copa, var, alta ? 9 : 14, false);
+  if (alta) tufo(d.perto, {topo.x, topo.y + ry * 0.55f, topo.z}, r, ry, copa, var, 4, 7, true);
+  else { tufo(d.perto, {topo.x, topo.y + ry * 0.75f, topo.z}, r * 0.86f, ry * 0.8f, copa, var, 4, 7, true); tufo(d.perto, {topo.x + std::cos(a * 1.7f) * r * 0.42f, topo.y + ry * 0.15f, topo.z + std::sin(a * 1.7f) * r * 0.42f}, r * 0.72f, ry * 0.6f, vezes(copa, 0.86f), var + 0.4f, 3, 6, true); }
   tufo(d.longe, {topo.x, topo.y + ry * 0.55f, topo.z}, r * 1.06f, ry, copa, var, 3, 5);
   d.perto.mat = d.longe.mat = Mat::LISO;
 }
 
-void arbusto(MeshData &perto, float x, float y, float z, float r, float var) {
+void arbusto(Dupla d, float x, float y, float z, float r, float var) {
+  MeshData &perto = d.perto;
   perto.param = 0; perto.mat = Mat::FOLHA;
-  tufo(perto, {x, y + r * 0.45f, z}, r, r * 0.75f, hsv(86 + var * 40, 0.50f, 0.22f + 0.14f * var), var, 3, 6);
+  tufo(perto, {x, y + r * 0.45f, z}, r, r * 0.75f, hsv(86 + var * 40, 0.50f, 0.22f + 0.14f * var), var, 3, 6, true);
+  ramos(d.ramos, {x, y + r * 0.45f, z}, r, r * 0.75f, hsv(86 + var * 40, 0.50f, 0.26f + 0.14f * var), var, 6, false);
   perto.mat = Mat::LISO;
 }
 

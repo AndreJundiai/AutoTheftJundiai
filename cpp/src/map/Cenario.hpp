@@ -1,6 +1,7 @@
 #pragma once
 #include "render/MeshData.hpp"
 #include "raylib.h"
+#include <atomic>
 /**
  * CENÁRIO DA RUA: gera a geometria dos objetos que dão cara de cidade brasileira — árvores de quatro tipos (copa
  * redonda, ipê florido, palmeira, cipreste), poste de concreto com fiação, muro/grade/portão, carro na garagem, ponto
@@ -9,7 +10,9 @@
  * `longe` a simples: o Streamer desenha uma OU a outra, por célula.
  */
 namespace Cenario {
-struct Dupla { MeshData &perto, &longe; };
+/** As árvores de perto ganham ramos recortados (Mat::RAMO)? Do Médio para cima; vale para os blocos montados depois. */
+inline std::atomic<bool> comRamos{false};
+struct Dupla { MeshData &perto, &longe; MeshData *ramos = nullptr; };
 /** Árvore com os pés em (x,y,z); `var` (0..1) decide espécie, tom e forma. `rua` = sem cipreste nem copa gigante. */
 void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua);
 /** Palmeira com folhas em arco dobradas na nervura (também usada no estacionamento do Dom Olívio). */
@@ -17,7 +20,7 @@ void palmeira(Dupla d, float x, float y, float z, float esc, float var);
 /** Árvore da mata da serra: alta e de copa fechada embaixo; baixa, torta e mais clara na mata de altitude (`alta`). Bem mais leve que a da rua. */
 void arvoreMata(Dupla d, float x, float y, float z, float esc, float var, bool alta);
 /** Moita do chão da mata (só na versão de perto). */
-void arbusto(MeshData &perto, float x, float y, float z, float r, float var);
+void arbusto(Dupla d, float x, float y, float z, float r, float var);
 /** Bloco de pedra dos lajedos. */
 void pedra(Dupla d, float x, float y, float z, float r, float var);
 /** Poste de concreto com cruzeta e luminária sobre a rua; (dx,dz) aponta para a rua. Devolve o ponto da lâmpada. */

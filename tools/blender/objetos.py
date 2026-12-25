@@ -32,6 +32,20 @@ def elipse(bm, L, c, r, peca, perto, giroX=0.0):
         f[L] = C.ID[peca]
 
 
+def fundir(bm, L, monta, passo, tris, cor):
+    """Junta volumes que se atravessam numa pele só (sem emenda na luz): `monta` cria as partes, `cor(v)` diz a peça de cada face."""
+    import bpy
+    b2, L2 = M.novo(); monta(b2, L2); me = bpy.data.meshes.new('fundir'); b2.to_mesh(me); b2.free()
+    ob = bpy.data.objects.new('fundir', me); bpy.context.scene.collection.objects.link(ob)
+    r = ob.modifiers.new('r', 'REMESH'); r.mode = 'VOXEL'; r.voxel_size = passo
+    q = ob.modifiers.new('s', 'SMOOTH'); q.factor = 0.5; q.iterations = 8
+    n = len(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons) * 2
+    d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = min(1.0, tris / n)
+    pronta = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); antes = len(bm.faces); bm.from_mesh(pronta); bm.faces.ensure_lookup_table()
+    for f in bm.faces[antes:]: f[L] = C.ID[cor(f.calc_center_median())]; f.smooth = True
+    bpy.data.objects.remove(ob); bpy.data.meshes.remove(me); bpy.data.meshes.remove(pronta)
+
+
 def vassoura(bm, L, p):
     C.tubo(bm, L, [(0, 0.42, -0.10), (0, -0.86, 0.23)], 0.013, 'cabo_v', 7 if p else 3)
     C.caixa(bm, L, (0, -0.885, 0.235), (0.14, 0.028, 0.030), 'verm_p', 0.01 if p else 0)
@@ -179,19 +193,24 @@ def carrinho(bm, L, p):
 
 
 def cachorro(bm, L, p):
-    elipse(bm, L, (0, 0.405, 0.13), (0.098, 0.125, 0.165), 'pele_c', p)
-    elipse(bm, L, (0, 0.415, -0.03), (0.097, 0.116, 0.255), 'pele_c', p)
-    elipse(bm, L, (0, 0.415, -0.19), (0.090, 0.108, 0.125), 'pele_c', p)
-    C.tubo(bm, L, [(0, 0.44, 0.20), (0, 0.53, 0.285), (0, 0.61, 0.345)], 0.060, 'pele_c', 10 if p else 5)
-    elipse(bm, L, (0, 0.645, 0.375), (0.070, 0.068, 0.088), 'pele_c', p, 0.25)
-    elipse(bm, L, (0, 0.618, 0.468), (0.036, 0.034, 0.070), 'pele_f', p, 0.15)
-    if p:
-        elipse(bm, L, (0, 0.630, 0.532), (0.016, 0.013, 0.013), 'preto_p', p)
-        C.tubo(bm, L, [(0, 0.500, 0.262), (0, 0.518, 0.284)], 0.068, 'verm_p', 12)
+    def corpo(bm, L):
+        elipse(bm, L, (0, 0.400, 0.13), (0.094, 0.128, 0.150), 'pele_c', True)     # peito
+        elipse(bm, L, (0, 0.425, -0.03), (0.084, 0.098, 0.240), 'pele_c', True)    # barriga, mais fina
+        elipse(bm, L, (0, 0.420, -0.185), (0.088, 0.108, 0.112), 'pele_c', True)   # garupa
         for s in (1, -1):
-            elipse(bm, L, (s * 0.036, 0.668, 0.440), (0.010, 0.012, 0.009), 'preto_p', False)
-            elipse(bm, L, (s * 0.072, 0.660, 0.345), (0.014, 0.052, 0.032), 'pele_f', p, -0.35)
-        elipse(bm, L, (0, 0.345, 0.16), (0.060, 0.085, 0.110), 'branco_p', p)
+            elipse(bm, L, (s * 0.060, 0.345, 0.150), (0.034, 0.085, 0.052), 'pele_c', True)
+            elipse(bm, L, (s * 0.062, 0.345, -0.190), (0.036, 0.098, 0.066), 'pele_c', True)
+        C.tubo(bm, L, [(0, 0.42, 0.17), (0, 0.53, 0.270), (0, 0.63, 0.345)], 0.058, 'pele_c', 10)
+        elipse(bm, L, (0, 0.655, 0.372), (0.064, 0.062, 0.080), 'pele_c', True, 0.25)
+        elipse(bm, L, (0, 0.628, 0.455), (0.033, 0.032, 0.078), 'pele_f', True, 0.15)
+    mancha = lambda v: 'pele_f' if v.z > 0.425 or (v.y > 0.43 and -0.16 < v.z < -0.02 and v.x > -0.03) or (v.y > 0.66 and v.x > 0.012 and v.z < 0.42) else 'pele_c'
+    fundir(bm, L, corpo, 0.011 if p else 0.02, 1300 if p else 220, mancha)
+    if p:
+        elipse(bm, L, (0, 0.640, 0.530), (0.015, 0.012, 0.012), 'preto_p', p)
+        C.tubo(bm, L, [(0, 0.500, 0.240), (0, 0.520, 0.262)], 0.066, 'verm_p', 12)
+        for s in (1, -1):
+            elipse(bm, L, (s * 0.034, 0.676, 0.434), (0.009, 0.010, 0.008), 'preto_p', False)
+            elipse(bm, L, (s * 0.066, 0.664, 0.345), (0.013, 0.052, 0.030), 'pele_f', p, -0.35)
 
 
 def cachorro_pata(bm, L, p):

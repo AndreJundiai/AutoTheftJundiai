@@ -258,7 +258,7 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
   // prédios primeiro, do mais perto ao mais longe: o que eles tapam (outros prédios, rua, árvores) nem chega a ser pintado.
   // Os outros tipos mantêm sempre a mesma ordem entre os blocos (chão com chão na mesma altura não pisca).
   static constexpr std::uint8_t ORDEM[] = {Peca::PREDIOS, Peca::INTERIOR, Peca::SOLO, Peca::PROPS, Peca::PROPS_LONGE};
-  static_assert(sizeof ORDEM == Peca::TIPOS);
+  static_assert(sizeof ORDEM == Peca::TIPOS - 1); // os RAMOS têm shader próprio (drawRamos)
   for (const std::uint8_t tipo : ORDEM) {
     const float lim = tipo == Peca::PROPS ? std::min(distLodProps, distProps) : tipo == Peca::PROPS_LONGE ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
     visiveis.clear();
@@ -276,6 +276,17 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
     for (const Visivel &v : visiveis) pintar(*v.peca);
   }
   rlEnableColorBlend();
+}
+
+void Streamer::drawRamos(const Camera3D &cam, const Shader &sh) const {
+  Frustum fr; fr.daCameraAtual();
+  mat.shader = sh; const Matrix id = MatrixIdentity(); const float lim = std::min(distLodProps, distProps), lim2 = lim * lim; // os mesmos quadrados das árvores completas
+  rlDrawRenderBatchActive(); rlDisableColorBlend(); rlDisableBackfaceCulling(); // cartões vistos dos dois lados
+  for (const Live &l : live) for (const PecaGPU &pc : l.pecas) {
+    if (pc.tipo != Peca::RAMOS || distancia2Caixa(cam.position, pc.celula) > lim2 || !fr.contem(pc.caixa)) continue;
+    DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount;
+  }
+  rlEnableBackfaceCulling(); rlEnableColorBlend();
 }
 
 const char *Streamer::nomeRua(float x, float z) const {
@@ -301,7 +312,7 @@ void Streamer::drawCasters(Vector3 foco, float r, const Shader &depth) const {
   const float r2 = r * r;
   for (const Live &l : live)
     for (const PecaGPU &pc : l.pecas) {
-      if (pc.tipo == Peca::SOLO || pc.tipo == Peca::INTERIOR) continue; // o chão só recebe sombra; o interior tem luz própria
+      if (pc.tipo == Peca::SOLO || pc.tipo == Peca::INTERIOR || pc.tipo == Peca::RAMOS) continue; // o chão só recebe sombra; o interior tem luz própria
       const BoundingBox &b = pc.tipo == Peca::PROPS || pc.tipo == Peca::PROPS_LONGE ? pc.celula : pc.caixa;
       const float dx = foco.x < b.min.x ? b.min.x - foco.x : foco.x > b.max.x ? foco.x - b.max.x : 0.f;
       const float dz = foco.z < b.min.z ? b.min.z - foco.z : foco.z > b.max.z ? foco.z - b.max.z : 0.f;

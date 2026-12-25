@@ -234,6 +234,13 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   `render/Ceu`: sol, nuvens, lua e estrelas. `render/Luzes`: postes e faróis à noite. `render/Letreiros`: nome real das lojas.
   `render/Post`: cor e, no PC em qualidade alta, brilho das luzes.
 
+### Texturas do mundo (`render/Materiais`, `render/Ramos`)
+
+- 17 camadas numa pilha só (`GL_TEXTURE_2D_ARRAY`): reboco, tijolo, concreto, pedra, telha, asfalto, calçada, grama, terra, madeira, metal, casca, folhagem, cascalho, dois ramos e capim. `camadaDe()` escolhe a camada pela superfície; não há troca de textura entre desenhos.
+- Baixo e Médio leem só a cor (256 px), uma leitura por ponto. Alto e Ultra somam relevo e oclusão (512 px).
+- Do Médio para cima, as árvores de perto têm folhas recortadas e capim no pé, em malha e shader próprios.
+- Para trocar ou criar: skill `texturas-e-luz`. Comparação de imagens: `tools/texturas/comparar.sh`.
+
 ## Logs (pasta `logs/`) e organização do código
 
 - Cada partida grava `logs/atj-<data>.log` (PC: ao lado do executável; celular: `Android/data/br.jundiai.autotheft.cpp/files/logs/`):

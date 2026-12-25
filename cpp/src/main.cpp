@@ -24,7 +24,9 @@
 #include "map/Projection.hpp"
 #include "map/Mobiliario.hpp"
 #include "world/Clima.hpp"
+#include "map/Cenario.hpp"
 #include "map/Streamer.hpp"
+#include "render/Ramos.hpp"
 #include "render/Frustum.hpp"
 #include "map/Terrain.hpp"
 #include "render/Fog.hpp"
@@ -207,6 +209,7 @@ int main(int argc, char **argv) {
   carMat.shader = fog.sh;
   Material sombraMat = LoadMaterialDefault(); // carros na passada da sombra
   sombraMat.shader = fog.depth;
+  Ramos::Estado ramos; Ramos::carregar(ramos);
   Shadow::State sombra; Shadow::load(sombra);
   Manchas::State manchas; Manchas::load(manchas);
   bool sombraOn = true; float linhasCena = 0; // ver aplicarQualidade
@@ -282,6 +285,7 @@ int main(int argc, char **argv) {
     ter.ensure(-60, -60, 60, 60);
     ter.setOrigin();
     if (!std::getenv("ATJ_SEM_MOBILIARIO")) Mobiliario::carregar(arquivo("models/rua", ATJ_MISSOES), qualidade == 0); // antes das threads: depois é só leitura
+    Cenario::comRamos = qualidade >= 1;
     mapa = std::make_unique<Streamer>(phys, proj, ter); // threads conforme os núcleos
     mapa->prebaixar(0, 0); // a rede já baixa os 3×3 blocos enquanto o acharDom roda
     mapa->setGuia(&guia); mapa->setNomes(&nomes);
@@ -532,9 +536,9 @@ int main(int argc, char **argv) {
     if (mapa) mapa->setNevoa(nevoaBase); // distâncias de desenho = névoa opaca (nada some antes de a névoa cobrir)
     dom.alcance = Streamer::distanciaOpaca(nevoaBase) + 45.f;
     if (const int res = qualidade < 2 ? Shadow::RES_CELULAR : qualidade == 3 ? Shadow::RES_ULTRA : Shadow::RES; sombra.res != res) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, res); }
-    const float ao = qualidade == 3 ? 0.85f : 0.f; // oclusão de ambiente: só no Ultra
+    const float ao = qualidade == 3 ? 0.85f : qualidade == 2 && !Plataforma::celular() ? 0.65f : 0.f; // oclusão de ambiente: Alto do PC e Ultra
     if (ao != post.ao) { post.ao = ao; post.w = 0; } // a textura da cena muda de tipo: refeita no próximo quadro
-    Fog::floatu(fog.sh, fog.locDetalhe, qualidade >= 2 && !Plataforma::celular() ? 1.f : 0.f);
+    Materiais::carregar(arquivo("materiais", ATJ_MISSOES).c_str(), qualidade <= 1, std::strstr(aparelho.placa, "llvmpipe") || std::strstr(aparelho.placa, "SwiftShader") || std::strstr(aparelho.placa, "softpipe")); Cenario::comRamos = qualidade >= 1; // folhas recortadas nas árvores de perto
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
     limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : 32; // com 38 as ruas perto do jogador travavam; as vagas que sobram são da polícia
@@ -1414,6 +1418,10 @@ int main(int argc, char **argv) {
     ClearBackground(Timecyc::toColor(tc.horizon));
     BeginMode3D(cam);
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
+    if (mapa && Cenario::comRamos) {
+      Ramos::quadro(ramos, {cam.position, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), Vector3Scale(tc.ambSky, tc.ambI * 0.50f), Vector3Scale(tc.ambGround, tc.ambI * 0.50f), nevoaAtual, tc.night, simT, clarao * (1.f - 0.9f * clima.chuva()), comSombra ? &sombra.vp : nullptr, luzes.v, luzes.nv});
+      mapa->drawRamos(cam, ramos.sh);
+    }
     Frustum olhar; olhar.daCameraAtual();
     // carros do jogador e estacionados: só os que aparecem na câmera e aquém da névoa
     const auto carroVisivel = [&](const Vehicle &v) {
@@ -1668,7 +1676,7 @@ int main(int argc, char **argv) {
   multidao.unload(); elenco.unload(); acessorios.unload();
   Ceu::unload(ceu); Luzes::unload(luzes);
   serra.descarregar(); bichos.descarregar();
-  UnloadShader(fog.sh); UnloadShader(fog.depth); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
+  UnloadShader(fog.sh); UnloadShader(fog.depth); UnloadShader(ramos.sh); Materiais::soltar(); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
   voz.descarregar(); Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)
   Http::shutdown();

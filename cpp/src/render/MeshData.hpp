@@ -14,7 +14,7 @@
  */
 namespace Mat { // materiais do shader do mundo (inf.x)
 constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VIDRO = 5, IGREJA = 6, MURO = 7,
-                TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18,
+                CASCA = 8, RAMO = 9 /* cartão de folhas; param 1 = flores */, TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18,
                 INTERIOR = 19, LUZ_INTERIOR = 20,
                 FOLHA = 21, LATARIA = 22, VIDRO_CARRO = 23, FAROL = 24, LANTERNA = 25, VIDRO_VAZADO = 26,
                 // fachadas modeladas (world/DomOlivio), uv em metros: painel de concreto com juntas, parede de folhas, pedra, piso polido (param = pé-direito), vitrine

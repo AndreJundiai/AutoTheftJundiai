@@ -36,7 +36,7 @@ struct Solto {
 struct PontoOnibus { float x, z, yaw; bool banco = false; }; // banco: só um banco de rua (até duas pessoas sentadas)
 
 /** Tipo de um pedaço de malha do bloco (ordem de desenho: chão, depois prédios, depois árvores/postes). */
-namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, PROPS_LONGE = 4, TIPOS = 5; } // INTERIOR: um por prédio aberto, só de perto; PROPS_LONGE: as mesmas árvores e postes com ~1/4 dos triângulos (a célula desenha uma versão OU a outra)
+namespace Peca { constexpr std::uint8_t SOLO = 0, PREDIOS = 1, PROPS = 2, INTERIOR = 3, PROPS_LONGE = 4, RAMOS = 5, TIPOS = 6; } // INTERIOR: um por prédio aberto, só de perto; PROPS_LONGE: as mesmas árvores e postes com ~1/4 dos triângulos (a célula desenha uma versão OU a outra)
 /**
  * Pedaço de malha de UMA célula do bloco (grade CELULAS×CELULAS de 200 m), montado na thread de carregamento:
  * a caixa (AABB) serve para o recorte pela câmera, pela névoa e pela sombra — só se desenha o que aparece.
@@ -57,6 +57,7 @@ struct ChunkData {
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
   MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: não usado (as janelas agora são do shader)
+  MeshData ramos; // folhas recortadas das árvores de perto (render/Ramos)
   MeshData props, propsLonge; // árvores e postes (geometria mesclada): versão de perto e versão simples de longe
   // malhas acima já divididas por célula (ChunkBuilder::build as esvazia depois): é isso que vai para a GPU
   std::vector<PecaMalha> pecas;

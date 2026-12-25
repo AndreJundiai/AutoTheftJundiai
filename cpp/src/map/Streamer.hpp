@@ -35,6 +35,8 @@ public:
   void setOrcamento(float ms) { orcamentoMs = ms; }
   static constexpr float ORCAMENTO_CARGA = 10.f, ORCAMENTO_JOGO = 2.f;
   void draw(const Camera3D &cam, const Shader &fog) const;
+  /** Folhas recortadas das árvores de perto, com o shader de render/Ramos (depois do draw). */
+  void drawRamos(const Camera3D &cam, const Shader &sh) const;
   /** Passada da sombra (dentro do BeginMode3D da câmera do sol): só as células de prédios e árvores dentro da área
    *  da sombra (pirâmide da câmera do sol e raio r em volta de `foco`), com o shader de profundidade. */
   void drawCasters(Vector3 foco, float r, const Shader &depth) const;
