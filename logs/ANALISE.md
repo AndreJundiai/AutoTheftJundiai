@@ -669,3 +669,25 @@ Aos 5 s de jogo já há de 12 a 26 carros a até 120 m, conforme a qualidade (an
 ![Tipos de pessoas](coletados/2026-12-25-tipos-de-pessoas.jpg)
 
 ![Mesma rua, antes e depois](coletados/2026-12-25-rua-cheia.jpg)
+
+## Rodada 25 — 2026-12-25 — texturas, árvores e luz
+
+Pedido do dono: "o jogo precisa melhorar o gráfico totalmente; compara imagens". Comparado com câmeras fixas, antes e depois (`tools/texturas/comparar.sh`).
+
+**O que faltava:** as superfícies eram cor com desenho feito por fórmula (no Baixo e no Médio, quase lisas) e as copas eram volumes fechados.
+
+**O que se vê nas mesmas câmeras (Alto):** melhora grande em copas, troncos, capim, grama e calçada; pequena em asfalto, prédios e carros; pessoas iguais, menos o cachorro.
+
+**O que mudou:** 17 materiais (a maioria de fotos CC0 do ambientCG e do Poly Haven) em parede, chão, telhado, madeira, metal e casca, em todas as qualidades; relevo e oclusão no Alto e no Ultra; árvores com folhas recortadas e capim no pé do Médio para cima; verniz dos carros espelhando céu, prédios e rua; noite mais escura fora dos postes; imagem mais nítida e menos granulada; cachorro refeito numa malha só, com manchas.
+
+**Custo no aparelho fraco simulado** (qualidade baixa, por software, sem placa de vídeo; v54 → agora, alternadas): 32,7 → 37,9 e 34,2 → 38,0 ms por quadro. A v57 tinha dado 34,3 → 36,5 e 33,7 → 36,6 em outra hora: cerca de 1,5 ms a mais. No navegador (celular emulado, alternadas): v57 9,6 e 10,0 quadros/s; agora 10,3, dentro da variação.
+
+**Custo no Alto:** o contador das fotos caiu de 4 a 6 para 3 a 4 quadros/s (por software; inclui a oclusão, que agora liga no Alto do PC). Falta medir numa placa de vídeo real.
+
+**Achado no caminho:** a pausa de ~45 s na primeira vez que os materiais aparecem é do vídeo por software deste servidor; a v54 tem a mesma (46 s contra 50 s, com o cache de shader desligado).
+
+**Não conferido:** celular de verdade; Alto e Ultra numa placa de vídeo real.
+
+**O que ainda separa de um jogo de PlayStation 5:** luz indireta, reflexo da cena de verdade, geometria muito mais densa nos prédios, roupa e rosto com mais detalhe.
+
+![Antes (v57) e depois](coletados/2026-12-25-texturas.jpg)
