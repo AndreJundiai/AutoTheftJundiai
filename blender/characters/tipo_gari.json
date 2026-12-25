@@ -1,0 +1,43 @@
+{
+ "mulher": true,
+ "altura": 0.99,
+ "pele": "#9a6543",
+ "corpo": {
+  "idade": 0.3,
+  "musculo": 0.55,
+  "peso": 0.55,
+  "raca": {
+   "caucasian": 0.55,
+   "african": 0.45
+  },
+  "rosto": {}
+ },
+ "cabelo": {
+  "estilo": "rabo",
+  "cor": "#1b1614",
+  "compr": 0.2
+ },
+ "chapeu": {
+  "tipo": "bone",
+  "cor": "#e07a1f",
+  "logo": "#e8e8a0"
+ },
+ "camisa": {
+  "tipo": "uniforme",
+  "cor": "#e07a1f",
+  "cor2": "#e8e8a0",
+  "manga": 1.9,
+  "estampa": "faixa",
+  "folga": 0.017
+ },
+ "calca": {
+  "tipo": "treino",
+  "cor": "#e07a1f",
+  "cor2": "#e8e8a0",
+  "folga": 0.015
+ },
+ "sapato": {
+  "cor": "#1c1a18",
+  "sola": "#1a1512"
+ }
+}

@@ -645,3 +645,25 @@ Medido com o mesmo teste (`bairro_batidas`), carro a 50 km/h:
 **Não conferido:** celular de verdade; os sons novos (ninguém ouviu).
 
 **Captura:** `coletados/2026-12-25-batidas.jpg`.
+
+## Rodada 24 — 2026-12-25 — mais trânsito e tipos de pessoas
+
+Pedido do dono: "coloca mais trânsito e mais tipos de NPCs". Medido com o mesmo teste (`bairro_movimento`, meio-dia, 125 s):
+
+| Qualidade | Carros a até 60 m, antes | agora | Pessoas a até 40 m, antes | agora |
+|---|---|---|---|---|
+| Baixa | 1,1 | 6,6 | 3,4 | 4,8 |
+| Média | 0,9 | 14,1 | 6,6 | 6,7 |
+| Alta | 1,6 | 16,6 | 8,1 | 13,0 |
+
+Os números variam de uma rodada para outra (na baixa, de 6,6 a 10,7 carros).
+
+**Causa da rua vazia:** os carros existiam, mas espalhados por até 280 m. Agora nascem perto, escondidos, vindo na direção do jogador.
+
+**Pessoas:** 13 tipos com roupa, objeto, passo, horário, trabalho e falas com voz (11 modelos novos, 13 objetos, um cachorro na guia).
+
+**Achados no caminho:** o sistema de calçadas aceitava 40 pessoas contando o jogador; com a rua cheia, quem saía da loja sumia (`bairro_centro`, `bairro_hospital` e `bairro_teatro` reprovaram). Subiu para 48. As texturas novas em 1024 custavam mais memória; ficaram em 512, como as da multidão. No raspão lateral de um carro a pessoa agora só tropeça. O teste de queda media também atropelamento, porque a rua deixou de ser vazia: agora ele tira os carros de perto.
+
+**Custo no aparelho fraco simulado** (qualidade baixa, por software, sem GPU, v54 → agora, execuções alternadas): parado no Dom 38,4 → 41,4, 40,2 → 40,5 e 39,1 → 41,9, 36,6 → 38,7 e 36,5 → 40,8 ms por quadro (cerca de 2,5 ms a mais); dirigindo 39,7 → 39,8 ms. Memória 1116 → 1156 MB. Não foi medido em celular de verdade.
+
+![Tipos de pessoas](coletados/2026-12-25-tipos-de-pessoas.jpg)

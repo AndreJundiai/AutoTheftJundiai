@@ -34,3 +34,14 @@ multidao_33.glb h 1.006
 multidao_34.glb m 1.021
 multidao_35.glb h 0.995
 multidao_36.glb m 0.977
+tipo_gari.glb m 0.990
+tipo_carteiro.glb h 1.010
+tipo_entregador.glb h 1.000
+tipo_estudante_f.glb m 0.990
+tipo_estudante_m.glb h 1.020
+tipo_passeadora.glb m 1.000
+tipo_pedreiro.glb h 1.000
+tipo_enfermeira.glb m 1.000
+tipo_corredora.glb m 1.020
+tipo_violeiro.glb h 0.990
+tipo_pipoqueiro.glb h 0.980

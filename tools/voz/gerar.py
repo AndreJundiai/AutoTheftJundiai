@@ -51,7 +51,7 @@ def adpcm(x):
 def falas():
     """(voz, texto) de tudo o que alguém pode dizer. Toda frase sai na voz feminina e em uma das masculinas."""
     p = json.load(open(os.path.join(RAIZ, 'src/npcs/profissoes.json'), encoding='utf-8'))
-    textos = [t for k, v in p['rua'].items() if isinstance(v, list) for t in v] + [t for v in p['profissoes'].values() for t in v['falas']]
+    textos = [t for k, v in p['rua'].items() if isinstance(v, list) for t in v] + [t for v in p['profissoes'].values() for t in v['falas']] + [t for v in p['tipos'].values() if isinstance(v, dict) for t in v['falas']]
     pares = [(v, t) for t in textos for v in ('f', 'm' if chave('', t) & 1 else 's')]
     caso = os.path.join(RAIZ, 'cpp/data/fofoca/caso.json')
     if os.path.exists(caso):

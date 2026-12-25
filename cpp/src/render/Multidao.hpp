@@ -15,7 +15,12 @@
  */
 class Multidao {
 public:
-  static constexpr int MAX_TIPOS = 48;
+  static constexpr int MAX_TIPOS = 56;
+  static constexpr int FIXO = 1 << 20; // variante FIXO + k = exatamente o modelo k
+  /** Jeito de segurar um objeto: posição dos braços por cima do clipe (só andando ou parado). SOMBRINHA é o guarda-chuva. */
+  enum Pega : int { NADA, SOMBRINHA, DUAS_MAOS, APOIO, GUIA, EMPURRA, TOCAR, PESO, PESOS, N_PEGAS };
+  int pega = NADA;          // da próxima pessoa desenhada (volta a NADA sozinho)
+  bool trabalhando = false; // com DUAS_MAOS ou TOCAR: os braços se mexem (varrer, dedilhar)
   enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
                      CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, PILOTAR,
                      AGACHAR, AGACHADO, LUTAR, LEVANTAR, N_CLIPES };
@@ -52,6 +57,11 @@ public:
    * mistura suave na troca de clipe e cabeça que acompanha o jogador. -1 = sem memória (figurante).
    */
   void desenhar(int tipo, Clipe clipe, float fase, float x, float y, float z, float yaw, int id = -1, float inclina = 0);
+
+  /** Onde ficou a junta `osso` da última pessoa desenhada, com a rotação dela, no mundo: para pendurar um objeto. */
+  Matrix naJunta(int osso) const;
+  /** Palma da mão da última pessoa desenhada, no mundo. */
+  Vector3 mao(bool direita) const;
 
   /** Pose que está na tela da pessoa `id`, em rotações do mundo (19 ossos): é dela que o corpo solto parte. false = nunca desenhada. */
   bool poseNaTela(int id, float yaw, Quaternion *rot) const;
@@ -94,7 +104,7 @@ private:
   static constexpr int N_MATRIZES = OSSOS + 4; // + os auxiliares da torção: braço e antebraço, esquerdo e direito (o shader tem 24)
   /** Memória de animação de uma pessoa: só ela usa. `vista` = pose que está na tela; `dif` = o que falta sumir da pose anterior. */
   struct Mem {
-    Clipe c = PARADO; int tipo = -1; bool sombrinha = false;
+    Clipe c = PARADO; int tipo = -1, pega = 0;
     float dura = MISTURA; // s da mistura em curso (mais longa ao sair do corpo solto)
     float mist = 1, cabeca = 0, ik = -1, x = 1e9f, z = 0;
     Quaternion vista[OSSOS], dif[OSSOS]; Vector3 vistaQuadril{}, difQuadril{};
@@ -103,6 +113,8 @@ private:
   float dtQuadro = 0, relogio = 0;
   float passo[2][N_CLIPES]{}, chaoClipe[2][N_CLIPES]{};
   Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
+  Matrix ultimo{}; // corpo -> mundo da última pessoa desenhada
+  void posarBracos(int pega, bool anda, float fase, int id);
   const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco
   Mesh capacete{}, guardaChuva{};
   bool comGuardaChuva(int id, Clipe c) const { return chuva > 0.15f && id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6 && (c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR); }

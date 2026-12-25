@@ -184,6 +184,7 @@ void Multidao::unload() {
 
 int Multidao::tipo(int variante, int genero) const {
   if (n == 0) return -1;
+  if (variante >= FIXO) return std::min(variante - FIXO, n - 1);
   const unsigned v = unsigned(variante < 0 ? -variante : variante) * 2654435761u; // espalha variantes vizinhas
   const int total = nFig > 0 ? nFig : n;
   int k = int((v >> 8) % unsigned(total));
@@ -369,7 +370,7 @@ void Multidao::desenharSolto(int t, const Quaternion *rM, Vector3 q, float x, fl
   for (int b = 0; b < OSSOS; ++b) rot[b] = QuaternionMultiply(volta, rM[b]);
   pos[0] = Vector3Scale(Vector3RotateByQuaternion({q.x - x, q.y - y, q.z - z}, volta), 1.f / e);
   if (id >= 0 && id < MAX_ID) {
-    Mem &m = mem[id]; m.tipo = t; m.c = N_CLIPES; m.x = x; m.z = z; m.mist = 1; m.ik = 0; m.cabeca = 0; m.sombrinha = false;
+    Mem &m = mem[id]; m.tipo = t; m.c = N_CLIPES; m.x = x; m.z = z; m.mist = 1; m.ik = 0; m.cabeca = 0; m.pega = NADA;
     m.vista[0] = rot[0]; for (int b = 1; b < OSSOS; ++b) m.vista[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
     m.vistaQuadril = pos[0];
   }
@@ -377,7 +378,40 @@ void Multidao::desenharSolto(int t, const Quaternion *rM, Vector3 q, float x, fl
   for (int b = 0; b < OSSOS; ++b) matrizes[b] = daPose(rot[b], pos[b], rep[b].translation);
   auxiliares(rep);
   const float dx = q.x - olho.x, dy = q.y - olho.y, dz = q.z - olho.z;
-  enviar(t, dx * dx + dy * dy + dz * dz < detalheAte * detalheAte, MatrixMultiply(MatrixMultiply(MatrixScale(e, e, e), MatrixRotateY(yaw)), MatrixTranslate(x, y, z)));
+  ultimo = MatrixMultiply(MatrixMultiply(MatrixScale(e, e, e), MatrixRotateY(yaw)), MatrixTranslate(x, y, z)); pega = NADA;
+  enviar(t, dx * dx + dy * dy + dz * dz < detalheAte * detalheAte, ultimo);
+}
+
+Matrix Multidao::naJunta(int o) const { return MatrixMultiply(MatrixMultiply(QuaternionToMatrix(rot[o]), MatrixTranslate(pos[o].x, pos[o].y, pos[o].z)), ultimo); }
+
+Vector3 Multidao::mao(bool direita) const {
+  const int o = direita ? MAO_D : MAO_D - 4; const float s = direita ? -1.f : 1.f; // a palma fica uns 8 cm adiante do punho, na direção do antebraço
+  return Vector3Transform(Vector3Add(pos[o], Vector3RotateByQuaternion({s * 0.057f, -0.057f, 0.f}, rot[o])), ultimo);
+}
+
+/** Braços na posição de quem segura alguma coisa (rotações globais a partir do repouso a 45°). +x = esquerda da pessoa, +z = frente. */
+void Multidao::posarBracos(int p, bool anda, float fase, int id) {
+  struct Braco { Vector3 cima, baixo; }; struct Jeito { bool d, e; Braco D, E; };
+  static constexpr Jeito J[N_PEGAS] = {
+    {},
+    {true, false, {{-0.22f, -0.93f, 0.28f}, {0.28f, 0.62f, 0.72f}}, {}},                                            // guarda-chuva na frente do peito
+    {true, true, {{-0.30f, -0.90f, 0.22f}, {0.30f, -0.62f, 0.72f}}, {{0.34f, -0.80f, 0.44f}, {-0.62f, 0.10f, 0.78f}}}, // vassoura: direita embaixo, esquerda em cima
+    {true, false, {{-0.20f, -0.97f, 0.10f}, {-0.08f, -0.86f, 0.50f}}, {}},                                          // bengala
+    {true, false, {{-0.22f, -0.96f, 0.16f}, {-0.16f, -0.58f, 0.80f}}, {}},                                          // guia do cachorro
+    {true, true, {{-0.24f, -0.90f, 0.36f}, {0.04f, -0.52f, 0.85f}}, {{0.24f, -0.90f, 0.36f}, {-0.04f, -0.52f, 0.85f}}}, // empurrando
+    {true, true, {{-0.52f, -0.84f, 0.12f}, {0.62f, -0.36f, 0.70f}}, {{0.46f, -0.86f, 0.20f}, {0.30f, 0.02f, 0.95f}}},   // violão
+    {true, false, {{-0.16f, -0.98f, 0.02f}, {-0.10f, -0.99f, 0.08f}}, {}},                                          // peso numa mão
+    {true, true, {{-0.18f, -0.98f, 0.02f}, {-0.12f, -0.99f, 0.08f}}, {{0.18f, -0.98f, 0.02f}, {0.12f, -0.99f, 0.08f}}}, // peso nas duas
+  };
+  const Jeito &j = J[p];
+  Vector3 bD = j.D.baixo, bE = j.E.baixo, cD = j.D.cima, cE = j.E.cima;
+  const float passo = anda ? std::sin(fase * 2 * PI) : 0.f, t = relogio + float(id) * 1.7f;
+  if (p == DUAS_MAOS && trabalhando) { const float s = std::sin(t * 3.6f); bD.x += s * 0.34f; bE.x += s * 0.10f; cD.x += s * 0.10f; }
+  else if (p == TOCAR && trabalhando) { bD.y += std::sin(t * 11.f) * 0.16f; bE.x += std::sin(t * 1.3f) * 0.05f; }
+  else if (p == APOIO) bD.z += passo * 0.22f;
+  else if (p == PESO || p == PESOS) { cD.z += passo * 0.10f; bD.z += passo * 0.10f; cE.z -= passo * 0.10f; bE.z -= passo * 0.10f; }
+  if (j.d) { constexpr Vector3 R{-0.70710678f, -0.70710678f, 0}; rot[MAO_D - 2] = QuaternionFromVector3ToVector3(R, Vector3Normalize(cD)); rot[MAO_D - 1] = rot[MAO_D] = QuaternionFromVector3ToVector3(R, Vector3Normalize(bD)); }
+  if (j.e) { constexpr Vector3 R{0.70710678f, -0.70710678f, 0}; rot[MAO_D - 6] = QuaternionFromVector3ToVector3(R, Vector3Normalize(cE)); rot[MAO_D - 5] = rot[MAO_D - 4] = QuaternionFromVector3ToVector3(R, Vector3Normalize(bE)); }
 }
 
 void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, float yaw, int id, float inclina) {
@@ -391,24 +425,23 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   Mem *e = id >= 0 && id < MAX_ID ? &mem[id] : nullptr;
   amostra(anims[g][clipe[g][c]], fase, rot, pos[0]);
   pos[0].y -= chaoClipe[g][c];
-  const bool sombrinha = comGuardaChuva(id, c);
-  if (sombrinha) { // braço direito dobrado, a mão na frente do peito segurando o cabo (rotações globais a partir do repouso a 45°)
-    const Vector3 rep45{-0.7071f, -0.7071f, 0};
-    rot[MAO_D - 2] = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({-0.22f, -0.93f, 0.28f}));
-    rot[MAO_D - 1] = rot[MAO_D] = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({0.28f, 0.62f, 0.72f}));
-  }
+  const bool livreBraco = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
+  const int segura = pega != NADA ? (livreBraco ? pega : int(NADA)) : comGuardaChuva(id, c) ? int(SOMBRINHA) : int(NADA);
+  const bool sombrinha = segura == SOMBRINHA;
+  if (segura != NADA) posarBracos(segura, c == ANDAR, fase, id);
+  pega = NADA;
   // Tudo que mistura poses trabalha com a rotação de cada osso EM RELAÇÃO AO PAI: misturar rotações globais dobra cotovelo e joelho ao contrário
   Quaternion loc[OSSOS]; loc[0] = rot[0];
   for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
   if (e) {
     if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f || e->tipo != t) { *e = Mem{}; e->tipo = t; } // outra pessoa na mesma vaga (ou teleporte)
-    else if (e->c != c || e->sombrinha != sombrinha) {
+    else if (e->c != c || e->pega != segura) {
       // Troca de clipe: guarda a diferença entre a pose que está na tela e a do clipe novo, e a diferença some aos poucos. O clipe novo já
       // toca inteiro por baixo; se outra troca vier no meio, parte-se de novo do que está na tela. Nunca há dois clipes disputando os ossos.
       for (int b = 0; b < OSSOS; ++b) e->dif[b] = curto(QuaternionMultiply(e->vista[b], inv(loc[b])));
       e->difQuadril = Vector3Subtract(e->vistaQuadril, pos[0]); e->mist = 0; e->dura = e->c == N_CLIPES ? 0.7f : MISTURA; // N_CLIPES: vinha do corpo solto
     }
-    e->x = x; e->z = z; e->c = c; e->sombrinha = sombrinha;
+    e->x = x; e->z = z; e->c = c; e->pega = segura;
     if (e->mist < 1) {
       e->mist = std::min(1.f, e->mist + dtQuadro / e->dura);
       const float k = 1.f - e->mist * e->mist * (3 - 2 * e->mist);
@@ -447,7 +480,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   // no banco, o quadril da pose vai exatamente para a origem do assento (vale para qualquer altura de pessoa)
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
                                : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
-  enviar(t, perto, corpo);
+  enviar(t, perto, corpo); ultimo = corpo;
   if (c == PILOTAR) { // capacete preso à cabeça
     fim();
     DrawMesh(capacete, matFone, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixTranslate(0, 0.105f, 0.02f), QuaternionToMatrix(rot[CABECA])), MatrixTranslate(pos[CABECA].x, pos[CABECA].y, pos[CABECA].z)), corpo));

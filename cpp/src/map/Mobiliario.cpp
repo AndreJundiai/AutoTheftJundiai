@@ -33,6 +33,17 @@ bool lerMalha(const nlohmann::json &g, const unsigned char *bin, std::size_t tam
 }
 
 namespace Mobiliario {
+bool lerPeca(const std::string &arq, int k, MeshData &m) {
+  int tam = 0; unsigned char *d = LoadFileData(arq.c_str(), &tam); bool foi = false;
+  std::uint32_t nj = 0; if (d && tam > 28 && !std::memcmp(d, "glTF", 4)) std::memcpy(&nj, d + 12, 4);
+  if (nj > 0 && std::size_t(nj) + 28 <= std::size_t(tam)) {
+    const nlohmann::json g = nlohmann::json::parse(d + 20, d + 20 + nj, nullptr, false);
+    try { foi = !g.is_discarded() && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, std::size_t(k), m); } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: %s: %s", arq.c_str(), e.what()); }
+  }
+  if (d) UnloadFileData(d);
+  return foi;
+}
+
 int carregar(const std::string &pasta, bool simples) {
   int n = 0;
   for (int i = 0; i < N_PECAS; ++i) {

@@ -8,7 +8,8 @@ import sys
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 CARROS = ['sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'moto', 'viatura', 'ambulancia', 'caminhao', 'onibus']
 RUA = ['semaforo', 'banco', 'lixeira', 'orelhao', 'hidrante', 'placa_pare', 'placa_40', 'placa_60', 'placa_pedestre', 'bueiro', 'boca_lobo', 'lombada', 'rampa', 'jardineira',
-       'bicicletario', 'bomba', 'totem', 'caixa_dagua', 'antena', 'ar_condicionado', 'portao']
+       'bicicletario', 'bomba', 'totem', 'caixa_dagua', 'antena', 'ar_condicionado', 'portao',
+       'vassoura', 'bengala', 'sacola', 'maleta', 'mochila', 'mochila_entrega', 'bolsa', 'capacete_obra', 'violao', 'carrinho', 'cachorro', 'cachorro_pata', 'cachorro_rabo']
 # orçamento: triângulos por malha (na ordem do arquivo) e tamanho do arquivo em KB
 ORC_CARRO, KB_CARRO = [30000, 2000, 2600, 2200, 400], 1550  # corpo, vidros, corpo de longe, roda, roda de longe
 ORC_RUA, KB_RUA = [2600, 700], 200

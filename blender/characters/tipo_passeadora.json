@@ -1,0 +1,38 @@
+{
+ "mulher": true,
+ "altura": 1.0,
+ "pele": "#e2b597",
+ "corpo": {
+  "idade": 0.3,
+  "musculo": 0.45,
+  "peso": 0.5,
+  "raca": {
+   "caucasian": 1.0
+  },
+  "rosto": {}
+ },
+ "cabelo": {
+  "estilo": "rabo",
+  "cor": "#a8804a",
+  "compr": 0.22
+ },
+ "camisa": {
+  "tipo": "camiseta",
+  "cor": "#d86a86",
+  "cor2": "#fff0f0",
+  "manga": 0.6,
+  "estampa": "logo",
+  "folga": 0.012
+ },
+ "calca": {
+  "tipo": "legging",
+  "cor": "#33363f",
+  "folga": 0.004
+ },
+ "sapato": {
+  "cor": "#ececea",
+  "sola": "#f0f0ec",
+  "tenis": true,
+  "faixa": "#d86a86"
+ }
+}

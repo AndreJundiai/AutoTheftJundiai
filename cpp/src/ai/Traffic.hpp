@@ -46,6 +46,9 @@ struct AjusteTransito {
   float atrito = 0.3f;      // do carro solto (com o do asfalto dá ~5 m/s²: pneu arrastando)
   float susto = 7.f, sustoPolicia = 1.5f; // s parado de pisca-alerta depois da batida
   float amassa = 2.2f, danoPorMs = 0.06f; // m/s de tranco para amassar; dano por m/s
+  float nasceDe = 60.f, nasceAte = 170.f, somem = 150.f; // m do jogador: anel onde os carros nascem; além de `somem`, atrás da câmera, saem de cena
+  float vemPara = 0.8f;     // chance de nascer andando para o lado do jogador
+  float puxa = 0.7f, puxaDe = 80.f; // longe do jogador (m), as esquinas que trazem para cá valem mais
   float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar
 };
 
@@ -62,7 +65,7 @@ struct AjusteTransito {
 class Traffic {
 public:
   static constexpr int N_CORES = 11; // cores de carroceria (ai/Traffic.cpp, CORES)
-  static constexpr int N = 26, MAX_POLICE = 4, PATH = 96;
+  static constexpr int N = 38, MAX_POLICE = 4, PATH = 96;
   /** Quantos carros civis no máximo (celular: menos; a polícia e o alvo de missão não contam). */
   int limite = N;
   void init(Physics &phys);
@@ -84,6 +87,8 @@ public:
   /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */
   bool vemCarro(float px, float pz, float seg) const;
   AjusteTransito ajuste;
+  /** Há prédio ou morro entre a câmera em (ax,az) e o ponto (bx,bz)? */
+  bool escondido(const Physics &phys, const Terrain &ter, float ax, float az, float bx, float bz) const;
   /** Antes de cada passo da física: solta da faixa quem vai ser atingido por um veículo de `b` (ou por outro carro solto). */
   void antesDoPasso(Physics &phys, const Batedor *b, int n, float dt);
   /** Carros soltos agora, para quebrar as coisas da rua (world/Objetos). Devolve quantos pôs em `b`. */
@@ -148,11 +153,11 @@ private:
   std::array<float, N> tFis{}, tQuieto{}, tocou{}, desvX{}, desvZ{}, desvY{}; // tocou: m/s com que o jogador bateu (0 = não)
   std::array<Quaternion, N> rotF{};
   std::array<Vector3, N> vAntes{};
-  bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax);
+  bool spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax);
   void pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool snap = false);
   void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
-  int nextEdge(const RoadGraph &g, int i) const;
+  int nextEdge(const RoadGraph &g, int i, float px, float pz) const;
   CarType sortearTipo();
   bool visivel(int i, const Camera3D &cam, float &d2) const; // carro dentro do cone da câmera
   Matrix matriz(int i) const;

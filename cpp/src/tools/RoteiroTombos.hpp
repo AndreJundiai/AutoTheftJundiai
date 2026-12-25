@@ -35,6 +35,8 @@ struct RoteiroTombos {
       t = 0; tombos0 = tombo.tombos; esb0 = vr.esbarroes; que0 = pe.quedas; caiu = false; return;
     }
     t += dt; caiu |= tombo.ativo();
+    if (caso == BAIXO || caso == ALTO) // mede só a queda: tira da rua o carro que chegaria até o jogador (o atropelamento tem caso próprio)
+      for (int i = 0; i < Traffic::N; ++i) if (const auto k = std::size_t(i); tr.act[k] && std::hypot(tr.x[k] - pl.position().x, tr.z[k] - pl.position().z) < 45.f) tr.liberar(p, i);
     if ((caso == ESBARRA || caso == DERRUBA) && t < 2.5f && vr.esbarroes == esb0) { // corre atrás da pessoa
       const auto k = std::size_t(alvo); const Vector3 q = pl.position(); yaw = std::atan2(pe.x[k] - q.x, pe.z[k] - q.z) + PI; in.fwd = 1; in.run = true; if (caso == DERRUBA) pl.correndo = 3.f;
     }

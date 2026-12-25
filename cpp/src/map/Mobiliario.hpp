@@ -13,6 +13,8 @@ enum Peca { BANCO, LIXEIRA, ORELHAO, HIDRANTE, PARE, PLACA_40, PLACA_60, PLACA_P
 /** Lê as peças da pasta (`.../models/rua`); devolve quantas abriram. `simples` (qualidade BAIXO): usa a versão de longe também de perto. */
 int carregar(const std::string &pasta, bool simples = false);
 bool tem(Peca p);
+/** Malha `k` (0 perto, 1 longe) de um .glb das ferramentas do Blender, para quem desenha a peça sozinha (render/Acessorios). */
+bool lerPeca(const std::string &arquivo, int k, MeshData &m);
 /**
  * Acrescenta a peça em (x,y,z), com a frente para (fx,fz) (unitário). `largura` estica no eixo da largura (lombada = largura da rua).
  * `subida` e `lateral`: inclinação do chão (m/m) na direção da frente e da esquerda da peça (tampas e lombadas deitam na ladeira).

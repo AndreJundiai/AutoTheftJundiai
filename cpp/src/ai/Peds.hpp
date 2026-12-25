@@ -1,6 +1,7 @@
 #pragma once
 #include "render/Fog.hpp"
 #include "ai/RoadGraph.hpp"
+#include "ai/TiposRua.hpp"
 #include "ai/Traffic.hpp"
 #include "core/EventBus.hpp"
 #include "raylib.h"
@@ -24,7 +25,7 @@ class Semaforos;
  */
 class Peds {
 public:
-  static constexpr int N = 36;
+  static constexpr int N = 40;
   /** Quantas pessoas no máximo (celular: menos). */
   int limite = N;
   enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA, INDO_A }; // INDO_A: vai a um ponto e lá faz um gesto (irAte)
@@ -38,15 +39,18 @@ public:
     float aviso = 0.95f;     // s antes do choque em que a pessoa percebe o carro
     float chancePular = 0.8f, chanceDistraido = 0.3f; // pular para o lado: atento / no celular ou conversando
     float tPulo = 0.55f;     // s do pulo (a distância é a que falta para sair da frente)
+    float nasceDe = 22.f, nasceAte = 85.f, somem = 80.f; // m do jogador: onde nascem; além de `somem`, atrás da câmera, saem de cena
   } ajuste;
   /** Física dos arremessados (nulo = cai no lugar). */
   class Corpos *corpos = nullptr;
+  const class Physics *fisica = nullptr; // para nascer atrás de um prédio, fora da vista
   float carroL = 2.1f, carroW = 0.9f; // meio comprimento e meia largura do veículo do jogador
   void init();
   void unload();
   /** (cx,cz,cv): carro do jogador (cv < 0 = a pé). */
   void update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv, Vector3 camF);
   void draw(const Material &mat) const;
+  void desenharUm(int i, int modelo, int id) const; // no clipe do que está fazendo
   /** Gente de verdade (Nathan) para os mais perto da câmera; nulo = só bonecos. `alcance` em metros. */
   Gente *gente = nullptr; const Fog::State *fog = nullptr; float alcance = 35.f;
   /** Pessoas variadas com esqueleto na GPU (render/Multidao): quando existe, desenha TODOS os pedestres (no lugar
@@ -54,6 +58,13 @@ public:
   Multidao *multidao = nullptr;
   /** Calçadas navegáveis (Recast/Detour); nulo ou ainda montando = andam sobre a linha da calçada (jeito antigo). */
   NavCalcadas *nav = nullptr;
+  /** Tipos de pessoa (gari, carteiro…) e o que carregam; nulos = só gente comum. */
+  const TiposRua *tipos = nullptr; class Acessorios *acessorios = nullptr;
+  float hora = 12; // cada tipo tem o seu horário
+  std::array<int, N> tipo = [] { std::array<int, N> v{}; v.fill(-1); return v; }(); // -1 = pessoa comum
+  const TipoRua *tipoDe(int i) const { return tipos && tipo[std::size_t(i)] >= 0 ? &(*tipos)[tipo[std::size_t(i)]] : nullptr; }
+  /** Mãos cheias (vassoura, carrinho, guia…): não mexe no celular nem entra em loja. */
+  bool ocupado(int i) const { const TipoRua *q = tipoDe(i); return q && q->ocupado; }
   /** Semáforos e trânsito: antes de pisar na rua, espera o sinal fechar para os carros ou a rua ficar livre. */
   const Semaforos *sinais = nullptr; const Traffic *transito = nullptr;
   /** Pessoa parada (passageiro do táxi, NPC com nome): mesmo boneco, cores pela variação. */
@@ -134,7 +145,7 @@ private:
   /** Avança a passada: 2π por ciclo, no comprimento medido do clipe (o pé não desliza). */
   void passo(int i, float dt, float v);
   int clipeAndando(int i) const;
-  bool spawn(int i, RoadGraph &g, float px, float pz, Vector3 camF);
+  bool spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Vector3 camF);
   /** Põe o pedestre i na multidão do Detour (no ponto mais perto da calçada) e manda ir ao fim da quadra. */
   bool entrarNaMalha(int i, const RoadGraph &g);
   /** Destino: ponta da calçada no fim da aresta atual (lado `side`). */
@@ -144,7 +155,7 @@ private:
   void sairDaMalha(int i);
   /** Vai pisar na rua agora e não pode? (sinal aberto para os carros ou carro chegando) */
   bool esperaParaAtravessar(int i, const RoadGraph &g, float vx, float vz) const;
-  void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv);
+  void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv, Vector3 camF);
   std::array<float, N> refX{}, refZ{}, semSair{}; // há quanto tempo não sai do lugar (calçada interrompida)
   std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
   std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};

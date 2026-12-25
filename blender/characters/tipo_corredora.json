@@ -1,0 +1,37 @@
+{
+ "mulher": true,
+ "altura": 1.02,
+ "pele": "#b98059",
+ "corpo": {
+  "idade": 0.1,
+  "musculo": 0.8,
+  "peso": 0.36,
+  "raca": {
+   "caucasian": 0.55,
+   "african": 0.45
+  },
+  "rosto": {}
+ },
+ "cabelo": {
+  "estilo": "rabo",
+  "cor": "#1b1614",
+  "compr": 0.25
+ },
+ "camisa": {
+  "tipo": "regata",
+  "cor": "#e8447a",
+  "manga": 0.12,
+  "folga": 0.006
+ },
+ "calca": {
+  "tipo": "legging",
+  "cor": "#1d2030",
+  "folga": 0.003
+ },
+ "sapato": {
+  "cor": "#d6f03a",
+  "sola": "#f0f0ec",
+  "tenis": true,
+  "faixa": "#1d2030"
+ }
+}

@@ -84,10 +84,27 @@ void VidaRua::dizer(int i, Peds &p, Tema tm, float seg) {
 
 int VidaRua::perto(const Peds &p, float px, float pz) const { return p.perto(px, pz, 2.2f); }
 
+bool VidaRua::dizerDoTipo(int i, Peds &p, float seg) {
+  const TipoRua *q = p.tipoDe(i); if (!q || q->falas.empty()) return false;
+  const std::size_t k = std::size_t(i); const int v = p.variante(i);
+  dizerTexto(i, q->falas[std::size_t(frand() * float(q->falas.size())) % q->falas.size()].c_str(), {p.x[k], p.y[k], p.z[k]}, v, p.multidao && p.multidao->pronto() && p.multidao->ehMulher(p.multidao->tipo(v)), seg);
+  return true;
+}
+
+/** O gari varre, o pipoqueiro espera freguês, o carteiro confere o número: para, faz e segue andando. */
+void VidaRua::trabalhar(int i, Peds &p, float dt, float dist) {
+  const TipoRua *q = p.tipoDe(i); const std::size_t k = std::size_t(i);
+  if (!q || q->paraMax <= 0 || p.state[k] != Peds::ANDANDO || par[k] >= 0 || (parada[k] -= dt) > 0) return;
+  const float seg = q->paraMin + frand() * (q->paraMax - q->paraMin);
+  parada[k] = q->andaMin + frand() * (q->andaMax - q->andaMin);
+  p.parar(i, q->gesto, seg, p.yaw[k] + (frand() - 0.5f) * 1.2f); ++trabalhos;
+  if (dist < 14.f && calma[k] <= 0 && frand() < 0.45f && dizerDoTipo(i, p, 3.2f)) calma[k] = 9;
+}
+
 void VidaRua::conversar(int i, Peds &p, float px, float pz) {
   const std::size_t k = std::size_t(i);
   p.parar(i, frand() < 0.25f ? Multidao::APONTAR : Multidao::CONVERSAR, 4.5f, std::atan2(px - p.x[k], pz - p.z[k]));
-  dizer(i, p, assunto(p.variante(i)), 4.5f);
+  if (frand() > 0.7f || !dizerDoTipo(i, p, 4.5f)) dizer(i, p, assunto(p.variante(i)), 4.5f);
   calma[k] = 12;
 }
 
@@ -127,6 +144,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
       ++esbarroes; if (calma[k] <= 0) dizer(i, p, ESBARRAO, 2.4f);
       calma[k] = 8; ++reacoes; continue;
     }
+    trabalhar(i, p, dt, d);
     if (calma[k] > 0) continue;
     const float paraMim = std::atan2(-dx, -dz);
     if (dirigindo) {
@@ -151,7 +169,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
   if ((tCelular -= dt) <= 0) {
     tCelular = 1.1f;
     const int i = int(frand() * float(Peds::N)) % Peds::N; const std::size_t k = std::size_t(i);
-    if (p.act[k] && !p.guiado[k] && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
+    if (p.act[k] && !p.guiado[k] && !p.ocupado(i) && p.state[k] == Peds::ANDANDO && !p.corredor[k] && par[k] < 0 && calma[k] <= 0) {
       const float g = frand(), seg = 6.f + frand() * 10.f;
       p.parar(i, g < 0.45f ? Multidao::TELEFONE : g < 0.75f ? Multidao::LIGACAO : g < 0.9f ? Multidao::ESPERA : Multidao::OLHAR, seg, p.yaw[k] + (frand() - 0.5f) * 1.2f);
       calma[k] = seg + 15.f; ++celulares;

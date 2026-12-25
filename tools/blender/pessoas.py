@@ -758,7 +758,7 @@ def gera(nome, q, saida):
         atl[novo], parte[novo] = a[novo], p
         tem |= t
     img = Image.fromarray(T.pinta(q, med, atl, tem, parte))
-    lado = 1024 if not nome.startswith('multidao') else 512
+    lado = 1024 if not nome.startswith(('multidao', 'tipo_')) else 512
     buf = io.BytesIO()
     img.resize((lado, lado), Image.LANCZOS).save(buf, 'JPEG', quality=88)
 
@@ -795,7 +795,7 @@ def gera(nome, q, saida):
             k = 0.35
         if k > 0:
             vg.add([v.index], min(1.0, k), 'REPLACE')
-    famoso = not nome.startswith('multidao')
+    famoso = not nome.startswith(('multidao', 'tipo_'))
     g = Glb('Auto Theft Jundiai: tools/blender/pessoas.py; corpo MakeHuman/MPFB2 (CC0)')
     mat = g.material(nome, g.imagem(buf.getvalue(), 'image/jpeg'))
     J = J.astype(float)

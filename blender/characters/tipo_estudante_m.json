@@ -1,0 +1,36 @@
+{
+ "altura": 1.02,
+ "pele": "#553322",
+ "corpo": {
+  "idade": 0,
+  "musculo": 0.5,
+  "peso": 0.4,
+  "raca": {
+   "african": 1.0
+  },
+  "rosto": {}
+ },
+ "cabelo": {
+  "estilo": "black",
+  "cor": "#1b1614"
+ },
+ "camisa": {
+  "tipo": "aberta",
+  "cor": "#b8553a",
+  "baixo": "#f0eee6",
+  "manga": 1.35,
+  "folga": 0.016,
+  "barra": -0.07
+ },
+ "calca": {
+  "tipo": "jeans",
+  "cor": "#27364f",
+  "folga": 0.01
+ },
+ "sapato": {
+  "cor": "#e8e8e6",
+  "sola": "#f0f0ec",
+  "tenis": true,
+  "faixa": "#2a8a6a"
+ }
+}

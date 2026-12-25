@@ -46,7 +46,7 @@ public:
   class Voz *voz = nullptr; // sem ela, só a legenda
   float chuva = 0;          // 0..1 (assunto do tempo)
   Baloes baloes;
-  int conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
+  int trabalhos = 0, conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
 
 private:
   enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, N_TEMAS };
@@ -61,6 +61,10 @@ private:
   std::array<float, MAX_P> calma{}; // s até o pedestre poder reagir de novo
   std::array<bool, MAX_P> pediu{}; // já fez o pedido no balcão
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
+  std::array<float, MAX_P> parada{}; // s até a pessoa de um tipo (gari, carteiro…) parar para fazer o que faz
+  void trabalhar(int i, Peds &peds, float dt, float dist);
+  /** Uma fala do tipo da pessoa; false = pessoa comum. */
+  bool dizerDoTipo(int i, Peds &peds, float seg);
   std::array<float, MAX_P> papoT{}; // s até a próxima fala da conversa
   // pontos de ônibus perto do jogador (refeito 1×/s)
   struct Ponto { float x, z, yaw; std::uint32_t sem; bool banco; }; // banco: banco de rua, sem gente em pé

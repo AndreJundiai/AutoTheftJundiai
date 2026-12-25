@@ -72,6 +72,11 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   suspensão do Jolt; colisão em 2 caixas.
 - **35 modelos de pessoa** (`render/Multidao`): corpo humano do MakeHuman (CC0) com roupa, cabelo e textura feitos por script
   (`tools/blender/pessoas.py`), esqueleto animado na GPU. Criar ou corrigir modelos: skill `graficos-3d`.
+- **Tipos de pessoa da rua** (`ai/TiposRua`, `render/Acessorios`): 13 tipos (gari, carteiro, entregador, estudante, passeio com cachorro,
+  pipoqueiro, violeiro, idoso de bengala, compras, pedreiro, enfermeira, executivo, corredor) descritos na chave `tipos` de
+  `src/npcs/profissoes.json`: modelos, objeto, velocidade, horário, paradas e falas. Para ver um só: `ATJ_TIPO=gari ATJ_OLHO=gente3`.
+- **Trânsito perto do jogador** (`ai/Traffic`): carros nascem de 60 a 170 m, fora da vista ou atrás de prédio, e vêm na direção dele.
+  Teste: `ATJ_MOVIMENTO=1` (`bairro_movimento`) conta carros, pessoas e tipos.
 - Começa no **Empório Dom Olívio (Rua do Retiro)**, na frente da loja, com os 5 carros estacionados na rua em frente.
   O prédio é modelado como no jogo web (`world/DomOlivio`, porte do `src/map/DomOlivio.js`): fachada de painéis com
   o "V", marquise vermelha, letreiro EMPÓRIO/DOM/olivio nas duas fachadas, vitrine, jardim vertical, muro de pedra

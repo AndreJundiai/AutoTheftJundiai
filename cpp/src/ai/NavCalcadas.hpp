@@ -28,7 +28,7 @@ typedef unsigned int dtPolyRef;
 class NavCalcadas {
 public:
   /** Agentes no máximo (pedestres + 1 do jogador). */
-  static constexpr int MAX_AGENTES = 40;
+  static constexpr int MAX_AGENTES = 48; // Peds::N + o jogador e folga: sem vaga, quem sai da loja sumiria
   NavCalcadas() = default;
   NavCalcadas(const NavCalcadas &) = delete;
   NavCalcadas &operator=(const NavCalcadas &) = delete;
