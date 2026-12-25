@@ -105,7 +105,8 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
     act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; edge[i] = e; 
     { // quase sempre vindo para o lado do jogador: o movimento fica onde se vê, com os mesmos carros
       const float vem = (g.nodes[E.b].x - g.nodes[E.a].x) * (px - ex) + (g.nodes[E.b].z - g.nodes[E.a].z) * (pz - ez);
-      dir[i] = (frand() < ajuste.vemPara) == (vem > 0) ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt;
+      const bool vai = aVista && vl < 70.f; // no enchimento, quem nasce perto já está indo embora: ninguém é atropelado ao começar
+      dir[i] = (!vai && frand() < ajuste.vemPara) == (vem > 0) ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt;
     }
     speed[i] = police ? 10 : 6; type[i] = police ? CarType::VIATURA : sortearTipo();
     if ((type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO) && E.w < 7.f) type[i] = CarType::HATCH; // rua estreita não tem ônibus
