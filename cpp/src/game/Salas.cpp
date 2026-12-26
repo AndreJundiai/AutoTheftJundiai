@@ -10,7 +10,7 @@ namespace { constexpr std::uint8_t SEM = 255; float girar(float de, float ate, f
 
 void Salas::criar(Multidao *m, const Shader &mundo) { md = m; mat = LoadMaterialDefault(); mat.shader = mundo; }
 
-void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, int limite) {
+void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, int limite, bool comMorador) {
   fechar(phys); Plantas::montar(t, px, py - FUNDO, pz, planta);
   planta.m.indexar(); malha = planta.m.upload(); planta.m = MeshData{};
   JPH::VertexList V; JPH::IndexedTriangleList I; V.reserve(planta.cv.size() / 3); I.reserve(planta.ci.size() / 3);
@@ -28,10 +28,10 @@ void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, i
   ocupado.fill(false); act.fill(false); const int medico = md ? md->indice("tipo_medico") : -1, enfermeira = md ? md->indice("tipo_enfermeira") : -1; int q = 0;
   for (int volta = 0; volta < 2; ++volta) for (int i = 0; i < int(planta.postos.size()); ++i) {
     const std::uint8_t p = planta.postos[std::size_t(i)].papel; const bool equipe = p == Papel::ATENDENTE || p == Papel::MEDICO || p == Papel::ENFERMEIRA;
-    if (p == Papel::NINGUEM || p == Papel::VISITA || p == Papel::PORTA_EMERGENCIA || p == Papel::LEITO_LIVRE || p == Papel::JOGADOR || equipe != (volta == 0) || q >= limite) continue;
+    if (p == Papel::NINGUEM || p == Papel::VISITA || p == Papel::PORTA_EMERGENCIA || p == Papel::LEITO_LIVRE || p == Papel::JOGADOR || p == Papel::ASSENTO || p == Papel::TELEFONE || (p == Papel::MORADOR && !comMorador) || equipe != (volta == 0) || q >= limite) continue;
     const int k = nascer(i, p, p == Papel::MEDICO ? medico : equipe ? enfermeira : -1, p == Papel::ANDARILHO && t == Planta::HOSPITAL && i % 2 == 0); if (k >= 0) ++q;
   }
-  tAmb = 14; amb = 0; ambP = ambE = -1; tempo = 0; baloes.limpar(); if (md) md->esquecer();
+  susto = 0; tSusto = 0; tAmb = 14; amb = 0; ambP = ambE = -1; tempo = 0; baloes.limpar(); if (md) md->esquecer();
 }
 
 void Salas::fechar(Physics &phys) {
@@ -97,6 +97,7 @@ void Salas::update(float dt, float px, float pz) {
   const bool hosp = planta.tipo == Planta::HOSPITAL;
   for (int i = 0; i < N; ++i) {
     const auto k = std::size_t(i); if (!act[k]) continue;
+    if (papel[k] == Papel::MORADOR && morador(i, dt, px, pz)) continue;
     if (estado[k] == FICA) {
       if ((espera[k] -= dt) > 0) continue;
       if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA || papel[k] == Papel::ANDARILHO) { const int p = sortearVisita(i); if (p >= 0) mandar(i, p); espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
@@ -104,6 +105,18 @@ void Salas::update(float dt, float px, float pz) {
         if (hosp && (papel[k] == Papel::ESPERA || papel[k] == Papel::ACAMADO) && tosseEm <= 0 && std::hypot(px - x[k], pz - z[k]) < 11.f) { ++tosses; tosseEm = 2.5f; baloes.falar(i, sorte() % 3u ? "cof, cof…" : "Atchim!", x[k], y[k] - (papel[k] == Papel::ACAMADO ? 0.9f : 0.45f), z[k], 1.6f); } }
     } else if (andar(i, dt, manca[k] ? 0.62f : papel[k] == Papel::ANDARILHO ? 1.0f : 1.35f, px, pz)) { estado[k] = FICA; espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
   }
+}
+
+/** Dono da casa: leva um susto, corre para o telefone e, se o jogador ainda estiver lá, chama a polícia. */
+bool Salas::morador(int i, float dt, float px, float pz) {
+  const auto k = std::size_t(i); tSusto += dt; const float alto = planta.entrada.y - 0.1f;
+  if (susto == 0) {
+    yaw[k] = girar(yaw[k], std::atan2(px - x[k], pz - z[k]), 6.f * dt); if (tSusto < 0.9f) return true;
+    susto = 1; tSusto = 0; baloes.falar(i, "Ei! Quem é você?! Sai da minha casa!", x[k], alto, z[k], 3.2f);
+    for (int p = 0; p < int(planta.postos.size()); ++p) if (planta.postos[std::size_t(p)].papel == Papel::TELEFONE) mandar(i, p);
+  } else if (estado[k] != FICA) { if (tSusto > 0.7f && andar(i, dt, 2.7f, px, pz)) { estado[k] = FICA; susto = 2; tSusto = 0; baloes.falar(i, "Alô, polícia? Tem uma pessoa estranha aqui dentro!", x[k], alto, z[k], 4.5f); } }
+  else if (susto == 2 && tSusto > 6.f) { susto = 3; tSusto = 0; baloes.falar(i, "Eles já estão vindo!", x[k], alto, z[k], 3.f); }
+  return true;
 }
 
 int Salas::acao(float px, float pz, const char **texto) const {
@@ -114,7 +127,9 @@ int Salas::acao(float px, float pz, const char **texto) const {
 
 const Planta::Posto *Salas::lugar(std::uint8_t p) const { for (const Planta::Posto &g : planta.postos) if (g.papel == p) return &g; return nullptr; }
 
-void Salas::desenhar(const Camera3D &cam, const Font &fonte) const {
+const Planta::Posto *Salas::lugarPerto(std::uint8_t p, float px, float pz) const { const Planta::Posto *b = nullptr; float bd = 1e9f; for (const Planta::Posto &g : planta.postos) if (const float d = std::hypot(g.x - px, g.z - pz); g.papel == p && d < bd) { bd = d; b = &g; } return b; }
+
+void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *tela) const {
   if (!ativa()) return;
   DrawMesh(malha, mat, MatrixIdentity());
   if (!md || !md->pronto()) return;
@@ -124,7 +139,8 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte) const {
     const auto k = std::size_t(i); if (!act[k]) continue;
     const float dx = x[k] - cam.position.x, dz = z[k] - cam.position.z; if (dx * fr.x + dz * fr.z < -1.6f || dx * dx + dz * dz > 34.f * 34.f) continue;
     const Planta::Posto &g = planta.postos[std::size_t(posto[k])]; Multidao::Clipe c = Multidao::PARADO; float f = tempo / 3.2f + fase[k], ax = x[k], az = z[k], ay = y[k], inc = 0;
-    if (estado[k] != FICA) { c = Multidao::ANDAR; f = fase[k]; if (manca[k]) inc = 0.10f * std::sin(f * 2.f * PI); }
+    if (papel[k] == Papel::MORADOR && susto > 0) { c = estado[k] != FICA ? Multidao::CORRER : susto >= 2 ? Multidao::LIGACAO : Multidao::REAGIR; f = estado[k] != FICA ? fase[k] * 0.6f : tempo / Multidao::duracao(c); }
+    else if (estado[k] != FICA) { c = Multidao::ANDAR; f = fase[k]; if (manca[k]) inc = 0.10f * std::sin(f * 2.f * PI); }
     else if (g.pose == Planta::DEITADO) { c = Multidao::DEITAR; f = 0.999f; ax = g.x + std::sin(g.yaw) * 1.95f; az = g.z + std::cos(g.yaw) * 1.95f; }
     else if (g.pose == Planta::SENTADO) { c = Multidao::SENTAR; f = 0.5f; }
     else if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA) { c = i % 2 ? Multidao::CONVERSAR : Multidao::OLHAR; f = tempo / Multidao::duracao(c) + fase[k]; }
@@ -133,6 +149,12 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte) const {
     md->desenhar(modelo[k], c, f, ax, ay, az, c == Multidao::DEITAR ? yaw[k] + PI : yaw[k], id, inc); // deitado: os pés ficam na ponta de fora e a cabeça no travesseiro
   }
   md->fim();
+  if (tela && tela->id) for (const Planta::Tela &q : planta.telas) { // imagem da TV: brilha sozinha
+    const Vector3 r{std::cos(q.yaw) * q.w * 0.5f, 0, -std::sin(q.yaw) * q.w * 0.5f}; const float h = q.h * 0.5f;
+    rlDisableBackfaceCulling(); rlSetTexture(tela->id); rlBegin(RL_QUADS); rlColor4ub(255, 255, 255, 255);
+    rlTexCoord2f(0, 0); rlVertex3f(q.x - r.x, q.y - h, q.z - r.z); rlTexCoord2f(1, 0); rlVertex3f(q.x + r.x, q.y - h, q.z + r.z); rlTexCoord2f(1, 1); rlVertex3f(q.x + r.x, q.y + h, q.z + r.z); rlTexCoord2f(0, 1); rlVertex3f(q.x - r.x, q.y + h, q.z - r.z);
+    rlEnd(); rlSetTexture(0); rlDrawRenderBatchActive(); rlEnableBackfaceCulling();
+  }
   // placas: texto do atlas da fonte, só as de frente e perto
   rlDisableBackfaceCulling();
   for (const Planta::Placa &p : planta.placas) {

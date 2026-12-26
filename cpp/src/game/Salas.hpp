@@ -20,14 +20,18 @@ public:
   Planta::Tipo tipo() const { return planta.tipo; }
   const Planta &de() const { return planta; }
   /** Monta o ambiente embaixo de (x, y, z). Só com a tela preta. `limite`: quantas pessoas no máximo (aparelho fraco). */
-  void abrir(Planta::Tipo t, float x, float y, float z, Physics &phys, int limite = N);
+  void abrir(Planta::Tipo t, float x, float y, float z, Physics &phys, int limite = N, bool comMorador = true);
   void fechar(Physics &phys);
   void update(float dt, float px, float pz);
-  void desenhar(const Camera3D &cam, const Font &fonte) const;
+  void desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *tela = nullptr) const;
   /** Ação ao alcance do jogador (AcaoSala) ou 0; `texto`: a dica. */
+  void renomear(const char *n) { planta.nome = n; }
   int acao(float px, float pz, const char **texto = nullptr) const;
   /** Lugar com este papel (o primeiro), ou nulo. */
   const Planta::Posto *lugar(std::uint8_t papel) const;
+  const Planta::Posto *lugarPerto(std::uint8_t papel, float px, float pz) const;
+  /** Morador assustado: 0 sem ninguém, 1 viu o jogador, 2 ligando, 3 a polícia já sabe. */
+  int susto = 0; float tSusto = 0;
   Baloes baloes; int tosses = 0; float tosseEm = 0; // tosses: total (o jogo toca o som quando muda)
   // pessoas
   enum Fase : std::uint8_t { FICA, ANDA, CHEGA };
@@ -35,7 +39,7 @@ public:
   int vivos() const { int n = 0; for (bool a : act) n += a; return n; }
 private:
   int nascer(int postoI, std::uint8_t pap, int mod, bool mancando = false);
-  void mandar(int i, int postoI); bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt);
+  void mandar(int i, int postoI); bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt); bool morador(int i, float dt, float px, float pz);
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
   Planta planta; Mesh malha{}; JPH::BodyID corpo; Material mat{}; Multidao *md = nullptr; std::array<std::uint8_t, MAX_NOS * MAX_NOS> prox{};
   std::array<bool, 128> ocupado{}; // posto reservado

@@ -1,4 +1,5 @@
 #include "platform/Plataforma.hpp"
+#include <cstdio>
 #include "raylib.h"
 #if defined(__ANDROID__)
 #include <android_native_app_glue.h>
@@ -63,6 +64,15 @@ void prioridadeBaixa() {
   SetThreadPriority(GetCurrentThread(), -1); // THREAD_PRIORITY_BELOW_NORMAL
 #elif defined(__linux__) && !defined(__EMSCRIPTEN__) // Linux e Android: o "nice" vale por thread
   setpriority(PRIO_PROCESS, id_t(syscall(SYS_gettid)), 10);
+#endif
+}
+
+bool existe(const char *caminho) {
+#if defined(__ANDROID__)
+  std::FILE *f = std::fopen(caminho, "rb"); if (f) std::fclose(f); // o fopen do jogo passa pelo AAssetManager (-Wl,--wrap=fopen, do raylib)
+  return f != nullptr;
+#else
+  return FileExists(caminho);
 #endif
 }
 

@@ -1,4 +1,5 @@
 #include "render/Materiais.hpp"
+#include "platform/Plataforma.hpp"
 #include "rlgl.h"
 #include <algorithm>
 #include <cstdint>
@@ -58,7 +59,7 @@ void enviar(int unid, int lado, const void *px, int aniso, bool simples) {
 
 /** Põe a imagem na camada `k`, reduzida à metade (média de 2 x 2) quantas vezes for preciso. Falso = arquivo faltando ou de outro tamanho. */
 bool camada(std::vector<std::uint8_t> &px, int lado, int k, const std::string &arq) {
-  if (!FileExists(arq.c_str())) return false;
+  if (!Plataforma::existe(arq.c_str())) return false;
   Image im = LoadImage(arq.c_str());
   if (!im.data) return false;
   ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);

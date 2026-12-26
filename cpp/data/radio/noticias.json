@@ -1,0 +1,25 @@
+{
+  "_": "Textos lidos na TV (canal 1) e na Rádio Jornal da Terra. 'acoes' saem do que o jogador faz. Mudou um texto? Rode tools/radio/compor.py para gravar a voz.",
+  "acoes": {
+    "preso": "Suspeito de confusão nas ruas foi levado à delegacia, pagou multa e já está solto.",
+    "fuga": "Motorista despista a polícia em perseguição pela cidade. As viaturas encerraram a busca.",
+    "advertido": "Polícia aborda morador e tudo termina em advertência. Que não se repita, disse o sargento.",
+    "atropelo": "Atropelamento deixa pedestre ferido. A ambulância foi chamada e testemunhas pedem calma no volante.",
+    "briga": "Briga na calçada termina com um desmaiado. Os vizinhos filmaram tudo.",
+    "morte": "Briga de rua acaba em tragédia. A polícia procura o agressor.",
+    "missao": "Morador resolve mais um caso no bairro e vira assunto na padaria.",
+    "casa": "Casa que estava à venda no bairro tem dono novo. Os vizinhos já combinam o café.",
+    "internado": "Morador recebe alta do hospital e agradece a equipe da emergência.",
+    "voo": "Avião pequeno chama a atenção de quem passava perto do aeroporto. O piloto pousou em segurança.",
+    "pista": "Pessoa invade a pista do aeroporto e atrasa pousos. A segurança pede respeito aos avisos."
+  },
+  "leves": [
+    "Festa da Uva: produtores dizem que a safra está mais doce este ano.",
+    "Trilhas da Serra: guias pedem que os visitantes levem o lixo de volta.",
+    "A feira de domingo muda de rua, e o pastel continua sendo o mais procurado.",
+    "Mutirão pinta a praça do bairro no fim de semana. Voluntários são bem-vindos.",
+    "Gato que dormia no balcão da padaria ganha uma almofada dos clientes.",
+    "Trânsito tranquilo na maior parte da cidade. Use o cinto e respeite a faixa."
+  ],
+  "tempo": { "sol": "Previsão do tempo: céu aberto nas próximas horas.", "chuva": "Previsão do tempo: vem chuva por aí. Leve o guarda-chuva e dirija devagar." }
+}

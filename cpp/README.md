@@ -89,6 +89,8 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 
 ## Polícia, hospital e ambientes fechados (pedido em 9 partes)
 - **Polícia** (`game/Policia`): o crime só conta se um policial vir ou uma testemunha ligar. Patrulha → investigar → perseguir → cercar → procurar → desistir, sempre pela última posição vista. Ajustes em `AjustePolicia`.
+- **Casas** (`game/Ambientes`, plantas em `world/PlantaCasas`, TV em `ui/Tv`): cinco portas achadas no mapa em volta do começo do jogo; preço, vida da geladeira e distância em `AjusteCasas`. As notícias da TV e da rádio saem de `game/Noticiario` e `data/radio/noticias.json`.
+- **Rádio** (`game/Radio`, `audio/Tocador`): estações em `data/radio/estacoes.json`; como pôr músicas suas: `data/radio/LEIA-ME.md`. Teclas R (troca), B (liga), vírgula e ponto (volume); no toque, a barra do alto da tela.
 - **Hospital** (`game/Hospital`): queda leve tem alta na hora; grave, internação de 1 a 5 dias. Ajustes em `aj`. O que falta em dinheiro vira dívida, guardada no jogo salvo com o dia e a hora.
 - **Ambientes fechados** (`world/Salas` = plantas, `game/Salas` = vida): um por vez, montado ao entrar e liberado ao sair; a cidade espera enquanto isso. Portas em `game/Portas`, escolhas em `ui/Painel`.
 - Onde este texto e o da Fase 3 discordarem sobre polícia, vale este.

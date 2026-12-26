@@ -32,6 +32,8 @@ float sorteio(std::uint32_t n) { n = (n ^ 61u) ^ (n >> 16); n *= 9u; n ^= n >> 4
 float doBloco(int b) { const float s = sorteio(std::uint32_t(b) * 2654435761u + 77u); return s > 0.20f ? 0.f : 0.35f + 0.65f * sorteio(std::uint32_t(b) * 40503u + 5u); }
 }
 
+float Clima::previsao(const void *, float horas) { return doBloco(int(std::floor(horas / 3.f))); }
+
 void Clima::carregar() {
   const Shader sh = LoadShaderFromMemory(Glsl::fonte(VS).c_str(), Glsl::fonte(FS).c_str());
   locTempo = GetShaderLocation(sh, "uTempo"); locCor = GetShaderLocation(sh, "uCor"); locForca = GetShaderLocation(sh, "uForca"); locPerto = GetShaderLocation(sh, "uPerto"); locOlho = GetShaderLocation(sh, "uOlho");

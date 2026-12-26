@@ -1,4 +1,5 @@
 #include "ui/Abertura.hpp"
+#include "platform/Plataforma.hpp"
 #include "core/Controle.hpp"
 #include "raylib.h"
 #include "render/Glsl.hpp"
@@ -92,7 +93,7 @@ struct Abertura::Estado {
 
 Abertura::Abertura(const char *arquivo) {
   auto e = std::make_unique<Estado>(); int tam = 0;
-  if (!FileExists(arquivo) || !(e->dados = LoadFileData(arquivo, &tam))) { TraceLog(LOG_WARNING, "ATJ: abertura: sem %s", arquivo); return; }
+  if (!Plataforma::existe(arquivo) || !(e->dados = LoadFileData(arquivo, &tam))) { TraceLog(LOG_WARNING, "ATJ: abertura: sem %s", arquivo); return; }
   e->v = plm_create_with_memory(e->dados, std::size_t(tam), 0);
   if (!e->v || !plm_has_headers(e->v) || plm_get_width(e->v) <= 0) { TraceLog(LOG_WARNING, "ATJ: abertura: %s nao e um video MPEG-1", arquivo); return; }
   e->sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str());

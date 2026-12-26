@@ -97,7 +97,7 @@ void desenhar(const Ctx &c) {
   }
   if (c.divida > 0.5f) { const char *q = TextFormat("dívida %s", Hud::reais(c.divida)); const float tm = cel ? 11.f : 13.f; Hud::texto(FB, q, W - (cel ? 18 : 22) - Hud::largura(FB, q, tm), cel ? 72.f : 126.f, tm, Color{255, 140, 110, 255}); }
   if (c.avisoPolicia) { // o que a polícia está fazendo (topo, centro)
-    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 116.f) : (cel ? 18.f : 50.f);
+    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 116.f) : c.ee.estado == Estado::DIRIGINDO ? 72.f : (cel ? 18.f : 50.f);
     DrawRectangleRounded({xp, yp, lw, tm + 14}, 0.4f, 6, Color{20, 34, 70, 215}); DrawRectangleRec({xp + 8, yp + tm + 10, lw - 16, 2}, int(simT * 3) % 2 ? Color{230, 60, 60, 255} : Color{70, 120, 255, 255});
     Hud::texto(FB, c.avisoPolicia, xp + 13, yp + 6, tm, WHITE, false);
   }

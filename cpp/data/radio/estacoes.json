@@ -1,0 +1,24 @@
+{
+  "_como_editar": "Leia LEIA-ME.md nesta pasta. Para pôr uma música sua: copie o arquivo .ogg ou .mp3 para esta pasta e acrescente uma linha em 'faixas'.",
+  "estacoes": [
+    { "id": "funk", "nome": "Rádio Baile do Retiro", "freq": "98,3", "genero": "Funk", "voz": "m", "vinheta": "vinheta_funk.ogg",
+      "slogan": "Rádio Baile do Retiro! Noventa e oito vírgula três. O grave que balança a cidade!",
+      "falas": ["Tá no ar o batidão da cidade! Aumenta o som, mas respeita o vizinho, hein?", "Se for dirigir, vai na paz. O baile espera você chegar.", "Alô, galera do Retiro! Essa vai para quem está voltando do trabalho."],
+      "faixas": [ {"titulo": "Retiro Chegou", "artista": "MC Parreira", "arquivo": "funk1.ogg"}, {"titulo": "Trem da Serra", "artista": "DJ Garoa", "arquivo": "funk2.ogg"}, {"titulo": "Uva na Mão", "artista": "Bonde do Cacho", "arquivo": "funk3.ogg"} ] },
+    { "id": "sertanejo", "nome": "Rádio Porteira Velha", "freq": "101,7", "genero": "Sertanejo", "voz": "s", "vinheta": "vinheta_sertanejo.ogg",
+      "slogan": "Rádio Porteira Velha, cento e um vírgula sete. A moda que vem do coração da roça.",
+      "falas": ["Puxe a cadeira, passe um café e fique com a gente. Aqui a moda não para.", "Um abraço para o pessoal da colheita da uva, que levanta antes do sol.", "Essa é daquelas de lembrar da varanda da avó."],
+      "faixas": [ {"titulo": "Varanda da Serra", "artista": "Nivaldo e Norival", "arquivo": "sertanejo1.ogg"}, {"titulo": "Poeira no Retrovisor", "artista": "Irmãs Cafezal", "arquivo": "sertanejo2.ogg"}, {"titulo": "Viola de Domingo", "artista": "Zé do Parreiral", "arquivo": "sertanejo3.ogg"} ] },
+    { "id": "rock", "nome": "Rádio Trovão", "freq": "89,5", "genero": "Rock", "voz": "m", "vinheta": "vinheta_rock.ogg",
+      "slogan": "Rádio Trovão, oitenta e nove vírgula cinco. Aqui o amplificador não dorme!",
+      "falas": ["Guitarra no talo e pé leve no acelerador. Combinado?", "Banda da cidade, gravação da cidade. Rock feito em garagem de verdade.", "Vem temporal por aí. Mas é só de guitarra."],
+      "faixas": [ {"titulo": "Asfalto Quente", "artista": "Os Capacetes", "arquivo": "rock1.ogg"}, {"titulo": "Marginal às Três", "artista": "Ferro Fundido", "arquivo": "rock2.ogg"}, {"titulo": "Neblina no Japi", "artista": "Trilha Sete", "arquivo": "rock3.ogg"} ] },
+    { "id": "gospel", "nome": "Rádio Louvor da Serra", "freq": "105,1", "genero": "Gospel", "voz": "f", "vinheta": "vinheta_gospel.ogg",
+      "slogan": "Rádio Louvor da Serra, cento e cinco vírgula um. Uma palavra de paz para o seu dia.",
+      "falas": ["Que o seu caminho seja de paz. Fique com mais um louvor.", "Se o dia está pesado, respire fundo. Você não está sozinho.", "Obrigada pela sua companhia. Deus abençoe a sua casa e a sua família."],
+      "faixas": [ {"titulo": "Luz da Manhã", "artista": "Coral da Serra", "arquivo": "gospel1.ogg"}, {"titulo": "Mãos Levantadas", "artista": "Ministério Videira", "arquivo": "gospel2.ogg"}, {"titulo": "Descanso", "artista": "Coral da Serra", "arquivo": "gospel3.ogg"} ] },
+    { "id": "noticias", "nome": "Rádio Jornal da Terra", "freq": "94,9", "genero": "Notícias", "voz": "f", "vinheta": "vinheta_noticias.ogg",
+      "slogan": "Rádio Jornal da Terra, noventa e quatro vírgula nove. O que acontece na cidade, a gente conta.",
+      "falas": [], "faixas": [ {"titulo": "Intervalo", "artista": "Jornal da Terra", "arquivo": "noticias.ogg"} ], "noticias": true }
+  ]
+}

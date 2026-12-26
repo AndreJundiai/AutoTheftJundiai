@@ -21,6 +21,8 @@ public:
   void colorir(Timecyc::Amostra &a) const;
   /** Pingos em volta da câmera; `perto` = distância mínima (dentro do carro os pingos ficam fora da cabine). */
   void desenhar(const Camera3D &cam, float tempo, const Timecyc::Amostra &a, float perto) const;
+  /** Quanto vai chover (0..1) naquela hora de jogo: a previsão do tempo da TV e do rádio acerta sempre. */
+  static float previsao(const void *, float horas);
   float chuva() const { return chuva_; }
   float molhado() const { return molhado_; }
   /** Atrito da pista: 1 seca, ~0,68 na chuva forte. */

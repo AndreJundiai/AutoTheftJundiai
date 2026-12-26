@@ -1,4 +1,5 @@
 #include "ui/Toque.hpp"
+#include "game/Radio.hpp"
 #include "ui/Escala.hpp"
 #include "render/Hud.hpp"
 #include "raymath.h"
@@ -32,7 +33,7 @@ void ler(Toque &tq, FrameInput &in) {
   const int n = GetTouchPointCount();
   const float W = uiW(), H = uiH();
   const BotoesToque b = botoes();
-  bool eA = false, tA = false, gA = false, vA = false, sA = false, aA = false, nA = false, stickViu = false, camViu = false;
+  bool eA = false, tA = false, gA = false, vA = false, sA = false, aA = false, nA = false, stickViu = false, camViu = false; int rA = 0; Rectangle rr[Radio::BOTOES]; Radio::botoes(rr, W);
   const bool pulavaAntes = tq.freio; tq.freio = tq.buzina = false;
   for (int i = 0; i < n; ++i) {
     const Vector2 p = Vector2Scale(GetTouchPosition(i), 1.f / gUi);
@@ -41,6 +42,8 @@ void ler(Toque &tq, FrameInput &in) {
     if (id == tq.camId) { // segue girando a câmera
       in.lookYaw = -(p.x - tq.camAntes.x) * 0.008f; in.lookPitch = (p.y - tq.camAntes.y) * 0.005f; tq.camAntes = p; camViu = true; continue;
     }
+    if (tq.dirigindo && p.y < 60) for (int k = 0; k < Radio::BOTOES; ++k) if (CheckCollisionPointRec(p, rr[k])) rA = k + 1;
+    if (rA) continue;
     if (dentro(p, b.e, b.rE)) eA = true;
     else if (dentro(p, b.freio, b.rM)) tq.freio = true; // a pé, o mesmo lugar é o PULAR
     else if (tq.dirigindo && dentro(p, b.buzina, b.rM)) tq.buzina = true;
@@ -54,6 +57,8 @@ void ler(Toque &tq, FrameInput &in) {
     else if (tq.stickId < 0 && p.x < W * 0.42f && p.y > H * 0.38f) { tq.stickId = id; tq.stickO = p; stickViu = true; }
     else if (tq.camId < 0) { tq.camId = id; tq.camAntes = p; camViu = true; }
   }
+  if (rA && rA != tq.tRadio) tq.radio = rA; // borda de subida
+  tq.tRadio = rA;
   tq.jx = tq.jy = 0;
   const AjusteJoystick &aj = tq.ajuste;
   float ux = 0, uy = 0, bruto = 0; // direção do dedo (unitária) e deflexão bruta (0..1)

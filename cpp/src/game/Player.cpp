@@ -177,7 +177,8 @@ void Player::draw(float dt) {
     if (solto) { md->desenharSolto(tipo, osso, {quadril.x, quadril.y + piso, quadril.z}, p.x, p.y + piso, p.z, heading, Multidao::ID_JOGADOR); md->fim(); return; }
     if (lutando > 0 && empurra >= 0) { md->pega = Multidao::EMPURRA; inclina = 0.30f * std::sin(std::min(1.f, empurra * 1.6f) * PI); }
     if (lutando > 0) md->chute = chute;
-    md->desenhar(tipo, Multidao::Clipe(clipe), fase, p.x, p.y + (noAr > 0 ? piso * 0.5f : piso), p.z, heading, Multidao::ID_JOGADOR, inclina);
+    const float rc = clipeForcado >= 0 ? recuo : 0.f;
+    md->desenhar(tipo, Multidao::Clipe(clipe), fase, p.x - std::sin(heading) * rc, p.y + (noAr > 0 ? piso * 0.5f : piso), p.z - std::cos(heading) * rc, heading, Multidao::ID_JOGADOR, inclina);
     md->fim();
     return;
   }

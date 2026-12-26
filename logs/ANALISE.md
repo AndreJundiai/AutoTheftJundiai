@@ -810,3 +810,20 @@ Fotos: `logs/coletados/rodada31-npcs.jpg`. As falas novas têm voz sintética gr
 - Hospital entrável: recepção, espera, corredor, quatro quartos e emergência; até 26 pessoas no celular; tosse, gente mancando, médicos em ronda, ambulância chegando.
 - Corrigido olhando as fotos: paciente deitado ao contrário, câmera acima do teto, porta no meio da avenida, parede sem sombra, texto do painel em cima da linha de baixo.
 - **Teste novo:** `internacao`. Foto: `logs/coletados/rodada33-hospital.jpg`. Não testado: aparelho de verdade e o som "de ouvido".
+
+## Rodada 34 — 2026-12-26 — Parte 4: casas entráveis
+
+- Cinco casas com plantas diferentes (sala, cozinha, quarto e banheiro). As portas saem do mapa carregado (raios da calçada até a parede de um prédio de verdade), sem coordenada pronta.
+- TV com quatro canais desenhados em código: jornal (cita o que o jogador fez), desenho, futebol e tempo (a mesma chuva do jogo). Sofá, geladeira, cama que faz o dia passar e salva, e uma casa à venda por R$ 1.800.
+- Casa ocupada: o morador se assusta, corre para o telefone e chama a polícia.
+- Corrigido olhando as fotos: TV pequena vista do sofá, câmera por dentro da cabeça com a parede atrás, imagem virada para a parede.
+- **Teste novo:** `bairro_casas`. Foto: `logs/coletados/rodada34-casas.jpg`.
+
+## Rodada 35 — 2026-12-26 — Parte 5: rádio nos carros
+
+- Cinco estações (funk, sertanejo, rock, gospel e notícias), com vinheta, locutor e 12 músicas compostas por programa (`tools/radio/compor.py`). Lista editável: `cpp/data/radio/estacoes.json`, com o passo a passo em `LEIA-ME.md`.
+- O relógio de cada estação não para: trocar ou desligar não recomeça nada. Fora do carro o som abafa e some em 14 m. Estação, volume e ligado/desligado ficam no jogo salvo.
+- Link de rádio de verdade só toca no navegador, e só se a rádio liberar (CORS). Não testado: não há nenhuma autorizada na lista.
+- **Achado pela bateria:** a troca de faixa montava o caminho do arquivo como texto novo e alocava dentro do laço (`roteiro_pega_moto` reprovou). Corrigido.
+- **Teste novo:** `bairro_radio`; medido com placa de som virtual (pico na mistura de 0,07 a 0,21 em cada estação). Em servidor sem som confere só a lógica e avisa. Ninguém ouviu as músicas "de ouvido". Foto: `logs/coletados/rodada35-radio.jpg`.
+- **Dois erros de empacotamento achados antes de publicar:** (1) os arquivos do rádio não entravam nos pacotes do navegador, do APK e do PC; (2) no Android, o `FileExists` do raylib não enxerga dentro do APK, e por isso as texturas da rodada dos gráficos e o vídeo de abertura não carregavam no APK. Agora tudo passa por `Plataforma::existe`, e `tests/unit/pacotes.test.mjs` confere as quatro listas. A correção do Android foi compilada, mas não vista em aparelho.

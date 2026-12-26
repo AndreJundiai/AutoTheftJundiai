@@ -9,7 +9,7 @@
  *   if (tr.update(dt, pronto)) { ...é a hora de trocar tudo de lugar (tela preta)... }
  */
 struct Transicao {
-  enum Motivo : int { NADA, DELEGACIA, HOSPITAL, VIAGEM, PORTA };
+  enum Motivo : int { NADA, DELEGACIA, HOSPITAL, VIAGEM, PORTA, SONO };
   enum Fase : int { PARADA, ESCURECE, ESPERA, CLAREIA };
   static constexpr float LIMITE = 25.f;
   Motivo motivo = NADA; Fase fase = PARADA; float preto = 0, t = 0, minimo = 1.6f, vel = 1.3f; char titulo[56] = "", texto[220] = "";

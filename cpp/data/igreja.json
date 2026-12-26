@@ -1,0 +1,25 @@
+{
+  "_como_editar": "Tudo o que aparece sobre a igreja sai daqui. Para trocar o nome, mude só 'nome'. Nenhum logotipo oficial é usado; as falas e as letras são originais e as pessoas são fictícias.",
+  "nome": "Igreja Lagoinha",
+  "local": "La Torre",
+  "procurar": ["la torre", "latorre"],
+  "aviso": "Lugar de adoração. Respeite.",
+  "cultos": [
+    { "dias": [0, 1, 2, 3, 4, 5, 6], "inicio": 10.0, "fim": 12.0, "nome": "Culto da Manhã" },
+    { "dias": [0, 1, 2, 3, 4, 5, 6], "inicio": 15.0, "fim": 17.0, "nome": "Culto da Tarde" },
+    { "dias": [0, 1, 2, 3, 4, 5, 6], "inicio": 19.5, "fim": 21.5, "nome": "Culto da Noite" }
+  ],
+  "etapas": { "chegada": 0.75, "louvor": 0.45, "oracao": 0.2 },
+  "ofertas": [5, 20, 50],
+  "letras": [
+    "Luz da manhã, vem me encontrar", "Toda a cidade vai Te cantar", "Mãos levantadas, coração em paz", "Eu Te adoro cada vez mais",
+    "Quando eu não sei por onde ir", "A Tua voz me faz seguir", "Digno és Tu, eterno Amor", "Recebe hoje o meu louvor"
+  ],
+  "falas": {
+    "chegada": ["Paz! Que bom que você veio.", "Seja bem-vindo, a casa é sua!", "Fique à vontade para se sentar."],
+    "louvor": ["Vamos adorar a Deus juntos!", "Levante as mãos se quiser, e cante com a gente."],
+    "oracao": ["Vamos orar. Feche os olhos, se quiser.", "Senhor, obrigado por este dia. Cuida de cada família desta cidade. Amém."],
+    "palavra": ["Hoje vamos falar sobre recomeço.", "Ninguém precisa carregar tudo sozinho.", "Perdoar não apaga o que aconteceu, mas abre a porta do amanhã.", "Olhe para quem está ao seu lado: cuidar do próximo é um jeito de adorar."],
+    "fim": ["Vão em paz, e boa semana!"]
+  }
+}
