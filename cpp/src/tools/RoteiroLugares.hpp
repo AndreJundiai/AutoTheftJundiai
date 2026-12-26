@@ -64,7 +64,7 @@ public:
       falhar(m); std::printf("  na frente:"); const float L = std::hypot(caminho[k].x - p.x, caminho[k].y - p.z) + 1e-4f;
       for (const float y : {0.1f, 0.35f, 0.7f, 1.2f, 1.7f}) { // o que barra, por altura
         const JPH::RRayCast r{JPH::RVec3(p.x, p.y + y, p.z), JPH::Vec3((caminho[k].x - p.x) / L * 3.f, 0, (caminho[k].y - p.z) / L * 3.f)}; JPH::RayCastResult h;
-        if (phys.sys.GetNarrowPhaseQuery().CastRay(r, h)) std::printf(" a %.2f m de altura, algo a %.2f m;", double(y), double(h.mFraction * 3.f)); else std::printf(" a %.2f m, livre;", double(y));
+        if (phys.sys.GetNarrowPhaseQuery().CastRay(r, h)) std::printf(" a %.2f m de altura, algo a %.2f m (%s, corpo %u);", double(y), double(h.mFraction * 3.f), phys.bodies().GetMotionType(h.mBodyID) == JPH::EMotionType::Static ? "fixo" : phys.bodies().GetMotionType(h.mBodyID) == JPH::EMotionType::Dynamic ? "solto" : "guiado", unsigned(h.mBodyID.GetIndex())); else std::printf(" a %.2f m, livre;", double(y));
       }
       std::printf("\n"); std::snprintf(foto, sizeof foto, "lugar-%s-preso.png", tp.id.c_str()); pronta = true; proximo();
     }

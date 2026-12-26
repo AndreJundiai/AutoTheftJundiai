@@ -61,7 +61,7 @@ const std::string &pastaExterna() {
 
 bool baixar(const char *arq, const char *nome) {
 #if defined(__EMSCRIPTEN__)
-  EM_ASM({ try { var b = new Blob([FS.readFile(UTF8ToString($0))], {type: 'image/png'}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = UTF8ToString($1); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 20000); } catch (e) { console.log('foto: ' + e); } }, arq, nome);
+  EM_ASM({ try { var b = new Blob([FS.readFile(UTF8ToString($0))], {type: 'image/png'}); var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = UTF8ToString($1); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function() { URL.revokeObjectURL(a.href); }, 20000); } catch (e) { console.log('foto: ' + e); } }, arq, nome);
   return true;
 #else
   (void)arq; (void)nome; return false;
