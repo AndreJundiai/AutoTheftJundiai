@@ -1,4 +1,5 @@
 #include "map/Streamer.hpp"
+#include "platform/Memoria.hpp"
 #include "rlgl.h"
 #include "core/AllocCounter.hpp"
 #include "core/Perfil.hpp"
@@ -21,7 +22,7 @@ Streamer::Streamer(Physics &p, const Projection &proj, Terrain &t, int n) : phys
   live.reserve(32); requested.reserve(32);
   mat = LoadMaterialDefault();
   if (n <= 0) n = std::min(4, std::max(2, int(std::thread::hardware_concurrency()) - 2)); // deixa núcleos para o jogo
-  n = std::min(n, MAX_THREADS);
+  n = std::min(n, Memoria::economia() ? 1 : MAX_THREADS); // memória curta: um bloco de cada vez
   TraceLog(LOG_INFO, "ATJ: mapa com %d threads de carregamento", n);
   for (int i = 0; i < n; ++i) threads.emplace_back([this] { worker(); });
 }
@@ -70,12 +71,23 @@ void Streamer::worker() {
 
 void Streamer::prebaixar(float px, float pz) {
   const int pcx = int(std::floor(px / ChunkData::SIZE)), pcz = int(std::floor(pz / ChunkData::SIZE));
+  if (Memoria::economia()) { // só o que vai ser montado
+    const float a = alcanceEconomia() + 20;
+    std::lock_guard<std::mutex> lk(m); for (int k = 0; k < ChunkBuilder::CAMADAS; ++k) baixar.push_back({px - a, pz - a, px + a, pz + a, k});
+    cv.notify_all(); return;
+  }
   const float x0 = (pcx - RADIUS) * ChunkData::SIZE - 20, z0 = (pcz - RADIUS) * ChunkData::SIZE - 20;
   const float x1 = (pcx + RADIUS + 1) * ChunkData::SIZE + 20, z1 = (pcz + RADIUS + 1) * ChunkData::SIZE + 20;
   { std::lock_guard<std::mutex> lk(m); for (int k = 0; k < ChunkBuilder::CAMADAS; ++k) baixar.push_back({x0, z0, x1, z1, k}); }
   cv.notify_all();
 }
 
+float Streamer::alcanceEconomia() const { return Memoria::economia() > 1 ? 230.f : distLonge > 1e6f ? 330.f : std::clamp(distLonge * 0.83f, 330.f, 800.f); }
+bool Streamer::precisa(int cx, int cz, float px, float pz, float folga) const {
+  const float x0 = float(cx) * ChunkData::SIZE, z0 = float(cz) * ChunkData::SIZE, a = alcanceEconomia() + folga;
+  const float dx = std::max({x0 - px, 0.f, px - x0 - ChunkData::SIZE}), dz = std::max({z0 - pz, 0.f, pz - z0 - ChunkData::SIZE});
+  return dx * dx + dz * dz <= a * a;
+}
 bool Streamer::isLive(int cx, int cz) const { for (const Live &l : live) if (l.cx == cx && l.cz == cz) return true; return false; }
 bool Streamer::isRequested(int cx, int cz) const { for (const auto &r : requested) if (r.first == cx && r.second == cz) return true; return false; }
 
@@ -88,6 +100,8 @@ void Streamer::integrar() {
     const auto t0 = std::chrono::steady_clock::now();
     while (proxPeca < c.pecas.size()) {
       PecaMalha &p = c.pecas[proxPeca++];
+      if (p.tipo == Peca::PROPS && Memoria::economia() > 1) p.malha = MeshData{}; // modo leve: só as árvores simples
+      bytesTipo[p.tipo] += p.malha.verts() * 32 + p.malha.idx.size() * 2;
       if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo, p.celula});
       else for (Solto &s : c.soltos) for (Solto::Faixa &f : s.faixa) if (f.peca > int(novo.pecas.size())) --f.peca; // pedaço vazio não vai para a GPU
       p.malha = MeshData{}; // solta a cópia da CPU já
@@ -115,6 +129,7 @@ void Streamer::integrar() {
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
     TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
+    TraceLog(LOG_INFO, "ATJ: etapa: enviado à placa: chão %d, prédios %d, árvores %d, interiores %d, longe %d, ramos %d MB", int(bytesTipo[0] >> 20), int(bytesTipo[1] >> 20), int(bytesTipo[2] >> 20), int(bytesTipo[3] >> 20), int(bytesTipo[4] >> 20), int(bytesTipo[5] >> 20));
     if (!primeiroPronto) {
       primeiroPronto = true;
       TraceLog(LOG_INFO, "ATJ: primeiro bloco pronto em %.1f s", double(std::chrono::duration<float>(std::chrono::steady_clock::now() - criado).count()));
@@ -176,11 +191,13 @@ void Streamer::update(float px, float pz) {
   const int pcx = int(std::floor(px / ChunkData::SIZE)), pcz = int(std::floor(pz / ChunkData::SIZE));
   if (pcx != alvoCx || pcz != alvoCz) { std::lock_guard<std::mutex> lk(m); alvoCx = pcx; alvoCz = pcz; } // só quando muda de bloco
   // pede os blocos que faltam (os mais perto primeiro; as threads também escolhem o mais perto da fila)
+  const bool curta = Memoria::economia() > 0;
   for (int r = 0; r <= RADIUS; ++r)
     for (int dx = -r; dx <= r; ++dx) for (int dz = -r; dz <= r; ++dz) {
       if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
       const int cx = pcx + dx, cz = pcz + dz;
       if (isLive(cx, cz) || isRequested(cx, cz)) continue;
+      if (curta && !precisa(cx, cz, px, pz, 0.f)) continue;
       bool esperando = false;
       for (const Falha &f : falhas) if (f.cx == cx && f.cz == cz && GetTime() < f.ate) esperando = true;
       if (esperando) continue;
@@ -213,7 +230,7 @@ void Streamer::update(float px, float pz) {
   if (!saindo.empty()) { soltarMalhas(SOLTAR_POR_QUADRO); busy = true; }
   // descarta 1 bloco longe por quadro
   for (std::size_t i = 0; i < live.size(); ++i)
-    if (std::max(std::abs(live[i].cx - pcx), std::abs(live[i].cz - pcz)) > RADIUS + 1) { unload(i); busy = true; break; }
+    if (std::max(std::abs(live[i].cx - pcx), std::abs(live[i].cz - pcz)) > RADIUS + 1 || (curta && !precisa(live[i].cx, live[i].cz, px, pz, 120.f))) { unload(i); busy = true; break; }
 }
 
 bool Streamer::loadBlocking(float px, float pz, float timeoutS) {
@@ -267,7 +284,7 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
         if (pc.tipo != tipo) continue;
         const float d2 = distancia2Caixa(cam.position, tipo == Peca::PROPS || tipo == Peca::PROPS_LONGE ? pc.celula : pc.caixa);
         if (d2 > lim2) continue; // além da névoa (ponto mais perto da célula)
-        if (tipo == Peca::PROPS_LONGE && d2 <= distLodProps * distLodProps) continue; // perto: a versão completa já foi
+        if (tipo == Peca::PROPS_LONGE && d2 <= distLodProps * distLodProps && Memoria::economia() < 2) continue; // perto: a versão completa já foi
         if (!fr.contem(pc.caixa)) continue;                           // fora da câmera
         if (tipo == Peca::PREDIOS && visiveis.size() < visiveis.capacity()) visiveis.push_back({d2, &pc}); else pintar(pc);
       }

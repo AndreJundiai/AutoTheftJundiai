@@ -98,6 +98,7 @@
 #include "net/Http.hpp"
 #include "platform/Plataforma.hpp"
 #include "platform/Aparelho.hpp"
+#include "platform/Memoria.hpp"
 #include "core/Controle.hpp"
 #include "audio/Som.hpp"
 #include "audio/Voz.hpp"
@@ -198,6 +199,7 @@ int main(int argc, char **argv) {
   Http::init();
   if (!teste) { Som::init(); Som::ligar(somLigado); }
 
+  Memoria::etapa("placa de vídeo pronta");
   Alloc::install(); // pool do Jolt + contador: ANTES de criar o mundo físico (toda memória do Jolt vem da arena)
   Physics phys;
   const Color SKY{165, 196, 222, 255};
@@ -282,6 +284,7 @@ int main(int argc, char **argv) {
       EndMode2D(); EndDrawing();
     };
     if (comTitulo) { EnableCursor(); quadroTitulo(0.02f, "relevo da cidade", false); } else carregando(nullptr);
+    Memoria::etapa("título: baixando o mapa");
     ter.ensure(-60, -60, 60, 60);
     ter.setOrigin();
     if (!std::getenv("ATJ_SEM_MOBILIARIO")) Mobiliario::carregar(arquivo("models/rua", ATJ_MISSOES), qualidade == 0); // antes das threads: depois é só leitura
@@ -330,6 +333,7 @@ int main(int argc, char **argv) {
       if (a == Titulo::Acao::JOGAR || a == Titulo::Acao::NOVO) {
         // mapa de partida (estilo app de mapa, com os dados do jogo): escolher o endereço onde começar
         bool voltar = false;
+        Memoria::etapa("mapa de partida");
         {
           MapaInicio::Tela tela(fontes, guia, lugaresIdx, proj, arquivo("mapa.json", ATJ_MISSOES).c_str());
           while (!WindowShouldClose()) {
@@ -354,6 +358,7 @@ int main(int argc, char **argv) {
         if (voltar) continue; // de volta ao título (nada apagado)
         if (a == Titulo::Acao::NOVO) { Salvo::apagar(arquivoSave()); novoJogo = true; missaoSave = -1; }
         jogar = true;
+        Memoria::etapa("introdução");
         if (missaoSave < 0) { // jogo novo: introdução em cartelas (o mapa continua chegando por trás)
           float ti = 0;
           while (!WindowShouldClose()) {
@@ -451,6 +456,7 @@ int main(int argc, char **argv) {
   constexpr int N_CARROS = 8, I_MOTO = 7; // a moto fica logo atrás do primeiro carro, junto do meio-fio
   const CarType tipos[N_CARROS] = {CarType::SEDAN, CarType::TAXI, CarType::PICAPE, CarType::HATCH, CarType::ESPORTIVO, CarType::SUV, CarType::FURGAO, CarType::MOTO};
   const Color cores[] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {236, 196, 40, 255}, {20, 20, 22, 255}, {150, 152, 158, 255}, {242, 242, 242, 255}, {206, 30, 34, 255}};
+  Memoria::etapa("carros");
   ModelosCarro::carregar(arquivo("models/carros", ATJ_MISSOES).c_str(), fog.sh);
   Vehicle carros[N_CARROS];
   Vehicle *cars[N_CARROS];
@@ -518,6 +524,7 @@ int main(int argc, char **argv) {
   int limTransito = Traffic::N, limPedestres = Peds::N; // teto da qualidade; a hora do dia modula
   NavCalcadas calcadas; // calçadas navegáveis (Recast & Detour) para a multidão
   if (!std::getenv("ATJ_SEM_NAVMESH")) pedestres.nav = &calcadas;
+  Memoria::etapa("pessoas");
   // pessoas da rua: modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
   Multidao multidao;
   if (!std::getenv("ATJ_SEM_MULTIDAO") && multidao.load(arquivo("models/pessoas", ATJ_ASSETS).c_str(), fog)) { pedestres.multidao = &multidao; pedestres.fog = &fog; }
@@ -572,6 +579,7 @@ int main(int argc, char **argv) {
     pedestres.gente = &gente; pedestres.fog = &fog;
   }
   if (!teste) DisableCursor();
+  Memoria::etapa("entrando na rua");
   Wanted procurado;
   phys.sys.OptimizeBroadPhase();
 

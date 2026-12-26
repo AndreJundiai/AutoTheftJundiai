@@ -1,4 +1,5 @@
 #include "ui/MapaInicio.hpp"
+#include "platform/Memoria.hpp"
 #include "core/Controle.hpp"
 #include "game/Guia.hpp"
 #include "game/PlacesIndex.hpp"
@@ -74,7 +75,8 @@ Tela::Tela(const Hud::Fontes &f, const Guia &g, const PlacesIndex &idx, const Pr
   cx = Merc::x(MapConfig::INICIO_LON); cy = Merc::y(MapConfig::INICIO_LAT);
   escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Bela Vinha", "Rua do Retiro · onde a história começa", true);
   Image vazio = GenImageColor(MapaTiles::LADO, MapaTiles::LADO, est.fundo);
-  for (Slot &s : slots) { s.tex = LoadTextureFromImage(vazio); SetTextureFilter(s.tex, TEXTURE_FILTER_BILINEAR); }
+  nSlots = Memoria::economia() ? 24 : N_SLOTS;
+  for (int i = 0; i < nSlots; ++i) { Slot &s = slots[i]; s.tex = LoadTextureFromImage(vazio); SetTextureFilter(s.tex, TEXTURE_FILTER_BILINEAR); }
   UnloadImage(vazio);
   chegou.rgba.reserve(std::size_t(MapaTiles::LADO) * MapaTiles::LADO * 4u);
   tiles = std::make_unique<MapaTiles>(est);
@@ -142,7 +144,7 @@ void Tela::voarPara(double lon, double lat, float z) {
 // Ladrilhos
 // ---------------------------------------------------------------------------------------------------------------
 int Tela::acharSlot(int L, int x, int y) const {
-  for (int i = 0; i < N_SLOTS; ++i) if (slots[i].ok && slots[i].k.L == L && slots[i].k.x == x && slots[i].k.y == y) return i;
+  for (int i = 0; i < nSlots; ++i) if (slots[i].ok && slots[i].k.L == L && slots[i].k.x == x && slots[i].k.y == y) return i;
   return -1;
 }
 
@@ -152,7 +154,7 @@ void Tela::receber() {
     int s = acharSlot(chegou.k.L, chegou.k.x, chegou.k.y);
     if (s < 0) { // um livre, senão o usado há mais tempo que não está na tela agora
       unsigned menor = ~0u;
-      for (int i = 0; i < N_SLOTS; ++i) {
+      for (int i = 0; i < nSlots; ++i) {
         if (!slots[i].ok) { s = i; break; }
         if (slots[i].usado + 1 < relogio && slots[i].usado < menor) { menor = slots[i].usado; s = i; }
       }

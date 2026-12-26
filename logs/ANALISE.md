@@ -722,3 +722,27 @@ Pedido do dono: "o site tem que pegar no celular, iPhone e todos". Até aqui o s
 - cpp #60: testes aprovados; o APK não saiu porque o GitHub recusou baixar a raylib (erro 403).
 
 **Não testado:** um iPhone de verdade (limite de memória, velocidade e som).
+
+## Rodada 28 — 2026-12-26 — o site travava no iPhone: memória
+
+**Relato:** no Safari de um iPhone de verdade o jogo trava. A causa não foi confirmada no aparelho; a suspeita principal é memória (o iPhone congela ou fecha a página que passa de um limite que ele não informa).
+
+Memória do processo da página no WebKit do Linux, com identidade de iPhone e placa de vídeo emulada na mesma memória (MB):
+
+| Momento | Antes | Celular | Modo leve |
+|---|---|---|---|
+| Título com o mapa pronto | 778 | 667 | 602 |
+| Mapa de partida | 1140 | 808 | 697 |
+| Na rua | 1283 | 908 | 770 |
+| Pico | 1304 (1464 na rodada anterior) | 955 | 848 |
+
+O que mudou, só no navegador do celular (`platform/Memoria`; PC, APK e navegador do computador seguem iguais):
+- só os blocos da cidade a até 330 m (a névoa do Baixo cobre o resto), em vez de 9 blocos sempre: era o maior peso, ~200 MB;
+- texturas das pessoas com 512 px (256 no modo leve); cópias dos modelos na memória comum soltas depois de ir para a placa;
+- pacote de dados baixado direto no lugar final (antes ficava em dobro: +57 MB); menos trabalhadores e menos ladrilhos guardados.
+
+**Se cair mesmo assim:** a página anota cada etapa; na volta mostra "Parou em: … (MB, segundos)", aparelho e versão, e abre no **modo leve** (também com `?leve` no endereço): sem vídeo, árvores simples, 230 m de cidade. Testado derrubando a página no Chromium.
+
+**Outra armadilha:** com a rotação bloqueada no iPhone, a página ficava presa em "Gire o celular". Agora explica como soltar o cadeado e tem "Jogar em pé mesmo".
+
+**Não testado:** um iPhone de verdade.

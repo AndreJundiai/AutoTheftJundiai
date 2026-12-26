@@ -63,7 +63,7 @@ private:
   EstiloMapa est;
   std::unique_ptr<MapaTiles> tiles;
   std::unique_ptr<BuscaEndereco> busca;
-  Slot slots[N_SLOTS];
+  Slot slots[N_SLOTS]; int nSlots = N_SLOTS; // menos com memória curta
   unsigned relogio = 0;
   MapaTiles::Pronto chegou; // reaproveitado (sem alocar por quadro depois do 1º)
   MapaTiles::Chave quero[96]; int nQuero = 0;

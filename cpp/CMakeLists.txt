@@ -103,6 +103,7 @@ set(ATJ_SRC
   src/game/Salvo.cpp
   src/game/EnterExit.cpp
   src/net/Http.cpp
+  src/platform/Memoria.cpp
   src/map/PMTiles.cpp
   src/map/MVT.cpp
   src/map/Terrain.cpp
@@ -188,7 +189,7 @@ if(EMSCRIPTEN)
     -sASYNCIFY=1 -sASYNCIFY_IGNORE_INDIRECT=1 -sASYNCIFY_STACK_SIZE=65536
     # teto de 2 GB; a página (web/) cria a memória e limita a 1 GB no celular
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=268435456 -sMAXIMUM_MEMORY=2147483648
-    -sSTACK_SIZE=4194304 -sDEFAULT_PTHREAD_STACK_SIZE=2097152 -sPTHREAD_POOL_SIZE=8
+    -sSTACK_SIZE=4194304 -sDEFAULT_PTHREAD_STACK_SIZE=2097152 "-sPTHREAD_POOL_SIZE=(Module['atjEconomia']?6:8)"
     -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
     -sEXPORTED_RUNTIME_METHODS=FS,IDBFS -sENVIRONMENT=web,worker
     --preload-file ${ATJ_WEB_DADOS}@/assets)

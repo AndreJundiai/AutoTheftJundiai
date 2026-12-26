@@ -1,4 +1,5 @@
 #include "game/PlacesIndex.hpp"
+#include "platform/Memoria.hpp"
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
@@ -131,7 +132,8 @@ ChunkBuilder::TileP ChunkBuilder::tile(PMTiles &pm, const std::string &key, int 
   if (!pm.tile(z, x, y, bytes) || !MVT::decode(bytes, *t)) t = nullptr;
   std::lock_guard<std::mutex> lk(cacheM);
   cache[k] = t; cacheOrder.push_back(k);
-  if (cacheOrder.size() > 12) { cache.erase(cacheOrder.front()); cacheOrder.erase(cacheOrder.begin()); } // os mais antigos saem
+  static const std::size_t MAX = Memoria::economia() ? 6 : 12;
+  if (cacheOrder.size() > MAX) { cache.erase(cacheOrder.front()); cacheOrder.erase(cacheOrder.begin()); } // os mais antigos saem
   return t;
 }
 

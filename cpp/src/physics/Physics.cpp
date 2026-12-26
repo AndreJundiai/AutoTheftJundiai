@@ -1,4 +1,5 @@
 #include "physics/Physics.hpp"
+#include "platform/Memoria.hpp"
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -13,7 +14,7 @@ Physics::Physics() {
   RegisterTypes();
   tempAlloc = std::make_unique<TempAllocatorImpl>(16 * 1024 * 1024);
 #if defined(__EMSCRIPTEN__)
-  const int threads = 2; // navegador: cada thread é um Web Worker do pool fixo (ver CMakeLists, PTHREAD_POOL_SIZE)
+  const int threads = Memoria::economia() ? 1 : 2; // navegador: cada thread é um Web Worker do pool fixo (ver CMakeLists, PTHREAD_POOL_SIZE)
 #else
   const int threads = std::max(1, int(std::thread::hardware_concurrency()) - 1);
 #endif

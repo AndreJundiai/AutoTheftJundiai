@@ -36,6 +36,7 @@ Precisa de HTTPS ou `localhost`, por causa do service worker.
 
 - Precisa de iOS 16.4 ou mais novo (SIMD) e do Safari fora da navegação privada; no Android, Chrome, Edge, Firefox ou Samsung Internet atualizados.
 - Dentro do WhatsApp, Instagram etc. o jogo não abre (sem memória compartilhada): a página mostra o botão que leva ao Safari ou ao Chrome.
+- Memória: celular usa `Memoria::economia()` 1; depois de uma queda (ou com `?leve`), 2. A última etapa fica no `localStorage` (`atj-etapa`) e aparece na volta. Medidas na Rodada 28 de `logs/ANALISE.md`.
 - O iPhone não tem tela cheia por botão: Compartilhar → Adicionar à Tela de Início abre sem as barras (`app.webmanifest`).
 - Memória: até 1 GB pedido no celular, com tentativas menores; no Baixo o jogo usa perto de 530 MB.
 - Teste no motor do Safari: `tools/navegador/webkit.cjs`.

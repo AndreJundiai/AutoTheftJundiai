@@ -36,12 +36,18 @@
   /* celular em pé: o jogo é na horizontal (como o APK) */
   #girar { display: none; position: fixed; inset: 0; z-index: 10; background: #0b0d12; align-items: center; justify-content: center; flex-direction: column; gap: 12px; text-align: center; padding: 24px; font-size: 18px; }
   #girar span { font-size: 56px; display: inline-block; transform: rotate(90deg); }
-  @media (orientation: portrait) and (pointer: coarse) { #girar { display: flex; } }
+  #girar button, #queda button { font: 700 16px system-ui, sans-serif; color: #14161c; background: #f2b632; border: 0; border-radius: 10px; padding: 13px 22px; }
+  @media (orientation: portrait) and (pointer: coarse) { #girar { display: flex; } body.em-pe #girar { display: none; } }
+  /* o jogo caiu na última vez: diz onde, antes de tentar de novo */
+  #queda { position: fixed; inset: 0; z-index: 20; background: #0b0d12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; font-size: 15px; }
+  #queda[hidden] { display: none; }
+  #queda code { font-size: 12px; opacity: .75; max-width: 640px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 </style>
 </head>
 <body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-<div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small id="dica" style="opacity:.7">toque aqui para tela cheia</small></div>
+<div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small id="dica" style="opacity:.7">toque aqui para tela cheia</small><button id="empe">Jogar em pé mesmo</button></div>
+<div id="queda" hidden><b>O jogo fechou sozinho na última vez</b><span id="onde"></span><span>Agora ele abre no modo leve, que gasta menos memória.</span><button id="tentar">Continuar</button><code id="ficha"></code></div>
 <div id="abertura" hidden>
   <video playsinline preload="auto"></video>
   <button id="som" hidden>🔊 Ligar o som</button>
@@ -62,6 +68,7 @@ const barra = (f) => { document.querySelector('#barra div').style.width = Math.r
 
 // Que aparelho é. A regra "(any-pointer: fine)" sozinha erra em celulares com caneta (Samsung), que se dizem com mouse.
 const UA = navigator.userAgent;
+const VERSAO = '@ATJ_VERSAO@'; // posta pelo CMake: cada versão baixa os próprios arquivos, sem misturar com os guardados
 const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1); // o iPad se apresenta como Mac
 const ANDROID = /Android/.test(UA);
 const TOQUE = IOS || ANDROID || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
@@ -79,6 +86,30 @@ function naoAbre(texto) {
   document.getElementById('copiar').onclick = async (e) => {
     try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiado'; } catch (x) { prompt('Copie o link:', url); }
   };
+}
+
+// 1b) O iPhone fecha ou congela a página que gasta memória demais, sem avisar. O jogo anota cada etapa (platform/Memoria) no
+//     localStorage; sair normalmente apaga. Se a anotação ainda está lá, a última visita caiu: mostra onde e abre no modo leve.
+const guarda = {
+  ler: () => { try { return JSON.parse(localStorage.getItem('atj-etapa')); } catch (e) { return null; } },
+  por: (v) => { try { v ? localStorage.setItem('atj-etapa', JSON.stringify(v)) : localStorage.removeItem('atj-etapa'); } catch (e) {} },
+};
+let etapaAtual = null, saindo = false;
+const anotar = (nome, mb) => { etapaAtual = { nome, mb, seg: Math.round(performance.now() / 1000), versao: VERSAO }; if (!saindo) guarda.por(etapaAtual); };
+addEventListener('pagehide', () => { saindo = true; guarda.por(null); });
+addEventListener('pageshow', () => { saindo = false; });
+document.addEventListener('visibilitychange', () => { saindo = document.hidden; guarda.por(saindo ? null : etapaAtual); }); // em segundo plano o sistema fecha a aba quando quer: não conta
+/** 0 = computador, 1 = celular, 2 = celular em que o jogo caiu na última visita (ou endereço com ?leve). */
+let economia = 0;
+async function depoisDaQueda() {
+  const q = guarda.ler(); guarda.por(null);
+  if (TOQUE) economia = q || /[?&]leve\b/.test(location.search) ? 2 : 1;
+  if (!q || !TOQUE) return;
+  document.getElementById('onde').textContent = 'Parou em: ' + q.nome + ' (' + q.mb + ' MB, ' + q.seg + ' s).';
+  document.getElementById('ficha').textContent = 'versão ' + q.versao + ' · ' + screen.width + '×' + screen.height + ' ×' + devicePixelRatio + ' · ' + UA;
+  const caixa = document.getElementById('queda'); caixa.hidden = false;
+  await new Promise((ok) => { document.getElementById('tentar').onclick = ok; });
+  caixa.hidden = true;
 }
 
 /** O que falta neste navegador para o jogo rodar ('' = nada). */
@@ -130,8 +161,6 @@ function abertura() {
   });
 }
 
-const VERSAO = '@ATJ_VERSAO@'; // posta pelo CMake: cada versão baixa os próprios arquivos, sem misturar com os guardados
-
 // Memória do jogo: até 2 GB no computador; no celular, 1 GB ou menos (o iPhone e aparelhos fracos recusam reservar muito; no Baixo o jogo usa perto de 530 MB). Páginas de 64 KB.
 function memoria() {
   for (const maximum of TOQUE ? [16384, 14336, 12288, 10240] : [32768, 16384])
@@ -139,13 +168,33 @@ function memoria() {
   return undefined; // o próprio atj.js tenta e explica o erro
 }
 
-function iniciar(vista) {
+/** Baixa o pacote de dados direto no espaço final. O carregador do Emscripten junta os pedaços numa segunda cópia (mais 57 MB, que o iPhone sente). Se algo falhar, devolve null e ele baixa do jeito dele. */
+async function baixarDados() {
+  try {
+    // o tamanho vem do atj.js: o do cabeçalho é o do arquivo comprimido pelo servidor
+    const total = +(/remote_package_size"?:\s*(\d+)/.exec(await (await fetch('atj.js?v=' + VERSAO)).text()) || [])[1];
+    const r = total && await fetch('atj.data?v=' + VERSAO);
+    if (!r || !r.ok || !r.body) return null;
+    const tudo = new Uint8Array(total), leitor = r.body.getReader();
+    for (let n = 0; ;) {
+      const { done, value } = await leitor.read();
+      if (done) return n === total ? tudo.buffer : null;
+      tudo.set(value, n); n += value.length; barra(n / total); estado('Baixando dados do jogo…');
+    }
+  } catch (e) { return null; }
+}
+
+async function iniciar(vista) {
+  let dados = TOQUE ? await baixarDados() : null;
   const canvas = document.getElementById('canvas');
   window.Module = {
     canvas,
     wasmMemory: memoria(),
+    getPreloadedPackage: (nome, tamanho) => { const d = dados; dados = null; return d && d.byteLength === tamanho ? d : null; },
     locateFile: (arq, pasta) => pasta + arq + '?v=' + VERSAO,
     atjCelular: TOQUE, // Plataforma::celular() no navegador
+    atjEconomia: economia, // Memoria::economia()
+    atjEtapa: anotar, // Memoria::etapa()
     preRun: [() => {
       // jogo salvo e opções ficam no IndexedDB (pasta /salvo/)
       FS.mkdir('/salvo');
@@ -188,9 +237,10 @@ async function telaCheia() {
 if (TOQUE) {
   addEventListener('touchend', telaCheia, { passive: true });
   document.getElementById('girar').addEventListener('click', telaCheia);
+  document.getElementById('empe').addEventListener('click', () => document.body.classList.add('em-pe')); // rotação bloqueada no iPhone: a página não consegue girar a tela
   for (const g of ['gesturestart', 'dblclick']) document.addEventListener(g, (e) => e.preventDefault()); // iPhone: pinça e toque duplo não dão zoom na página
   if (!document.documentElement.requestFullscreen) // iPhone: não há tela cheia por botão; o atalho na Tela de Início abre sem as barras
-    document.getElementById('dica').innerHTML = navigator.standalone ? '' : 'Para tela cheia: no Safari, toque em Compartilhar e em<br>“Adicionar à Tela de Início”, e abra o jogo por lá';
+    document.getElementById('dica').innerHTML = 'Não girou? Abra a Central de Controle e desligue o cadeado de rotação.<br><br>' + (navigator.standalone ? '' : 'Para tela cheia: no Safari, toque em Compartilhar e em<br>“Adicionar à Tela de Início”, e abra o jogo por lá');
 }
 
 (async () => {
@@ -205,8 +255,10 @@ if (TOQUE) {
       : 'Este navegador não liberou as threads (SharedArrayBuffer). Recarregue a página. Se continuar, use Chrome, Edge ou Firefox atualizados, fora da aba anônima.');
     return;
   }
+  await depoisDaQueda();
   estado('Baixando o jogo…');
-  iniciar(abertura());
+  anotar('baixando o jogo', 0);
+  iniciar(economia === 2 ? Promise.resolve() : abertura()); // modo leve: sem o vídeo
 })();
 </script>
 </body>

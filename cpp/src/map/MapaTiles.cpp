@@ -1,4 +1,5 @@
 #include "map/MapaTiles.hpp"
+#include "platform/Memoria.hpp"
 #include "core/AllocCounter.hpp"
 #include "map/MapConfig.hpp"
 #include "map/Projection.hpp"
@@ -134,7 +135,7 @@ MapaTiles::TileP MapaTiles::fonte(PMTiles &pm, int tema, int z, int x, int y) {
   auto t = std::make_shared<MVT::Tile>();
   if (!pm.tile(z, x, y, bytes) || !MVT::decode(bytes, *t)) t = nullptr;
   cacheFonte[k] = t; ordemFonte.push_back(k);
-  while (ordemFonte.size() > 14) { cacheFonte.erase(ordemFonte.front()); ordemFonte.pop_front(); } // só esta thread usa
+  while (ordemFonte.size() > (Memoria::economia() ? 6u : 14u)) { cacheFonte.erase(ordemFonte.front()); ordemFonte.pop_front(); } // só esta thread usa
   return t;
 }
 

@@ -1,4 +1,5 @@
 #include "game/CarModels.hpp"
+#include "platform/Memoria.hpp"
 #include "rlgl.h"
 #include <cstdio>
 #include <cstring>
@@ -59,6 +60,7 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
     Model m = LoadModel(arq);
     if (m.meshCount == 5) { // ordem gravada por tools/blender/carros.py
       corpo[t][0] = m.meshes[0]; vidros[t] = m.meshes[1]; corpo[t][1] = m.meshes[2]; roda[t][0] = m.meshes[3]; roda[t][1] = m.meshes[4];
+      if (Memoria::economia()) { Mesh *const todas[] = {&corpo[t][0], &corpo[t][1], &vidros[t], &roda[t][0], &roda[t][1]}; for (Mesh *k : todas) Memoria::soltarCopia(*k); }
       for (int k = 0; k < 5; ++k) m.meshes[k] = Mesh{}; // as malhas agora são daqui: UnloadModel não pode soltá-las
       ++prontos;
     } else TraceLog(LOG_ERROR, "ATJ: carros: %s não abriu (esperava 5 malhas, vieram %d)", arq, m.meshCount);

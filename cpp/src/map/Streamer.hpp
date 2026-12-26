@@ -191,4 +191,8 @@ private:
   float orcamentoMs = ORCAMENTO_CARGA;
   static constexpr int SOLTAR_POR_QUADRO = 6; // malhas soltas da GPU por quadro
   static constexpr int RADIUS = 1; // 3×3 blocos
+  /** O bloco (cx, cz) deve estar carregado com a câmera em (px, pz)? Memória curta (platform/Memoria): só os blocos que a névoa deixa ver. */
+  bool precisa(int cx, int cz, float px, float pz, float folga) const;
+  float alcanceEconomia() const; // m
+  std::size_t bytesTipo[Peca::TIPOS] = {}; // enviados à GPU, por tipo de pedaço (registro)
 };

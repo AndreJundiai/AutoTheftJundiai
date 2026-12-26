@@ -1,4 +1,5 @@
 #include "render/Multidao.hpp"
+#include "platform/Memoria.hpp"
 #include "render/MeshData.hpp"
 #include "render/ModeloGltf.hpp"
 #include "raymath.h"
@@ -103,9 +104,10 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
         for (int k = 0; k < m.materialCount; ++k) {
           m.materials[k].shader = skin;
           Texture2D &t = m.materials[k].maps[MATERIAL_MAP_DIFFUSE].texture;
-          if (t.id != rlGetTextureIdDefault()) { GenTextureMipmaps(&t); SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR); }
+          if (t.id != rlGetTextureIdDefault()) { GenTextureMipmaps(&t); Memoria::reduzir(t, Memoria::economia()); SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR); }
         }
         dividirTorcao(m);
+        if (Memoria::economia()) for (int k = 0; k < m.meshCount; ++k) Memoria::soltarCopia(m.meshes[k]);
         mod[n] = m;
         mulher[n] = g == 'm' || g == 'M';
         escala[n] = alt;
