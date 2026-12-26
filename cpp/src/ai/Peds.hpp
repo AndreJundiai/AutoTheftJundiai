@@ -152,6 +152,7 @@ private:
   std::array<int, N> corpo{};             // corpo da física (-1 = nenhum)
   std::array<bool, N> frio{};             // ficou caído na pose em que o corpo parou (até a maca)
   std::array<std::array<Quaternion, 19>, N> osso{}; std::array<Vector3, N> quadril{};
+  void assentar(int i);
   void lancarCorpo(int i, const Terrain &ter, Vector3 vel);
   std::array<bool, N> naMaca{};
   std::array<float, N> pulo{}, tropeco{}, esquivaCD{}, lado_{}, vPulo_{}, dirPX{}, dirPZ{}, distVoo{}, batX{}, batZ{}, destSeg{}; std::array<int, N> destClipe{};

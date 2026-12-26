@@ -466,9 +466,17 @@ void Peds::cair(int i, bool vaiLevantar, float deX, float deZ) {
   fogeX[i] = deX; fogeZ[i] = deZ;
 }
 
+/** O corpo parou: a física solta e fica a pose em que ele está (ou o clipe de deitado, se ainda vai levantar). */
+void Peds::assentar(int i) { corpos->soltar(corpo[i]); corpo[i] = -1; frio[i] = !levanta[i]; phase[i] = Multidao::duracao(Multidao::DEITAR); }
+
 void Peds::lancarCorpo(int i, const Terrain &ter, Vector3 vel) {
   Quaternion q[19]; const bool tem = multidao && multidao->poseNaTela(Multidao::ID_PEDESTRE + i, yaw[i], q);
-  corpo[i] = corpos ? corpos->lancar({x[i], std::max(y[i], ter.height(x[i], z[i])) + 0.96f, z[i]}, vel, tem ? q : nullptr, yaw[i]) : -1;
+  const Vector3 de{x[i], std::max(y[i], ter.height(x[i], z[i])) + 0.96f, z[i]};
+  corpo[i] = corpos ? corpos->lancar(de, vel, tem ? q : nullptr, yaw[i]) : -1;
+  if (corpos && corpo[i] < 0) { // todos os corpos em uso: quem caiu há mais tempo assenta onde está e cede o seu
+    int velho = -1; for (int k = 0; k < N; ++k) if (k != i && corpo[k] >= 0 && (velho < 0 || phase[k] > phase[velho])) velho = k;
+    if (velho >= 0) { float v; corpos->ler(corpo[velho], v); assentar(velho); if (v > 1.f) frio[velho] = false; /* ainda no ar: desce até o chão com o clipe */ corpo[i] = corpos->lancar(de, vel, tem ? q : nullptr, yaw[i]); }
+  }
   frio[i] = false; if (corpo[i] >= 0) corpos->pose(corpo[i], osso[i].data(), quadril[i]);
 }
 
@@ -569,7 +577,7 @@ void Peds::updateCaido(int i, const RoadGraph &g, const Terrain &ter, float dt, 
     if (multidao) multidao->deitado(multidao->tipo(variante(i)), osso[i].data(), quadril[i], x[i], z[i], yaw[i]); else { x[i] = p.x; z[i] = p.z; }
     y[i] = std::max(p.y, ter.height(p.x, p.z)) + piso[i];
     distVoo[i] = std::hypot(p.x - batX[i], p.z - batZ[i]);
-    if ((v < 0.35f && phase[i] > 0.6f) || phase[i] > 6.f) { corpos->soltar(corpo[i]); corpo[i] = -1; frio[i] = !levanta[i]; phase[i] = Multidao::duracao(Multidao::DEITAR); }
+    if ((v < 0.35f && phase[i] > 0.6f) || phase[i] > 6.f) assentar(i);
     else if (levanta[i]) timer[i] = std::max(timer[i], 1.4f); // só levanta depois de parar
   } else if (!naMaca[i] && !frio[i]) { // assenta no piso desenhado (calçada ou asfalto, acima do relevo da física)
     if ((quadro + std::uint32_t(i)) % 8u == 0) pisoAlvo[i] = g.elevacao(x[i], z[i]);

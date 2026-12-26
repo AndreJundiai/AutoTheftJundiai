@@ -922,6 +922,12 @@ Da mais grave à mais leve:
 - **Causa provável (o objeto não foi flagrado):** as salas ficam embaixo da cidade, e um corpo móvel que caia do mapa chega até lá.
 - **Correção:** dentro de igreja, hospital, casas e terminal, o jogador só colide com o que é fixo (`Player::emSala`).
 
+### Atropelamento: a pessoa caía dura no lugar (CI 71, `bairro_atropelo`)
+
+- **Sintoma:** 1 falha no CI e 1 em 4 aqui: a 58 km/h, "corpo andou 0,0 m".
+- **Causa:** a física simula 4 corpos por vez; com todos em uso, a pessoa seguinte só tocava a animação de cair.
+- **Correção:** quem caiu há mais tempo assenta onde está e cede o corpo (`Peds::lancarCorpo`). O limite segue 4.
+
 ## Rodada 40: sistema de viagem, etapa 1 (receita, gerador e 40 cidades)
 
 - **Como funciona:** cada cidade é uma receita pequena (`cpp/data/cidades/<id>.json`); `viagem/CityGenerator` constrói dela relevo, água, avenidas, ruas, prédios e lojas, sempre iguais para a mesma semente. Trânsito, pessoas, polícia, hospital e lojas são os mesmos sistemas de Jundiaí.
