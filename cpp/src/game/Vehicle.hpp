@@ -111,6 +111,8 @@ public:
   float bateu() { const float b = pancada; pancada = 0; return b; }
   bool freando = false;
   /** Quantas rodas o veículo tem (moto: 0 = frente, 1 = trás). */
+  /** Roda `i` no chão: ponto no piso desenhado, velocidade do carro ali e quanto a borracha desliza (m/s). Falso = no ar. */
+  bool deslize(Physics &phys, unsigned i, Vector3 &ponto, Vector3 &vel, float &desliza) const;
   float giroRoda(unsigned i) const; // m/s na borda do pneu (testes)
   unsigned nRodas() const { return duasRodas(type) ? 2u : 4u; }
   int seta = 0;            // -1 esquerda, 1 direita (pisca)

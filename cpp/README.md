@@ -173,6 +173,7 @@ diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
 - **Imagem:** FXAA no filtro final; faixas pintadas suavizadas pela derivada (`aas`); divisória tracejada com 14 cm
   (era proporcional à largura da rua e virava blocos claros); faixa de pedestre fora da rua que cruza; calçada não
   atravessa rua de bloco vizinho; plano próximo da câmera a 0,3 m (profundidade mais precisa ao longe).
+- **Reações:** freada e derrapagem deixam marca, fumaça e som de pneu (`world/Pneus`, ajustes em `AjustePneus`); dinheiro corre até o valor novo com "+ R$" e duas notas, e a pancada acende a borda da tela (`ui/Reacao`). Menu de pausa: "TREMOR E CLARÃO: NORMAL/REDUZIDO". `ATJ_REACAO=1` num teste mostra um ganho e uma pancada.
 - **Som a pé:** ambiente da cidade, passos e passarinhos de dia (antes só havia motor, buzina e sirene).
 - **Conferir sem tocar:** `ATJ_DEMO=pasta ATJ_FOTO_EM=10,30` captura o título, a introdução e o jogo e sai sozinho.
 - **HUD igual ao do jogo JS no celular** (`src/ui/hud.css`, regras `pointer: coarse`): desenhado em ~400 px lógicos de

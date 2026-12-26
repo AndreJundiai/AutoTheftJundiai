@@ -90,6 +90,8 @@
 #include "game/Tombo.hpp"
 #include "physics/Raspao.hpp"
 #include "world/Faiscas.hpp"
+#include "world/Pneus.hpp"
+#include "ui/Reacao.hpp"
 #include "world/Objetos.hpp"
 #include "tools/RoteiroLojas.hpp"
 #include "tools/RoteiroLugares.hpp"
@@ -145,15 +147,16 @@ static std::string arquivoOpcoes() { return Plataforma::pastaGravavel() + "atj-o
 /** Casos da fofoca já jogados (um número): arquivo próprio, o jogo salvo das missões não muda. */
 static std::string arquivoFofoca() { return Plataforma::pastaGravavel() + "atj-fofoca.txt"; }
 static bool verMarcador = true; // coluna de luz e distância do destino da missão (opção do diário)
+static bool efeitosReduzidos = false; // opção do menu: menos tremor de câmera e clarão de dano
 static void lerOpcoes(int &escolha, bool &som) {
   if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
-    int q = escolha, s = som ? 1 : 0, m = 1;
-    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d", &q, &s, &m) >= 1) { verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
+    int q = escolha, s = som ? 1 : 0, m = 1, e = 0;
+    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d", &q, &s, &m, &e) >= 1) { efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
     std::fclose(f);
   }
 }
 static void gravarOpcoes(int escolha, bool som) {
-  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0); std::fclose(f); }
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0); std::fclose(f); }
 }
 
 static void screenshot(const char *dir, const char *name) {
@@ -492,7 +495,7 @@ int main(int argc, char **argv) {
   std::vector<const std::vector<RoadPiece> *> listas; listas.reserve(32);
   Traffic transito; transito.init(phys);
   Objetos objetos; objetos.init(phys); objetos.malhas(); // placas, lixeiras, postes...: param o carro ou voam
-  Raspao raspao; phys.sys.SetContactListener(&raspao); Faiscas faiscas; int esbarroesAntes = 0; float raspando = 0; bool voou = false; Vector3 vAntesBatida{}, velBatida{};
+  Raspao raspao; phys.sys.SetContactListener(&raspao); Faiscas faiscas; Pneus pneus; pneus.carregar(); Reacao reacao; int esbarroesAntes = 0; float raspando = 0; bool voou = false; Vector3 vAntesBatida{}, velBatida{};
   Semaforos sinais; sinais.carregar(arquivo("models/rua/semaforo.glb", ATJ_MISSOES).c_str()); transito.sinais = &sinais;
   // pontos de jogo do roteiro (caixa do Dom, porta, casa) e pontos sorteados na rua (etapas com `distancia`)
   {
@@ -638,7 +641,7 @@ int main(int argc, char **argv) {
   const auto pausar = [&](bool abre) {
     if (pausa.aberta == abre) return;
     pausa = {}; pausa.aberta = abre; diario.aberto = false;
-    if (abre) { EnableCursor(); salvarJogo(); Som::update(0, 0, false, -1.f, false); Som::ambiente(0, true); }
+    if (abre) { EnableCursor(); salvarJogo(); Som::update(0, 0, false, -1.f, false); Som::ambiente(0, true); Som::raspao(0); Som::pneu(0); }
     else DisableCursor();
   };
   while (!WindowShouldClose() && !sair) {
@@ -655,7 +658,7 @@ int main(int argc, char **argv) {
         if (ad == Diario::Acao::VOLTAR) diario.aberto = false;
         continue;
       }
-      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Controle::menu(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", podeSair,
+      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Controle::menu(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", efeitosReduzidos ? "REDUZIDO" : "NORMAL", podeSair,
                                            Controle::ligado() >= 0 ? "A pular · B abaixar · X soco · Y entrar e falar · RT correr/acelerar · LT frear · LB Guia · RB táxi · R3 câmera · cruz: opções" : toque.on ? nullptr : "WASD mover · Shift correr · Espaço freio e pulo · E entrar e falar · C abaixar · X soco · V câmera · G Guia · T táxi · H buzina");
       EndMode2D(); EndDrawing();
       if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 3 && temMissoes) Diario::abrir(diario, missoes); if (q == 4) screenshot(demo, "pausa.png"); if (q == 5) { trocarQualidade(); aplicarQualidade(); pausar(false); } } // captura: abre, troca a qualidade e volta
@@ -663,6 +666,7 @@ int main(int argc, char **argv) {
       if (ac == Pausa::Acao::DIARIO && temMissoes) Diario::abrir(diario, missoes);
       if (ac == Pausa::Acao::QUALIDADE) { trocarQualidade(); aplicarQualidade(); ritmo = Ritmo{}; }
       if (ac == Pausa::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
+      if (ac == Pausa::Acao::EFEITOS) { efeitosReduzidos = !efeitosReduzidos; gravarOpcoes(escolha, somLigado); }
       if (ac == Pausa::Acao::SAIR) sair = true;
       continue;
     }
@@ -772,7 +776,7 @@ int main(int argc, char **argv) {
       const bool esc = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACK), perdeu = focada && !IsWindowFocused(); focada = IsWindowFocused();
       { static bool feita = false; if (!feita && simT > 2.f && std::getenv("ATJ_PAUSA")) { feita = true; pausar(true); continue; } }
       if (esc && guiaAberto) guiaAberto = false;
-      else if (esc || pad.pausa || IsKeyPressed(KEY_P) || toque.pausa || (Plataforma::celular() && simT > 1.f && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
+      else if (esc || pad.pausa || IsKeyPressed(KEY_P) || toque.pausa || ((Plataforma::celular() || !podeSair) && simT > 1.f && GetFrameTime() > 2.f) || (podeSair && perdeu)) { toque.pausa = false; pausar(true); continue; }
       teclaT = teclaT || pad.taxi || IsKeyPressed(KEY_T); // o botão TÁXI do toque também vale
       if (pad.guia || IsKeyPressed(KEY_G)) guiaAberto = !guiaAberto;
       if (guiaAberto) {
@@ -1006,7 +1010,12 @@ int main(int argc, char **argv) {
         tombo.derrubar(player, corpos, multidao, {std::sin(transito.yaw[k]) * v * 0.9f, std::min(3.5f, v * 0.25f), std::cos(transito.yaw[k]) * v * 0.9f});
       }
     }
-    Som::raspao(raspando); faiscas.update(dt);
+    Som::raspao(raspando); faiscas.update(dt); pneus.update(dt);
+    if (ee.carro && ee.estado == Estado::DIRIGINDO) for (unsigned r = 0; r < ee.carro->nRodas(); ++r) { // freada e derrapagem: marca, fumaça e som
+      Vector3 pr, vr; float desliza = 0;
+      if (ee.carro->deslize(phys, r, pr, vr, desliza)) pneus.roda(int(r), pr, desliza, vr, !mapa || RoadGraph::leito(grafo.elevacao(pr.x, pr.z)), clima.chuva(), dt); else pneus.solta(int(r));
+    } else pneus.soltaTodas();
+    pneus.fimDasRodas(dt); Som::pneu(pneus.canto);
     // malha viária refeita só quando um bloco entrou/saiu (quadro de carregamento)
     if (mapa && mapa->version != grafoVer) { const Perfil::Medida med(Perfil::OP_GRAFO); grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); sinais.refazer(grafo, +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }, mapa.get()); mapa->busy = true; }
     if (pedestres.nav && calcadas.update(grafo, foco.x, foco.z, mapa.get()) && mapa) mapa->busy = true;
@@ -1138,6 +1147,8 @@ int main(int argc, char **argv) {
       const float conta = std::fmin(80.f, dinheiro); dinheiro -= conta;
       std::snprintf(toast, sizeof toast, "Você se machucou feio e foi atendido no pronto-socorro: R$ %.0f", double(conta)); toastT = 5;
     }
+    if (static const bool demo = teste && std::getenv("ATJ_REACAO"); demo) { static int n = 0; if (n == 0 && simT > 2.f) { n = 1; dinheiro += 50.f; vida -= 25.f; } } // captura do HUD: um ganho e uma pancada
+    if (const float d = reacao.update(dt, dinheiro, vida); d != 0) Som::dinheiro(d > 0);
     // ---- eventos → HUD (o HUD não conhece a máquina de estados) ----
     bus.drain([&](const Event &e) {
       if (temMissoes) { MissionCmd c2; missoes.onEvent(e, c2); }
@@ -1191,6 +1202,7 @@ int main(int argc, char **argv) {
       if (rig.dentro) { if (in.lookYaw != 0 || in.lookPitch != 0) rig.ocioso = 0; rig.updateDentro(dt, ee.carro->banco(phys), vCarro); }
       else rig.update(dt, dirigindo, alvo, dirigindo ? ee.carro->forward(phys) : Vector3{0, 0, 1}, vCarro, in.lookYaw != 0 || in.lookPitch != 0, phys,
                  usaMapa ? +[](const void *m, float x, float z) { return static_cast<const Streamer *>(m)->height(x, z); } : nullptr, mapa.get());
+      if (efeitosReduzidos) rig.tremor = std::min(rig.tremor, 0.04f);
       rig.sacudir(dt);
     }
     const bool naCena = temMissoes && elenco.camera(missoes, rig, phys, player.position(), alturaPiso, &piso); // conversa da história: câmera de cinema
@@ -1523,7 +1535,7 @@ int main(int argc, char **argv) {
       if (ee.estado == Estado::DIRIGINDO && ee.carro) { const Vector3 f = ee.carro->forward(phys); farois(ee.carro->position(phys), std::atan2(f.x, f.z), ee.carro->type); }
       Luzes::fimHalos();
     }
-    faiscas.desenhar();
+    pneus.desenhar(cam, 1.f - 0.8f * tc.night); faiscas.desenhar();
     EndMode3D();
     if (posOn) Post::end(post, simT);
     Perfil::marca(Perfil::CENA);
@@ -1537,7 +1549,7 @@ int main(int argc, char **argv) {
       for (const Vector2 &q : interiores.minhas) if (q.x != 0 || q.y != 0) pts[nPts++] = {q.x, q.y, Color{70, 210, 120, 255}}; // casa e garagem do jogador
       if (temCaso && moradores.pronto) for (int k = 0; k < Moradores::N; ++k) if (const auto q = std::size_t(k); moradores.conhecido[q] || caderno.marcado == k) pts[nPts++] = {moradores.x[q], moradores.z[q], caderno.marcado == k ? Color{232, 96, 190, 255} : moradores.jogo.m[q].sabe ? Color{255, 150, 40, 255} : Color{240, 240, 240, 255}};
       const HudJogo::Ctx hc{fontes, phys, player, ee, mapa.get(), transito, pedestres, grafo, missoes, taxi, guia, lugaresIdx, npcs,
-                            procurado, tc, toque, visitado, hora, dia, simT, dt, dinheiro, yaw, debugHud, comSombra, temMissoes, temMarc,
+                            procurado, tc, toque, visitado, hora, dia, simT, dt, reacao.mostrado, yaw, debugHud, comSombra, temMissoes, temMarc,
                             marcX, marcZ, nVisitados, cardLugar, cardT, toast, toastT, dialogo, dialogoT, guiaAberto, guiaTopo, guiaSel,
                             gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, pts, nPts,
                             vida, dicaPerto,
@@ -1545,6 +1557,7 @@ int main(int argc, char **argv) {
       const bool falaPorCima = cardT > 0; // com o nome do lugar na tela, a fala fica por cima dele
       if (!naCena && !falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       if (temCaso && !naCena && !caderno.aberto()) caderno.nomes(moradores, fontes, cam, gUi, uiW(), uiH());
+      if (!naCena) reacao.desenhar(fontes, uiW(), uiH(), Plataforma::celular(), efeitosReduzidos);
       HudJogo::desenhar(hc);
       if (!naCena && falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       if (temCaso && !naCena && !guiaAberto) { const bool cel = Plataforma::celular(); caderno.cartao(moradores, fontes, foco.x, foco.z, 14, !temMissoes ? 14.f : cel ? 128.f : 92.f, cel ? 210.f : 300.f); }
@@ -1688,7 +1701,7 @@ int main(int argc, char **argv) {
   multidao.unload(); elenco.unload(); acessorios.unload();
   Ceu::unload(ceu); Luzes::unload(luzes);
   serra.descarregar(); bichos.descarregar();
-  UnloadShader(fog.sh); UnloadShader(fog.depth); UnloadShader(ramos.sh); Materiais::soltar(); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); Hud::unload(fontes);
+  UnloadShader(fog.sh); UnloadShader(fog.depth); UnloadShader(ramos.sh); Materiais::soltar(); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); pneus.soltar(); Hud::unload(fontes);
   voz.descarregar(); Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)
   Http::shutdown();

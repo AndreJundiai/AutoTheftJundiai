@@ -257,4 +257,13 @@ Matrix Vehicle::banco(Physics &) const {
   const Vector3 b = ModelosCarro::banco(type);
   return MatrixMultiply(MatrixTranslate(b.x, b.y, b.z), m);
 }
+bool Vehicle::deslize(Physics &phys, unsigned i, Vector3 &ponto, Vector3 &vel, float &desliza) const {
+  const JPH::Wheel *w = vc->GetWheel(i); if (!w->HasContact()) return false;
+  const RVec3 c = w->GetContactPosition(); const Vec3 v = phys.bodies().GetPointVelocity(body, c) - w->GetContactPointVelocity();
+  const float vLon = v.Dot(w->GetContactLongitudinal()), giro = giroRoda(i), lat = v.Dot(w->GetContactLateral());
+  ponto = {float(c.GetX()), float(c.GetY()) + pisoRoda[i], float(c.GetZ())}; vel = {v.GetX(), v.GetY(), v.GetZ()}; 
+  const float lon = (vLon - giro) * (std::fabs(giro) > std::fabs(vLon) ? 0.4f : 1.f); // patinar na arrancada conta menos que travar
+  desliza = std::sqrt(lon * lon + lat * lat);
+  return true;
+}
 float Vehicle::giroRoda(unsigned i) const { return vc->GetWheel(i)->GetAngularVelocity() * carSpec(type).wheelR; }

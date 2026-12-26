@@ -765,3 +765,16 @@ Também conferido: tocar com 1,2 s e 3 s, com o som ligado por um clique de verd
 **Regra:** no navegador, a thread principal nunca espera uma thread que baixa (`join`, `wait`, `get`). E o teste do WebKit precisa tocar depressa, com os downloads ainda em andamento.
 
 **Não testado:** um iPhone de verdade.
+
+## Rodada 30 — 2026-12-26 — o jogo responde ao que se faz
+
+**Pedido:** usar a skill "melhorar jogos". Escolhidas as mudanças que se sentem na hora e pesam pouco no celular; regras, preços, física e saves não mudaram.
+
+- **Pneu** (`world/Pneus`): marca no asfalto, fumaça e canto do pneu na freada e na derrapagem, pelo deslize real de cada roda; fora da rua sai poeira, sem marca; na chuva quase não sai fumaça. Patinar na arrancada conta 40% (na primeira foto toda arrancada virava uma nuvem).
+- **Dinheiro e dano** (`ui/Reacao`): o valor corre até o novo, com "+ R$" ou "- R$" e duas notas; a pancada acende as bordas da tela.
+- **Menu de pausa:** "TREMOR E CLARÃO: NORMAL/REDUZIDO", guardado com as outras opções; os botões encolhem quando a tela é baixa.
+- **Aba escondida no navegador:** o som para junto e volta com ela (Chromium: tocando → parado → tocando); no computador, a volta também abre a pausa.
+
+**Peso** (caminho do APK, celular no Baixo, as duas versões ao mesmo tempo na mesma máquina sem placa de vídeo): cena 44,9 → 44,5 ms, HUD 1,04 → 1,04 ms, física 1,07 → 1,11 ms; 0 alocações no laço nas duas.
+
+Fotos: `logs/coletados/rodada30-reacoes.jpg`. Site local no WebKit com identidade de iPhone: entrou na rua. Não testado: aparelho de verdade e o som "de ouvido".

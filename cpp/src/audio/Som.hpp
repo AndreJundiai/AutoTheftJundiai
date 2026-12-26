@@ -13,6 +13,10 @@ void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bo
 void batida(float intensidade); // 0..1
 /** Lata raspando na parede, 0..1: chamar todo quadro (0 = parou). */
 void raspao(float forca);
+/** Pneu cantando no asfalto, 0..1: chamar todo quadro (0 = parou). */
+void pneu(float forca);
+/** Dinheiro: duas notas que sobem (entrou) ou descem (saiu). */
+void dinheiro(bool entrou);
 bool ativo();
 /** A pé: passos (velocidade em m/s), ambiente da cidade e passarinhos de dia (como o jogo JS). */
 void ambiente(float pe, bool noite);

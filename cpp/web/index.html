@@ -99,6 +99,10 @@ const anotar = (nome, mb) => { etapaAtual = { nome, mb, seg: Math.round(performa
 addEventListener('pagehide', () => { saindo = true; guarda.por(null); });
 addEventListener('pageshow', () => { saindo = false; });
 document.addEventListener('visibilitychange', () => { saindo = document.hidden; guarda.por(saindo ? null : etapaAtual); }); // em segundo plano o sistema fecha a aba quando quer: não conta
+// aba escondida: o jogo já para sozinho; o som para junto e volta com ela (no iPhone, às vezes só volta com um toque)
+const somDaPagina = (para) => { for (const d of (window.miniaudio && miniaudio.devices) || []) try { if (d && d.webaudio && d.webaudio.state !== (para ? 'suspended' : 'running')) d.webaudio[para ? 'suspend' : 'resume'](); } catch (e) {} };
+document.addEventListener('visibilitychange', () => somDaPagina(document.hidden));
+addEventListener('pointerup', () => somDaPagina(false), true);
 /** 0 = computador, 1 = celular, 2 = celular em que o jogo caiu na última visita (ou endereço com ?leve). */
 let economia = 0;
 async function depoisDaQueda() {
