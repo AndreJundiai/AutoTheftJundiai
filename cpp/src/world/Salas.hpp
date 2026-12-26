@@ -1,0 +1,28 @@
+#pragma once
+#include "raylib.h"
+#include "render/MeshData.hpp"
+#include <cstdint>
+#include <vector>
+/**
+ * PLANTAS dos ambientes que só existem enquanto o jogador está dentro (hospital por dentro, casas, igreja, terminal).
+ * `montar` desenha a planta em metros a partir da porta (u = lado, v = para dentro) já na posição do mundo: malha, colisão, lugares das
+ * pessoas, caminhos entre eles, ações, placas e telas. Chamada com a tela preta (não é código de quadro). Quem dá vida é game/Salas.
+ */
+namespace Papel { // quem fica em cada lugar (o que a pessoa faz está em game/Salas)
+enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, ANDARILHO, VISITA /* parada de médicos: ninguém nasce aqui */, PORTA_EMERGENCIA, LEITO_LIVRE, JOGADOR, N };
+}
+struct Planta {
+  enum Tipo : int { NENHUMA = -1, HOSPITAL, N_TIPOS };
+  enum Pose : std::uint8_t { EM_PE, SENTADO, DEITADO };
+  struct Posto { float x, z, y, yaw; Pose pose; std::uint8_t papel; int no; };
+  struct Acao { float x, z, raio; int id; const char *texto; };
+  struct Placa { float x, y, z, yaw, tam; Color cor; const char *texto; };
+  struct No { float x, z; };
+  Tipo tipo = NENHUMA; const char *nome = "", *classe = "";
+  MeshData m; std::vector<float> cv; std::vector<std::uint32_t> ci;
+  std::vector<Posto> postos; std::vector<Acao> acoes; std::vector<Placa> placas; std::vector<No> nos; std::vector<std::uint16_t> arestas; // pares de nós
+  Vector3 entrada{}; float entradaYaw = 0, luz = 1; // onde o jogador aparece ao entrar; luz das pessoas (1 = claro)
+};
+/** Ações que uma planta pode oferecer (o jogo resolve pelo número). */
+namespace AcaoSala { enum : int { SAIR = 1, CONSULTA, CAMA }; }
+namespace Plantas { void montar(Planta::Tipo tipo, float x, float y, float z, Planta &p); }

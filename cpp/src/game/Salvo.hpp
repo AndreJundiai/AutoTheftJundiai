@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <string>
 /**
  * JOGO SALVO: um arquivo de texto de uma linha (o mesmo formato desde a fase 5; arquivos antigos continuam abrindo).
@@ -10,8 +11,10 @@ namespace Salvo {
 struct Dados {
   int missao = 0; float dinheiro = 0; unsigned long long visitados = 0;
   std::string decisoes; // escolhas da história ("na_cola:2,..."); vazio = nenhuma ou arquivo de antes
+  float divida = 0; // o que ficou devendo (multa, hospital)
+  int dia = 0; float hora = 0; // data do jogo (dia 0 = arquivo de antes: começa do dia 1)
   std::string id; // missão pelo nome ("fim" = terminou); vazio = arquivo de antes das 12 missões
-  bool operator==(const Dados &o) const { return missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
+  bool operator==(const Dados &o) const { return missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && std::fabs(divida - o.divida) < 0.01f && dia == o.dia && std::fabs(hora - o.hora) < 0.5f && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
 };
 /** Lê `arquivo`; false se não há nada aproveitável. */
 bool ler(const std::string &arquivo, Dados &d);

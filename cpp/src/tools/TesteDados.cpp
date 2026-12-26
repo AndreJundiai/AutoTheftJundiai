@@ -112,7 +112,7 @@ int testeDados() {
     const std::string arq = (std::filesystem::temp_directory_path() / "atj-teste-salvo.txt").string(); // a pasta do jogo pode ser só leitura (CI)
     Salvo::apagar(arq);
     Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
-    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida";
+    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.divida = 320.5f; a.dia = 7; a.hora = 21.25f;
     conf("salvo: grava", Salvo::gravar(arq, a), 0);
     conf("salvo: volta igual", Salvo::ler(arq, b) && a == b, b.missao);
     conf("salvo: sem sobra", !FileExists((arq + ".novo").c_str()), 0);

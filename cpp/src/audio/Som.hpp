@@ -16,10 +16,13 @@ void golpe(float forca);
 /** Tiro ao longe ou perto (0..1) e o toque curto de sirene quando a polícia acha o jogador. */
 void tiro(float perto);
 void apito();
+void algema();
 /** Hélice do helicóptero, 0..1: chamar todo quadro. */
 void helice(float forca);
 /** Voz de animal: 0 cachorro, 1 gato, 2 pombo. */
 void bicho(int tipo);
+/** Alguém tossindo por perto. */
+void tosse();
 /** Lata raspando na parede, 0..1: chamar todo quadro (0 = parou). */
 void raspao(float forca);
 /** Pneu cantando no asfalto, 0..1: chamar todo quadro (0 = parou). */

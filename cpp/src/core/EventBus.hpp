@@ -3,7 +3,7 @@
 #include <cstdint>
 // Barramento de eventos SEM alocação: fila circular de capacidade fixa com eventos POD.
 // Sistemas publicam (push) e outros leem (drain) — física, HUD, áudio e missões não se conhecem.
-enum class Ev : std::uint8_t { EntrouNoCarro, SaiuDoCarro, EntradaRecusada, SaidaBloqueada, Batida, Atropelou, Preso, PoliciaPerdeu,
+enum class Ev : std::uint8_t { EntrouNoCarro, SaiuDoCarro, EntradaRecusada, SaidaBloqueada, Batida, Atropelou, Preso, PoliciaPerdeu, Advertido,
                                 Chegou, MissaoInicio, MissaoEtapa, MissaoOk, MissaoFalhou, CorridaOk, LugarVisitado, Coletou,
                                 Tropecou, SocorroChegou, Internado, Quebrou,
                                 Golpe, Derrubou }; // Golpe: a = Multidao/Player::Golpe, b = pedestre atingido · Derrubou: a = 1 morreu, 0 desmaiou, b = pedestre

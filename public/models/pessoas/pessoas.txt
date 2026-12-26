@@ -45,3 +45,9 @@ tipo_enfermeira.glb m 1.000
 tipo_corredora.glb m 1.020
 tipo_violeiro.glb h 0.990
 tipo_pipoqueiro.glb h 0.980
+tipo_policial_m.glb h 1.030
+tipo_policial_f.glb m 1.000
+tipo_tatico.glb h 1.050
+tipo_medico.glb h 1.010
+tipo_piloto.glb h 1.020
+tipo_comissaria.glb m 1.000

@@ -6,7 +6,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aGolpe{0.f}, aBicho{0.f}, aChuva{0.f}, aMata{0};
+std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aMata{0};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPneu{0}, aMoeda{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -42,6 +42,7 @@ void cbEfeitos(void *buf, unsigned int frames) {
   static float tir = 0, tirT = 9, tl = 0, apT = 9, apPh = 0, hel = 0, hl = 0, hf = 0;
   if (const float g = aTiro.exchange(0.f); g > 0) { tir = g; tirT = 0; }
   if (aApito.exchange(0.f) > 0) apT = 0;
+  static float tosT = 9, tos1 = 0, tos2 = 0; if (aTosse.exchange(0.f) > 0) tosT = 0;
   if (const float b = aBicho.exchange(0.f); b > 0) { bic = int(b); bicT = 0; }
   float *o = static_cast<float *>(buf);
   const float sv = aSirene.load(), bz = aBuzina.load();
@@ -66,6 +67,10 @@ void cbEfeitos(void *buf, unsigned int frames) {
       moeT += 1.f / RATE; const bool dois = moeT > 0.08f; const float f = moeF > 0 ? (dois ? 1319.f : 988.f) : (dois ? 494.f : 659.f);
       moePh += f / RATE; if (moePh > 1) moePh -= 1; const float u = dois ? moeT - 0.08f : moeT;
       s += std::sin(moePh * 6.2832f) * std::exp(-u * 9.f) * std::fmin(1.f, u * 400.f) * 0.13f;
+    }
+    if (tosT < 0.75f) { // tosse: duas ou três explosões curtas de ar, com um fundo de voz
+      tosT += 1.f / RATE; const float u = std::fmod(tosT, 0.27f), n = noise(); tos1 += (n - tos1) * 0.35f; tos2 += (tos1 - tos2) * 0.06f;
+      s += ((tos1 - tos2) * 0.9f + 0.25f * std::sin(6.2832f * (210.f - 260.f * u) * u)) * std::exp(-u * 17.f) * std::fmin(1.f, u * 160.f) * 0.20f;
     }
     if (golT < 0.25f) { // golpe: baque surdo com um estalo curto no começo
       golT += 1.f / RATE; gl += (noise() - gl) * 0.25f;
@@ -152,7 +157,9 @@ void batida(float k) { if (ok) aBatida = std::fmin(1.f, k); }
 void golpe(float k) { if (ok) aGolpe = std::fmin(1.f, k); }
 void tiro(float p) { if (ok) aTiro = std::fmin(1.f, p); }
 void apito() { if (ok) aApito = 1.f; }
+void algema() { dinheiro(false); }
 void helice(float k) { aHelice = k; }
+void tosse() { if (ok) aTosse = 1.f; }
 void bicho(int t) { if (ok) aBicho = float(t + 1); }
 void raspao(float k) { aRaspao = std::fmin(1.f, k); }
 void pneu(float k) { aPneu = std::fmin(1.f, k); }

@@ -74,6 +74,14 @@
 #include "world/Bichos.hpp"
 #include "world/Pets.hpp"
 #include "tools/RoteiroBriga.hpp"
+#include "tools/RoteiroPolicia.hpp"
+#include "game/Policia.hpp"
+#include "game/Transicao.hpp"
+#include "game/Hospital.hpp"
+#include "game/Portas.hpp"
+#include "game/Salas.hpp"
+#include "tools/RoteiroHospital.hpp"
+#include "ui/Painel.hpp"
 #include "world/Serra.hpp"
 #include "tools/RoteiroCaso.hpp"
 #include "ui/MapaInicio.hpp"
@@ -245,6 +253,7 @@ int main(int argc, char **argv) {
   Terrain ter(proj);
   // índice dos lugares do Guia na cidade inteira (thread): já no título, para o mapa de partida mostrar os lugares
   PlacesIndex lugaresIdx(proj, guia);
+  lugaresIdx.publicos(&interiores.catalogo());
   if (!cidadeTeste) lugaresIdx.start();
   // ponto de partida: o Dom Olívio (0, 0) ou o endereço escolhido no mapa de partida (ui/MapaInicio)
   bool inicioPadrao = true; float inicioX = 0, inicioZ = 0; char inicioNome[96] = "";
@@ -414,17 +423,18 @@ int main(int argc, char **argv) {
   bool guiaAberto = false; int guiaSel = 0, gpsLugar = -1;
   float guiaTopo = 0, guiaTopo0 = 0, guiaY0 = 0, guiaArrasto = 0;
   if (std::getenv("ATJ_GUIA_ABERTO")) guiaAberto = true; // para capturas do Guia // rolagem do Guia (primeira linha visível; arrasto com o dedo)
-  float dinheiro = 150.f, dinheiroSalvo = -1;
+  float dinheiro = 150.f, dinheiroSalvo = -1, dividaSalva = 0;
   float vida = 100.f; // batidas machucam; farmácia, padaria e restaurantes (world/Interiores) recuperam
   Toque toque; toque.on = Plataforma::celular() || std::getenv("ATJ_TOQUE") != nullptr;
   // jogo salvo: missão, dinheiro e lugares visitados (não nos testes)
+  int diaSalvo = 1;
   if (!teste && temMissoes && !novoJogo) {
     if (Salvo::Dados d; Salvo::ler(arquivoSave(), d)) {
       int m = d.missao;
       if (d.id.empty()) m = missoes.deSaveAntigo(m); // salvo de antes das 12 missões
       else if (d.id == "fim") m = std::min(d.missao, missoes.total()); // terminou quando havia menos missões: segue nas novas
       else if (const int k = missoes.indice(d.id.c_str()); k >= 0) m = k;
-      missoes.definirDecisoes(d.decisoes); missoes.comecarEm(m); dinheiroSalvo = d.dinheiro;
+      missoes.definirDecisoes(d.decisoes); missoes.comecarEm(m); dinheiroSalvo = d.dinheiro; dividaSalva = d.divida; if (d.dia > 0) { diaSalvo = d.dia; if (!std::getenv("ATJ_HORA")) hora = std::clamp(d.hora, 0.f, 23.99f); }
       for (int i = 0; i < 64; ++i) if (d.visitados >> i & 1ull) { visitado[std::size_t(i)] = true; ++nVisitados; }
     }
   }
@@ -591,7 +601,11 @@ int main(int argc, char **argv) {
   }
   if (!teste) DisableCursor();
   Memoria::etapa("entrando na rua");
-  Wanted procurado;
+  Wanted procurado; Policia policia; policia.criar(&multidao, fog.sh); Policia::Jogador jogPol; Transicao trans; float divida = 0; // polícia (game/Policia), troca de lugar com a tela preta e o que o jogador deve
+  Salas salas; salas.criar(&multidao, fog.sh); Portas portas; Hospital hosp; Painel painel; float portasT = 0, vidaAntes = 100.f; struct { float x = 0, z = 0, yaw = 0; } fora0; int portaAlvo = -1; // ambientes fechados, morte e hospital, painel de escolha
+  enum : int { P_HOSPITAL = 1 }; // donos do painel
+  RoteiroHospital rotHosp; rotHosp.ligado = teste && std::getenv("ATJ_HOSPITAL");
+  RoteiroPolicia rotPol; rotPol.ligado = teste && std::getenv("ATJ_POLICIA"); Minimapa::Busca buscaMapa;
   phys.sys.OptimizeBroadPhase();
 
   // câmera em terceira pessoa (core/CameraRig): plano próximo a 0,3 m (o padrão do raylib é 0,05) — precisão da
@@ -608,7 +622,7 @@ int main(int argc, char **argv) {
   char toast[240] = ""; float toastT = 0;
   int cardLugar = -1; float cardT = 0; // cartão do Guia (curiosidade do lugar visitado)
   char rua[96] = "Jundiaí"; float ruaT = 0;
-  bool debugHud = std::getenv("ATJ_DEBUG") != nullptr; int dia = 1;
+  bool debugHud = std::getenv("ATJ_DEBUG") != nullptr; int dia = diaSalvo;
   bool diagOn = std::getenv("ATJ_DIAG") != nullptr; // tela de diagnóstico (toque no "fps" no celular, F4 no PC)
 
   const float STEP = 1.f / 60.f;
@@ -622,7 +636,7 @@ int main(int argc, char **argv) {
   float tMonta = 0;
   const float scriptStart = std::getenv("ATJ_LEVAR") ? 14.f : testeMapa ? 1.2f : 0.5f; // no mapa: antes, duas fotos (vista do alto e os carros); ATJ_LEVAR: espera os blocos do outro lugar
 
-  if (dinheiroSalvo >= 0) dinheiro = dinheiroSalvo;
+  if (dinheiroSalvo >= 0) { dinheiro = dinheiroSalvo; divida = dividaSalva; }
   // piso desenhado (relevo + calçada/rua) para os personagens
   struct Piso { const Streamer *mapa; const RoadGraph *grafo; const Terrain *ter; } piso{mapa.get(), &grafo, &ter};
   const Vehicle::Altura alturaAsfalto = [](void *u, float x, float z) { const Piso &q = *static_cast<Piso *>(u); return q.mapa ? q.mapa->height(x, z) + q.grafo->elevacaoRodas(*q.ter, x, z) : 0.f; };
@@ -636,10 +650,19 @@ int main(int argc, char **argv) {
   Salvo::Relogio relogioSalvo; Salvo::Dados ultimoSalvo;
   const auto salvarJogo = [&] {
     if (teste || !temMissoes) return;
-    Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro; d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
+    Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro; d.divida = divida; d.dia = dia; d.hora = hora; d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
     d.decisoes = missoes.decisoes();
     for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) d.visitados |= 1ull << i;
     if (!(d == ultimoSalvo) && Salvo::gravar(arquivoSave(), d)) ultimoSalvo = d;
+  };
+  const auto pagar = [&](float valor) { const float p = std::min(std::max(0.f, dinheiro), valor); dinheiro -= p; divida += valor - p; return valor - p; }; // o que faltar vira dívida
+  const auto entrarNaSala = [&](Planta::Tipo t, float x, float y, float z, float yw) { // tela preta: monta o ambiente embaixo da porta
+    fora0 = {x + std::sin(yw) * 0.8f, z + std::cos(yw) * 0.8f, yw}; tombo.cancelar(player, corpos); salas.abrir(t, x, y, z, phys, qualidade == 0 ? 26 : Salas::N); multidao.chao = nullptr;
+    const Vector3 e = salas.de().entrada; player.teleport(RVec3(e.x, e.y, e.z)); player.speed = 0; player.piso = 0; player.heading = salas.de().entradaYaw; rig.yaw = player.heading + PI; rig.pitch = 0.2f; if (mapa) mapa->busy = true;
+  };
+  const auto sairDaSala = [&] {
+    salas.fechar(phys); if (mapa) { multidao.chao = +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }; mapa->busy = true; }
+    player.teleport(RVec3(fora0.x, (mapa ? mapa->height(fora0.x, fora0.z) : 0.f) + 0.3f, fora0.z)); player.speed = 0; player.heading = fora0.yaw; rig.yaw = fora0.yaw + PI; player.clipeForcado = -1;
   };
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
   Diario::Estado diario; Pausa::Estado pausa; bool sair = false, focada = IsWindowFocused();
@@ -679,7 +702,7 @@ int main(int argc, char **argv) {
     Alloc::quadroNovo();
     Perfil::inicio();
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
-    const float dt = teste ? STEP : std::min(GetFrameTime(), 0.1f); // até 10 quadros/s o jogo anda na velocidade certa (com 0,05 virava câmera lenta abaixo de 20)
+    const float dtReal = teste ? STEP : std::min(GetFrameTime(), 0.1f), dt = dtReal * hosp.ritmo(); // até 10 quadros/s o jogo anda na velocidade certa (com 0,05 virava câmera lenta abaixo de 20)
     if (!teste) Log::quadro(GetFrameTime(), t0, ee.estado == Estado::APE ? "a pe" : "dirigindo");
     { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("ATJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
     simT += dt;
@@ -716,11 +739,15 @@ int main(int argc, char **argv) {
       else atropelo.quadro(dt, simT, pedestres, socorro, transito, *ee.carro, phys, *mapa);
     } else if (testeMapa && briga.ligado) {
       briga.quadro(dt, simT, in, yaw, vida, procurado, player, pedestres, socorro, vidaRua, pets, transito, *mapa);
+    } else if (testeMapa && rotHosp.ligado) {
+      rotHosp.quadro(dt, simT, in, vida, dinheiro, divida, hora, dia, player, ee, carros, hosp, salas, painel, trans, portas, phys, *mapa);
+    } else if (testeMapa && rotPol.ligado) {
+      rotPol.quadro(dt, simT, in, yaw, vida, dinheiro, procurado, player, ee, carros, policia, transito, pedestres, trans, interiores, grafo, ter, phys, bus, *mapa);
     } else if (testeMapa && tombos.ligado) {
       tombos.quadro(dt, simT, in, yaw, vida, player, ee, carros[I_MOTO], tombo, transito, pedestres, vidaRua, bus, phys, *mapa);
     } else if (testeMapa && movimento.ligado) {
       movimento.quadro(dt, transito, pedestres, *mapa, player.position().x, player.position().z);
-    } else if (testeMapa && batidas.ligado) {
+    } else if (testeMapa && batidas.ligado) { if (procurado.level > 0) policia.encerrar(procurado, transito, phys); // aqui só se medem batidas
       if (ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
       else if (mapa->pending() == 0) batidas.quadro(dt, simT, transito, grafo, ter, *ee.carro, phys, *mapa);
     } else if (testeMapa && lojas.ligado) { // o jogador fica parado perto das lojas; quem anda é a cidade
@@ -831,13 +858,41 @@ int main(int argc, char **argv) {
       if (caderno.aberto() != antes) { if (caderno.aberto()) EnableCursor(); else DisableCursor(); }
       if (antes || caderno.aberto()) { const bool vai = in.handbrake; in = FrameInput{}; in.handbrake = vai; tecla = 0; } // parado enquanto lê
     }
+    if (painel.aberto()) { // painel de escolha: o jogo segue atrás, o jogador fica parado
+      const ComandoMenu c = teste ? ComandoMenu{} : Controle::menuCruz(); int op = painel.entrada(Vector2Scale(GetMousePosition(), 1.f / gUi), !teste && IsMouseButtonPressed(MOUSE_BUTTON_LEFT), c.passo, c.ok, c.voltar);
+      if (rotHosp.ligado && rotHosp.escolha) { op = rotHosp.escolha; rotHosp.escolha = 0; }
+      if (painel.dono == P_HOSPITAL && op > 0) {
+        painel.fechar(); const auto levantar = [&](float comVida) { vida = vidaAntes = comVida; hosp.alta(); player.clipeForcado = -1; if (const Planta::Posto *l = salas.lugar(Papel::JOGADOR)) { player.teleport(RVec3(l->x + std::sin(l->yaw) * 2.6f, salas.de().entrada.y + 0.05f, l->z + std::cos(l->yaw) * 2.6f)); player.heading = l->yaw; } salvarJogo(); };
+        if (op == 1 && hosp.grave) { hosp.internar(); if (temMissoes) missoes.diasPassaram(bus); }
+        else { const float falta = pagar(hosp.grave ? hosp.contaSair() : hosp.aj.contaLeve); std::snprintf(toast, sizeof toast, falta > 0 ? "Alta do hospital · ficou devendo R$ %.0f" : "Alta do hospital · conta paga", double(falta)); toastT = 5; levantar(hosp.grave ? hosp.aj.vidaSair : hosp.aj.vidaLeve); }
+      }
+      if (!painel.aberto() && !teste && !toque.on) DisableCursor();
+      in = FrameInput{}; tecla = 0;
+    }
+    if (hosp.estado == Hospital::INTERNADO) { // os dias passam de verdade: relógio, data, clima e prazos
+      hora += hosp.passar(dtReal); while (hora >= 24.f) { hora -= 24.f; ++dia; }
+      if (hosp.faltam <= 0) { const float falta = pagar(hosp.contaFicar()); std::snprintf(toast, sizeof toast, falta > 0 ? "Alta depois de %d dia(s) · ficou devendo R$ %.0f" : "Alta depois de %d dia(s) · conta paga", hosp.dias, double(falta)); toastT = 6;
+        vida = vidaAntes = hosp.aj.vidaFicar; hosp.alta(); player.clipeForcado = -1; if (const Planta::Posto *l = salas.lugar(Papel::JOGADOR)) { player.teleport(RVec3(l->x + std::sin(l->yaw) * 2.6f, salas.de().entrada.y + 0.05f, l->z + std::cos(l->yaw) * 2.6f)); player.heading = l->yaw; } salvarJogo(); }
+    }
+    if (salas.ativa() && ee.estado == Estado::APE && !trans.ativa()) { // dentro de um ambiente fechado o E é das ações de lá; ninguém bate em ninguém
+      const Vector3 pp = player.position(); const int a = salas.acao(pp.x, pp.z);
+      if (in.pressE && a == AcaoSala::SAIR) { portaAlvo = -1; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); }
+      else if (in.pressE && a == AcaoSala::CONSULTA) { if (vida >= 99.f) std::snprintf(dialogo, sizeof dialogo, "Recepção: \"Está tudo bem com você. Pronto-socorro é só para quem precisa, viu?\""); else { const float falta = pagar(40.f); vida = vidaAntes = 100.f; std::snprintf(dialogo, sizeof dialogo, "Recepção: \"Curativo feito. A consulta ficou em R$ 40%s.\"", falta > 0 ? " e vai para a sua dívida" : ""); } dialogoT = 6; }
+      in.pressE = in.golpe = in.chutar = in.empurrar = false; tecla = 0;
+    } else if (in.pressE && ee.estado == Estado::APE && !trans.ativa()) if (const int k = portas.perto(player.position().x, player.position().z); k >= 0) { portaAlvo = k; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); in.pressE = false; }
+    if (trans.ativa() || policia.rendido() || hosp.ocupado()) { in = FrameInput{}; tecla = 0; }
     if (temMissoes && missoes.cena()) { in.fwd = in.side = 0; in.pressE = false; } // na conversa da história o jogador fica parado (o E passa a fala)
     // E perto de um NPC com nome (a pé e sem porta de carro perto): conversa em vez de entrar no carro
     // E na frente do balcão/caixa eletrônico de um prédio explorável: compra (ou saque) antes de tudo
+    if (in.pressE && ee.estado == Estado::APE && policia.podeRender(procurado, jogPol)) { // rende-se, a não ser que queira a porta de um carro
+      bool porta = false; for (Vehicle *v : cars) porta |= EnterExit::distPorta(phys, *v, player.position()) < 2.2f;
+      if (!porta) { policia.render(); in.pressE = false; player.clipeForcado = Multidao::AGACHAR; player.faseForcada = 0.6f; }
+    }
     if (in.pressE && ee.estado == Estado::APE) {
-      const Vector3 pp = player.position();
+      const Vector3 pp = player.position(); const float antes = dinheiro;
       if (interiores.usar(pp.x, pp.z, dinheiro, vida, dialogo, sizeof dialogo)) {
         dialogoT = 5; in.pressE = false;
+        if (dinheiro < antes && procurado.level > 0 && interiores.catalogo().tipos[std::size_t(interiores.onde->tipo)].id == "roupas") policia.disfarcar();
         if (interiores.pedido == TipoInterior::DESCANSO) { if (hora >= 7.f) ++dia; hora = 7.f; salvarJogo(); }
         else if (interiores.pedido == TipoInterior::CONSERTO) { // o carro amassado mais perto da porta
           Vehicle *m = nullptr; float bd = 45.f;
@@ -869,7 +924,7 @@ int main(int argc, char **argv) {
           if (v.type == transito.type[std::size_t(ti)]) {
             v.teleport(phys, transito.x[std::size_t(ti)], transito.y[std::size_t(ti)] + 0.4f, transito.z[std::size_t(ti)], transito.yaw[std::size_t(ti)]);
             v.cor = transito.cor(ti); for (std::size_t q = 0; q < 4; ++q) v.dano[q] = transito.dano[std::size_t(ti)][q];
-            transito.roubar(phys, ti);
+            transito.roubar(phys, ti); procurado.add(1);
             portaPerto = true;
             break;
           }
@@ -1016,12 +1071,12 @@ int main(int argc, char **argv) {
       if (voou) { voou = false; ee.ejetar(phys, player, bus); const float lx = std::cos(player.heading) * 2.6f, lz = -std::sin(player.heading) * 2.6f; tombo.derrubar(player, corpos, multidao, {velBatida.x * 0.45f - lx, 3.2f, velBatida.z * 0.45f - lz}); } // moto acima de 40 km/h: o piloto passa por cima do guidão e cai para um lado; a moto, para o outro
     } else raspando = 0;
     if (ee.estado == Estado::APE && !tombo.ativo() && mapa) { // a pé: queda de alto e carro do trânsito que não conseguiu parar
-      if (const float h = player.caiuDe(); h > 4.f) { vida -= std::min(90.f, (h - 4.f) * 10.f + 5.f); Som::batida(0.35f); rig.bater(8.f); if (h > 5.f) tombo.derrubar(player, corpos, multidao, {std::sin(player.heading), -0.5f, std::cos(player.heading)}); }
+      if (const float h = player.caiuDe(); h > 4.f) { vida -= std::min(90.f, (h - 4.f) * 10.f + 5.f); hosp.machucou(Hospital::QUEDA, h); Som::batida(0.35f); rig.bater(8.f); if (h > 5.f) tombo.derrubar(player, corpos, multidao, {std::sin(player.heading), -0.5f, std::cos(player.heading)}); }
       const Vector3 p = player.position();
       if (const int i = transito.atinge(p.x, p.z, 0.35f, 3.f); i >= 0 && !tombo.protegido()) {
         const auto k = std::size_t(i); const float v = transito.speed[k];
         Log::info("ATJ: jogador atropelado a %.0f km/h (carro %d, %s%s%s)", double(v * 3.6f), i, transito.cop[k] ? "viatura " : "", transito.fuga[k] ? "em fuga " : "", transito.fis[k] == Traffic::SOLTO ? "solto pela batida" : "na faixa");
-        vida -= std::clamp((v - 2.f) * 4.f, 4.f, 70.f); Som::batida(std::min(1.f, v / 14.f)); rig.bater(v);
+        vida -= std::clamp((v - 2.f) * 4.f, 4.f, 70.f); hosp.machucou(Hospital::ATROPELADO, v); Som::batida(std::min(1.f, v / 14.f)); rig.bater(v);
         tombo.derrubar(player, corpos, multidao, {std::sin(transito.yaw[k]) * v * 0.9f, std::min(3.5f, v * 0.25f), std::cos(transito.yaw[k]) * v * 0.9f});
       }
     }
@@ -1040,7 +1095,8 @@ int main(int argc, char **argv) {
       const bool dirigindo = ee.estado == Estado::DIRIGINDO;
       const Vector3 cp = dirigindo ? ee.carro->position(phys) : player.position();
       const float cv = atropelo.ligado ? atropelo.v : dirigindo ? ee.carro->speed(phys) : -1.f;
-      if (mapa) {
+      const bool fora = !salas.ativa(); // dentro de um ambiente fechado a cidade espera
+      if (mapa && fora) {
         acontecimentos.update(noticias, phys, transito, grafo, ter, foco.x, foco.z, dt);
         for (int k = 0; k < N_CARROS; ++k) { // os carros do jogador assentam no asfalto desenhado
           static int vez = 0;
@@ -1068,21 +1124,64 @@ int main(int argc, char **argv) {
         if (lojas.ligado) lojas.quadro(dt, pedestres, phys, *mapa);
         if (socorro.hospX > 1e8f && iHosp >= 0) { float hx, hz; if (lugaresIdx.get(iHosp, hx, hz)) { socorro.hospX = hx; socorro.hospZ = hz; } } // a ambulância volta para o hospital do Guia
         socorro.update(dt, pedestres, transito, phys, grafo, ter, vidaRua, bus, foco, camF);
+        jogPol = {cp.x, dirigindo ? cp.y : player.position().y, cp.z, dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading, dirigindo ? std::fabs(cv) : player.speed, !dirigindo, interiores.dentroDe() != nullptr, dirigindo ? ee.carro : nullptr, camF, cam.position};
+        if (!trans.ativa()) policia.update(dt, procurado, jogPol, transito, pedestres, phys, grafo, ter, vidaRua, bus);
       }
-      // procurado: preso se ficar 3 s parado com viatura colada; a polícia perde o rastro longe por 12 s
-      if (procurado.level > 0) {
-        const float dp = transito.nearestPolice(foco.x, foco.z);
-        const float vel = dirigindo ? std::fabs(cv) : player.speed;
-        procurado.cercado = (dp < 7.f && vel < 2.f) ? procurado.cercado + dt : std::max(0.f, procurado.cercado - dt);
-        if (procurado.cercado > 3.f) { procurado = Wanted{}; dinheiro *= 0.9f; bus.push({Ev::Preso}); }
-        procurado.semPolicia = dp > 140.f ? procurado.semPolicia + dt : 0.f;
-        if (procurado.semPolicia > 12.f) { --procurado.level; procurado.semPolicia = 0; if (procurado.level == 0) bus.push({Ev::PoliciaPerdeu}); }
+      // ---- fim da perseguição: advertência, prisão (delegacia, multa) ou fuga ----
+      { static bool rendido = false; if (rendido && !policia.rendido() && !trans.ativa() && !tombo.ativo()) player.clipeForcado = -1; rendido = policia.rendido(); } // desistiu de se render: levanta
+      if (const float d = policia.tirarDano(); d > 0) { vida -= d; hosp.machucou(Hospital::TIRO, 1.f); rig.bater(5.f); }
+      if (const Policia::Fim f = policia.tirarFim(); f == Policia::DESISTIU) bus.push({Ev::PoliciaPerdeu});
+      else if (f == Policia::ADVERTIDO) { pagar(float(policia.multa())); bus.push({Ev::Advertido, float(policia.multa())}); }
+      else if (f != Policia::NENHUM) {
+        if (teste && !rotPol.ligado) { const float falta = pagar(float(policia.multa())); bus.push({Ev::Preso, float(policia.multa()), falta}); policia.encerrar(procurado, transito, phys); player.clipeForcado = -1; } // outros testes: sem viagem
+        else { trans.iniciar(Transicao::DELEGACIA, f == Policia::RENDEU ? "VOCÊ SE ENTREGOU" : "PRESO", 1.1f, 2.6f); Som::algema(); }
+      }
+      if (const Vector3 aqui = dirigindo ? cp : player.position(); trans.update(dtReal, trans.posto)) { // tela preta: hora de trocar de lugar
+       if (trans.motivo == Transicao::PORTA) { // entrar num ambiente fechado ou sair dele
+        if (portaAlvo >= 0) entrarNaSala(portas.p[std::size_t(portaAlvo)].tipo, portas.p[std::size_t(portaAlvo)].x, portas.p[std::size_t(portaAlvo)].y, portas.p[std::size_t(portaAlvo)].z, portas.p[std::size_t(portaAlvo)].yaw);
+        else sairDaSala();
+        trans.posto = true;
+       } else if (trans.motivo == Transicao::HOSPITAL) {
+        if (dirigindo) ee.ejetar(phys, player, bus);
+        tombo.cancelar(player, corpos); salas.fechar(phys); policia.encerrar(procurado, transito, phys); player.clipeForcado = -1;
+        trans.tipo = interiores.catalogo().id("hospital"); trans.x = aqui.x; trans.z = aqui.z; if (!mapa || !lugaresIdx.publico(trans.tipo, trans.x, trans.z)) trans.tipo = -1;
+        std::snprintf(trans.texto, sizeof trans.texto, "%s\nA ambulância levou você para o hospital.", hosp.motivo());
+       } else if (trans.motivo == Transicao::DELEGACIA) {
+        if (dirigindo) ee.ejetar(phys, player, bus);
+        tombo.cancelar(player, corpos); policia.encerrar(procurado, transito, phys); player.clipeForcado = -1;
+        const float falta = pagar(float(policia.multa())); bus.push({Ev::Preso, float(policia.multa()), falta});
+        if ((hora += 3.f) >= 24.f) { hora -= 24.f; ++dia; }
+        trans.tipo = interiores.catalogo().id("delegacia"); trans.x = aqui.x; trans.z = aqui.z; if (!mapa || !lugaresIdx.publico(trans.tipo, trans.x, trans.z)) trans.tipo = -1;
+        std::snprintf(trans.texto, sizeof trans.texto, "Levado para a delegacia · 3 horas depois\nMulta: R$ %d%s\n%s", policia.multa(), falta > 0 ? " (o que faltou virou dívida)" : "", "Ficha feita, conselho dado. Desta vez você vai para casa.");
+        relogioSalvo.ja();
+       }
+      }
+      if (trans.fase == Transicao::ESPERA && !trans.posto && trans.motivo != Transicao::PORTA) { // segura o jogador até o bloco de lá existir; dentro do prédio, se ele abre
+        const bool pronto = !mapa || mapa->ready(trans.x, trans.z); const InteriorInfo *la = nullptr;
+        if (pronto && mapa && trans.tipo >= 0) { float bd = 130.f; mapa->forEachInterior([&](const InteriorInfo &q) { if (const float d = std::hypot(q.cx - trans.x, q.cz - trans.z); q.tipo == trans.tipo && d < bd) { bd = d; la = &q; } }); }
+        Vector3 rp{trans.x, 0, trans.z}; float rh = 0; if (pronto && mapa && !la && trans.tipo >= 0) mapa->nearestRoad(trans.x, trans.z, rp, rh);
+        const float lx = la ? la->acX : rp.x, lz = la ? la->acZ : rp.z; player.teleport(RVec3(lx, la ? la->chaoY + 0.15f : (mapa ? mapa->height(lx, lz) : 0.f) + (pronto ? 0.4f : 3.f), lz)); player.speed = 0;
+        if (la) player.heading = std::atan2(la->atX - la->acX, la->atZ - la->acZ);
+        if (pronto && trans.motivo == Transicao::HOSPITAL) { // acorda na cama
+          const Vector3 r = player.position(); float px = r.x, pz = r.z, py = mapa ? mapa->height(r.x, r.z) : 0.f, pyaw = 0; if (la) { px = la->foraX; pz = la->foraZ; py = la->chaoY; pyaw = std::atan2(-la->nx, -la->nz); }
+          entrarNaSala(Planta::HOSPITAL, px, py, pz, pyaw);
+          if (const Planta::Posto *l = salas.lugar(Papel::JOGADOR)) { player.teleport(RVec3(l->x + std::sin(l->yaw) * 1.92f, l->y + 0.02f, l->z + std::cos(l->yaw) * 1.92f)); player.heading = l->yaw + PI; rig.yaw = l->yaw + 0.6f; rig.pitch = 0.42f; }
+          player.clipeForcado = Multidao::DEITAR; player.faseForcada = 0.999f; hosp.acordou();
+          char txt[300];
+          if (hosp.grave) std::snprintf(txt, sizeof txt, "%s. O caso é sério: os médicos recomendam %d dia(s) de internação.\nFicando, você sai com a vida cheia. Saindo agora, com 60%%. O que faltar em dinheiro vira dívida.", hosp.motivo(), hosp.dias);
+          else std::snprintf(txt, sizeof txt, "%s. Foi só um susto: curativo feito e alta na hora.", hosp.motivo());
+          painel.abrir(P_HOSPITAL, "Você acordou no hospital", txt, false); char b[72];
+          if (hosp.grave) { std::snprintf(b, sizeof b, "Ficar internado (%d dia%s) · R$ %.0f", hosp.dias, hosp.dias > 1 ? "s" : "", double(hosp.contaFicar())); painel.botao(1, b); std::snprintf(b, sizeof b, "Pagar e sair agora · R$ %.0f", double(hosp.contaSair())); painel.botao(2, b); }
+          else { std::snprintf(b, sizeof b, "Levantar · conta de R$ %.0f", double(hosp.aj.contaLeve)); painel.botao(1, b); }
+          if (!teste && !toque.on) EnableCursor();
+        }
+        trans.posto = pronto;
       }
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
       if (mapa && npcs.update(dt, foco.x, foco.z, *mapa, grafo, ter)) mapa->busy = true;
-      if (const int g = player.golpeou(); g) { pets.susto(foco.x, foco.z, 7.f); if (pedestres.golpear(foco.x, foco.z, player.heading, g, ter, procurado, bus) >= 0) { Som::golpe(g == Player::CHUTE ? 0.9f : g == Player::EMPURRAO ? 0.35f : 0.65f); rig.bater(g == Player::CHUTE ? 5.f : 2.5f); } }
-      if (const float d = pedestres.tirarDano(); d > 0 && ee.estado == Estado::APE && !tombo.ativo()) { vida -= d; Som::golpe(0.8f); rig.bater(4.f); }
-      if (mapa) {
+      if (const int g = player.golpeou(); g && fora) { pets.susto(foco.x, foco.z, 7.f); if (policia.golpear(foco.x, foco.z, player.heading, g, procurado, bus)) { Som::golpe(0.7f); rig.bater(3.f); } else if (pedestres.golpear(foco.x, foco.z, player.heading, g, ter, procurado, bus) >= 0) { Som::golpe(g == Player::CHUTE ? 0.9f : g == Player::EMPURRAO ? 0.35f : 0.65f); rig.bater(g == Player::CHUTE ? 5.f : 2.5f); } }
+      if (const float d = pedestres.tirarDano(); d > 0 && ee.estado == Estado::APE && !tombo.ativo()) { vida -= d; hosp.machucou(Hospital::BRIGA, d); Som::golpe(0.8f); rig.bater(4.f); }
+      if (mapa && fora) {
         const float yj = dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
         vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo, dirigindo ? std::fabs(cv) : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina));
         if (vidaRua.derrubou >= 0) { pedestres.atropelarAPe(vidaRua.derrubou, ter, cp.x, cp.z, std::sin(player.heading) * player.speed, std::cos(player.heading) * player.speed); vidaRua.derrubou = -1; player.frearNoTranco(0.3f); }
@@ -1091,7 +1190,7 @@ int main(int argc, char **argv) {
         const float alvoPiso = dirigindo || interiores.dentroDe() ? 0.f : grafo.elevacao(cp.x, cp.z);
         player.piso += (alvoPiso - player.piso) * std::min(1.f, dt * 12.f);
       }
-      if (mapa) { // serra: mata em volta (som, bichos), neblina de manhã no alto e o aviso da área protegida
+      if (mapa && fora) { // serra: mata em volta (som, bichos), neblina de manhã no alto e o aviso da área protegida
         const bool dentro = mapa->naMata(foco.x, foco.z); const float alt = mapa->height(foco.x, foco.z) + mapa->altitudeOrigem();
         naMata += ((dentro ? 1.f : 0.f) - naMata) * std::min(1.f, dt * 0.8f);
         const float cedo = hora < 5.f || hora > 10.f ? 0.f : hora < 6.f ? hora - 5.f : hora < 8.f ? 1.f : (10.f - hora) * 0.5f;
@@ -1109,7 +1208,7 @@ int main(int argc, char **argv) {
       if (teclaT) taxi.toggle(noTaxi, bus);
       if (mapa) dinheiro += taxi.update(dt, noTaxi, cp.x, cp.z, cv < 0 ? 0 : cv, procurado.level, grafo, ter, lugaresIdx, guia, bus);
       // missões: contexto → motor (Lua só nas transições) → comandos de volta
-      if (temMissoes) {
+      if (temMissoes && !hosp.ocupado()) {
         MissionCtx mc; mc.px = cp.x; mc.pz = cp.z; mc.dirigindo = dirigindo; mc.tipoCarro = dirigindo ? int(ee.carro->type) : -1;
         mc.vel = dirigindo ? std::fabs(cv) : player.speed; mc.procurado = procurado.level; mc.corridasTaxi = taxi.corridas; mc.tecla = tecla; mc.dinheiro = dinheiro;
         mc.e = eQuadro && ee.estado == Estado::APE;
@@ -1121,7 +1220,7 @@ int main(int argc, char **argv) {
         missoes.update(mc, cmd, dt, bus);
         elenco.update(dt, missoes, cp, dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading, dirigindo, mc.vel, phys, alturaPiso, &piso);
         if (missoes.cena()) { player.heading = elenco.rumoDoJogador(cp, player.heading); player.speed = 0; }
-        if (cmd.setProcurado >= 0) { procurado = Wanted{}; procurado.level = cmd.setProcurado; }
+        if (cmd.setProcurado >= 0) { procurado = Wanted{}; procurado.impor(cmd.setProcurado); }
         dinheiro += cmd.dinheiro;
         if (cmd.aviso) { std::snprintf(toast, sizeof toast, "%s · R$ %.2f", cmd.aviso, double(-cmd.dinheiro)); toastT = 4; }
         if (cmd.removerAlvo && alvoIdx >= 0) { transito.removeAlvo(phys, alvoIdx); alvoIdx = -1; }
@@ -1161,12 +1260,20 @@ int main(int argc, char **argv) {
         acontecimentos.reiniciar(phys, transito); // lista nova: o que estiver perto acorda de novo
       }
     }
-    Perfil::marca(Perfil::IA);
-    if (vida <= 0) { // desmaio: pronto-socorro cobra e devolve com meia vida (sem morte nem recomeço)
-      vida = 60.f;
-      const float conta = std::fmin(80.f, dinheiro); dinheiro -= conta;
-      std::snprintf(toast, sizeof toast, "Você se machucou feio e foi atendido no pronto-socorro: R$ %.0f", double(conta)); toastT = 5;
+    if (mapa && !salas.ativa() && (portasT -= dt) <= 0) { // onde ficam as portas dos ambientes fechados, perto do jogador
+      portasT = 1.f; Portas::Porta &h = portas.p[0]; h.ok = false; const int th = interiores.catalogo().id("hospital"); float bd = 160.f;
+      mapa->forEachInterior([&](const InteriorInfo &q) { if (q.tipo != th) return; if (const float d = std::hypot(q.portaX - foco.x, q.portaZ - foco.z); d < bd) { bd = d; h = {Planta::HOSPITAL, q.foraX, q.chaoY, q.foraZ, std::atan2(-q.nx, -q.nz), "[E] entrar no hospital", 0, true}; } });
+      if (float hx = foco.x, hz = foco.z, rh = 0; !h.ok && lugaresIdx.publico(th, hx, hz) && std::hypot(hx - foco.x, hz - foco.z) < 160.f && mapa->ready(hx, hz)) if (float cx, cz, cr; grafo.naCalcada(hx, hz, 90.f, cx, cz, cr)) h = {Planta::HOSPITAL, cx, mapa->height(cx, cz), cz, std::atan2(cx - hx, cz - hz), "[E] entrar no hospital", 0, true}; // prédio que não abre no mapa: a porta fica na calçada em frente
     }
+    Perfil::marca(Perfil::IA);
+    if (vida <= 0 && teste && !rotHosp.ligado) vida = 60.f; // os outros testes não viajam para o hospital
+    if (vida <= 0 && !hosp.ocupado() && !trans.ativa()) { // caiu: câmera lenta, tela escura e a cama do hospital
+      vida = 0; hosp.cair(); painel.fechar(); Som::batida(0.4f); Log::info("ATJ: jogador caiu: %s, %d dia(s)", hosp.motivo(), hosp.dias);
+      if (ee.estado == Estado::APE && !tombo.ativo()) tombo.derrubar(player, corpos, multidao, {-std::sin(player.heading) * 1.2f, 0.4f, -std::cos(player.heading) * 1.2f});
+    }
+    if (hosp.ocupado() && hosp.estado != Hospital::INTERNADO) vida = std::max(vida, 0.f);
+    if (hosp.update(dtReal)) trans.iniciar(Transicao::HOSPITAL, "HOSPITAL", 1.2f, 2.4f);
+    salas.update(dt, player.position().x, player.position().z); { static int tossiu = 0; if (salas.tosses != tossiu) { tossiu = salas.tosses; Som::tosse(); } }
     if (static const bool demo = teste && std::getenv("ATJ_REACAO"); demo) { static int n = 0; if (n == 0 && simT > 2.f) { n = 1; dinheiro += 50.f; vida -= 25.f; } } // captura do HUD: um ganho e uma pancada
     if (const float d = reacao.update(dt, dinheiro, vida); d != 0) Som::dinheiro(d > 0);
     // ---- eventos → HUD (o HUD não conhece a máquina de estados) ----
@@ -1177,7 +1284,7 @@ int main(int argc, char **argv) {
       socorro.evento(e, pedestres);
       if (temCaso) { moradores.evento(e); if (e.type == Ev::Atropelou) moradores.viramAtropelo(foco.x, foco.z); }
       if (e.type == Ev::Batida) ++batidas.batidas;
-      if (e.type == Ev::Batida) { taxi.batida(); vida -= std::clamp((e.a - 5.f) * 2.2f, 0.f, 45.f); } // batida forte machuca
+      if (e.type == Ev::Batida) { taxi.batida(); vida -= std::clamp((e.a - 5.f) * 2.2f, 0.f, 45.f); hosp.machucou(Hospital::BATIDA, e.a); } // batida forte machuca
       switch (e.type) {
       case Ev::Golpe: case Ev::Derrubou: return;
       case Ev::Quebrou: Som::batida(std::clamp(e.a / 28.f, 0.12f, 0.6f)); return;
@@ -1200,8 +1307,9 @@ int main(int argc, char **argv) {
       case Ev::Batida: Som::batida(std::fmin(1.f, e.a / 15.f)); std::snprintf(toast, sizeof toast, e.b > 0 ? "Bateu na viatura! Procurado +1" : "Batida a %.0f km/h", e.a * 3.6f); break;
       case Ev::Atropelou: std::snprintf(toast, sizeof toast, "%s", e.a < pedestres.ajuste.arremessa ? "Você derrubou uma pessoa! A polícia foi chamada" : "Atropelamento! Chamaram a polícia e a ambulância"); break;
       case Ev::Internado: std::snprintf(toast, sizeof toast, "A ambulância levou a vítima para o hospital"); break;
-      case Ev::Preso: std::snprintf(toast, sizeof toast, "PRESO! Pagou 10%% de fiança"); break;
-      case Ev::PoliciaPerdeu: std::snprintf(toast, sizeof toast, "A polícia perdeu você de vista"); break;
+      case Ev::Preso: std::snprintf(toast, sizeof toast, e.b > 0 ? "Multa de R$ %.0f · ficou devendo R$ %.0f" : "Multa de R$ %.0f paga. Está liberado", double(e.a), double(e.b)); break;
+      case Ev::Advertido: std::snprintf(toast, sizeof toast, "Advertência e multa de R$ %.0f. Pode ir", double(e.a)); break;
+      case Ev::PoliciaPerdeu: std::snprintf(toast, sizeof toast, "A polícia desistiu da busca"); break;
       default: break;
       }
       toastT = 3;
@@ -1223,7 +1331,7 @@ int main(int argc, char **argv) {
       rig.porte = dirigindo && duasRodas(ee.carro->type) ? 0.68f : 1.f;
       if (rig.dentro) { if (in.lookYaw != 0 || in.lookPitch != 0) rig.ocioso = 0; rig.updateDentro(dt, ee.carro->banco(phys), vCarro); }
       else rig.update(dt, dirigindo, alvo, dirigindo ? ee.carro->forward(phys) : Vector3{0, 0, 1}, vCarro, in.lookYaw != 0 || in.lookPitch != 0, phys,
-                 usaMapa ? +[](const void *m, float x, float z) { return static_cast<const Streamer *>(m)->height(x, z); } : nullptr, mapa.get());
+                 usaMapa && !salas.ativa() ? +[](const void *m, float x, float z) { return static_cast<const Streamer *>(m)->height(x, z); } : nullptr, mapa.get());
       if (efeitosReduzidos) rig.tremor = std::min(rig.tremor, 0.04f);
       rig.sacudir(dt);
     }
@@ -1376,7 +1484,7 @@ int main(int argc, char **argv) {
         const Vector2 u = sinais.sentido(k); const float px = X - u.x * 21.f - u.y * 2.f, pz = Z - u.y * 21.f + u.x * 2.f;
         cam.position = {px, (mapa ? mapa->height(px, pz) : 0.f) + 2.4f, pz}; cam.target = {X, y0 + 2.6f, Z};
       } else if (e && std::strcmp(e, "viatura") == 0) { // chama a polícia e olha a viatura mais perto
-        if (procurado.level == 0 && !tombos.ligado && !briga.ligado) procurado.add(2);
+        if (procurado.level == 0 && !tombos.ligado && !briga.ligado && !rotPol.ligado) procurado.impor(2);
         int k = -1; float bd = 1e9f;
         for (int q = 0; q < Traffic::N; ++q) if (transito.act[q] && transito.cop[q]) { const float r = std::hypot(transito.x[q] - foco.x, transito.z[q] - foco.z); if (r < bd) { bd = r; k = q; } }
         if (k >= 0) {
@@ -1401,6 +1509,7 @@ int main(int argc, char **argv) {
       }
     }
     if (atropelo.ligado && simT > 3.1f) { cam.target = atropelo.camAlvo; cam.position = atropelo.camOlho; }
+    if (rotPol.ligado && rotPol.pronta && rotPol.temCam()) { cam.target = rotPol.alvoCam; cam.position = rotPol.olhoCam; }
     if (briga.ligado && simT > 3.1f) { cam.target = briga.camAlvo; cam.position = briga.camOlho; }
     if (tombos.ligado && simT > 3.1f) { cam.target = tombos.camAlvo; cam.position = tombos.camOlho; }
     if (batidas.ligado && simT > 3.1f) { cam.target = batidas.camAlvo; cam.position = batidas.camOlho; }
@@ -1412,11 +1521,12 @@ int main(int argc, char **argv) {
     if (!teste && !horaFixa) { hora += dt / 120.f; if (hora >= 24.f) { hora -= 24.f; ++dia; } }
     clima.atualizar(float(dia) * 24.f + hora, teste || horaFixa ? 0.f : dt / 120.f);
     Timecyc::Amostra tc = Timecyc::sample(hora); clima.colorir(tc);
-    const bool naCabine = rig.modo == CameraRig::DENTRO && ee.estado == Estado::DIRIGINDO, abrigado = interiores.dentroDe() != nullptr || (dom.pronto() && domPose.noPredio(cam.position.x, cam.position.z));
+    const bool naCabine = rig.modo == CameraRig::DENTRO && ee.estado == Estado::DIRIGINDO, abrigado = salas.ativa() || interiores.dentroDe() != nullptr || (dom.pronto() && domPose.noPredio(cam.position.x, cam.position.z));
     Fog::floatu(fog.sh, fog.locMolhado, clima.molhado()); Fog::floatu(fog.sh, fog.locChuva, clima.chuva());
     Som::chuva(clima.chuva() * (abrigado ? 0.25f : naCabine ? 0.5f : 1.f));
     for (Vehicle *v : cars) v->aderenciaPista = clima.aderencia();
     transito.ajuste.cautela = 1.f - 0.22f * clima.molhado(); multidao.chuva = clima.chuva();
+    if (salas.ativa()) { tc.sunI = 0; tc.night = 0; tc.ambI = 1.f; tc.ambSky = {1.25f, 1.22f, 1.15f}; tc.ambGround = {0.95f, 0.92f, 0.86f}; tc.horizon = tc.skyTop = {0.62f, 0.64f, 0.66f}; } // luz de lâmpada para as pessoas
     const Vector3 sunDir = Timecyc::sunDirection(hora);
     Fog::vec3u(fog.sh, fog.locFogCol, tc.horizon);
     Fog::vec3u(fog.sh, fog.locSun, sunDir);
@@ -1437,9 +1547,9 @@ int main(int argc, char **argv) {
     Perfil::marca(Perfil::CAMERA);
     // testes de comportamento (ATJ_SEM_DESENHO=1): só desenha o quadro que vira foto; a simulação corre muito mais rápido
     static const bool semDesenho = teste && std::getenv("ATJ_SEM_DESENHO") != nullptr;
-    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !briga.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
+    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !briga.pronta && !rotPol.pronta && !rotHosp.pronta && !rotHosp.aquece() && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
       Perfil::marca(Perfil::IA); ++frames;
-      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || briga.fim || movimento.fim) break;
+      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || (rotHosp.fim && !rotHosp.pronta) || movimento.fim) break;
       if (mapa && mapa->pending() > 0) WaitTime(0.004); // sem desenho o jogo corre: dá tempo às threads do mapa e das calçadas
       if (calcadas.refazendo()) WaitTime(0.012);
       continue;
@@ -1447,7 +1557,7 @@ int main(int argc, char **argv) {
     // ---- desenho ----
     BeginDrawing();
     // sombra do sol: prédios, árvores e carros perto da câmera, vistos do sol (mapa de profundidade)
-    const bool comSombra = sombraOn && ritmo.atual().sombra && mapa && sombra.ok && sunDir.y > 0.08f;
+    const bool comSombra = sombraOn && !salas.ativa() && ritmo.atual().sombra && mapa && sombra.ok && sunDir.y > 0.08f;
     if (comSombra) {
       const Vector3 fw = Vector3Normalize(Vector3{cam.target.x - cam.position.x, 0, cam.target.z - cam.position.z});
       const Vector3 fc = Vector3Add(cam.target, Vector3Scale(fw, 60.f));
@@ -1464,6 +1574,8 @@ int main(int argc, char **argv) {
     if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f, ritmo.atual().escala); // celular: menos linhas, esticadas
     ClearBackground(Timecyc::toColor(tc.horizon));
     BeginMode3D(cam);
+    const bool dentroSala = salas.ativa(); if (dentroSala) { multidao.olho = cam.position; multidao.quadro(dt); salas.desenhar(cam, fontes.bold); player.draw(dt); }
+    else {
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     if (mapa && Cenario::comRamos) {
       Ramos::quadro(ramos, {cam.position, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), Vector3Scale(tc.ambSky, tc.ambI * 0.50f), Vector3Scale(tc.ambGround, tc.ambI * 0.50f), nevoaAtual, tc.night, simT, clarao * (1.f - 0.9f * clima.chuva()), comSombra ? &sombra.vp : nullptr, luzes.v, luzes.nv});
@@ -1506,7 +1618,7 @@ int main(int argc, char **argv) {
     }
     sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);
     gente.comecar(cam.position);
-    pets.desenhar(cam, pedestres.acessorios); pedestres.draw(carMat); socorro.draw(pedestres);
+    pets.desenhar(cam, pedestres.acessorios); pedestres.draw(carMat); socorro.draw(pedestres); policia.draw(multidao); policia.drawHeli();
     if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
     if (mapa) letreiros.desenhar(*mapa, cam, fontes.bold, std::clamp(tc.ambI * 0.35f + tc.sunI * 0.25f, 0.f, 1.f) * (1.f - tc.night * 0.5f), tc.night);
     taxi.draw(pedestres, carMat, simT);
@@ -1521,6 +1633,7 @@ int main(int argc, char **argv) {
         const float b = y + 0.25f + std::sin(simT * 3.f) * 0.12f; c.a = 235;
         DrawCylinderEx({x, b, z}, {x, b + 0.5f, z}, 0.f, 0.26f, 4, c);
       };
+      for (const Portas::Porta &q : portas.p) if (q.ok && Vector3Distance({q.x, q.y, q.z}, foco) < 60.f) seta(q.x, q.y + 2.3f, q.z, Color{90, 220, 160, 255}); // porta de um ambiente fechado
       if (frames < 5) seta(foco.x, foco.y - 60.f, foco.z, WHITE); // debaixo do chão: o driver prepara este desenho agora, não no meio do jogo
       if (alvoIdx >= 0 && transito.act[std::size_t(alvoIdx)]) seta(transito.x[std::size_t(alvoIdx)], transito.y[std::size_t(alvoIdx)] + 1.6f, transito.z[std::size_t(alvoIdx)], Color{255, 90, 60, 255}); // o carro da missão
       float bx, bz; bool tem = temMissoes && verMarcador && missoes.marcador(bx, bz);
@@ -1559,15 +1672,17 @@ int main(int argc, char **argv) {
       Luzes::fimHalos();
     }
     pneus.desenhar(cam, 1.f - 0.8f * tc.night); faiscas.desenhar();
+    }
     EndMode3D();
     if (posOn) Post::end(post, simT);
     Perfil::marca(Perfil::CENA);
     BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi}); // HUD no espaço lógico (ver gUi)
     { // ================= HUD (ui/HudJogo) =================
-      const char *dicaPerto = ee.estado == Estado::APE ? interiores.dica(player.position().x, player.position().z) : nullptr;
-      if (!dicaPerto && temCaso && ee.estado == Estado::APE && !caderno.aberto()) if (const int q = moradores.perto(pedestres, player.position().x, player.position().z); q >= 0) dicaPerto = TextFormat("[E] falar com %s", moradores.conhecido[std::size_t(q)] ? moradores.gente[std::size_t(q)].nome.c_str() : "essa pessoa");
-      if (!dicaPerto && ee.estado == Estado::APE && npcs.perto(player.position().x, player.position().z) < 0) if (const int q = vidaRua.perto(pedestres, player.position().x, player.position().z); q >= 0 && !vidaRua.baloes.falando(q)) dicaPerto = "[E] Puxar assunto";
-      if (ee.estado == Estado::APE && !interiores.dica(player.position().x, player.position().z) && !interiores.dentroDe()) if (const int b = pets.perto(player.position().x, player.position().z); b >= 0) dicaPerto = pets.dica(b);
+      buscaMapa = {procurado.ux, procurado.uz, policia.raio(), procurado.level > 0 && !policia.vendo(), policia.x.data(), policia.z.data(), policia.act.data(), Policia::N};
+      const char *dicaPerto = nullptr; const bool rua0 = ee.estado == Estado::APE && !salas.ativa(); if (salas.ativa()) { if (!hosp.ocupado()) salas.acao(player.position().x, player.position().z, &dicaPerto); } else if (rua0) { if (const int k = portas.perto(player.position().x, player.position().z); k >= 0) dicaPerto = portas.p[std::size_t(k)].texto; else dicaPerto = interiores.dica(player.position().x, player.position().z); }
+      if (!dicaPerto && temCaso && rua0 && !caderno.aberto()) if (const int q = moradores.perto(pedestres, player.position().x, player.position().z); q >= 0) dicaPerto = TextFormat("[E] falar com %s", moradores.conhecido[std::size_t(q)] ? moradores.gente[std::size_t(q)].nome.c_str() : "essa pessoa");
+      if (!dicaPerto && rua0 && npcs.perto(player.position().x, player.position().z) < 0) if (const int q = vidaRua.perto(pedestres, player.position().x, player.position().z); q >= 0 && !vidaRua.baloes.falando(q)) dicaPerto = "[E] Puxar assunto";
+      if (rua0 && !dicaPerto && !interiores.dentroDe()) if (const int b = pets.perto(player.position().x, player.position().z); b >= 0) dicaPerto = pets.dica(b);
       static Minimapa::Ponto pts[Live::MAX_EVENTOS + Moradores::N + 2]; int nPts = 0; // notícias e moradores conhecidos (laranja: já sabe o boato)
       for (int k = 0; k < nPtsNoticias; ++k) pts[nPts++] = ptsNoticias[k];
       for (const Vector2 &q : interiores.minhas) if (q.x != 0 || q.y != 0) pts[nPts++] = {q.x, q.y, Color{70, 210, 120, 255}}; // casa e garagem do jogador
@@ -1577,13 +1692,15 @@ int main(int argc, char **argv) {
                             marcX, marcZ, nVisitados, cardLugar, cardT, toast, toastT, dialogo, dialogoT, guiaAberto, guiaTopo, guiaSel,
                             gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, pts, nPts,
                             vida, dicaPerto,
-                            interiores.dentroDe() ? interiores.dentroDe() : parques.dentroDe(), interiores.dentroDe() ? interiores.tipoDentro() : "Parque", clima.chuva()};
+                            salas.ativa() ? salas.de().nome : interiores.dentroDe() ? interiores.dentroDe() : parques.dentroDe(), salas.ativa() ? salas.de().classe : interiores.dentroDe() ? interiores.tipoDentro() : "Parque",
+                            policia.aviso(), procurado.level > 0 && !policia.vendo(), &buscaMapa, divida, clima.chuva()};
       const bool falaPorCima = cardT > 0; // com o nome do lugar na tela, a fala fica por cima dele
-      if (!naCena && !falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
-      if (temCaso && !naCena && !caderno.aberto()) caderno.nomes(moradores, fontes, cam, gUi, uiW(), uiH());
+      if (salas.ativa()) salas.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
+      else if (!naCena && !falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
+      if (temCaso && !naCena && !caderno.aberto() && !salas.ativa()) caderno.nomes(moradores, fontes, cam, gUi, uiW(), uiH());
       if (!naCena) reacao.desenhar(fontes, uiW(), uiH(), Plataforma::celular(), efeitosReduzidos);
       HudJogo::desenhar(hc);
-      if (!naCena && falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
+      if (!naCena && falaPorCima && !salas.ativa()) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       if (temCaso && !naCena && !guiaAberto) { const bool cel = Plataforma::celular(); caderno.cartao(moradores, fontes, foco.x, foco.z, 14, !temMissoes ? 14.f : cel ? 128.f : 92.f, cel ? 210.f : 300.f); }
       CenaReal::desenharCartao(noticias, foco.x, foco.z, fontes, uiW(), uiH());
     }
@@ -1608,6 +1725,12 @@ int main(int argc, char **argv) {
         }
       }
     }
+    if (hosp.estado == Hospital::INTERNADO) { // os dias passando
+      DrawRectangleRec({-2, -2, uiW() + 4, uiH() + 4}, Color{8, 12, 18, 170}); const char *a = TextFormat("Dia %d de %d", std::min(hosp.dias, 1 + int(hosp.passaram / 24.f)), hosp.dias), *b = TextFormat("%02d:%02d", int(hora), int(hora * 60.f) % 60);
+      Hud::texto(fontes.bold, a, uiW() * 0.5f - Hud::largura(fontes.bold, a, 24) * 0.5f, uiH() * 0.36f, 24, WHITE, false); Hud::texto(fontes.bold, b, uiW() * 0.5f - Hud::largura(fontes.bold, b, 52) * 0.5f, uiH() * 0.44f, 52, Color{255, 212, 0, 255}, false);
+    } else if (hosp.estado == Hospital::CAINDO) DrawRectangleRec({-2, -2, uiW() + 4, uiH() + 4}, Color{90, 10, 14, 60});
+    painel.desenhar(fontes, uiW(), uiH(), Plataforma::celular());
+    trans.desenhar(fontes, uiW(), uiH());
     EndMode2D();
     Perfil::marca(Perfil::HUD);
     EndDrawing();
@@ -1617,7 +1740,7 @@ int main(int argc, char **argv) {
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
                 menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0),
                 ee.carro && duasRodas(ee.carro->type));
-    Som::mata(naMata);
+    Som::mata(naMata); Som::helice(policia.helice(foco.x, foco.z));
     Som::ambiente(ee.estado == Estado::DIRIGINDO ? 0.f : player.speed, tc.night > 0.5f);
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----
@@ -1630,6 +1753,8 @@ int main(int argc, char **argv) {
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
     if (atropelo.ligado && atropelo.fotoAgora()) { screenshot(saida, atropelo.foto); fotoNoQuadro = true; }
+    if (rotHosp.pronta) { screenshot(saida, rotHosp.foto); rotHosp.pronta = false; fotoNoQuadro = true; }
+    if (rotPol.pronta) { screenshot(saida, rotPol.foto); rotPol.pronta = false; fotoNoQuadro = true; }
     if (briga.pronta) { screenshot(saida, briga.foto); briga.pronta = false; fotoNoQuadro = true; }
     if (tombos.pronta) { screenshot(saida, tombos.foto); tombos.pronta = false; fotoNoQuadro = true; }
     if (batidas.pronta) { screenshot(saida, batidas.foto); batidas.pronta = false; fotoNoQuadro = true; }
@@ -1651,7 +1776,7 @@ int main(int argc, char **argv) {
     if (teste && !shot1 && tDrive > 2.0f) { shot1 = true; screenshot(saida, "dirigindo.png"); fotoNoQuadro = true; }
     if (teste && !shotCurva && tDrive > 3.95f) { shotCurva = true; screenshot(saida, "curva.png"); fotoNoQuadro = true; }
     if (teste && !shotMonta && ee.estado == Estado::ENTRANDO && (tMonta += dt) > 0.45f) { shotMonta = true; screenshot(saida, "entrando.png"); fotoNoQuadro = true; }
-    if (teste && saiu && !shot2) { shot2 = true; screenshot(saida, "saiu.png"); fotoNoQuadro = true; if (testeMapa) { procurado.add(2); tPerseg = simT; } }
+    if (teste && saiu && !shot2) { shot2 = true; screenshot(saida, "saiu.png"); fotoNoQuadro = true; if (testeMapa) { procurado.impor(2); tPerseg = simT; } }
     if (testeMapa && tPerseg > 0) { maxPolicia = std::max(maxPolicia, transito.police()); minDistPolicia = std::min(minDistPolicia, transito.nearestPolice(foco.x, foco.z)); }
     if (testeMapa) { maxTransito = std::max(maxTransito, transito.active()); maxPedestres = std::max(maxPedestres, pedestres.active()); }
     if (fotoLugarAgora) {
@@ -1678,7 +1803,7 @@ int main(int argc, char **argv) {
     { static const int qr = std::getenv("ATJ_RASTREAR_QUADRO") ? std::atoi(std::getenv("ATJ_RASTREAR_QUADRO")) : 200;
       if (frames == qr) Alloc::arm(20); } // diagnóstico opcional (ATJ_RASTREAR=1): pilhas das alocações a partir do quadro qr
     fotoNoQuadro = false;
-    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || briga.fim || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
+    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || (rotHosp.fim && !rotHosp.pronta) || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
     if (testeMissoes && (missoes.terminou() || missoes.missao() >= missaoAte) && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }
   }
 
@@ -1691,6 +1816,8 @@ int main(int argc, char **argv) {
   else if (roteiroCaso.ligado) code = roteiroCaso.resumo(moradores);
   else if (batidas.ligado) code = batidas.resumo();
   else if (briga.ligado) code = briga.resumo();
+  else if (rotHosp.ligado) code = rotHosp.resumo();
+  else if (rotPol.ligado) code = rotPol.resumo();
   else if (tombos.ligado) code = tombos.resumo();
   else if (movimento.ligado) code = movimento.resumo(pedestres, vidaRua.trabalhos);
   else if (atropelo.ligado) code = atropelo.resumo(pedestres, socorro);
@@ -1726,7 +1853,7 @@ int main(int argc, char **argv) {
   gente.unload();
   multidao.unload(); elenco.unload(); acessorios.unload();
   Ceu::unload(ceu); Luzes::unload(luzes);
-  serra.descarregar(); bichos.descarregar(); pets.descarregar();
+  serra.descarregar(); bichos.descarregar(); pets.descarregar(); policia.descarregar();
   UnloadShader(fog.sh); UnloadShader(fog.depth); UnloadShader(ramos.sh); Materiais::soltar(); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); pneus.soltar(); Hud::unload(fontes);
   voz.descarregar(); Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)

@@ -82,6 +82,7 @@ struct RoteiroBatidas {
     }
     if (espera > 0) { // o corpo das coisas de perto entra (5 vezes por segundo) e só então o carro é lançado
       if ((espera -= dt) > 0) return;
+      for (int i = 0; i < Traffic::N; ++i) if (const auto k = std::size_t(i); i != iCarro && tr.act[k] && std::hypot(tr.x[k] - ax, tr.z[k] - az) < 35.f) tr.liberar(p, i); // só o obstáculo medido na frente: carro cruzando estraga a medida
       carro.teleport(p, ix, m.height(ix, iz) + 0.75f, iz, rumo); p.bodies().SetLinearVelocity(carro.body, JPH::Vec3(std::sin(rumo) * V, 0, std::cos(rumo) * V));
       return;
     }

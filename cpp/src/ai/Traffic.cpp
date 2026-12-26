@@ -100,9 +100,9 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
     if (!livre) continue;
     // fora da vista: atrás da câmera, bem longe ou com um prédio na frente (não "brota" diante do jogador)
     const float vx = ex - px, vz = ez - pz, vl = std::sqrt(vx * vx + vz * vz);
-    if (!police && (vl < rmin * 0.8f || (!aVista && (vx * camF.x + vz * camF.z) / vl > 0.25f && vl < 170.f && !escondido(phys, ter, px, pz, ex, ez)))) continue;
+    if ((vl < rmin * 0.8f || (!aVista && (vx * camF.x + vz * camF.z) / vl > 0.25f && vl < 170.f && !escondido(phys, ter, px, pz, ex, ez)))) continue;
     freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0;
-    act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; edge[i] = e; 
+    act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; re[i] = 0; edge[i] = e; 
     { // quase sempre vindo para o lado do jogador: o movimento fica onde se vê, com os mesmos carros
       const float vem = (g.nodes[E.b].x - g.nodes[E.a].x) * (px - ex) + (g.nodes[E.b].z - g.nodes[E.a].z) * (pz - ez);
       const bool vai = aVista && vl < 70.f; // no enchimento, quem nasce perto já está indo embora: ninguém é atropelado ao começar
@@ -189,7 +189,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   }
   // ---- nascer / sumir ----
   int nCop = 0; for (int i = 0; i < N; ++i) nCop += act[i] && cop[i];
-  const int wantCop = w.level > 0 ? std::min(MAX_POLICE, w.level + 1) : 0;
+  if (w.level > 0) { if ((polRel -= dt) <= 0 || polE >= int(g.edges.size())) { polRel = 0.4f; polE = g.nearestEdge(polX, polZ, polT, 160.f); } } else polE = -1;
+  const int wantCop = std::min(MAX_POLICE, viaturas); // sem procurado, uma faz a ronda
   if (std::hypot(px - antesX, pz - antesZ) > SALTO) enche = ENCHE;
   antesX = px; antesZ = pz;
   if ((enche -= dt) > 0) { if (active() - nCop >= limite) enche = 0; else spawnT = 0; }
@@ -217,7 +218,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (fis[i] == AVARIADO && !cena[i] && d > 70.f && tFis[i] < -8.f && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // tombado: o guincho leva quando ninguém vê
     if (alvo[i] || cena[i]) continue; // o carro da missão / do acontecimento só sai quando quem criou manda
     if (d > ajuste.somem && !cop[i] && !fuga[i] && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // já passou e ficou para trás: volta a nascer perto
-    if (d > 280.f || (cop[i] && w.level == 0 && d > 120.f)) despawn(phys, i);
+    if (d > 280.f || (cop[i] && w.level == 0 && d > 170.f)) despawn(phys, i);
   }
   // ---- andar ----
   ++quadro;
@@ -228,7 +229,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     // LOD: civil longe só faz a IA completa a cada `passoLonge` quadros (escalonado pelo índice); nos outros, desliza
     dtAcum[i] += dtQuadro;
     if (tocou[i] > 0) { // o jogador bateu neste carro
-      if (hitCD[i] <= 0 && tocou[i] > 6.f) { hitCD[i] = 1.5f; if (cop[i]) { w.add(1); bateuViatura = 1.f; } else if (tocou[i] > 11.f) w.add(1); }
+      if (hitCD[i] <= 0 && tocou[i] > 6.f) { hitCD[i] = 1.5f; if (cop[i]) { w.add(1); w.flagrante = true; bateuViatura = 1.f; } else if (tocou[i] > 11.f) w.add(1); }
       tocou[i] = 0;
     }
     if (fis[i] != NA_FAIXA && updateSolto(phys, g, ter, i, dtQuadro)) { dtAcum[i] = 0; hitCD[i] -= dtQuadro; continue; }
@@ -243,6 +244,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     hitCD[i] -= dt;
     const RoadGraph::Edge &E = g.edges[std::size_t(edge[i])];
     const int pq = persegue[i] >= 0 && act[std::size_t(persegue[i])] ? persegue[i] : -1; // viatura atrás de um carro em fuga
+    const bool policial = cop[i] && pq < 0 && w.level > 0; const float dp = policial ? std::hypot(x[i] - polX, z[i] - polZ) : 1e9f; // até onde ela acha que o jogador está
     const bool chase = (cop[i] && (w.level > 0 || pq >= 0)) || alvo[i] || fuga[i]; // viatura · alvo / fuga indo ao destino
     const CarSpec &sp = carSpec(type[i]);
     const bool pesado = type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO;
@@ -265,6 +267,16 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       if (d < 90.f) for (int k = 0; k < nPed; ++k) if (pedAct[k]) test(pedX[k], pedZ[k], 0.9f, 0.45f, -3);
     }
     if (vao < ajuste.folga) target = 0; else if (vao < alcance) target = std::min(target, (vao - ajuste.folga) * 1.1f + 0.4f);
+    chegou[i] = false;
+    if (policial && edge[i] == polE && (cv < 0 || !polVisto)) { // na rua do alvo: freia para parar ao lado dele
+      const float len = g.edges[std::size_t(polE)].len, resta = (dir[i] > 0 ? polT : len - polT) - t[i];
+      if (resta > 0) target = std::min(target, std::sqrt(2.f * ajuste.freada * std::max(0.f, resta - 6.f))); else if (resta > -30.f) target = 0;
+      chegou[i] = resta < 9.f && resta > -34.f && speed[i] < 1.6f;
+    }
+    if (policial && !polVisto && dp < 16.f) target = 0; // chegou onde ele foi visto: para e os policiais descem
+    else if (policial && cv < 0 && polVisto && dp < 40.f) { // a pé: para antes, não atropela; parou perto, fica
+      if (dp < 28.f && speed[i] < 1.6f) { target = 0; chegou[i] = true; } else target = std::min(target, std::sqrt(2.f * ajuste.freada * std::max(0.f, dp - 11.f)));
+    }
     if (freio[i]) target = 0; // o jogador fechou o alvo
     for (int k = 0; k < MAX_ZONAS; ++k) // zona de lentidão (acontecimento real): trânsito pesado
       if (zr[k] > 0 && !cop[i] && !fuga[i] && (x[i] - zx[k]) * (x[i] - zx[k]) + (z[i] - zz[k]) * (z[i] - zz[k]) < zr[k] * zr[k]) target = std::min(target, zv[k]);
@@ -298,6 +310,14 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       travado[i] += dt;
       if (quem == -2 && travado[i] > 2.5f && std::fmod(travado[i], 4.f) < 0.5f && d < 30.f) buzinando = 0.3f;
     } else if (speed[i] > 1.5f || noSinal) travado[i] = std::max(0.f, travado[i] - (forcando ? 3.f * dt : ajuste.impaciencia));
+    if (re[i] > 0) { // presa: ré pela própria faixa, abrindo espaço, e tenta de novo
+      re[i] -= dt; speed[i] = 0; const float a = std::min(2.8f * dt, t[i]); t[i] -= a; wheelRot[i] -= a / carSpec(type[i]).wheelR; freando[i] = false; pose(i, g, ter, dt);
+      phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
+      if (re[i] <= 0) { repath[i] = 0; re[i] = -7.f; } // negativo: tempo para tentar passar antes de dar ré de novo
+      continue;
+    }
+    re[i] = std::min(0.f, re[i] + dt);
+    if (policial && re[i] == 0 && travado[i] > 2.4f && quem != -2 && dp > 14.f && t[i] > 2.f) { re[i] = 1.7f; ++res; travado[i] = ajuste.impaciencia + 0.6f; continue; }
     if (forcando) target = std::min(target, 2.5f);
     if (fis[i] == VOLTANDO) target = std::min(target, 4.f);
     freando[i] = target < speed[i] - 0.8f || (speed[i] < 0.3f && target < 0.3f);
@@ -309,8 +329,11 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (chase && (repath[i] -= dt) <= 0) {
       repath[i] = 1.5f;
       const int from = int(dir[i] > 0 ? E.b : E.a);
-      const int to = (alvo[i] || fuga[i]) ? dest[i] : pq >= 0 ? g.nearestNode(x[std::size_t(pq)], z[std::size_t(pq)]) : g.nearestNode(px, pz);
-      pathLen[i] = g.astar(from, to, path[i].data(), PATH, 5000); pathPos[i] = pathLen[i] - 1; // caminho vem do fim para o começo
+      const int to = (alvo[i] || fuga[i]) ? dest[i] : pq >= 0 ? g.nearestNode(x[std::size_t(pq)], z[std::size_t(pq)]) : polE < 0 ? g.nearestNode(polX, polZ) : int(g.edges[std::size_t(polE)].b); // sempre a mesma ponta da rua do alvo (trocar no meio fazia a viatura rodar o quarteirão); dali, ou passando por ela, entra na rua
+      pathLen[i] = g.astar(from, to, path[i].data(), PATH, 5000);
+      if (policial && polE >= 0 && pathLen[i] == 0) pathLen[i] = g.astar(from, g.nearestNode(polX, polZ), path[i].data(), PATH, 5000); // rua solta da malha: o cruzamento mais perto
+      if (policial && pathLen[i] == 0 && d > 60.f) { despawn(phys, i); continue; } // nasceu num trecho sem ligação com o alvo: outra vem por outro lado
+      pathPos[i] = pathLen[i] - 1; // caminho vem do fim para o começo
     }
     while (t[i] >= g.edges[std::size_t(edge[i])].len) {
       const RoadGraph::Edge &C = g.edges[std::size_t(edge[i])];
@@ -323,6 +346,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
         const RoadGraph::Node &Nd = g.nodes[nd];
         for (std::uint32_t k = Nd.first; k < Nd.first + Nd.count && nxt >= 0; ++k) { const RoadGraph::Edge &O = g.edges[g.adj[k]]; if (int(O.a == nd ? O.b : O.a) == nxt) ne = int(g.adj[k]); }
       }
+      if (ne < 0 && policial && polE >= 0 && edge[i] != polE && (g.edges[std::size_t(polE)].a == nd || g.edges[std::size_t(polE)].b == nd)) ne = polE;
       if (ne < 0) ne = nextEdge(g, i, px, pz);
       if (ne < 0) { dir[i] = -dir[i]; t[i] = 0; break; } // rua sem saída: volta
       const RoadGraph::Edge &O = g.edges[std::size_t(ne)];
@@ -334,7 +358,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       const float vx = x[std::size_t(pq)] - x[i], vz = z[std::size_t(pq)] - z[i], vl = std::sqrt(vx * vx + vz * vz) + 1e-6f;
       x[i] += vx / vl * std::min(speed[i] * dt, std::max(0.f, vl - 5.f)); z[i] += vz / vl * std::min(speed[i] * dt, std::max(0.f, vl - 5.f));
       yaw[i] = std::atan2(vx, vz); y[i] = ter.height(x[i], z[i]) + LIFT;
-    } else if (chase && !alvo[i] && !fuga[i] && pq < 0 && d < 25.f) {
+    } else if (chase && !alvo[i] && !fuga[i] && pq < 0 && polVisto && d < 25.f) {
       const float vx = px - x[i], vz = pz - z[i], vl = std::sqrt(vx * vx + vz * vz) + 1e-6f;
       x[i] += vx / vl * std::min(speed[i] * dt, std::max(0.f, vl - 4.5f)); z[i] += vz / vl * std::min(speed[i] * dt, std::max(0.f, vl - 4.5f));
       yaw[i] = std::atan2(vx, vz); y[i] = ter.height(x[i], z[i]) + LIFT;
@@ -374,7 +398,7 @@ void Traffic::desenharCarro(int i, const Material &mat, bool longe, bool rodas, 
     }
   }
   if (giroflex && (cop[i] || ty == CarType::VIATURA || ty == CarType::AMBULANCIA)) { // giroflex: vermelho e azul alternando; apagado em ronda
-    const bool ligado = cop[i] || ty == CarType::AMBULANCIA; const float yb = s.roof + 0.08f;
+    const bool ligado = (cop[i] && (alerta || parado[i] || persegue[i] >= 0)) || ty == CarType::AMBULANCIA; const float yb = s.roof + 0.08f;
     DrawMesh(ligado && flash ? sirenR : sirenOff, mat, MatrixMultiply(MatrixTranslate(-0.3f, yb, -0.2f), M));
     DrawMesh(ligado && !flash ? ty == CarType::AMBULANCIA ? sirenR : sirenB : sirenOff, mat, MatrixMultiply(MatrixTranslate(0.3f, yb, -0.2f), M));
   }
@@ -437,7 +461,7 @@ int Traffic::spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float px
   if (i < 0) { i = 0; for (int k = 0; k < N; ++k) if (!cop[k]) { i = k; break; } } // sem vaga: reaproveita um civil
   float tt; const int e = g.nearestEdge(px, pz, tt, 120.f);
   if (e < 0) return -1;
-  act[i] = true; cop[i] = false; alvo[i] = true; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; edge[i] = e; dir[i] = 1; t[i] = tt; speed[i] = 8;
+  act[i] = true; cop[i] = false; alvo[i] = true; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; re[i] = 0; edge[i] = e; dir[i] = 1; t[i] = tt; speed[i] = 8;
   type[i] = CarType::ESPORTIVO; freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0; mesh[i] = 0; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);
   vestir(phys, i);
@@ -457,7 +481,7 @@ int Traffic::spawnParado(Physics &phys, RoadGraph &g, const Terrain &ter, float 
   if (e < 0) return -1;
   if (act[i]) despawn(phys, i);
   const RoadGraph::Edge &E = g.edges[std::size_t(e)];
-  act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = true; cena[i] = true; parado[i] = true; fuga[i] = false; persegue[i] = -1;
+  act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = true; cena[i] = true; parado[i] = true; fuga[i] = false; persegue[i] = -1; re[i] = 0;
   edge[i] = e; dir[i] = 1; t[i] = std::clamp(tt + frente, 0.f, E.len); speed[i] = 0;
   type[i] = police ? CarType::VIATURA : CarType(int(frand() * 6.99f)); mesh[i] = int(frand() * (N_CORES - 0.01f)); pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);

@@ -793,3 +793,20 @@ Fotos: `logs/coletados/rodada30-reacoes.jpg`. Site local no WebKit com identidad
 
 Fotos: `logs/coletados/rodada31-npcs.jpg`. As falas novas têm voz sintética gravada (tools/voz/gerar.py). Não testado: aparelho de verdade e o som "de ouvido".
 
+
+## Rodada 32 — 2026-12-26 — Parte 2: polícia refeita
+
+- `game/Policia` (novo) no lugar da regra antiga: crime só conta visto por policial ou ligado por testemunha; estados patrulha, investigar, perseguir, cercar, procurar e desistir; a polícia vai à última posição conhecida (círculo no radar), nunca à posição real.
+- 1 estrela manda parar e não atira; 2 persegue a pé e prende; 3 fecha a rua; 4 traz helicóptero; 5, equipe tática. Policiais usam cobertura.
+- Render-se (E): algema, delegacia, multa menor. Trocar de roupa ou de carro sem ser visto encurta a busca. O jogador não tem arma no jogo: não há o que perder.
+- **Viatura rodando em volta sem chegar** (60 a 125 m): o destino alternava entre as pontas da rua e a ré se repetia. Agora o destino é fixo na rua do alvo, há pausa de 7 s entre rés e viatura sem caminho sai de cena longe da vista. Nascem a mais de 55 m.
+- Seis modelos novos de pessoa, todos adultos (policiais, tático, médico, piloto, comissária).
+- **Teste novo:** `bairro_policia`. Foto: `logs/coletados/rodada32-policia.jpg`.
+
+## Rodada 33 — 2026-12-26 — Parte 3: morte e hospital
+
+- Câmera lenta, tela escura e o jogador acorda na cama. Leve: R$ 60 e alta. Grave: 1 a 5 dias; "Ficar internado" (vida cheia, conta menor) ou "Pagar e sair agora" (60% da vida). Sem dinheiro vira dívida.
+- Os dias passam de verdade: relógio, data, clima e prazo das missões; dia e hora agora ficam no jogo salvo (arquivo antigo continua abrindo).
+- Hospital entrável: recepção, espera, corredor, quatro quartos e emergência; até 26 pessoas no celular; tosse, gente mancando, médicos em ronda, ambulância chegando.
+- Corrigido olhando as fotos: paciente deitado ao contrário, câmera acima do teto, porta no meio da avenida, parede sem sombra, texto do painel em cima da linha de baixo.
+- **Teste novo:** `internacao`. Foto: `logs/coletados/rodada33-hospital.jpg`. Não testado: aparelho de verdade e o som "de ouvido".

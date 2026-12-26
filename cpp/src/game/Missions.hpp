@@ -57,6 +57,8 @@ public:
   void update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus);
   void onEvent(const Event &e, MissionCmd &cmd);
   void pularEtapa(); // testes
+  /** O jogador ficou dias internado: missão com prazo volta ao último ponto; as outras esperam. */
+  void diasPassaram(EventBus<> &bus) { if (iniciada && !fim && pausa <= 0 && cur.prazo > 0) falhar("o prazo passou enquanto você estava internado", bus); }
   /** Ponto de jogo com nome (ex.: "caixa", "dom", "casa") que o roteiro usa como `lugar`. */
   void definirPonto(const char *id, float x, float z);
   struct Ponto { std::string id; float x, z; };

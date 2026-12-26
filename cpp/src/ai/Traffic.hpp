@@ -12,12 +12,15 @@ class Terrain;
 class Multidao;
 class Semaforos;
 
-/** Procurado (estrelas 0–5): sobe com crimes, desce quando a polícia perde o rastro. Dados simples, sem classe-mãe. */
+/** Procurado (estrelas 0–5). `add` só REGISTRA o crime: a estrela sobe quando a polícia vê ou uma testemunha liga (game/Policia). */
 struct Wanted {
   int level = 0;
-  float semPolicia = 0; // s sem viatura por perto
   float cercado = 0;    // s parado com viatura colada (3 s = preso)
-  void add(int n) { level = level + n > 5 ? 5 : level + n; semPolicia = 0; }
+  int pendente = 0; bool flagrante = false; // crime que a polícia ainda não sabe · foi contra ela (não precisa de testemunha)
+  float ux = 0, uz = 0; // última posição conhecida do jogador
+  void add(int n) { pendente = pendente + n > 5 ? 5 : pendente + n; }
+  /** Estrelas direto, sem testemunha (missões e testes). */
+  void impor(int n) { level = n > 5 ? 5 : n; pendente = 0; }
 };
 
 /**
@@ -84,6 +87,10 @@ public:
   const Semaforos *sinais = nullptr;          // semáforos (nulo = sem)
   /** Pedestres que os motoristas respeitam (arrays do Peds, sem cópia). */
   const float *pedX = nullptr, *pedZ = nullptr; const bool *pedAct = nullptr; int nPed = 0;
+  // ---- pedidos da polícia (game/Policia) ----
+  int viaturas = 1; bool alerta = false, polVisto = false; float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
+  std::array<bool, N> chegou{}; // a viatura está no ponto da rua mais perto de (polX, polZ): os policiais descem ali
+  std::array<float, N> re{}; int res = 0;     // s dando ré depois de ficar presa · quantas vezes (teste)
   float buzinando = 0;                        // s: algum motorista preso atrás do jogador está buzinando perto
   /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */
   bool vemCarro(float px, float pz, float seg) const;
@@ -147,6 +154,7 @@ public:
   std::array<JPH::BodyID, N> body{};
   std::array<std::array<int, PATH>, N> path{};
 private:
+  int polE = -1; float polT = 0, polRel = 0; // aresta e ponto dela mais perto do alvo da polícia (refeito a cada 0,4 s)
   void soltarDaFaixa(Physics &phys, int i);
   /** Um quadro de quem está solto ou avariado. true = não roda a IA neste quadro. */
   bool updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt);

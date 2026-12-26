@@ -10,6 +10,8 @@ class Traffic;
 namespace Minimapa {
 /** Ponto extra no minimapa (ex.: notícia real): posição no mundo e cor; fica preso na borda se estiver longe. */
 struct Ponto { float x, z; Color c; };
+/** Procura da polícia: círculo na última posição conhecida e policiais a pé. */
+struct Busca { float x = 0, z = 0, r = 0; bool ativa = false; const float *px = nullptr, *pz = nullptr; const bool *act = nullptr; int n = 0; };
 void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT,
-              float cx, float cy, float R, const Ponto *pontos = nullptr, int nPontos = 0);
+              float cx, float cy, float R, const Ponto *pontos = nullptr, int nPontos = 0, const Busca *busca = nullptr);
 }

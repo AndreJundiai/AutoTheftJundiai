@@ -85,8 +85,8 @@ void desenhar(const Ctx &c) {
   for (int st = 0; st < 5; ++st) {
     const float er = cel ? 9.5f : 13.f, sx = cel ? W - 18 - er - (4 - st) * 24.f : W - 156 + st * 30.f, sy = cel ? 28.f : 30.f;
     Hud::estrela(sx + 1.5f, sy + 1.5f, er, Color{0, 0, 0, 110});
-    const bool on = st < procurado.level, pisca = on && procurado.semPolicia < 1.f && int(simT * 3) % 2;
-    Hud::estrela(sx, sy, er, on ? (pisca ? Color{255, 255, 255, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
+    const bool on = st < procurado.level, pisca = on && c.procurando && int(simT * 3) % 2;
+    Hud::estrela(sx, sy, er, on ? (pisca ? Color{120, 112, 80, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
   }
   { const char *rs = Hud::reais(dinheiro); const float tm = cel ? 22.f : 30.f; Hud::texto(FB, rs, W - (cel ? 18 : 22) - Hud::largura(FB, rs, tm), cel ? 44.f : 52.f, tm, Color{120, 214, 96, 255}); }
   { // vida: barra embaixo do dinheiro (vermelha quando baixa)
@@ -94,6 +94,12 @@ void desenhar(const Ctx &c) {
     const float v = std::fmax(0.f, std::fmin(1.f, c.vida / 100.f));
     DrawRectangleRounded({bx - 2, by - 2, bw + 4, bh + 4}, 0.5f, 6, Color{0, 0, 0, 150});
     DrawRectangleRounded({bx, by, bw * v, bh}, 0.5f, 6, v < 0.3f ? Color{226, 64, 52, 255} : Color{232, 88, 96, 255});
+  }
+  if (c.divida > 0.5f) { const char *q = TextFormat("dívida %s", Hud::reais(c.divida)); const float tm = cel ? 11.f : 13.f; Hud::texto(FB, q, W - (cel ? 18 : 22) - Hud::largura(FB, q, tm), cel ? 72.f : 126.f, tm, Color{255, 140, 110, 255}); }
+  if (c.avisoPolicia) { // o que a polícia está fazendo (topo, centro)
+    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 116.f) : (cel ? 18.f : 50.f);
+    DrawRectangleRounded({xp, yp, lw, tm + 14}, 0.4f, 6, Color{20, 34, 70, 215}); DrawRectangleRec({xp + 8, yp + tm + 10, lw - 16, 2}, int(simT * 3) % 2 ? Color{230, 60, 60, 255} : Color{70, 120, 255, 255});
+    Hud::texto(FB, c.avisoPolicia, xp + 13, yp + 6, tm, WHITE, false);
   }
   // nome do lugar em que o jogador entrou (prédio explorável)
   if (c.lugarDentro) {
@@ -219,8 +225,8 @@ void desenhar(const Ctx &c) {
   const bool guiaTela = cel && guiaAberto; // celular: o Guia ocupa a tela; minimapa, rua e velocímetro saem
   if (!guiaTela && grafo.edges.size() && !c.escondeMinimapa) {
     const float hd = ee.estado == Estado::DIRIGINDO ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
-    if (cel) Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, W - 14 - 60.f, 104 + 60.f, 60.f, c.pontos, c.nPontos); // topo, direita, 120 px
-    else Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f, c.pontos, c.nPontos);
+    if (cel) Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, W - 14 - 60.f, 104 + 60.f, 60.f, c.pontos, c.nPontos, c.busca); // topo, direita, 120 px
+    else Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f, c.pontos, c.nPontos, c.busca);
   }
   if (mapa && !guiaTela) {
     if ((ruaT -= dt) <= 0) { ruaT = 0.5f; const char *n = mapa->nomeRua(foco.x, foco.z); std::snprintf(rua, c.ruaCap, "%s", n ? n : "Jundiaí"); }

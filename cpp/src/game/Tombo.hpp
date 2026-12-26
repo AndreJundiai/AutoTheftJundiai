@@ -37,6 +37,8 @@ public:
     pl.clipeForcado = Multidao::LEVANTAR; pl.faseForcada = u < 1.f ? u : 1.f;
     if (u >= 1.f) { fase = NADA; folga = 2.5f; pl.clipeForcado = -1; }
   }
+  /** Levado para outro lugar no meio do tombo (delegacia, hospital): fica de pé na hora. */
+  void cancelar(Player &pl, Corpos &corpos) { if (k >= 0) corpos.soltar(k); k = -1; if (fase != NADA) { pl.solto = false; pl.clipeForcado = -1; } fase = NADA; folga = 2.5f; }
 private:
   enum Fase { NADA, SOLTO, LEVANTANDO } fase = NADA;
   void comecarALevantar(Player &pl) { fase = LEVANTANDO; t = quieto = 0; pl.clipeForcado = Multidao::LEVANTAR; pl.faseForcada = 0; }

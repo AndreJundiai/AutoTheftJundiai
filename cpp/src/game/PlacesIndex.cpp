@@ -13,6 +13,12 @@ bool PlacesIndex::get(int i, float &x, float &z) const {
   x = pos[std::size_t(i)].x; z = pos[std::size_t(i)].z;
   return true;
 }
+bool PlacesIndex::publico(int tipo, float &x, float &z) const {
+  std::lock_guard<std::mutex> lk(m); float bd = 1e18f; int b = -1;
+  for (int i = 0; i < nPub; ++i) if (pub[i].tipo == tipo) { const float d = (pub[i].x - x) * (pub[i].x - x) + (pub[i].z - z) * (pub[i].z - z); if (d < bd) { bd = d; b = i; } }
+  if (b < 0) return false;
+  x = pub[b].x; z = pub[b].z; return true;
+}
 int PlacesIndex::found() const { std::lock_guard<std::mutex> lk(m); int n = 0; for (const P &p : pos) n += p.ok; return n; }
 
 bool PlacesIndex::doOsm(long long way, bool baixar, double &lon, double &lat) {
@@ -51,11 +57,19 @@ void PlacesIndex::run() {
         const MVT::Value *nm = L->prop(f, "@name");
         if (f.type != 1 || !nm || nm->kind != MVT::Value::STR) continue;
         const int i = guia.match(nm->s);
-        if (i < 0) continue;
+        int tp = -1;
+        if (cat && nPub < MAX_PUB) { // hospital e delegacia de verdade, pelo mesmo critério que abre o prédio (ChunkBuilder)
+          const MVT::Value *ct = L->prop(f, "basic_category");
+          tp = cat->tipoDe(ct && ct->kind == MVT::Value::STR ? ct->s : std::string(), Guia::semAcento(nm->s));
+          if (tp >= 0 && cat->tipos[std::size_t(tp)].id != "hospital" && cat->tipos[std::size_t(tp)].id != "delegacia") tp = -1;
+        }
+        if (i < 0 && tp < 0) continue;
         MVT::geometry(f, pts);
         if (pts.empty() || pts[0].empty()) continue;
         const double lon = TileMath::x2lon(tx + double(pts[0][0].x) / L->extent, z), lat = TileMath::y2lat(ty + double(pts[0][0].y) / L->extent, z);
         float x, zz; proj.toXZ(lon, lat, x, zz);
+        if (tp >= 0) { std::lock_guard<std::mutex> lk(m); if (nPub < MAX_PUB) pub[nPub++] = {tp, x, zz}; }
+        if (i < 0) continue;
         const Lugar &Lg = guia.lugares[std::size_t(i)];
         const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;
         if ((Lg.raioKm > 0 && dc > Lg.raioKm) || (Lg.raioMinKm > 0 && dc < Lg.raioMinKm)) continue;

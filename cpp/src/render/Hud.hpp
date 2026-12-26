@@ -50,7 +50,7 @@ inline float quebrar(const Font &f, const char *s, float x, float y, float w, fl
   float yy = y;
   const char *p = s;
   while (*p) {
-    const char *fim = p; while (*fim && *fim != ' ') ++fim; // próxima palavra
+    const char *fim = p; while (*fim && *fim != ' ' && *fim != '\n') ++fim; // próxima palavra
     char teste[512]; const std::size_t lw = std::size_t(fim - p);
     if (nl + 1 + lw >= sizeof teste) break;
     std::memcpy(teste, linha, nl); std::size_t nt = nl;
@@ -60,6 +60,7 @@ inline float quebrar(const Font &f, const char *s, float x, float y, float w, fl
       linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, sombra);
       yy += tam * 1.22f; std::memcpy(linha, p, lw); nl = lw;
     } else { std::memcpy(linha, teste, nt); nl = nt; }
+    if (*fim == '\n') { linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, sombra); yy += tam * 1.22f; nl = 0; } // quebra pedida
     p = *fim ? fim + 1 : fim;
   }
   if (nl) { linha[nl] = 0; if (desenhar) texto(f, linha, x, yy, tam, c, sombra); yy += tam * 1.22f; }

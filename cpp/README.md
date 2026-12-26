@@ -87,6 +87,12 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   normais. O tempo de quadro aqui (~75 ms) é do desenho por software de ~800 mil triângulos; numa placa de vídeo comum
   isso é rápido. **LOD** (menos detalhe longe) e instancing de janelas ficam para a fase 3/5 (celular).
 
+## Polícia, hospital e ambientes fechados (pedido em 9 partes)
+- **Polícia** (`game/Policia`): o crime só conta se um policial vir ou uma testemunha ligar. Patrulha → investigar → perseguir → cercar → procurar → desistir, sempre pela última posição vista. Ajustes em `AjustePolicia`.
+- **Hospital** (`game/Hospital`): queda leve tem alta na hora; grave, internação de 1 a 5 dias. Ajustes em `aj`. O que falta em dinheiro vira dívida, guardada no jogo salvo com o dia e a hora.
+- **Ambientes fechados** (`world/Salas` = plantas, `game/Salas` = vida): um por vez, montado ao entrar e liberado ao sair; a cidade espera enquanto isso. Portas em `game/Portas`, escolhas em `ui/Painel`.
+- Onde este texto e o da Fase 3 discordarem sobre polícia, vale este.
+
 ## Fase 3: trânsito, pedestres, polícia, LOD e placas — PRONTA
 
 - **Malha viária** (`ai/RoadGraph`) das ruas reais carregadas: nós nas pontas (cruzamentos se ligam sozinhos), grade
@@ -272,7 +278,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · N caderno da fofoca · H buzina · V câmera · mouse câmera · Esc ou P pausa
+# E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · N caderno da fofoca · H buzina · V câmera · mouse câmera · Esc ou P pausa
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 

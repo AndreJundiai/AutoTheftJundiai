@@ -26,7 +26,7 @@ bool cortaCirculo(Vector2 &p, Vector2 &q, Vector2 c, float R) {
 }
 /** Minimapa REDONDO (como o do jogo JS): ruas reais girando com a câmera, viaturas piscando, alvo e destino. */
 void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT,
-                     float cx, float cy, float R, const Ponto *pontos, int nPontos) {
+                     float cx, float cy, float R, const Ponto *pontos, int nPontos, const Busca *busca) {
   const float k = R / 240.f, cs = std::cos(yaw), sn = std::sin(yaw);
   auto tela = [&](float x, float z) { const float dx = x - px, dz = z - pz; return Vector2{cx + (dx * cs - dz * sn) * k, cy + (dx * sn + dz * cs) * k}; };
   const Vector2 C{cx, cy};
@@ -40,6 +40,14 @@ void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float y
     DrawLineEx(p, q, std::fmax(2.f, e.w * k * 0.9f), e.w >= 9 ? Color{196, 200, 206, 255} : Color{120, 132, 140, 255});
   }
   const bool pisca = int(simT * 4) % 2;
+  if (busca) {
+    if (busca->ativa) { // última posição conhecida: o jogador precisa sair deste círculo
+      const Vector2 p = tela(busca->x, busca->z); const float r = busca->r * k;
+      for (int i = 0; i < 40; ++i) { const float a0 = float(i) * PI / 20.f, a1 = a0 + PI / 20.f; Vector2 u{p.x + std::cos(a0) * r, p.y + std::sin(a0) * r}, v{p.x + std::cos(a1) * r, p.y + std::sin(a1) * r}; if (cortaCirculo(u, v, C, R - 3)) DrawLineEx(u, v, 2.5f, i % 2 == int(pisca) ? Color{255, 70, 60, 255} : Color{80, 130, 255, 255}); }
+      if (std::hypot(p.x - cx, p.y - cy) < R - 6) { DrawCircleV(p, 3.5f, Color{255, 90, 70, 255}); DrawCircleLinesV(p, 6.f, Color{255, 90, 70, 255}); }
+    }
+    for (int i = 0; i < busca->n; ++i) if (busca->act[i]) { const Vector2 p = tela(busca->px[i], busca->pz[i]); if (std::hypot(p.x - cx, p.y - cy) < R - 5) DrawCircleV(p, 3.f, Color{90, 150, 255, 255}); }
+  }
   for (int i = 0; i < Traffic::N; ++i) if (tr.act[std::size_t(i)] && (tr.cop[std::size_t(i)] || tr.alvo[std::size_t(i)])) {
     const Vector2 p = tela(tr.x[std::size_t(i)], tr.z[std::size_t(i)]);
     if (std::hypot(p.x - cx, p.y - cy) > R - 5) continue;

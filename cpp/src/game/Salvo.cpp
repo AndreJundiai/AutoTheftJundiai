@@ -1,6 +1,8 @@
 #include "game/Salvo.hpp"
 #include "raylib.h"
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -10,6 +12,9 @@ static bool lerDe(const std::string &arquivo, Dados &d) {
   if (!txt) return false;
   Dados n; char id[48] = "", dec[400] = "";
   const int lidos = std::sscanf(txt, "missao=%d dinheiro=%f visitados=%llu id=%47s decisoes=%399s", &n.missao, &n.dinheiro, &n.visitados, id, dec);
+  if (const char *q = std::strstr(txt, " divida=")) n.divida = float(std::atof(q + 8)); // campo novo: arquivos antigos não têm
+  if (const char *q = std::strstr(txt, " dia=")) n.dia = std::atoi(q + 5);
+  if (const char *q = std::strstr(txt, " hora=")) n.hora = float(std::atof(q + 6));
   UnloadFileText(txt);
   if (lidos < 2) return false;
   n.id = id; n.decisoes = dec; d = n;
@@ -21,7 +26,7 @@ bool ler(const std::string &arquivo, Dados &d) { return lerDe(arquivo, d) || ler
 bool gravar(const std::string &arquivo, const Dados &d) {
   const std::string novo = arquivo + ".novo";
   char linha[640];
-  std::snprintf(linha, sizeof linha, "missao=%d dinheiro=%.2f visitados=%llu id=%s%s%s\n", d.missao, double(d.dinheiro), d.visitados, d.id.c_str(), d.decisoes.empty() ? "" : " decisoes=", d.decisoes.c_str());
+  std::snprintf(linha, sizeof linha, "missao=%d dinheiro=%.2f visitados=%llu id=%s%s%s divida=%.2f dia=%d hora=%.2f\n", d.missao, double(d.dinheiro), d.visitados, d.id.c_str(), d.decisoes.empty() ? "" : " decisoes=", d.decisoes.c_str(), double(d.divida), d.dia, double(d.hora));
   if (!SaveFileText(novo.c_str(), linha)) return false;
   Dados volta; // confere antes de trocar: disco cheio pode gravar só um pedaço
   if (!lerDe(novo, volta) || !(volta == d)) return false;
