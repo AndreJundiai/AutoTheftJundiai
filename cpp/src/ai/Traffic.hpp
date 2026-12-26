@@ -52,6 +52,7 @@ struct AjusteTransito {
   float nasceDe = 60.f, nasceAte = 170.f, somem = 150.f; // m do jogador: anel onde os carros nascem; além de `somem`, atrás da câmera, saem de cena
   float vemPara = 0.8f;     // chance de nascer andando para o lado do jogador
   float puxa = 0.7f, puxaDe = 80.f; // longe do jogador (m), as esquinas que trazem para cá valem mais
+  float passagem = 0.9f, passagemDe = 45.f, meioDaRua = 1.5f; // sirene atrás ou vindo: m que os carros chegam para a direita, a partir de que distância; m que a viatura vai para o meio
   float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar
 };
 
@@ -90,6 +91,7 @@ public:
   // ---- pedidos da polícia (game/Policia) ----
   int viaturas = 1; bool alerta = false, polVisto = false, chamada = false; /* vai até (polX, polZ) sem perseguir ninguém */ float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
   std::array<bool, N> chegou{}; // a viatura está no ponto da rua mais perto de (polX, polZ): os policiais descem ali
+  std::array<float, N> cede{};                // m para a direita da faixa: dando passagem (viatura: negativo, pelo meio da rua)
   std::array<float, N> re{}; int res = 0;     // s dando ré depois de ficar presa · quantas vezes (teste)
   float buzinando = 0;                        // s: algum motorista preso atrás do jogador está buzinando perto
   /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */

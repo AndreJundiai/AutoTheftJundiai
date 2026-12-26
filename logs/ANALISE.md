@@ -894,3 +894,10 @@ Da mais grave à mais leve:
 - **CI 69, "básico":** a máquina do GitHub parou de responder ao compilar, antes dos testes. A compilação usava `-j` sem limite; agora usa 4 tarefas.
 - **Carros parados do aeroporto:** podiam cair na frente da porta de uma loja vizinha, porque só a porta do terminal era conferida. Os que ficariam na frente não são mais criados.
 - **Táxi na porta (`bairro_aeroporto`, 1 falha local):** o táxi, e também o guincho do celular, podia ser posto em cima de um carro do trânsito. A vaga agora é liberada antes (`Traffic::limpar`). Depois disso, 3 de 3 rodadas passaram; a ligação com a falha é provável, não provada.
+
+### Viatura presa no trânsito (achado na bateria final da rodada 39)
+
+- **Sintoma:** o teste do celular reprovou uma vez: "viatura em 120 s". Repetido 4 vezes juntas, falhou 2.
+- **Causa medida:** a viatura nascia e vinha, mas ficava parada na fila (0 a 3 m/s, de 46 m a 28 m em 110 s), porque ninguém dava passagem à sirene.
+- **Correção (`ai/Traffic`):** quem está à frente da sirene, nos dois sentidos, encosta à direita e reduz; a viatura passa pelo meio. Ajustes: `passagem`, `passagemDe`, `meioDaRua`.
+- **Depois:** 4 de 4, chegada em 9, 14, 10 e 9 s.
