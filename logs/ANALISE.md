@@ -907,3 +907,18 @@ Da mais grave à mais leve:
 - **Sintoma:** `bairro_aeroporto` estourou 600 s na bateria. Nas repetições, o toque do "E" se perdeu em 2 de 3 rodadas (balcão de trabalho e portão); numa segunda leva, o táxi não foi pego em 1 de 3.
 - **Por que estourava:** depois da falha, um passo recomeçava para sempre, e o teste desenhava cenas inteiras que não viravam foto. Agora o passo tem limite e só se desenha perto da foto: o voo, que levava uns 4 minutos para chegar, chega em 85 s.
 - **A causa do "E" perdido e do táxi não foi encontrada.** Nas 6 rodadas seguintes o "E" não se perdeu; nas 3 últimas, nada falhou. O teste agora toca o "E" outra vez, como faria uma pessoa, e escreve no log o painel, a ação ao alcance e a distância do táxi quando isso acontece (linhas "sem trabalho", "portão não respondeu" e "taxi a").
+
+### Teste da polícia reprovado no CI 70 (`bairro_policia`)
+
+- **Fuga:** depois de visto, o teste fugia sempre na mesma diagonal de 92 m e às vezes caía na frente de outra viatura (20 vezes seguidas no CI; 1 falha em 3 aqui). Agora foge para o lado com menos viaturas, como uma pessoa. O que é conferido não mudou. Depois: 8 de 8 nesse item, com 4 a 12 fugas.
+- **"Viatura nasceu a 49 m" (mínimo 55):** erro de medição. O teste parava enquanto o mapa carregava; a viatura nascia a 90 m, andava, e só era notada depois. O primeiro quadro de cada caso não conta mais.
+
+## Rodada 40: sistema de viagem, etapa 1 (receita, gerador e 40 cidades)
+
+- **Como funciona:** cada cidade é uma receita pequena (`cpp/data/cidades/<id>.json`); `viagem/CityGenerator` constrói dela relevo, água, avenidas, ruas, prédios e lojas, sempre iguais para a mesma semente. Trânsito, pessoas, polícia, hospital e lojas são os mesmos sistemas de Jundiaí.
+- **Escolha:** botão CIDADE na tela de título abre a lista. Só em modo de teste (`debug` em `cpp/data/viagem.json`); passagem, voo e jogo salvo são das próximas etapas.
+- **Primeira viagem grátis** (pedido do dono, no lugar de "só de ida"): ida e volta, com o traslado, para qualquer cidade do Brasil ou do mundo. A cobrança começa na segunda.
+- **Porto Alegre** (feita à mão, testada): 3.203 ruas, 13.910 prédios, 738 lugares. O terminal fica a 2.694 m do centro, a 51°; pela distância real, seriam 2.680 m a 51°. Um aeroporto só, na zona norte; nada sobre rua ou água; mureta na orla segura o jogador; hospital e delegacia são os de lá.
+- **Outras 39 cidades** (14 do Brasil e 25 do exterior): montadas por `tools/cidades/gerar.py` a partir de `tabela.py`. Água, parques, nomes de bairros e aeroportos vêm da Overture Maps/OpenStreetMap; morros, dos AWS Terrain Tiles. Todos os aeroportos foram achados no mapa aberto.
+- **NÃO TESTADAS no jogo, a pedido do dono:** as 39. Só o desenho de 24 plantas foi olhado. As pontes (mureta que abre e parapeito) são código novo que Porto Alegre não usa, então também não foram testadas. `atj --teste-viagem` sem id confere todas.
+- **Limites:** só o primeiro aeroporto da lista é construído (Rio: Galeão; Nova York: LaGuardia; Paris: Orly; Londres: City; Roma: Ciampino; São Paulo: Congonhas; Buenos Aires: Aeroparque; Tóquio: Haneda). Os outros estão na receita para a etapa 2. Os nomes das avenidas são reais, mas o traçado é calculado. A mão esquerda (Londres, Tóquio, Sydney, Cidade do Cabo) está só anotada: o trânsito ainda anda pela direita.

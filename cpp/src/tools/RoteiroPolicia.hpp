@@ -27,7 +27,9 @@ struct RoteiroPolicia {
     pulo = std::hypot(q.x - qx, q.z - qz) > 4.f ? 0.5f : pulo - dt; qx = q.x; qz = q.z; // o teste teleporta o jogador: a distância logo depois não vale
     for (int i = 0; i < Traffic::N; ++i) { // onde nascem as viaturas
       const auto k = std::size_t(i); const bool tem = tr.act[k] && tr.cop[k];
-      if (tem && !tinha[k]) { const float d = std::hypot(tr.x[k] - q.x, tr.z[k] - q.z); if (pulo <= 0) perto = std::min(perto, d); ++nasceram; }
+      if (tem && !tinha[k] && t > dt * 1.5f) { // no 1º quadro do caso ela já rodava enquanto o teste esperava o mapa: a distância não é a de onde nasceu
+        const float d = std::hypot(tr.x[k] - q.x, tr.z[k] - q.z); if (pulo <= 0) perto = std::min(perto, d); ++nasceram;
+        if (pulo <= 0 && d < 70.f) std::printf("  viatura %d nasceu a %.0f m: caso %d, t %.1f, estrelas %d, parada %d, chegou %d, em cena %d\n", i, double(d), caso, double(t), int(w.level), int(tr.parado[k]), int(tr.chegou[k]), int(tr.cena[k])); }
       tinha[k] = tem;
     }
     if (t <= dt && tz.ativa()) { t = 0; return; } // o caso anterior acabou no meio de uma prisão: espera a tela clarear
@@ -57,7 +59,9 @@ struct RoteiroPolicia {
       if (t <= dt) { w.impor(2); etapa = 0; }
       if (etapa == 0) { if (!po.vendo() || po.aPe() == 0) { if (t > 100.f) { nota(false, "perseguir"); break; } if (w.level == 0) w.impor(2); return; } etapa = 1; te = 0; ux = q.x; uz = q.z; por(pl, m, q.x + 75.f, q.z - 95.f); return; }
       te += dt; if (po.vendo()) { ux = w.ux; uz = w.uz; }
-      if (w.level > 0) { if (!po.vendo() && te > 1.f) { erro = std::max(erro, std::hypot(w.ux - ux, w.uz - uz)); procurou |= po.estado == Policia::PROCURAR; if (te > 5.f) foto1("policia-procura.png"); } else if (te > 1.f) { ux = w.ux; uz = w.uz; por(pl, m, q.x + 60.f, q.z - 70.f); te = 0; ++sumidas; } if (t < 200.f) return; }
+      if (w.level > 0) { if (!po.vendo() && te > 1.f) { erro = std::max(erro, std::hypot(w.ux - ux, w.uz - uz)); procurou |= po.estado == Policia::PROCURAR; if (te > 5.f) foto1("policia-procura.png"); } else if (te > 1.f) { ux = w.ux; uz = w.uz; float mx = q.x + 60.f, mz = q.z - 70.f, md = -1; // foge para o lado mais longe das viaturas, como faria uma pessoa
+        for (int k = 0; k < 8; ++k) { const float ang = float(k) * PI / 4, x = q.x + 100.f * std::sin(ang), z = q.z + 100.f * std::cos(ang); float d = 1e9f; for (std::size_t i = 0; i < std::size_t(Traffic::N); ++i) if (tr.act[i] && tr.cop[i]) d = std::min(d, std::hypot(tr.x[i] - x, tr.z[i] - z)); if (d > md) { md = d; mx = x; mz = z; } }
+        por(pl, m, mx, mz); te = 0; ++sumidas; } if (t < 200.f) return; }
       std::printf("policia: perdeu de vista e desistiu %.0f s depois · última posição guardada (desvio %.1f m) · fugas %d\n", double(te), double(erro), sumidas + 1);
       nota(w.level == 0 && procurou && erro < 1.f, "perde de vista, procura e desiste"); break;
     case PRENDE: case RENDE:
