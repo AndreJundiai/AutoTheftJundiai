@@ -3,16 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ATJ">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b0d12">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Auto Theft Jundiaí — versão C++</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0b0d12; color: #e8e8ea; font-family: system-ui, sans-serif; overflow: hidden; }
-  #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+  html, body { margin: 0; height: 100%; background: #0b0d12; color: #e8e8ea; font-family: system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  #canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; /* iPhone: sem contar a barra do Safari */ outline: none; touch-action: none; }
   #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b0d12; text-align: center; padding: 16px; }
   #carga h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
   #carga p { margin: 0; font-size: 14px; opacity: .8; max-width: 520px; }
   #barra { width: min(420px, 80vw); height: 8px; background: #23262f; border-radius: 4px; overflow: hidden; }
   #barra div { height: 100%; width: 0; background: #f2b632; transition: width .2s; }
   #erro { color: #ff8a80; }
+  #ajuda { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #ajuda a, #ajuda button { font: 700 15px system-ui, sans-serif; color: #14161c; background: #f2b632; border: 0; border-radius: 10px; padding: 12px 18px; text-decoration: none; cursor: pointer; }
+  #ajuda [hidden], #ajuda[hidden] { display: none; }
   a { color: #f2b632; }
   /* abertura: por cima de tudo enquanto o jogo baixa; some no fim, ao pular ou se o vídeo não abrir */
   #abertura { position: fixed; inset: 0; z-index: 5; background: #000; }
@@ -29,7 +41,7 @@
 </head>
 <body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-<div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small style="opacity:.7">toque aqui para tela cheia</small></div>
+<div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small id="dica" style="opacity:.7">toque aqui para tela cheia</small></div>
 <div id="abertura" hidden>
   <video playsinline preload="auto"></video>
   <button id="som" hidden>🔊 Ligar o som</button>
@@ -38,6 +50,7 @@
 <div id="carga">
   <h1>Auto Theft Jundiaí</h1>
   <p id="estado">Preparando…</p>
+  <div id="ajuda" hidden><a id="abrir">Abrir no navegador</a><button id="copiar">Copiar o link</button></div>
   <div id="barra"><div></div></div>
   <p style="font-size:12px">Versão C++ compilada para o navegador (WebAssembly). O mapa de Jundiaí é baixado enquanto você joga.</p>
 </div>
@@ -47,15 +60,47 @@
 const estado = (t, erro) => { const e = document.getElementById('estado'); e.textContent = t; if (erro) e.id = 'erro'; };
 const barra = (f) => { document.querySelector('#barra div').style.width = Math.round(f * 100) + '%'; };
 
+// Que aparelho é. A regra "(any-pointer: fine)" sozinha erra em celulares com caneta (Samsung), que se dizem com mouse.
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1); // o iPad se apresenta como Mac
+const ANDROID = /Android/.test(UA);
+const TOQUE = IOS || ANDROID || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
+const DENTRO_DE_APP = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|TikTok|musical_ly|BytedanceWebview|Twitter|Snapchat|; wv\)/.test(UA) // navegador embutido num aplicativo
+  || (IOS && !navigator.standalone && !/Safari\//.test(UA));
+
+/** Mostra por que o jogo não abre aqui e o botão que leva ao navegador certo. */
+function naoAbre(texto) {
+  estado(texto, true);
+  document.getElementById('ajuda').hidden = false;
+  const abrir = document.getElementById('abrir'), url = location.href.split('#')[0];
+  if (ANDROID) { abrir.textContent = 'Abrir no Chrome'; abrir.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; }
+  else if (IOS) { abrir.textContent = 'Abrir no Safari'; abrir.href = 'x-safari-' + url; } // iOS 17 em diante; nos outros, copiar o link
+  else abrir.hidden = true;
+  document.getElementById('copiar').onclick = async (e) => {
+    try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiado'; } catch (x) { prompt('Copie o link:', url); }
+  };
+}
+
+/** O que falta neste navegador para o jogo rodar ('' = nada). */
+function falta() {
+  if (typeof WebAssembly !== 'object') return 'WebAssembly';
+  // módulo mínimo com uma instrução SIMD (iPhone: iOS 16.4 em diante)
+  if (!WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]))) return 'WebAssembly SIMD';
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return 'WebGL 2';
+  const solta = gl.getExtension('WEBGL_lose_context'); if (solta) solta.loseContext(); // o iPhone limita quantos contextos ficam abertos
+  return '';
+}
+
 async function isolar() {
-  if (window.crossOriginIsolated) { sessionStorage.removeItem('atj-recarregou'); return true; }
+  if (window.crossOriginIsolated) { sessionStorage.removeItem('atj-recarregou'); return typeof SharedArrayBuffer !== 'undefined'; }
   if (!('serviceWorker' in navigator)) return false;
   // Ctrl+F5 abre a página sem o service worker: recarregar de novo resolve. Até 3 vezes, para não ficar em laço.
   const vezes = +sessionStorage.getItem('atj-recarregou') || 0;
-  if (vezes >= 3) { sessionStorage.removeItem('atj-recarregou'); return false; }
+  if (vezes >= (DENTRO_DE_APP ? 1 : 3)) { sessionStorage.removeItem('atj-recarregou'); return false; }
   estado('Ativando threads do navegador (a página vai recarregar uma vez)…');
-  await navigator.serviceWorker.register('coi-sw.js');
-  await navigator.serviceWorker.ready;
+  try { await navigator.serviceWorker.register('coi-sw.js'); } catch (e) { return false; } // aba anônima, navegador embutido em app
+  if (!(await Promise.race([navigator.serviceWorker.ready, new Promise((ok) => setTimeout(ok, DENTRO_DE_APP ? 3000 : 10000))]))) return false; // não ativou: recarregar não resolve
   sessionStorage.setItem('atj-recarregou', String(vezes + 1));
   location.reload();
   return new Promise(() => {});
@@ -87,21 +132,20 @@ function abertura() {
 
 const VERSAO = '@ATJ_VERSAO@'; // posta pelo CMake: cada versão baixa os próprios arquivos, sem misturar com os guardados
 
-// Memória do jogo: até 2 GB no computador; no celular, 1 GB (muitos aparelhos recusam reservar mais). Páginas de 64 KB.
-function memoria(toque) {
-  for (const maximum of toque ? [16384] : [32768, 16384])
+// Memória do jogo: até 2 GB no computador; no celular, 1 GB ou menos (o iPhone e aparelhos fracos recusam reservar muito; no Baixo o jogo usa perto de 530 MB). Páginas de 64 KB.
+function memoria() {
+  for (const maximum of TOQUE ? [16384, 14336, 12288, 10240] : [32768, 16384])
     try { return new WebAssembly.Memory({ initial: 4096, maximum, shared: true }); } catch (e) {}
   return undefined; // o próprio atj.js tenta e explica o erro
 }
 
 function iniciar(vista) {
   const canvas = document.getElementById('canvas');
-  const toque = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   window.Module = {
     canvas,
-    wasmMemory: memoria(toque),
+    wasmMemory: memoria(),
     locateFile: (arq, pasta) => pasta + arq + '?v=' + VERSAO,
-    atjCelular: toque, // Plataforma::celular() no navegador
+    atjCelular: TOQUE, // Plataforma::celular() no navegador
     preRun: [() => {
       // jogo salvo e opções ficam no IndexedDB (pasta /salvo/)
       FS.mkdir('/salvo');
@@ -141,14 +185,24 @@ async function telaCheia() {
   try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {}
   try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
 }
-if (matchMedia('(pointer: coarse)').matches) {
+if (TOQUE) {
   addEventListener('touchend', telaCheia, { passive: true });
   document.getElementById('girar').addEventListener('click', telaCheia);
+  for (const g of ['gesturestart', 'dblclick']) document.addEventListener(g, (e) => e.preventDefault()); // iPhone: pinça e toque duplo não dão zoom na página
+  if (!document.documentElement.requestFullscreen) // iPhone: não há tela cheia por botão; o atalho na Tela de Início abre sem as barras
+    document.getElementById('dica').innerHTML = navigator.standalone ? '' : 'Para tela cheia: no Safari, toque em Compartilhar e em<br>“Adicionar à Tela de Início”, e abra o jogo por lá';
 }
 
 (async () => {
+  const f = falta();
+  if (f && !DENTRO_DE_APP) {
+    naoAbre('Este navegador não tem ' + f + ', que o jogo usa. ' + (IOS ? 'Atualize o iPhone ou iPad (iOS 16.4 ou mais novo): Ajustes, Geral, Atualização de Software.' : 'Atualize o navegador (Chrome, Edge ou Firefox).'));
+    return;
+  }
   if (!(await isolar())) {
-    estado('Este navegador não liberou as threads (SharedArrayBuffer). Aperte F5. Se continuar, use Chrome, Edge ou Firefox atualizados, fora da aba anônima.', true);
+    naoAbre(DENTRO_DE_APP ? 'O jogo não abre dentro de outro aplicativo (WhatsApp, Instagram…). Abra o link no ' + (IOS ? 'Safari.' : 'Chrome.')
+      : IOS ? 'O navegador não liberou as threads. Abra no Safari, fora da navegação privada, e recarregue a página.'
+      : 'Este navegador não liberou as threads (SharedArrayBuffer). Recarregue a página. Se continuar, use Chrome, Edge ou Firefox atualizados, fora da aba anônima.');
     return;
   }
   estado('Baixando o jogo…');

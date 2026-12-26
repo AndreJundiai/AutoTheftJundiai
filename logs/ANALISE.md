@@ -710,3 +710,15 @@ Pedido do dono: "agora melhora os prédios, NPC e tudo que não tiver com o grá
 **Custo da cena** (celular simulado, por software, alternado com a v58, máquina livre): Baixo 35,8 e 36,0 → 36,6 e 35,9 ms; Médio 51,6, 59,2 e 49,7 → 53,3, 55,1 e 56,1 ms (cerca de 2%), com 162 → 195 mil triângulos. No computador o Médio passou de 560 para 720 linhas.
 
 **Não testado:** celular real e placa de vídeo real.
+
+## Rodada 27 — 2026-12-26 — o site no iPhone e em todos os celulares
+
+Pedido do dono: "o site tem que pegar no celular, iPhone e todos". Até aqui o site só tinha sido testado no Chrome.
+
+- **Testado agora no WebKit 2.52** (motor do Safari, no Linux, com identidade de iPhone): abertura, título, mapa, JOGAR AQUI e rua com os botões de toque, sem erros, 531 MB.
+- **Samsung com caneta** se anuncia como aparelho com mouse e recebia a versão de computador, sem botões na tela: agora vale também a identidade do aparelho.
+- **Dentro do WhatsApp/Instagram** a página ficava recarregando ou dava um aviso de computador ("Aperte F5"): agora explica e tem os botões "Abrir no Safari/Chrome" e "Copiar o link".
+- iOS antigo, sem WebGL 2 ou navegação privada: aviso com o que fazer. Atalho na Tela de Início abre em tela cheia. Pedido de memória com tentativas menores.
+- cpp #60: testes aprovados; o APK não saiu porque o GitHub recusou baixar a raylib (erro 403).
+
+**Não testado:** um iPhone de verdade (limite de memória, velocidade e som).

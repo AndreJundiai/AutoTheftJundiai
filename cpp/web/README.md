@@ -32,6 +32,14 @@ Precisa de HTTPS ou `localhost`, por causa do service worker.
   navegador falta uma tarefa do GitHub Actions que publique as notícias em JSON junto do site.
 - Navegadores sem `SharedArrayBuffer` (aba anônima em alguns, navegadores antigos) mostram um aviso e não abrem o jogo.
 
+## iPhone e outros celulares
+
+- Precisa de iOS 16.4 ou mais novo (SIMD) e do Safari fora da navegação privada; no Android, Chrome, Edge, Firefox ou Samsung Internet atualizados.
+- Dentro do WhatsApp, Instagram etc. o jogo não abre (sem memória compartilhada): a página mostra o botão que leva ao Safari ou ao Chrome.
+- O iPhone não tem tela cheia por botão: Compartilhar → Adicionar à Tela de Início abre sem as barras (`app.webmanifest`).
+- Memória: até 1 GB pedido no celular, com tentativas menores; no Baixo o jogo usa perto de 530 MB.
+- Teste no motor do Safari: `tools/navegador/webkit.cjs`.
+
 ## Vídeo de abertura
 
 `cpp/data/video/abertura.mp4` (30 s, 1280×720, feito pelo dono do jogo) toca na página enquanto o jogo baixa. Fecha no fim, em PULAR, com Esc/Enter/Espaço,
