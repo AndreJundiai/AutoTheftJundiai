@@ -1,6 +1,7 @@
 #pragma once
 #include "game/Guia.hpp"
 #include "world/Interiores.hpp"
+#include "map/Aerodromo.hpp"
 #include "map/Projection.hpp"
 #include <atomic>
 #include <mutex>
@@ -22,6 +23,8 @@ public:
   bool publico(int tipo, float &x, float &z) const;
   /** Outro lugar procurado por nome (sem acento, minúsculas): vale o de nome mais curto. Antes de `start`. Devolve o número dele. */
   int nomear(const std::vector<std::string> &nomes) { nom.push_back({nomes, {}}); return int(nom.size()) - 1; }
+  /** O lugar `i` de `nomear` é um aeroporto: no fim da varredura busca também a pista dele. */
+  void pistaDe(int i) { aeroI = i; } const Aerodromo *pista() const { return fin && aero.ok ? &aero : nullptr; }
   bool porNome(int i, float &x, float &z) const;
   void start() { th = std::thread([this] { run(); }); }
   /** Posição (metros locais) do lugar `i` do Guia, se já achado. */
@@ -39,6 +42,7 @@ private:
   std::vector<P> pos;
   struct Publico { int tipo; float x, z; }; static constexpr int MAX_PUB = 24; Publico pub[MAX_PUB]{}; int nPub = 0; const CatalogoInteriores *cat = nullptr;
   struct Nomeado { std::vector<std::string> nomes; P p; }; std::vector<Nomeado> nom;
+  Aerodromo aero; int aeroI = -1;
   mutable std::mutex m;
   std::thread th;
   std::atomic<bool> stop{false}, fin{false};

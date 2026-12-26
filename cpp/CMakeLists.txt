@@ -130,7 +130,7 @@ set(ATJ_SRC
   src/world/Interiores.cpp
   src/world/Serra.cpp
   src/world/Bichos.cpp
-  src/world/Pets.cpp src/game/Policia.cpp src/game/Salas.cpp src/world/Salas.cpp src/world/PlantaCasas.cpp src/game/Ambientes.cpp src/game/Radio.cpp src/game/Parede.cpp src/game/Culto.cpp src/world/PlantaIgreja.cpp src/audio/Tocador.cpp
+  src/world/Pets.cpp src/game/Policia.cpp src/game/Salas.cpp src/world/Salas.cpp src/world/PlantaCasas.cpp src/game/Ambientes.cpp src/game/Radio.cpp src/game/Parede.cpp src/game/Culto.cpp src/game/Aeroporto.cpp src/game/Campo.cpp src/game/Voo.cpp src/render/Aeronaves.cpp src/map/Aerodromo.cpp src/world/PlantaTerminal.cpp src/world/PlantaIgreja.cpp src/audio/Tocador.cpp
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp
@@ -182,7 +182,7 @@ if(EMSCRIPTEN)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio DESTINATION ${ATJ_WEB_DADOS})
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
-            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json DESTINATION ${ATJ_WEB_DADOS})
+            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
   target_link_options(atj PRIVATE
     -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFETCH=1
@@ -271,7 +271,7 @@ set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 # bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede (perto do Dom, no Centro, no hospital e no teatro); atropelo em 3 velocidades, esquiva e ambulância; batidas em parede, poste, árvore, trânsito e objetos; tombos do jogador;
 # o jogador entra andando num lugar de cada tipo (também os do Centro), usa a ação e sai
 foreach(t "lojas,2400,ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_TESTE_LOJAS=catedral" "hospital,2400,ATJ_TESTE_LOJAS=sao-vicente" "teatro,2400,ATJ_TESTE_LOJAS=polytheama"
-          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "movimento,200,ATJ_MOVIMENTO=1")
+          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "aeroporto,1200,ATJ_AEROPORTO=1" "movimento,200,ATJ_MOVIMENTO=1")
   string(REPLACE "," ";" p ${t})
   list(GET p 0 nome)
   list(GET p 1 seg)

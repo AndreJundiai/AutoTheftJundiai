@@ -97,6 +97,7 @@ void Plantas::montar(Planta::Tipo tipo, float x, float y, float z, Planta &p) {
   case Planta::HOSPITAL: hospital(q); break;
   case Planta::CASA1: case Planta::CASA2: case Planta::CASA3: case Planta::CASA4: case Planta::CASA5: Plantas::casa(q, int(tipo) - Planta::CASA1); break;
   case Planta::IGREJA: Plantas::igreja(q); break;
+  case Planta::TERMINAL: Plantas::terminal(q); break;
   default: break;
   }
   q.luz();

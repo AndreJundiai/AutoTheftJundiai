@@ -85,6 +85,7 @@ void EnterExit::ejetar(Physics &phys, Player &pl, EventBus<> &bus) {
 
 void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus) {
   switch (estado) {
+  case Estado::VOANDO: return;
   case Estado::APE: {
     if (!pressE) return;
     // carro mais perto da porta do motorista

@@ -1,0 +1,23 @@
+{
+  "nome": "Aeroporto",
+  "procurar": ["aeroporto estadual", "aeroporto"],
+  "voos_a_cada_min": 30,
+  "destinos": [
+    {"lugar": "", "nome": "Voo panorâmico (ida e volta)", "preco": 60, "horas": 0.7},
+    {"lugar": "serra-japi", "nome": "Serra do Japi", "preco": 95, "horas": 0.6},
+    {"lugar": "jardim-botanico", "nome": "Jardim Botânico", "preco": 80, "horas": 0.5},
+    {"lugar": "parque-cidade", "nome": "Parque da Cidade", "preco": 90, "horas": 0.6},
+    {"lugar": "catedral", "nome": "Centro (Catedral)", "preco": 75, "horas": 0.5}
+  ],
+  "outros_voos": ["Litoral", "Capital", "Interior Norte", "Vale do Café", "Serra Sul", "Rio das Pedras"],
+  "precos": {"aviao": 2500, "helicoptero": 3800, "aula": 180, "lanche": 14, "suco": 9, "camiseta": 45},
+  "pagos": {"mala": 14, "bonus_malas": 40, "carga": 260},
+  "cargas": ["jardim-botanico", "parque-cidade", "catedral", "serra-japi"],
+  "falas": {
+    "guiche": ["Bom dia! Para onde vamos hoje?", "Pode pôr a mala na balança, por favor.", "Embarque pelo portão 1. Boa viagem!"],
+    "vigia": ["Bolsas na esteira, por favor.", "Pode passar, tudo certo!", "Armas não entram: ficam guardadas no balcão."],
+    "atrasado": ["Espera! Esse voo é o meu!", "Com licença, estou atrasado!", "Segura a porta!"],
+    "mala": ["Essa mala é minha! Obrigado!", "Ah, achou! Muito obrigada!"],
+    "anuncio": ["Atenção, passageiros: embarque imediato pelo portão 1.", "Senhores passageiros, mantenham a bagagem por perto.", "Última chamada para o embarque!"]
+  }
+}

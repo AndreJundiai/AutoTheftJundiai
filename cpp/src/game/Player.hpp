@@ -52,7 +52,7 @@ public:
   /** Modelo antigo (só quando a Multidao não carregou). */
   void carregarNathan(const char *modelPath, const Shader &sh);
   /** Liga o André da Multidao. */
-  void ligar(Multidao *m);
+  void ligar(Multidao *m); const Multidao *modelos() const { return md; }
   /** Modelo do André na Multidao (-1 = sem). */
   int tipoModelo() const { return tipo; }
   void updateFoot(Physics &phys, const FootInput &in, float dt);

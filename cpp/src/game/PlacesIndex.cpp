@@ -91,5 +91,6 @@ void PlacesIndex::run() {
     float x, zz; proj.toXZ(lon, lat, x, zz);
     std::lock_guard<std::mutex> lk(m); pos[i] = {true, x, zz, 0, 0};
   }
+  if (aeroI >= 0 && nom[std::size_t(aeroI)].p.ok && !stop) { const P &p = nom[std::size_t(aeroI)].p; if (aero.procurar(proj, p.x, p.z, 1800.f)) TraceLog(LOG_INFO, "ATJ: aeroporto: pista de %.0f m no mapa, %d faixas de taxi, %d patios", double(aero.comprimento()), int(aero.taxis.size()), int(aero.patios.size())); }
   fin = true;
 }

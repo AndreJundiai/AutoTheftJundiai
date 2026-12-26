@@ -15,8 +15,9 @@ struct Dados {
   int dia = 0; float hora = 0; // data do jogo (dia 0 = arquivo de antes: começa do dia 1)
   bool casa = false; float casaX = 0, casaZ = 0; // casa comprada e o centro das casas da cidade
   int estacao = 0, volume = 7; bool radio = true; // rádio do carro
+  int voo = 0, passagem = -1; // licenças de voo (1 avião, 2 helicóptero) e passagem comprada
   std::string id; // missão pelo nome ("fim" = terminou); vazio = arquivo de antes das 12 missões
-  bool operator==(const Dados &o) const { return missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && std::fabs(divida - o.divida) < 0.01f && dia == o.dia && casa == o.casa && estacao == o.estacao && volume == o.volume && radio == o.radio && std::fabs(casaX - o.casaX) < 0.1f && std::fabs(casaZ - o.casaZ) < 0.1f && std::fabs(hora - o.hora) < 0.5f && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
+  bool operator==(const Dados &o) const { return missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && std::fabs(divida - o.divida) < 0.01f && voo == o.voo && passagem == o.passagem && dia == o.dia && casa == o.casa && estacao == o.estacao && volume == o.volume && radio == o.radio && std::fabs(casaX - o.casaX) < 0.1f && std::fabs(casaZ - o.casaZ) < 0.1f && std::fabs(hora - o.hora) < 0.5f && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
 };
 /** Lê `arquivo`; false se não há nada aproveitável. */
 bool ler(const std::string &arquivo, Dados &d);

@@ -839,3 +839,30 @@ Fotos: `logs/coletados/rodada31-npcs.jpg`. As falas novas têm voz sintética gr
 - **Teste novo:** `bairro_igreja` (16 verificações). Foto: `logs/coletados/rodada36-igreja.jpg`.
 - **Não testado:** celular de verdade e o louvor de ouvido.
 - **Fechamento corrigido (achado no CI da rodada 35, `bairro_policia`, SIGSEGV):** quando a polícia ou a ambulância tirava o jogador do carro, o resto do mesmo quadro ainda lia esse carro e o jogo fechava. Reproduzido no gdb em 1 de 4 execuções; depois da correção, 12 de 12 passaram. Existia desde a rodada 32 e podia acontecer com quem joga.
+
+## Rodada 37: aeroporto, viagens e pilotagem (parte 7 do pedido)
+
+- **Onde fica:** o aeroporto é achado pelo nome no mapa e a pista, as faixas de táxi e os pátios vêm do Overture em tempo de execução. Sem pista no mapa, ficam só o terminal e o voo panorâmico. Dados editáveis: `cpp/data/aeroporto.json`.
+- **Terminal:** check-in com filas que andam, raio-X, embarque, loja, lanchonete, esteira de bagagem, painel de voos ligado ao relógio e passageiro atrasado correndo. Armas ficam na segurança.
+- **Fora:** táxis, ônibus e carros parados na porta; hangar, torre, heliponto, luzes de pista e carrinhos de bagagem. No máximo 3 aviões ativos, um de cada vez na pista.
+- **Viajar:** passagem, raio-X, portão, cena do voo (E pula), o relógio avança e o jogador chega a outro lugar da cidade. O destino panorâmico volta ao terminal.
+- **Pilotar:** avião e helicóptero, por compra ou aula de voo; botões de toque ACELERA/FREIA e SOBE/DESCE. Queda forte leva ao hospital.
+- **Trabalhos:** bagagem, taxista do aeroporto e piloto de carga. Invadir a pista dá aviso e, depois de 8 s, polícia.
+- **Árvores:** nenhuma nasce mais em cima da pista, das faixas e dos pátios (`ChunkBuilder::limparAerodromo`).
+- **Teste novo:** `bairro_aeroporto` (faz tudo isso, inclusive pilotar a aula até pousar). Foto: `logs/coletados/rodada37-aeroporto.jpg`.
+- **Não testado:** celular de verdade, som "de ouvido" e a sensação de pilotar com o dedo.
+
+## Rodada 38, etapa 0: auditoria dos NPCs (só leitura, nada mudou no código)
+
+Da mais grave à mais leve:
+
+1. **Testemunha adivinha.** `Policia::crime` escolhe a pessoa mais perto (30 m), sem ângulo de visão nem parede; vale até quem está dentro de uma loja.
+2. **Três decisores soltos.** `Peds`, `VidaRua` e `Policia` decidem sozinhos. Em `VidaRua::testemunhar` a pessoa "liga para a polícia" só na animação; a ligação que vale é de outra.
+3. **Roubo de carro sem vítima.** `Traffic::roubar` apaga o carro do trânsito e o motorista some.
+4. **Tiro, corpo e sirene não existem para os NPCs.** Não há evento; tiroteio da polícia ao lado e gente morta no chão não mudam nada.
+5. **Polícia atira com civil na linha.** `Policia::policial` confere parede, não pessoas.
+6. **Sem memória.** Só há um contador (`calma`); quem apanhou pode dar bom-dia depois.
+7. **Reação por sorteio e no mesmo quadro.** Sem tempo de reação nem perfil; o jeito fixo só vale para quem apanha.
+8. **Medo liga e desliga.** Foge de 2 a 6 s e volta a andar calmo, para um lado sorteado.
+9. **Sem destino.** O pedestre comum sorteia a esquina; hora e chuva só mudam falas e quem aparece. Preso, espera 4 s e dá meia-volta. Não há gangue nem reação do lojista a assalto.
+10. **Custo igual para todos.** A decisão de cada pedestre roda em todo quadro, perto ou longe, e os pares são procurados comparando todos com todos.

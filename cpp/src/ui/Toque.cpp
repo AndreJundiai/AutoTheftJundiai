@@ -59,7 +59,9 @@ void ler(Toque &tq, FrameInput &in) {
   }
   if (rA && rA != tq.tRadio) tq.radio = rA; // borda de subida
   tq.tRadio = rA;
-  if (tq.dentro) sA = aA = tA = false;
+  tq.sobe = tq.voo && tA; const bool desce = tq.voo && (sA || tq.freio); // aeronave: TÁXI vira ACELERA/SOBE; BATER vira FREIA/DESCE
+  if (tq.dentro || tq.voo) sA = aA = tA = false;
+  if (tq.voo) { tq.freio = false; tq.descendo = desce; } else tq.descendo = false;
   tq.jx = tq.jy = 0;
   const AjusteJoystick &aj = tq.ajuste;
   float ux = 0, uy = 0, bruto = 0; // direção do dedo (unitária) e deflexão bruta (0..1)
@@ -83,12 +85,13 @@ void ler(Toque &tq, FrameInput &in) {
   const float m = Clamp((bruto - aj.zonaMorta) / (aj.cheio - aj.zonaMorta), 0.f, 1.f);
   if (!camViu) tq.camId = -1;
   tq.e = eA && !tq.e ? (in.pressE = true, true) : eA; // borda de subida = apertou
+  if (tq.voo) { in.run = tq.voo == 1 ? tq.sobe : tq.descendo; in.handbrake = tq.voo == 1 ? tq.descendo : tq.sobe; }
   if (tq.dirigindo) { // cada eixo com a sua zona morta, reescalado para chegar a 100%
     in.fwd = eixo(-uy * m, aj.zonaEixo); in.side = eixo(ux * m, aj.zonaEixo);
   } else { in.fwd = -uy * m; in.side = ux * m; }
   in.handbrake = in.handbrake || (tq.dirigindo && tq.freio);
   in.pular = in.pular || (!tq.dirigindo && tq.freio && !pulavaAntes);
-  in.run = in.run || (!tq.dirigindo && bruto >= aj.correrA); // joystick perto da borda = correr (como no JS)
+  in.run = in.run || (!tq.dirigindo && !tq.voo && bruto >= aj.correrA); // joystick perto da borda = correr (como no JS)
   if (vA && !tq.v) in.camera = true;
   if (sA && !tq.soco) { tq.tSoco = GetTime(); tq.empurrou = false; }
   if (sA && !tq.empurrou && GetTime() - tq.tSoco > 0.28) { in.empurrar = true; tq.empurrou = true; }
@@ -119,6 +122,7 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   DrawCircleV(k, 25, Color{255, 255, 255, (unsigned char)(204 * a / 255)});
   botao(fb, b.e, b.rE, "E", 30, tq.e);
   botao(fb, b.notas, b.rT, "NOTAS", 10, tq.tNotas);
+  if (tq.voo) { const bool a = tq.voo == 1; botao(fb, b.taxi, b.rM, a ? "ACELERA" : "SOBE", a ? 10 : 13, tq.sobe); botao(fb, b.buzina, b.rM, a ? "FREIA" : "DESCE", 12, tq.descendo); botao(fb, b.guia, b.rT, "GUIA", 11, tq.g); botao(fb, b.pausa, b.rT, "MENU", 10, false); return; }
   if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); botao(fb, b.camera, b.rT, "CÂM", 11, tq.v); }
   else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); if (!tq.dentro) { botao(fb, b.buzina, b.rM, "BATER", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); } }
   if (!tq.dentro) botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);

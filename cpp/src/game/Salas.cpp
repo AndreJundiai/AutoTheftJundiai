@@ -44,7 +44,7 @@ void Salas::fechar(Physics &phys) {
 int Salas::nascer(int postoI, std::uint8_t pap, int mod, bool mancando) {
   const Planta::Posto &g = planta.postos[std::size_t(postoI)];
   for (int i = 0; i < N; ++i) if (const auto k = std::size_t(i); !act[k]) {
-    act[k] = true; x[k] = g.x; z[k] = g.z; y[k] = g.y; yaw[k] = g.yaw; papel[k] = pap; gesto[k] = 0; estado[k] = FICA; posto[k] = std::int16_t(postoI); no[k] = fim[k] = std::int16_t(g.no); manca[k] = mancando;
+    act[k] = true; x[k] = g.x; z[k] = g.z; y[k] = g.y; yaw[k] = g.yaw; papel[k] = pap; gesto[k] = 0; estado[k] = FICA; posto[k] = std::int16_t(postoI); no[k] = fim[k] = std::int16_t(g.no); manca[k] = mancando; mala[k] = pressa[k] = false;
     espera[k] = 1.f + float(sorte() % 60u) * 0.1f; fase[k] = float(sorte() % 100u) * 0.01f; modelo[k] = std::int16_t(mod >= 0 ? mod : md ? md->tipo(int(sorte() % 997u)) : 0); if (postoI < int(ocupado.size())) ocupado[std::size_t(postoI)] = true;
     return i;
   }
@@ -106,7 +106,7 @@ void Salas::update(float dt, float px, float pz) {
       if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA || papel[k] == Papel::ANDARILHO) { const int p = sortearVisita(i); if (p >= 0) mandar(i, p); espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
       else { espera[k] = 7.f + float(sorte() % 160u) * 0.1f;
         if (hosp && (papel[k] == Papel::ESPERA || papel[k] == Papel::ACAMADO) && tosseEm <= 0 && std::hypot(px - x[k], pz - z[k]) < 11.f) { ++tosses; tosseEm = 2.5f; baloes.falar(i, sorte() % 3u ? "cof, cof…" : "Atchim!", x[k], y[k] - (papel[k] == Papel::ACAMADO ? 0.9f : 0.45f), z[k], 1.6f); } }
-    } else if (andar(i, dt, manca[k] ? 0.62f : papel[k] == Papel::ANDARILHO ? 1.0f : 1.35f, px, pz)) { estado[k] = FICA; espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
+    } else if (andar(i, dt, pressa[k] ? 3.6f : manca[k] ? 0.62f : papel[k] == Papel::ANDARILHO ? 1.0f : 1.35f, px, pz)) { estado[k] = FICA; espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
   }
 }
 
@@ -164,7 +164,7 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *te
     const float dx = x[k] - cam.position.x, dz = z[k] - cam.position.z; if (dx * fr.x + dz * fr.z < -1.6f || dx * dx + dz * dz > 34.f * 34.f) continue;
     const Planta::Posto &g = planta.postos[std::size_t(posto[k])]; Multidao::Clipe c = Multidao::PARADO; float f = tempo / 3.2f + fase[k], ax = x[k], az = z[k], ay = y[k], inc = 0;
     if (papel[k] == Papel::MORADOR && susto > 0) { c = estado[k] != FICA ? Multidao::CORRER : susto >= 2 ? Multidao::LIGACAO : Multidao::REAGIR; f = estado[k] != FICA ? fase[k] * 0.6f : tempo / Multidao::duracao(c); }
-    else if (estado[k] != FICA) { c = Multidao::ANDAR; f = fase[k]; if (manca[k]) inc = 0.10f * std::sin(f * 2.f * PI); }
+    else if (estado[k] != FICA) { c = pressa[k] ? Multidao::CORRER : Multidao::ANDAR; f = pressa[k] ? fase[k] * 0.6f : fase[k]; if (manca[k]) inc = 0.10f * std::sin(f * 2.f * PI); }
     else if (gesto[k]) { c = pose(gesto[k], *md, i, tempo + fase[k] * 9.f, f, ay); if (g.pose == Planta::SENTADO && c != Multidao::SENTAR) { ax += std::sin(yaw[k]) * 0.46f; az += std::cos(yaw[k]) * 0.46f; } } // de pé na frente da cadeira
     else if (g.pose == Planta::DEITADO) { c = Multidao::DEITAR; f = 0.999f; ax = g.x + std::sin(g.yaw) * 1.95f; az = g.z + std::cos(g.yaw) * 1.95f; }
     else if (g.pose == Planta::SENTADO) { c = Multidao::SENTAR; f = 0.5f; }
@@ -172,6 +172,7 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *te
     else if (papel[k] == Papel::ATENDENTE) { c = i % 2 ? Multidao::TELEFONE : Multidao::PARADO; f = tempo / Multidao::duracao(c) + fase[k]; }
     const int id = i < Multidao::ID_JOGADOR ? i : i + 1;
     md->desenhar(modelo[k], c, f, ax, ay, az, c == Multidao::DEITAR ? yaw[k] + PI : yaw[k], id, inc);
+    if (acessorios && mala[k]) acessorios->vestir(*md, Acessorios::MALETA, i % Acessorios::MAX, ax, ay, az, yaw[k], g.pose != Planta::SENTADO || estado[k] != FICA, false);
     if (acessorios && gesto[k] == Gesto::VIOLAO) acessorios->vestir(*md, Acessorios::VIOLAO, i % Acessorios::MAX, ax, ay, az, yaw[k], true, false); // deitado: os pés ficam na ponta de fora e a cabeça no travesseiro
   }
   md->fim(); if (acessorios) acessorios->desenhar();

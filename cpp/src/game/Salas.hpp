@@ -37,7 +37,7 @@ public:
   Baloes baloes; int tosses = 0; float tosseEm = 0; // tosses: total (o jogo toca o som quando muda)
   // pessoas
   enum Fase : std::uint8_t { FICA, ANDA, CHEGA };
-  std::array<bool, N> act{}, manca{}; std::array<float, N> x{}, z{}, y{}, yaw{}, espera{}, fase{}; std::array<std::uint8_t, N> papel{}, estado{}, gesto{}; std::array<std::int16_t, N> modelo{}, posto{}, no{}, fim{};
+  std::array<bool, N> act{}, manca{}, mala{}, pressa{}; std::array<float, N> x{}, z{}, y{}, yaw{}, espera{}, fase{}; std::array<std::uint8_t, N> papel{}, estado{}, gesto{}; std::array<std::int16_t, N> modelo{}, posto{}, no{}, fim{};
   int vivos() const { int n = 0; for (bool a : act) n += a; return n; }
   /** Para quem conduz a cena (game/Culto, game/Aeroporto): põe alguém num lugar, manda andar até outro, tira de cena. */
   int nascer(int postoI, std::uint8_t pap, int mod, bool mancando = false);

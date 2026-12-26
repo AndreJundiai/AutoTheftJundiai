@@ -61,8 +61,7 @@ void Culto::achar(float px, float pz, float ancX, float ancZ, const PlacesIndex 
     static float ax, az; float x, z;
     if (!procurou) { if (idx.porNome(lugarNoIndice, x, z)) { ax = x; az = z; procurou = true; TraceLog(LOG_INFO, "ATJ: igreja: %s achado no mapa", local.c_str()); } else if (idx.finished() || esperou > 40.f) { ax = ancX - 62.f; az = ancZ + 74.f; procurou = true; TraceLog(LOG_INFO, "ATJ: igreja: %s nao esta no mapa; criado perto do comeco", local.c_str()); } else return; l.x = ax; l.z = az; }
     if (std::hypot(ax - px, az - pz) > 170.f || !mapa.ready(ax, az)) return;
-    Parede::Lugar q = Parede::tentar(ax, az, tentativas++, tentativas < 30 ? 3.6f : 1.6f, mapa, g, phys); if (q.ok) for (int i = 1; i <= Ambientes::CASAS; ++i) if (portas.p[std::size_t(i)].ok && std::hypot(portas.p[std::size_t(i)].x - q.x, portas.p[std::size_t(i)].z - q.z) < 9.f) q.ok = false;
-    if (!q.ok && tentativas > 60) { float cx, cz, r; if (g.naCalcada(ax, az, 90.f, cx, cz, r)) q = {cx, mapa.height(cx, cz), cz, r, 1.f, true}; }
+    Parede::Lugar q = Parede::insistir(ax, az, tentativas, 3.6f, mapa, g, phys); if (q.ok) for (int i = 1; i <= Ambientes::CASAS; ++i) if (portas.p[std::size_t(i)].ok && std::hypot(portas.p[std::size_t(i)].x - q.x, portas.p[std::size_t(i)].z - q.z) < 9.f) q.ok = false;
     if (!q.ok) return; l = q;
     JPH::StaticCompoundShapeSettings c; for (const float s : {-4.5f, -3.0f, 3.0f, 4.5f}) c.AddShape(JPH::Vec3(s, 0.4f, std::max(1.6f, l.calcada - 0.3f)), JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(0.1f, 0.5f, 0.1f))); // balizas na beira da calçada
     for (const float s : {-3.6f, 3.6f}) c.AddShape(JPH::Vec3(s, 0.3f, 0.75f), JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(0.42f, 0.5f, 0.3f)));

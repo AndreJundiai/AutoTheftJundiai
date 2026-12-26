@@ -131,6 +131,7 @@ private:
   void buildSidewalksAndTrees(ChunkData &c, Obra &o);
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
+  void limparAerodromo(const ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o);
   /** Toldo, letreiro e rampa da porta de um prédio explorável (malha dos prédios + colisão). */
   void fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float ateRua, InteriorInfo &info,

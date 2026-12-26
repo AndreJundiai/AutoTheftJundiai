@@ -22,3 +22,9 @@ Parede::Lugar Parede::tentar(float x, float z, int n, float meia, const Streamer
   bool livre = true; mapa.forEachInterior([&](const InteriorInfo &in) { livre = livre && std::hypot(in.portaX - q.x, in.portaZ - q.z) > 4.f + meia; }); if (!livre) return l;
   return {q.x, yq, q.z, std::atan2(m.x, m.z), std::hypot(q.x - cx, q.z - cz), true};
 }
+
+Parede::Lugar Parede::insistir(float x, float z, int &n, float meia, const Streamer &mapa, const RoadGraph &g, const Physics &phys) {
+  Lugar q = tentar(x, z, n++, n < 30 ? meia : 1.6f, mapa, g, phys);
+  if (!q.ok && n > 60) { float cx, cz, r; if (g.naCalcada(x, z, 90.f, cx, cz, r)) q = {cx, mapa.height(cx, cz), cz, r, 1.f, true}; }
+  return q;
+}

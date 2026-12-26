@@ -10,4 +10,6 @@ struct Lugar { float x = 0, y = 0, z = 0, yaw = 0, calcada = 0; bool ok = false;
 bool raio(const Physics &p, Vector3 de, float dx, float dz, float ate, Vector3 &em, Vector3 &n);
 /** Uma tentativa perto de (x, z); `n` cresce a cada chamada e afasta a busca. `meia`: meia largura que precisa ser lisa. */
 Lugar tentar(float x, float z, int n, float meia, const Streamer &mapa, const RoadGraph &g, const Physics &phys);
+/** Insiste até achar: parede larga, depois estreita e, por fim, a beira da calçada (o lugar sempre existe). Uma tentativa por chamada. */
+Lugar insistir(float x, float z, int &tentativas, float meia, const Streamer &mapa, const RoadGraph &g, const Physics &phys);
 }

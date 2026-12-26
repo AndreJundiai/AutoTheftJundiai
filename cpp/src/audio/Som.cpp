@@ -6,7 +6,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aMata{0};
+std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aMata{0};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPneu{0}, aMoeda{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -39,7 +39,7 @@ void cbEfeitos(void *buf, unsigned int frames) {
   static float pn = 0, pn1 = 0, pn2 = 0, pf1 = 0, pf2 = 0, moeT = 9, moeF = 0, moePh = 0;
   static int pios = 0; static float gol = 0, golT = 9, gl = 0, bicT = 9, bicPh = 0; static int bic = 0;
   if (const float g = aGolpe.exchange(0.f); g > 0) { gol = g; golT = 0; }
-  static float tir = 0, tirT = 9, tl = 0, apT = 9, apPh = 0, hel = 0, hl = 0, hf = 0;
+  static float tir = 0, tirT = 9, tl = 0, apT = 9, apPh = 0, hel = 0, hl = 0, hf = 0, av = 0, avG = 0, avA = 0, avB = 0, avL = 0;
   if (const float g = aTiro.exchange(0.f); g > 0) { tir = g; tirT = 0; }
   if (aApito.exchange(0.f) > 0) apT = 0;
   static float tosT = 9, tos1 = 0, tos2 = 0; if (aTosse.exchange(0.f) > 0) tosT = 0;
@@ -84,6 +84,10 @@ void cbEfeitos(void *buf, unsigned int frames) {
     if (const float vh = aHelice.load(std::memory_order_relaxed); vh > 0.01f || hel > 0.001f) { // hélice: batida grave 13 vezes por segundo e turbina ao fundo
       hel += (vh - hel) * 0.0004f; hf += 13.f / RATE; if (hf > 1) hf -= 1; hl += (noise() - hl) * 0.07f;
       s += (hl * std::exp(-hf * 7.f) * 2.2f + hl * 0.35f) * hel * 0.55f;
+    }
+    if (const float va2 = aAviao.load(std::memory_order_relaxed); va2 > 0.01f || av > 0.001f) { // avião: ronco da hélice (dois tons quase iguais que batem) e vento
+      av += (va2 - av) * 0.0003f; avG += (aGiro.load(std::memory_order_relaxed) - avG) * 0.0002f; const float fa = 62.f + 58.f * avG; avA += fa / RATE; if (avA > 1) avA -= 1; avB += fa * 1.013f / RATE; if (avB > 1) avB -= 1; avL += (noise() - avL) * 0.12f;
+      s += (std::tanh(2.2f * (std::sin(avA * 6.2832f) + 0.6f * std::sin(avB * 12.566f))) * 0.13f + avL * (0.25f + 0.5f * avG)) * av;
     }
     if (bicT < 0.6f) { // latido: dois estouros roucos · miado: tom que sobe e desce · pombo: arrulho
       bicT += 1.f / RATE; const float u = bic == 1 ? std::fmod(bicT, 0.26f) : bicT; float f = 0, v = 0;
@@ -159,6 +163,7 @@ void tiro(float p) { if (ok) aTiro = std::fmin(1.f, p); }
 void apito() { if (ok) aApito = 1.f; }
 void algema() { dinheiro(false); }
 void helice(float k) { aHelice = k; }
+void aviao(float k, float giro) { aAviao = k; aGiro = giro; }
 void tosse() { if (ok) aTosse = 1.f; }
 void bicho(int t) { if (ok) aBicho = float(t + 1); }
 void raspao(float k) { aRaspao = std::fmin(1.f, k); }

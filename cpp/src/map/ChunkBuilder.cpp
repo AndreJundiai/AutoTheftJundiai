@@ -1404,6 +1404,24 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   }
 }
 
+/** Pista, faixas de táxi e pátios do aeroporto: nenhuma árvore por cima nem ao alcance das asas. */
+void ChunkBuilder::limparAerodromo(const ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o) {
+  std::vector<MVT::Ring> g; std::vector<Vector3> pts;
+  const auto vazio = [&](float x, float zz, float raio) { if (x > c.x0 - raio && x < c.x0 + ChunkData::SIZE + raio && zz > c.z0 - raio && zz < c.z0 + ChunkData::SIZE + raio) o.vazios.push_back({x, raio, zz}); };
+  for (const MVT::Feature &f : L.features) {
+    const MVT::Value *k = L.prop(f, "class"); if (!k || k->kind != MVT::Value::STR) continue;
+    const bool patio = k->s == "apron" && f.type == 3; const float raio = k->s == "runway" ? 46.f : k->s == "taxiway" ? 17.f : 24.f; if (!patio && ((k->s != "runway" && k->s != "taxiway") || f.type != 2)) continue;
+    MVT::geometry(f, g);
+    for (const MVT::Ring &r : g) {
+      toLocal(r, L.extent, z, tx, ty, pts); const std::size_t n = pts.size(); if (n < 2) continue;
+      for (std::size_t i = 0; i + 1 < n; ++i) { const Vector3 a = pts[i], b = pts[i + 1]; const int m = std::max(1, int(std::hypot(b.x - a.x, b.z - a.z) / (raio * 0.6f))); for (int q = 0; q <= m; ++q) { const float t = float(q) / float(m); vazio(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, raio); } }
+      if (!patio || n < 4) continue;
+      float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f; for (const Vector3 &p : pts) { x0 = std::min(x0, p.x); x1 = std::max(x1, p.x); z0 = std::min(z0, p.z); z1 = std::max(z1, p.z); }
+      for (float x = x0; x <= x1; x += 24.f) for (float zz = z0; zz <= z1; zz += 24.f) { bool d = false; for (std::size_t i = 0, j = n - 1; i < n; j = i++) if ((pts[i].z > zz) != (pts[j].z > zz) && x < (pts[j].x - pts[i].x) * (zz - pts[i].z) / (pts[j].z - pts[i].z) + pts[i].x) d = !d; if (d) vazio(x, zz, 20.f); }
+    }
+  }
+}
+
 // ---------------- parques e água: polígono triangulado e subdividido para acompanhar o relevo ----------------
 void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o) {
   std::vector<MVT::Ring> rings; std::vector<Vector3> pts; std::vector<Tri::P> poly; std::vector<std::uint32_t> tris;
@@ -1591,6 +1609,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, o); });
   faixa(13, [&](int tx, int ty) {
     if (TileP t = tile(pmBase, "a", 13, tx, ty)) {
+      if (const MVT::Layer *L = t->layer("infrastructure")) limparAerodromo(c, *L, 13, tx, ty, o);
       if (const MVT::Layer *L = t->layer("land_use")) buildAreas(c, *L, 13, tx, ty, false, o);
       if (const MVT::Layer *L = t->layer("water")) buildAreas(c, *L, 13, tx, ty, true, o);
       if (const MVT::Layer *L = t->layer("water"); L && !c.mata.empty()) buildCorregos(c, *L, 13, tx, ty);
