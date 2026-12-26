@@ -68,6 +68,8 @@ public:
   AjustePe ajuste;
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */
   int gestoForcado = 0; float relogioGesto = 0; void gesto(int g) { gestoForcado = g; } // Gesto (world/Salas): o que faz parado durante o clipe forçado
+  void contatos(const Physics &phys) const; // diagnóstico dos testes: escreve em que o jogador encosta
+  bool emSala = false; // dentro de igreja, hospital, casa ou terminal: só colide com o que é fixo
   int clipeForcado = -1; float faseForcada = 0, recuo = 0; // recuo: sentado, o corpo é desenhado `recuo` m atrás de onde os pés estão
   int clipeAtual() const { return clipe; }
   /** O soco acertou agora? (Golpe, uma vez cada; quem decide em quem é Peds::golpear) */

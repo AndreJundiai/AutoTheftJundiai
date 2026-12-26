@@ -839,7 +839,7 @@ int main(int argc, char **argv) {
       if (rotAero.falhas != falhasAero) { falhasAero = rotAero.falhas; // onde estavam o táxi e o trânsito na hora da falha
       const Vector3 pj = player.position(); for (Vehicle *q : cars) if (q->type == CarType::TAXI) std::printf("  taxi a %.1f m da porta dele, painel %d, transicao %d, sala %d, transito perto %d\n", double(EnterExit::distPorta(phys, *q, pj)), painel.aberto(), trans.ativa(), salas.ativa(), transito.civilPerto(pj.x, pj.z, 6.f)); }
     } else if (testeMapa && rotIgreja.ligado) {
-      rotIgreja.quadro(dt, simT, in, dinheiro, hora, player, salas, painel, trans, portas, amb, culto, procurado, *mapa);
+      rotIgreja.quadro(dt, simT, in, dinheiro, hora, player, salas, painel, trans, portas, amb, culto, procurado, *mapa); if (rotIgreja.rastro) { rotIgreja.rastro = false; player.contatos(phys); }
     } else if (testeMapa && rotCasas.ligado) {
       rotCasas.quadro(dt, simT, in, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa);
     } else if (testeMapa && rotHosp.ligado) {
@@ -1195,7 +1195,7 @@ int main(int argc, char **argv) {
     }
     acc += dt;
     while (acc >= STEP) {
-      if (ee.estado == Estado::APE && !tombo.ativo()) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.updateFoot(phys, foot, STEP); pulo = agacha = false; soco = 0; }
+      if (ee.estado == Estado::APE && !tombo.ativo()) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.emSala = salas.ativa(); player.updateFoot(phys, foot, STEP); pulo = agacha = false; soco = 0; }
       for (Vehicle *v : cars) v->antesDoPasso(phys);
       if (mapa) { // o que vai ser atingido se solta a tempo: carro do trânsito sai da faixa, placa sai do chão
         Batedor bat[N_CARROS + Traffic::N]; int nb = 0;

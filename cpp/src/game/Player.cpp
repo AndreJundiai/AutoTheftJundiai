@@ -7,6 +7,7 @@
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 // raylib 6 renomeou campos da animação e aceita quadro fracionado (interpolado)
 #if RAYLIB_VERSION_MAJOR >= 6
@@ -66,6 +67,12 @@ int Player::golpeAtual(float de, float ate) const { if (lutando <= 0) return 0; 
 static Vector3 rl(RVec3 p) { return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
 void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(Vec3::sZero()); vx = vz = 0; antes = visivel = rl(pos); topo = float(pos.GetY()); queda = 0; }
 
+void Player::contatos(const Physics &phys) const {
+  const RVec3 o = ch->GetPosition(); const Vec3 v = ch->GetLinearVelocity(); std::printf("    y %.2f, vel %.2f %.2f %.2f, vx %.2f vz %.2f\n", double(o.GetY()), double(v.GetX()), double(v.GetY()), double(v.GetZ()), double(vx), double(vz));
+  for (const auto &c : ch->GetActiveContacts()) { const JPH::BodyID b = c.mBodyB; const RVec3 q = phys.sys.GetBodyInterface().GetPosition(b); const Vec3 lv = phys.sys.GetBodyInterface().GetLinearVelocity(b);
+    std::printf("    encosta: corpo %u (%.1f, %.1f, %.1f) vel %.1f, movimento %d, camada %d, normal %.2f %.2f %.2f, dist %.3f\n", b.GetIndex(), double(q.GetX()), double(q.GetY()), double(q.GetZ()), double(lv.Length()), int(phys.sys.GetBodyInterface().GetMotionType(b)), int(phys.sys.GetBodyInterface().GetObjectLayer(b)), double(c.mContactNormal.GetX()), double(c.mContactNormal.GetY()), double(c.mContactNormal.GetZ()), double(c.mDistance)); }
+}
+
 void Player::suavizar(float k) { visivel = Vector3Lerp(antes, rl(ch->GetPosition()), k); }
 
 void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
@@ -117,8 +124,11 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   else if (apoiado && !pulou) v.SetY(0);
   else v.SetY(v.GetY() - a.gravidade * dt);
   ch->SetLinearVelocity(v);
+  // nas salas (embaixo da cidade) só o que é fixo segura o jogador: carro ou peça que caia do mapa até lá não o arrasta
+  static const struct SoFixo final : JPH::ObjectLayerFilter { bool ShouldCollide(JPH::ObjectLayer l) const override { return l == Layer::STATIC; } } soFixo;
+  const JPH::DefaultObjectLayerFilter todos = phys.sys.GetDefaultLayerFilter(Layer::MOVING);
   ch->ExtendedUpdate(dt, Vec3(0, -a.gravidade, 0), upd, phys.sys.GetDefaultBroadPhaseLayerFilter(Layer::MOVING),
-                     phys.sys.GetDefaultLayerFilter(Layer::MOVING), {}, {}, phys.temp());
+                     emSala ? static_cast<const JPH::ObjectLayerFilter &>(soFixo) : static_cast<const JPH::ObjectLayerFilter &>(todos), {}, {}, phys.temp());
   vyMin = std::min(vyMin, v.GetY());
   speed = std::sqrt(vx * vx + vz * vz);
   // rumo: segue o comando (resposta imediata); sem comando, a velocidade que sobrou

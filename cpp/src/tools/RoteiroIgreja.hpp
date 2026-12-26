@@ -9,7 +9,7 @@
  * senta, ora, louva, oferta, tenta bater (nada acontece), sai com a polícia esperando do lado de fora. Fotos: igreja-*.png.
  */
 struct RoteiroIgreja {
-  bool ligado = false, fim = false, pronta = false; int escolha = 0; char foto[32] = "";
+  bool ligado = false, fim = false, pronta = false, rastro = false; int escolha = 0; char foto[32] = "";
   void quadro(float dt, float simT, FrameInput &in, float &dinheiro, float &hora, Player &pl, Salas &s, Painel &pn, Transicao &tz, const Portas &po, Ambientes &am, Culto &c, Wanted &w, Streamer &m) {
     if (simT < 3.f || fim || (m.pending() > 0 && passo == 0 && !c.achou())) return;
     t += dt; const auto vai = [&](int n) { passo = n; t = 0; feito = false; }; const auto fotoDe = [&](const char *n) { std::snprintf(foto, sizeof foto, "igreja-%s.png", n); pronta = true; };
@@ -29,7 +29,7 @@ struct RoteiroIgreja {
     case 6: in.fwd = -1; if (t > 0.5f) { ok(!c.ocupado(), "e para quando quer"); hora = 10.95f; vai(7); } break;
     case 7: if (t < 2.f * dt) leva(AcaoSala::ORAR); E(0.4f); if (t > 4.f) { ok(c.etapaAgora == Culto::ORACAO && conta(Gesto::AJOELHA) > 0 && conta(Gesto::ORA) > 1, "oração: gente ajoelhada e orando"); ok(c.gestoDoJogador() == Gesto::AJOELHA, "o jogador ajoelha e ora"); fotoDe("oracao"); vai(8); } break;
     case 8: in.fwd = -1; if (t > 0.6f) { hora = 11.6f; vai(9); } break;
-    case 9: if (t < 2.f * dt) leva(AcaoSala::SENTAR, 0, 0); E(0.5f); if (t > 4.f) { if (const Vector3 o = pl.position(); c.etapaAgora != Culto::PALAVRA || conta(Gesto::FALA) != 1 || !am.sentado()) std::printf("  etapa %d (hora %.2f), %d pregando, sentado %d, jogador em %.1f, %.1f, acao aqui %d\n", c.etapaAgora, double(hora), conta(Gesto::FALA), int(am.sentado()), double(o.x), double(o.z), s.acao(o.x, o.z)); ok(c.etapaAgora == Culto::PALAVRA && conta(Gesto::FALA) == 1 && am.sentado(), "palavra: alguém prega, o jogador senta"); fotoDe("palavra"); vai(10); } break;
+    case 9: if (t < 2.f * dt) leva(AcaoSala::SENTAR, 0, 0); E(0.5f); if (t > 4.f) { if (const Vector3 o = pl.position(); c.etapaAgora != Culto::PALAVRA || conta(Gesto::FALA) != 1 || !am.sentado()) rastro = true, std::printf("  etapa %d (hora %.2f), %d pregando, sentado %d, jogador em %.1f, %.1f, acao aqui %d\n", c.etapaAgora, double(hora), conta(Gesto::FALA), int(am.sentado()), double(o.x), double(o.z), s.acao(o.x, o.z)); ok(c.etapaAgora == Culto::PALAVRA && conta(Gesto::FALA) == 1 && am.sentado(), "palavra: alguém prega, o jogador senta"); fotoDe("palavra"); vai(10); } break;
     case 10: in.fwd = 1; if (t > 0.5f) { antes = s.vivos(); in.golpe = in.chutar = in.empurrar = true; if (t > 2.f) { bool todos = s.vivos() == antes; for (int i = 0; i < Salas::N; ++i) todos = todos && (!s.act[std::size_t(i)] || s.papel[std::size_t(i)] != Papel::NINGUEM); ok(todos && c.golpesBarrados > 0, "golpe não existe aqui dentro"); vai(11); } } break;
     case 11: if (t < 2.f * dt) { leva(AcaoSala::OFERTAR); dinheiro = 100; } E(0.4f); if (pn.aberto() && t > 0.8f && escolha == 0 && !foi) { foi = true; fotoDe("oferta"); depois = 2; } if (depois && !pronta && t > 1.f) { escolha = depois; depois = 0; } if (foi && t > 1.8f) { ok(std::fabs(dinheiro - 80.f) < 0.5f && c.ofertado == 20, "ofertar (escolheu R$ 20)"); hora = 12.05f; vai(12); } break;
     case 12: if (t > 22.f) { ok(s.vivos() < antes - 5, "no fim, as pessoas vão embora"); vai(13); } break;

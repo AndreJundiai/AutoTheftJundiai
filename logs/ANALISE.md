@@ -913,6 +913,15 @@ Da mais grave à mais leve:
 - **Fuga:** depois de visto, o teste fugia sempre na mesma diagonal de 92 m e às vezes caía na frente de outra viatura (20 vezes seguidas no CI; 1 falha em 3 aqui). Agora foge para o lado com menos viaturas, como uma pessoa. O que é conferido não mudou. Depois: 8 de 8 nesse item, com 4 a 12 fugas.
 - **"Viatura nasceu a 49 m" (mínimo 55):** erro de medição. O teste parava enquanto o mapa carregava; a viatura nascia a 90 m, andava, e só era notada depois. O primeiro quadro de cada caso não conta mais, nem o meio segundo depois que o teste troca o carro de lugar (caso do bloqueio, 37 m).
 
+- **"Viatura nasceu a 50 m" no bloqueio:** o teste media do corpo do jogador, que fica para trás quando ele dirige; do carro eram 99 m. Agora mede do carro. Depois das correções: 6 de 6 aprovadas.
+- **"1 estrela: libera" falhou 1 vez em cerca de 20:** o policial não chegou em 120 s. Causa não achada; se repetir, o teste escreve onde estavam os policiais e as viaturas.
+
+### Igreja: o jogador era arrastado pelo salão (`bairro_igreja`)
+
+- **Sintoma:** 3 falhas em cerca de 25 rodadas em "o jogador senta". O rastro mostrou o jogador parado sendo levado uns 6 m em 4 s.
+- **Causa provável (o objeto não foi flagrado):** as salas ficam embaixo da cidade, e um corpo móvel que caia do mapa chega até lá.
+- **Correção:** dentro de igreja, hospital, casas e terminal, o jogador só colide com o que é fixo (`Player::emSala`).
+
 ## Rodada 40: sistema de viagem, etapa 1 (receita, gerador e 40 cidades)
 
 - **Como funciona:** cada cidade é uma receita pequena (`cpp/data/cidades/<id>.json`); `viagem/CityGenerator` constrói dela relevo, água, avenidas, ruas, prédios e lojas, sempre iguais para a mesma semente. Trânsito, pessoas, polícia, hospital e lojas são os mesmos sistemas de Jundiaí.

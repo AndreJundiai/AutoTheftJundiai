@@ -56,7 +56,7 @@ struct RoteiroPolicia {
       if (w.level > 0 && t < 120.f) return;
       if (dinheiro >= dinheiro0) { // não foi liberado: quem estava perto e o que fazia
         std::printf("  jogador em %.1f, %.1f · estado %d · %d abordagens\n", double(q.x), double(q.z), po.estado, po.abordagens);
-        for (std::size_t k = 0; k < std::size_t(Policia::N); ++k) if (po.act[k]) std::printf("  policial %d: a %.1f m, acao %d, vel %.1f, desvio %.2f, carro %d\n", int(k), double(std::hypot(po.x[k] - q.x, po.z[k] - q.z)), int(po.acao[k]), double(po.vel[k]), double(po.desvio[k]), po.carro[k]);
+        for (std::size_t k = 0; k < std::size_t(Policia::N); ++k) if (po.act[k]) std::printf("  policial %d: a %.1f m (%.1f, %.1f), acao %d\n", int(k), double(std::hypot(po.x[k] - q.x, po.z[k] - q.z)), double(po.x[k]), double(po.z[k]), int(po.acao[k]));
         for (std::size_t k = 0; k < std::size_t(Traffic::N); ++k) if (tr.act[k] && tr.cop[k]) std::printf("  viatura %d: a %.1f m, vel %.1f, parada %d, chegou %d\n", int(k), double(std::hypot(tr.x[k] - q.x, tr.z[k] - q.z)), double(tr.speed[k]), int(tr.parado[k]), int(tr.chegou[k]));
       }
       nota(dinheiro < dinheiro0 && po.abordagens > 0 && po.tiros == tiros0, "1 estrela: manda parar, não atira, libera"); std::printf("policia: abordado e liberado em %.0f s, multa R$ %.0f\n", double(t), double(dinheiro0 - dinheiro)); break;
