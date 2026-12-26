@@ -927,6 +927,8 @@ Da mais grave à mais leve:
 - **Sintoma:** 1 falha no CI e 1 em 4 aqui: a 58 km/h, "corpo andou 0,0 m".
 - **Causa:** a física simula 4 corpos por vez; com todos em uso, a pessoa seguinte só tocava a animação de cair.
 - **Correção:** quem caiu há mais tempo assenta onde está e cede o corpo (`Peds::lancarCorpo`). O limite segue 4.
+- **Depois:** arremesso certo em 12 de 12 rodadas.
+- **Pendente:** em 1 de 12, a ambulância ficou presa no trânsito duas vezes e chegou em 107 s; o teste encerra aos 120 e reprovou. O limite não foi mudado.
 
 ## Rodada 40: sistema de viagem, etapa 1 (receita, gerador e 40 cidades)
 
