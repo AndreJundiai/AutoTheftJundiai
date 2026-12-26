@@ -619,7 +619,7 @@ int main(int argc, char **argv) {
   Ambientes amb; amb.criar(fog.sh); amb.chuva = &Clima::previsao; amb.comprada = casaSalva.casa; amb.ancorar(casaSalva.casa ? casaSalva.casaX : inicioX, casaSalva.casa ? casaSalva.casaZ : inicioZ); Noticiario jornal; jornal.carregar(arquivo("radio", ATJ_MISSOES)); amb.pastaSom = arquivo("radio", ATJ_MISSOES) + "/"; RoteiroRadio rotRadio; rotRadio.ligado = teste && std::getenv("ATJ_RADIO"); rotRadio.comecar(); Vehicle *carroDoRadio = nullptr; Radio radio; radio.carregar(arquivo("radio", ATJ_MISSOES)); radio.atual = std::clamp(casaSalva.estacao, 0, std::max(0, radio.estacoes() - 1)); radio.vol = float(casaSalva.volume) * 0.1f; radio.ligada = casaSalva.radio; aero.liberado = casaSalva.voo; aero.passagem = casaSalva.passagem; bool pedeSalvar = false;
   Salas salas; salas.criar(&multidao, fog.sh); salas.acessorios = pedestres.acessorios; culto.criar(fog.sh, &multidao); aero.criar(fog.sh); Portas portas; Hospital hosp; Painel painel; float portasT = 0, vidaAntes = 100.f; struct { float x = 0, z = 0, yaw = 0; } fora0; int portaAlvo = -1; // ambientes fechados, morte e hospital, painel de escolha
   enum : int { P_HOSPITAL = 1 }; // donos do painel
-  RoteiroAeroporto rotAero; rotAero.ligado = teste && std::getenv("ATJ_AEROPORTO"); RoteiroIgreja rotIgreja; rotIgreja.ligado = teste && std::getenv("ATJ_IGREJA"); bool rotRadioEntrou = false; RoteiroCasas rotCasas; rotCasas.ligado = teste && std::getenv("ATJ_CASAS");
+  int falhasAero = 0; RoteiroAeroporto rotAero; rotAero.ligado = teste && std::getenv("ATJ_AEROPORTO"); RoteiroIgreja rotIgreja; rotIgreja.ligado = teste && std::getenv("ATJ_IGREJA"); bool rotRadioEntrou = false; RoteiroCasas rotCasas; rotCasas.ligado = teste && std::getenv("ATJ_CASAS");
   RoteiroHospital rotHosp; rotHosp.ligado = teste && std::getenv("ATJ_HOSPITAL");
   RoteiroCelular rotCel; rotCel.ligado = teste && std::getenv("ATJ_CELULAR_APP"); RoteiroNpcs rotNpc; rotNpc.ligado = teste && std::getenv("ATJ_NPCS_TESTE");
   RoteiroPolicia rotPol; rotPol.ligado = teste && std::getenv("ATJ_POLICIA"); Minimapa::Busca buscaMapa;
@@ -813,6 +813,8 @@ int main(int argc, char **argv) {
       rotRadio.quadro(dt, simT, in, ee, radio, mapa->pending());
     } else if (testeMapa && rotAero.ligado) {
       rotAero.quadro(dt, simT, in, dinheiro, vida, hora, player, salas, painel, trans, portas, aero, ee, procurado, hosp, *mapa);
+      if (rotAero.falhas != falhasAero) { falhasAero = rotAero.falhas; // onde estavam o táxi e o trânsito na hora da falha
+      const Vector3 pj = player.position(); for (Vehicle *q : cars) if (q->type == CarType::TAXI) std::printf("  taxi a %.1f m da porta dele, painel %d, transicao %d, sala %d, transito perto %d\n", double(EnterExit::distPorta(phys, *q, pj)), painel.aberto(), trans.ativa(), salas.ativa(), transito.civilPerto(pj.x, pj.z, 6.f)); }
     } else if (testeMapa && rotIgreja.ligado) {
       rotIgreja.quadro(dt, simT, in, dinheiro, hora, player, salas, painel, trans, portas, amb, culto, procurado, *mapa);
     } else if (testeMapa && rotCasas.ligado) {

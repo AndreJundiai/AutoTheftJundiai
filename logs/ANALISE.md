@@ -901,3 +901,9 @@ Da mais grave à mais leve:
 - **Causa medida:** a viatura nascia e vinha, mas ficava parada na fila (0 a 3 m/s, de 46 m a 28 m em 110 s), porque ninguém dava passagem à sirene.
 - **Correção (`ai/Traffic`):** quem está à frente da sirene, nos dois sentidos, encosta à direita e reduz; a viatura passa pelo meio. Ajustes: `passagem`, `passagemDe`, `meioDaRua`.
 - **Depois:** 4 de 4, chegada em 9, 14, 10 e 9 s.
+
+### Teste do aeroporto: lento e com falhas que vão e vêm
+
+- **Sintoma:** `bairro_aeroporto` estourou 600 s na bateria. Nas repetições, o toque do "E" se perdeu em 2 de 3 rodadas (balcão de trabalho e portão); numa segunda leva, o táxi não foi pego em 1 de 3.
+- **Por que estourava:** depois da falha, um passo recomeçava para sempre, e o teste desenhava cenas inteiras que não viravam foto. Agora o passo tem limite e só se desenha perto da foto: o voo, que levava uns 4 minutos para chegar, chega em 85 s.
+- **A causa do "E" perdido e do táxi não foi encontrada.** Nas 6 rodadas seguintes o "E" não se perdeu; nas 3 últimas, nada falhou. O teste agora toca o "E" outra vez, como faria uma pessoa, e escreve no log o painel, a ação ao alcance e a distância do táxi quando isso acontece (linhas "sem trabalho", "portão não respondeu" e "taxi a").
