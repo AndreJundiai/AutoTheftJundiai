@@ -7,7 +7,7 @@
  * Comando de movimento a pé, já no mundo (a câmera converte o joystick/teclado).
  * |(mx,mz)| = quanto o jogador empurra (0..1): teclado = 1; joystick de toque = deflexão já sem a zona morta.
  */
-struct FootInput { float mx = 0, mz = 0; bool run = false, pular = false, deCostas = false, agachar = false, golpe = false; };
+struct FootInput { float mx = 0, mz = 0; bool run = false, pular = false, deCostas = false, agachar = false; int golpe = 0; }; // golpe: Player::Golpe pedido neste passo
 
 /**
  * AJUSTE DO MOVIMENTO A PÉ (dados, não números soltos no código). Velocidades máximas iguais às do jogo JS
@@ -69,13 +69,18 @@ public:
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */
   int clipeForcado = -1; float faseForcada = 0;
   int clipeAtual() const { return clipe; }
-  /** O soco acertou agora? (uma vez por golpe; quem decide em quem é Peds::golpear) */
-  bool golpeou() { const bool g = impacto; impacto = false; return g; }
+  /** O soco acertou agora? (Golpe, uma vez cada; quem decide em quem é Peds::golpear) */
+  int golpeou() { const int g = impacto; impacto = 0; return g; }
+  /** SOCO pedido em sequência vira combo: direita, esquerda e um chute para fechar. */
+  enum Golpe : int { NENHUM, SOCO, SOCO2, CHUTE, EMPURRAO };
+  /** Golpe em andamento se já passou de `de` e não de `ate` (0..1), ou 0. */
+  int golpeAtual(float de, float ate) const;
+  bool batendo() const { return lutando > 0; }
   /** Metros da queda que acabou agora, do ponto mais alto ao chão (uma vez por queda; 0 = nenhuma). */
   float caiuDe() { const float q = queda; queda = 0; return q; }
   /** Trombou em alguém: perde embalo. */
   void frearNoTranco(float resta) { vx *= resta; vz *= resta; correndo = 0; }
-  void pararGolpes() { lutando = 0; impacto = abaixado = false; }
+  void pararGolpes() { lutando = 0; impacto = golpe = proximo = 0; abaixado = false; }
   // corpo solto (game/Tombo): enquanto `solto`, a pose vem da física
   bool solto = false; Quaternion osso[19]{}; Vector3 quadril{};
   bool estaAgachado() const { return abaixado; }
@@ -93,7 +98,9 @@ private:
   int tipo = -1, clipe = 0;
   float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, topo = 0, queda = 0, pediuPulo = 0, girou = 0, inclina = 0;
   Vector3 antes{}, visivel{}; // antes do último passo da física · neste quadro
-  bool costas = false, pulou = false, abaixado = false, impacto = false;
-  float lutando = 0; // s que faltam da sequência de socos
+  bool costas = false, pulou = false, abaixado = false;
+  float lutando = 0, folgaCombo = 0; // s que faltam do golpe · s para o próximo soco ainda contar como combo
+  int impacto = 0, golpe = 0, proximo = 0, combo = 0; // proximo: pedido durante o golpe atual
+  float chute = -1, empurra = -1; // andamento do golpe em desenho (-1 = não é este)
   void animar(float dt);
 };

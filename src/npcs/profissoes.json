@@ -214,7 +214,7 @@
       "para": [5, 9],
       "anda": [20, 40],
       "gesto": "telefone",
-      "falas": ["Tenho prova hoje e não estudei nada.", "O trabalho em grupo sobrou todo pra mim.", "Será que ainda dá tempo de pegar o ônibus?"]
+      "falas": ["Tenho prova na faculdade hoje e não estudei nada.", "O trabalho em grupo sobrou todo pra mim.", "Será que ainda dá tempo de pegar o ônibus?"]
     },
     "cachorro": {
       "modelos": ["tipo_passeadora", "multidao_21", "multidao_33"],
@@ -227,7 +227,7 @@
       "anda": [12, 24],
       "gesto": "parado",
       "ocupado": true,
-      "falas": ["Ele não morde, pode fazer carinho!", "É vira-lata caramelo, o melhor que tem.", "Calma, menino, já vamos passear mais."]
+      "falas": ["Ele não morde, pode fazer carinho!", "É vira-lata caramelo, o melhor que tem.", "Calma, rapaz, já vamos passear mais."]
     },
     "pipoqueiro": {
       "modelos": ["tipo_pipoqueiro"],
@@ -351,6 +351,11 @@
     "queda": ["Ai, minhas costas!", "Ai, ai, ai! Meu joelho!", "Tô bem, tô bem... Acho que tô.", "Você não me viu, não?!"],
     "grito": ["Cuidado!", "Sai da frente!", "Socorro!", "Ai, meu Deus!", "Olha o carro!"],
     "socorro": ["Alô? Manda uma ambulância, rápido!", "Alô, é do resgate? Atropelaram uma pessoa aqui!", "Calma, não se mexe, a ambulância já vem.", "Alguém ajuda aqui, pelo amor de Deus!"],
+    "revida": ["Ah, é assim? Então vem!", "Mexeu com a pessoa errada!", "Você vai ver só!", "Tá achando que eu tenho medo?"],
+    "ajuda": ["Socorro! Alguém me ajuda!", "Chama a polícia, pelo amor de Deus!", "Me ajuda aqui, gente!", "Socorro, tão me batendo!"],
+    "implora": ["Para, por favor!", "Eu não fiz nada!", "Calma, calma, me deixa ir!", "Tá bom, tá bom, chega!"],
+    "filma": ["Tô filmando tudo, viu?", "Isso vai pro grupo do bairro!", "Olha isso, gente!", "Gravei a sua cara!"],
+    "denuncia": ["Alô, polícia? Tem uma briga aqui!", "Alô? Manda uma viatura, rápido!", "Polícia? Tão agredindo uma pessoa na rua!"],
     "socorrista": ["Deixa a gente passar, por favor.", "Calma, você vai ficar bem.", "Devagar, na maca. Isso.", "Vamos pro hospital."]
   }
 }

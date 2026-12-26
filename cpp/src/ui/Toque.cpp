@@ -84,7 +84,9 @@ void ler(Toque &tq, FrameInput &in) {
   in.pular = in.pular || (!tq.dirigindo && tq.freio && !pulavaAntes);
   in.run = in.run || (!tq.dirigindo && bruto >= aj.correrA); // joystick perto da borda = correr (como no JS)
   if (vA && !tq.v) in.camera = true;
-  if (sA && !tq.soco) in.golpe = true;
+  if (sA && !tq.soco) { tq.tSoco = GetTime(); tq.empurrou = false; }
+  if (sA && !tq.empurrou && GetTime() - tq.tSoco > 0.28) { in.empurrar = true; tq.empurrou = true; }
+  if (!sA && tq.soco && !tq.empurrou) in.golpe = true;
   if (aA && !tq.agacha) in.agachar = true;
   if (nA && !tq.tNotas) tq.notas = true; // quem abre é o laço do jogo
   tq.tNotas = nA; tq.t = tA; tq.g = gA; tq.v = vA; tq.soco = sA; tq.agacha = aA;
@@ -112,7 +114,7 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   botao(fb, b.e, b.rE, "E", 30, tq.e);
   botao(fb, b.notas, b.rT, "NOTAS", 10, tq.tNotas);
   if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); botao(fb, b.camera, b.rT, "CÂM", 11, tq.v); }
-  else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); botao(fb, b.buzina, b.rM, "SOCO", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); }
+  else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); botao(fb, b.buzina, b.rM, "BATER", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); }
   botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
   botao(fb, b.guia, b.rT, "GUIA", 11, tq.g);
   botao(fb, b.pausa, b.rT, "MENU", 10, false);

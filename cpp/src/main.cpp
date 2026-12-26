@@ -72,6 +72,8 @@
 #include "game/Moradores.hpp"
 #include "ui/Caderno.hpp"
 #include "world/Bichos.hpp"
+#include "world/Pets.hpp"
+#include "tools/RoteiroBriga.hpp"
 #include "world/Serra.hpp"
 #include "tools/RoteiroCaso.hpp"
 #include "ui/MapaInicio.hpp"
@@ -519,6 +521,8 @@ int main(int argc, char **argv) {
   Peds pedestres; pedestres.init();
   Corpos corpos; corpos.init(phys); pedestres.corpos = &corpos; pedestres.fisica = &phys; Tombo tombo; RoteiroTombos tombos; tombos.ligado = std::getenv("ATJ_TOMBOS") != nullptr; RoteiroMovimento movimento; movimento.ligado = std::getenv("ATJ_MOVIMENTO") != nullptr; // atropelados em alta velocidade: física
   Socorro socorro;
+  Pets pets; float carinhoT = 0; // gatos, cachorros e pombos: ninguém consegue machucá-los
+  RoteiroBriga briga; briga.ligado = teste && std::getenv("ATJ_BRIGA");
   int iHosp = -1; for (std::size_t k = 0; k < guia.lugares.size() && iHosp < 0; ++k) if (guia.lugares[k].placa1 == "HOSPITAL") iHosp = int(k);
   RoteiroLojas lojas; lojas.ligado = teste && std::getenv("ATJ_TESTE_LOJAS");
   RoteiroAtropelo atropelo; atropelo.ligado = teste && std::getenv("ATJ_ATROPELA");
@@ -554,6 +558,7 @@ int main(int argc, char **argv) {
     Materiais::carregar(arquivo("materiais", ATJ_MISSOES).c_str(), qualidade <= 1, std::strstr(aparelho.placa, "llvmpipe") || std::strstr(aparelho.placa, "SwiftShader") || std::strstr(aparelho.placa, "softpipe")); Cenario::comRamos = qualidade >= 1; // folhas recortadas nas árvores de perto
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
+    pets.limite = qualidade == 0 ? 10 : Pets::N;
     limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : 32; // com 38 as ruas perto do jogador travavam; as vagas que sobram são da polícia
     transito.ajuste.detalheAte = qualidade == 0 ? 9.f : qualidade == 1 ? (Plataforma::celular() ? 14.f : 20.f) : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
     transito.ajuste.rodasAte = qualidade == 0 ? 38.f : 70.f; transito.ajuste.motoqueiroAte = qualidade == 0 ? 50.f : 80.f; // roda é um desenho a mais cada: de longe, no aparelho fraco, não se nota
@@ -594,7 +599,7 @@ int main(int argc, char **argv) {
   rlSetClipPlanes(0.3, 2000.0);
   Clima clima; clima.carregar();
   Serra serra; Bichos bichos; float naMata = 0, neblina = 0; bool avisouSerra = false; // a serra no horizonte, os bichos e a mata em volta (0..1)
-  if (mapa) { if (!std::getenv("ATJ_SEM_SERRA")) serra.iniciar(proj); bichos.criar(fog.sh); }
+  if (mapa) { if (!std::getenv("ATJ_SEM_SERRA")) serra.iniciar(proj); bichos.criar(fog.sh); pets.criar(fog.sh); }
   if (const char *ch = std::getenv("ATJ_CHUVA")) clima.fixar(float(std::atof(ch))); else if (teste) clima.fixar(0.f); // testes: tempo seco, sempre igual
   CameraRig rig;
   rig.iniciar(dom.pronto() ? dom.giroOlhandoLoja() : roadH + PI * 0.5f);
@@ -709,6 +714,8 @@ int main(int argc, char **argv) {
     } else if (testeMapa && atropelo.ligado) {
       if (ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
       else atropelo.quadro(dt, simT, pedestres, socorro, transito, *ee.carro, phys, *mapa);
+    } else if (testeMapa && briga.ligado) {
+      briga.quadro(dt, simT, in, yaw, vida, procurado, player, pedestres, socorro, vidaRua, pets, transito, *mapa);
     } else if (testeMapa && tombos.ligado) {
       tombos.quadro(dt, simT, in, yaw, vida, player, ee, carros[I_MOTO], tombo, transito, pedestres, vidaRua, bus, phys, *mapa);
     } else if (testeMapa && movimento.ligado) {
@@ -872,6 +879,11 @@ int main(int argc, char **argv) {
                moradores.fofocaDoBalcao(std::uint32_t(int(npcs.x[q]) * 73856093) ^ std::uint32_t(int(npcs.z[q]) * 19349663), {npcs.x[q], npcs.y[q], npcs.z[q]}, Voz::jeito(npcs.variante[q], npcs.mulher[q]))) in.pressE = false;
       else if (k >= 0 && !portaPerto) { const char *f = npcs.falar(k); std::snprintf(dialogo, sizeof dialogo, "%s: \"%s\"", npcs.quem(k), f); dialogoT = 6;
         voz.dizer(3000 + k, f, Voz::jeito(npcs.variante[std::size_t(k)], npcs.mulher[std::size_t(k)]), {npcs.x[std::size_t(k)], npcs.y[std::size_t(k)] + 1.6f, npcs.z[std::size_t(k)]}); in.pressE = false; }
+      else if (const int b = portaPerto ? -1 : pets.perto(pp.x, pp.z); b >= 0) { // carinho ou comida para o animal
+        const auto q = std::size_t(b); const int custo = pets.interagir(b, dinheiro); dinheiro -= float(custo); in.pressE = false;
+        player.heading = std::atan2(pets.x[q] - pp.x, pets.z[q] - pp.z); player.clipeForcado = Multidao::AGACHAR; player.faseForcada = 0.5f; carinhoT = 1.6f;
+        Som::bicho(Pets::tipo(b)); vidaRua.baloes.falar(2000 + b, pets.voz(b), pets.x[q], pets.y[q] - 1.35f, pets.z[q], 2.6f);
+      }
       else if (!portaPerto) if (const int q = vidaRua.perto(pedestres, pp.x, pp.z); q >= 0) { vidaRua.conversar(q, pedestres, pp.x, pp.z); in.pressE = false; } // qualquer um na rua
     }
 
@@ -954,7 +966,7 @@ int main(int argc, char **argv) {
     if (ee.estado == Estado::DIRIGINDO) { drv.throttle = std::max(0.f, in.fwd); drv.brake = std::max(0.f, -in.fwd); drv.steer = in.side; drv.handbrake = in.handbrake ? 1.f : 0.f; }
     else drv.estacionado = true; // entrando ou saindo: freio travado (o pedal do freio, com o carro parado, é a ré: o carro andava para trás com a pessoa entrando)
     for (Vehicle *v : cars) v->drive(phys, v == ee.carro ? drv : DriveInput{0, 0, 0, 0, true}, dt);
-    static bool agacha = false, soco = false;
+    static bool agacha = false; static int soco = 0;
     static bool pulo = false; // guardado até o próximo passo de física
     FootInput foot{};
     if (ee.estado == Estado::APE && !tombo.ativo()) { // a pé: o comando é relativo à câmera
@@ -963,11 +975,14 @@ int main(int argc, char **argv) {
       const float l = std::sqrt(foot.mx * foot.mx + foot.mz * foot.mz); if (l > 1) { foot.mx /= l; foot.mz /= l; }
       foot.run = in.run; foot.deCostas = in.deCostas; if (in.pular) pulo = true;
       if (in.agachar) agacha = true;
-      if (in.golpe) soco = true;
+      if (const int g = in.empurrar ? Player::EMPURRAO : in.chutar ? Player::CHUTE : in.golpe ? Player::SOCO : 0) { // vira para quem está mais perto antes de bater
+        soco = g; const Vector3 p = player.position();
+        if (const int a = pedestres.naMira(p.x, p.z, player.heading, 2.1f, -0.3f); a >= 0) player.heading = std::atan2(pedestres.x[std::size_t(a)] - p.x, pedestres.z[std::size_t(a)] - p.z);
+      }
     }
     acc += dt;
     while (acc >= STEP) {
-      if (ee.estado == Estado::APE && !tombo.ativo()) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.updateFoot(phys, foot, STEP); pulo = agacha = soco = false; }
+      if (ee.estado == Estado::APE && !tombo.ativo()) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.updateFoot(phys, foot, STEP); pulo = agacha = false; soco = 0; }
       for (Vehicle *v : cars) v->antesDoPasso(phys);
       if (mapa) { // o que vai ser atingido se solta a tempo: carro do trânsito sai da faixa, placa sai do chão
         Batedor bat[N_CARROS + Traffic::N]; int nb = 0;
@@ -1065,7 +1080,8 @@ int main(int argc, char **argv) {
       }
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
       if (mapa && npcs.update(dt, foco.x, foco.z, *mapa, grafo, ter)) mapa->busy = true;
-      if (player.golpeou()) pedestres.golpear(foco.x, foco.z, player.heading, procurado);
+      if (const int g = player.golpeou(); g) { pets.susto(foco.x, foco.z, 7.f); if (pedestres.golpear(foco.x, foco.z, player.heading, g, ter, procurado, bus) >= 0) { Som::golpe(g == Player::CHUTE ? 0.9f : g == Player::EMPURRAO ? 0.35f : 0.65f); rig.bater(g == Player::CHUTE ? 5.f : 2.5f); } }
+      if (const float d = pedestres.tirarDano(); d > 0 && ee.estado == Estado::APE && !tombo.ativo()) { vida -= d; Som::golpe(0.8f); rig.bater(4.f); }
       if (mapa) {
         const float yj = dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
         vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo, dirigindo ? std::fabs(cv) : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina));
@@ -1080,6 +1096,10 @@ int main(int argc, char **argv) {
         naMata += ((dentro ? 1.f : 0.f) - naMata) * std::min(1.f, dt * 0.8f);
         const float cedo = hora < 5.f || hora > 10.f ? 0.f : hora < 6.f ? hora - 5.f : hora < 8.f ? 1.f : (10.f - hora) * 0.5f;
         neblina += (cedo * std::clamp((alt - 830.f) / 170.f, 0.f, 1.f) - neblina) * std::min(1.f, dt * 0.5f);
+        { CarroPerto cp2; if (ee.carro) { const Vector3 c = ee.carro->position(phys), f = ee.carro->forward(phys); const CarSpec &s = carSpec(ee.carro->type); cp2 = {c.x, c.z, std::atan2(f.x, f.z), dirigindo ? cv : ee.carro->speed(phys), s.halfL, s.halfW, true}; }
+          if (briga.carro.existe) cp2 = briga.carro;
+          pets.update(dt, foco.x, foco.z, player.speed, !dirigindo, camF, grafo, ter, transito, cp2); }
+        if (carinhoT > 0 && (carinhoT -= dt) <= 0 && ee.estado == Estado::APE && !tombo.ativo()) player.clipeForcado = -1; // levanta depois do carinho
         bichos.update(dt, foco.x, foco.z, dirigindo ? std::fabs(cv) : player.speed, dirigindo, hora < 6.f || hora > 18.5f, *mapa);
         if (dentro && alt > 860.f && !avisouSerra) { avisouSerra = true; std::snprintf(toast, sizeof toast, "Serra do Japi, área protegida: fique na trilha, não leve nada e não dê comida aos bichos"); toastT = 9.f; }
       }
@@ -1152,12 +1172,14 @@ int main(int argc, char **argv) {
     // ---- eventos → HUD (o HUD não conhece a máquina de estados) ----
     bus.drain([&](const Event &e) {
       if (temMissoes) { MissionCmd c2; missoes.onEvent(e, c2); }
-      if (e.type == Ev::Batida || e.type == Ev::Atropelou || e.type == Ev::Tropecou) vidaRua.evento(e, pedestres, foco.x, foco.z);
+      if (e.type == Ev::Batida || e.type == Ev::Atropelou || e.type == Ev::Tropecou || e.type == Ev::Golpe) vidaRua.evento(e, pedestres, foco.x, foco.z);
+      if (e.type == Ev::Batida || e.type == Ev::Atropelou || e.type == Ev::Golpe) pets.susto(player.position().x, player.position().z, 12.f);
       socorro.evento(e, pedestres);
       if (temCaso) { moradores.evento(e); if (e.type == Ev::Atropelou) moradores.viramAtropelo(foco.x, foco.z); }
       if (e.type == Ev::Batida) ++batidas.batidas;
       if (e.type == Ev::Batida) { taxi.batida(); vida -= std::clamp((e.a - 5.f) * 2.2f, 0.f, 45.f); } // batida forte machuca
       switch (e.type) {
+      case Ev::Golpe: case Ev::Derrubou: return;
       case Ev::Quebrou: Som::batida(std::clamp(e.a / 28.f, 0.12f, 0.6f)); return;
       case Ev::MissaoOk: {
         std::snprintf(toast, sizeof toast, "MISSÃO CONCLUÍDA! + R$ %.0f", e.b);
@@ -1354,7 +1376,7 @@ int main(int argc, char **argv) {
         const Vector2 u = sinais.sentido(k); const float px = X - u.x * 21.f - u.y * 2.f, pz = Z - u.y * 21.f + u.x * 2.f;
         cam.position = {px, (mapa ? mapa->height(px, pz) : 0.f) + 2.4f, pz}; cam.target = {X, y0 + 2.6f, Z};
       } else if (e && std::strcmp(e, "viatura") == 0) { // chama a polícia e olha a viatura mais perto
-        if (procurado.level == 0 && !tombos.ligado) procurado.add(2);
+        if (procurado.level == 0 && !tombos.ligado && !briga.ligado) procurado.add(2);
         int k = -1; float bd = 1e9f;
         for (int q = 0; q < Traffic::N; ++q) if (transito.act[q] && transito.cop[q]) { const float r = std::hypot(transito.x[q] - foco.x, transito.z[q] - foco.z); if (r < bd) { bd = r; k = q; } }
         if (k >= 0) {
@@ -1379,6 +1401,7 @@ int main(int argc, char **argv) {
       }
     }
     if (atropelo.ligado && simT > 3.1f) { cam.target = atropelo.camAlvo; cam.position = atropelo.camOlho; }
+    if (briga.ligado && simT > 3.1f) { cam.target = briga.camAlvo; cam.position = briga.camOlho; }
     if (tombos.ligado && simT > 3.1f) { cam.target = tombos.camAlvo; cam.position = tombos.camOlho; }
     if (batidas.ligado && simT > 3.1f) { cam.target = batidas.camAlvo; cam.position = batidas.camOlho; }
     if (lojas.ligado && lojas.pronta) { cam.target = lojas.alvo; cam.position = lojas.olho; }
@@ -1414,9 +1437,9 @@ int main(int argc, char **argv) {
     Perfil::marca(Perfil::CAMERA);
     // testes de comportamento (ATJ_SEM_DESENHO=1): só desenha o quadro que vira foto; a simulação corre muito mais rápido
     static const bool semDesenho = teste && std::getenv("ATJ_SEM_DESENHO") != nullptr;
-    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
+    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !briga.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
       Perfil::marca(Perfil::IA); ++frames;
-      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || movimento.fim) break;
+      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || briga.fim || movimento.fim) break;
       if (mapa && mapa->pending() > 0) WaitTime(0.004); // sem desenho o jogo corre: dá tempo às threads do mapa e das calçadas
       if (calcadas.refazendo()) WaitTime(0.012);
       continue;
@@ -1483,7 +1506,7 @@ int main(int argc, char **argv) {
     }
     sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);
     gente.comecar(cam.position);
-    pedestres.draw(carMat); socorro.draw(pedestres);
+    pets.desenhar(cam, pedestres.acessorios); pedestres.draw(carMat); socorro.draw(pedestres);
     if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
     if (mapa) letreiros.desenhar(*mapa, cam, fontes.bold, std::clamp(tc.ambI * 0.35f + tc.sunI * 0.25f, 0.f, 1.f) * (1.f - tc.night * 0.5f), tc.night);
     taxi.draw(pedestres, carMat, simT);
@@ -1544,6 +1567,7 @@ int main(int argc, char **argv) {
       const char *dicaPerto = ee.estado == Estado::APE ? interiores.dica(player.position().x, player.position().z) : nullptr;
       if (!dicaPerto && temCaso && ee.estado == Estado::APE && !caderno.aberto()) if (const int q = moradores.perto(pedestres, player.position().x, player.position().z); q >= 0) dicaPerto = TextFormat("[E] falar com %s", moradores.conhecido[std::size_t(q)] ? moradores.gente[std::size_t(q)].nome.c_str() : "essa pessoa");
       if (!dicaPerto && ee.estado == Estado::APE && npcs.perto(player.position().x, player.position().z) < 0) if (const int q = vidaRua.perto(pedestres, player.position().x, player.position().z); q >= 0 && !vidaRua.baloes.falando(q)) dicaPerto = "[E] Puxar assunto";
+      if (ee.estado == Estado::APE && !interiores.dica(player.position().x, player.position().z) && !interiores.dentroDe()) if (const int b = pets.perto(player.position().x, player.position().z); b >= 0) dicaPerto = pets.dica(b);
       static Minimapa::Ponto pts[Live::MAX_EVENTOS + Moradores::N + 2]; int nPts = 0; // notícias e moradores conhecidos (laranja: já sabe o boato)
       for (int k = 0; k < nPtsNoticias; ++k) pts[nPts++] = ptsNoticias[k];
       for (const Vector2 &q : interiores.minhas) if (q.x != 0 || q.y != 0) pts[nPts++] = {q.x, q.y, Color{70, 210, 120, 255}}; // casa e garagem do jogador
@@ -1606,6 +1630,7 @@ int main(int argc, char **argv) {
       if (teste && proxFoto < nFotoEm && simT >= fotoEm[proxFoto]) { screenshot(saida, TextFormat("tela-%d.png", int(fotoEm[proxFoto]))); ++proxFoto; fotoNoQuadro = true; }
     }
     if (atropelo.ligado && atropelo.fotoAgora()) { screenshot(saida, atropelo.foto); fotoNoQuadro = true; }
+    if (briga.pronta) { screenshot(saida, briga.foto); briga.pronta = false; fotoNoQuadro = true; }
     if (tombos.pronta) { screenshot(saida, tombos.foto); tombos.pronta = false; fotoNoQuadro = true; }
     if (batidas.pronta) { screenshot(saida, batidas.foto); batidas.pronta = false; fotoNoQuadro = true; }
     if (lojas.ligado && lojas.pronta) { screenshot(saida, lojas.foto); fotoNoQuadro = true; }
@@ -1653,7 +1678,7 @@ int main(int argc, char **argv) {
     { static const int qr = std::getenv("ATJ_RASTREAR_QUADRO") ? std::atoi(std::getenv("ATJ_RASTREAR_QUADRO")) : 200;
       if (frames == qr) Alloc::arm(20); } // diagnóstico opcional (ATJ_RASTREAR=1): pilhas das alocações a partir do quadro qr
     fotoNoQuadro = false;
-    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
+    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || briga.fim || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
     if (testeMissoes && (missoes.terminou() || missoes.missao() >= missaoAte) && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }
   }
 
@@ -1665,6 +1690,7 @@ int main(int argc, char **argv) {
   else if (lugares.ligado) code = lugares.resumo();
   else if (roteiroCaso.ligado) code = roteiroCaso.resumo(moradores);
   else if (batidas.ligado) code = batidas.resumo();
+  else if (briga.ligado) code = briga.resumo();
   else if (tombos.ligado) code = tombos.resumo();
   else if (movimento.ligado) code = movimento.resumo(pedestres, vidaRua.trabalhos);
   else if (atropelo.ligado) code = atropelo.resumo(pedestres, socorro);
@@ -1700,7 +1726,7 @@ int main(int argc, char **argv) {
   gente.unload();
   multidao.unload(); elenco.unload(); acessorios.unload();
   Ceu::unload(ceu); Luzes::unload(luzes);
-  serra.descarregar(); bichos.descarregar();
+  serra.descarregar(); bichos.descarregar(); pets.descarregar();
   UnloadShader(fog.sh); UnloadShader(fog.depth); UnloadShader(ramos.sh); Materiais::soltar(); Post::unload(post); Shadow::unload(sombra); Manchas::unload(manchas); pneus.soltar(); Hud::unload(fontes);
   voz.descarregar(); Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)

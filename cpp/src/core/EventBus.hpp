@@ -5,7 +5,9 @@
 // Sistemas publicam (push) e outros leem (drain) — física, HUD, áudio e missões não se conhecem.
 enum class Ev : std::uint8_t { EntrouNoCarro, SaiuDoCarro, EntradaRecusada, SaidaBloqueada, Batida, Atropelou, Preso, PoliciaPerdeu,
                                 Chegou, MissaoInicio, MissaoEtapa, MissaoOk, MissaoFalhou, CorridaOk, LugarVisitado, Coletou,
-                                Tropecou, SocorroChegou, Internado, Quebrou }; // Atropelou/Tropecou/Internado: b = número do pedestre · Quebrou: a = m/s, b = peça (Mobiliario)
+                                Tropecou, SocorroChegou, Internado, Quebrou,
+                                Golpe, Derrubou }; // Golpe: a = Multidao/Player::Golpe, b = pedestre atingido · Derrubou: a = 1 morreu, 0 desmaiou, b = pedestre
+                                // Atropelou/Tropecou/Internado: b = número do pedestre · Quebrou: a = m/s, b = peça (Mobiliario)
 struct Event { Ev type; float a = 0, b = 0; };
 
 template <std::size_t N = 64>

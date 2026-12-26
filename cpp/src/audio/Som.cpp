@@ -6,7 +6,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aChuva{0.f}, aMata{0};
+std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aGolpe{0.f}, aBicho{0.f}, aChuva{0.f}, aMata{0};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPneu{0}, aMoeda{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -37,7 +37,12 @@ void cbEfeitos(void *buf, unsigned int frames) {
   static float ch1 = 0, ch2 = 0, amb1 = 0, amb2 = 0, passoFase = 0, passoEnv = 0, passoLp = 0, passaroT = 2.f, pioT = -1, pioF = 0, pioPh = 0;
   static float mt1 = 0, mt2 = 0, cig = 0;
   static float pn = 0, pn1 = 0, pn2 = 0, pf1 = 0, pf2 = 0, moeT = 9, moeF = 0, moePh = 0;
-  static int pios = 0;
+  static int pios = 0; static float gol = 0, golT = 9, gl = 0, bicT = 9, bicPh = 0; static int bic = 0;
+  if (const float g = aGolpe.exchange(0.f); g > 0) { gol = g; golT = 0; }
+  static float tir = 0, tirT = 9, tl = 0, apT = 9, apPh = 0, hel = 0, hl = 0, hf = 0;
+  if (const float g = aTiro.exchange(0.f); g > 0) { tir = g; tirT = 0; }
+  if (aApito.exchange(0.f) > 0) apT = 0;
+  if (const float b = aBicho.exchange(0.f); b > 0) { bic = int(b); bicT = 0; }
   float *o = static_cast<float *>(buf);
   const float sv = aSirene.load(), bz = aBuzina.load();
   const float nb = aBatida.exchange(0.f); if (nb > bat) bat = nb;
@@ -61,6 +66,27 @@ void cbEfeitos(void *buf, unsigned int frames) {
       moeT += 1.f / RATE; const bool dois = moeT > 0.08f; const float f = moeF > 0 ? (dois ? 1319.f : 988.f) : (dois ? 494.f : 659.f);
       moePh += f / RATE; if (moePh > 1) moePh -= 1; const float u = dois ? moeT - 0.08f : moeT;
       s += std::sin(moePh * 6.2832f) * std::exp(-u * 9.f) * std::fmin(1.f, u * 400.f) * 0.13f;
+    }
+    if (golT < 0.25f) { // golpe: baque surdo com um estalo curto no começo
+      golT += 1.f / RATE; gl += (noise() - gl) * 0.25f;
+      s += (std::sin(6.2832f * (95.f - 160.f * golT) * golT) * std::exp(-golT * 22.f) * 0.7f + gl * std::exp(-golT * 70.f) * 1.1f) * gol;
+    }
+    if (tirT < 0.5f) { // tiro: estalo seco e o eco abafado
+      tirT += 1.f / RATE; const float n = noise(); tl += (n - tl) * (0.1f + 0.5f * tir);
+      s += (tl * std::exp(-tirT * 26.f) * 1.5f + tl * std::exp(-tirT * 7.f) * 0.22f + std::sin(6.2832f * 70.f * tirT) * std::exp(-tirT * 30.f) * 0.5f) * tir * 0.8f;
+    }
+    if (apT < 0.45f) { apT += 1.f / RATE; apPh += (700.f + 900.f * std::sin(3.1416f * apT / 0.45f)) / RATE; if (apPh > 1) apPh -= 1; s += std::tanh(2.f * std::sin(apPh * 6.2832f)) * std::sin(3.1416f * apT / 0.45f) * 0.10f; }
+    if (const float vh = aHelice.load(std::memory_order_relaxed); vh > 0.01f || hel > 0.001f) { // hélice: batida grave 13 vezes por segundo e turbina ao fundo
+      hel += (vh - hel) * 0.0004f; hf += 13.f / RATE; if (hf > 1) hf -= 1; hl += (noise() - hl) * 0.07f;
+      s += (hl * std::exp(-hf * 7.f) * 2.2f + hl * 0.35f) * hel * 0.55f;
+    }
+    if (bicT < 0.6f) { // latido: dois estouros roucos · miado: tom que sobe e desce · pombo: arrulho
+      bicT += 1.f / RATE; const float u = bic == 1 ? std::fmod(bicT, 0.26f) : bicT; float f = 0, v = 0;
+      if (bic == 1 && bicT < 0.5f) { f = 420.f - 700.f * u; v = std::exp(-u * 18.f) * std::fmin(1.f, u * 120.f) * 0.22f; }
+      else if (bic == 2) { f = 560.f + 260.f * std::sin(3.1416f * u / 0.6f); v = std::sin(3.1416f * u / 0.6f) * 0.10f; }
+      else if (bic == 3) { f = 330.f + 40.f * std::sin(u * 21.f); v = std::sin(3.1416f * u / 0.6f) * (0.6f + 0.4f * std::sin(u * 170.f)) * 0.09f; }
+      bicPh += std::fmax(80.f, f) / RATE; if (bicPh > 1) bicPh -= 1; const float w = bicPh * 6.2832f;
+      s += (std::tanh((bic == 1 ? 3.f : 1.2f) * (std::sin(w) + 0.4f * std::sin(2 * w) + (bic == 2 ? 0.3f * std::sin(3 * w) : 0.f))) + (bic == 1 ? noise() * 0.35f : 0.f)) * v;
     }
     // ---- cidade ao longe (dois passa-baixas em série no ruído) ----
     const float va = aAmb.load(std::memory_order_relaxed);
@@ -123,6 +149,11 @@ void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bo
   aBuzina = buzina ? 1.f : 0.f;
 }
 void batida(float k) { if (ok) aBatida = std::fmin(1.f, k); }
+void golpe(float k) { if (ok) aGolpe = std::fmin(1.f, k); }
+void tiro(float p) { if (ok) aTiro = std::fmin(1.f, p); }
+void apito() { if (ok) aApito = 1.f; }
+void helice(float k) { aHelice = k; }
+void bicho(int t) { if (ok) aBicho = float(t + 1); }
 void raspao(float k) { aRaspao = std::fmin(1.f, k); }
 void pneu(float k) { aPneu = std::fmin(1.f, k); }
 void dinheiro(bool entrou) { if (ok) aMoeda = entrou ? 1.f : -1.f; }

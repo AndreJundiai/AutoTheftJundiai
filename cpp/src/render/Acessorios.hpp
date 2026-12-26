@@ -23,6 +23,8 @@ public:
   void unload();
   /** A pessoa `id` acabou de ser desenhada em (x,y,z): põe nela o objeto. `emPe`: anda ou está parada; `noChao`: caída (larga o que tem na mão). */
   void vestir(const Multidao &md, int objeto, int id, float x, float y, float z, float yaw, bool emPe, bool noChao);
+  /** Põe na fila um cachorro em `p` (também os da rua, sem dono: world/Pets). `cor`: qual pelagem. Devolve a matriz do corpo. */
+  Matrix corpoCachorro(Vector3 p, float yaw, float fase, float vel, float d2, int cor, bool alegre = false);
   /** Desenha a fila (depois de Multidao::fim). */
   void desenhar();
   /** Uma vez por quadro: relógio, câmera e relevo. */

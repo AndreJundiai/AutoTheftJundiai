@@ -11,6 +11,15 @@ void shutdown();
 /** Todo quadro: vel (m/s, 0 a pé), acelerador 0..1, dirigindo, distância da viatura mais perto em perseguição (m, <0 = nenhuma), buzina. */
 void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bool moto = false);
 void batida(float intensidade); // 0..1
+/** Golpe no corpo: soco, chute, empurrão (0..1). */
+void golpe(float forca);
+/** Tiro ao longe ou perto (0..1) e o toque curto de sirene quando a polícia acha o jogador. */
+void tiro(float perto);
+void apito();
+/** Hélice do helicóptero, 0..1: chamar todo quadro. */
+void helice(float forca);
+/** Voz de animal: 0 cachorro, 1 gato, 2 pombo. */
+void bicho(int tipo);
 /** Lata raspando na parede, 0..1: chamar todo quadro (0 = parou). */
 void raspao(float forca);
 /** Pneu cantando no asfalto, 0..1: chamar todo quadro (0 = parou). */

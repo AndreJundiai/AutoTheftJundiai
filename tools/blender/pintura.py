@@ -237,6 +237,12 @@ def tecido(k, q, med, P, N, ax, n1, fino, ao):
             c = mist(c, rgb(r['cor2']), m * (0.6 + 0.4 * (np.sin(P[:, 0] * 180) * np.sin(y * 210) > -0.2)))
         elif e == 'mangas':
             c = np.where((braco > 0.02)[:, None], rgb(r['cor2']), c)
+        elif e == 'colete':  # colete de proteção por cima da farda: placa, costuras deitadas e bolsos na barriga
+            alto, baixo = med['gola'] - 0.055, med['cintura'] + 0.015
+            m = (braco <= 0.0) & (y > baixo) & (y < alto) & (ax < 0.175 - 0.055 * suave(alto - 0.10, alto, y))
+            pano = rgb(r['cor2'])[None] * (1 - 0.22 * (np.abs((y - baixo) % 0.045 - 0.0225) < 0.0022) - 0.20 * ((ax % 0.062 < 0.003) & (y < baixo + 0.13)))[:, None]
+            c = np.where(m[:, None], pano, c)
+            c = np.where((m & (np.abs(y - J[2, 1] - 0.115) < 0.017) & (ax < 0.075))[:, None], rgb(r.get('cor3', '#c9ccd2')), c)  # faixa lisa no peito, sem letras nem brasão
         t = r['tipo']
         peito, pesc = J[2, 1], med['gola']
         if t in ('social', 'jaqueta', 'polo'):

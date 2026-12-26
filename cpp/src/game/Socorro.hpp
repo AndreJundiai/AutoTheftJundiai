@@ -40,6 +40,7 @@ private:
   static constexpr int FILA = 4;
   std::array<int, FILA> fila{-1, -1, -1, -1};
   int carro = -1, vit = -1, dono = 2000;
+  int tentativa = 0; // ambulâncias que ficaram presas no caminho desta vítima
   float t = 0, total = 0, maisPerto = 1e9f;
   float sx[2]{}, sy[2]{}, sz[2]{}, syaw[2]{}, passo[2]{}; // os dois socorristas
   bool andando = false;

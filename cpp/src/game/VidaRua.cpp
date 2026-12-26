@@ -11,7 +11,7 @@
 
 namespace {
 constexpr const char *CHAVES[] = {"bom_dia", "boa_tarde", "boa_noite", "papo", "conversa", "onibus", "buzina", "susto", "batida", "esbarrao", "policia",
-                                    "almoco", "madrugada", "chuva", "animado", "resmungo", "loja", "tropeco", "queda", "grito", "socorro", "socorrista"};
+                                    "almoco", "madrugada", "chuva", "animado", "resmungo", "loja", "tropeco", "queda", "grito", "socorro", "socorrista", "revida", "ajuda", "implora", "filma", "denuncia"};
 constexpr int DONO_PONTO = 1000; // balões de quem espera o ônibus (os pedestres usam 0..N-1)
 std::uint32_t embaralha(std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 /** Lugar da pessoa k no ponto: ao longo do banco (as 2 primeiras sentadas) ou em pé ao lado. */
@@ -238,6 +238,7 @@ int VidaRua::pessoasNoPonto(const Ponto &o) const {
 void VidaRua::evento(const Event &e, Peds &p, float x, float z) {
   const int vit = int(e.b);
   if (e.type == Ev::Tropecou) { if (vit >= 0 && vit < Peds::N && calma[std::size_t(vit)] <= 6) { dizer(vit, p, TROPECO, 2.4f); calma[std::size_t(vit)] = 8; } return; }
+  if (e.type == Ev::Golpe) { testemunhar(e, p, x, z); return; }
   if (e.type != Ev::Batida && e.type != Ev::Atropelou) return;
   int falaram = 0;
   if (e.type == Ev::Atropelou && vit >= 0 && vit < Peds::N) { // quem viu de perto grita e corre; a vítima que está bem reclama
@@ -262,6 +263,27 @@ void VidaRua::evento(const Event &e, Peds &p, float x, float z) {
     p.parar(i, frand() < 0.6f ? Multidao::APONTAR : Multidao::PARADO, 4.f + frand() * 3.f, std::atan2(x - p.x[k], z - p.z[k]));
     calma[k] = 10; ++reacoes;
     if (falaram < 2) { dizer(i, p, BATIDA, 3.f); ++falaram; }
+  }
+}
+
+/** Briga na rua: a vítima responde do jeito dela; quem vê foge, filma de longe ou liga para a polícia. */
+void VidaRua::testemunhar(const Event &e, Peds &p, float x, float z) {
+  const int vit = int(e.b); if (vit < 0 || vit >= Peds::N) return;
+  if (const auto k = std::size_t(vit); p.state[k] != Peds::CAIDO && calma[k] <= 6.f) {
+    const auto j = p.state[k] == Peds::BRIGANDO ? REVIDA : p.guiado[k] || p.jeito(vit) == Peds::PEDE_AJUDA ? AJUDA : p.jeito(vit) == Peds::IMPLORA ? IMPLORA : TROPECO;
+    dizer(vit, p, j, 2.4f); calma[k] = 8;
+  }
+  par[std::size_t(vit)] = -1; int falaram = 0;
+  for (int i = 0; i < Peds::N; ++i) {
+    const std::size_t k = std::size_t(i);
+    if (i == vit || !p.act[k] || p.guiado[k] || calma[k] > 6.f || (p.state[k] != Peds::ANDANDO && p.state[k] != Peds::PARADO)) continue;
+    const float d = std::hypot(p.x[k] - x, p.z[k] - z); if (d > 24.f) continue;
+    const float r = frand(), rumo = std::atan2(x - p.x[k], z - p.z[k]); par[k] = -1; calma[k] = 11.f; ++reacoes;
+    Tema t = GRITO;
+    if (d > 5.f && r < 0.34f && !p.ocupado(i)) { p.parar(i, Multidao::TELEFONE, 7.f, rumo); t = FILMA; ++filmando; }
+    else if (d > 5.f && r < 0.60f && !p.ocupado(i)) { p.parar(i, Multidao::LIGACAO, 6.f, rumo); t = DENUNCIA; ++ligando; }
+    else p.assustar(i, x, z, 4.f + frand() * 2.f);
+    if (falaram < 3) { dizer(i, p, t, 2.6f); ++falaram; }
   }
 }
 

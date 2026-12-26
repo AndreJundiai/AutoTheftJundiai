@@ -432,6 +432,12 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const bool sombrinha = segura == SOMBRINHA;
   if (segura != NADA) posarBracos(segura, c == ANDAR, fase, id);
   pega = NADA;
+  if (chute >= 0) { // recolhe o joelho, estica a perna para a frente e volta
+    const float u = std::min(1.f, chute), sobe = std::sin(u * PI), dobra = std::clamp(1.f - std::fabs(u - 0.18f) * 5.f, 0.f, 1.f) + 0.5f * std::max(0.f, u - 0.7f);
+    const Quaternion qc = QuaternionFromAxisAngle({1, 0, 0}, -1.35f * sobe - 0.25f * dobra), qj = QuaternionFromAxisAngle({1, 0, 0}, -1.35f * sobe + 1.25f * dobra);
+    rot[COXA_D] = QuaternionMultiply(qc, rot[COXA_D]); rot[COXA_D + 1] = QuaternionMultiply(qj, rot[COXA_D + 1]); rot[COXA_D + 2] = QuaternionMultiply(qj, rot[COXA_D + 2]);
+    inclina = -0.22f * sobe; chute = -1;
+  }
   // Tudo que mistura poses trabalha com a rotação de cada osso EM RELAÇÃO AO PAI: misturar rotações globais dobra cotovelo e joelho ao contrário
   Quaternion loc[OSSOS]; loc[0] = rot[0];
   for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);

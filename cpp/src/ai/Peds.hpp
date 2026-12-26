@@ -28,7 +28,7 @@ public:
   static constexpr int N = 40;
   /** Quantas pessoas no máximo (celular: menos). */
   int limite = N;
-  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA, INDO_A }; // INDO_A: vai a um ponto e lá faz um gesto (irAte)
+  enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA, INDO_A, BRIGANDO }; // INDO_A: vai a um ponto e lá faz um gesto (irAte) · BRIGANDO: revida, vai atrás do jogador e bate
   /** Etapas da visita a uma loja (estado NALOJA): vai até a porta, entra, fica lá dentro (não é desenhado) e sai. */
   enum Visita : std::uint8_t { INDO, ENTRANDO, DENTRO, SAINDO };
   /** Atropelamento e esquiva: a reação depende da velocidade do carro (m/s). */
@@ -40,6 +40,13 @@ public:
     float chancePular = 0.8f, chanceDistraido = 0.3f; // pular para o lado: atento / no celular ou conversando
     float tPulo = 0.55f;     // s do pulo (a distância é a que falta para sair da frente)
     float nasceDe = 22.f, nasceAte = 85.f, somem = 80.f; // m do jogador: onde nascem; além de `somem`, atrás da câmera, saem de cena
+    // VIDA: 100 ao nascer. A zero, morre: corpo solto, nenhuma IA, não levanta
+    float dano[5] = {0, 13.f, 15.f, 27.f, 4.f};     // por Player::Golpe: -, soco, soco, chute, empurrão
+    float derrubaCom[5] = {0, 0.05f, 0.10f, 0.7f, 0.35f}; // chance de ir ao chão
+    float desmaiaAbaixo = 32.f, chanceDesmaio = 0.6f, tDesmaio = 14.f; // golpe fraco em quem já está mal: às vezes só apaga
+    float danoCarro = 0.5f, danoCarroDe = 1.5f;     // dano = 0,5 × (m/s - 1,5)²
+    float socoNoJogador = 7.f, desisteCom = 40.f, tBriga = 14.f; // de quem revida
+    float corpoFica = 45.f;                          // s no chão antes de poder sumir (e só fora da vista)
   } ajuste;
   /** Física dos arremessados (nulo = cai no lugar). */
   class Corpos *corpos = nullptr;
@@ -105,8 +112,21 @@ public:
   bool tropecou(int i) const { return tropeco[std::size_t(i)] > 0; }
   int pulos = 0, tropecos = 0, quedas = 0, arremessos = 0; // estatísticas (teste)
   float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
-  /** Soco do jogador em (px,pz) virado para `rumo`: o 1º assusta (ou a pessoa encara), o 2º derruba; ela levanta e foge. Devolve se acertou. */
-  bool golpear(float px, float pz, float rumo, Wanted &w);
+  /** Golpe do jogador (Player::Golpe) em (px,pz) virado para `rumo`: tira vida, derruba, faz desmaiar ou mata. Devolve quem levou, ou -1. */
+  int golpear(float px, float pz, float rumo, int golpe, const Terrain &ter, Wanted &w, EventBus<> &bus);
+  /** Quem o golpe pegaria agora (mais perto, na frente; `cone` = cosseno), ou -1. */
+  int naMira(float px, float pz, float rumo, float alcance, float cone) const;
+  std::array<float, N> vida{}; std::array<bool, N> morto{};
+  bool desmaiado(int i) const { return act[std::size_t(i)] && state[std::size_t(i)] == CAIDO && !morto[std::size_t(i)] && vida[std::size_t(i)] <= ajuste.desmaiaAbaixo; }
+  /** Soco de quem revida: dano no jogador desde a última leitura. */
+  float tirarDano() { const float d = noJogador; noJogador = 0; return d; }
+  int brigando() const { int n = 0; for (std::size_t i = 0; i < std::size_t(N); ++i) n += act[i] && state[i] == BRIGANDO; return n; }
+  int mortes = 0, desmaios = 0;
+  bool vaiLevantar(int i) const { return levanta[std::size_t(i)]; }
+  bool vaiRevidar(int i) const { return state[std::size_t(i)] == CAIDO && briga[std::size_t(i)]; }
+  /** Jeito de cada um, fixo pela pessoa. */
+  enum Jeito : int { REVIDA, FOGE, PEDE_AJUDA, IMPLORA };
+  Jeito jeito(int i) const { const unsigned h = (unsigned(variante(i)) * 2654435761u >> 24) % 10u; return h < 3 ? REVIDA : h < 6 ? FOGE : h < 8 ? PEDE_AJUDA : IMPLORA; }
   /** Jogador em disparada tromba no pedestre i: vai ao chão e levanta sozinho. */
   /** Jogador correndo esbarra no pedestre i: cambaleia. */
   void esbarrar(int i);
@@ -125,8 +145,14 @@ public:
   std::array<bool, N> corredor{}; // quem está fazendo caminhada/corrida (tênis no pé, sem parar para conversar)
 private:
   std::array<bool, N> chegouGuia{}; std::array<float, N> guiaX{}, guiaZ{}; std::array<int, N> varFixa = [] { std::array<int, N> v{}; v.fill(-1); return v; }();
+  std::array<bool, N> briga{};          // CAIDO que levanta para revidar
   std::array<bool, N> levanta{};        // CAIDO que vai se levantar (timer negativo = já levantando)
-  std::array<std::uint8_t, N> golpes{}; // socos levados
+  float noJogador = 0; Vector3 vista{}; float jx = 0, jz = 0; // soco dado no jogador · câmera e jogador do quadro
+  void nascer(int i) { vida[std::size_t(i)] = 100.f; morto[std::size_t(i)] = false; }
+  void brigar(int i);
+  /** Tira vida; morador da história nunca passa de desmaiado. true = morreu. */
+  bool ferir(int i, float dano) { const auto k = std::size_t(i); vida[k] = std::max(guiado[k] ? 5.f : 0.f, vida[k] - dano); if (vida[k] > 0 || morto[k]) return false; morto[k] = true; ++mortes; return true; }
+  void updateBriga(int i, float dt, float d, bool dirigindo);
   void cair(int i, bool vaiLevantar, float deX, float deZ);
   void updateCaido(int i, const RoadGraph &g, const Terrain &ter, float dt, float dist);
   /** Carro do jogador encostando: tropeça, cai ou é arremessado conforme a velocidade. true = foi ao chão. */

@@ -36,6 +36,8 @@ public:
   int perto(const Peds &peds, float px, float pz) const;
   /** Puxa assunto com o pedestre i. */
   void conversar(int i, Peds &peds, float px, float pz);
+  /** Testemunha no telefone com a polícia. */
+  void denunciar(int i, Peds &peds) { calma[std::size_t(i)] = 0; dizer(i, peds, DENUNCIA, 3.4f); calma[std::size_t(i)] = 12; ++ligando; }
   /** Duas falas do socorro: quem liga para a ambulância e o socorrista. */
   void pedirSocorro(int i, Peds &peds) { calma[std::size_t(i)] = 0; dizer(i, peds, SOCORRO, 3.4f); calma[std::size_t(i)] = 30; }
   void falarSocorrista(int dono, Vector3 p);
@@ -43,13 +45,14 @@ public:
   void falarNaLoja(int i, Peds &peds) { dizer(i, peds, LOJA, 2.8f); }
   /** Diz um texto qualquer com balão e voz. */
   void dizerTexto(int dono, const char *texto, Vector3 p, int variante, bool mulher, float seg);
+  int filmando = 0, ligando = 0; // quem viu a briga e filmou / ligou (teste)
   class Voz *voz = nullptr; // sem ela, só a legenda
   float chuva = 0;          // 0..1 (assunto do tempo)
   Baloes baloes;
   int trabalhos = 0, conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
 
 private:
-  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, N_TEMAS };
+  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, REVIDA, AJUDA, IMPLORA, FILMA, DENUNCIA, N_TEMAS };
   static constexpr int MAX_P = 64, PONTOS = 8, POR_PONTO = 4;
   const char *fala(Tema t);
   /** Assunto de quem puxa conversa: depende da pessoa (animada, resmungona), da hora e do tempo. */
@@ -62,6 +65,7 @@ private:
   std::array<bool, MAX_P> pediu{}; // já fez o pedido no balcão
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
   std::array<float, MAX_P> parada{}; // s até a pessoa de um tipo (gari, carteiro…) parar para fazer o que faz
+  void testemunhar(const Event &e, Peds &peds, float x, float z);
   void trabalhar(int i, Peds &peds, float dt, float dist);
   /** Uma fala do tipo da pessoa; false = pessoa comum. */
   bool dizerDoTipo(int i, Peds &peds, float seg);

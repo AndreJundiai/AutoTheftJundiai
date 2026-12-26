@@ -11,7 +11,7 @@
 namespace { constexpr float MEIA_MACA = 1.15f; /* m do meio da maca até quem segura */ }
 
 void Socorro::evento(const Event &e, const Peds &p) {
-  if (e.type != Ev::Atropelou) return;
+  if (e.type != Ev::Atropelou && e.type != Ev::Derrubou) return;
   const int i = int(e.b);
   if (i < 0 || i >= Peds::N || !p.grave(i)) return; // quem levanta sozinho não precisa
   for (int &f : fila) if (f == i) return;
@@ -50,7 +50,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
   if (fase == NADA) {
     vit = proxima(p, foco.x, foco.z, 200.f);
     if (vit < 0) return;
-    p.socorrido[std::size_t(vit)] = true; fase = LIGANDO; t = total = 0;
+    p.socorrido[std::size_t(vit)] = true; fase = LIGANDO; t = total = 0; tentativa = 0;
     return;
   }
   t += dt; total += dt;
@@ -81,7 +81,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     if (t < ajuste.ligacao) return;
     if (std::fmod(t, 1.f) > dt) return; // tenta uma vez por segundo
     // nasce na rua, longe e fora da frente da câmera; depois de muita demora, na esquina mais perto
-    const bool demorou = total > ajuste.desiste;
+    const bool demorou = tentativa > 0;
     for (int k = 0; k < 12 && carro < 0; ++k) {
       const float a = std::atan2(-camF.x, -camF.z) + (float(k) - 5.5f) * 0.22f, r = demorou ? 45.f : ajuste.nasceDe + (ajuste.nasceAte - ajuste.nasceDe) * float((k * 5) % 12) / 11.f;
       const float nx = foco.x + std::sin(a) * r, nz = foco.z + std::cos(a) * r;
@@ -95,7 +95,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     tr.dest[c] = g.nearestNode(vx, vz);
     const float d = std::hypot(tr.x[c] - vx, tr.z[c] - vz), dj = std::hypot(tr.x[c] - foco.x, tr.z[c] - foco.z);
     maisPerto = std::min(maisPerto, d);
-    const bool chegou = d < ajuste.paraA || (d < 45.f && d > maisPerto + 1.5f) || (d < 45.f && dj < 9.f) || (d < 45.f && tr.speed[c] < 0.5f && t > 4.f);
+    const bool chegou = d < ajuste.paraA || (d < 45.f && d > maisPerto + 1.5f) || (d < 45.f && dj < 9.f) || (d < 45.f && tr.speed[c] < 0.5f && t > 4.f) || (tentativa > 1 && d < 80.f && t > 12.f); // na terceira, descem onde ela parar
     if (chegou) {
       tr.parado[c] = true; tr.speed[c] = 0; tr.freando[c] = true; fase = INDO; t = 0;
       for (int k = 0; k < 2; ++k) { // descem pelos lados da cabine
@@ -104,7 +104,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
       bus.push({Ev::SocorroChegou});
       return;
     }
-    if (total > ajuste.desiste) { tr.liberar(phys, carro); carro = -1; fase = LIGANDO; t = ajuste.ligacao; } // presa no trânsito: outra vem de mais perto
+    if (total > ajuste.desiste) { tr.liberar(phys, carro); carro = -1; fase = LIGANDO; t = ajuste.ligacao; total = 0; ++tentativa; } // presa no trânsito: outra vem de mais perto
     return;
   }
   case INDO: { // um para a cabeça, outro para os pés

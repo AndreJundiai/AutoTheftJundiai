@@ -778,3 +778,18 @@ Também conferido: tocar com 1,2 s e 3 s, com o som ligado por um clique de verd
 **Peso** (caminho do APK, celular no Baixo, as duas versões ao mesmo tempo na mesma máquina sem placa de vídeo): cena 44,9 → 44,5 ms, HUD 1,04 → 1,04 ms, física 1,07 → 1,11 ms; 0 alocações no laço nas duas.
 
 Fotos: `logs/coletados/rodada30-reacoes.jpg`. Site local no WebKit com identidade de iPhone: entrou na rua. Não testado: aparelho de verdade e o som "de ouvido".
+## Rodada 31 — 2026-12-26 — pedido em 9 partes · Parte 1: pessoas com vida e animais protegidos
+
+**CI da rodada 30:** `bairro_atropelo` reprovou no GitHub (a ambulância ficou presa indo e voltando no caminho; não saiu a tempo). Localmente ele tinha ficado fora da lista: erro meu. Correção em `game/Socorro`: cada ambulância que fica presa é contada (`tentativa`) e, da terceira em diante, a equipe desce onde ela parar.
+
+**O que mudou**
+- `ai/Peds`: cada pessoa tem 100 de vida (`vida`, `morto`). A zero: corpo solto, sem agente, sem IA, sem levantar; a ambulância busca, e sem ela o corpo só some longe e fora da vista. Golpe fraco em quem já está mal pode só desmaiar (acorda em 14 s). Morador da história nunca morre.
+- `Player`: soco, segundo soco e chute (repetindo = combo) e empurrão. X, Z e Q no teclado; no toque, BATER: tocar soca, segurar empurra. O golpe agora chega na conta da física (antes dependia do desenho: em tela lenta podia não contar).
+- Reações: quem apanha revida, foge, pede ajuda ou implora (jeito fixo por pessoa); quem vê foge, filma ou liga para a polícia (`VidaRua::testemunhar`).
+- `world/Pets`: 3 cachorros, 3 gatos e um bando de pombos. Não têm vida nem dano; saem da frente de carro e fogem de briga. Carinho e comida pelo botão E.
+- Crianças: não há nenhum modelo de criança. Trocadas duas falas que podiam dar a entender ("menino", "prova hoje").
+
+**Teste novo:** `bairro_briga` (`tools/RoteiroBriga`): soco de longe não alcança; morto não levanta e fica até a ambulância; desmaiado acorda; houve quem revidasse, filmasse, ligasse e fugisse; 24 passadas de carro a 70 km/h por cima dos animais, 0 toques; carinho e comida.
+
+Fotos: `logs/coletados/rodada31-npcs.jpg`. As falas novas têm voz sintética gravada (tools/voz/gerar.py). Não testado: aparelho de verdade e o som "de ouvido".
+

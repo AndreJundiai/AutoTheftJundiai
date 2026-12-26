@@ -25,7 +25,7 @@ struct AjusteJoystick {
 };
 
 struct Toque {
-  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false, soco = false, agacha = false, pausa = false, notas = false, tNotas = false;
+  bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false, soco = false, agacha = false, pausa = false, notas = false, tNotas = false; double tSoco = 0; bool empurrou = false; // BATER: tocar soca (três seguidos = combo com chute), segurar empurra
   int stickId = -1; Vector2 stickO{};        // dedo do joystick e onde encostou
   int camId = -1; Vector2 camAntes{};        // dedo que gira a câmera
   bool dirigindo = false;                    // muda os botões (freio e buzina só no carro)

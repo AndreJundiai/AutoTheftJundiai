@@ -88,6 +88,20 @@ void Acessorios::vestir(const Multidao &md, int o, int id, float x, float y, flo
   else { por(o, emPeEm(d, yaw), d2); if (o == SACOLA) por(o, emPeEm(e, yaw), d2); }
 }
 
+Matrix Acessorios::corpoCachorro(Vector3 p, float yaw, float fase, float vel, float d2, int cor, bool alegre) {
+  const Color pelo = PELO[cor % 5];
+  const float corre = std::clamp(vel / 1.2f, 0.f, 1.f), quique = std::fabs(std::sin(fase)) * 0.018f * corre;
+  const Matrix corpo = MatrixMultiply(MatrixRotateY(yaw), MatrixTranslate(p.x, p.y + quique, p.z));
+  por(CACHORRO, corpo, d2, pelo);
+  const bool detalhe = d2 <= PATAS_ATE * PATAS_ATE; // de longe as patas ficam paradas
+  for (int q = 0; q < 4; ++q) { // trote: as patas da diagonal vão juntas
+    const Matrix pata = MatrixTranslate(q & 1 ? 0.058f : -0.058f, 0.365f, q & 2 ? 0.17f : -0.20f);
+    por(PATA, MatrixMultiply(detalhe ? MatrixMultiply(MatrixRotateX(std::sin(fase + ((q == 0 || q == 3) ? 0.f : PI)) * 0.55f * corre), pata) : pata, corpo), d2, pelo);
+  }
+  if (detalhe) por(RABO, MatrixMultiply(MatrixMultiply(MatrixRotateZ(std::sin(relogio * (alegre ? 22.f : vel > 0.35f ? 9.f : 13.f) + float(cor)) * (alegre ? 0.7f : 0.45f)), MatrixTranslate(0, 0.46f, -0.29f)), corpo), d2, pelo);
+  return corpo;
+}
+
 void Acessorios::cachorro(const Multidao &md, int id, float x, float y, float z, float yaw, bool emPe, float d2) {
   const auto k = std::size_t(id);
   const float fx = std::sin(yaw), fz = std::cos(yaw), ax = x - fz * 0.50f + fx * 0.55f, az = z + fx * 0.50f + fz * 0.55f; // à direita e um pouco à frente
@@ -103,20 +117,8 @@ void Acessorios::cachorro(const Multidao &md, int id, float x, float y, float z,
   by[k] = y + (terreno ? terreno->height(bx[k], bz[k]) - terreno->height(x, z) : 0.f);
   maiorGuia = std::max(maiorGuia, std::hypot(bx[k] - x, bz[k] - z));
   if (d2 > LONGE * LONGE) return;
-  const Color pelo = PELO[(id * 7 + 1) % 5];
-  const float corre = std::clamp(bvel[k] / 1.2f, 0.f, 1.f), quique = std::fabs(std::sin(bfase[k])) * 0.018f * corre;
-  const Matrix corpo = MatrixMultiply(MatrixRotateY(byaw[k]), MatrixTranslate(bx[k], by[k] + quique, bz[k]));
-  por(CACHORRO, corpo, d2, pelo);
-  const float abana = std::sin(relogio * (bvel[k] > 0.35f ? 9.f : 13.f) + float(id)) * 0.45f;
-  if (d2 > PATAS_ATE * PATAS_ATE) { // de longe as patas ficam paradas
-    for (int q = 0; q < 4; ++q) por(PATA, MatrixMultiply(MatrixTranslate(q & 1 ? 0.058f : -0.058f, 0.365f, q & 2 ? 0.17f : -0.20f), corpo), d2, pelo);
-    return;
-  }
-  for (int q = 0; q < 4; ++q) { // trote: as patas da diagonal vão juntas
-    const float s = std::sin(bfase[k] + ((q == 0 || q == 3) ? 0.f : PI)) * 0.55f * corre;
-    por(PATA, MatrixMultiply(MatrixMultiply(MatrixRotateX(s), MatrixTranslate(q & 1 ? 0.058f : -0.058f, 0.365f, q & 2 ? 0.17f : -0.20f)), corpo), d2, pelo);
-  }
-  por(RABO, MatrixMultiply(MatrixMultiply(MatrixRotateZ(abana), MatrixTranslate(0, 0.46f, -0.29f)), corpo), d2, pelo);
+  const Matrix corpo = corpoCachorro({bx[k], by[k], bz[k]}, byaw[k], bfase[k], bvel[k], d2, id * 7 + 1);
+  if (d2 > PATAS_ATE * PATAS_ATE) return; // de longe a guia não se vê
   if (!emPe) return; // soltou a guia
   const Vector3 m = md.mao(true), c = Vector3Transform({0, 0.52f, 0.25f}, corpo), v = Vector3Subtract(c, m); const float l = Vector3Length(v);
   if (l < 0.05f || l > 3.f) return;

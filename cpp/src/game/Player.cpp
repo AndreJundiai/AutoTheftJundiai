@@ -59,6 +59,9 @@ void Player::carregarNathan(const char *path, const Shader &sh) {
   for (int i = 0; i < model.meshCount; ++i) TraceLog(LOG_INFO, "ATJ: malha %d: %d vertices, pesos %s, animVertices %s", i, model.meshes[i].vertexCount, model.meshes[i].boneWeights ? "sim" : "nao", model.meshes[i].animVertices ? "sim" : "nao");
 }
 
+// por golpe (Player::Golpe): duração em s e fração em que ele chega
+static constexpr float DUR_GOLPE[5] = {0, 0.42f, 0.42f, 0.62f, 0.55f}, CHEGA[5] = {0, 0.60f, 0.32f, 0.45f, 0.40f};
+int Player::golpeAtual(float de, float ate) const { if (lutando <= 0) return 0; const float f = 1.f - lutando / DUR_GOLPE[golpe]; return f >= de && f <= ate ? golpe : 0; }
 static Vector3 rl(RVec3 p) { return {float(p.GetX()), float(p.GetY()), float(p.GetZ())}; }
 void Player::teleport(RVec3 pos) { ch->SetPosition(pos); ch->SetLinearVelocity(Vec3::sZero()); vx = vz = 0; antes = visivel = rl(pos); topo = float(pos.GetY()); queda = 0; }
 
@@ -72,12 +75,23 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   float alvo = 0;
   if (in.agachar) abaixado = !abaixado;
   if (in.pular || (in.run && m > 0.5f)) abaixado = false;
-  if (in.golpe && lutando <= 0 && noAr == 0) { lutando = Multidao::duracao(Multidao::LUTAR); abaixado = false; }
+  folgaCombo -= dt;
+  if (lutando > 0) { // o golpe chega na conta da física: não depende de quantos quadros a tela desenha
+    const float dur = DUR_GOLPE[golpe], f0 = 1.f - lutando / dur, f1 = f0 + dt / dur;
+    if (f0 < CHEGA[golpe] && f1 >= CHEGA[golpe]) impacto = golpe;
+    lutando -= dt;
+  }
+  if (in.golpe) proximo = in.golpe;
+  if (proximo && lutando <= 0 && noAr == 0) {
+    golpe = proximo; proximo = 0; abaixado = false;
+    if (golpe == SOCO) { combo = folgaCombo > 0 ? (combo + 1) % 3 : 0; golpe = combo == 0 ? SOCO : combo == 1 ? SOCO2 : CHUTE; }
+    lutando = DUR_GOLPE[golpe]; folgaCombo = lutando + 0.6f;
+  }
   costas = in.deCostas && m > 1e-3f;
   correndo = in.run && m > 0.5f && !costas && speed > a.andar ? correndo + dt : 0.f;
   if (m > 1e-3f) alvo = costas ? a.costas : in.run ? (correndo > a.folego ? a.disparada : a.correr) : a.andarMin + (a.andar - a.andarMin) * m;
   if (abaixado) alvo = std::min(alvo, a.agachado);
-  if (lutando > 0) alvo = 0; // plantado enquanto soca
+  if (lutando > 0) alvo = 0; // plantado enquanto bate
   const float dx = m > 1e-3f ? in.mx / m : 0.f, dz = m > 1e-3f ? in.mz / m : 0.f;
   const float wx = dx * alvo, wz = dz * alvo;
   // rampa linear até a velocidade pedida: acelera na mesma direção, freia (mais forte) para parar ou virar
@@ -119,15 +133,16 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
 /** Máquina de estados: escolhe o clipe pelo que o corpo está fazendo; a Multidao mistura a troca. */
 void Player::animar(float dt) {
   const int antes = clipe;
-  float alvoInc = 0;
-  if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; abaixado = impacto = false; lutando = 0; return; }
+  float alvoInc = 0; chute = empurra = -1.f;
+  if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; abaixado = false; impacto = proximo = 0; lutando = 0; return; }
   if (noAr > (pulou ? 0.f : 0.14f)) { clipe = Multidao::CAIR; ocioso = 0; }
   else if (pousando > 0 && speed < 2.f) { clipe = Multidao::POUSAR; ocioso = 0; }
   else if (lutando > 0) {
-    constexpr float GOLPES[2] = {0.30f, 0.66f}; // fase em que cada soco chega (tools/blender/clipes.py, lutar)
-    const float dur = Multidao::duracao(Multidao::LUTAR), f0 = 1.f - lutando / dur, f1 = f0 + dt / dur;
-    for (float g : GOLPES) impacto = impacto || (f0 < g && f1 >= g);
-    clipe = Multidao::LUTAR; lutando -= dt; ocioso = 0;
+    // o clipe LUTAR tem dois socos, que chegam em 0,30 e 0,66 (tools/blender/clipes.py): cada golpe usa a sua metade
+    const float f0 = std::clamp(1.f - lutando / DUR_GOLPE[golpe], 0.f, 1.f); ocioso = 0; inclina = 0;
+    clipe = golpe == EMPURRAO ? Multidao::PARADO : Multidao::LUTAR; fase = golpe == SOCO ? f0 * 0.5f : golpe == SOCO2 ? 0.5f + f0 * 0.499f : 0.02f;
+    chute = golpe == CHUTE ? f0 : -1.f; empurra = golpe == EMPURRAO ? f0 : -1.f;
+    return;
   }
   else if (abaixado) { clipe = speed > ajuste.paradoAbaixo ? Multidao::AGACHADO : Multidao::AGACHAR; ocioso = 0; }
   else if (speed > ajuste.paradoAbaixo) {
@@ -160,6 +175,8 @@ void Player::draw(float dt) {
     const Vector3 p = position();
     md->comecar();
     if (solto) { md->desenharSolto(tipo, osso, {quadril.x, quadril.y + piso, quadril.z}, p.x, p.y + piso, p.z, heading, Multidao::ID_JOGADOR); md->fim(); return; }
+    if (lutando > 0 && empurra >= 0) { md->pega = Multidao::EMPURRA; inclina = 0.30f * std::sin(std::min(1.f, empurra * 1.6f) * PI); }
+    if (lutando > 0) md->chute = chute;
     md->desenhar(tipo, Multidao::Clipe(clipe), fase, p.x, p.y + (noAr > 0 ? piso * 0.5f : piso), p.z, heading, Multidao::ID_JOGADOR, inclina);
     md->fim();
     return;

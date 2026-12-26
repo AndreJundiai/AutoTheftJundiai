@@ -1,0 +1,36 @@
+{
+ "altura": 1.02,
+ "pele": "#9a6543",
+ "corpo": {
+  "idade": 0.4,
+  "musculo": 0.55,
+  "peso": 0.5,
+  "raca": {
+   "caucasian": 0.55,
+   "african": 0.45
+  },
+  "rosto": {}
+ },
+ "cabelo": {
+  "estilo": "curto",
+  "cor": "#1b1614",
+  "grisalho": 0.2
+ },
+ "camisa": {
+  "tipo": "blazer",
+  "cor": "#1c2233",
+  "cor2": "#1c2233",
+  "baixo": "#f2f2f0",
+  "manga": 1.93,
+  "folga": 0.018
+ },
+ "calca": {
+  "tipo": "social",
+  "cor": "#1c2233",
+  "folga": 0.013
+ },
+ "sapato": {
+  "cor": "#17181b",
+  "sola": "#111214"
+ }
+}

@@ -20,6 +20,7 @@ public:
   /** Jeito de segurar um objeto: posição dos braços por cima do clipe (só andando ou parado). SOMBRINHA é o guarda-chuva. */
   enum Pega : int { NADA, SOMBRINHA, DUAS_MAOS, APOIO, GUIA, EMPURRA, TOCAR, PESO, PESOS, N_PEGAS };
   int pega = NADA;          // da próxima pessoa desenhada (volta a NADA sozinho)
+  float chute = -1;         // 0..1: a próxima pessoa desenhada está dando um chute com a direita (volta a -1 sozinho)
   bool trabalhando = false; // com DUAS_MAOS ou TOCAR: os braços se mexem (varrer, dedilhar)
   enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
                      CONVERSAR, TELEFONE, LIGACAO, OLHAR, ESPERA, VIRAR, CAIR, POUSAR, ENTRAR, REAGIR, FUGIR, DEITAR, DIRIGIR, PILOTAR,
