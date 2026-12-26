@@ -891,5 +891,6 @@ Da mais grave à mais leve:
 ### Achados ao fechar as rodadas 37 a 39
 
 - **CI 69, `bairro_lugares`:** o robô ficou preso na porta de uma loja. Aqui aconteceu em 1 de cerca de 15 rodadas, e **o que barra ainda não foi identificado**. O robô agora contorna o obstáculo, como faria uma pessoa, e o log diz a camada, o tamanho e o dado do corpo que estava na frente (linha "contornando"). Parede ou porta fechada continua reprovando.
+- **CI 69, "básico":** a máquina do GitHub parou de responder ao compilar, antes dos testes. A compilação usava `-j` sem limite; agora usa 4 tarefas.
 - **Carros parados do aeroporto:** podiam cair na frente da porta de uma loja vizinha, porque só a porta do terminal era conferida. Os que ficariam na frente não são mais criados.
 - **Táxi na porta (`bairro_aeroporto`, 1 falha local):** o táxi, e também o guincho do celular, podia ser posto em cima de um carro do trânsito. A vaga agora é liberada antes (`Traffic::limpar`). Depois disso, 3 de 3 rodadas passaram; a ligação com a falha é provável, não provada.

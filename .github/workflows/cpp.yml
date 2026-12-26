@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libgl-dev libgles-dev libegl-dev libcurl4-openssl-dev zlib1g-dev xvfb
-      - run: cmake -S cpp -B cpp/build-es -DCMAKE_BUILD_TYPE=Release -DOPENGL_VERSION="ES 3.0" && cmake --build cpp/build-es -j
+      - run: cmake -S cpp -B cpp/build-es -DCMAKE_BUILD_TYPE=Release -DOPENGL_VERSION="ES 3.0" && cmake --build cpp/build-es -j 4
       - working-directory: cpp/build-es
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure -R animacao
 
@@ -45,7 +45,7 @@ jobs:
       - name: Compilar
         run: |
           cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=cpp-v${{ github.run_number }}
-          cmake --build cpp/build -j
+          cmake --build cpp/build -j 4
       - name: Testes (${{ matrix.parte }})
         working-directory: cpp/build
         # ATJ_RASTREAR=1: se um quadro alocar, o teste mostra a pilha de quem alocou (para corrigir sem adivinhar)
@@ -94,7 +94,7 @@ jobs:
       - name: Compilar (Visual Studio)
         run: |
           cmake -S cpp -B cpp/build -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows -DATJ_VERSAO=cpp-v${{ github.run_number }}
-          cmake --build cpp/build --config Release -j
+          cmake --build cpp/build --config Release -j 4
       - name: Teste dos dados do mapa (sem janela)
         working-directory: cpp/build/Release
         run: .\atj.exe --teste-dados
@@ -135,7 +135,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a; do
             cmake -S cpp -B cpp/build-android-$abi -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=cpp-v${{ github.run_number }} \
               -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26
-            cmake --build cpp/build-android-$abi --target atj -j
+            cmake --build cpp/build-android-$abi --target atj -j 4
           done
           echo "ANDROID_NDK=$NDK" >> "$GITHUB_ENV"
       - name: Chave de assinatura
