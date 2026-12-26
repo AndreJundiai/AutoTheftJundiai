@@ -691,3 +691,22 @@ Pedido do dono: "o jogo precisa melhorar o gráfico totalmente; compara imagens"
 **O que ainda separa de um jogo de PlayStation 5:** luz indireta, reflexo da cena de verdade, geometria muito mais densa nos prédios, roupa e rosto com mais detalhe.
 
 ![Antes (v57) e depois](coletados/2026-12-25-texturas.jpg)
+
+## Rodada 26 — 2026-12-26 — prédios, pessoas e chão
+
+Pedido do dono: "agora melhora os prédios, NPC e tudo que não tiver com o gráfico bom". O navegador no computador começa no Médio, então a melhora vale do Médio para cima. Fotos: `coletados/2026-12-26-predios-e-pessoas.jpg` (v58 → agora, mesmas câmeras, Médio).
+
+**Prédios** (`map/Fachada`, `render/FogLeve`, `render/Fog`): cada parede é dividida em módulos inteiros (nenhuma janela cortada na quina); janela recuada com cortina, persiana e grade; porta com almofadas; vitrine com prateleiras; peitoril, marquise, sacada, toldo, calha, beiral e platibanda. O relevo só existe nas paredes que dão para a rua. **Chão:** juntas e manchas no cimento, remendos no asfalto. **Pessoas:** 45 refeitas, com gola de verdade, dobras na roupa, barra sem rasgo, bigode e barba mais suaves; versão detalhada visível de mais longe.
+
+**Defeito antigo corrigido:** as placas com o nome das lojas ficavam dentro da parede.
+
+**Achados no caminho**
+
+- O relevo em todas as paredes dava até 4,6 milhões de vértices num bloco e o jogo parava no navegador do computador, no teto de 1 GB. Só com as paredes da rua, e soltando essa malha antes das árvores, o uso ficou entre 895 e 980 MB no computador (a v59: 882). O teto no computador subiu para 2 GB; no celular continua 1 GB.
+- No Baixo, a primeira versão ficou 24% mais lenta (36,4 → 45,4 ms). O Baixo voltou ao desenho simples (`SIMPLES` no `FogLeve`).
+- `bairro_batidas` falhou no GitHub (cpp #59) e passou com o mesmo código no #58: o objeto testado era o primeiro a carregar. Agora é o mais perto; os limites não mudaram.
+- O site não abria no Chrome do computador depois de Ctrl+F5 (sem service worker, sem memória compartilhada); corrigido na v59.
+
+**Custo da cena** (celular simulado, por software, alternado com a v58, máquina livre): Baixo 35,8 e 36,0 → 36,6 e 35,9 ms; Médio 51,6, 59,2 e 49,7 → 53,3, 55,1 e 56,1 ms (cerca de 2%), com 162 → 195 mil triângulos. No computador o Médio passou de 560 para 720 linhas.
+
+**Não testado:** celular real e placa de vídeo real.

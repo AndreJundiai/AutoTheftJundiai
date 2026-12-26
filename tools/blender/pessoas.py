@@ -34,7 +34,7 @@ D45 = 0.70710678
 ILHAS = [((0.009, 0.138, 0.752, 0.974), (0.004, 0.004, 0.580, 0.652), 'corpo'), ((0.641, 0.149, 0.994, 0.818), (0.592, 0.004, 0.992, 0.758), 'cabeca'),
          ((0.361, 0.012, 0.554, 0.197), (0.004, 0.662, 0.160, 0.812), 'mao'), ((0.570, 0.011, 0.763, 0.196), (0.168, 0.662, 0.324, 0.812), 'mao'),
          ((0.012, 0.547, 0.077, 0.633), (0.410, 0.662, 0.460, 0.730), 'orbita'), ((0.086, 0.547, 0.151, 0.633), (0.410, 0.662, 0.460, 0.730), 'orbita')]
-ATLAS = {'olho': (0.332, 0.662, 0.402, 0.732), 'chapeu': (0.332, 0.742, 0.462, 0.812), 'sapato': (0.470, 0.662, 0.582, 0.812), 'saia': (0.004, 0.822, 0.582, 0.996), 'cabelo': (0.592, 0.768, 0.992, 0.996)}
+ATLAS = {'olho': (0.332, 0.662, 0.402, 0.732), 'chapeu': (0.332, 0.742, 0.462, 0.788), 'aba': (0.332, 0.792, 0.462, 0.812), 'sapato': (0.470, 0.662, 0.582, 0.812), 'saia': (0.004, 0.822, 0.582, 0.958), 'gola': (0.004, 0.964, 0.582, 0.996), 'cabelo': (0.592, 0.768, 0.992, 0.996)}
 
 
 def ilhas_uv():
@@ -242,6 +242,7 @@ def monta(q):
     bm.normal_update()
     bm.verts.index_update()
     bm.verts.ensure_lookup_table()
+    gola_pts = []
     for parte, r in ((CAMISA, cam), (CALCA, cal)):
         if not r:
             continue
@@ -301,6 +302,9 @@ def monta(q):
                     P[i] = np.array(c + n * minimo) if s > -0.03 else P0[i] + N[i] * minimo
         for v, p in zip(vs, P):
             v.co = p
+        if parte == CAMISA and r.get('tipo') in ('polo', 'social', 'uniforme', 'jaqueta'):  # a borda do decote vira a base da gola
+            dec = [i for i, v in enumerate(vs) if borda[i] and abs((Vector(P0[i]) - gc).dot(gn)) < 0.002 and abs(P0[i, 0]) < 0.2]
+            gola_pts = [(P[i].copy(), [(g, w) for g, w in vs[i][lW].items()]) for i in dec]
         # espessura da barra: vira o pano para dentro
         be = [e for e in {e for v in vs for e in v.link_edges} if e.is_boundary and e.link_faces[0][lP] == parte]
         if parte == CALCA:  # o cós sobe por baixo da camisa
@@ -356,6 +360,8 @@ def monta(q):
     _sapatos(L, q, X, ilha, fs, J)
     if sai:
         _saia(L, sai, X, W, J, cintura, barra, fs, ilha)
+    if len(gola_pts) > 8:
+        _gola(L, gola_pts, J, cam['tipo'])
     if h['estilo'] in ('longo', 'medio') and fem or h['estilo'] == 'longo':
         _cabelo_solto(L, h, J, ey, ez, med['topo'], cabeca)
     if h['estilo'] in ('coque', 'rabo'):
@@ -411,6 +417,40 @@ def _sapatos(L, q, X, ilha, fs, J):
         for i in (0, n - 1):
             c = np.repeat(G[i].mean(0)[None], m, 0)
             L.grade(np.stack([c, G[i]] if i == 0 else [G[i], c]), um(osso), SAPATO, 'sapato', uv=np.stack([uv[i], uv[i]]))
+
+
+def _gola(L, pts, J, tipo):
+    """Gola de pano: sobe do decote, dobra para fora e cai em duas pontas (camisa e polo) ou fica em pé (jaqueta)."""
+    c = np.mean([p for p, _ in pts], 0)
+    ang = np.array([math.atan2(p[0], p[2] - c[2]) % (2 * math.pi) for p, _ in pts])
+    ordem = np.argsort(ang)
+    ang = ang[ordem]
+    pos = np.array([pts[i][0] for i in ordem])
+    pes = np.zeros((len(pts), 19))
+    for k, i in enumerate(ordem):
+        for g, w in pts[i][1]:
+            if g < 19:
+                pes[k, g] = w
+    m = 29
+    ini = 0.10 if tipo != 'jaqueta' else 0.14
+    alvo = np.linspace(ini, 2 * math.pi - ini, m)
+    B = np.stack([np.interp(alvo, ang, pos[:, k], period=2 * math.pi) for k in range(3)], 1)
+    for _ in range(3):  # tira o serrilhado do corte
+        B[1:-1] = B[1:-1] * 0.5 + (B[:-2] + B[2:]) * 0.25
+    w = np.stack([np.interp(alvo, ang, pes[:, k], period=2 * math.pi) for k in range(19)], 1)
+    w /= w.sum(1, keepdims=True)
+    fora = B - c
+    fora[:, 1] = 0
+    fora /= np.linalg.norm(fora, axis=1, keepdims=True)
+    ponta = np.clip(np.cos(alvo), 0, 1)[:, None] ** 4  # mais comprida na frente
+    cima = np.array([0, 1.0, 0])
+    if tipo == 'jaqueta':
+        perfil = [(-0.006, 0.000), (0.020, 0.001), (0.036, 0.004), (0.038, 0.009), (0.020, 0.010), (-0.008, 0.010)]
+        G = np.array([B + cima * y + fora * x for y, x in perfil])
+    else:
+        G = np.array([B - cima * 0.006 - fora * 0.003, B + cima * 0.015 - fora * 0.003, B + cima * 0.027 - fora * 0.001, B + cima * 0.029 + fora * 0.005, B + cima * 0.016 + fora * 0.013,
+                      B - cima * (0.004 + 0.022 * ponta) + fora * (0.019 + 0.004 * ponta), B - cima * (0.005 + 0.022 * ponta) + fora * (0.014 + 0.004 * ponta)])
+    L.grade(G, np.repeat(w[None], len(G), 0), CAMISA, 'gola')
 
 
 def _saia(L, r, X, W, J, cintura, barra, fs, ilha):
@@ -549,8 +589,8 @@ def _chapeu(L, r, J, ey, ez, med, bvh):
                 a = 2 * math.pi * j / (m - 1)
                 rr = np.linalg.norm(b[[0, 2]]) + 0.085 * t
                 A[i, j] = (e[0] * rr, y0 - 0.010 * t + 0.016 * t * abs(math.sin(a)) ** 2, cz + e[1] * rr)
-        L.grade(A[::-1], um(4), CHAPEU, 'chapeu')
-        L.grade(A - [0, 0.004, 0], um(4), CHAPEU, 'chapeu')
+        L.grade(A[::-1], um(4), CHAPEU, 'aba')
+        L.grade(A - [0, 0.004, 0], um(4), CHAPEU, 'aba')
     else:  # aba do boné
         k = 15
         A = np.zeros((5, k, 3))
@@ -562,8 +602,8 @@ def _chapeu(L, r, J, ey, ez, med, bvh):
                 e = 0.070 * t * math.cos(a * 1.42) ** 0.6
                 x = math.sin(a) * b
                 A[i, j] = (x, y0 + 0.004 - 0.014 * t - 1.6 * x * x, cz + math.cos(a) * b + e)
-        L.grade(A[::-1], um(4), CHAPEU, 'chapeu')
-        L.grade(A - [0, 0.005, 0], um(4), CHAPEU, 'chapeu')
+        L.grade(A[::-1], um(4), CHAPEU, 'aba')
+        L.grade(A - [0, 0.005, 0], um(4), CHAPEU, 'aba')
 
 
 def _oculos(L, oc, ez, bvh):
@@ -788,11 +828,17 @@ def gera(nome, q, saida):
     vg = ob.vertex_groups.new(name='rosto')
     ey = med['olho'][1]
     ymao = J[O['Mao_E'], 1] + 0.01
+    aro = ob.data.attributes['aro'].data
+    barras = {i for p in ob.data.polygons if aro[p.index].value for i in p.vertices}  # barra, punho e gola: a redução não pode roer
     for v in ob.data.vertices:
         d = math.hypot(v.co.x, v.co.y - ey + 0.03, v.co.z - med['olho'][2])
-        k = 0.45 * float(suave(J[3, 1], J[4, 1], v.co.y)) + 0.55 * max(0.0, 1 - d / 0.11)
+        k = 0.30 * float(suave(J[3, 1], J[4, 1], v.co.y)) + 0.50 * max(0.0, 1 - d / 0.11)
         if abs(v.co.x) > 0.42 and v.co.y < ymao:
             k = 0.35
+        if v.co.y > ey + 0.02:
+            k = max(k, 0.42)  # contorno do cabelo
+        if v.index in barras:
+            k = 0.93
         if k > 0:
             vg.add([v.index], min(1.0, k), 'REPLACE')
     famoso = not nome.startswith(('multidao', 'tipo_'))
@@ -802,7 +848,7 @@ def gera(nome, q, saida):
     conta = []
     malhas = []
     for longe in (False, True):
-        me = reduz(ob, (8500 if famoso else 6000) if not longe else 1000, 'rosto' if not longe else None)
+        me = reduz(ob, (9000 if famoso else 7900) if not longe else 1150, 'rosto' if not longe else None)
         a, i = exporta_malha(me, normais)
         ob.to_mesh_clear()
         me = reduz(ox, 3000 if not longe else 260)

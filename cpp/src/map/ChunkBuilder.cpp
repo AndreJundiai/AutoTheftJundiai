@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
 #include "map/Cenario.hpp"
+#include "map/Fachada.hpp"
 #include "map/Mobiliario.hpp"
 #include "map/MapConfig.hpp"
 #include "map/Triangulate.hpp"
@@ -753,14 +754,26 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         }
       }
       // ---- paredes (com coordenadas em metros para o shader da fachada) ----
-      M.mat = float(1 + int(zona)); M.param = top - gmin;
       const std::size_t n = pts.size();
-      float u = 0;
+      std::vector<Fachada::Trecho> trechos; // módulos inteiros por parede; em casa e sobrado, o térreo acompanha a ladeira
+      Fachada::dividir(pts, igreja, floors <= 2 && zona != VIDRO, gmin, trechos);
+      if (portaAresta >= 0 && !igreja) trechos[std::size_t(portaAresta)].chao = chaoY; // vitrine na altura do piso de quem entra
+      if (Cenario::comRamos && (zona == CASA || zona == COMERCIO)) for (std::size_t i = 0; i < n; ++i) { // paredes que dão para a rua (até 22 m do eixo, do lado de fora)
+        const Vector3 &a = pts[i], &b = pts[(i + 1) % n]; const float L2 = std::max(trechos[i].L, 0.1f), nx = -(b.z - a.z) / L2, nz = (b.x - a.x) / L2, qx = (a.x + b.x) * 0.5f, qz = (a.z + b.z) * 0.5f;
+        if (L2 < 1.7f) continue;
+        for (const RoadPiece &r : c.roadPieces) {
+          const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz, t = l2 > 0 ? std::clamp(((qx - r.ax) * vx + (qz - r.az) * vz) / l2, 0.f, 1.f) : 0.f, ex = r.ax + vx * t - qx, ez = r.az + vz * t - qz, d2 = ex * ex + ez * ez;
+          if (d2 < 484.f && (ex * nx + ez * nz) > 0.5f * std::sqrt(d2)) { trechos[i].rua = true; break; }
+        }
+      }
+      M.mat = float(1 + int(zona));
       for (std::size_t i = 0; i < n; ++i) {
         const Vector3 &a = pts[i], &b = pts[(i + 1) % n];
         // parede (visual + colisão) de a→b entre y0 e y1, com o u da fachada continuando ao longo do contorno
-        auto parede = [&](Vector3 pa, Vector3 pb, float y0, float y1, float uu) {
-          wallQuad(M, pa, pb, y0, y1, gmin, uu, wall);
+        const Fachada::Trecho &tr = trechos[i]; M.param = top - tr.chao;
+        auto parede = [&](Vector3 pa, Vector3 pb, float y0, float y1, float d0) { // d0 = metros desde o começo da aresta
+          const float lp = std::hypot(pb.x - pa.x, pb.z - pa.z), v0 = y0 - tr.chao, v1 = y1 - tr.chao, u0 = tr.u(d0), u1 = tr.u(d0 + lp);
+          if (lp > 0.01f) M.quadUV({pa.x, y0, pa.z}, {pb.x, y0, pb.z}, {pb.x, y1, pb.z}, {pa.x, y1, pa.z}, {u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}, wall);
           const Vector3 ab{pa.x, y0, pa.z}, bb{pb.x, y0, pb.z}, bt{pb.x, y1, pb.z}, at{pa.x, y1, pa.z};
           const std::uint32_t k = std::uint32_t(o.cv.size() / 3);
           for (const Vector3 &q : {ab, bb, bt, at}) o.cv.insert(o.cv.end(), {q.x, q.y, q.z});
@@ -770,22 +783,19 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         if (int(i) == portaAresta && Lw > 0.01f) { // fachada com o vão da porta
           const float d0 = portaU - InteriorGeo::PORTA_L * 0.5f, d1 = portaU + InteriorGeo::PORTA_L * 0.5f;
           const Vector3 p0{a.x + (b.x - a.x) * d0 / Lw, 0, a.z + (b.z - a.z) * d0 / Lw}, p1{a.x + (b.x - a.x) * d1 / Lw, 0, a.z + (b.z - a.z) * d1 / Lw};
-          parede(a, p0, base, top, u); parede(p1, b, base, top, u + d1);
-          parede(p0, p1, chaoY + InteriorGeo::PORTA_H, top, u + d0); // verga
-          parede(p0, p1, base, chaoY, u + d0);                       // degrau (abaixo do piso)
-          u += Lw;
-        } else {
-          parede(a, b, base, top, u);
-          u += Lw;
-        }
+          parede(a, p0, base, top, 0); parede(p1, b, base, top, d1);
+          parede(p0, p1, chaoY + InteriorGeo::PORTA_H, top, d0); // verga
+          parede(p0, p1, base, chaoY, d0);                       // degrau (abaixo do piso)
+        } else parede(a, b, base, top, 0);
       }
       // ---- letreiro com o nome real de cada loja, na fachada virada para a rua ----
-      if (!igreja) letreiros(c, {bp.x0, bp.z0, bp.x1, bp.z1}, pts, gmin, portaAresta, portaU, chaoY);
+      if (!igreja) letreiros(c, {bp.x0, bp.z0, bp.x1, bp.z1}, pts, trechos, portaAresta, portaU, chaoY);
       // ---- telhado ----
       const bool pitched = zona == CASA && floors <= 2 && !real && area > 25 && area < 320 && n <= 6 && convexo(pts);
       const float kr = 0.8f + rnd(seed, 2) * 0.25f;
       if (pitched) {
-        std::vector<Vector3> tp(pts); for (Vector3 &p : tp) p.y = top;
+        std::vector<Vector3> tp; Fachada::afastar(pts, 0.45f, tp); for (Vector3 &p : tp) p.y = top; // beiral
+        Fachada::beiral(M, pts, tp, top);
         hipRoof(M, tp, top, Color{(unsigned char)(164 * kr), (unsigned char)((86 + 14 * rnd(seed, 22)) * kr), (unsigned char)((62 + 14 * rnd(seed, 23)) * kr), 255});
       }
       tris.clear();
@@ -804,7 +814,9 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           o.ci.insert(o.ci.end(), {k, k + 1, k + 2});
         }
       }
-      detalhes(c, M, pts, zona == CASA || zona == COMERCIO, pitched, floors, gmin, top, wall, seed, Vector3{mx, top, mz}, area, {portaAresta, portaU, chaoY + 3.7f});
+      if (!pitched && !igreja) Fachada::platibanda({c.relevo, c.propsLonge}, pts, float(1 + int(zona)), top, wall);
+      if (zona == CASA || zona == COMERCIO) Fachada::relevo({c.relevo, c.propsLonge}, pts, trechos, zona == COMERCIO, floors, top, wall, {portaAresta, portaU, chaoY + 3.7f});
+      detalhes(c, M, pts, trechos, zona == CASA || zona == COMERCIO, pitched, floors, gmin, top, wall, seed, Vector3{mx, top, mz}, area, {portaAresta, portaU, chaoY + 3.7f});
       // ---- igreja: duas torres com pináculo na fachada (lado mais curto, com mais de 6 m) ----
       if (igreja) {
         std::size_t bi = 0; float bl = 1e9f;
@@ -829,7 +841,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
 }
 
 // ---------------- letreiros: um por loja (até 3 por prédio), na aresta mais perto da rua, sem encavalar ----------------
-void ChunkBuilder::letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, float gmin, int portaAresta, float portaU, float chaoY) {
+void ChunkBuilder::letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &trechos, int portaAresta, float portaU, float chaoY) {
   struct Usado { std::size_t aresta; float u, meia; } usados[3]; int nu = 0;
   for (const PlaceInfo &pl : c.places) {
     if (nu >= 3) break;
@@ -852,7 +864,7 @@ void ChunkBuilder::letreiros(ChunkData &c, const PredioBox &bp, const std::vecto
       for (const RoadPiece &r : c.roadPieces) {
         const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz, t = l2 > 0 ? std::clamp(((qx - r.ax) * vx + (qz - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
         const float ex = r.ax + vx * t - qx, ez = r.az + vz * t - qz, d = std::hypot(ex, ez);
-        if (ex * -(b.z - a.z) + ez * (b.x - a.x) > 0) continue; // a rua fica do lado de dentro desta aresta: é outra fachada
+        if (ex * -(b.z - a.z) + ez * (b.x - a.x) < 0) continue; // a rua fica do lado de dentro desta aresta: é outra fachada
         dr = std::min(dr, d);
       }
       if (dr >= 25.f) continue;
@@ -869,13 +881,13 @@ void ChunkBuilder::letreiros(ChunkData &c, const PredioBox &bp, const std::vecto
     if (!livre) continue;
     usados[nu++] = {std::size_t(melhor), bu, meia};
     const Vector3 &a = pts[std::size_t(melhor)], &b = pts[(std::size_t(melhor) + 1) % pts.size()];
-    const float ex = (b.x - a.x) / bL, ez = (b.z - a.z) / bL; // contorno horário: para fora é (ez, −ex)
+    const float ex = (b.x - a.x) / bL, ez = (b.z - a.z) / bL; // contorno horário: para fora é (−ez, ex), como em Fachada::face
     LetreiroInfo l;
-    l.nx = ez; l.nz = -ex; l.meia = meia;
+    l.nx = -ez; l.nz = ex; l.meia = meia;
     const bool aberto = pl.interior && portaAresta >= 0;
     const float px = a.x + ex * bu, pz = a.z + ez * bu, sai = aberto ? 0.14f : 0.07f;
     l.x = px + l.nx * sai; l.z = pz + l.nz * sai;
-    l.y = aberto ? chaoY + 3.3f : std::max(gmin + 2.86f, ter.height(px, pz) + 2.75f);
+    l.y = aberto ? chaoY + 3.3f : std::max(trechos[std::size_t(melhor)].chao + 2.90f, ter.height(px, pz) + 1.3f) /* na testeira, acima do toldo */;
     l.placa = !aberto;
     l.cor = std::uint8_t(hashU(std::uint64_t(pl.nome.size() * 131 + std::uint8_t(pl.nome[0]) * 7 + std::uint8_t(pl.nome[pl.nome.size() / 2]))) % 6);
     std::snprintf(l.nome, sizeof l.nome, "%s", pl.nome.c_str());
@@ -885,7 +897,7 @@ void ChunkBuilder::letreiros(ChunkData &c, const PredioBox &bp, const std::vecto
 }
 
 // ---------------- detalhes do prédio: caixa-d'água, antena, ar-condicionado, varandas e platibanda ----------------
-void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta) {
+void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &trechos, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta) {
   if (!morada) return;
   const auto naPorta = [&](std::size_t i, float u, float meia, float y) { return int(i) == porta.aresta && std::fabs(u - porta.u) < meia + 2.1f && y < porta.topo; }; // varanda ou aparelho no vão da porta
   // centro dentro do contorno? (prédio em L pode ter o centro para fora)
@@ -917,15 +929,15 @@ void ChunkBuilder::detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3
     if (floors >= 4 && comVaranda < 0.6f && L > 7.f) { // prédio de apartamentos: colunas de varandas
       const int col = std::clamp(int(L / 9.f), 1, 4), andares = std::min(int((top - gmin - 0.7f) / 3.2f), 24);
       for (int k = 0; k < col; ++k) {
-        const float u = L * (float(k) + 0.5f) / float(col);
-        const Vector3 p{a.x + ex * (u - 1.6f), 0, a.z + ez * (u - 1.6f)}, q{a.x + ex * (u + 1.6f), 0, a.z + ez * (u + 1.6f)};
+        const float mod = L / float(std::max(trechos[i].n, 1)), u = mod * (std::floor(float(trechos[i].n) * (float(k) + 0.5f) / float(col)) + 0.5f), meia = mod * 0.47f; // centrada numa janela
+        const Vector3 p{a.x + ex * (u - meia), 0, a.z + ez * (u - meia)}, q{a.x + ex * (u + meia), 0, a.z + ez * (u + meia)};
         for (int f = 1; f < andares; ++f) if (!naPorta(i, u, 1.6f, gmin + 3.2f * float(f) - 0.3f)) Cenario::varanda(dupla(c), p, q, nx, nz, gmin + 3.2f * float(f) + 0.05f, wall, deVidro < 0.5f);
       }
     } else if (floors >= 2 && floors <= 8 && rnd(seed, 40 + int(i)) < 0.5f) {
       const int f = 1 + int(rnd(seed, 60 + int(i)) * float(floors - 1)); // um aparelho sob a janela
-      const float u = std::floor(L * 0.5f / 3.2f) * 3.2f + 0.05f;
+      const float u = std::floor(float(trechos[i].n) * 0.5f) * L / float(std::max(trechos[i].n, 1)) + 0.05f; // entre duas janelas
       if (u > 0.6f && u < L - 0.6f && !naPorta(i, u, 0.5f, gmin + 3.2f * float(f))) {
-        const Vector3 q{a.x + ex * u, gmin + 3.2f * float(f) + 0.6f, a.z + ez * u};
+        const Vector3 q{a.x + ex * u, trechos[i].chao + 3.2f * float(f) + 0.6f, a.z + ez * u};
         if (Mobiliario::tem(Mobiliario::AR_CONDICIONADO)) Mobiliario::colocar(c.props, nullptr, Mobiliario::AR_CONDICIONADO, q.x, q.y, q.z, nx, nz, 1.f, 0.f, 0.f, f >= 2);
         else Cenario::arCondicionado(c.props, q, nx, nz);
       }
@@ -1582,6 +1594,7 @@ bool ChunkBuilder::build(ChunkData &c) {
       if (const MVT::Layer *L = t->layer("water"); L && !c.mata.empty()) buildCorregos(c, *L, 13, tx, ty);
     }
   });
+  particionar(c.relevo, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.relevo = {}; // antes das árvores: cada malha solta na sua vez
   buildSidewalksAndTrees(c, o);
   urbanizar(c, o);
   std::vector<float> &cv = o.cv; std::vector<std::uint32_t> &ci = o.ci;

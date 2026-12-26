@@ -87,11 +87,19 @@ function abertura() {
 
 const VERSAO = '@ATJ_VERSAO@'; // posta pelo CMake: cada versão baixa os próprios arquivos, sem misturar com os guardados
 
+// Memória do jogo: até 2 GB no computador; no celular, 1 GB (muitos aparelhos recusam reservar mais). Páginas de 64 KB.
+function memoria(toque) {
+  for (const maximum of toque ? [16384] : [32768, 16384])
+    try { return new WebAssembly.Memory({ initial: 4096, maximum, shared: true }); } catch (e) {}
+  return undefined; // o próprio atj.js tenta e explica o erro
+}
+
 function iniciar(vista) {
   const canvas = document.getElementById('canvas');
   const toque = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   window.Module = {
     canvas,
+    wasmMemory: memoria(toque),
     locateFile: (arq, pasta) => pasta + arq + '?v=' + VERSAO,
     atjCelular: toque, // Plataforma::celular() no navegador
     preRun: [() => {

@@ -104,11 +104,11 @@ def pinta(pessoa, medidas, A, tem, parte):
             if b:
                 cont = suave(-0.030, -0.052, dy) * suave(J[3, 1] + 0.015, J[3, 1] + 0.045, P[:, 1] + 0.25 * (P[:, 2] - J[3, 2] - 0.05)) * suave(ez - 0.115, ez - 0.095, P[:, 2])
                 lado = np.where(P[:, 2] > ez - 0.045, suave(-0.045, -0.058, dy + 0.35 * np.maximum(ax - 0.022, 0)), 1)
-                bigode = suave(0.034, 0.026, ax) * suave(-0.047, -0.053, dy) * suave(-0.069, -0.064, dy)
+                bigode = suave(0.031, 0.019, ax) * suave(-0.0475, -0.0535, dy + 0.16 * ax) * suave(-0.0675, -0.0625, dy + 0.22 * ax) * (0.55 + 0.45 * suave(0.0, 0.004, ax))
                 m = np.maximum(cont * lado, bigode) if b < 2 else bigode
                 m = m * (1 - lab)
-                dens = {0.5: 0.35, 1: 0.85, 2: 0.9}.get(b, b)
-                c = mist(c, cb, m * dens * (0.72 + 0.5 * ruido(P * [1, 0.35, 1], 0.0018, 4)))
+                dens = {0.5: 0.30, 1: 0.72, 2: 0.80}.get(b, b)
+                c = mist(c, cb, m * dens * np.clip(0.35 + 1.0 * ruido(P * [1, 0.35, 1], 0.0018, 4), 0, 1))
             # cabelo na própria pele da cabeça (a mesma malha, com volume)
             ch = medidas['cabelo'](P, amostra(mascara('ears'), uv0))
             m = suave(0.30, 0.62, ch + 0.30 * (ruido(P * [1, 0.35, 1], 0.0045, 6) - 0.5))
@@ -200,6 +200,21 @@ def tecido(k, q, med, P, N, ax, n1, fino, ao):
     dob = lambda Q: ruido(Q * larg, 0.030, 13) + 0.5 * ruido(Q * larg, 0.014, 14)
     luz = dob(P + [0, 0.004, 0]) - dob(P - [0, 0.004, 0])
     joelho, cot = J[14], J[7]
+    R3 = np.stack([ax, y, z], 1)
+
+    def prega(c, raio, giro, passo, forca):
+        # vincos em leque a partir de um ponto de tração: claro de um lado, escuro do outro
+        d = R3 - np.asarray(c)
+        dist = np.linalg.norm(d, axis=1)
+        an = np.arctan2(d[:, 1], d[:, 0] * giro + 0.5 * d[:, 2])
+        fase = an * passo + 5.0 * ruido(P, 0.05, 31) + dist * 30
+        return forca * np.sin(fase) * np.abs(np.sin(fase)) * np.exp(-((dist - raio * 0.55) / (raio * 0.5)) ** 2)
+    axila = [J[6, 0] * 0.85, J[6, 1] - 0.09, J[6, 2] + 0.02]
+    pregas = prega(axila, 0.17, 1, 6, 0.13) + prega(cot, 0.10, 1, 5, 0.17) if k == CAMISA else prega(joelho, 0.13, 1, 5, 0.13) + prega([0.02, J[0, 1] - 0.05, J[0, 2] + 0.06], 0.16, 1, 7, 0.15)
+    if k == CAMISA:  # o pano se junta em ondas deitadas logo acima da barra
+        pregas = pregas + 0.10 * np.sin(y * 150 + 6 * ruido(P, 0.06, 33) + 5 * ax) * np.exp(-((y - med['cintura'] - 0.03) / 0.05) ** 2) * (med['braco'](P) <= 0)
+    else:  # e em volta do tornozelo
+        pregas = pregas + 0.12 * np.sin(y * 170 + 6 * ruido(P, 0.05, 33) + 9 * P[:, 0]) * suave(J[15, 1] + 0.14, J[15, 1] + 0.02, y) * (k == CALCA)
     onde = 0.35 + 0.65 * np.exp(-((y - joelho[1]) / 0.07) ** 2) * (ax > 0.03) + 0.9 * np.exp(-((np.linalg.norm(np.stack([ax, y, z], 1) - cot, axis=1)) / 0.07) ** 2) + 0.4 * np.exp(-((y - J[0, 1] - 0.05) / 0.05) ** 2)
     if k == CAMISA:
         r = q['camisa']
@@ -257,8 +272,9 @@ def tecido(k, q, med, P, N, ax, n1, fino, ao):
             c = np.where((frente & (z > 0.02) & (np.abs(bd) < 0.0022))[:, None], c * 0.65, c)
         # gola e punhos
         g = med['corteGola'](P)
-        if t in ('polo', 'social', 'uniforme'):
-            c = np.where((np.abs(g - 0.026) < 0.0016)[:, None], c * 0.6, c)
+        if t in ('polo', 'social', 'uniforme', 'jaqueta'):  # a gola é malha (pessoas._gola): só um tom acima, com pesponto
+            c = np.where((g < -0.004)[:, None], c * 1.06, c)
+            ao = np.where(g < -0.004, np.maximum(ao, 0.80), ao)
         else:
             c = np.where((g < 0.017)[:, None], (rgb(r['cor2']) if e == 'mangas' else c * 0.88), c)
         if r.get('avental'):
@@ -298,4 +314,5 @@ def tecido(k, q, med, P, N, ax, n1, fino, ao):
         solto = 0.4
     c = c * (0.955 + 0.09 * fino)[:, None]
     c = c * np.clip(1 + 0.75 * luz * onde * solto, 0.66, 1.25)[:, None]
+    c = c * (1 + pregas * (1.0 if solto > 0.3 else 0.3))[:, None]
     return c * (0.50 + 0.50 * ao)[:, None]

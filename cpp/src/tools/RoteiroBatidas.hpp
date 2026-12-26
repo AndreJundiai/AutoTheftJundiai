@@ -55,15 +55,16 @@ struct RoteiroBatidas {
       if (ok || (q.y > 0.25f) != (caso == ARVORE) || std::hypot(q.x - c.x, q.z - c.z) > 250.f) return;
       for (int k = 0; k < 12 && !ok; ++k) if (livre(p, m, q.x, q.z, float(k) * PI / 6, 9.f)) { ax = q.x; az = q.z; rumo = float(k) * PI / 6; ok = true; }
     });
-    else if (caso > TRANSITO) m.forEachSolto([&](const Solto &q) {
+    else if (caso > TRANSITO) { float perto = 400.f; m.forEachSolto([&](const Solto &q) { // a mais perto: a ordem dos blocos carregados muda a cada execução
+      const float dq = std::hypot(q.x - c.x, q.z - c.z);
       const bool placa = q.peca >= Mobiliario::PARE && q.peca <= Mobiliario::PLACA_PEDESTRE;
-      if (ok || q.arrancado || (caso == PLACA ? !placa : q.peca != (caso == LIXEIRA ? Mobiliario::LIXEIRA : caso == BANCO ? Mobiliario::BANCO : Mobiliario::ORELHAO)) || std::hypot(q.x - c.x, q.z - c.z) > 400.f) return;
+      if (dq > perto || q.arrancado || (caso == PLACA ? !placa : q.peca != (caso == LIXEIRA ? Mobiliario::LIXEIRA : caso == BANCO ? Mobiliario::BANCO : Mobiliario::ORELHAO))) return;
       float alX = q.x, alZ = q.z; // a lixeira fica a 0,8 m do poste: mira meio metro para fora
       if (caso == LIXEIRA) m.forEachTronco([&](const Vector3 &p2) { const float ex = q.x - p2.x, ez = q.z - p2.z, d = std::hypot(ex, ez); if (d < 1.1f && d > 0.1f) { alX = q.x + ex / d * 0.55f; alZ = q.z + ez / d * 0.55f; } });
-      for (int k = 0; k < 12 && !ok; ++k) { const float a = float(k) * PI / 6; bool so = true; // sem poste nem árvore no caminho
+      for (int k = 0; k < 12; ++k) { const float a = float(k) * PI / 6; bool so = true; // sem poste nem árvore no caminho
         m.forEachTronco([&](const Vector3 &p2) { const float ex = p2.x - alX, ez = p2.z - alZ, ao = ex * std::sin(a) + ez * std::cos(a); so = so && !(ao > -9.f && ao < 6.f && std::fabs(ex * std::cos(a) - ez * std::sin(a)) < 1.2f); });
-        if (so && livre(p, m, alX, alZ, a, 9.f)) { ax = alX; az = alZ; rumo = a; ok = true; } }
-    });
+        if (so && livre(p, m, alX, alZ, a, 9.f)) { ax = alX; az = alZ; rumo = a; ok = true; perto = dq; break; } }
+    }); }
     else if (caso == TRANSITO) { Vector3 r; float h; if (m.nearestRoad(c.x + 30.f, c.z, r, h)) { iCarro = tr.spawnParado(p, g, ter, r.x, r.z, false, 0, 0, 0); if (iCarro >= 0) { const auto k = std::size_t(iCarro); ax = tr.x[k]; az = tr.z[k]; rumo = tr.yaw[k]; ok = true; } } }
     else ok = acharParede(p, m, c);
     return ok;

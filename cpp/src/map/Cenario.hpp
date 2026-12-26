@@ -10,7 +10,7 @@
  * `longe` a simples: o Streamer desenha uma OU a outra, por célula.
  */
 namespace Cenario {
-/** As árvores de perto ganham ramos recortados (Mat::RAMO)? Do Médio para cima; vale para os blocos montados depois. */
+/** Detalhe miúdo de perto: ramos recortados nas árvores (Mat::RAMO) e relevo nas fachadas (map/Fachada)? Do Médio para cima; vale para os blocos montados depois. */
 inline std::atomic<bool> comRamos{false};
 struct Dupla { MeshData &perto, &longe; MeshData *ramos = nullptr; };
 /** Árvore com os pés em (x,y,z); `var` (0..1) decide espécie, tom e forma. `rua` = sem cipreste nem copa gigante. */

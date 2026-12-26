@@ -1,4 +1,5 @@
 #pragma once
+#include "map/Fachada.hpp"
 #include "map/MVT.hpp"
 #include "map/Nomes.hpp"
 #include "map/PMTiles.hpp"
@@ -58,6 +59,7 @@ struct ChunkData {
   float x0 = 0, z0 = 0;
   MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: não usado (as janelas agora são do shader)
   MeshData ramos; // folhas recortadas das árvores de perto (render/Ramos)
+  MeshData relevo; // relevo das fachadas (map/Fachada): vira pedaços PROPS logo depois dos prédios, para não somar no pico de memória
   MeshData props, propsLonge; // árvores e postes (geometria mesclada): versão de perto e versão simples de longe
   // malhas acima já divididas por célula (ChunkBuilder::build as esvazia depois): é isso que vai para a GPU
   std::vector<PecaMalha> pecas;
@@ -134,9 +136,9 @@ private:
   void fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Vector3 a, Vector3 b, float portaU, float chaoY, float top, float ateRua, InteriorInfo &info,
                      const std::vector<Vector3> &pts, const Vizinhos &viz);
   struct PredioBox { float x0, z0, x1, z1; };
-  void letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, float gmin, int portaAresta, float portaU, float chaoY);
+  void letreiros(ChunkData &c, const PredioBox &bp, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &trechos, int portaAresta, float portaU, float chaoY);
   struct Vao { int aresta; float u, topo; }; // porta de um lugar explorável: aresta do contorno (-1 = nenhuma), onde nela e até que altura
-  void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta);
+  void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &trechos, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta);
   void urbanizar(ChunkData &c, const Obra &o);
   /** Põe uma peça que pode ser arrancada (ou, sem fixação, uma comum). */
   void colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe);

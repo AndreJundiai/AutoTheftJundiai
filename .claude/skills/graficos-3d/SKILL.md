@@ -95,4 +95,6 @@ Confira: pés e rodas no chão, altura ao sentar, cor da pintura, vidro, faróis
 | Rodas ou pés afundados | o asfalto é desenhado acima do chão da física: `RoadGraph::elevacao` e `PISO_RUA` |
 | Rosto detalhado e corpo quadrado | a redução gastou tudo no rosto: baixe o peso do rosto em `pessoas.py` |
 | Vão na barra da roupa | aumente o quanto a pele continua por baixo (`por_baixo`) |
+| Barra ou manga rasgada | a redução roeu a borda: o grupo de proteção em `gera` precisa incluir as faces `aro` |
+| `base.obj` não encontrado | aponte `MPFB_DADOS` para `mpfb2/src/mpfb/data` |
 | `No module named 'bmesh'` | `import bpy` precisa vir antes |

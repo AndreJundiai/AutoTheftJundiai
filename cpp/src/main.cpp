@@ -204,7 +204,7 @@ int main(int argc, char **argv) {
   Ceu::Estado ceu; Ceu::load(ceu);
   Luzes::Estado luzes; Luzes::load(luzes);
   Letreiros letreiros;
-  Fog::State fog = Fog::load(SKY, 1.f / 520.f, qualidade <= 1); // BAIXO e MÉDIO: shader leve; // densidade da névoa: ver aplicarQualidade
+  Fog::State fog = Fog::load(SKY, 1.f / 520.f, Fog::nivel(qualidade)); // densidade da névoa: ver aplicarQualidade
   Material carMat = LoadMaterialDefault();
   carMat.shader = fog.sh;
   Material sombraMat = LoadMaterialDefault(); // carros na passada da sombra
@@ -528,11 +528,11 @@ int main(int argc, char **argv) {
   const auto aplicarQualidade = [&] {
     const char *sEnv = std::getenv("ATJ_SOMBRA");
     sombraOn = sEnv ? sEnv[0] != '0' : qualidade >= 1; // como o JS: sombra do sol no Médio e no Alto
-    if (Fog::variante(fog, qualidade <= 1)) { multidao.religar(); ModelosCarro::religar(); } // BAIXO e MÉDIO: shader leve (render/FogLeve)
-    linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? 560.f : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
+    if (Fog::variante(fog, Fog::nivel(qualidade))) { multidao.religar(); ModelosCarro::religar(); } // BAIXO e MÉDIO: shader leve (render/FogLeve)
+    linhasCena = qualidade == 0 ? 400.f : qualidade == 1 ? (Plataforma::celular() ? 560.f : 720.f) /* tela grande: com 560 linhas ficava borrado; se o quadro pesar, o Ritmo baixa sozinho */ : Plataforma::celular() ? 720.f : 0.f; // 0 = tela cheia
     nevoaBase = nevoaAtual = qualidade == 0 ? 1.f / 200.f : qualidade == 1 ? 1.f / 300.f : qualidade == 2 ? 1.f / 520.f : 1.f / 620.f;
     Fog::floatu(fog.sh, fog.locDensity, nevoaBase);
-    if (mapa) mapa->setLodProps(qualidade == 0 ? 35.f : qualidade == 1 ? 55.f : 80.f);
+    if (mapa) mapa->setLodProps(qualidade == 0 ? 35.f : qualidade == 1 ? (Plataforma::celular() ? 55.f : 72.f) : 80.f);
     if (mapa) mapa->setNevoa(nevoaBase); // distâncias de desenho = névoa opaca (nada some antes de a névoa cobrir)
     dom.alcance = Streamer::distanciaOpaca(nevoaBase) + 45.f;
     if (const int res = qualidade < 2 ? Shadow::RES_CELULAR : qualidade == 3 ? Shadow::RES_ULTRA : Shadow::RES; sombra.res != res) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, res); }
@@ -542,10 +542,10 @@ int main(int argc, char **argv) {
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     post.bloom = qualidade >= 2 && !Plataforma::celular(); // brilho das luzes: só no Alto do PC
     limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : 32; // com 38 as ruas perto do jogador travavam; as vagas que sobram são da polícia
-    transito.ajuste.detalheAte = qualidade == 0 ? 9.f : qualidade == 1 ? 14.f : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
+    transito.ajuste.detalheAte = qualidade == 0 ? 9.f : qualidade == 1 ? (Plataforma::celular() ? 14.f : 20.f) : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
     transito.ajuste.rodasAte = qualidade == 0 ? 38.f : 70.f; transito.ajuste.motoqueiroAte = qualidade == 0 ? 50.f : 80.f; // roda é um desenho a mais cada: de longe, no aparelho fraco, não se nota
     limPedestres = pedestres.limite = qualidade == 0 ? 18 : qualidade == 1 ? 28 : Peds::N;
-    multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? 10.f : qualidade == 2 ? 15.f : 26.f;
+    multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? (Plataforma::celular() ? 10.f : 14.f) : qualidade == 2 ? 18.f : 26.f;
   };
   aplicarQualidade();
   if (multidao.pronto()) player.ligar(&multidao);

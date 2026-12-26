@@ -13,6 +13,7 @@ Motor próprio (C++, raylib, OpenGL 3.3 no PC e ES 3 no APK e no navegador). Nã
 | Texturas prontas | `tools/texturas/materiais.py` → `cpp/data/materiais/` |
 | Qual textura vai em cada superfície, e em que tamanho | `camadaDe()` em `cpp/src/render/Materiais.hpp` |
 | Superfícies e luz: Alto e Ultra / Baixo e Médio | `cpp/src/render/Fog.hpp` / `FogLeve.hpp` |
+| Relevo e divisão das fachadas | `cpp/src/map/Fachada.cpp` (mesmas medidas do bloco FACHADAS dos dois shaders) |
 | Folhas recortadas e capim | `cpp/src/render/Ramos.hpp`, `cpp/src/map/Cenario.cpp` |
 | Cor por hora do dia | `cpp/src/render/Timecyc.hpp` |
 | Nitidez, contraste, oclusão | `cpp/src/render/Post.hpp` |
