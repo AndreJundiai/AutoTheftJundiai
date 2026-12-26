@@ -67,6 +67,7 @@ public:
   float piso = 0; // altura da calçada/rua desenhada sobre o relevo onde ele pisa (só visual, suavizada pelo laço)
   AjustePe ajuste;
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */
+  int gestoForcado = 0; float relogioGesto = 0; void gesto(int g) { gestoForcado = g; } // Gesto (world/Salas): o que faz parado durante o clipe forçado
   int clipeForcado = -1; float faseForcada = 0, recuo = 0; // recuo: sentado, o corpo é desenhado `recuo` m atrás de onde os pés estão
   int clipeAtual() const { return clipe; }
   /** O soco acertou agora? (Golpe, uma vez cada; quem decide em quem é Peds::golpear) */

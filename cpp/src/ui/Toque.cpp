@@ -59,6 +59,7 @@ void ler(Toque &tq, FrameInput &in) {
   }
   if (rA && rA != tq.tRadio) tq.radio = rA; // borda de subida
   tq.tRadio = rA;
+  if (tq.dentro) sA = aA = tA = false;
   tq.jx = tq.jy = 0;
   const AjusteJoystick &aj = tq.ajuste;
   float ux = 0, uy = 0, bruto = 0; // direção do dedo (unitária) e deflexão bruta (0..1)
@@ -119,8 +120,8 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   botao(fb, b.e, b.rE, "E", 30, tq.e);
   botao(fb, b.notas, b.rT, "NOTAS", 10, tq.tNotas);
   if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); botao(fb, b.camera, b.rT, "CÂM", 11, tq.v); }
-  else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); botao(fb, b.buzina, b.rM, "BATER", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); }
-  botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
+  else { botao(fb, b.freio, b.rM, "PULAR", 12, tq.freio); if (!tq.dentro) { botao(fb, b.buzina, b.rM, "BATER", 12, tq.soco); botao(fb, b.camera, b.rT, "ABAIXA", 9, tq.agacha); } }
+  if (!tq.dentro) botao(fb, b.taxi, b.rM, "TÁXI", 14, tq.t);
   botao(fb, b.guia, b.rT, "GUIA", 11, tq.g);
   botao(fb, b.pausa, b.rT, "MENU", 10, false);
 }

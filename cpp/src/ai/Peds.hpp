@@ -113,6 +113,8 @@ public:
   int pulos = 0, tropecos = 0, quedas = 0, arremessos = 0; // estatísticas (teste)
   float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
   /** Golpe do jogador (Player::Golpe) em (px,pz) virado para `rumo`: tira vida, derruba, faz desmaiar ou mata. Devolve quem levou, ou -1. */
+  /** Área de paz (entrada da igreja): ali ninguém se machuca nem briga. */
+  float pazX = 1e9f, pazZ = 0, pazR = 0; bool emPaz(float px, float pz) const { const float a = px - pazX, b = pz - pazZ; return a * a + b * b < pazR * pazR; }
   int golpear(float px, float pz, float rumo, int golpe, const Terrain &ter, Wanted &w, EventBus<> &bus);
   /** Quem o golpe pegaria agora (mais perto, na frente; `cone` = cosseno), ou -1. */
   int naMira(float px, float pz, float rumo, float alcance, float cone) const;

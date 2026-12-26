@@ -9,10 +9,11 @@
  * pessoas, caminhos entre eles, ações, placas e telas. Chamada com a tela preta (não é código de quadro). Quem dá vida é game/Salas.
  */
 namespace Papel { // quem fica em cada lugar (o que a pessoa faz está em game/Salas)
-enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, ANDARILHO, VISITA /* parada de médicos: ninguém nasce aqui */, PORTA_EMERGENCIA, LEITO_LIVRE, JOGADOR, ASSENTO /* do jogador */, MORADOR, TELEFONE, N };
+enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, ANDARILHO, VISITA /* parada de médicos: ninguém nasce aqui */, PORTA_EMERGENCIA, LEITO_LIVRE, JOGADOR, ASSENTO /* do jogador */, MORADOR, TELEFONE,
+  PORTA_IGREJA /* daqui até ALTAR ninguém nasce sozinho: game/Culto chama */, FIEL, CANTOR, VIOLAO, TECLADO, BATERIA, PREGADOR, RECEPCAO, ALTAR, N };
 }
 struct Planta {
-  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, N_TIPOS };
+  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, N_TIPOS };
   enum Pose : std::uint8_t { EM_PE, SENTADO, DEITADO };
   struct Posto { float x, z, y, yaw; Pose pose; std::uint8_t papel; int no; };
   struct Acao { float x, z, raio; int id; const char *texto; };
@@ -24,6 +25,8 @@ struct Planta {
   std::vector<Posto> postos; std::vector<Acao> acoes; std::vector<Placa> placas; std::vector<Tela> telas; std::vector<No> nos; std::vector<std::uint16_t> arestas; // pares de nós
   Vector3 entrada{}; float entradaYaw = 0, luz = 1; // onde o jogador aparece ao entrar; luz das pessoas (1 = claro)
 };
+/** O que uma pessoa está fazendo com o corpo, mandado de fora (culto, aeroporto). NADA = o jeito normal do papel dela. */
+namespace Gesto { enum : std::uint8_t { NADA, SENTA, DUAS_MAOS, UMA_MAO, ORA, ORA_SENTADO, AJOELHA, CANTA, CANTA_PALMA, VIOLAO, TECLA, BATE, FALA, ACENA, CONVERSA, N }; }
 /** Ações que uma planta pode oferecer (o jogo resolve pelo número). */
-namespace AcaoSala { enum : int { SAIR = 1, CONSULTA, CAMA, TV, GELADEIRA, SENTAR }; }
+namespace AcaoSala { enum : int { SAIR = 1, CONSULTA, CAMA, TV, GELADEIRA, SENTAR, OFERTAR, ORAR, LOUVAR }; }
 namespace Plantas { void montar(Planta::Tipo tipo, float x, float y, float z, Planta &p); }

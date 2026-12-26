@@ -25,10 +25,10 @@ void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, i
     d[std::size_t(a * n + b)] = d[std::size_t(b * n + a)] = l; prox[std::size_t(a * MAX_NOS + b)] = std::uint8_t(b); prox[std::size_t(b * MAX_NOS + a)] = std::uint8_t(a); }
   for (int k = 0; k < n; ++k) for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (const float s = d[std::size_t(i * n + k)] + d[std::size_t(k * n + j)]; s < d[std::size_t(i * n + j)]) { d[std::size_t(i * n + j)] = s; prox[std::size_t(i * MAX_NOS + j)] = prox[std::size_t(i * MAX_NOS + k)]; }
   // gente: primeiro quem trabalha, depois o público até o limite do aparelho
-  ocupado.fill(false); act.fill(false); const int medico = md ? md->indice("tipo_medico") : -1, enfermeira = md ? md->indice("tipo_enfermeira") : -1; int q = 0;
+  cabem = std::min(limite, int(N)); ocupado.fill(false); act.fill(false); gesto.fill(0); const int medico = md ? md->indice("tipo_medico") : -1, enfermeira = md ? md->indice("tipo_enfermeira") : -1; int q = 0;
   for (int volta = 0; volta < 2; ++volta) for (int i = 0; i < int(planta.postos.size()); ++i) {
     const std::uint8_t p = planta.postos[std::size_t(i)].papel; const bool equipe = p == Papel::ATENDENTE || p == Papel::MEDICO || p == Papel::ENFERMEIRA;
-    if (p == Papel::NINGUEM || p == Papel::VISITA || p == Papel::PORTA_EMERGENCIA || p == Papel::LEITO_LIVRE || p == Papel::JOGADOR || p == Papel::ASSENTO || p == Papel::TELEFONE || (p == Papel::MORADOR && !comMorador) || equipe != (volta == 0) || q >= limite) continue;
+    if (p == Papel::NINGUEM || p == Papel::VISITA || p == Papel::PORTA_EMERGENCIA || p == Papel::LEITO_LIVRE || p == Papel::JOGADOR || p == Papel::ASSENTO || p == Papel::TELEFONE || (p >= Papel::PORTA_IGREJA && p < Papel::N) || (p == Papel::MORADOR && !comMorador) || equipe != (volta == 0) || q >= limite) continue;
     const int k = nascer(i, p, p == Papel::MEDICO ? medico : equipe ? enfermeira : -1, p == Papel::ANDARILHO && t == Planta::HOSPITAL && i % 2 == 0); if (k >= 0) ++q;
   }
   susto = 0; tSusto = 0; tAmb = 14; amb = 0; ambP = ambE = -1; tempo = 0; baloes.limpar(); if (md) md->esquecer();
@@ -44,7 +44,7 @@ void Salas::fechar(Physics &phys) {
 int Salas::nascer(int postoI, std::uint8_t pap, int mod, bool mancando) {
   const Planta::Posto &g = planta.postos[std::size_t(postoI)];
   for (int i = 0; i < N; ++i) if (const auto k = std::size_t(i); !act[k]) {
-    act[k] = true; x[k] = g.x; z[k] = g.z; y[k] = g.y; yaw[k] = g.yaw; papel[k] = pap; estado[k] = FICA; posto[k] = std::int16_t(postoI); no[k] = fim[k] = std::int16_t(g.no); manca[k] = mancando;
+    act[k] = true; x[k] = g.x; z[k] = g.z; y[k] = g.y; yaw[k] = g.yaw; papel[k] = pap; gesto[k] = 0; estado[k] = FICA; posto[k] = std::int16_t(postoI); no[k] = fim[k] = std::int16_t(g.no); manca[k] = mancando;
     espera[k] = 1.f + float(sorte() % 60u) * 0.1f; fase[k] = float(sorte() % 100u) * 0.01f; modelo[k] = std::int16_t(mod >= 0 ? mod : md ? md->tipo(int(sorte() % 997u)) : 0); if (postoI < int(ocupado.size())) ocupado[std::size_t(postoI)] = true;
     return i;
   }
@@ -56,9 +56,12 @@ void Salas::mandar(int i, int p) { const auto k = std::size_t(i); if (posto[k] >
 /** Um passo do caminho: nó a nó e, no fim, até o lugar. true = chegou. */
 bool Salas::andar(int i, float dt, float vel, float px, float pz) {
   const auto k = std::size_t(i); const Planta::Posto &g = planta.postos[std::size_t(posto[k])]; float ax = g.x, az = g.z; const bool ultimo = estado[k] == CHEGA;
-  if (!ultimo) { const auto &q = planta.nos[std::size_t(no[k])]; ax = q.x; az = q.z; }
+  if (!ultimo) { const auto &q = planta.nos[std::size_t(no[k])]; ax = q.x; az = q.z; if (papel[k] == Papel::FIEL && std::fabs(x[k] - q.x) > 0.25f && std::fabs(z[k] - q.z) > 0.15f) ax = x[k]; } // entre as cadeiras: primeiro sai da fila, depois anda ao longo dela
+  else if (papel[k] == Papel::FIEL && g.no >= 0 && std::fabs(x[k] - g.x) > 0.15f) az = planta.nos[std::size_t(g.no)].z;
   const float dx = ax - x[k], dz = az - z[k], d = std::hypot(dx, dz);
   if (d < 0.12f || d < vel * dt) {
+    if (ultimo && std::fabs(ax - g.x) + std::fabs(az - g.z) > 0.05f) { x[k] = ax; return false; }
+    if (!ultimo && ax != planta.nos[std::size_t(no[k])].x) { z[k] = az; return false; }
     if (ultimo) { x[k] = g.x; z[k] = g.z; yaw[k] = girar(yaw[k], g.yaw, 10.f * dt); return true; }
     if (no[k] == fim[k]) { estado[k] = CHEGA; return false; }
     const std::uint8_t s = prox[std::size_t(no[k] * MAX_NOS + fim[k])]; if (s == SEM) { estado[k] = CHEGA; return false; } no[k] = s; return false;
@@ -129,11 +132,32 @@ const Planta::Posto *Salas::lugar(std::uint8_t p) const { for (const Planta::Pos
 
 const Planta::Posto *Salas::lugarPerto(std::uint8_t p, float px, float pz) const { const Planta::Posto *b = nullptr; float bd = 1e9f; for (const Planta::Posto &g : planta.postos) if (const float d = std::hypot(g.x - px, g.z - pz); g.papel == p && d < bd) { bd = d; b = &g; } return b; }
 
+Multidao::Clipe Salas::pose(int q, Multidao &md, int i, float t, float &f, float &y) {
+  const auto toca = [&](Multidao::Clipe c) { f = t / Multidao::duracao(c); return c; }; md.trabalhando = true;
+  switch (q) {
+  case Gesto::SENTA: f = 0.5f; return Multidao::SENTAR;
+  case Gesto::ORA_SENTADO: md.pega = Multidao::MAOS_JUNTAS; md.cabisbaixo = 0.5f; f = 0.5f; return Multidao::SENTAR;
+  case Gesto::BATE: md.pega = Multidao::BAQUETAS; f = 0.5f; return Multidao::SENTAR;
+  case Gesto::DUAS_MAOS: md.pega = Multidao::MAOS_ALTAS; md.cabisbaixo = -0.22f; return toca(Multidao::PARADO);
+  case Gesto::UMA_MAO: md.pega = Multidao::MAO_ALTA; md.cabisbaixo = i % 2 ? 0.2f : -0.15f; return toca(Multidao::PARADO);
+  case Gesto::ORA: md.pega = Multidao::MAOS_JUNTAS; md.cabisbaixo = 0.45f; return toca(Multidao::PARADO);
+  case Gesto::AJOELHA: md.pega = Multidao::MAOS_JUNTAS; md.cabisbaixo = 0.5f; md.joelhos = true; (void)y; return toca(Multidao::PARADO);
+  case Gesto::CANTA: md.pega = Multidao::MICROFONE; return toca(Multidao::PARADO);
+  case Gesto::CANTA_PALMA: md.pega = Multidao::PALMAS; return toca(Multidao::PARADO);
+  case Gesto::VIOLAO: md.pega = Multidao::TOCAR; return toca(Multidao::PARADO);
+  case Gesto::TECLA: md.pega = Multidao::TECLAS; md.cabisbaixo = 0.25f; return toca(Multidao::PARADO);
+  case Gesto::ACENA: return toca(Multidao::ACENAR);
+  case Gesto::FALA: case Gesto::CONVERSA: return toca(Multidao::CONVERSAR);
+  default: return toca(Multidao::PARADO);
+  }
+}
+
 void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *tela) const {
   if (!ativa()) return;
   DrawMesh(malha, mat, MatrixIdentity());
   if (!md || !md->pronto()) return;
   const Vector3 fr = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
+  if (acessorios) acessorios->quadro(0, cam.position, nullptr);
   md->comecar();
   for (int i = 0; i < N; ++i) {
     const auto k = std::size_t(i); if (!act[k]) continue;
@@ -141,14 +165,16 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *te
     const Planta::Posto &g = planta.postos[std::size_t(posto[k])]; Multidao::Clipe c = Multidao::PARADO; float f = tempo / 3.2f + fase[k], ax = x[k], az = z[k], ay = y[k], inc = 0;
     if (papel[k] == Papel::MORADOR && susto > 0) { c = estado[k] != FICA ? Multidao::CORRER : susto >= 2 ? Multidao::LIGACAO : Multidao::REAGIR; f = estado[k] != FICA ? fase[k] * 0.6f : tempo / Multidao::duracao(c); }
     else if (estado[k] != FICA) { c = Multidao::ANDAR; f = fase[k]; if (manca[k]) inc = 0.10f * std::sin(f * 2.f * PI); }
+    else if (gesto[k]) { c = pose(gesto[k], *md, i, tempo + fase[k] * 9.f, f, ay); if (g.pose == Planta::SENTADO && c != Multidao::SENTAR) { ax += std::sin(yaw[k]) * 0.46f; az += std::cos(yaw[k]) * 0.46f; } } // de pé na frente da cadeira
     else if (g.pose == Planta::DEITADO) { c = Multidao::DEITAR; f = 0.999f; ax = g.x + std::sin(g.yaw) * 1.95f; az = g.z + std::cos(g.yaw) * 1.95f; }
     else if (g.pose == Planta::SENTADO) { c = Multidao::SENTAR; f = 0.5f; }
     else if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA) { c = i % 2 ? Multidao::CONVERSAR : Multidao::OLHAR; f = tempo / Multidao::duracao(c) + fase[k]; }
     else if (papel[k] == Papel::ATENDENTE) { c = i % 2 ? Multidao::TELEFONE : Multidao::PARADO; f = tempo / Multidao::duracao(c) + fase[k]; }
     const int id = i < Multidao::ID_JOGADOR ? i : i + 1;
-    md->desenhar(modelo[k], c, f, ax, ay, az, c == Multidao::DEITAR ? yaw[k] + PI : yaw[k], id, inc); // deitado: os pés ficam na ponta de fora e a cabeça no travesseiro
+    md->desenhar(modelo[k], c, f, ax, ay, az, c == Multidao::DEITAR ? yaw[k] + PI : yaw[k], id, inc);
+    if (acessorios && gesto[k] == Gesto::VIOLAO) acessorios->vestir(*md, Acessorios::VIOLAO, i % Acessorios::MAX, ax, ay, az, yaw[k], true, false); // deitado: os pés ficam na ponta de fora e a cabeça no travesseiro
   }
-  md->fim();
+  md->fim(); if (acessorios) acessorios->desenhar();
   if (tela && tela->id) for (const Planta::Tela &q : planta.telas) { // imagem da TV: brilha sozinha
     const Vector3 r{std::cos(q.yaw) * q.w * 0.5f, 0, -std::sin(q.yaw) * q.w * 0.5f}; const float h = q.h * 0.5f;
     rlDisableBackfaceCulling(); rlSetTexture(tela->id); rlBegin(RL_QUADS); rlColor4ub(255, 255, 255, 255);

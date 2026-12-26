@@ -404,12 +404,23 @@ void Multidao::posarBracos(int p, bool anda, float fase, int id) {
     {true, true, {{-0.52f, -0.84f, 0.12f}, {0.62f, -0.36f, 0.70f}}, {{0.46f, -0.86f, 0.20f}, {0.30f, 0.02f, 0.95f}}},   // violão
     {true, false, {{-0.16f, -0.98f, 0.02f}, {-0.10f, -0.99f, 0.08f}}, {}},                                          // peso numa mão
     {true, true, {{-0.18f, -0.98f, 0.02f}, {-0.12f, -0.99f, 0.08f}}, {{0.18f, -0.98f, 0.02f}, {0.12f, -0.99f, 0.08f}}}, // peso nas duas
+    {true, true, {{-0.20f, -0.90f, 0.38f}, {0.46f, 0.56f, 0.69f}}, {{0.20f, -0.90f, 0.38f}, {-0.46f, 0.56f, 0.69f}}},   // mãos juntas no peito (oração)
+    {true, true, {{-0.62f, 0.62f, 0.48f}, {-0.16f, 0.96f, 0.22f}}, {{0.62f, 0.62f, 0.48f}, {0.16f, 0.96f, 0.22f}}},     // duas mãos levantadas
+    {true, false, {{-0.52f, 0.70f, 0.48f}, {-0.10f, 0.97f, 0.22f}}, {}},                                            // uma mão levantada
+    {true, false, {{-0.34f, -0.80f, 0.50f}, {0.36f, 0.86f, 0.36f}}, {}},                                            // microfone na boca
+    {true, true, {{-0.30f, -0.76f, 0.58f}, {0.42f, 0.42f, 0.80f}}, {{0.30f, -0.76f, 0.58f}, {-0.42f, 0.42f, 0.80f}}},   // palmas
+    {true, true, {{-0.16f, -0.93f, 0.34f}, {-0.10f, -0.12f, 0.98f}}, {{0.16f, -0.93f, 0.34f}, {0.10f, -0.12f, 0.98f}}}, // teclado
+    {true, true, {{-0.26f, -0.88f, 0.40f}, {0.02f, 0.10f, 0.99f}}, {{0.26f, -0.88f, 0.40f}, {-0.02f, 0.10f, 0.99f}}},   // baquetas
   };
   const Jeito &j = J[p];
   Vector3 bD = j.D.baixo, bE = j.E.baixo, cD = j.D.cima, cE = j.E.cima;
   const float passo = anda ? std::sin(fase * 2 * PI) : 0.f, t = relogio + float(id) * 1.7f;
   if (p == DUAS_MAOS && trabalhando) { const float s = std::sin(t * 3.6f); bD.x += s * 0.34f; bE.x += s * 0.10f; cD.x += s * 0.10f; }
   else if (p == TOCAR && trabalhando) { bD.y += std::sin(t * 11.f) * 0.16f; bE.x += std::sin(t * 1.3f) * 0.05f; }
+  else if (p == MAOS_ALTAS || p == MAO_ALTA) { const float s = std::sin(t * 1.5f) * 0.16f; bD.x += s; cD.x += s * 0.5f; bE.x += s; cE.x += s * 0.5f; } // balançam juntas, devagar
+  else if (p == PALMAS) { const float s = 0.24f * (0.5f + 0.5f * std::sin(relogio * 8.8f)); bD.x += s; bE.x -= s; }
+  else if (p == TECLAS) { bD.y += std::sin(t * 7.f) * 0.07f; bE.y += std::sin(t * 5.3f + 1.f) * 0.07f; bD.x += std::sin(t * 0.9f) * 0.16f; bE.x += std::sin(t * 0.7f) * 0.12f; }
+  else if (p == BAQUETAS) { bD.y += 0.35f * std::fabs(std::sin(relogio * 8.8f)); bE.y += 0.35f * std::fabs(std::sin(relogio * 4.4f)); bD.x += 0.2f * std::sin(relogio * 2.2f); }
   else if (p == APOIO) bD.z += passo * 0.22f;
   else if (p == PESO || p == PESOS) { cD.z += passo * 0.10f; bD.z += passo * 0.10f; cE.z -= passo * 0.10f; bE.z -= passo * 0.10f; }
   if (j.d) { constexpr Vector3 R{-0.70710678f, -0.70710678f, 0}; rot[MAO_D - 2] = QuaternionFromVector3ToVector3(R, Vector3Normalize(cD)); rot[MAO_D - 1] = rot[MAO_D] = QuaternionFromVector3ToVector3(R, Vector3Normalize(bD)); }
@@ -428,10 +439,15 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   amostra(anims[g][clipe[g][c]], fase, rot, pos[0]);
   pos[0].y -= chaoClipe[g][c];
   const bool livreBraco = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
-  const int segura = pega != NADA ? (livreBraco ? pega : int(NADA)) : comGuardaChuva(id, c) ? int(SOMBRINHA) : int(NADA);
+  const int segura = pega != NADA ? (livreBraco || (c == SENTAR && pega >= MAOS_JUNTAS) ? pega : int(NADA)) : comGuardaChuva(id, c) ? int(SOMBRINHA) : int(NADA);
   const bool sombrinha = segura == SOMBRINHA;
   if (segura != NADA) posarBracos(segura, c == ANDAR, fase, id);
-  pega = NADA;
+  pega = NADA; const float baixa = cabisbaixo; const bool ajoelhado = joelhos; cabisbaixo = 0; joelhos = false;
+  if (baixa != 0) { const Quaternion qb = QuaternionFromAxisAngle({1, 0, 0}, baixa); rot[PESCOCO] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, baixa * 0.5f), rot[PESCOCO]); rot[CABECA] = QuaternionMultiply(qb, rot[CABECA]); }
+  if (ajoelhado) { // coxas de pé, canelas deitadas para trás e o quadril desce a altura do joelho
+    for (const int k : {COXA_E, COXA_D}) { rot[k + 1] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, 1.52f), rot[k + 1]); rot[k + 2] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, 2.5f), rot[k + 2]); }
+    pos[0].y -= rep[COXA_D + 1].translation.y - 0.07f;
+  }
   if (chute >= 0) { // recolhe o joelho, estica a perna para a frente e volta
     const float u = std::min(1.f, chute), sobe = std::sin(u * PI), dobra = std::clamp(1.f - std::fabs(u - 0.18f) * 5.f, 0.f, 1.f) + 0.5f * std::max(0.f, u - 0.7f);
     const Quaternion qc = QuaternionFromAxisAngle({1, 0, 0}, -1.35f * sobe - 0.25f * dobra), qj = QuaternionFromAxisAngle({1, 0, 0}, -1.35f * sobe + 1.25f * dobra);
@@ -477,7 +493,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   }
   encadear(rep);
   if (perto && chao) {
-    const float quer = c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR && (c != LEVANTAR || fase > 0.6f) ? 1.f : 0.f;
+    const float quer = c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR && !ajoelhado && (c != LEVANTAR || fase > 0.6f) ? 1.f : 0.f;
     float ik = quer;
     if (e) ik = e->ik = e->ik < 0 ? quer : e->ik + std::clamp(quer - e->ik, -dtQuadro / MISTURA, dtQuadro / MISTURA);
     if (ik > 0) pesNoChao(rep, x, z, yaw, escala[t], ik);

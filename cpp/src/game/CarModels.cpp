@@ -1,4 +1,5 @@
 #include "game/CarModels.hpp"
+#include "raymath.h"
 #include "platform/Memoria.hpp"
 #include "rlgl.h"
 #include <cstdio>
@@ -113,4 +114,9 @@ void ModelosCarro::desenharVidros(CarType t, const Material &mat, const Matrix &
 void ModelosCarro::desenharRoda(CarType t, const Material &mat, const Matrix &m, bool longe) {
   const Mesh &r = roda[int(t)][longe];
   if (r.vboId) DrawMesh(r, mat, m);
+}
+
+void ModelosCarro::desenharParado(CarType t, Color cor, const Material &mat, float x, float y, float z, float yaw, bool longe) {
+  const CarSpec &s = carSpec(t); const Matrix M = MatrixMultiply(MatrixRotateY(yaw), MatrixTranslate(x, y + s.wheelR - s.bottom - 0.08f, z)), g = MatrixRotateZ(PI * 0.5f); desenharCorpo(t, cor, mat, M, longe);
+  for (int k = 0; k < 4; ++k) desenharRoda(t, mat, MatrixMultiply(MatrixMultiply(g, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f, k < 2 ? s.wheelZ : s.rodaTras != 0 ? s.rodaTras : -s.wheelZ)), M), longe);
 }

@@ -45,4 +45,6 @@ void desenharVidros(CarType t, const Material &mat, const Matrix &m, const Pose 
 void fimVidros();
 /** Uma roda (eixo = Y local). */
 void desenharRoda(CarType t, const Material &mat, const Matrix &m, bool longe);
+/** Carro inteiro parado, com as rodas no chão em (x, y, z). */
+void desenharParado(CarType t, Color cor, const Material &mat, float x, float y, float z, float yaw, bool longe);
 }

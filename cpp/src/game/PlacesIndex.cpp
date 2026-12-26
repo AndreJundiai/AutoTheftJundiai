@@ -35,6 +35,11 @@ bool PlacesIndex::doOsm(long long way, bool baixar, double &lon, double &lat) {
   return true;
 }
 
+bool PlacesIndex::porNome(int i, float &x, float &z) const {
+  if (i < 0 || i >= int(nom.size()) || !fin) return false; // só no fim da varredura: o lugar não muda depois de escolhido
+  std::lock_guard<std::mutex> lk(m); const P &p = nom[std::size_t(i)].p; if (p.ok) { x = p.x; z = p.z; } return p.ok;
+}
+
 void PlacesIndex::run() {
   Alloc::threadDeFundo();
   PMTiles pm(MapConfig::overtureUrl("places"), "overture/places");
@@ -63,12 +68,14 @@ void PlacesIndex::run() {
           tp = cat->tipoDe(ct && ct->kind == MVT::Value::STR ? ct->s : std::string(), Guia::semAcento(nm->s));
           if (tp >= 0 && cat->tipos[std::size_t(tp)].id != "hospital" && cat->tipos[std::size_t(tp)].id != "delegacia") tp = -1;
         }
-        if (i < 0 && tp < 0) continue;
+        int nq = -1; if (!nom.empty()) { const std::string sem = Guia::semAcento(nm->s); for (std::size_t q = 0; q < nom.size() && nq < 0; ++q) for (const std::string &b : nom[q].nomes) if (sem.find(b) != std::string::npos) { nq = int(q); break; } }
+        if (i < 0 && tp < 0 && nq < 0) continue;
         MVT::geometry(f, pts);
         if (pts.empty() || pts[0].empty()) continue;
         const double lon = TileMath::x2lon(tx + double(pts[0][0].x) / L->extent, z), lat = TileMath::y2lat(ty + double(pts[0][0].y) / L->extent, z);
         float x, zz; proj.toXZ(lon, lat, x, zz);
         if (tp >= 0) { std::lock_guard<std::mutex> lk(m); if (nPub < MAX_PUB) pub[nPub++] = {tp, x, zz}; }
+        if (nq >= 0) { std::lock_guard<std::mutex> lk(m); P &p = nom[std::size_t(nq)].p; if (!p.ok || nm->s.size() < p.len) { p = {true, x, zz, nm->s.size(), 0}; TraceLog(LOG_INFO, "ATJ: lugar pelo nome: %s", nm->s.c_str()); } }
         if (i < 0) continue;
         const Lugar &Lg = guia.lugares[std::size_t(i)];
         const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;

@@ -463,7 +463,7 @@ bool Peds::contato(int i, float cx, float cz, float cv, const Terrain &ter, Want
   const float s = lado >= 0 ? 1.f : -1.f;
   // raspão: a lateral do carro só esfrega na pessoa; a força contra ela é quase nada, por mais rápido que ele passe
   const bool raspao = std::fabs(lado) > carroW - 0.05f && std::fabs(frente) < carroL - 0.25f;
-  if (raspao || v < ajuste.derruba) { // encostão: tropeça e sai do caminho
+  if (raspao || v < ajuste.derruba || emPaz(x[i], z[i])) { // encostão: tropeça e sai do caminho
     if (tropeco[i] > 0) return false;
     tropeco[i] = Multidao::duracao(Multidao::REAGIR); phase[i] = 0; ++tropecos;
     assustar(i, x[i] - dirZ * s * 3.f, z[i] + dirX * s * 3.f, 1.6f); // para o lado mais perto, não para a frente do carro
@@ -573,7 +573,7 @@ int Peds::naMira(float px, float pz, float rumoJ, float alcance, float cone) con
 
 int Peds::golpear(float px, float pz, float rumoJ, int golpe, const Terrain &ter, Wanted &w, EventBus<> &bus) {
   const int b = naMira(px, pz, rumoJ, golpe == 3 ? 1.65f : 1.4f, 0.5f); // o chute alcança mais; 60 graus para cada lado
-  if (b < 0) return -1;
+  if (b < 0 || emPaz(px, pz) || emPaz(x[b], z[b])) return -1;
   const auto q = std::size_t(golpe); const float paraMim = std::atan2(px - x[b], pz - z[b]), sx = std::sin(rumoJ), sz = std::cos(rumoJ);
   const bool primeira = vida[b] >= 100.f, morreu = ferir(b, ajuste.dano[q]);
   const bool apagou = !morreu && golpe != 4 && vida[b] <= ajuste.desmaiaAbaixo && (guiado[b] || frand() < ajuste.chanceDesmaio);
@@ -608,7 +608,7 @@ void Peds::updateBriga(int i, float dt, float d, bool dirigindo) {
   rumo[i] = std::atan2(jx - x[i], jz - z[i]);
   const bool encostado = d < (lento[i] ? 1.45f : 1.1f);
   if (encostado != lento[i]) { lento[i] = encostado; phase[i] = 0; if (encostado) nav->crowd->resetMoveTarget(ag[i]); }
-  if (encostado) { // um soco que acerta por volta do clipe (1,2 s), com tempo de o jogador sair ou revidar
+  if (encostado && !emPaz(jx, jz)) { // um soco que acerta por volta do clipe (1,2 s), com tempo de o jogador sair ou revidar
     constexpr float BATE = 0.66f * 1.2f; const float f = std::fmod(phase[i], 1.2f);
     if (f < BATE && f + dt >= BATE && tropeco[i] <= 0) noJogador += ajuste.socoNoJogador;
   } else if ((quadro + std::uint32_t(i)) % 10u == 0) {

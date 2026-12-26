@@ -827,3 +827,15 @@ Fotos: `logs/coletados/rodada31-npcs.jpg`. As falas novas têm voz sintética gr
 - **Achado pela bateria:** a troca de faixa montava o caminho do arquivo como texto novo e alocava dentro do laço (`roteiro_pega_moto` reprovou). Corrigido.
 - **Teste novo:** `bairro_radio`; medido com placa de som virtual (pico na mistura de 0,07 a 0,21 em cada estação). Em servidor sem som confere só a lógica e avisa. Ninguém ouviu as músicas "de ouvido". Foto: `logs/coletados/rodada35-radio.jpg`.
 - **Dois erros de empacotamento achados antes de publicar:** (1) os arquivos do rádio não entravam nos pacotes do navegador, do APK e do PC; (2) no Android, o `FileExists` do raylib não enxerga dentro do APK, e por isso as texturas da rodada dos gráficos e o vídeo de abertura não carregavam no APK. Agora tudo passa por `Plataforma::existe`, e `tests/unit/pacotes.test.mjs` confere as quatro listas. A correção do Android foi compilada, mas não vista em aparelho.
+
+## Rodada 36: igreja na La Torre (parte 6 do pedido)
+
+- **Onde fica:** o jogo procura "La Torre" pelo nome no mapa, em tempo de execução, e põe a entrada na parede mais próxima de frente para a rua. Se não achar, usa um ponto perto da casa do jogador. Nome, horários, letras e falas estão só em `cpp/data/igreja.json`.
+- **Dentro:** recepção, café, ofertório, auditório com cadeiras, palco, cruzes, luzes, telão com a letra e banda. Cultos às 10h, 15h e 19h30: chegada, louvor, oração, palavra e saída.
+- **Jogador:** senta, louva, ora de joelhos e oferta, sempre por escolha; andar interrompe.
+- **Área de paz:** dentro não existe golpe; na entrada (raio de alguns metros) golpe, briga e atropelamento não têm efeito e carro não sobe na calçada. A polícia espera do lado de fora.
+- **Louvor:** composto e gravado aqui com voz sintética (`tools/radio/compor.py`). Sem logotipo oficial; o nome da igreja é real e depende de autorização para publicar em loja.
+- **Interface:** dentro de qualquer interior somem BATER, ABAIXA e TÁXI, e os avisos descem para não cobrir o nome do lugar.
+- **Teste novo:** `bairro_igreja` (16 verificações). Foto: `logs/coletados/rodada36-igreja.jpg`.
+- **Não testado:** celular de verdade e o louvor de ouvido.
+- **Fechamento corrigido (achado no CI da rodada 35, `bairro_policia`, SIGSEGV):** quando a polícia ou a ambulância tirava o jogador do carro, o resto do mesmo quadro ainda lia esse carro e o jogo fechava. Reproduzido no gdb em 1 de 4 execuções; depois da correção, 12 de 12 passaram. Existia desde a rodada 32 e podia acontecer com quem joga.

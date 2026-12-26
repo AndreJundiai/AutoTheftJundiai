@@ -188,7 +188,7 @@ void desenhar(const Ctx &c) {
   }
   // aviso rápido (baixo, centro)
   if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão
-    const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = std::fmax(std::fmax(H * 0.18f, yEsq + 4), c.lugarDentro ? 104.f : 0.f); // dentro de um lugar, abaixo do nome dele
+    const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = c.lugarDentro ? H * 0.74f : std::fmax(H * 0.18f, yEsq + 4); // dentro de um lugar, embaixo: no alto ficam o nome dele e as falas
     Hud::quebrar(FB, toast, W / 2.f - lw / 2, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
   else if (toastT > 0 && toast[0]) { const float lw = Hud::largura(FR, toast, 18) + 36; Hud::cartao(W / 2.f - lw / 2, H - 150, lw, 36, 200); Hud::textoCentro(FR, toast, W / 2.f, H - 142, 18, Color{150, 240, 130, 255}); }
   // diálogo com NPC / convite para falar

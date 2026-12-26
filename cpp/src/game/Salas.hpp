@@ -1,5 +1,6 @@
 #pragma once
 #include "physics/Physics.hpp"
+#include "render/Acessorios.hpp"
 #include "render/Multidao.hpp"
 #include "ui/Baloes.hpp"
 #include "world/Salas.hpp"
@@ -32,14 +33,20 @@ public:
   const Planta::Posto *lugarPerto(std::uint8_t papel, float px, float pz) const;
   /** Morador assustado: 0 sem ninguém, 1 viu o jogador, 2 ligando, 3 a polícia já sabe. */
   int susto = 0; float tSusto = 0;
+  Acessorios *acessorios = nullptr; // violões e malas
   Baloes baloes; int tosses = 0; float tosseEm = 0; // tosses: total (o jogo toca o som quando muda)
   // pessoas
   enum Fase : std::uint8_t { FICA, ANDA, CHEGA };
-  std::array<bool, N> act{}, manca{}; std::array<float, N> x{}, z{}, y{}, yaw{}, espera{}, fase{}; std::array<std::uint8_t, N> papel{}, estado{}; std::array<std::int16_t, N> modelo{}, posto{}, no{}, fim{};
+  std::array<bool, N> act{}, manca{}; std::array<float, N> x{}, z{}, y{}, yaw{}, espera{}, fase{}; std::array<std::uint8_t, N> papel{}, estado{}, gesto{}; std::array<std::int16_t, N> modelo{}, posto{}, no{}, fim{};
   int vivos() const { int n = 0; for (bool a : act) n += a; return n; }
-private:
+  /** Para quem conduz a cena (game/Culto, game/Aeroporto): põe alguém num lugar, manda andar até outro, tira de cena. */
   int nascer(int postoI, std::uint8_t pap, int mod, bool mancando = false);
-  void mandar(int i, int postoI); bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt); bool morador(int i, float dt, float px, float pz);
+  void mandar(int i, int postoI); void tirar(int i) { const auto k = std::size_t(i); act[k] = false; if (posto[k] >= 0) ocupado[std::size_t(posto[k])] = false; }
+  bool livre(int postoI) const { return !ocupado[std::size_t(postoI)]; } int limite() const { return cabem; }
+  /** Uma pessoa com o gesto pedido (o jogador usa a mesma tabela). `y`: sobe ou desce o corpo (joelhos). */
+  static Multidao::Clipe pose(int gesto, Multidao &md, int i, float t, float &fase, float &y);
+private:
+  int cabem = N; bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt); bool morador(int i, float dt, float px, float pz);
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
   Planta planta; Mesh malha{}; JPH::BodyID corpo; Material mat{}; Multidao *md = nullptr; std::array<std::uint8_t, MAX_NOS * MAX_NOS> prox{};
   std::array<bool, 128> ocupado{}; // posto reservado

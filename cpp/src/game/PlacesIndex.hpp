@@ -20,6 +20,9 @@ public:
   void publicos(const CatalogoInteriores *c) { cat = c; }
   /** O mais perto de (x,z) do tipo de interior `tipo`; false se nenhum foi achado ainda. */
   bool publico(int tipo, float &x, float &z) const;
+  /** Outro lugar procurado por nome (sem acento, minúsculas): vale o de nome mais curto. Antes de `start`. Devolve o número dele. */
+  int nomear(const std::vector<std::string> &nomes) { nom.push_back({nomes, {}}); return int(nom.size()) - 1; }
+  bool porNome(int i, float &x, float &z) const;
   void start() { th = std::thread([this] { run(); }); }
   /** Posição (metros locais) do lugar `i` do Guia, se já achado. */
   bool get(int i, float &x, float &z) const;
@@ -35,6 +38,7 @@ private:
   const Guia &guia;
   std::vector<P> pos;
   struct Publico { int tipo; float x, z; }; static constexpr int MAX_PUB = 24; Publico pub[MAX_PUB]{}; int nPub = 0; const CatalogoInteriores *cat = nullptr;
+  struct Nomeado { std::vector<std::string> nomes; P p; }; std::vector<Nomeado> nom;
   mutable std::mutex m;
   std::thread th;
   std::atomic<bool> stop{false}, fin{false};

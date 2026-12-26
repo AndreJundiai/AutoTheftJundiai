@@ -1,25 +1,14 @@
 #include "game/Ambientes.hpp"
+#include "game/Parede.hpp"
 #include "map/Streamer.hpp"
 #include "raymath.h"
 #include "render/Multidao.hpp"
 #include "world/Obra.hpp"
-#include <Jolt/Physics/Body/BodyLock.h>
-#include <Jolt/Physics/Collision/CastResult.h>
-#include <Jolt/Physics/Collision/RayCast.h>
 #include <algorithm>
 #include <cmath>
 
 namespace {
 constexpr const char *TEXTO[Ambientes::CASAS] = {"[E] entrar: casa da Dona Alzira", "[E] entrar: casa do Seu Nivaldo", "[E] entrar: apartamento da Bia", "[E] casa à venda", "[E] entrar: casa da família Prado"};
-/** Parede de pé na direção (dx, dz): ponto e normal. */
-bool parede(const Physics &p, Vector3 de, float dx, float dz, float ate, Vector3 &em, Vector3 &n) {
-  const JPH::RRayCast raio(JPH::RVec3(de.x, de.y, de.z), JPH::Vec3(dx * ate, 0, dz * ate)); JPH::RayCastResult h;
-  if (!p.sys.GetNarrowPhaseQuery().CastRay(raio, h, {}, JPH::SpecifiedObjectLayerFilter(Layer::STATIC))) return false;
-  const JPH::RVec3 q = raio.GetPointOnRay(h.mFraction); JPH::BodyLockRead trava(p.sys.GetBodyLockInterface(), h.mBodyID); if (!trava.Succeeded()) return false;
-  const JPH::Vec3 m = trava.GetBody().GetWorldSpaceSurfaceNormal(h.mSubShapeID2, q); em = {float(q.GetX()), float(q.GetY()), float(q.GetZ())}; n = {m.GetX(), m.GetY(), m.GetZ()};
-  if (n.x * dx + n.z * dz > 0) n = {-n.x, -n.y, -n.z};
-  return std::fabs(n.y) < 0.15f;
-}
 }
 
 void Ambientes::criar(const Shader &mundo) {
@@ -43,14 +32,9 @@ void Ambientes::procurar(float px, float pz, const Streamer &mapa, const RoadGra
     Casa &c = casas[std::size_t(i)]; const float a = 0.6f + float(i) * 2.f * PI / float(CASAS), r = ajuste.raio + ajuste.passoRaio * float((i * 2) % CASAS), alvoX = ax + std::sin(a) * r, alvoZ = az + std::cos(a) * r;
     if (!c.ok && !procurou && std::hypot(alvoX - px, alvoZ - pz) < 180.f && mapa.ready(alvoX, alvoZ)) {
       procurou = true; // uma por segundo: raios na parede, pela calçada, cada vez mais longe do ponto pedido
-      const float ta = float(c.tentativas) * 2.4f, tr = 6.f * std::sqrt(float(c.tentativas)); float cx, cz, rumo; ++c.tentativas;
-      if (g.naCalcada(alvoX + std::sin(ta) * tr, alvoZ + std::cos(ta) * tr, 70.f, cx, cz, rumo) && mapa.ready(cx, cz)) {
-        const float y = mapa.height(cx, cz), dx = -std::sin(rumo), dz = -std::cos(rumo); Vector3 q, n, e1, n1; bool boa = parede(phys, {cx, y + 1.2f, cz}, dx, dz, 13.f, q, n);
-        for (const float s : {-0.75f, 0.75f}) boa = boa && parede(phys, {cx + dz * s, y + 1.9f, cz - dx * s}, dx, dz, 14.f, e1, n1) && std::hypot(e1.x - q.x, e1.z - q.z) < 1.3f; // parede inteira na largura da porta
-        if (boa) { const float yq = mapa.height(q.x + n.x * 0.5f, q.z + n.z * 0.5f); boa = std::fabs(yq - y) < 1.2f; mapa.forEachInterior([&](const InteriorInfo &in) { boa = boa && std::hypot(in.portaX - q.x, in.portaZ - q.z) > 5.f; }); for (const Casa &o : casas) boa = boa && (!o.ok || std::hypot(o.x - q.x, o.z - q.z) > 18.f);
-          if (boa) c = {q.x, yq, q.z, std::atan2(n.x, n.z), true, c.tentativas}; }
-        if (!boa && c.tentativas > 24) c = {cx, y, cz, rumo, true, c.tentativas}; // bairro sem parede de frente para a rua: a porta fica na calçada
-      }
+      Parede::Lugar q = Parede::tentar(alvoX, alvoZ, c.tentativas++, 0.75f, mapa, g, phys); for (const Casa &o : casas) q.ok = q.ok && (!o.ok || std::hypot(o.x - q.x, o.z - q.z) > 18.f);
+      if (float cx, cz, r; !q.ok && c.tentativas > 24 && g.naCalcada(alvoX, alvoZ, 70.f, cx, cz, r)) q = {cx, mapa.height(cx, cz), cz, r, 0, true}; // bairro sem parede de frente para a rua: a porta fica na calçada
+      if (q.ok) c = {q.x, q.y, q.z, q.yaw, true, c.tentativas};
     }
     Portas::Porta &p = portas.p[std::size_t(1 + i)]; p.ok = c.ok; if (c.ok) p = {Planta::Tipo(Planta::CASA1 + i), c.x + std::sin(c.yaw) * 0.55f, c.y, c.z + std::cos(c.yaw) * 0.55f, c.yaw, i == A_VENDA && comprada ? "[E] entrar na minha casa" : TEXTO[i], i, true};
   }
@@ -80,14 +64,14 @@ void Ambientes::saiu(Vivo &v) { if (v.salas.susto >= 3) denuncia = true; levanta
 void Ambientes::levantar(Vivo &v) { if (sentou) { sentou = false; v.player.clipeForcado = -1; v.player.recuo = 0; } }
 
 const char *Ambientes::dica(const Salas &s, float px, float pz) const {
-  if (sentou) return s.de().telas.empty() ? "ande para levantar" : tv.ligada ? (std::snprintf(texto, sizeof texto, "[E] %s · ande para levantar", tv.canal + 1 < Tv::CANAIS ? "próximo canal" : "desligar a TV"), texto) : "[E] ligar a TV · ande para levantar";
+  if (sentou) return s.de().telas.empty() || s.tipo() > Planta::CASA5 ? "ande para levantar" : tv.ligada ? (std::snprintf(texto, sizeof texto, "[E] %s · ande para levantar", tv.canal + 1 < Tv::CANAIS ? "próximo canal" : "desligar a TV"), texto) : "[E] ligar a TV · ande para levantar";
   const char *t = nullptr; const int a = s.acao(px, pz, &t);
   if (a == AcaoSala::TV) { if (!tv.ligada) return "[E] ligar a TV"; std::snprintf(texto, sizeof texto, "[E] canal %d, %s · %s", tv.canal + 1, Tv::nome(tv.canal), tv.canal + 1 < Tv::CANAIS ? "próximo" : "desligar"); return texto; }
   return t;
 }
 
 void Ambientes::acao(int a, Vivo &v) {
-  if (sentou) { if (v.salas.de().telas.empty()) return; a = AcaoSala::TV; }
+  if (sentou) { if (v.salas.de().telas.empty() || v.salas.tipo() > Planta::CASA5) return; a = AcaoSala::TV; }
   const bool casa = v.salas.tipo() >= Planta::CASA1 && v.salas.tipo() <= Planta::CASA5, minha = casa && comprada && v.salas.tipo() == Planta::CASA1 + A_VENDA;
   switch (a) {
   case AcaoSala::TV: // um botão só: liga, passa os quatro canais e desliga
