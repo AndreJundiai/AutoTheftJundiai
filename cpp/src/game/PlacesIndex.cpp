@@ -1,4 +1,5 @@
 #include "game/PlacesIndex.hpp"
+#include "viagem/CityGenerator.hpp"
 #include "core/AllocCounter.hpp"
 #include "map/MapConfig.hpp"
 #include "map/MVT.hpp"
@@ -7,13 +8,16 @@
 #include <nlohmann/json.hpp>
 #include <cmath>
 
+const Aerodromo *PlacesIndex::pista() const { if (const CityGenerator *c = cidade) return c->pista().ok ? &c->pista() : nullptr; return fin && aero.ok ? &aero : nullptr; }
 bool PlacesIndex::get(int i, float &x, float &z) const {
+  if (cidade.load()) return false;
   std::lock_guard<std::mutex> lk(m);
   if (i < 0 || std::size_t(i) >= pos.size() || !pos[std::size_t(i)].ok) return false;
   x = pos[std::size_t(i)].x; z = pos[std::size_t(i)].z;
   return true;
 }
 bool PlacesIndex::publico(int tipo, float &x, float &z) const {
+  if (const CityGenerator *c = cidade) { if (!cat || tipo < 0) return false; const std::string &id = cat->tipos[std::size_t(tipo)].id; return c->maisPerto(id == "delegacia" ? "police_station" : id.c_str(), x, z); }
   std::lock_guard<std::mutex> lk(m); float bd = 1e18f; int b = -1;
   for (int i = 0; i < nPub; ++i) if (pub[i].tipo == tipo) { const float d = (pub[i].x - x) * (pub[i].x - x) + (pub[i].z - z) * (pub[i].z - z); if (d < bd) { bd = d; b = i; } }
   if (b < 0) return false;
@@ -36,6 +40,7 @@ bool PlacesIndex::doOsm(long long way, bool baixar, double &lon, double &lat) {
 }
 
 bool PlacesIndex::porNome(int i, float &x, float &z) const {
+  if (const CityGenerator *c = cidade) { if (i != aeroI || !c->pista().ok) return false; x = c->terminal().x; z = c->terminal().y; return true; }
   if (i < 0 || i >= int(nom.size()) || !fin) return false; // só no fim da varredura: o lugar não muda depois de escolhido
   std::lock_guard<std::mutex> lk(m); const P &p = nom[std::size_t(i)].p; if (p.ok) { x = p.x; z = p.z; } return p.ok;
 }

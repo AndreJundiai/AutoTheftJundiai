@@ -45,6 +45,8 @@ public:
   /** Destino do trabalho de carga. */
   bool marcador(float &x, float &z) const;
   std::array<bool, 16> semVaga{}; // carro parado que ficaria na frente de uma porta
+  /** Numa cidade de viagem: o terminal tem o nome de lá, e o balcão ainda não vende passagem (as viagens entre cidades têm sistema próprio). */
+  void naCidade(const std::string &nome) { nm = nome; foraDeCasa = true; destinos.clear(); cargaLugares.clear(); } bool foraDeCasa = false;
   void chamarTaxi() { trazTaxi = taxista = true; } bool tirarTaxi() { const bool q = trazTaxi; trazTaxi = false; return q; } bool taxista = false; // o jogo traz um táxi de verdade para a porta e liga o taxímetro
   Vector3 vagaDoTaxi(float &yaw) const { yaw = l.yaw + PI * 0.5f; const float z = l.calcada + 2.7f, u = -1.5f; return {l.x + std::cos(l.yaw) * u + std::sin(l.yaw) * z, l.y, l.z - std::sin(l.yaw) * u + std::cos(l.yaw) * z}; }
   // salvo

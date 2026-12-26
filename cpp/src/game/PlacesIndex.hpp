@@ -13,6 +13,7 @@
  * lugar do Guia, o ponto de nome oficial mais curto dentro da faixa de distância do Centro (a mesma regra do jogo
  * web). Missões, GPS e táxi perguntam aqui a posição de um lugar mesmo antes do bloco dele carregar.
  */
+class CityGenerator;
 class PlacesIndex {
 public:
   PlacesIndex(const Projection &p, const Guia &g) : proj(p), guia(g), pos(g.lugares.size()) {}
@@ -24,7 +25,9 @@ public:
   /** Outro lugar procurado por nome (sem acento, minúsculas): vale o de nome mais curto. Antes de `start`. Devolve o número dele. */
   int nomear(const std::vector<std::string> &nomes) { nom.push_back({nomes, {}}); return int(nom.size()) - 1; }
   /** O lugar `i` de `nomear` é um aeroporto: no fim da varredura busca também a pista dele. */
-  void pistaDe(int i) { aeroI = i; } const Aerodromo *pista() const { return fin && aero.ok ? &aero : nullptr; }
+  void pistaDe(int i) { aeroI = i; } const Aerodromo *pista() const;
+  /** Cidade de viagem ligada: hospital, delegacia e aeroporto passam a ser os dela; os lugares do Guia ficam em Jundiaí. */
+  void setCidade(const CityGenerator *c) { cidade = c; }
   bool porNome(int i, float &x, float &z) const;
   void start() { th = std::thread([this] { run(); }); }
   /** Posição (metros locais) do lugar `i` do Guia, se já achado. */
@@ -33,7 +36,7 @@ public:
   /** Meio de um objeto do OpenStreetMap: do cache em disco ou, com `baixar`, da API (uma vez só). Qualquer thread. */
   static bool doOsm(long long way, bool baixar, double &lon, double &lat);
   float progress() const { return done.load() / float(total.load() > 0 ? total.load() : 1); }
-  bool finished() const { return fin.load(); }
+  bool finished() const { return fin.load() || cidade.load(); }
 private:
   struct P { bool ok = false; float x = 0, z = 0; std::size_t len = 0; float dc = 0; };
   void run();
@@ -43,6 +46,7 @@ private:
   struct Publico { int tipo; float x, z; }; static constexpr int MAX_PUB = 24; Publico pub[MAX_PUB]{}; int nPub = 0; const CatalogoInteriores *cat = nullptr;
   struct Nomeado { std::vector<std::string> nomes; P p; }; std::vector<Nomeado> nom;
   Aerodromo aero; int aeroI = -1;
+  std::atomic<const CityGenerator *> cidade{nullptr};
   mutable std::mutex m;
   std::thread th;
   std::atomic<bool> stop{false}, fin{false};

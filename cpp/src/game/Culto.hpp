@@ -41,6 +41,7 @@ public:
   void telao(float dt, const Hud::Fontes &f, const Vivo &v);
   const Texture2D *imagem() const { return &tela.texture; }
   bool ocupado() const { return gesto != 0; } int gestoDoJogador() const { return gesto; }
+  bool fora = false; // jogador em outra cidade: esta igreja é de Jundiaí
   int lugarNoIndice = -1; // PlacesIndex::nomear(procurar())
   int golpesBarrados = 0, ofertado = 0, etapaAgora = FECHADO; float pressaTeste = 1;
   const Tocador &musica() const { return som; }

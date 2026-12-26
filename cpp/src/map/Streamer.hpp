@@ -43,6 +43,10 @@ public:
   /** Placas de turismo (lugares do Guia) perto da câmera: poste + nome virado para a câmera. */
   void drawSigns(const Camera3D &cam, const Texture2D *signTex, int nTex) const;
   void setGuia(const Guia *g) { builder.setGuia(g); }
+  /** Cidade da viagem ligada (nulo: só o mapa real). Trocar só com o jogador longe da região dela. */
+  void setCidade(const CityGenerator *c) { cidade = c; ter.setCidade(c); builder.setCidade(c); }
+  /** Bairro ou parque da cidade de viagem em (x, z); nulo em Jundiaí. */
+  const char *nomeBairro(float x, float z) const; const char *nomeCidade() const;
   void setNomes(const Nomes *n) { builder.setNomes(n); }
   /** Lugar do Dom Olívio (ver ChunkBuilder::acharDom): antes do 1º update. */
   DomPose acharDom(float sx, float sz) { return builder.acharDom(sx, sz); }
@@ -155,7 +159,7 @@ private:
   void soltarMalhas(int n);
   void pedir(int cx, int cz); // põe na fila das threads (sob o mutex)
   Physics &phys;
-  Terrain &ter;
+  Terrain &ter; const CityGenerator *cidade = nullptr;
   ChunkBuilder builder;
   std::vector<Live> live;
   std::vector<Mesh> saindo; // malhas de blocos que saíram, à espera de serem soltas aos poucos

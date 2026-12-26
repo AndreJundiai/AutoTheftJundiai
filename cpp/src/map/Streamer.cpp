@@ -1,4 +1,5 @@
 #include "map/Streamer.hpp"
+#include "viagem/CityGenerator.hpp"
 #include "platform/Memoria.hpp"
 #include "rlgl.h"
 #include "core/AllocCounter.hpp"
@@ -353,3 +354,6 @@ void Streamer::drawSigns(const Camera3D &cam, const Texture2D *tex, int nTex) co
     DrawBillboard(cam, tex[p.lugar], {p.x, g + 2.2f + tam * 0.5f, p.z}, tam, WHITE);                    // placa marrom com o nome
   }
 }
+
+const char *Streamer::nomeBairro(float x, float z) const { return cidade ? cidade->bairro(x, z) : nullptr; }
+const char *Streamer::nomeCidade() const { return cidade ? cidade->receita().nome.c_str() : "Jundiaí"; }

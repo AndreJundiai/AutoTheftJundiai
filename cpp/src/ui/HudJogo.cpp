@@ -229,7 +229,7 @@ void desenhar(const Ctx &c) {
     else Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f, c.pontos, c.nPontos, c.busca);
   }
   if (mapa && !guiaTela) {
-    if ((ruaT -= dt) <= 0) { ruaT = 0.5f; const char *n = mapa->nomeRua(foco.x, foco.z); std::snprintf(rua, c.ruaCap, "%s", n ? n : "Jundiaí"); }
+    if ((ruaT -= dt) <= 0) { ruaT = 0.5f; const char *n = mapa->nomeRua(foco.x, foco.z); const char *b = mapa->nomeBairro(foco.x, foco.z); if (b) std::snprintf(rua, c.ruaCap, n ? "%s · %s" : "%s", n ? n : b, b); else std::snprintf(rua, c.ruaCap, "%s", n ? n : mapa->nomeCidade()); }
     if (cel) Hud::textoCentro(FB, rua, W / 2.f, H - 8 - 16.f, 14, RAYWHITE); // embaixo, no centro (abaixo do relógio)
     else Hud::texto(FB, rua, 250, H - 62.f, 20, RAYWHITE);
   }

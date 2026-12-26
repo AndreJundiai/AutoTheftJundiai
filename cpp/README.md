@@ -340,6 +340,16 @@ ATJ_TESTE_LOJAS=catedral ./atj --teste-mapa 2400 /tmp/centro      # 10 min de ge
 Nos dois últimos, `ATJ_SEM_DESENHO=1` roda bem mais rápido (só desenha as fotos) e `ATJ_VER_BARREIRA=x,z` escreve o que fecha a calçada em volta de um ponto.
 O teste dos lugares também confere com raios a porta de **todos** os lugares do mapa carregado: nada pode estar entre a calçada e o salão.
 
+## Viagens: outras cidades (`viagem/`, `data/cidades/`, `data/viagem.json`)
+
+O botão CIDADE da tela de título (modo de teste) abre a lista: Jundiaí e mais 40. Só uma existe por vez.
+
+- **Receita** (`CityRecipe`): um JSON pequeno por cidade. **Gerador** (`CityGenerator`): constrói tudo dela, em etapas, sempre igual para a mesma semente. **`TravelManager`**: qual está escolhida.
+- **Nova cidade:** acrescente uma entrada em `tools/cidades/tabela.py`, rode `python3 tools/cidades/gerar.py cpp/data/cidades <id>` e ponha o id em `data/viagem.json`.
+- **Conferir:** `./atj --teste-viagem [id]` (só a conta, sem janela; sem id, todas). Jogar direto: `ATJ_CIDADE=<id> ./atj`.
+- **Regra do dono:** a primeira viagem é grátis, ida e volta, para qualquer cidade do mundo; a cobrança começa na segunda.
+- **Fontes:** Overture Maps/OpenStreetMap (ODbL) e AWS Terrain Tiles. Lojas, hotéis e hospitais são inventados.
+
 ## No navegador (WebAssembly)
 
 A mesma versão C++ roda no navegador em https://andrejundiai.github.io/AutoTheftJundiai/cpp/ (publicada pelo

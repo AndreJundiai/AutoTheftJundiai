@@ -56,6 +56,7 @@ const char *Culto::proximo(int dia, float hora) const {
 
 // ---------------------------------------------------------------- na rua
 void Culto::achar(float px, float pz, float ancX, float ancZ, const PlacesIndex &idx, const Streamer &mapa, const RoadGraph &g, Physics &phys, Portas &portas) {
+  if (fora) return;
   esperou += 1.f; Portas::Porta &p = portas.p[PORTA];
   if (!l.ok) {
     static float ax, az; float x, z;

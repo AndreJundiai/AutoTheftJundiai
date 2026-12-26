@@ -1,0 +1,7 @@
+{
+  "debug": true,
+  "cidades": ["porto-alegre", "rio-de-janeiro", "sao-paulo", "salvador", "manaus", "brasilia", "curitiba", "florianopolis", "fortaleza", "recife", "belem", "goiania", "vitoria", "foz-do-iguacu", "sao-luis", "buenos-aires", "montevideu", "santiago", "lima", "cidade-do-mexico", "havana", "nova-york", "miami", "las-vegas", "sao-francisco", "los-angeles", "lisboa", "porto", "madri", "barcelona", "paris", "londres", "roma", "amsterda", "berlim", "toquio", "dubai", "cairo", "cidade-do-cabo", "sydney"],
+  "primeiraViagem": {"gratis": true, "idaEVolta": true, "qualquerCidade": true, "incluiTraslado": true},
+  "voo": {"minimoS": 15, "maximoS": 60},
+  "esperaNaturalS": 10
+}

@@ -1,4 +1,5 @@
 #include "map/Terrain.hpp"
+#include "viagem/CityGenerator.hpp"
 #include "net/Http.hpp"
 #include "raylib.h"
 #include <cmath>
@@ -30,6 +31,7 @@ bool Terrain::loadTile(int x, int y) {
 }
 
 bool Terrain::ensure(float x0, float z0, float x1, float z1) {
+  if (const CityGenerator *c = cidade.load(); c && c->dentro(x0, z0) && c->dentro(x1, z1)) return true;
   double lonA, latA, lonB, latB;
   proj.toLonLat(x0, z0, lonA, latA); proj.toLonLat(x1, z1, lonB, latB);
   const int tx0 = int(TileMath::lon2x(std::min(lonA, lonB), Z)), tx1 = int(TileMath::lon2x(std::max(lonA, lonB), Z));
@@ -49,6 +51,7 @@ float Terrain::height(float x, float z) const {
 }
 
 float Terrain::heightNatural(float x, float z) const {
+  if (const CityGenerator *c = cidade.load(std::memory_order_acquire); c && c->dentro(x, z)) return c->altura(x, z);
   double lon, lat; proj.toLonLat(x, z, lon, lat);
   const double fx = TileMath::lon2x(lon, Z) * 256.0 - 0.5, fy = TileMath::lat2y(lat, Z) * 256.0 - 0.5;
   const int ix = int(std::floor(fx)), iy = int(std::floor(fy));

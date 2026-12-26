@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include "map/Fachada.hpp"
 #include "map/MVT.hpp"
 #include "map/Nomes.hpp"
@@ -88,6 +89,7 @@ struct ChunkData {
 };
 
 /** Monta blocos a partir do Overture (prédios, ruas, parques/água) e do relevo. Seguro para várias threads. */
+class CityGenerator;
 class ChunkBuilder {
 public:
   ChunkBuilder(const Projection &p, Terrain &t);
@@ -98,6 +100,8 @@ public:
   void setInteriores(const CatalogoInteriores *c) { interiores = c; }
   /** Parques vivos (só leitura depois de carregado): áreas verdes grandes perto do Dom ganham pista, bancos e gente. */
   void setParques(const CatalogoParques *c) { parques = c; }
+  /** Cidade da viagem (viagem/CityGenerator): os blocos dentro da região dela vêm do gerador, não do mapa real. Nulo desliga. */
+  void setCidade(const CityGenerator *c) { cidade.store(c); }
   bool build(ChunkData &c);
   /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
@@ -160,6 +164,9 @@ private:
   std::map<std::string, TileP> cache; // tiles decodificados (os blocos vizinhos usam os mesmos)
   std::vector<std::string> cacheOrder;
   std::mutex cacheM;
+  std::atomic<const CityGenerator *> cidade{nullptr};
+  const CityGenerator *daCidade(const ChunkData &c) const; // o gerador, se o bloco é dele
+  void margemDaAgua(ChunkData &c, const CityGenerator &g, Obra &o);
   float cxJ = 0, czJ = 0; // Centro de Jundiaí (altura dos prédios)
   DomPose dom;            // área do Dom Olívio (sem prédios genéricos, árvores nem postes)
 };

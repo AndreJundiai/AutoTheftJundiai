@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
+#include "viagem/CityGenerator.hpp"
 #include "map/Cenario.hpp"
 #include "map/Fachada.hpp"
 #include "map/Mobiliario.hpp"
@@ -136,6 +137,8 @@ ChunkBuilder::TileP ChunkBuilder::tile(PMTiles &pm, const std::string &key, int 
   if (cacheOrder.size() > MAX) { cache.erase(cacheOrder.front()); cacheOrder.erase(cacheOrder.begin()); } // os mais antigos saem
   return t;
 }
+
+const CityGenerator *ChunkBuilder::daCidade(const ChunkData &c) const { const CityGenerator *g = cidade.load(std::memory_order_acquire); return g && g->dentro(c.x0 + ChunkData::SIZE * 0.5f, c.z0 + ChunkData::SIZE * 0.5f) ? g : nullptr; }
 
 void ChunkBuilder::toLocal(const MVT::Ring &r, std::uint32_t extent, int z, int tx, int ty, std::vector<Vector3> &out) const {
   out.clear();
@@ -533,7 +536,7 @@ void ChunkBuilder::coberturas(ChunkData &c, const MVT::Layer &L, const MVT::Feat
   std::vector<MVT::Ring> rings; std::vector<Vector3> pts;
   MVT::geometry(f, rings);
   for (MVT::Ring &r : rings) {
-    if (r.size() < 4 || MVT::ringArea(r) <= 0 || !divisa(r, int(L.extent))) continue;
+    if (r.size() < 4 || MVT::ringArea(r) <= 0 || (!daCidade(c) && !divisa(r, int(L.extent)))) continue;
     toLocal(r, L.extent, z, tx, ty, pts); pts.pop_back();
     if (pts.size() < 3) continue;
     float mx = 0, mz = 0; for (const Vector3 &p : pts) { mx += p.x; mz += p.z; }
@@ -575,7 +578,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       if (const MVT::Value *u = L.prop(f, "is_underground"); u && u->kind == MVT::Value::BOOL && u->b) continue;
       MVT::geometry(f, rs);
       for (std::size_t k = 0, n = rs.size(); k < n; ++k) if (rs[k].size() >= 4 && MVT::ringArea(rs[k]) > 0) { // os recortados na divisa entram em duas partes
-        MVT::Ring meu = rs[k], outro; if (divisa(meu, int(L.extent), &outro) && !outro.empty()) { rs[k] = std::move(meu); rs.push_back(std::move(outro)); }
+        MVT::Ring meu = rs[k], outro; if (!daCidade(c) && divisa(meu, int(L.extent), &outro) && !outro.empty()) { rs[k] = std::move(meu); rs.push_back(std::move(outro)); }
       }
       for (const MVT::Ring &r : rs) {
         if (r.size() < 4 || MVT::ringArea(r) <= 0) continue;
@@ -587,6 +590,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       }
     }
   };
+  const CityGenerator *const viagem = daCidade(c); // cidade gerada: tudo é "perto" (interiores) e as cores são da receita
   const auto ruaPerto = [&](float qx, float qz, float &rx, float &rz) { // distância até a beira do asfalto e o ponto do eixo da rua
     float m = 1e9f;
     for (const RoadPiece &r : c.roadPieces) {
@@ -603,7 +607,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
     if (str(L.prop(f, "class"), "roof")) { coberturas(c, L, f, z, tx, ty, o); continue; } // cobertura aberta: posto de gasolina ou nada
     MVT::geometry(f, rings);
     for (MVT::Ring &r : rings) {
-      if (r.size() < 4 || MVT::ringArea(r) <= 0 || !divisa(r, int(L.extent))) continue; // só anel externo
+      if (r.size() < 4 || MVT::ringArea(r) <= 0 || (!daCidade(c) && !divisa(r, int(L.extent)))) continue; // só anel externo
       toLocal(r, L.extent, z, tx, ty, pts);
       pts.pop_back(); // o último repete o primeiro
       if (pts.size() < 3) continue;
@@ -613,7 +617,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       bool dentroDeOutro = false; // pedaço desenhado por cima de um prédio aberto (hospital, catedral…): apareceria no meio do salão
       for (const Obra::Poly &q : o.predios) if (q.aberto && mx > q.x0 && mx < q.x1 && mz > q.z0 && mz < q.z1) dentroDeOutro |= q.dentro(mx, mz);
       if (dentroDeOutro) continue;
-      if (dom.ok) { // área do Dom Olívio: o prédio modelado (world/DomOlivio) fica no lugar dos genéricos
+      if (dom.ok && !viagem) { // área do Dom Olívio: o prédio modelado (world/DomOlivio) fica no lugar dos genéricos
         bool fora = !dom.naArea(mx, mz, 2.f);
         for (const Vector3 &p : pts) if (dom.naArea(p.x, p.z, -3.f)) fora = false;
         if (!fora) continue;
@@ -639,7 +643,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         cats += ' '; cats += pl.categoria; cats += ' '; cats += pl.real;
         if (pl.lugar >= 0) lugarGuia = pl.lugar;
         // interior: o 1º lugar DENTRO do prédio cujo tipo (só dele: categoria + nome) está em interiores.json
-        if (interiores && dom.ok && (dentro || pl.lugar >= 0)) {
+        if (interiores && (dom.ok || viagem) && (dentro || pl.lugar >= 0)) {
           const int ti = interiores->tipoDe(pl.categoria, pl.real);
           const bool especial = ti >= 0 && interiores->tipos[std::size_t(ti)].raio > 0; // hospital, teatro…: vale mais que a farmácia ou o café lá dentro
           if (ti >= 0 && (dentro || especial) && (lugarDentro < 0 || (especial && interiores->tipos[std::size_t(tipoLugar)].raio <= 0))) { lugarDentro = int(pi); tipoLugar = ti; }
@@ -685,17 +689,19 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       if (tem(tudo, {"fepasa", "ferrovi", "estacao", "oficinas", "armazem", "train_station"})) zona = TIJOLO;
       if (tem(tudo, {"paco municipal", "prefeitura"}) || gid == "paco") { zona = VIDRO; H = std::max(H, 26.f); }
       if (tem(tudo, {"shopping"})) { zona = COMERCIO; H = std::max(H, 14.f); }
+      if (viagem && tem(tudo, {"terminal", "(vidro)"})) zona = VIDRO; // saguão do aeroporto
+      const bool estadio = viagem && tem(tudo, {"(estadio)", "(monumento)"}), chamine = viagem && tem(tudo, {"(chamine)"}), ferro = viagem && tem(tudo, {"(ferro)"}); if (estadio || chamine || ferro) zona = MURO; // parede cega
       if (igreja) { zona = IGREJA; H = std::max(H, catedral ? 18.f : 11.f); }
       // ---- cor ----
-      const Color wall = zona == IGREJA ? hex(0xf3ead2) : zona == CASA && area < 300 ? hex(HOUSE[hashU(seed + 1) % 10]) : hex(PALETTE[hashU(seed + 1) % 10]);
+      const Color wall = estadio ? hex(0xe4e2dc) /* uma cor só: o acabamento da parede sai da cor */ : chamine ? hex(0xa8674a) : ferro ? hex(0x6e6258) : zona == IGREJA ? hex(0xf3ead2) : zona == CASA && area < 300 ? viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(HOUSE[hashU(seed + 1) % 10]) : viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(PALETTE[hashU(seed + 1) % 10]);
       float gmin = 1e9f, gmax = -1e9f;
       for (Vector3 &p : pts) { p.y = ter.height(p.x, p.z); gmin = std::min(gmin, p.y); gmax = std::max(gmax, p.y); }
       const float base = gmin - 2.f, top = gmax + H;
       // ---- prédio explorável? (lugar real perto do Dom, de um tipo de interiores.json) ----
       int portaAresta = -1; float portaU = 0, chaoY = 0, ateRua = 30.f;
       float pisoMin = gmax + 0.12f; bool especial = false; // especial: hospital, delegacia, teatro, catedral
-      if (interiores && dom.ok && lugarDentro >= 0 && (!igreja || interiores->tipos[std::size_t(tipoLugar)].layout == TipoInterior::PLATEIA) && area >= interiores->areaMin && area <= interiores->areaDe(tipoLugar) &&
-          std::hypot(mx - dom.regX, mz - dom.regZ) < interiores->raioDe(tipoLugar)) {
+      if (interiores && (dom.ok || viagem) && lugarDentro >= 0 && (!igreja || interiores->tipos[std::size_t(tipoLugar)].layout == TipoInterior::PLATEIA) && area >= interiores->areaMin && area <= interiores->areaDe(tipoLugar) &&
+          (viagem || std::hypot(mx - dom.regX, mz - dom.regZ) < interiores->raioDe(tipoLugar))) {
         const int tipoInt = tipoLugar;
         especial = interiores->tipos[std::size_t(tipoInt)].raio > 0;
         // o terreno pode subir no meio do prédio ou da fachada, acima dos cantos: o piso fica acima de tudo
@@ -733,7 +739,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
               !InteriorGeo::montar(*interiores, tipoInt, pts, portaAresta, portaU, chaoY, tetoY, std::uint32_t(seed), mi, o.cv, o.ci, info) || (!especial && !viz.salaoLivre(info))) {
             o.cv.resize(cv0); o.ci.resize(ci0); portaAresta = -1;
           } else {
-            if (PlaceInfo &pl = c.places[std::size_t(lugarDentro)]; pl.lugar < 0 && nomes) pl.nome = nomes->doTipo(pl.nome, interiores->tipos[std::size_t(tipoInt)].id);
+            if (PlaceInfo &pl = c.places[std::size_t(lugarDentro)]; pl.lugar < 0 && nomes && !viagem) pl.nome = nomes->doTipo(pl.nome, interiores->tipos[std::size_t(tipoInt)].id);
             info.nome = c.places[std::size_t(lugarDentro)].nome;
             c.places[std::size_t(lugarDentro)].interior = true;
             if (propria) ++c.casasFeitas;
@@ -1257,6 +1263,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   };
   MeshData &W = c.roads;
   const float CW = 2.4f, H = 0.16f; // largura da calçada e altura do meio-fio
+  const CityGenerator *const viagem = daCidade(c); const float maisArv = viagem ? viagem->receita().arvoresRua : 1.f, florida = viagem ? viagem->receita().florida : 0.f;
   int nArv = 0, nPoste = 0, viaPoste = -1, naFrente = 0;
   terminais(c, o, naPista);
   float andouMob = 20.f; // metros de calçada desde o último banco, orelhão, hidrante…
@@ -1331,9 +1338,9 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
           }
         }
         // árvore na beira da calçada (~1 a cada 14 m)
-        if (!posteAqui && !pontoAqui && !mobAqui && rnd(sd, 1) < passo / 14.f * 0.75f && nArv < 1600) {
+        if (!posteAqui && !pontoAqui && !mobAqui && rnd(sd, 1) < passo / 14.f * 0.75f * maisArv && nArv < 1600) {
           const float ax = s.ax + dx * tm + lx * (in + 0.55f), az = s.az + dz * tm + lz * (in + 0.55f);
-          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f) && !o.naEntrada(ax, az, 1.4f)) { c.troncos.push_back({ax, 0.3f, az}); Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 3), true); ++nArv; }
+          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f) && !o.naEntrada(ax, az, 1.4f)) { c.troncos.push_back({ax, 0.3f, az}); Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 31) < florida ? (std::floor(rnd(sd, 3) * 96.f) + 0.9f) / 97.f /* flor roxa: jacarandá */ : rnd(sd, 3), true); ++nArv; }
         }
         // frente do lote: muro, grade com mureta, portão, cerca-viva ou aberta com o carro na garagem
         if (s.avenida || passo < 2.f || pontoAqui) continue;
@@ -1426,7 +1433,7 @@ void ChunkBuilder::limparAerodromo(const ChunkData &c, const MVT::Layer &L, int 
 void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o) {
   std::vector<MVT::Ring> rings; std::vector<Vector3> pts; std::vector<Tri::P> poly; std::vector<std::uint32_t> tris;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
-  const Color col = water ? WATER : PARK;
+  const Color col = water ? WATER : PARK; const CityGenerator *const viagem = daCidade(c);
   const float lift = water ? 0.06f : 0.05f;
   struct T3 { Tri::P a, b, c; };
   std::vector<T3> stack;
@@ -1450,11 +1457,11 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       pts.pop_back();
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
       // ---- parque vivo (world/Parques): área verde grande perto do Dom, montada pelo bloco onde fica o centro ----
-      if (!water && !mata && parques && dom.ok && pts.size() >= 3 && !cemiterio) {
+      if (!water && !mata && parques && (dom.ok || viagem) && pts.size() >= 3 && !cemiterio) {
         float pcx = 0, pcz = 0; for (const Vector3 &p : pts) { pcx += p.x; pcz += p.z; }
         pcx /= float(pts.size()); pcz /= float(pts.size());
         const float areaP = std::fabs(Tri::area(poly));
-        if (areaP >= parques->areaMin && std::hypot(pcx - dom.regX, pcz - dom.regZ) < parques->raioMax()) {
+        if (areaP >= parques->areaMin && (viagem || std::hypot(pcx - dom.regX, pcz - dom.regZ) < parques->raioMax())) {
           const bool meu = pcx >= c.x0 && pcx < x1 && pcz >= c.z0 && pcz < z1; // só o bloco do centro monta o parque; os vizinhos só precisam saber onde fica a estufa
           std::string nomeA; { const MVT::Value *nv = L.prop(f, "@name"); if (nv && nv->kind == MVT::Value::STR) nomeA = nv->s; }
           const std::string nomeS = Guia::semAcento(nomeA);
@@ -1479,7 +1486,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           const std::size_t vProps = c.props.verts();
           const std::size_t cv0 = o.cv.size(), ci0 = o.ci.size();
           const float raioP = esp >= 0 && parques->especiais[std::size_t(esp)].raio > 0 ? parques->especiais[std::size_t(esp)].raio : parques->raio;
-          if (esp != -2 && std::hypot(pcx - dom.regX, pcz - dom.regZ) < raioP && ParqueGeo::montar(*parques, ter, pts, esp, std::uint32_t(pcx * 7 + pcz * 13), [&](float x, float z) { return !o.dentroPredio(x, z); }, c.props, o.cv, o.ci, pinfo)) {
+          if (esp != -2 && (viagem || std::hypot(pcx - dom.regX, pcz - dom.regZ) < raioP) && ParqueGeo::montar(*parques, ter, pts, esp, std::uint32_t(pcx * 7 + pcz * 13), [&](float x, float z) { return !o.dentroPredio(x, z); }, c.props, o.cv, o.ci, pinfo)) {
             reservar(pinfo);
             if (pinfo.nome.empty()) pinfo.nome = nomeA;
             anexarDesde(c.propsLonge, c.props, vProps); // quadra, coreto e bancos também aparecem de longe
@@ -1487,6 +1494,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           } else { o.cv.resize(cv0); o.ci.resize(ci0); }
         }
       }
+      if (viagem) { float ax0 = 1e9f, ax1 = -1e9f, az0 = 1e9f, az1 = -1e9f; for (const Tri::P &p : poly) { ax0 = std::min(ax0, p.x); ax1 = std::max(ax1, p.x); az0 = std::min(az0, p.z); az1 = std::max(az1, p.z); } if (ax1 < c.x0 || ax0 > x1 || az1 < c.z0 || az0 > z1) continue; }
       tris.clear();
       if (!Tri::earcut(poly, tris)) continue;
       for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {
@@ -1494,6 +1502,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         while (!stack.empty()) { // divide em 4 até os lados terem no máximo 30 m
           const T3 t = stack.back(); stack.pop_back();
           const float mx = (t.a.x + t.b.x + t.c.x) / 3, mz = (t.a.z + t.b.z + t.c.z) / 3;
+          if (viagem && (std::max({t.a.x, t.b.x, t.c.x}) < c.x0 || std::min({t.a.x, t.b.x, t.c.x}) > x1 || std::max({t.a.z, t.b.z, t.c.z}) < c.z0 || std::min({t.a.z, t.b.z, t.c.z}) > z1)) continue; // lago enorme: só o que toca o bloco
           auto d2 = [](Tri::P u, Tri::P v) { return (u.x - v.x) * (u.x - v.x) + (u.z - v.z) * (u.z - v.z); };
           float lado2 = 900.f;
           if (!abertos.empty()) { // junto de um prédio aberto: triângulos pequenos, e nenhum por cima do piso do salão
@@ -1538,7 +1547,7 @@ void ChunkBuilder::buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx,
     toLocal(pts[0], L.extent, z, tx, ty, loc);
     const float x = loc[0].x, zz = loc[0].z;
     if (x < c.x0 || x >= x1 || zz < c.z0 || zz >= z1) continue;
-    int lugar = guia ? guia->match(nm->s) : -1;
+    const bool viagem = daCidade(c) != nullptr; int lugar = guia && !viagem ? guia->match(nm->s) : -1; // cidade gerada: os nomes já são os dela
     if (lugar >= 0) { // faixa de distância do Centro (homônimos com endereço errado ficam de fora)
       const auto &Lg = guia->lugares[std::size_t(lugar)];
       const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;
@@ -1547,7 +1556,7 @@ void ChunkBuilder::buildPlaces(ChunkData &c, const MVT::Layer &L, int z, int tx,
     const MVT::Value *cat = L.prop(f, "basic_category");
     if (double lo, la; lugar >= 0 && guia->lugares[std::size_t(lugar)].osmWay && PlacesIndex::doOsm(guia->lugares[std::size_t(lugar)].osmWay, false, lo, la)) continue; // o mapa marca no ponto errado: vai no certo (build)
     std::string categoria = cat && cat->kind == MVT::Value::STR ? cat->s : std::string(), real = Guia::semAcento(nm->s);
-    std::string placa = lugar >= 0 ? guia->lugares[std::size_t(lugar)].nome : nomes ? nomes->ficticio(real, nm->s, categoria) : nm->s;
+    std::string placa = lugar >= 0 ? guia->lugares[std::size_t(lugar)].nome : nomes && !viagem ? nomes->ficticio(real, nm->s, categoria) : nm->s;
     c.places.push_back({x, zz, lugar, std::move(placa), std::move(categoria), false, std::move(real)});
   }
 }
@@ -1574,6 +1583,7 @@ DomPose ChunkBuilder::acharDom(float sx, float sz) {
 }
 
 void ChunkBuilder::prebaixar(float x0, float z0, float x1, float z1, int camada) {
+  if (const CityGenerator *g = cidade.load(); g && g->dentro((x0 + x1) * 0.5f, (z0 + z1) * 0.5f)) return; // cidade gerada: nada a baixar
   std::vector<std::uint8_t> bytes; // só baixa para o cache em disco (sem decodificar): a montagem lê de lá depois
   switch (camada) {
   case 0: ter.ensure(x0, z0, x1, z1); break;
@@ -1584,6 +1594,35 @@ void ChunkBuilder::prebaixar(float x0, float z0, float x1, float z1, int camada)
   }
 }
 
+/** Beira da água de uma cidade gerada: mureta baixa (a vista fica livre) com uma barreira mais alta que não se vê. Onde uma avenida cruza a água, a
+ *  mureta abre e continua dos dois lados da pista: a ponte. */
+void ChunkBuilder::margemDaAgua(ChunkData &c, const CityGenerator &g, Obra &o) {
+  constexpr float PASSEIO = 2.9f; // m do asfalto até o parapeito da ponte
+  MeshData &M = c.props; const Color pedra{176, 172, 162, 255}, topo{204, 200, 190, 255}; M.mat = Mat::LISO; M.param = 0;
+  const auto mureta = [&](float x, float z, float ux, float uz, float len) {
+    if (x < c.x0 || x >= c.x0 + ChunkData::SIZE || z < c.z0 || z >= c.z0 + ChunkData::SIZE) return;
+    const float y = ter.height(x, z); solido(o, x, y, z, ux, uz, 0.25f, len * 0.5f + 0.1f, 2.6f);
+    const auto V = [&](float a2, float b2, float h) { return Vector3{x + ux * a2 - uz * b2, y + h, z + uz * a2 + ux * b2}; }; const float e = len * 0.5f + 0.02f; const Vector3 dentro{x, y + 0.3f, z};
+    M.quadOut(V(-e, 0.22f, -0.3f), V(e, 0.22f, -0.3f), V(e, 0.22f, 0.62f), V(-e, 0.22f, 0.62f), pedra, dentro); M.quadOut(V(-e, -0.22f, -0.3f), V(e, -0.22f, -0.3f), V(e, -0.22f, 0.62f), V(-e, -0.22f, 0.62f), pedra, dentro); M.quadOut(V(-e, -0.22f, 0.62f), V(e, -0.22f, 0.62f), V(e, 0.22f, 0.62f), V(-e, 0.22f, 0.62f), topo, dentro);
+  };
+  for (const auto &a : g.receita().agua) for (std::size_t i = 0, n = a.p.size(); i < n; ++i) {
+    const Vector2 p = g.mundo(a.p[i].x, a.p[i].y), q = g.mundo(a.p[(i + 1) % n].x, a.p[(i + 1) % n].y); const float L = std::hypot(q.x - p.x, q.y - p.y); if (L < 1.f) continue;
+    if (std::max(p.x, q.x) < c.x0 || std::min(p.x, q.x) >= c.x0 + ChunkData::SIZE || std::max(p.y, q.y) < c.z0 || std::min(p.y, q.y) >= c.z0 + ChunkData::SIZE) continue;
+    const float ux = (q.x - p.x) / L, uz = (q.y - p.y) / L; const int m = std::max(1, int(L / 8.f)); const float len = L / float(m);
+    for (int k = 0; k < m; ++k) {
+      const float u = (float(k) + 0.5f) * len, x = p.x + ux * u, z = p.y + uz * u;
+      if (g.naAgua(x - uz * 2.f, z + ux * 2.f) && g.naAgua(x + uz * 2.f, z - ux * 2.f)) continue; // emenda entre dois pedaços da mesma água
+      if (g.ateRua(x, z, 16.f) > PASSEIO + len * 0.5f) { mureta(x, z, ux, uz, len); continue; }
+      for (int s = 0; s < 8; ++s) { const float v = u + ((float(s) + 0.5f) / 8.f - 0.5f) * len, xs = p.x + ux * v, zs = p.y + uz * v; if (g.ateRua(xs, zs, 16.f) > PASSEIO) mureta(xs, zs, ux, uz, len / 8.f); }
+    }
+  }
+  for (const auto &r : g.ruas()) { // parapeito das pontes
+    if (std::max(r.a.x, r.b.x) + 12 < c.x0 || std::min(r.a.x, r.b.x) - 12 >= c.x0 + ChunkData::SIZE || std::max(r.a.y, r.b.y) + 12 < c.z0 || std::min(r.a.y, r.b.y) - 12 >= c.z0 + ChunkData::SIZE) continue;
+    const float L = std::hypot(r.b.x - r.a.x, r.b.y - r.a.y); if (L < 1.f) continue; const float ux = (r.b.x - r.a.x) / L, uz = (r.b.y - r.a.y) / L, fora = r.w * 0.5f + PASSEIO; const int m = std::max(1, int(L / 4.f)); const float len = L / float(m);
+    for (int k = 0; k < m; ++k) for (const float lado : {1.f, -1.f}) { const float u = (float(k) + 0.5f) * len, x = r.a.x + ux * u - uz * fora * lado, z = r.a.y + uz * u + ux * fora * lado; if (g.naAgua(x, z) && g.ateRua(x, z, 16.f) > PASSEIO - 0.3f) mureta(x, z, ux, uz, len); }
+  }
+}
+
 bool ChunkBuilder::build(ChunkData &c) {
   c.x0 = c.cx * ChunkData::SIZE; c.z0 = c.cz * ChunkData::SIZE;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
@@ -1591,10 +1630,13 @@ bool ChunkBuilder::build(ChunkData &c) {
   lerMata(c);
   buildTerrain(c);
   Obra o;
-  auto faixa = [&](int z, auto &&fn) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); };
+  const CityGenerator *const viagem = daCidade(c);
+  // cidade gerada: um "ladrilho" só, com tudo o que toca o bloco e a folga em volta
+  auto faixa = [&](int z, auto &&fn) { if (!viagem) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); return; } double lon, lat; proj.toLonLat(c.x0 + ChunkData::SIZE * 0.5f, c.z0 + ChunkData::SIZE * 0.5f, lon, lat); fn(int(TileMath::lon2x(lon, z)), int(TileMath::lat2y(lat, z))); };
+  auto tile = [&](PMTiles &pm, const char *qual, int z, int tx, int ty) { return viagem ? viagem->camada(qual[0], c.x0 - 100, c.z0 - 100, x1 + 100, z1 + 100, z, tx, ty) : this->tile(pm, qual, z, tx, ty); };
   // 1º os lugares (dizem o que é cada prédio), 2º prédios, ruas e áreas, 3º calçadas e árvores
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmPlaces, "p", 14, tx, ty)) if (const MVT::Layer *L = t->layer("place")) buildPlaces(c, *L, 14, tx, ty); });
-  for (std::size_t i = 0; guia && i < guia->lugares.size(); ++i) if (const Lugar &Lg = guia->lugares[i]; Lg.osmWay) {
+  for (std::size_t i = 0; guia && !viagem && i < guia->lugares.size(); ++i) if (const Lugar &Lg = guia->lugares[i]; Lg.osmWay) {
     double lo, la; if (!PlacesIndex::doOsm(Lg.osmWay, false, lo, la)) continue;
     float qx, qz; proj.toXZ(lo, la, qx, qz);
     if (qx >= c.x0 && qx < x1 && qz >= c.z0 && qz < z1) c.places.push_back({qx, qz, int(i), Lg.nome, Lg.categoria, false, Guia::semAcento(Lg.nome)});
@@ -1615,6 +1657,7 @@ bool ChunkBuilder::build(ChunkData &c) {
       if (const MVT::Layer *L = t->layer("water"); L && !c.mata.empty()) buildCorregos(c, *L, 13, tx, ty);
     }
   });
+  if (viagem) margemDaAgua(c, *viagem, o);
   particionar(c.relevo, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.relevo = {}; // antes das árvores: cada malha solta na sua vez
   buildSidewalksAndTrees(c, o);
   urbanizar(c, o);

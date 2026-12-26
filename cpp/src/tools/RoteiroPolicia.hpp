@@ -91,7 +91,7 @@ struct RoteiroPolicia {
       if (tz.ativa()) return;
       if (ee.estado != Estado::DIRIGINDO) { if (!m.ready(0, 0)) { por(pl, m, 6.f, 6.f); return; } ee.forcar(pl, &carros[0], bus); }
       if (w.level != 3) w.impor(3);
-      if (t <= dt || (tg += dt) > 7.f) { tg = 0; Vector3 p; float h; const float a = float(++rumoN) * 1.3f, r = 50.f; if (m.nearestRoad(std::sin(a) * r, std::cos(a) * r, p, h)) carros[0].teleport(phys, p.x, m.height(p.x, p.z) + 0.8f, p.z, h + (rumoN & 1 ? PI : 0.f)); }
+      if (t <= dt || (tg += dt) > 7.f) { tg = 0; pulo = 0.5f; /* a posição do jogador só acompanha o carro no quadro seguinte */ Vector3 p; float h; const float a = float(++rumoN) * 1.3f, r = 50.f; if (m.nearestRoad(std::sin(a) * r, std::cos(a) * r, p, h)) carros[0].teleport(phys, p.x, m.height(p.x, p.z) + 0.8f, p.z, h + (rumoN & 1 ? PI : 0.f)); }
       in.fwd = ee.carro->speed(phys) < 11.f ? 1.f : 0.f; w.ux = q.x;
       if (po.bloqueios == 0 && t < 150.f) return;
       for (int i = 0; i < Traffic::N; ++i) if (const auto k = std::size_t(i); tr.act[k] && tr.cop[k] && tr.parado[k] && tr.cena[k]) { alvoCam = {tr.x[k], ter.height(tr.x[k], tr.z[k]) + 0.6f, tr.z[k]}; olhoCam = {alvoCam.x + 9.f, alvoCam.y + 5.f, alvoCam.z + 9.f}; foto1("policia-bloqueio.png"); }

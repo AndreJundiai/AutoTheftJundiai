@@ -911,7 +911,7 @@ Da mais grave à mais leve:
 ### Teste da polícia reprovado no CI 70 (`bairro_policia`)
 
 - **Fuga:** depois de visto, o teste fugia sempre na mesma diagonal de 92 m e às vezes caía na frente de outra viatura (20 vezes seguidas no CI; 1 falha em 3 aqui). Agora foge para o lado com menos viaturas, como uma pessoa. O que é conferido não mudou. Depois: 8 de 8 nesse item, com 4 a 12 fugas.
-- **"Viatura nasceu a 49 m" (mínimo 55):** erro de medição. O teste parava enquanto o mapa carregava; a viatura nascia a 90 m, andava, e só era notada depois. O primeiro quadro de cada caso não conta mais.
+- **"Viatura nasceu a 49 m" (mínimo 55):** erro de medição. O teste parava enquanto o mapa carregava; a viatura nascia a 90 m, andava, e só era notada depois. O primeiro quadro de cada caso não conta mais, nem o meio segundo depois que o teste troca o carro de lugar (caso do bloqueio, 37 m).
 
 ## Rodada 40: sistema de viagem, etapa 1 (receita, gerador e 40 cidades)
 

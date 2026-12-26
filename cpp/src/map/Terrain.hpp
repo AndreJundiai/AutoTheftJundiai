@@ -13,6 +13,7 @@
  * Mesmos dados do jogo web. Tiles baixados e guardados no cache em disco pelas threads de carregamento;
  * a consulta de altura é segura entre threads. Alturas relativas à origem (y = 0 no ponto inicial).
  */
+class CityGenerator;
 class Terrain {
 public:
   /** `zoom` menor cobre mais longe com menos detalhe (world/Serra usa 11: ~70 m por ponto). */
@@ -27,6 +28,8 @@ public:
   /** Terraplenagem do Dom Olívio: a área da loja e dos estacionamentos fica plana em `p.y` e o relevo em volta
    *  volta ao natural em 14 m. Chamar ANTES de montar os blocos de perto (os blocos leem a altura já nivelada). */
   void nivelar(const DomPose &p) { plano = p; planoOn.store(p.ok); }
+  /** Cidade da viagem: dentro da região dela o relevo é o do gerador (nulo = mapa real em toda parte). */
+  void setCidade(const CityGenerator *c) { cidade.store(c); }
   /** Altura natural (sem a terraplenagem). */
   float heightNatural(float x, float z) const;
 private:
@@ -40,5 +43,6 @@ private:
   float h0 = 0;
   DomPose plano;
   std::atomic<bool> planoOn{false};
+  std::atomic<const CityGenerator *> cidade{nullptr};
   bool loadTile(int x, int y);
 };

@@ -92,6 +92,10 @@ set(ATJ_SRC
   src/core/CameraRig.cpp
   src/ai/Semaforos.cpp
   src/ui/Minimapa.cpp
+  src/viagem/CityRecipe.cpp
+  src/viagem/CityGenerator.cpp
+  src/viagem/TravelManager.cpp
+  src/tools/TesteViagem.cpp
   src/ui/Toque.cpp
   src/ui/HudJogo.cpp
   src/ui/MapaInicio.cpp
@@ -180,9 +184,9 @@ if(EMSCRIPTEN)
   file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros ${CMAKE_CURRENT_SOURCE_DIR}/data/models/rua DESTINATION ${ATJ_WEB_DADOS}/models)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio DESTINATION ${ATJ_WEB_DADOS})
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades DESTINATION ${ATJ_WEB_DADOS})
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
-            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json ${CMAKE_CURRENT_SOURCE_DIR}/data/celular.json DESTINATION ${ATJ_WEB_DADOS})
+            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json ${CMAKE_CURRENT_SOURCE_DIR}/data/celular.json ${CMAKE_CURRENT_SOURCE_DIR}/data/viagem.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
   target_link_options(atj PRIVATE
     -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFETCH=1
@@ -282,6 +286,17 @@ foreach(t "lojas,2400,ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_TESTE_LOJAS=catedral" 
 endforeach()
 # a fofoca: 1000 partidas só na lógica (solução única) e o caso jogado inteiro no mapa real até os dois finais
 add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)
+# cidades de viagem: a conta da receita (sem janela; sem o id, confere todas) e Porto Alegre percorrida no jogo; o hospital e a polícia são os de lá
+add_test(NAME viagem_receitas COMMAND atj --teste-viagem porto-alegre)
+foreach(t "porto-alegre,900,ATJ_VIAGEM_TESTE=1" "porto-alegre-hospital,400,ATJ_HOSPITAL=1")
+  string(REPLACE "," ";" p ${t})
+  list(GET p 0 nome)
+  list(GET p 1 seg)
+  list(GET p 2 var)
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-viagem-${nome})
+  add_test(NAME viagem_${nome} COMMAND atj --teste-mapa ${seg} ${CMAKE_BINARY_DIR}/teste-viagem-${nome})
+  set_tests_properties(viagem_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_CIDADE=porto-alegre;ATJ_HORA=12;ATJ_QUALIDADE=2;ATJ_TELA=960x540;ATJ_SEM_DESENHO=1;${var}" TIMEOUT 600)
+endforeach()
 foreach(final bom ruim)
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-caso-${final})
   add_test(NAME caso_${final} COMMAND atj --teste-mapa 1800 ${CMAKE_BINARY_DIR}/teste-caso-${final})
