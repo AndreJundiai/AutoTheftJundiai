@@ -192,7 +192,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
       DrawRectangleRounded({x0, y, w * lim(progresso, 0, 1), 5}, 1.f, 4, hex(0xffd400));
       Hud::texto(FR, TextFormat("%d%% · %s", int(progresso * 100), texto), x0, y + 8, 12, Color{255, 255, 255, 215}, false);
     }
-  } else {
+  } else if (e.creditos) {
     // ---- créditos ----
     DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{0, 0, 0, 204});
     const float tam = 15, y0 = H * 0.5f - 70;
@@ -211,7 +211,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
 /** Lista de cidades por cima do título (toque, mouse, teclado e controle). Devolve true quando uma foi escolhida (`e.cidade`; -1 = Jundiaí). */
 template <class Nome> bool listaCidades(Estado &e, const Hud::Fontes &f, float W, float H, float esc, int n, const Nome &nome) {
   if (!e.cidades) return false;
-  DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{0, 0, 0, 215});
+  DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{0, 0, 0, 228});
   const int col = W > H ? 6 : 3, lin = (n + 1 + col - 1) / col; const float mx = 0.03f * W, gap = 6, y0 = 58, w = (W - 2 * mx - gap * float(col - 1)) / float(col), h = std::fmin(48.f, (H - y0 - 52.f - gap * float(lin)) / float(lin));
   Hud::textoCentro(f.bold, "PARA ONDE VOCÊ QUER IR?", W / 2, 12, 20, hex(0xffd400)); Hud::textoCentro(f.reg, "A primeira viagem é grátis, ida e volta, para qualquer uma", W / 2, 36, 13, RAYWHITE);
   const Vector2 mp{GetMousePosition().x / esc, GetMousePosition().y / esc}; const bool solta = IsMouseButtonReleased(MOUSE_BUTTON_LEFT); const ComandoMenu c = Controle::menu();

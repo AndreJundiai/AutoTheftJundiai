@@ -28,7 +28,7 @@ struct RoteiroPolicia {
     for (int i = 0; i < Traffic::N; ++i) { // onde nascem as viaturas
       const auto k = std::size_t(i); const bool tem = tr.act[k] && tr.cop[k];
       if (tem && !tinha[k] && t > dt * 1.5f) { // no 1º quadro do caso ela já rodava enquanto o teste esperava o mapa: a distância não é a de onde nasceu
-        const float d = std::hypot(tr.x[k] - q.x, tr.z[k] - q.z); if (pulo <= 0) perto = std::min(perto, d); ++nasceram;
+        const Vector3 o = ee.estado == Estado::DIRIGINDO && ee.carro ? ee.carro->position(phys) : q; /* dirigindo, vale o carro: o corpo do jogador fica para trás */ const float d = std::hypot(tr.x[k] - o.x, tr.z[k] - o.z); if (pulo <= 0) perto = std::min(perto, d); ++nasceram;
         if (pulo <= 0 && d < 70.f) std::printf("  viatura %d nasceu a %.0f m: caso %d, t %.1f, estrelas %d, parada %d, chegou %d, em cena %d\n", i, double(d), caso, double(t), int(w.level), int(tr.parado[k]), int(tr.chegou[k]), int(tr.cena[k])); }
       tinha[k] = tem;
     }
@@ -54,6 +54,11 @@ struct RoteiroPolicia {
       for (std::size_t k = 0; k < std::size_t(Policia::N); ++k) if (po.act[k] && po.acao[k] == Policia::ORDEM) { alvo(po, k, q); foto1("policia-aborda.png"); }
       if (w.level == 0 && dinheiro >= dinheiro0 && t < 120.f) w.impor(1); // a viatura não achou: chama outra
       if (w.level > 0 && t < 120.f) return;
+      if (dinheiro >= dinheiro0) { // não foi liberado: quem estava perto e o que fazia
+        std::printf("  jogador em %.1f, %.1f · estado %d · %d abordagens\n", double(q.x), double(q.z), po.estado, po.abordagens);
+        for (std::size_t k = 0; k < std::size_t(Policia::N); ++k) if (po.act[k]) std::printf("  policial %d: a %.1f m, acao %d, vel %.1f, desvio %.2f, carro %d\n", int(k), double(std::hypot(po.x[k] - q.x, po.z[k] - q.z)), int(po.acao[k]), double(po.vel[k]), double(po.desvio[k]), po.carro[k]);
+        for (std::size_t k = 0; k < std::size_t(Traffic::N); ++k) if (tr.act[k] && tr.cop[k]) std::printf("  viatura %d: a %.1f m, vel %.1f, parada %d, chegou %d\n", int(k), double(std::hypot(tr.x[k] - q.x, tr.z[k] - q.z)), double(tr.speed[k]), int(tr.parado[k]), int(tr.chegou[k]));
+      }
       nota(dinheiro < dinheiro0 && po.abordagens > 0 && po.tiros == tiros0, "1 estrela: manda parar, não atira, libera"); std::printf("policia: abordado e liberado em %.0f s, multa R$ %.0f\n", double(t), double(dinheiro0 - dinheiro)); break;
     case FOGE: // espera ser visto, some para longe e confere que a polícia continua onde viu
       if (t <= dt) { w.impor(2); etapa = 0; }
