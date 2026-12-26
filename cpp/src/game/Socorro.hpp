@@ -33,6 +33,9 @@ public:
   float sirene(const Traffic &tr, float x, float z) const;
   enum Fase : int { NADA, LIGANDO, VINDO, INDO, ATENDENDO, LEVANDO, PARTINDO };
   Fase fase = NADA;
+  /** O jogador ferido ligou para a ambulância. false = já tem uma a caminho. */
+  bool chamar() { if (fase != NADA) return false; jogador = true; curou = false; fase = LIGANDO; t = total = 0; tentativa = 0; vit = -1; return true; }
+  bool jogador = false, curou = false; // atendendo o jogador · terminou o curativo (o jogo lê e limpa)
   int atendidos = 0; // estatística (teste)
   /** Um lugar para onde a ambulância vai embora (hospital do Guia); sem ele, qualquer rua longe. */
   float hospX = 1e9f, hospZ = 0;

@@ -189,7 +189,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
   }
   // ---- nascer / sumir ----
   int nCop = 0; for (int i = 0; i < N; ++i) nCop += act[i] && cop[i];
-  if (w.level > 0) { if ((polRel -= dt) <= 0 || polE >= int(g.edges.size())) { polRel = 0.4f; polE = g.nearestEdge(polX, polZ, polT, 160.f); } } else polE = -1;
+  if (w.level > 0 || chamada) { if ((polRel -= dt) <= 0 || polE >= int(g.edges.size())) { polRel = 0.4f; polE = g.nearestEdge(polX, polZ, polT, 160.f); } } else polE = -1;
   const int wantCop = std::min(MAX_POLICE, viaturas); // sem procurado, uma faz a ronda
   if (std::hypot(px - antesX, pz - antesZ) > SALTO) enche = ENCHE;
   antesX = px; antesZ = pz;
@@ -218,7 +218,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (fis[i] == AVARIADO && !cena[i] && d > 70.f && tFis[i] < -8.f && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // tombado: o guincho leva quando ninguém vê
     if (alvo[i] || cena[i]) continue; // o carro da missão / do acontecimento só sai quando quem criou manda
     if (d > ajuste.somem && !cop[i] && !fuga[i] && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // já passou e ficou para trás: volta a nascer perto
-    if (d > 280.f || (cop[i] && w.level == 0 && d > 170.f)) despawn(phys, i);
+    if (d > 280.f || (cop[i] && w.level == 0 && d > (chamada ? 260.f : 170.f))) despawn(phys, i);
   }
   // ---- andar ----
   ++quadro;
@@ -244,8 +244,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     hitCD[i] -= dt;
     const RoadGraph::Edge &E = g.edges[std::size_t(edge[i])];
     const int pq = persegue[i] >= 0 && act[std::size_t(persegue[i])] ? persegue[i] : -1; // viatura atrás de um carro em fuga
-    const bool policial = cop[i] && pq < 0 && w.level > 0; const float dp = policial ? std::hypot(x[i] - polX, z[i] - polZ) : 1e9f; // até onde ela acha que o jogador está
-    const bool chase = (cop[i] && (w.level > 0 || pq >= 0)) || alvo[i] || fuga[i]; // viatura · alvo / fuga indo ao destino
+    const bool policial = cop[i] && pq < 0 && (w.level > 0 || chamada); const float dp = policial ? std::hypot(x[i] - polX, z[i] - polZ) : 1e9f; // até onde ela acha que o jogador está
+    const bool chase = (cop[i] && (w.level > 0 || chamada || pq >= 0)) || alvo[i] || fuga[i]; // viatura · alvo / fuga indo ao destino
     const CarSpec &sp = carSpec(type[i]);
     const bool pesado = type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO;
     const float pressa = pesado ? 0.8f : type[i] == CarType::MOTO ? 1.12f : 0.86f + 0.032f * float((i * 7 + mesh[i]) % 10); // cada motorista tem o seu jeito

@@ -10,6 +10,8 @@ class Peds;
 class RoadGraph;
 class Streamer;
 class Multidao;
+class Percepcao;
+struct Percebido;
 struct Wanted;
 
 /**
@@ -28,9 +30,11 @@ public:
   /** Uma vez por quadro, depois de Peds::update. `buzina`: o jogador está buzinando. */
   int esbarroes = 0, derrubou = -1; // trombadas do jogador a pé · pedestre que foi ao chão agora (o laço aplica e limpa)
   void update(float dt, Peds &peds, const Streamer *mapa, const RoadGraph &grafo, const Wanted &procurado, float hora, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina);
-  /** Eventos do jogo (batida, atropelamento): curiosos em volta. */
+  /** Eventos do jogo: só a fala de quem apanhou ou foi atropelado; quem está em volta reage pelo que percebeu (`percepcao`). */
   void evento(const Event &e, Peds &peds, float x, float z);
   /** Gente nos pontos de ônibus. */
+  Percepcao *percepcao = nullptr;
+  bool perseguido = false; // a polícia está vendo o jogador: dá para notar de perto
   void draw(const Peds &peds, const Streamer &mapa, Vector3 cam) const;
   /** Pedestre com quem dá para falar em (px,pz), ou -1. */
   int perto(const Peds &peds, float px, float pz) const;
@@ -65,7 +69,10 @@ private:
   std::array<bool, MAX_P> pediu{}; // já fez o pedido no balcão
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
   std::array<float, MAX_P> parada{}; // s até a pessoa de um tipo (gari, carteiro…) parar para fazer o que faz
-  void testemunhar(const Event &e, Peds &peds, float x, float z);
+  /** PERCEBEU algo: decide o que fazer pelo que foi, pela distância e pelo jeito da pessoa. `temCrime`: ainda não há quem conte à polícia. */
+  void reagir(int i, const Percebido &e, Peds &peds, bool temCrime);
+  bool podeFalar() { if (vozes < 1.f) return false; vozes -= 1.f; return true; } // no máximo 3 falas de susto ao mesmo tempo
+  float vozes = 3.f, tLigou = 0;
   void trabalhar(int i, Peds &peds, float dt, float dist);
   /** Uma fala do tipo da pessoa; false = pessoa comum. */
   bool dizerDoTipo(int i, Peds &peds, float seg);

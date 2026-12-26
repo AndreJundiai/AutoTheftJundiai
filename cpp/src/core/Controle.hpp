@@ -11,14 +11,14 @@
  *   gatilho dir. / L3  correr              gatilhos         acelerar (dir.) e frear/ré (esq.)
  *   A  pular   B  abaixar   X  soco        A  freio de mão   B  buzina   R3  câmera
  *   Y  entrar, sair, falar e comprar       Y  sair
- *   LB  Guia   RB  táxi   START  pausa     cruz esq./dir.  opções 1 e 2
+ *   LB  Guia   RB  táxi   START  pausa     cruz esq./dir.  opções 1 e 2 · cruz cima  celular
  */
 namespace Controle {
 /** Ajustes (dados): zona morta dos direcionais e velocidade da câmera em rad/s com o direcional todo para o lado. */
 struct Ajuste { float zona = 0.16f, gatilho = 0.06f, giroX = 2.9f, giroY = 1.9f; };
 inline constexpr Ajuste AJUSTE{};
 /** O que não é movimento: vai para o laço junto com as teclas. */
-struct Extra { bool taxi = false, guia = false, pausa = false, buzina = false; int opcao = 0; };
+struct Extra { bool taxi = false, guia = false, pausa = false, buzina = false, celular = false; int opcao = 0; };
 
 /** Zona morta redonda, reescalada: fora dela a saída vai de 0 a 1 sem salto. Devolve a deflexão (0..1). */
 inline float direcional(float &x, float &y, float zona) {
@@ -62,6 +62,7 @@ inline Extra ler(FrameInput &in, bool dirigindo, float dt) {
   }
   in.pressE = in.pressE || apertou(GAMEPAD_BUTTON_RIGHT_FACE_UP);
   ex.taxi = apertou(GAMEPAD_BUTTON_RIGHT_TRIGGER_1); ex.guia = apertou(GAMEPAD_BUTTON_LEFT_TRIGGER_1);
+  ex.celular = apertou(GAMEPAD_BUTTON_LEFT_FACE_UP);
   ex.pausa = apertou(GAMEPAD_BUTTON_MIDDLE_RIGHT);
   ex.opcao = apertou(GAMEPAD_BUTTON_LEFT_FACE_LEFT) ? 1 : apertou(GAMEPAD_BUTTON_LEFT_FACE_RIGHT) ? 2 : 0;
   return ex;

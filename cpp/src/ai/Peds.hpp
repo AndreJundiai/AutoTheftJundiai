@@ -1,4 +1,5 @@
 #pragma once
+#include "ai/NpcConfig.hpp"
 #include "render/Fog.hpp"
 #include "ai/RoadGraph.hpp"
 #include "ai/TiposRua.hpp"
@@ -31,23 +32,7 @@ public:
   enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA, INDO_A, BRIGANDO }; // INDO_A: vai a um ponto e lá faz um gesto (irAte) · BRIGANDO: revida, vai atrás do jogador e bate
   /** Etapas da visita a uma loja (estado NALOJA): vai até a porta, entra, fica lá dentro (não é desenhado) e sai. */
   enum Visita : std::uint8_t { INDO, ENTRANDO, DENTRO, SAINDO };
-  /** Atropelamento e esquiva: a reação depende da velocidade do carro (m/s). */
-  struct Ajuste {
-    float tropeca = 1.2f;    // 4 km/h: tropeça e sai do caminho
-    float derruba = 4.5f;    // 16 km/h: cai e levanta sozinho
-    float arremessa = 10.f;  // 36 km/h: é jogado (física) e precisa da ambulância
-    float aviso = 0.95f;     // s antes do choque em que a pessoa percebe o carro
-    float chancePular = 0.8f, chanceDistraido = 0.3f; // pular para o lado: atento / no celular ou conversando
-    float tPulo = 0.55f;     // s do pulo (a distância é a que falta para sair da frente)
-    float nasceDe = 22.f, nasceAte = 85.f, somem = 80.f; // m do jogador: onde nascem; além de `somem`, atrás da câmera, saem de cena
-    // VIDA: 100 ao nascer. A zero, morre: corpo solto, nenhuma IA, não levanta
-    float dano[5] = {0, 13.f, 15.f, 27.f, 4.f};     // por Player::Golpe: -, soco, soco, chute, empurrão
-    float derrubaCom[5] = {0, 0.05f, 0.10f, 0.7f, 0.35f}; // chance de ir ao chão
-    float desmaiaAbaixo = 32.f, chanceDesmaio = 0.6f, tDesmaio = 14.f; // golpe fraco em quem já está mal: às vezes só apaga
-    float danoCarro = 0.5f, danoCarroDe = 1.5f;     // dano = 0,5 × (m/s - 1,5)²
-    float socoNoJogador = 7.f, desisteCom = 40.f, tBriga = 14.f; // de quem revida
-    float corpoFica = 45.f;                          // s no chão antes de poder sumir (e só fora da vista)
-  } ajuste;
+  NpcCorpo &ajuste = NPC_CONFIG.corpo; // atropelamento, esquiva e vida (ai/NpcConfig)
   /** Física dos arremessados (nulo = cai no lugar). */
   class Corpos *corpos = nullptr;
   const class Physics *fisica = nullptr; // para nascer atrás de um prédio, fora da vista
@@ -110,6 +95,7 @@ public:
   void recolher(int i) { sairDaMalha(i); act[std::size_t(i)] = false; socorrido[std::size_t(i)] = naMaca[std::size_t(i)] = false; }
   bool pulo_(int i) const { return pulo[std::size_t(i)] > 0; } // pulando para o lado agora
   bool tropecou(int i) const { return tropeco[std::size_t(i)] > 0; }
+  int reRotas = 0, decisoes = 0; // rotas refeitas por estar preso · decisões tomadas (teste)
   int pulos = 0, tropecos = 0, quedas = 0, arremessos = 0; // estatísticas (teste)
   float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
   /** Golpe do jogador (Player::Golpe) em (px,pz) virado para `rumo`: tira vida, derruba, faz desmaiar ou mata. Devolve quem levou, ou -1. */
@@ -186,6 +172,11 @@ private:
   /** Vai pisar na rua agora e não pode? (sinal aberto para os carros ou carro chegando) */
   bool esperaParaAtravessar(int i, const RoadGraph &g, float vx, float vz) const;
   void updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, float dt, float px, float pz, float cx, float cz, float cv, Vector3 camF);
+  /** Velocidade do agente i; longe do jogador, sem o desvio fino. */
+  void ritmo(int i, float v);
+  /** Parado sem querer há `NPC_CONFIG.preso` s? (cada chamada: `dt` a mais) */
+  bool preso(int i, float dt);
+  std::array<bool, N> simples{}, novaFuga{}; std::array<float, N> acum{}, medo{}; // custo por distância · fuga que ainda precisa de rumo · tempo desde a última decisão · há quanto tempo vê o carro vindo
   std::array<float, N> refX{}, refZ{}, semSair{}; // há quanto tempo não sai do lugar (calçada interrompida)
   std::array<int, N> ag{};          // índice do agente no dtCrowd (-1 = nenhum)
   std::array<float, N> alvoX{}, alvoZ{}, fogeX{}, fogeZ{};

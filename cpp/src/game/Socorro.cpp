@@ -29,7 +29,7 @@ int Socorro::proxima(const Peds &p, float x, float z, float raio) {
   return m;
 }
 
-void Socorro::encerrar(Traffic &tr, Physics &phys) { if (carro >= 0) tr.liberar(phys, carro); carro = -1; vit = -1; fase = NADA; t = 0; }
+void Socorro::encerrar(Traffic &tr, Physics &phys) { if (carro >= 0) tr.liberar(phys, carro); carro = -1; vit = -1; fase = NADA; t = 0; jogador = false; }
 
 bool Socorro::ir(int k, float ax, float az, float v, float dt, const Terrain &ter, const RoadGraph &g) {
   const float dx = ax - sx[k], dz = az - sz[k], d = std::sqrt(dx * dx + dz * dz), q = std::min(1.f, v * dt / (d + 1e-4f));
@@ -54,7 +54,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     return;
   }
   t += dt; total += dt;
-  if (fase != PARTINDO && (vit < 0 || !p.grave(vit))) { vit = -1; if (carro < 0) { encerrar(tr, phys); return; } fase = PARTINDO; t = 0; }
+  if (fase != PARTINDO && !jogador && (vit < 0 || !p.grave(vit))) { vit = -1; if (carro < 0) { encerrar(tr, phys); return; } fase = PARTINDO; t = 0; }
   const float vx = vit >= 0 ? p.x[std::size_t(vit)] : foco.x, vz = vit >= 0 ? p.z[std::size_t(vit)] : foco.z;
   if (vit >= 0 && fase < LEVANDO && std::hypot(vx - foco.x, vz - foco.z) > 220.f) { // o jogador foi embora: o resto acontece longe da vista
     p.recolher(vit); bus.push({Ev::Internado, 0, float(vit)}); ++atendidos; encerrar(tr, phys); return;
@@ -64,7 +64,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
   const float cfx = std::sin(tr.yaw[c]), cfz = std::cos(tr.yaw[c]), tras = carSpec(CarType::AMBULANCIA).halfL + 0.7f, tx = tr.x[c] - cfx * tras, tz = tr.z[c] - cfz * tras;
   switch (fase) {
   case LIGANDO: {
-    if (t - dt < 1.2f && t >= 1.2f) { // quem está perto corre para ajudar: um liga, o outro fica junto
+    if (!jogador && t - dt < 1.2f && t >= 1.2f) { // quem está perto corre para ajudar: um liga, o outro fica junto
       int foram = 0; float ate = 30.f;
       for (int r = 0; r < 2; ++r) {
         int m = -1; float bd = ate;
@@ -108,13 +108,15 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     return;
   }
   case INDO: { // um para a cabeça, outro para os pés
-    const float yw = p.yaw[std::size_t(vit)], hx = std::sin(yw), hz = std::cos(yw);
+    const float yw = vit < 0 ? 0.f : p.yaw[std::size_t(vit)], hx = std::sin(yw), hz = std::cos(yw);
     const bool a = ir(0, vx - hx * 0.9f + hz * 0.7f, vz - hz * 0.9f - hx * 0.7f, ajuste.vPasso, dt, ter, g), b = ir(1, vx + hx * 0.5f + hz * 0.7f, vz + hz * 0.5f - hx * 0.7f, ajuste.vPasso, dt, ter, g);
     andando = true;
+    if (jogador && t > 45.f) { fase = PARTINDO; t = 0; andando = false; return; } // foi embora sem esperar
     if ((a && b) || t > 40.f) { fase = ATENDENDO; t = 0; andando = false; rua.falarSocorrista(dono, {sx[0], sy[0], sz[0]}); for (int k = 0; k < 2; ++k) syaw[k] = std::atan2(vx - sx[k], vz - sz[k]); }
     return;
   }
   case ATENDENDO:
+    if (jogador) { if (std::hypot(vx - sx[0], vz - sz[0]) > 3.5f) { fase = INDO; t = 0; } else if (t >= ajuste.atende) { curou = true; ++atendidos; jogador = false; fase = PARTINDO; t = 0; if (carro >= 0) tr.dest[c] = hospX < 1e8f ? g.nearestNode(hospX, hospZ) : tr.dest[c]; } return; }
     if (t >= ajuste.atende) { fase = LEVANDO; t = 0; andando = true; }
     return;
   case LEVANDO: { // o da frente puxa em direção à traseira; o de trás segue a maca

@@ -866,3 +866,24 @@ Da mais grave à mais leve:
 8. **Medo liga e desliga.** Foge de 2 a 6 s e volta a andar calmo, para um lado sorteado.
 9. **Sem destino.** O pedestre comum sorteia a esquina; hora e chuva só mudam falas e quem aparece. Preso, espera 4 s e dá meia-volta. Não há gangue nem reação do lojista a assalto.
 10. **Custo igual para todos.** A decisão de cada pedestre roda em todo quadro, perto ou longe, e os pares são procurados comparando todos com todos.
+
+## Rodada 38, etapa 1: NPCs percebem antes de reagir
+
+- **Eventos centrais** (`ai/Percepcao`): tiro, batida, atropelamento, roubo, agressão, corpo e sirene, cada um com posição, raio e gravidade. Só reage quem viu (ângulo, distância e parede) ou ouviu, entre 0,2 e 0,8 s depois.
+- **Testemunha de verdade:** a polícia só é avisada por quem viu o crime. Ligação interrompida ou crime sem ninguém olhando não sobe o nível.
+- **Movimento:** foge pela calçada para longe do perigo e não volta para ele; preso por 2 s, refaz o caminho; decide menos vezes quando está longe.
+- **Valores:** todos em `ai/NpcConfig.hpp` (`NPC_CONFIG`).
+- **Ligações mínimas fora dos NPCs:** `game/Policia` (quem é a testemunha), `game/VidaRua` (falas) e `main.cpp` (emite os eventos).
+- **Medido** (configuração de celular, sem desenho, neste servidor, duas passagens de 40 s): IA de 0,13–0,15 para 0,13–0,14 ms por quadro. Igual, dentro da variação: a IA já era leve e a economia de longe não aparece na conta. Zero alocação no laço.
+- **Teste novo:** `bairro_npcs`. Num tiro com 8 pessoas perto: 5 correram, 2 travaram e 1 filmou, entre 0,32 e 0,73 s.
+- **Ainda não:** perfis, emoções, memória, vítima do roubo de carro, gangue e lojista são das etapas 2 a 4.
+
+## Rodada 39: celular do personagem, jogo salvo e desempenho (partes 8 e 9 do pedido)
+
+- **Abrir:** botão CELULAR em cima de NOTAS, tecla M ou cruz para cima no controle. Dirigindo, é preciso parar.
+- **Aplicativos:** mapa/GPS, contatos (táxi e guincho funcionam), banco (saldo, dívida, conta do hospital, extrato e pagamento), câmera e selfie, mensagens, emergência e agenda (missão, cultos, passagem, contas e casa). Contatos editáveis em `cpp/data/celular.json`.
+- **Emergência:** a ambulância vem, cura e cobra; a viatura vem até o jogador, ou ele se entrega se estiver procurado.
+- **Jogo salvo:** além do que já guardava (dinheiro, dívida, data, casa, estação), entram a conta do hospital e os veículos (pintura, amassados e qual foi o último). A posição do veículo não é guardada: ao abrir o jogo ele volta ao lugar de sempre. Salvos antigos continuam abrindo.
+- **Já estava pronto da parte 9:** interiores existem só com o jogador dentro e o limite é de 3 aviões.
+- **Teste novo:** `bairro_celular`. Foto: `logs/coletados/rodada39-celular.jpg`.
+- **Não testado:** celular de verdade; por isso a meta de 30 fps num aparelho simples **não está confirmada**.

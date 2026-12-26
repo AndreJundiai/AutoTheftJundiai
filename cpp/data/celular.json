@@ -1,0 +1,12 @@
+{
+  "_como_editar": "Contatos do celular do André. 'faz': conversa (só fala), taxi, guincho ou som de linha ocupada. 'preco' em reais. Todos são fictícios e adultos.",
+  "chamada": 60,
+  "ambulancia": 60,
+  "contatos": [
+    { "nome": "Mãe", "sub": "Família", "faz": "conversa", "falas": ["Oi, filho! Já comeu? Passa aqui no domingo que tem macarrão.", "André, toma cuidado nessa rua. E leva o guarda-chuva!", "Tá tudo bem por aqui. Liga mais, viu?"] },
+    { "nome": "Táxi do Bairro", "sub": "O carro para na rua mais perto", "faz": "taxi", "preco": 15, "falas": ["Pode deixar, já tem um carro chegando aí."] },
+    { "nome": "Guincho do Zé", "sub": "Traz e conserta o último carro", "faz": "guincho", "preco": 80, "falas": ["Tô com ele aqui. Desamassei e deixei na rua, do seu lado."] },
+    { "nome": "Oficina Boa Rota", "sub": "Dica de quem entende", "faz": "conversa", "falas": ["Na chuva, freia antes. Asfalto molhado não perdoa.", "Moto não é carro: solta o acelerador antes da curva.", "Carro amassado puxa para o lado. Traz aqui ou chama o guincho."] },
+    { "nome": "Banco do Bairro", "sub": "Atendimento", "faz": "conversa", "falas": ["O pagamento da dívida é feito no próprio aplicativo, sem juros.", "Nunca pedimos a sua senha por telefone. Combinado?"] }
+  ]
+}

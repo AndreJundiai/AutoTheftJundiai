@@ -1,5 +1,6 @@
 #include "game/VidaRua.hpp"
 #include "ai/Peds.hpp"
+#include "ai/Percepcao.hpp"
 #include "audio/Voz.hpp"
 #include "map/Streamer.hpp"
 #include "render/Multidao.hpp"
@@ -115,6 +116,8 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
   buzinaCD -= dt;
   const bool soou = buzina && buzinaCD <= 0;
   if (soou) buzinaCD = 1.5f;
+  vozes = std::min(3.f, vozes + dt * 1.2f); tLigou -= dt;
+  if (percepcao) { Percebido e; for (int i = 0; i < Peds::N; ++i) if (percepcao->tirar(i, e)) reagir(i, e, p, procurado.pendente > 0); }
   const float fx = std::sin(yawJog), fz = std::cos(yawJog);
   for (int i = 0; i < Peds::N; ++i) {
     const std::size_t k = std::size_t(i);
@@ -157,7 +160,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
       }
       continue;
     }
-    if (procurado.level > 0) { // com a polícia atrás do jogador, abrem caminho
+    if (procurado.level > 0 && (perseguido || (percepcao && percepcao->viuCrime(i)))) { // viu o que ele fez, ou vê a polícia atrás dele: abre caminho
       if (d < 5.f && p.state[k] != Peds::FUGINDO) { p.assustar(i, px, pz, 2.5f); dizer(i, p, POLICIA, 2.6f); calma[k] = 12; ++reacoes; }
       continue;
     }
@@ -235,55 +238,57 @@ int VidaRua::pessoasNoPonto(const Ponto &o) const {
   return int(float(1u + s % std::uint32_t(POR_PONTO)) * dia + 0.5f);
 }
 
-void VidaRua::evento(const Event &e, Peds &p, float x, float z) {
-  const int vit = int(e.b);
-  if (e.type == Ev::Tropecou) { if (vit >= 0 && vit < Peds::N && calma[std::size_t(vit)] <= 6) { dizer(vit, p, TROPECO, 2.4f); calma[std::size_t(vit)] = 8; } return; }
-  if (e.type == Ev::Golpe) { testemunhar(e, p, x, z); return; }
-  if (e.type != Ev::Batida && e.type != Ev::Atropelou) return;
-  int falaram = 0;
-  if (e.type == Ev::Atropelou && vit >= 0 && vit < Peds::N) { // quem viu de perto grita e corre; a vítima que está bem reclama
-    x = p.x[std::size_t(vit)]; z = p.z[std::size_t(vit)];
-    int gritos = 0;
-    for (int i = 0; i < Peds::N; ++i) {
-      const std::size_t k = std::size_t(i);
-      if (i == vit || !p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA) continue;
-      if (const float d = std::hypot(p.x[k] - x, p.z[k] - z); d < 11.f) {
-        if (gritos < 2) { dizer(i, p, GRITO, 2.f); ++gritos; }
-        if (d < 6.f || i % 3 == 0) p.assustar(i, x, z, 1.8f + frand());
-        calma[k] = 6; ++reacoes;
-      }
-    }
-    if (!p.grave(vit)) dizer(vit, p, QUEDA, 3.f);
-  }
-  for (int i = 0; i < Peds::N; ++i) {
-    const std::size_t k = std::size_t(i);
-    if (!p.act[k] || p.guiado[k] || p.state[k] != Peds::ANDANDO || calma[k] > 0) continue;
-    const float d = std::hypot(p.x[k] - x, p.z[k] - z);
-    if (d < 6.f || d > 26.f) continue;
-    p.parar(i, frand() < 0.6f ? Multidao::APONTAR : Multidao::PARADO, 4.f + frand() * 3.f, std::atan2(x - p.x[k], z - p.z[k]));
-    calma[k] = 10; ++reacoes;
-    if (falaram < 2) { dizer(i, p, BATIDA, 3.f); ++falaram; }
+void VidaRua::evento(const Event &e, Peds &p, float, float) {
+  const int vit = int(e.b); if (vit < 0 || vit >= Peds::N || e.type == Ev::Batida) return; const auto k = std::size_t(vit);
+  if (e.type == Ev::Tropecou) { if (calma[k] <= 6) { dizer(vit, p, TROPECO, 2.4f); calma[k] = 8; } }
+  else if (e.type == Ev::Atropelou) { par[k] = -1; if (!p.grave(vit)) dizer(vit, p, QUEDA, 3.f); }
+  else if (e.type == Ev::Golpe) { // quem apanha responde do jeito dele
+    par[k] = -1; if (p.state[k] == Peds::CAIDO || calma[k] > 6.f) return;
+    dizer(vit, p, p.state[k] == Peds::BRIGANDO ? REVIDA : p.guiado[k] || p.jeito(vit) == Peds::PEDE_AJUDA ? AJUDA : p.jeito(vit) == Peds::IMPLORA ? IMPLORA : TROPECO, 2.4f); calma[k] = 8;
   }
 }
 
-/** Briga na rua: a vítima responde do jeito dela; quem vê foge, filma de longe ou liga para a polícia. */
-void VidaRua::testemunhar(const Event &e, Peds &p, float x, float z) {
-  const int vit = int(e.b); if (vit < 0 || vit >= Peds::N) return;
-  if (const auto k = std::size_t(vit); p.state[k] != Peds::CAIDO && calma[k] <= 6.f) {
-    const auto j = p.state[k] == Peds::BRIGANDO ? REVIDA : p.guiado[k] || p.jeito(vit) == Peds::PEDE_AJUDA ? AJUDA : p.jeito(vit) == Peds::IMPLORA ? IMPLORA : TROPECO;
-    dizer(vit, p, j, 2.4f); calma[k] = 8;
+void VidaRua::reagir(int i, const Percebido &e, Peds &p, bool temCrime) {
+  const auto k = std::size_t(i); const bool urgente = e.grav >= NPC_CONFIG.urgente;
+  if (!p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA || p.state[k] == Peds::BRIGANDO || p.state[k] == Peds::INDO_A || p.socorrido[k]) return;
+  if (!urgente && (calma[k] > 6.f || p.state[k] == Peds::FUGINDO)) return; // já está cuidando de outra coisa
+  const float d = std::hypot(p.x[k] - e.x, p.z[k] - e.z), rumo = std::atan2(e.x - p.x[k], e.z - p.z[k]), r = frand();
+  const auto grita = [&](Tema t) { if (podeFalar()) dizer(i, p, t, 2.4f); };
+  if (p.guiado[k]) { if (e.tipo == Est::TIRO || (e.tipo == Est::ATROPELO && d < 6.f)) p.assustar(i, e.x, e.z, 4.f); return; } // morador da história: só foge do perigo
+  if (e.tipo == Est::SIRENE) { if (r < 0.4f && p.state[k] == Peds::ANDANDO && p.naCalcada(i)) p.parar(i, Multidao::OLHAR, 1.2f + r * 2.f, rumo); return; }
+  ++reacoes; par[k] = -1; const Peds::Jeito j = p.jeito(i);
+  if (e.tipo == Est::TIRO) { // ninguém fica por perto: uns correm na hora, outros travam agachados
+    if (!e.viu && d > 45.f && r < 0.5f) { p.parar(i, Multidao::OLHAR, 1.f + r, rumo); calma[k] = 2; return; }
+    if (j == Peds::REVIDA && d > 22.f && r < 0.6f && !p.ocupado(i)) { p.parar(i, Multidao::TELEFONE, 3.f + 4.f * r, rumo); ++filmando; grita(FILMA); calma[k] = 5; return; } // o corajoso filma de longe
+    if ((j == Peds::IMPLORA || r > 0.9f) && d > 6.f) { p.parar(i, Multidao::AGACHAR, 3.5f + 3.f * r, rumo + PI); grita(GRITO); calma[k] = 7; return; }
+    p.assustar(i, e.x, e.z, 6.f + 5.f * r); grita(GRITO); calma[k] = 12; return;
   }
-  par[std::size_t(vit)] = -1; int falaram = 0;
-  for (int i = 0; i < Peds::N; ++i) {
-    const std::size_t k = std::size_t(i);
-    if (i == vit || !p.act[k] || p.guiado[k] || calma[k] > 6.f || (p.state[k] != Peds::ANDANDO && p.state[k] != Peds::PARADO)) continue;
-    const float d = std::hypot(p.x[k] - x, p.z[k] - z); if (d > 24.f) continue;
-    const float r = frand(), rumo = std::atan2(x - p.x[k], z - p.z[k]); par[k] = -1; calma[k] = 11.f; ++reacoes;
-    Tema t = GRITO;
-    if (d > 5.f && r < 0.34f && !p.ocupado(i)) { p.parar(i, Multidao::TELEFONE, 7.f, rumo); t = FILMA; ++filmando; }
-    else if (d > 5.f && r < 0.60f && !p.ocupado(i)) { p.parar(i, Multidao::LIGACAO, 6.f, rumo); t = DENUNCIA; ++ligando; }
-    else p.assustar(i, x, z, 4.f + frand() * 2.f);
-    if (falaram < 3) { dizer(i, p, t, 2.6f); ++falaram; }
+  if (!e.viu) { // só ouviu: vira para ver o que é (e, se ainda der, vê)
+    if (p.state[k] == Peds::ANDANDO || p.state[k] == Peds::PARADO) p.parar(i, Multidao::OLHAR, 1.4f + 1.4f * r, rumo);
+    calma[k] = 2; return;
+  }
+  calma[k] = 11.f + 4.f * r; const bool maos = !p.ocupado(i), liga = temCrime && maos && tLigou <= 0 && d > 5.f;
+  const auto filma = [&](float seg) { p.parar(i, maos ? Multidao::TELEFONE : Multidao::OLHAR, seg, rumo); if (maos) { ++filmando; grita(FILMA); } };
+  const auto telefona = [&] { p.parar(i, Multidao::LIGACAO, 7.f, rumo); tLigou = 8.f; }; // a fala e o efeito vêm de game/Policia, que escolhe quem já está ligando
+  switch (e.tipo) {
+  case Est::BATIDA:
+    if (d < 5.f) { p.assustar(i, e.x, e.z, 1.8f + r); grita(SUSTO); }
+    else { p.parar(i, r < 0.6f ? Multidao::APONTAR : Multidao::OLHAR, 3.f + 4.f * r, rumo); grita(BATIDA); }
+    return;
+  case Est::CORPO:
+    if (j == Peds::FOGE || d < 3.f) { p.assustar(i, e.x, e.z, 3.f + 2.f * r); grita(GRITO); }
+    else { p.parar(i, r < 0.5f ? Multidao::APONTAR : Multidao::OLHAR, 3.f + 4.f * r, rumo); grita(GRITO); }
+    return;
+  case Est::ATROPELO:
+    if (d < 6.f || j == Peds::FOGE) { p.assustar(i, e.x, e.z, 2.f + 2.f * r); grita(GRITO); }
+    else if (liga && (j == Peds::PEDE_AJUDA || r < 0.25f)) telefona();
+    else { p.parar(i, r < 0.6f ? Multidao::APONTAR : Multidao::OLHAR, 4.f + 3.f * r, rumo); grita(d < 11.f ? GRITO : BATIDA); }
+    return;
+  default: // agressão e roubo
+    if (d < 5.f || j == Peds::FOGE) { p.assustar(i, e.x, e.z, 4.f + 3.f * r); grita(GRITO); }
+    else if (liga && (j == Peds::PEDE_AJUDA || r < 0.3f)) telefona();
+    else if (j == Peds::IMPLORA && r < 0.6f) { p.assustar(i, e.x, e.z, 3.f); grita(GRITO); }
+    else filma(5.f + 4.f * r);
   }
 }
 

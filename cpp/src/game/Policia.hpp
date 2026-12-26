@@ -13,7 +13,7 @@ class Peds; class Multidao; class VidaRua; class Terrain; class RoadGraph; class
  */
 struct AjustePolicia {
   float veCarro = 75.f, vePe = 55.f, veHeli = 95.f, veDisfarce = 16.f;   // m
-  float ligacao = 5.f, testemunhaAte = 30.f;                              // s para a testemunha terminar a ligação · m
+  float ligacao = 5.f, testemunhaAte = 40.f, notar = 1.2f;                              // s para a testemunha terminar a ligação · m
   float busca[6] = {0, 14, 22, 30, 38, 46};                              // s sem ver até desistir
   float chegar = 35.f;                                                   // s a mais para a primeira viatura chegar ao endereço da ligação
   int viaturas[6] = {1, 1, 2, 3, 4, 4}, policiais[6] = {0, 1, 2, 4, 4, 6};
@@ -43,6 +43,9 @@ public:
   /** O jogador se rende: só vale com a polícia perto. */
   bool podeRender(const Wanted &w, const Jogador &j) const;
   void render() { rendendo = true; }
+  /** O jogador ligou: a viatura vem até (x,z), sem abordar ninguém. `atendeu` acende quando ela chega. */
+  void chamar(Wanted &w, float px, float pz, float seg) { tCham = seg; atendeu = false; w.ux = px; w.uz = pz; }
+  bool atendeu = false; bool vindo() const { return tCham > 0; } int quemLiga() const { return testemunha; }
   /** Golpe do jogador (Player::Golpe): acerta um policial? */
   bool golpear(float px, float pz, float rumo, int golpe, Wanted &w, EventBus<> &bus);
   Fim tirarFim() { const Fim f = fim; fim = NENHUM; return f; }
@@ -62,12 +65,15 @@ private:
   std::array<float, N> passo{}, t{}, vel{}, desvio{}, proxTiro{}, alvoX{}, alvoZ{}; std::array<int, N> carro{}, modelo{};
   std::array<int, MAX_BLOQ> bloq{{-1, -1}}; float bloqT = 0;
   bool visto = false, heli = false, disfarce = false, rendendo = false; float tVisto = 0, busca = 0, tOrdem = 0, tAlgema = 0, tDesce = 0, tOlha = 0, hostil = 0, tParado = 0; int valor = 0; Fim fim = NENHUM; float dano = 0;
-  int testemunha = -1, tentativas = 0; float tLiga = 0, crimeX = 0, crimeZ = 0; const void *carroVisto = nullptr;
+  int testemunha = -1, tentativas = 0; bool fugindo = false; float tCham = 0, tPend = 0, tLiga = 0, crimeX = 0, crimeZ = 0; const void *carroVisto = nullptr;
   float heliA = 0, giro = 0, fugaOrdem = 0;
   struct Tiro { Vector3 a{}, b{}; float t = 0; }; Tiro tiro[MAX_TIRO]; int iTiro = 0;
   int mPolM = -1, mPolF = -1, mTat = -1; Mesh corpoHeli{}, helices{}; Material mat{}; bool ok = false; unsigned rng = 991;
   float frand() { rng = rng * 1664525u + 1013904223u; return float(rng >> 8) / 16777216.f; }
   bool livre(const Physics &p, Vector3 a, Vector3 b) const;
+public:
+  class Percepcao *percepcao = nullptr; // quem viu o crime (nulo = qualquer um por perto)
+private:
   bool olhar(const Jogador &j, const Traffic &tr, const Physics &phys, const Terrain &ter) const;
   void crime(float dt, Wanted &w, const Jogador &j, Peds &pe, VidaRua &rua);
   void descer(const Wanted &w, const Jogador &j, Traffic &tr, const Terrain &ter);

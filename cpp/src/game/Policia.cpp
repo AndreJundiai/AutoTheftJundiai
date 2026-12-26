@@ -1,4 +1,5 @@
 #include "game/Policia.hpp"
+#include "ai/Percepcao.hpp"
 #include "ai/Peds.hpp"
 #include "ai/RoadGraph.hpp"
 #include "audio/Som.hpp"
@@ -32,10 +33,7 @@ void Policia::criar(const Multidao *md, const Shader &mundo) {
 }
 void Policia::descarregar() { if (ok) { UnloadMesh(corpoHeli); UnloadMesh(helices); MemFree(mat.maps); mat = {}; } ok = false; } // o shader é o do mundo
 
-bool Policia::livre(const Physics &p, Vector3 a, Vector3 b) const {
-  const JPH::RRayCast raio(JPH::RVec3(a.x, a.y, a.z), JPH::Vec3(b.x - a.x, b.y - a.y, b.z - a.z)); JPH::RayCastResult h;
-  return !p.sys.GetNarrowPhaseQuery().CastRay(raio, h, {}, JPH::SpecifiedObjectLayerFilter(Layer::STATIC));
-}
+bool Policia::livre(const Physics &p, Vector3 a, Vector3 b) const { return Percepcao::livre(p, a, b); }
 
 /** Alguém da polícia enxerga o jogador agora? Viatura, policial a pé e helicóptero, cada um com o seu alcance e sem parede no meio. */
 bool Policia::olhar(const Jogador &j, const Traffic &tr, const Physics &phys, const Terrain &ter) const {
@@ -53,22 +51,29 @@ bool Policia::olhar(const Jogador &j, const Traffic &tr, const Physics &phys, co
 
 /** Crime recente ainda sem estrela: vale se a polícia viu; senão, uma testemunha perto precisa conseguir ligar. */
 void Policia::crime(float dt, Wanted &w, const Jogador &j, Peds &pe, VidaRua &rua) {
-  if (w.pendente <= 0) { testemunha = -1; return; }
+  if (w.pendente <= 0) { testemunha = -1; tPend = 0; return; }
   if (visto || w.flagrante) { w.level = std::min(5, w.level + w.pendente); w.pendente = 0; w.flagrante = false; testemunha = -1; w.ux = j.x; w.uz = j.z; if (estado == PATRULHA) estado = PERSEGUIR; return; }
   if (testemunha >= 0) {
     const auto k = std::size_t(testemunha);
     if (!pe.act[k] || pe.state[k] == Peds::CAIDO || pe.morto[k]) { testemunha = -1; if (++tentativas > 1) w.pendente = 0; return; } // não conseguiu: talvez outra pessoa
+    if (pe.state[k] == Peds::FUGINDO) { fugindo = true; return; } // correndo não dá para ligar: só depois que se sentir a salvo
+    if (fugindo) { fugindo = false; pe.parar(testemunha, Multidao::LIGACAO, tLiga + 1.f, pe.yaw[k]); }
     if ((tLiga -= dt) > 0) return;
     ++denuncias; w.level = std::min(5, w.level + w.pendente); w.pendente = 0; w.ux = crimeX; w.uz = crimeZ; testemunha = -1;
     if (estado == PATRULHA || estado == PROCURAR) { estado = INVESTIGAR; busca = ajuste.busca[w.level] + ajuste.chegar; }
     return;
   }
-  crimeX = j.x; crimeZ = j.z; float bd = ajuste.testemunhaAte;
-  for (int i = 0; i < Peds::N; ++i) {
-    const auto k = std::size_t(i); if (!pe.act[k] || pe.state[k] == Peds::CAIDO || pe.state[k] == Peds::BRIGANDO || pe.socorrido[k] || pe.vida[k] < 100.f) continue;
-    if (const float d = std::hypot(pe.x[k] - j.x, pe.z[k] - j.z); d < bd && d > 1.5f) { bd = d; testemunha = i; }
+  if (tPend == 0) { crimeX = j.x; crimeZ = j.z; }
+  const float antes = tPend; tPend += dt;
+  if (percepcao && antes < 0.15f && tPend >= 0.15f && percepcao->desdeCrime() > 1.f) percepcao->emitir(Est::AGRESSAO, {crimeX, j.y, crimeZ}, -1, true); // crime de missão ou de batida, sem estímulo próprio
+  if (tPend < ajuste.notar) return; // quem viu ainda está entendendo o que houve
+  float bd = 1e9f;
+  for (int i = 0; i < Peds::N; ++i) { // só quem VIU: de preferência quem já pegou o telefone, depois o mais perto
+    const auto k = std::size_t(i); if (!pe.act[k] || pe.state[k] == Peds::CAIDO || pe.state[k] == Peds::BRIGANDO || pe.state[k] == Peds::NALOJA || pe.socorrido[k] || pe.vida[k] < 100.f || (percepcao && !percepcao->viuCrime(i))) continue;
+    const float d = std::hypot(pe.x[k] - crimeX, pe.z[k] - crimeZ), nota = d - (pe.state[k] == Peds::PARADO && pe.gesto[k] == Multidao::LIGACAO ? 1000.f : 0.f);
+    if (d < ajuste.testemunhaAte && d > 1.5f && nota < bd) { bd = nota; testemunha = i; }
   }
-  if (testemunha < 0) { w.pendente = 0; tentativas = 0; return; } // ninguém viu
+  if (testemunha < 0) { w.pendente = 0; tentativas = 0; tPend = 0; return; } // ninguém viu
   tLiga = ajuste.ligacao; const auto k = std::size_t(testemunha);
   if (!pe.guiado[k] && !pe.ocupado(testemunha) && pe.state[k] != Peds::FUGINDO) pe.parar(testemunha, Multidao::LIGACAO, ajuste.ligacao + 1.f, std::atan2(j.x - pe.x[k], j.z - pe.z[k]));
   rua.denunciar(testemunha, pe);
@@ -124,7 +129,7 @@ void Policia::atirar(int k, const Jogador &j) {
   const auto q = std::size_t(k); const float d = std::hypot(j.x - x[q], j.z - z[q]), chance = std::clamp(0.62f - d * 0.012f - j.vel * 0.035f - (j.aPe ? 0.f : 0.12f), 0.08f, 0.6f);
   const bool acerta = frand() < chance; const float e = acerta ? 0.f : 0.8f + frand();
   tiro[iTiro] = {{x[q] + std::sin(yaw[q]) * 0.6f, y[q] + 1.38f, z[q] + std::cos(yaw[q]) * 0.6f}, {j.x + (frand() - 0.5f) * 2 * e, j.y + 1.1f + (frand() - 0.3f) * e, j.z + (frand() - 0.5f) * 2 * e}, 0.09f}; iTiro = (iTiro + 1) % MAX_TIRO;
-  ++tiros; Som::tiro(std::clamp(1.f - d / 90.f, 0.2f, 1.f)); proxTiro[q] = ajuste.tiroCada * (0.8f + 0.7f * frand());
+  if (percepcao) percepcao->emitir(Est::TIRO, {x[q], y[q], z[q]}); ++tiros; Som::tiro(std::clamp(1.f - d / 90.f, 0.2f, 1.f)); proxTiro[q] = ajuste.tiroCada * (0.8f + 0.7f * frand());
   if (acerta) dano += ajuste.danoTiro * (j.aPe ? 1.f : 0.5f);
 }
 
@@ -204,7 +209,12 @@ void Policia::update(float dt, Wanted &w, const Jogador &j, Traffic &tr, Peds &p
   if (w.level > 0 && estado == PATRULHA) { estado = INVESTIGAR; tVisto = 0; busca = ajuste.busca[w.level] + ajuste.chegar; w.ux = j.x; w.uz = j.z; } // estrela dada por missão
   if ((tOlha -= dt) <= 0) { tOlha = 0.2f; const bool antes = visto; visto = olhar(j, tr, phys, ter); if (visto && !antes && w.level > 0) Som::apito(); if (visto && std::hypot(w.ux - j.x, w.uz - j.z) < 40.f) disfarce = disfarce && !visto; }
   estrelas = w.level; crime(dt, w, j, pe, rua); estrelas = w.level;
-  tr.viaturas = std::max(1, ajuste.viaturas[w.level]); if (w.level == 0) tr.viaturas = ajuste.viaturas[0]; tr.alerta = w.level > 0; tr.polVisto = visto;
+  tr.viaturas = std::max(1, ajuste.viaturas[w.level]); if (w.level == 0) tr.viaturas = ajuste.viaturas[0]; tr.polVisto = visto;
+  if (tCham > 0) { // chamado do jogador
+    tCham = w.level > 0 ? 0.f : tCham - dt;
+    if (!atendeu) for (std::size_t i = 0; i < std::size_t(Traffic::N); ++i) if (tr.act[i] && tr.cop[i] && std::hypot(tr.x[i] - w.ux, tr.z[i] - w.uz) < 32.f && tr.speed[i] < 3.f) { atendeu = true; tCham = 12.f; Som::apito(); break; }
+  }
+  tr.chamada = tCham > 0; tr.alerta = w.level > 0 || tr.chamada;
   if (w.level > 0) {
     if (visto) { w.ux = j.x; w.uz = j.z; tVisto = 0; carroVisto = j.carro; busca = ajuste.busca[w.level]; estado = w.level >= 3 ? CERCAR : PERSEGUIR; disfarce = false; }
     else {

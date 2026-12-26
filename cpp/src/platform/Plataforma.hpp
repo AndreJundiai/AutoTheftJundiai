@@ -16,6 +16,8 @@ const std::string &pastaExterna();
 /** Caminho de um arquivo de dados (ver acima). `pastaRepo` é a pasta no repositório (só PC, jogo não empacotado). */
 /** O arquivo existe? No Android vale também para o que está dentro do APK (o FileExists do raylib não enxerga lá). */
 bool existe(const char *caminho);
+/** Navegador: oferece o arquivo para baixar. Nos outros, ele já está na pasta do jogo (false). */
+bool baixar(const char *arquivo, const char *nome);
 std::string arquivoDados(const char *nome, const char *pastaRepo);
 /** Baixa a prioridade da thread que chama (carregamento em segundo plano): num celular com poucos núcleos livres, montar
  *  um bloco do mapa não rouba tempo do quadro. No navegador não existe prioridade de Worker: não faz nada. */
