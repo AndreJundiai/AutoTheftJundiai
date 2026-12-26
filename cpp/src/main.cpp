@@ -718,7 +718,7 @@ int main(int argc, char **argv) {
     dc.ruas = &grafo; dc.transito = &transito; const Vector3 p = player.position(); dc.x = p.x; dc.z = p.z; dc.camera = rig.yaw; dc.rumo = player.heading; dc.temMarca = temMarc; dc.mx = marcX; dc.mz = marcZ; dc.t = simT;
   };
   const auto rotuloCel = [&](const char *t, float s = 5.f) { std::snprintf(toast, sizeof toast, "%s", t); toastT = s; };
-  const auto trazer = [&](Vehicle *v) { Vector3 rp; float rh; const Vector3 p = player.position(); if (!v || !mapa || !mapa->nearestRoad(p.x + std::sin(rig.yaw + PI) * 9.f, p.z + std::cos(rig.yaw + PI) * 9.f, rp, rh)) return false; v->consertar(); v->teleport(phys, rp.x, mapa->height(rp.x, rp.z) + 0.8f, rp.z, rh + PI); return true; };
+  const auto trazer = [&](Vehicle *v) { Vector3 rp; float rh; const Vector3 p = player.position(); if (!v || !mapa || !mapa->nearestRoad(p.x + std::sin(rig.yaw + PI) * 9.f, p.z + std::cos(rig.yaw + PI) * 9.f, rp, rh)) return false; v->consertar(); transito.limpar(phys, rp.x, rp.z, 6.f); v->teleport(phys, rp.x, mapa->height(rp.x, rp.z) + 0.8f, rp.z, rh + PI); return true; };
   const auto usarCelular = [&](Celular::Acao a, int v) {
     switch (a) {
     case Celular::GPS: if (v < dc.nDestinos) { const Celular::Destino &q = dc.destino[std::size_t(v)]; gpsCel = true; gpsLugar = -1; gpsX = q.x; gpsZ = q.z; std::snprintf(gpsNome, sizeof gpsNome, "%s", q.nome); rotuloCel(TextFormat("GPS ligado: %s", gpsNome)); cel.aberto = false; } break;
@@ -1003,7 +1003,7 @@ int main(int argc, char **argv) {
       const bool tinha = painel.aberto(); aero.update(dt, in, vivo, mundoAero); if (!tinha && painel.aberto() && !teste && !toque.on) EnableCursor();
       if (aero.trocouRoupa) { aero.trocouRoupa = false; if (procurado.level > 0) policia.disfarcar(); }
       if (aero.caiu) { aero.caiu = false; rig.bater(12.f); tombo.derrubar(player, corpos, multidao, {std::sin(player.heading) * 3.f, 1.5f, std::cos(player.heading) * 3.f}); }
-      if (aero.tirarTaxi()) for (Vehicle *q : cars) if (q->type == CarType::TAXI && !(ee.carro == q)) { float ty; const Vector3 g = aero.vagaDoTaxi(ty); q->consertar(); q->teleport(phys, g.x, (mapa ? mapa->height(g.x, g.z) : 0.f) + 0.8f, g.z, ty); break; }
+      if (aero.tirarTaxi()) for (Vehicle *q : cars) if (q->type == CarType::TAXI && !(ee.carro == q)) { float ty; const Vector3 g = aero.vagaDoTaxi(ty); q->consertar(); transito.limpar(phys, g.x, g.z, 6.f); q->teleport(phys, g.x, (mapa ? mapa->height(g.x, g.z) : 0.f) + 0.8f, g.z, ty); break; }
       if (aero.taxista && ee.estado == Estado::DIRIGINDO && ee.carro->type == CarType::TAXI) { aero.taxista = false; if (!taxi.on) taxi.toggle(true, bus); }
     }
     culto.update(dt, in, vivo); if (!salas.ativa()) { // entrada da igreja: nada de golpe, e carro não sobe na calçada

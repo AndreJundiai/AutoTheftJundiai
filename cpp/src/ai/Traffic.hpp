@@ -128,6 +128,8 @@ public:
   /** Viatura que nasce perto de (x,z) e persegue o carro `alvoCarro` (sirene ligada). Devolve o índice ou -1. */
   int spawnPerseguidor(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int alvoCarro);
   /** Tira do trânsito um carro encenado. */
+  /** Tira o trânsito comum de uma vaga antes de pôr outro carro nela (dois no mesmo lugar se empurram para longe). */
+  void limpar(Physics &phys, float px, float pz, float r) { for (int i = 0; i < N; ++i) if (act[i] && !cop[i] && !alvo[i] && !cena[i] && std::hypot(x[i] - px, z[i] - pz) < r) despawn(phys, i); }
   void liberar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) { cena[i] = false; persegue[i] = -1; despawn(phys, i); } }
   /** Zonas de lentidão (trânsito, alagamento, acidente): quem passa a até `raio` m anda no máximo a `vmax` m/s. */
   static constexpr int MAX_ZONAS = 8;

@@ -52,10 +52,10 @@ public:
         } else if (ee.estado == Estado::DIRIGINDO && t > 1.5f) { in.pressE = true; desceu = true; }
         if (t > 15.f) { falhar("não desceu do carro"); proximo(); }
         break;
-      case ENTRAR: if (andar(in, yaw, pl)) { ida = t; t = 0; fase = AGIR; etapa = 0; if (!ints.dentroDe()) falhar("o jogo não percebeu que ele entrou"); } break;
+      case ENTRAR: if (andar(in, yaw, pl, phys)) { ida = t; t = 0; fase = AGIR; etapa = 0; if (!ints.dentroDe()) falhar("o jogo não percebeu que ele entrou"); } break;
       case AGIR: agir(tp, in, phys, mapa, j); break;
       case CONVERSAR: conversar(in, pl, j); break;
-      case SAIR: if (andar(in, yaw, pl)) { std::printf("%-12s %-34s ida %4.1f s · volta %4.1f s · %s\n", tp.id.c_str(), aqui.nome.substr(0, 32).c_str(), double(ida), double(t), erros == antes ? "ok" : "COM ERRO"); std::fflush(stdout); ++certos; proximo(); } break;
+      case SAIR: if (andar(in, yaw, pl, phys)) { std::printf("%-12s %-34s ida %4.1f s · volta %4.1f s · %s\n", tp.id.c_str(), aqui.nome.substr(0, 32).c_str(), double(ida), double(t), erros == antes ? "ok" : "COM ERRO"); std::fflush(stdout); ++certos; proximo(); } break;
     }
     if ((fase == ENTRAR || fase == SAIR) && t > 45.f) {
       const Vector3 p = pl.position(); char m[200]; const float v = (aqui.portaX - p.x) * aqui.nx + (aqui.portaZ - p.z) * aqui.nz;
@@ -135,11 +135,16 @@ private:
     fase = ENTRAR; k = 0; t = 0;
   }
   /** Um passo na direção do próximo ponto; verdadeiro ao chegar no último. */
-  bool andar(FrameInput &in, float &yaw, const Player &pl) {
+  float refX = 0, refZ = 0, tParado = 0, contorna = -9, ladoC = 1;
+  bool andar(FrameInput &in, float &yaw, const Player &pl, Physics &phys) {
     if (k >= caminho.size()) return true;
     const Vector3 p = pl.position(); const float dx = caminho[k].x - p.x, dz = caminho[k].y - p.z;
     if (dx * dx + dz * dz < (k + 1 == caminho.size() ? 1.f : 0.3f)) { ++k; return k >= caminho.size(); } // o ponto da ação aceita 1,6 m
     yaw = std::atan2(-dx, -dz); in.fwd = 1;
+    if (std::hypot(p.x - refX, p.z - refZ) > 0.4f) { refX = p.x; refZ = p.z; tParado = t; } // parou num carro ou objeto: contorna, como uma pessoa (uma vez para cada lado); parede continua reprovando
+    else if (t < tParado) { tParado = t; contorna = -9; } else if (t - tParado > 4.f) { contorna = t + 1.6f; ladoC = -ladoC; refX = p.x; refZ = p.z; tParado = t; std::printf("  contornando algo na frente de %s:", aqui.nome.c_str()); const JPH::RRayCast r{JPH::RVec3(p.x, p.y + 0.6f, p.z), JPH::Vec3(dx, 0, dz).NormalizedOr(JPH::Vec3::sAxisX()) * 2.f}; JPH::RayCastResult h;
+      if (phys.sys.GetNarrowPhaseQuery().CastRay(r, h)) { const JPH::RVec3 c = phys.bodies().GetCenterOfMassPosition(h.mBodyID); const JPH::AABox b = phys.bodies().GetTransformedShape(h.mBodyID).GetWorldSpaceBounds(); std::printf(" camada %d, tipo %d, centro a %.1f m, tamanho %.1f x %.1f x %.1f, dado %llu\n", int(phys.bodies().GetObjectLayer(h.mBodyID)), int(phys.bodies().GetMotionType(h.mBodyID)), std::hypot(double(c.GetX()) - double(p.x), double(c.GetZ()) - double(p.z)), double(b.GetSize().GetX()), double(b.GetSize().GetY()), double(b.GetSize().GetZ()), static_cast<unsigned long long>(phys.bodies().GetUserData(h.mBodyID))); } else std::printf(" nada no raio\n"); std::fflush(stdout); }
+    if (t < contorna && contorna - t < 2.f) yaw += ladoC * 1.35f;
     return false;
   }
   void agir(const TipoInterior &tp, FrameInput &in, Physics &phys, const Streamer &mapa, Jogo j) {

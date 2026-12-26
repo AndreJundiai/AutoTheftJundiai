@@ -17,7 +17,7 @@ enum Fala : int { GUICHE, VIGIA, ATRASADO, FALA_MALA, ANUNCIO };
 constexpr Color MALAS[3] = {{168, 58, 50, 255}, {44, 82, 140, 255}, {58, 116, 84, 255}}; constexpr const char *COR_MALA[3] = {"vermelha", "azul", "verde"};
 /** Veículos parados na frente do terminal: tipo, cor e distância da porta ao longo da rua. */
 struct Parado { CarType t; Color c; float u; };
-constexpr Parado PARADOS[] = {{CarType::TAXI, {238, 238, 232, 255}, -8.5f}, {CarType::TAXI, {238, 238, 232, 255}, -14.5f}, {CarType::ONIBUS, {226, 230, 234, 255}, 11.f}, {CarType::SEDAN, {120, 32, 38, 255}, 20.5f}, {CarType::HATCH, {196, 200, 206, 255}, 26.f}, {CarType::SUV, {40, 52, 70, 255}, -20.8f}};
+constexpr std::array<Parado, 6> PARADOS{{{CarType::TAXI, {238, 238, 232, 255}, -8.5f}, {CarType::TAXI, {238, 238, 232, 255}, -14.5f}, {CarType::ONIBUS, {226, 230, 234, 255}, 11.f}, {CarType::SEDAN, {120, 32, 38, 255}, 20.5f}, {CarType::HATCH, {196, 200, 206, 255}, 26.f}, {CarType::SUV, {40, 52, 70, 255}, -20.8f}}};
 constexpr float ESTEIRA_U = -8.6f, ESTEIRA_V = 18.f, MEIO_V = 3.3f, RAIO = 0.8f; // a mesma de world/PlantaTerminal
 Vector3 daSala(const Salas &s, float u, float y, float v) { const Vector3 e = s.de().entrada; return {e.x + u, e.y - 0.1f + y, e.z - 1.3f + v}; }
 }
@@ -49,8 +49,12 @@ void Aeroporto::achar(float px, float pz, float ancX, float ancZ, const PlacesIn
   if (!l.ok) {
     if (!procurou) { if (idx.porNome(lugarNoIndice, ax, az)) { procurou = true; TraceLog(LOG_INFO, "ATJ: aeroporto: achado no mapa"); } else if (idx.finished()) { ax = ancX + 88.f; az = ancZ - 96.f; procurou = true; TraceLog(LOG_INFO, "ATJ: aeroporto: nao esta no mapa; terminal criado perto do comeco, sem pista"); } else return; l.x = ax; l.z = az; }
     if (std::hypot(ax - px, az - pz) > 170.f || !mapa.ready(ax, az)) return; const Parede::Lugar q = Parede::insistir(ax, az, tentativas, 3.8f, mapa, g, phys); if (!q.ok) return; l = q;
-    JPH::StaticCompoundShapeSettings c; for (const Parado &p : PARADOS) { const CarSpec &s = carSpec(p.t); c.AddShape(JPH::Vec3(p.u, 1.0f, l.calcada + 1.5f + s.halfW), JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(s.halfL, 0.9f, s.halfW))); }
-    if (auto r = c.Create(); r.IsValid()) corpos = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3(l.x, l.y, l.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), l.yaw), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+    for (std::size_t k = 0; k < PARADOS.size(); ++k) { // carro parado não pode fechar a porta de uma loja vizinha
+      const CarSpec &e = carSpec(PARADOS[k].t); const float z = l.calcada + 1.5f + e.halfW, x0 = l.x + std::cos(l.yaw) * PARADOS[k].u + std::sin(l.yaw) * z, z0 = l.z - std::sin(l.yaw) * PARADOS[k].u + std::cos(l.yaw) * z;
+      semVaga[k] = false; mapa.forEachInterior([&](const InteriorInfo &in) { semVaga[k] = semVaga[k] || std::hypot(in.portaX - x0, in.portaZ - z0) < e.halfL + 2.5f || std::hypot(in.foraX - x0, in.foraZ - z0) < e.halfL + 1.5f; });
+    }
+    JPH::StaticCompoundShapeSettings c; int nC = 0; for (std::size_t k = 0; k < PARADOS.size(); ++k) if (!semVaga[k]) { const Parado &p = PARADOS[k]; const CarSpec &s = carSpec(p.t); ++nC; c.AddShape(JPH::Vec3(p.u, 1.0f, l.calcada + 1.5f + s.halfW), JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(s.halfL, 0.9f, s.halfW))); }
+    if (auto r = c.Create(); nC && r.IsValid()) corpos = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3(l.x, l.y, l.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), l.yaw), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   }
   portas.p[PORTA] = {Planta::TERMINAL, l.x + std::sin(l.yaw) * 0.9f, l.y, l.z + std::cos(l.yaw) * 0.9f, l.yaw, "[E] entrar no aeroporto", PORTA, true};
 }
@@ -62,7 +66,7 @@ void Aeroporto::desenharRua(const Camera3D &cam, const Font &fonte, const Materi
   if (!l.ok) return; const float dist = Vector3Distance(cam.position, {l.x, l.y, l.z}); if (dist > 220.f) return;
   DrawMesh(fachada, mat, MatrixMultiply(MatrixRotateY(l.yaw), MatrixTranslate(l.x, l.y, l.z))); const float s = std::sin(l.yaw), c = std::cos(l.yaw);
   if ((cam.position.x - l.x) * s + (cam.position.z - l.z) * c > 0) { const char *tx = "AEROPORTO"; const Vector2 m = MeasureTextEx(fonte, tx, 40, 0); const float e = 1.05f / 40.f; rlDisableBackfaceCulling(); rlPushMatrix(); rlTranslatef(l.x + s * 0.3f, l.y + 4.25f, l.z + c * 0.3f); rlRotatef(l.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, tx, {-m.x * 0.5f, -m.y * 0.5f}, 40, 0, WHITE); rlPopMatrix(); rlDrawRenderBatchActive(); rlEnableBackfaceCulling(); }
-  for (const Parado &p : PARADOS) { const float z = l.calcada + 1.5f + carSpec(p.t).halfW; ModelosCarro::desenharParado(p.t, p.c, carro, l.x + c * p.u + s * z, l.y - 0.1f, l.z - s * p.u + c * z, l.yaw + PI * 0.5f, dist > 30.f); }
+  for (std::size_t k = 0; k < PARADOS.size(); ++k) if (!semVaga[k]) { const Parado &p = PARADOS[k]; const float z = l.calcada + 1.5f + carSpec(p.t).halfW; ModelosCarro::desenharParado(p.t, p.c, carro, l.x + c * p.u + s * z, l.y - 0.1f, l.z - s * p.u + c * z, l.yaw + PI * 0.5f, dist > 30.f); }
 }
 
 // ---------------------------------------------------------------- pilotar
