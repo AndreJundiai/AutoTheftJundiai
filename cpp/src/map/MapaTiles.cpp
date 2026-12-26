@@ -106,8 +106,8 @@ MapaTiles::~MapaTiles() { parar(); }
 
 void MapaTiles::iniciar() {
   if (th.joinable()) return;
-  fim = false;
-  th = std::thread([this] { Alloc::threadDeFundo(); laco(); });
+  fim = acabou = false;
+  th = std::thread([this] { Alloc::threadDeFundo(); laco(); acabou = true; });
 }
 
 void MapaTiles::parar() {
@@ -131,6 +131,7 @@ bool MapaTiles::pegar(Pronto &out) {
 MapaTiles::TileP MapaTiles::fonte(PMTiles &pm, int tema, int z, int x, int y) {
   const std::uint64_t k = (std::uint64_t(tema) << 60) | (std::uint64_t(z) << 52) | (std::uint64_t(x) << 26) | std::uint64_t(y);
   if (auto it = cacheFonte.find(k); it != cacheFonte.end()) return it->second;
+  if (fim) return nullptr; // já mandaram parar: não baixa mais nada
   std::vector<std::uint8_t> bytes;
   auto t = std::make_shared<MVT::Tile>();
   if (!pm.tile(z, x, y, bytes) || !MVT::decode(bytes, *t)) t = nullptr;

@@ -22,6 +22,9 @@ class Tela {
 public:
   Tela(const Hud::Fontes &f, const Guia &g, const PlacesIndex &idx, const Projection &p, const char *arquivoEstilo);
   ~Tela();
+  /** Fecha sem esperar os downloads: solta as texturas e manda as threads pararem. Só destruir quando `parou()` (ver MapaTiles::mandarParar). */
+  void encerrar();
+  bool parou() const { return (!tiles || tiles->parou()) && (!busca || busca->parou()); }
   /** Um quadro (entrada + desenho) no espaço lógico da interface: chamar entre BeginMode2D(escala) e EndMode2D. */
   Acao quadro(float W, float H, float escala, float dt);
   /** Ponto escolhido (lon, lat) e se é o ponto padrão (Dom Olívio). */

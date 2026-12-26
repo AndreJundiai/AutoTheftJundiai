@@ -244,6 +244,7 @@ int main(int argc, char **argv) {
   // ponto de partida: o Dom Olívio (0, 0) ou o endereço escolhido no mapa de partida (ui/MapaInicio)
   bool inicioPadrao = true; float inicioX = 0, inicioZ = 0; char inicioNome[96] = "";
   { float cx, cz; proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cx, cz); Fog::centro(fog, cx, cz); } // mosaico português no Centro
+  std::vector<std::unique_ptr<MapaInicio::Tela>> telasMapa; // fechadas, esperando o último download acabar (nunca se espera por elas: ver Tela::encerrar)
   std::unique_ptr<Streamer> mapa;
   World world;
   bool usaMapa = !cidadeTeste;
@@ -335,7 +336,8 @@ int main(int argc, char **argv) {
         bool voltar = false;
         Memoria::etapa("mapa de partida");
         {
-          MapaInicio::Tela tela(fontes, guia, lugaresIdx, proj, arquivo("mapa.json", ATJ_MISSOES).c_str());
+          telasMapa.push_back(std::make_unique<MapaInicio::Tela>(fontes, guia, lugaresIdx, proj, arquivo("mapa.json", ATJ_MISSOES).c_str()));
+          MapaInicio::Tela &tela = *telasMapa.back();
           while (!WindowShouldClose()) {
             if (domPronto()) mapa->update(0, 0); // o bloco do Dom continua chegando por trás
             BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
@@ -354,6 +356,7 @@ int main(int argc, char **argv) {
               break;
             }
           }
+          tela.encerrar();
         }
         if (voltar) continue; // de volta ao título (nada apagado)
         if (a == Titulo::Acao::NOVO) { Salvo::apagar(arquivoSave()); novoJogo = true; missaoSave = -1; }
@@ -983,6 +986,7 @@ int main(int argc, char **argv) {
     // ---- mapa: pede/solta blocos em volta de quem está jogando (threads fazem o trabalho pesado) ----
     const Vector3 foco = ee.estado == Estado::DIRIGINDO && ee.carro ? ee.carro->position(phys) : player.position(); // o carro que está sendo dirigido (não só o primeiro)
     if (mapa) mapa->update(foco.x, foco.z);
+    if (!telasMapa.empty() && telasMapa.back()->parou()) telasMapa.pop_back();
     if (mapa && !atropelo.ligado) { /* nesse teste o carro anda por teletransporte: os postes o empurrariam de lado */ const Vector3 vj = ee.carro ? Vector3Scale(ee.carro->forward(phys), ee.carro->speed(phys) * 0.5f) : Vector3{}; objetos.update(phys, *mapa, sinais, grafo, dt, foco.x + vj.x, foco.z + vj.z); }
     if (ee.carro) { // pancada e raspão do carro em uso: som, câmera, faíscas e o evento que o resto do jogo ouve
       const float dv = ee.carro->bateu(); Vector3 rp, rv; float rs = 0;

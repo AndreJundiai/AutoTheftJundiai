@@ -90,13 +90,17 @@ BuscaEndereco::~BuscaEndereco() { parar(); }
 
 void BuscaEndereco::iniciar() {
   if (th.joinable()) return;
-  fim = false;
-  th = std::thread([this] { Alloc::threadDeFundo(); laco(); });
+  fim = acabou = false;
+  th = std::thread([this] { Alloc::threadDeFundo(); laco(); acabou = true; });
+}
+
+void BuscaEndereco::mandarParar() {
+  { std::lock_guard<std::mutex> lk(m); fim = true; }
+  cv.notify_all();
 }
 
 void BuscaEndereco::parar() {
-  { std::lock_guard<std::mutex> lk(m); fim = true; }
-  cv.notify_all();
+  mandarParar();
   if (th.joinable()) th.join();
 }
 

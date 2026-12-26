@@ -62,6 +62,10 @@ public:
   ~MapaTiles();
   void iniciar();
   void parar();
+  /** Manda a thread parar e volta na hora; `parou()` diz quando acabou (aí `parar()` não espera). No Safari, um download da thread só termina
+   *  com a página livre: esperar por ela na thread principal trava o jogo para sempre. */
+  void mandarParar() { fim = true; }
+  bool parou() const { return acabou; }
   /** Lista dos ladrilhos que faltam, em ordem de prioridade (substitui a anterior). */
   void desejar(const Chave *ks, int n);
   /** Um ladrilho pronto (move para `out`); false se nenhum. */
@@ -80,5 +84,5 @@ private:
   std::deque<Pronto> prontos;
   Chave fazendo{-1, 0, 0};
   std::thread th;
-  std::atomic<bool> fim{false};
+  std::atomic<bool> fim{false}, acabou{true};
 };

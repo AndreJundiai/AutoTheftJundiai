@@ -87,6 +87,12 @@ Tela::Tela(const Hud::Fontes &f, const Guia &g, const PlacesIndex &idx, const Pr
   atualizarLugares();
 }
 
+void Tela::encerrar() {
+  if (tiles) tiles->mandarParar();
+  if (busca) busca->mandarParar();
+  for (Slot &s : slots) { if (s.tex.id) UnloadTexture(s.tex); s.tex = {}; s.ok = false; }
+}
+
 Tela::~Tela() {
   if (tiles) tiles->parar();
   if (busca) busca->parar();

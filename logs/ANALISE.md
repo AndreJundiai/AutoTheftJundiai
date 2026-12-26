@@ -746,3 +746,22 @@ O que mudou, só no navegador do celular (`platform/Memoria`; PC, APK e navegado
 **Outra armadilha:** com a rotação bloqueada no iPhone, a página ficava presa em "Gire o celular". Agora explica como soltar o cadeado e tem "Jogar em pé mesmo".
 
 **Não testado:** um iPhone de verdade.
+
+## Rodada 29 — 2026-12-26 — o travamento do iPhone era uma espera sem fim
+
+**Relato:** "até o começo vai normal; quando clica no JOGAR, dá problema". A memória (Rodada 28) não era a causa principal.
+
+**Causa, reproduzida no WebKit:** ao sair do mapa de partida, a página principal esperava (`join`) as threads do mapa. No motor do Safari, o download síncrono de uma thread só termina com a página principal livre: as duas ficavam esperando uma pela outra para sempre. No Chrome isso não acontece. O teste anterior esperava 20 s no mapa, com tudo já baixado, e por isso passava.
+
+**Correção:** `MapaInicio::Tela::encerrar()` manda parar e segue na hora; a tela fechada fica em `telasMapa` até o último download acabar.
+
+| JOGAR AQUI 1 s depois de abrir o mapa (iPhone simulado) | Resultado |
+|---|---|
+| web-v74 | congelou 2 de 2 |
+| corrigida | entrou na rua |
+
+Também conferido: tocar com 1,2 s e 3 s, com o som ligado por um clique de verdade, e começando em outro endereço.
+
+**Regra:** no navegador, a thread principal nunca espera uma thread que baixa (`join`, `wait`, `get`). E o teste do WebKit precisa tocar depressa, com os downloads ainda em andamento.
+
+**Não testado:** um iPhone de verdade.

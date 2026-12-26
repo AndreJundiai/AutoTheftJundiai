@@ -26,6 +26,8 @@ public:
   ~BuscaEndereco();
   void iniciar();
   void parar();
+  void mandarParar(); // sem esperar (ver MapaTiles)
+  bool parou() const { return acabou; }
   /** Nova busca por texto (substitui a anterior que ainda não começou). */
   void buscar(const char *texto);
   /** Endereço do ponto tocado. */
@@ -58,7 +60,7 @@ private:
   Resultado res[MAX_RES]; int nRes = 0;
   Resultado rev{}; bool revPronto = false;
   std::atomic<int> ver{0};
-  std::atomic<bool> trabalhando{false}, fim{false};
+  std::atomic<bool> trabalhando{false}, fim{false}, acabou{true};
   double ultimoPedido = -10;
   std::thread th;
 };
