@@ -18,7 +18,7 @@ bool CityRecipe::carregar(const std::string &arquivo, std::string *erro) {
   const json j = json::parse(txt, nullptr, false); UnloadFileText(txt); if (!j.is_object()) return falha("JSON inválido");
   *this = {};
   id = str(j, "id"); nome = str(j, "nome"); estado = str(j, "estado"); pais = str(j, "pais"); idioma = str(j, "idioma"); sotaque = str(j, "sotaque"); clima = str(j, "clima"); maoDeDirecao = str(j, "maoDeDirecao", "direita"); policia = str(j, "policia");
-  versao = int(num(j, "versao", 1)); seed = std::uint32_t(num(j, "seed", 1)); precos = num(j, "precos", 1); fuso = num(j, "fuso"); escala = num(j, "escala", 0.4f); simbolo = str(objeto(j, "moeda"), "simbolo", "R$"); porReal = num(objeto(j, "moeda"), "porReal", 1);
+  versao = int(num(j, "versao", 1)); seed = std::uint32_t(num(j, "seed", 1)); precos = num(j, "precos", 1); fuso = num(j, "fuso"); escala = num(j, "escala", 0.4f); distanciaKm = num(j, "distanciaKm", 500); simbolo = str(objeto(j, "moeda"), "simbolo", "R$"); porReal = num(objeto(j, "moeda"), "porReal", 1);
   for (const json &c : lista(j, "ruas")) if (c.is_string()) ruas.push_back(c.get<std::string>());
   for (const json &c : lista(j, "cores")) if (c.is_string()) cores.push_back(cor(c.get<std::string>(), LIGHTGRAY));
   const json &vg = objeto(j, "vegetacao"); arvoresRua = num(vg, "rua", 1); florida = num(vg, "florida"); flor = cor(str(vg, "flor"), flor);

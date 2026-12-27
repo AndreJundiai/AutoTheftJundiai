@@ -20,6 +20,7 @@ static bool lerDe(const std::string &arquivo, Dados &d) {
   if (const char *q = std::strstr(txt, " voo=")) std::sscanf(q + 5, "%d,%d", &n.voo, &n.passagem);
   if (const char *q = std::strstr(txt, " hosp=")) n.hospital = float(std::atof(q + 6));
   if (char v[260] = ""; const char *q = std::strstr(txt, " veiculos=")) if (std::sscanf(q + 10, "%259s", v) == 1) n.veiculos = v;
+  if (char v[160] = ""; const char *q = std::strstr(txt, " viagem=")) if (std::sscanf(q + 8, "%159s", v) == 1) n.viagem = v;
   UnloadFileText(txt);
   if (lidos < 2) return false;
   n.id = id; n.decisoes = dec; d = n;
@@ -30,8 +31,8 @@ bool ler(const std::string &arquivo, Dados &d) { return lerDe(arquivo, d) || ler
 
 bool gravar(const std::string &arquivo, const Dados &d) {
   const std::string novo = arquivo + ".novo";
-  char linha[960];
-  std::snprintf(linha, sizeof linha, "missao=%d dinheiro=%.2f visitados=%llu id=%s%s%s divida=%.2f dia=%d hora=%.2f casa=%d,%.1f,%.1f radio=%d,%d,%d voo=%d,%d hosp=%.2f%s%s\n", d.missao, double(d.dinheiro), d.visitados, d.id.c_str(), d.decisoes.empty() ? "" : " decisoes=", d.decisoes.c_str(), double(d.divida), d.dia, double(d.hora), int(d.casa), double(d.casaX), double(d.casaZ), d.estacao, d.volume, int(d.radio), d.voo, d.passagem, double(d.hospital), d.veiculos.empty() ? "" : " veiculos=", d.veiculos.c_str());
+  char linha[1160];
+  std::snprintf(linha, sizeof linha, "missao=%d dinheiro=%.2f visitados=%llu id=%s%s%s divida=%.2f dia=%d hora=%.2f casa=%d,%.1f,%.1f radio=%d,%d,%d voo=%d,%d hosp=%.2f%s%s%s%s\n", d.missao, double(d.dinheiro), d.visitados, d.id.c_str(), d.decisoes.empty() ? "" : " decisoes=", d.decisoes.c_str(), double(d.divida), d.dia, double(d.hora), int(d.casa), double(d.casaX), double(d.casaZ), d.estacao, d.volume, int(d.radio), d.voo, d.passagem, double(d.hospital), d.veiculos.empty() ? "" : " veiculos=", d.veiculos.c_str(), d.viagem.empty() ? "" : " viagem=", d.viagem.c_str());
   if (!SaveFileText(novo.c_str(), linha)) return false;
   Dados volta; // confere antes de trocar: disco cheio pode gravar só um pedaço
   if (!lerDe(novo, volta) || !(volta == d)) return false;

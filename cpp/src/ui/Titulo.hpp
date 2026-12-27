@@ -23,7 +23,6 @@ struct Estado {
   float t = 0;
   bool creditos = false;
   int foco = 0;          // botão com o teclado
-  bool cidades = false; int focoCidade = 0, cidade = -1; // lista de cidades aberta; a escolhida (-1 = Jundiaí)
   int apertado = -1;     // botão sob o dedo
   // silhueta: prédios (x, largura, altura) no viewBox 1600×300 do JS
   float px[160], pw[160], ph[160]; int np = 0;
@@ -62,10 +61,10 @@ inline float lim(float v, float a, float b) { return v < a ? a : v > b ? b : v; 
 
 /** Botões do menu (mesma conta para o desenho e o toque). */
 struct Menu { Rectangle r[6]; int n; };
-inline Menu menu(float W, float H, bool temSave, bool comCidade) {
-  Menu m{}; const float w = std::fmax(220.f, std::fmin(300.f, 0.38f * W)), gap = comCidade && temSave ? 8.f : 12.f;
+inline Menu menu(float W, float H, bool temSave) {
+  Menu m{}; const float w = std::fmax(220.f, std::fmin(300.f, 0.38f * W)), gap = 12.f;
   const float hPlay = lim(0.028f * W, 18, 28) + 26, hB = lim(0.02f * W, 14, 20) + 22;
-  m.n = (temSave ? 5 : 4) + comCidade;
+  m.n = temSave ? 5 : 4;
   const float total = hPlay + (m.n - 1) * (hB + gap);
   float y = H * 0.5f - total * 0.55f; const float x = W - 0.06f * W - w;
   for (int i = 0; i < m.n; ++i) { const float h = i == 0 ? hPlay : hB; m.r[i] = {x, y, w, h}; y += h + gap; }
@@ -77,7 +76,7 @@ inline Menu menu(float W, float H, bool temSave, bool comCidade) {
  * missaoSave < 0 = sem jogo salvo. Devolve a ação escolhida (JOGAR só quando pronto).
  */
 inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, float dt, float progresso, const char *texto, bool pronto,
-                   int missaoSave, const char *rotQual, const char *rotSom, const char *rotCidade = nullptr /* modo de teste das viagens: cidade onde começar */) {
+                   int missaoSave, const char *rotQual, const char *rotSom) {
   e.t += dt; e.pronto = pronto;
   const float t = e.t;
   const Font &FB = f.bold, &FR = f.reg;
@@ -142,10 +141,10 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
     txt(FR, "MUNDO ABERTO · RUAS REAIS DA CIDADE", 2, yJ + tJ + 10, tS, Color{255, 255, 255, 215}, tS * 0.2f);
   }
   // ---- menu ----
-  const Menu m = menu(W, H, missaoSave >= 0, rotCidade != nullptr);
+  const Menu m = menu(W, H, missaoSave >= 0);
   const Vector2 mp{GetMousePosition().x / esc, GetMousePosition().y / esc};
   Acao acao = Acao::NADA;
-  if (!e.creditos && !e.cidades) {
+  if (!e.creditos) {
     // teclado: cima/baixo/enter
     const ComandoMenu c = Controle::menu();
     if (c.passo) e.foco = (e.foco + c.passo + m.n) % m.n;
@@ -171,7 +170,6 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
         case 1: std::snprintf(rot, sizeof rot, "★ NOVO JOGO"); break;
         case 2: std::snprintf(rot, sizeof rot, "GRÁFICOS: %s", rotQual); break;
         case 3: std::snprintf(rot, sizeof rot, "SOM: %s", rotSom); break;
-        case 5: std::snprintf(rot, sizeof rot, "CIDADE: %s", rotCidade); break;
         default: std::snprintf(rot, sizeof rot, "CRÉDITOS"); break;
       }
       const float tam = play ? lim(0.028f * W, 18, 28) : lim(0.02f * W, 14, 20);
@@ -182,7 +180,6 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
         else if (tipo == 2) acao = Acao::QUALIDADE;
         else if (tipo == 3) acao = Acao::SOM;
         else if (tipo == 4) e.creditos = true;
-        else if (tipo == 5) { e.cidades = true; e.focoCidade = 0; }
       }
     }
     // ---- barra de carregamento (some quando pronto) ----
@@ -192,7 +189,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
       DrawRectangleRounded({x0, y, w * lim(progresso, 0, 1), 5}, 1.f, 4, hex(0xffd400));
       Hud::texto(FR, TextFormat("%d%% · %s", int(progresso * 100), texto), x0, y + 8, 12, Color{255, 255, 255, 215}, false);
     }
-  } else if (e.creditos) {
+  } else {
     // ---- créditos ----
     DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{0, 0, 0, 204});
     const float tam = 15, y0 = H * 0.5f - 70;
@@ -206,26 +203,6 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
     if ((IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mp, b)) || Controle::menu().ok || Controle::menu().voltar || IsKeyPressed(KEY_BACKSPACE)) e.creditos = false;
   }
   return acao;
-}
-
-/** Lista de cidades por cima do título (toque, mouse, teclado e controle). Devolve true quando uma foi escolhida (`e.cidade`; -1 = Jundiaí). */
-template <class Nome> bool listaCidades(Estado &e, const Hud::Fontes &f, float W, float H, float esc, int n, const Nome &nome) {
-  if (!e.cidades) return false;
-  DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{0, 0, 0, 228});
-  const int col = W > H ? 6 : 3, lin = (n + 1 + col - 1) / col; const float mx = 0.03f * W, gap = 6, y0 = 58, w = (W - 2 * mx - gap * float(col - 1)) / float(col), h = std::fmin(48.f, (H - y0 - 52.f - gap * float(lin)) / float(lin));
-  Hud::textoCentro(f.bold, "PARA ONDE VOCÊ QUER IR?", W / 2, 12, 20, hex(0xffd400)); Hud::textoCentro(f.reg, "A primeira viagem é grátis, ida e volta, para qualquer uma", W / 2, 36, 13, RAYWHITE);
-  const Vector2 mp{GetMousePosition().x / esc, GetMousePosition().y / esc}; const bool solta = IsMouseButtonReleased(MOUSE_BUTTON_LEFT); const ComandoMenu c = Controle::menu();
-  if (c.passo) e.focoCidade = (e.focoCidade + c.passo + n + 1) % (n + 1);
-  int qual = c.ok ? e.focoCidade : -1;
-  for (int i = 0; i <= n; ++i) {
-    const Rectangle r{mx + float(i % col) * (w + gap), y0 + float(i / col) * (h + gap), w, h}; const bool sobre = CheckCollisionPointRec(mp, r) || (i == e.focoCidade && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)), atual = i - 1 == e.cidade;
-    DrawRectangleRounded(r, 0.25f, 6, atual ? hex(0xe0663a) : sobre ? Color{255, 255, 255, 70} : Color{255, 255, 255, 30}); Hud::textoCentro(f.bold, i ? nome(i - 1) : "Jundiaí", r.x + w / 2, r.y + h / 2 - 7, w < 130 ? 12.f : 14.f, RAYWHITE);
-    if (solta && CheckCollisionPointRec(mp, r)) qual = i;
-  }
-  const Rectangle b{W / 2 - 60, H - 44, 120, 34}; DrawRectangleRounded(b, 0.3f, 6, RAYWHITE); Hud::textoCentro(f.bold, "VOLTAR", W / 2, b.y + 9, 15, hex(0x111111));
-  if (qual >= 0) { e.cidade = qual - 1; e.cidades = false; return true; }
-  if (c.voltar || (solta && CheckCollisionPointRec(mp, b))) e.cidades = false;
-  return false;
 }
 
 /** Introdução em cartelas (4 frases, 2,6 s cada, entram e saem suavemente). Devolve true quando acabou (ou tocou para pular). */

@@ -225,8 +225,8 @@ void desenhar(const Ctx &c) {
   const bool guiaTela = cel && guiaAberto; // celular: o Guia ocupa a tela; minimapa, rua e velocímetro saem
   if (!guiaTela && grafo.edges.size() && !c.escondeMinimapa) {
     const float hd = ee.estado == Estado::DIRIGINDO ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
-    if (cel) Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, W - 14 - 60.f, 104 + 60.f, 60.f, c.pontos, c.nPontos, c.busca); // topo, direita, 120 px
-    else Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f, c.pontos, c.nPontos, c.busca);
+    if (cel) Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, W - 14 - 60.f, 104 + 60.f, 60.f, c.pontos, c.nPontos, c.busca, &fontes); // topo, direita, 120 px
+    else Minimapa::desenhar(grafo, transito, foco.x, foco.z, yaw, hd, temMarc, marcX, marcZ, simT, 18 + 105.f, H - 30 - 105.f, 105.f, c.pontos, c.nPontos, c.busca, &fontes);
   }
   if (mapa && !guiaTela) {
     if ((ruaT -= dt) <= 0) { ruaT = 0.5f; const char *n = mapa->nomeRua(foco.x, foco.z); const char *b = mapa->nomeBairro(foco.x, foco.z); if (b) std::snprintf(rua, c.ruaCap, n ? "%s · %s" : "%s", n ? n : b, b); else std::snprintf(rua, c.ruaCap, "%s", n ? n : mapa->nomeCidade()); }

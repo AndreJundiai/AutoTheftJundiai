@@ -7,6 +7,7 @@
 #include "map/Projection.hpp"
 #include "platform/Plataforma.hpp"
 #include "raymath.h"
+#include "ui/Minimapa.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -260,6 +261,11 @@ void Tela::atualizarLugares() {
     double lon, lat; proj.toLonLat(x, z, lon, lat);
     lugX[i] = Merc::x(lon); lugY[i] = Merc::y(lat); lugOk[i] = true;
   }
+  if (float x, z; lugaresIdx.aeroporto(x, z)) { double lon, lat; proj.toLonLat(x, z, lon, lat); aeroX = Merc::x(lon); aeroY = Merc::y(lat); temAero = true; }
+}
+
+void Tela::escolherAeroporto() {
+  escolher(Merc::lon(aeroX), Merc::lat(aeroY), "Aeroporto de Jundiaí", "É daqui que saem as viagens", false); esperaRev = false;
 }
 
 void Tela::desenharLugares(float W, float H) {
@@ -273,6 +279,11 @@ void Tela::desenharLugares(float W, float H) {
       for (int a = 0; a < 8; ++a) { const float an = float(a) * 0.785398f; DrawTextEx(fontes.bold, t, {d.x + 14 + std::cos(an) * 1.4f, d.y - 8 + std::sin(an) * 1.4f}, 13, 0, BRANCO); }
       DrawTextEx(fontes.bold, t, {d.x + 14, d.y - 8}, 13, 0, Color{196, 88, 0, 255});
     }
+  }
+  if (temAero) { // sempre à vista, em qualquer zoom: é de lá que saem as viagens
+    const Vector2 p = telaDe(aeroX, aeroY, W, H); Minimapa::aviao(p, 13.f, est.azul); const char *t = "AEROPORTO";
+    for (int a = 0; a < 8; ++a) { const float an = float(a) * 0.785398f; DrawTextEx(fontes.bold, t, {p.x + 19 + std::cos(an) * 1.6f, p.y - 8 + std::sin(an) * 1.6f}, 15, 0, BRANCO); }
+    DrawTextEx(fontes.bold, t, {p.x + 19, p.y - 8}, 15, 0, Color{20, 84, 170, 255});
   }
   if (zoom < 13.f) return;
   for (int i = 0; i < nLug; ++i) {
@@ -318,6 +329,10 @@ void Tela::desenharBusca(float W, float /*H*/, bool toque) {
     DrawLineEx({lx - 6, ly - 6}, {lx + 6, ly + 6}, 2.2f, CINZA); DrawLineEx({lx - 6, ly + 6}, {lx + 6, ly - 6}, 2.2f, CINZA);
   } else lupa(rLimpar.x + 21, rLimpar.y + 24, 18, est.azul);
   (void)toque;
+  rAero = {0, 0, 0, 0};
+  if (temAero && !mostraRes && !digitando) { // atalho: leva o mapa até o aeroporto
+    rAero = {rBusca.x, rBusca.y + rBusca.height + 8, 142, 40}; cartaoBranco(rAero, 20); Minimapa::aviao({rAero.x + 21, rAero.y + 20}, 10.f, est.azul); DrawTextEx(fontes.bold, "Aeroporto", {rAero.x + 40, rAero.y + 12}, 16, 0, TEXTO);
+  }
   // resultados
   rLista = {0, 0, 0, 0};
   if (!mostraRes) return;
@@ -537,6 +552,7 @@ Acao Tela::quadro(float W, float H, float escala, float dt) {
       else if (dentro(mp, rLimpar) && texto[0] && digitando) { texto[0] = 0; nRes = 0; mostraRes = false; }
       else if (dentro(mp, rLimpar) && texto[0]) tecla("\n");
       else { digitando = true; mostraRes = nRes > 0 || texto[0]; }
+    } else if (temAero && rAero.width > 0 && dentro(mp, rAero)) { naUi = true; escolherAeroporto(); voarPara(selLon, selLat, 15.5f);
     } else if (mostraRes && dentro(mp, rLista)) {
       naUi = true;
       const int i = int((mp.y - rLista.y - 4) / 60.f);
@@ -591,6 +607,8 @@ Acao Tela::quadro(float W, float H, float escala, float dt) {
         const Vector2 dp = telaDe(Merc::x(MapConfig::INICIO_LON), Merc::y(MapConfig::INICIO_LAT), W, H);
         if (std::hypot(dp.x - mp.x, dp.y - mp.y) < 16.f) {
           escolher(MapConfig::INICIO_LON, MapConfig::INICIO_LAT, "Empório Bela Vinha", "Rua do Retiro · onde a história começa", true); esperaRev = false;
+        } else if (const Vector2 ap = telaDe(aeroX, aeroY, W, H); temAero && std::hypot(ap.x - mp.x, ap.y - mp.y) < 24.f) {
+          escolherAeroporto();
         } else if (achou >= 0) {
           const Lugar &l = guia.lugares[std::size_t(achou)];
           char sub[112]; std::snprintf(sub, sizeof sub, "%s · Guia de Jundiaí", l.categoria.c_str());

@@ -1,6 +1,6 @@
 {
   "id": "porto-alegre", "nome": "Porto Alegre", "estado": "Rio Grande do Sul", "pais": "Brasil", "versao": 1, "seed": 51051,
-  "idioma": "pt-BR", "sotaque": "gaúcho", "moeda": {"simbolo": "R$", "porReal": 1.0}, "precos": 1.1, "clima": "subtropical", "fuso": -3, "maoDeDirecao": "direita", "policia": "Brigada", "escala": 0.4,
+  "idioma": "pt-BR", "sotaque": "gaúcho", "moeda": {"simbolo": "R$", "porReal": 1.0}, "precos": 1.1, "clima": "subtropical", "fuso": -3, "maoDeDirecao": "direita", "policia": "Brigada", "distanciaKm": 874, "escala": 0.4,
   "cores": ["#e9dcc3", "#d9c7a3", "#cfd3d1", "#e6c9a8", "#c9b79a", "#f0ece2", "#d8a07a", "#b9c4c9", "#e8d58f", "#c78f6b"],
   "vegetacao": {"rua": 1.7, "flor": "#8f6bb3", "florida": 0.35},
   "relevo": {"base": 3.0, "margem": 260, "morros": [

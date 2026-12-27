@@ -13,7 +13,7 @@
   "fuso": -5,
   "maoDeDirecao": "direita",
   "policia": "Policía",
-  "escala": 0.216,
+  "distanciaKm": 6421, "escala": 0.216,
   "ruas": ["Calle de los Jazmines", "Calle del Malecón Viejo", "Calle de la Ceiba", "Calle del Agave", "Calle de los Nopales", "Calle de la Marimba", "Calle del Tambor", "Calle de las Bugambilias", "Calle de la Palma", "Calle del Colibrí", "Calle de la Fuente", "Calle del Zócalo Chico", "Calle de los Almendros", "Calle de la Guayaba", "Calle del Son", "Calle de la Brisa"],
   "cores": ["#f6c453", "#e8806a", "#7fb8d6", "#f7efe0", "#a8d08d", "#d98cb3", "#e9dcc3"],
   "vegetacao": {"rua": 1.0, "flor": "#d9468f", "florida": 0.25},

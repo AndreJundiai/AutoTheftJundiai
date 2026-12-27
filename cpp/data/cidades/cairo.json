@@ -13,7 +13,7 @@
   "fuso": 2,
   "maoDeDirecao": "direita",
   "policia": "Shurta",
-  "escala": 0.211,
+  "distanciaKm": 10221, "escala": 0.211,
   "ruas": ["Rua Al Nakheel", "Rua Al Yasmin", "Rua Al Bahr", "Rua Al Qamar", "Rua Al Zaytoun", "Rua Al Wardah", "Rua Al Noor", "Rua Al Safsaf", "Rua Al Marjan", "Rua Al Rimal", "Rua Al Hadiqa", "Rua Al Fanar", "Rua Al Nada", "Rua Al Shams", "Rua Al Rumman", "Rua Al Waha"],
   "cores": ["#e3cda4", "#d8bd8e", "#ecdcbc", "#cfae7c", "#f1e6cf"],
   "vegetacao": {"rua": 0.5, "flor": "#d9468f", "florida": 0.1},

@@ -11,14 +11,14 @@
 struct Transicao {
   enum Motivo : int { NADA, DELEGACIA, HOSPITAL, VIAGEM, PORTA, SONO };
   enum Fase : int { PARADA, ESCURECE, ESPERA, CLAREIA };
-  static constexpr float LIMITE = 25.f;
+  static constexpr float LIMITE = 25.f; float limite = LIMITE; // quem leva para mais longe pode esperar mais (vale até a tela clarear)
   Motivo motivo = NADA; Fase fase = PARADA; float preto = 0, t = 0, minimo = 1.6f, vel = 1.3f; char titulo[56] = "", texto[220] = "";
   float x = 0, z = 0; int tipo = -1; bool posto = false; // para onde (tipo de interior, -1 = ao ar livre) e se o jogador já foi colocado lá
   bool ativa() const { return fase != PARADA; }
-  void iniciar(Motivo m, const char *tit, float escurecer, float ficar) { if (ativa()) return; motivo = m; fase = ESCURECE; t = 0; vel = 1.f / std::max(0.1f, escurecer); minimo = ficar; posto = false; std::snprintf(titulo, sizeof titulo, "%s", tit); texto[0] = 0; }
+  void iniciar(Motivo m, const char *tit, float escurecer, float ficar) { if (ativa()) return; motivo = m; fase = ESCURECE; t = 0; vel = 1.f / std::max(0.1f, escurecer); minimo = ficar; posto = false; limite = LIMITE; std::snprintf(titulo, sizeof titulo, "%s", tit); texto[0] = 0; }
   bool update(float dt, bool pronto) {
     if (fase == ESCURECE && (preto = std::min(1.f, preto + dt * vel)) >= 1.f) { fase = ESPERA; t = 0; return true; }
-    if (fase == ESPERA && (t += dt) > minimo && (pronto || t > LIMITE)) fase = CLAREIA;
+    if (fase == ESPERA && (t += dt) > minimo && (pronto || t > limite)) fase = CLAREIA;
     if (fase == CLAREIA && (preto -= dt * 1.4f) <= 0) { preto = 0; fase = PARADA; motivo = NADA; }
     return false;
   }

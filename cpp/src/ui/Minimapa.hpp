@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "render/Hud.hpp"
 class RoadGraph;
 class Traffic;
 /**
@@ -9,9 +10,12 @@ class Traffic;
  */
 namespace Minimapa {
 /** Ponto extra no minimapa (ex.: notícia real): posição no mundo e cor; fica preso na borda se estiver longe. */
-struct Ponto { float x, z; Color c; };
+enum Icone : unsigned char { LOSANGO, AVIAO };
+struct Ponto { float x, z; Color c; Icone icone = LOSANGO; };
+/** Avião visto de cima num disco (o aeroporto), raio `r`: o mesmo no minimapa, no celular e no mapa de partida. */
+void aviao(Vector2 p, float r, Color fundo);
 /** Procura da polícia: círculo na última posição conhecida e policiais a pé. */
 struct Busca { float x = 0, z = 0, r = 0; bool ativa = false; const float *px = nullptr, *pz = nullptr; const bool *act = nullptr; int n = 0; };
 void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT,
-              float cx, float cy, float R, const Ponto *pontos = nullptr, int nPontos = 0, const Busca *busca = nullptr);
+              float cx, float cy, float R, const Ponto *pontos = nullptr, int nPontos = 0, const Busca *busca = nullptr, const Hud::Fontes *fontes = nullptr /* com ela, o aeroporto mostra a distância */);
 }

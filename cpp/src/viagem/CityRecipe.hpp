@@ -25,7 +25,7 @@ struct CityRecipe {
   struct Servico { std::string nome, categoria; float x = 0, z = 0, l = 20, p = 16; int andares = 2; };
   struct Comercio { std::string categoria; int peso = 1; std::vector<std::string> nomes; };
 
-  std::string id, nome, estado, pais, idioma, sotaque, clima, maoDeDirecao, policia, simbolo = "R$"; int versao = 1; std::uint32_t seed = 1; float porReal = 1, precos = 1, fuso = 0, escala = 0.4f;
+  std::string id, nome, estado, pais, idioma, sotaque, clima, maoDeDirecao, policia, simbolo = "R$"; int versao = 1; std::uint32_t seed = 1; float porReal = 1, precos = 1, fuso = 0, escala = 0.4f, distanciaKm = 500 /* de Jundiaí, em linha reta */;
   std::vector<std::string> ruas; // nomes das ruas dos bairros, no idioma do lugar (vazio = os do gerador)
   std::vector<Color> cores; float arvoresRua = 1, florida = 0; Color flor{143, 107, 179, 255};
   float base = 3, margem = 250; std::vector<Morro> morros;

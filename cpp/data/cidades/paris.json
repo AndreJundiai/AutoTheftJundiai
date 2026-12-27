@@ -13,7 +13,7 @@
   "fuso": 1,
   "maoDeDirecao": "direita",
   "policia": "Police",
-  "escala": 0.262,
+  "distanciaKm": 9380, "escala": 0.262,
   "ruas": ["Rue des Lilas", "Rue du Moulin", "Rue de la Fontaine", "Rue des Tilleuls", "Rue du Marché", "Rue des Glycines", "Rue de l'Horloge", "Rue des Peintres", "Rue du Lavoir", "Rue de la Lune", "Rue des Marronniers", "Rue du Pont Neuf Bleu", "Rue des Artisans", "Rue de l'Aube", "Rue du Jardin", "Rue des Hirondelles"],
   "cores": ["#e9e0cc", "#e2d6bd", "#efe8d8", "#d9cdb4", "#e6dcc6"],
   "vegetacao": {"rua": 1.5, "flor": "#e9b8c8", "florida": 0.15},

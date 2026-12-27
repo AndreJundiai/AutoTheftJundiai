@@ -13,7 +13,7 @@
   "fuso": 2,
   "maoDeDirecao": "esquerda",
   "policia": "Police",
-  "escala": 0.221,
+  "distanciaKm": 6386, "escala": 0.221,
   "ruas": ["Banksia Street", "Wattle Street", "Kookaburra Street", "Coral Street", "Jarrah Street", "Lighthouse Street", "Bluegum Street", "Pelican Street", "Boomer Street", "Sandstone Street", "Bottlebrush Street", "Harbour Street", "Protea Street", "Tidewater Street", "Lorikeet Street", "Seagrass Street"],
   "cores": ["#fbf6ea", "#f6d98a", "#f2b8a0", "#a9cfe0", "#e8e2d0", "#c9dcc0"],
   "vegetacao": {"rua": 0.9, "flor": "#8f6bb3", "florida": 0.3},

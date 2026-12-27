@@ -933,10 +933,22 @@ Da mais grave à mais leve:
 ## Rodada 40: sistema de viagem, etapa 1 (receita, gerador e 40 cidades)
 
 - **Como funciona:** cada cidade é uma receita pequena (`cpp/data/cidades/<id>.json`); `viagem/CityGenerator` constrói dela relevo, água, avenidas, ruas, prédios e lojas, sempre iguais para a mesma semente. Trânsito, pessoas, polícia, hospital e lojas são os mesmos sistemas de Jundiaí.
-- **Escolha:** botão CIDADE na tela de título abre a lista. Só em modo de teste (`debug` em `cpp/data/viagem.json`); passagem, voo e jogo salvo são das próximas etapas.
+- **Escolha** (mudou na rodada 41)**:** botão CIDADE na tela de título abre a lista. Só em modo de teste (`debug` em `cpp/data/viagem.json`); passagem, voo e jogo salvo são das próximas etapas.
 - **Primeira viagem grátis** (pedido do dono, no lugar de "só de ida"): ida e volta, com o traslado, para qualquer cidade do Brasil ou do mundo. A cobrança começa na segunda.
 - **Navegador em modo iPhone:** lista, escolha e entrada em Porto Alegre funcionando (148 de 368 MB); foto em `coletados/2026-12-26-viagem-cidades.jpg`.
 - **Porto Alegre** (feita à mão, testada): 3.203 ruas, 13.910 prédios, 738 lugares. O terminal fica a 2.694 m do centro, a 51°; pela distância real, seriam 2.680 m a 51°. Um aeroporto só, na zona norte; nada sobre rua ou água; mureta na orla segura o jogador; hospital e delegacia são os de lá.
 - **Outras 39 cidades** (14 do Brasil e 25 do exterior): montadas por `tools/cidades/gerar.py` a partir de `tabela.py`. Água, parques, nomes de bairros e aeroportos vêm da Overture Maps/OpenStreetMap; morros, dos AWS Terrain Tiles. Todos os aeroportos foram achados no mapa aberto.
 - **NÃO TESTADAS no jogo, a pedido do dono:** as 39. Só o desenho de 24 plantas foi olhado. As pontes (mureta que abre e parapeito) são código novo que Porto Alegre não usa, então também não foram testadas. `atj --teste-viagem` sem id confere todas.
 - **Limites:** só o primeiro aeroporto da lista é construído (Rio: Galeão; Nova York: LaGuardia; Paris: Orly; Londres: City; Roma: Ciampino; São Paulo: Congonhas; Buenos Aires: Aeroparque; Tóquio: Haneda). Os outros estão na receita para a etapa 2. Os nomes das avenidas são reais, mas o traçado é calculado. A mão esquerda (Londres, Tóquio, Sydney, Cidade do Cabo) está só anotada: o trânsito ainda anda pela direita.
+
+## Rodada 41: a cidade se escolhe no aeroporto, e o aeroporto aparece no mapa
+
+- **Pedido do dono:** os outros lugares se acessam dentro do aeroporto, não no começo do jogo; o lugar exato do aeroporto tem de ser fácil de achar no mapa.
+- **O que mudou:** o botão CIDADE saiu do título. No balcão de check-in, "Outras cidades" abre os 40 destinos; a confirmação mostra aeroporto, distância, tempo e preço. Depois, raio-X e portão 1. A cidade é criada durante o voo, com a barra ligada às etapas prontas. A volta se compra no aeroporto de lá. Isso adianta partes das etapas 2, 3 e 4 da viagem.
+- **Mapa:** o aeroporto agora tem um avião em disco azul com a distância no minimapa e no celular, e marcador, botão e busca no mapa de partida.
+- **Defeito achado:** antes de o jogador passar perto do aeroporto, o destino "Aeroporto" do GPS usava o número de outra lista e apontava para o lugar errado. Agora vem direto do índice de lugares, e o teste confere que a porta do terminal está onde o mapa mostra.
+- **Outro defeito achado:** quem começava num endereço mais baixo que o Bela Vinha (como o aeroporto) aparecia caído e quase sem vida: a altura de partida contava como queda. Corrigido em `Player::create`.
+- **Foto:** `coletados/2026-12-27-viagem-aeroporto.jpg`.
+- **Medido (`viagem_passagem`, Porto Alegre):** cidade criada em cerca de 0,3 s, dentro de um voo de 16 s; ida e volta de graça; a segunda ida é cobrada no portão; a cidade sai da memória na volta. A conta (`--teste-viagem`) confere preço, desistência com devolução e o texto do salvo. O preço é base R$ 60 + R$ 0,08 por km: Porto Alegre R$ 130, Tóquio R$ 1.540.
+- **Não testado:** as outras 39 cidades (a pedido do dono) e celular de verdade.
+- **Limites:** o voo sai direto de Jundiaí; faltam o traslado a Viracopos ou Guarulhos, a janela da aproximação e a busca por texto. De uma cidade só se volta para Jundiaí. O salvo guarda a cidade, não a posição nela: reabre no aeroporto.

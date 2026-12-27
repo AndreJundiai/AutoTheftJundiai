@@ -13,7 +13,7 @@
   "fuso": 1,
   "maoDeDirecao": "direita",
   "policia": "Politie",
-  "escala": 0.339,
+  "distanciaKm": 9783, "escala": 0.339,
   "ruas": ["Tulpenstraat", "Molenstraat", "Haringstraat", "Lindenstraat", "Zilverstraat", "Bakkersstraat", "Fietsstraat", "Reigerstraat", "Wilgenstraat", "Kaasstraat", "Schippersstraat", "Klaverstraat", "Zwaanstraat", "Appelstraat", "Brouwersstraat", "Duinenstraat"],
   "cores": ["#a5573f", "#8f4a38", "#b8694c", "#c9b79a", "#7d4334", "#d9cdb4"],
   "vegetacao": {"rua": 1.2, "flor": "#e9b8c8", "florida": 0.2},

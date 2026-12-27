@@ -30,7 +30,7 @@ public:
   static constexpr int CASAS = 5, A_VENDA = 3; // a quarta casa é a que se pode comprar
   enum Dono : int { P_CASA = 2, P_CAMA };      // painéis daqui (o 1 é do hospital)
   AjusteCasas ajuste; Tv tv;
-  bool comprada = false;
+  bool comprada = false, semVenda = false; // semVenda: em outra cidade não há casa à venda
   void criar(const Shader &mundo);
   void descarregar();
   /** Centro das casas: onde o jogo começou, ou o que está no jogo salvo. */

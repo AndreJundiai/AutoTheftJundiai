@@ -4,6 +4,7 @@
 #include "map/Projection.hpp"
 #include "viagem/CityRecipe.hpp"
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
@@ -63,7 +64,7 @@ private:
   bool pertoDaRua(const Predio &q, float folga) const; void lote(const Rua &r, int lado); void servico(const CityRecipe::Servico &s);
   void eRelevo(); void eAvenidas(); void eRuas(); void eMalha(); void eAeroporto(); void ePredios(); void eIndice(); void eConferir();
 
-  const Projection &proj; const CityRecipe R; const std::uint32_t seed; std::uint32_t rng = 1; int feita = 0; float ox = 0, oz = 0;
+  const Projection &proj; const CityRecipe R; const std::uint32_t seed; std::uint32_t rng = 1; std::atomic<int> feita{0} /* a tela lê o progresso enquanto a thread trabalha */; float ox = 0, oz = 0;
   static constexpr float PASSO = 20.f; static constexpr int NG = int(2 * MEIO / PASSO) + 2; std::vector<float> relevo;
   std::vector<Poly> aguas, verdes, campos; std::vector<Seg> segs; std::vector<Rua> malha; std::vector<Predio> casas; std::vector<Lugar> pontos; std::vector<std::string> textos; std::unordered_map<std::string, int> ondeTexto;
   Grade gRua, gCasa; Aerodromo aero; Vector2 term{}; Relatorio rel; std::vector<int> vezLoja; std::vector<Vector2> lojas; int nLoja = 0;

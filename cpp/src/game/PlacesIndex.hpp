@@ -29,6 +29,9 @@ public:
   /** Cidade de viagem ligada: hospital, delegacia e aeroporto passam a ser os dela; os lugares do Guia ficam em Jundiaí. */
   void setCidade(const CityGenerator *c) { cidade = c; }
   bool porNome(int i, float &x, float &z) const;
+  /** Onde fica o aeroporto (o de Jundiaí ou o da cidade de viagem), para os mapas: vale assim que ele é achado, antes do fim da varredura. */
+  bool aeroporto(float &x, float &z) const;
+  const Projection &projecao() const { return proj; }
   void start() { th = std::thread([this] { run(); }); }
   /** Posição (metros locais) do lugar `i` do Guia, se já achado. */
   bool get(int i, float &x, float &z) const;

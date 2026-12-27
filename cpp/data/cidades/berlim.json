@@ -13,7 +13,7 @@
   "fuso": 1,
   "maoDeDirecao": "direita",
   "policia": "Polizei",
-  "escala": 0.203,
+  "distanciaKm": 10233, "escala": 0.203,
   "ruas": ["Lindenstraße", "Birkenstraße", "Mühlenstraße", "Ahornstraße", "Gartenstraße", "Falkenstraße", "Kirschstraße", "Brunnenstraße", "Eichenstraße", "Spatzenstraße", "Rosenstraße", "Laternenstraße", "Kastanienstraße", "Uferstraße", "Bärenstraße", "Sonnenstraße"],
   "cores": ["#d9d6cf", "#c9c4ba", "#b8bcc0", "#e6dfd2", "#cdb79a", "#a9b0b6"],
   "vegetacao": {"rua": 0.9, "flor": "#8f6bb3", "florida": 0.15},

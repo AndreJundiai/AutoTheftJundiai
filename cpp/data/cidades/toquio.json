@@ -13,7 +13,7 @@
   "fuso": 9,
   "maoDeDirecao": "esquerda",
   "policia": "Kobansho",
-  "escala": 0.253,
+  "distanciaKm": 18485, "escala": 0.253,
   "ruas": ["Sakura-dori", "Momiji-dori", "Tsubaki-dori", "Hotaru-dori", "Kawabe-dori", "Matsuba-dori", "Ajisai-dori", "Tsuki-dori", "Hinata-dori", "Kaede-dori", "Suzume-dori", "Minato-dori", "Yanagi-dori", "Koi-dori", "Ume-dori", "Asagao-dori"],
   "cores": ["#e4e4e0", "#cfd2d4", "#d8d0c4", "#bcc2c6", "#efece4", "#c4b8a8"],
   "vegetacao": {"rua": 0.8, "flor": "#f3b7cf", "florida": 0.45},

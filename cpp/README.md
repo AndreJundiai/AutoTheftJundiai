@@ -342,9 +342,16 @@ O teste dos lugares também confere com raios a porta de **todos** os lugares do
 
 ## Viagens: outras cidades (`viagem/`, `data/cidades/`, `data/viagem.json`)
 
-O botão CIDADE da tela de título (modo de teste) abre a lista: Jundiaí e mais 40. Só uma existe por vez.
+A cidade se escolhe **dentro do aeroporto**: balcão de check-in, "Outras cidades", confirmar, raio-X, portão 1. São 40 destinos, e só uma cidade existe por vez, além de Jundiaí. A volta se compra no aeroporto de lá.
 
-- **Receita** (`CityRecipe`): um JSON pequeno por cidade. **Gerador** (`CityGenerator`): constrói tudo dela, em etapas, sempre igual para a mesma semente. **`TravelManager`**: qual está escolhida.
+- **Voo:** a cidade é criada durante o voo (mínimo de 15 s), com a barra ligada às etapas prontas. Só pousa com ela pronta; se não ficar, o avião volta e o dinheiro é devolvido.
+- **Preço** (`preco` em `data/viagem.json`): base + valor por km, cobrado no portão. `distanciaKm` de cada receita vem de `tools/cidades/distancia.py`; rode depois do `gerar.py`.
+- **Procurado pela polícia não embarca.** Casa, carros e história esperam em Jundiaí. O salvo guarda cidade, passagem e volta grátis; ao reabrir, o jogo começa no aeroporto daquela cidade.
+- **No mapa:** avião branco em disco azul, com a distância, no minimapa e no celular (`Minimapa::aviao`); no mapa de partida, marcador e botão "Aeroporto". O lugar vem de `PlacesIndex::aeroporto`, em tempo de execução.
+- **Teste da viagem inteira:** `ATJ_PASSAGEM_TESTE=porto-alegre ./atj --teste-mapa 900 <pasta>` (ctest `viagem_passagem`).
+
+
+- **Receita** (`CityRecipe`): um JSON pequeno por cidade. **Gerador** (`CityGenerator`): constrói tudo dela, em etapas, sempre igual para a mesma semente. **`TravelManager`**: passagem, preço, voo e o que fica no salvo.
 - **Nova cidade:** acrescente uma entrada em `tools/cidades/tabela.py`, rode `python3 tools/cidades/gerar.py cpp/data/cidades <id>` e ponha o id em `data/viagem.json`.
 - **Conferir:** `./atj --teste-viagem [id]` (só a conta, sem janela; sem id, todas). Jogar direto: `ATJ_CIDADE=<id> ./atj`.
 - **Regra do dono:** a primeira viagem é grátis, ida e volta, para qualquer cidade do mundo; a cobrança começa na segunda.

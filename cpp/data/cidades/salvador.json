@@ -13,7 +13,7 @@
   "fuso": -3,
   "maoDeDirecao": "direita",
   "policia": "Polícia",
-  "escala": 0.171,
+  "distanciaKm": 1440, "escala": 0.171,
   "ruas": ["Rua do Sol", "Rua dos Coqueiros", "Rua da Maré", "Rua das Jangadas", "Rua do Farol", "Rua da Rendeira", "Rua do Cajueiro", "Rua da Ladeira", "Rua dos Navegantes", "Rua da Conceição Velha", "Rua do Mangue", "Rua das Dunas", "Rua da Ciranda", "Rua do Mercado", "Rua da Brisa", "Rua dos Pescadores"],
   "cores": ["#f6c453", "#e8806a", "#7fb8d6", "#f7efe0", "#a8d08d", "#d98cb3", "#e9dcc3"],
   "vegetacao": {"rua": 1.0, "flor": "#d9468f", "florida": 0.25},

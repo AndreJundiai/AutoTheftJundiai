@@ -13,7 +13,7 @@
   "fuso": -3,
   "maoDeDirecao": "direita",
   "policia": "Policía",
-  "escala": 0.216,
+  "distanciaKm": 1584, "escala": 0.216,
   "ruas": ["Calle de los Tilos", "Calle del Puerto", "Calle de la Luna", "Calle del Arroyo", "Calle de las Rosas", "Calle del Molino", "Calle de los Jacarandás", "Calle del Tranvía", "Calle de la Loma", "Calle del Mercado", "Calle de los Faroles", "Calle del Sauce", "Calle de la Ribera", "Calle de las Artes", "Calle del Sur", "Calle de la Estación"],
   "cores": ["#e6ddca", "#d9ccb0", "#c9c4ba", "#efe6d4", "#bfb39b", "#d8b48a"],
   "vegetacao": {"rua": 1.6, "flor": "#8f6bb3", "florida": 0.45},

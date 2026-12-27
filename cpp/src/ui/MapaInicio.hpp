@@ -87,7 +87,8 @@ private:
   double vooX = 0, vooY = 0; float vooZ = 0, vooT = -1;
   // demo
   float demoT = 0; int demoPasso = 0; const char *foto = nullptr; bool demoOn = false;
-  Rectangle rBusca{}, rCartao{}, rJogar{}, rDom{}, rMais{}, rMenos{}, rVoltar{}, rLimpar{}, rLista{};
+  Rectangle rBusca{}, rCartao{}, rJogar{}, rDom{}, rMais{}, rMenos{}, rVoltar{}, rLimpar{}, rLista{}, rAero{};
+  double aeroX = 0, aeroY = 0; bool temAero = false; void escolherAeroporto(); // o aeroporto (Web Mercator), assim que o índice o acha
   float ultW = 0, ultH = 0;
   float esc = 1.f; // escala da interface (pontos → pixels)
 };

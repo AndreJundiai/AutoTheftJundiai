@@ -13,7 +13,7 @@
   "fuso": 0,
   "maoDeDirecao": "direita",
   "policia": "Polícia",
-  "escala": 0.4,
+  "distanciaKm": 7926, "escala": 0.4,
   "ruas": ["Rua do Alecrim Velho", "Rua das Gaivotas", "Rua dos Azulejos", "Rua do Fado", "Rua da Saudade", "Rua das Sardinheiras", "Rua do Cais", "Rua da Calçada", "Rua dos Navegadores", "Rua do Limoeiro", "Rua da Guitarra", "Rua do Moinho", "Rua das Varinas", "Rua do Miradouro", "Rua das Janelas Verdes Claras", "Rua do Poço"],
   "cores": ["#fbf6ea", "#f6d98a", "#f2b8a0", "#a9cfe0", "#e8e2d0", "#c9dcc0"],
   "vegetacao": {"rua": 0.9, "flor": "#8f6bb3", "florida": 0.3},

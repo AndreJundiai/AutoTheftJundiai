@@ -297,6 +297,10 @@ foreach(t "porto-alegre,900,ATJ_VIAGEM_TESTE=1" "porto-alegre-hospital,400,ATJ_H
   add_test(NAME viagem_${nome} COMMAND atj --teste-mapa ${seg} ${CMAKE_BINARY_DIR}/teste-viagem-${nome})
   set_tests_properties(viagem_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_CIDADE=porto-alegre;ATJ_HORA=12;ATJ_QUALIDADE=2;ATJ_TELA=960x540;ATJ_SEM_DESENHO=1;${var}" TIMEOUT 600)
 endforeach()
+# a viagem inteira a partir de Jundiaí: balcão, raio-X, embarque, voo com a cidade sendo criada, volta grátis e a segunda viagem paga
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-viagem-passagem)
+add_test(NAME viagem_passagem COMMAND atj --teste-mapa 900 ${CMAKE_BINARY_DIR}/teste-viagem-passagem)
+set_tests_properties(viagem_passagem PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_PASSAGEM_TESTE=porto-alegre;ATJ_HORA=12;ATJ_QUALIDADE=2;ATJ_TELA=960x540;ATJ_SEM_DESENHO=1" TIMEOUT 600)
 foreach(final bom ruim)
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-caso-${final})
   add_test(NAME caso_${final} COMMAND atj --teste-mapa 1800 ${CMAKE_BINARY_DIR}/teste-caso-${final})

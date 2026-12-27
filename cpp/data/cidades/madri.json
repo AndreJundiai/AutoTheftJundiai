@@ -13,7 +13,7 @@
   "fuso": 1,
   "maoDeDirecao": "direita",
   "policia": "Policía",
-  "escala": 0.27,
+  "distanciaKm": 8365, "escala": 0.27,
   "ruas": ["Calle de los Naranjos", "Calle del Olivar", "Calle de la Fuente", "Calle del Reloj", "Calle de los Artesanos", "Calle de la Estrella", "Calle del Almendro", "Calle de los Libreros", "Calle de la Rosa", "Calle del Pozo", "Calle del Jardín", "Calle de la Muralla", "Calle de las Cadenas", "Calle del Teatro Viejo", "Calle de los Plateros", "Calle de la Paloma"],
   "cores": ["#f7ead0", "#f2c9a1", "#e9b27a", "#fbf6ea", "#e8a48c", "#d9c7a3"],
   "vegetacao": {"rua": 1.0, "flor": "#8f6bb3", "florida": 0.2},

@@ -18,6 +18,8 @@ public:
   struct Vaga { float x = 0, y = 0, z = 0, yaw = 0, u = 0; };
   AjusteCampo aj;
   void criar(const Shader &mundo); void descarregar(Physics &phys);
+  /** O jogador foi para outra cidade: esquece esta pista; a de lá é procurada do zero. */
+  void esquecer(Physics &phys) { soltar(phys); L = 0; sent = 1; conferir = soma = 0; }
   /** Uma vez por segundo: monta quando chega perto, solta quando vai longe. (tx, tz): o terminal, para escolher as vagas perto dele. */
   void procurar(float px, float pz, const Aerodromo *a, float tx, float tz, const Streamer &mapa, Physics &phys);
   bool pronto() const { return L > 0 && malha.vertexCount > 0; }

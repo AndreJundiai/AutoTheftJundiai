@@ -13,7 +13,7 @@
   "fuso": -3,
   "maoDeDirecao": "direita",
   "policia": "Polícia",
-  "escala": 0.4,
+  "distanciaKm": 829, "escala": 0.4,
   "ruas": ["Rua dos Ipês", "Rua do Cerrado", "Rua das Araras", "Rua do Pequi", "Rua dos Buritis", "Rua da Boiada", "Rua das Emas", "Rua do Planalto", "Rua da Seriema", "Rua das Gabirobas", "Rua do Lobo-Guará", "Rua da Viola", "Rua do Ribeirão", "Rua das Veredas", "Rua da Chapada", "Rua dos Girassóis"],
   "cores": ["#f3f1ea", "#e8e4d8", "#dcdfe0", "#f0e6d2", "#cfd8d4"],
   "vegetacao": {"rua": 1.4, "flor": "#e8c530", "florida": 0.35},

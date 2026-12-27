@@ -13,7 +13,7 @@
 #include <array>
 #include <string>
 #include <vector>
-class PlacesIndex;
+class PlacesIndex; class TravelManager;
 /**
  * AEROPORTO: o terminal (gente, painel de voos, check-in, raio-X, embarque, esteira), a viagem de avião com cena do voo, a pilotagem do avião e do
  * helicóptero do hangar (compra ou aula) e os três trabalhos. Onde fica: o aeroporto do mapa. Textos, preços e destinos: data/aeroporto.json.
@@ -21,7 +21,7 @@ class PlacesIndex;
  */
 class Aeroporto {
 public:
-  static constexpr int PORTA = 7; enum Dono : int { P_PASSAGEM = 5, P_HANGAR, P_LOJA, P_TRABALHO };
+  static constexpr int PORTA = 7; enum Dono : int { P_PASSAGEM = 5, P_HANGAR, P_LOJA, P_TRABALHO, P_VIAGEM };
   enum Trabalho : int { SEM, BAGAGEM, CARGA_IDA, CARGA_VOLTA }; enum Viagem : int { V_NADA, V_CENA /* escurecendo para a cena */, V_VOANDO, V_CHEGADA /* escurecendo para o destino */ };
   /** O que o aeroporto mexe além do que está em Vivo. */
   struct Mundo { Wanted &w; EnterExit &ee; const Guia &guia; const PlacesIndex &idx; Hospital &hosp; const Streamer *mapa; };
@@ -45,12 +45,18 @@ public:
   /** Destino do trabalho de carga. */
   bool marcador(float &x, float &z) const;
   std::array<bool, 16> semVaga{}; // carro parado que ficaria na frente de uma porta
-  /** Numa cidade de viagem: o terminal tem o nome de lá, e o balcão ainda não vende passagem (as viagens entre cidades têm sistema próprio). */
-  void naCidade(const std::string &nome) { nm = nome; foraDeCasa = true; destinos.clear(); cargaLugares.clear(); } bool foraDeCasa = false;
+  // ---- viagem para outra cidade (viagem/TravelManager): o balcão vende, o voo é daqui, e o laço do jogo troca o mundo de lugar quando `trocouDeCidade`
+  void ligar(TravelManager &t) { tm = &t; }
+  /** O jogador está em outra cidade (`nome` do aeroporto de lá) ou de volta a Jundiaí (vazio): terminal e pista são procurados de novo. */
+  void mudar(const std::string &nome, Physics &phys, Portas &portas); bool foraDeCasa = false;
+  bool pedeLista = false, trocouDeCidade = false; // o jogo lê e limpa: abrir a lista de cidades · tela preta, desembarcou em outra cidade
+  /** Destino tocado na lista: mostra aeroporto, distância e preço e pede a confirmação. */
+  void confirmar(int cidade, Vivo &v);
+  bool temPassagem() const;
   void chamarTaxi() { trazTaxi = taxista = true; } bool tirarTaxi() { const bool q = trazTaxi; trazTaxi = false; return q; } bool taxista = false; // o jogo traz um táxi de verdade para a porta e liga o taxímetro
   Vector3 vagaDoTaxi(float &yaw) const { yaw = l.yaw + PI * 0.5f; const float z = l.calcada + 2.7f, u = -1.5f; return {l.x + std::cos(l.yaw) * u + std::sin(l.yaw) * z, l.y, l.z - std::sin(l.yaw) * u + std::cos(l.yaw) * z}; }
   // salvo
-  int liberado = 0 /* 1 avião, 2 helicóptero */, passagem = -1; const char *nomePassagem() const { return passagem >= 0 && passagem < int(destinos.size()) ? destinos[std::size_t(passagem)].nome.c_str() : ""; }
+  int liberado = 0 /* 1 avião, 2 helicóptero */, passagem = -1; const char *nomePassagem() const;
   void horaDoVoo(const Vivo &v, int k, int &h, int &min) const { const int t = (int((float(v.dia) * 24.f + v.hora) * 60.f) / cada + 1 + k) * cada; h = t / 60 % 24; min = t % 60; }
   int trabalho = SEM, entregues = 0, cargas = 0, viagens = 0, avisos = 0; float pistaT = 0; bool aula = false; // avisos: invasões da pista
   bool trocouRoupa = false, caiu = false; // o jogo lê e limpa
@@ -58,7 +64,8 @@ public:
 private:
   struct Destino { std::string lugar, nome; float preco = 0, horas = 0.5f; int guia = -1; };
   struct Nave { Vector3 p{}; float yaw = 0; bool fora = false; }; // onde ficou parada, se não está na vaga
-  std::string nm = "Aeroporto"; std::vector<std::string> busca, outros, cargaLugares; std::vector<Destino> destinos; std::array<std::vector<std::string>, 5> falas; int cada = 30;
+  TravelManager *tm = nullptr; int querIr = -1, falou = 0; void balcao(Vivo &v, Mundo &m);
+  std::string nm = "Aeroporto", nmDaqui; std::vector<std::string> busca, outros, cargaLugares; std::vector<Destino> destinos; std::array<std::vector<std::string>, 5> falas; int cada = 30;
   float pAviao = 2500, pHeli = 3800, pAula = 180, pLanche = 14, pSuco = 9, pCamiseta = 45, gMala = 14, gBonus = 40, gCarga = 260;
   Parede::Lugar l; int tentativas = 0; float esperou = 0, ax = 0, az = 0; bool procurou = false, trazTaxi = false; JPH::BodyID corpos; Mesh fachada{}, malinha[3]{}; Material mat{}; RenderTexture2D tela{}; float tTela = 0;
   std::array<Nave, 2> naves{}; int noHangar = 0; // em qual aeronave o painel foi aberto

@@ -13,7 +13,7 @@
   "fuso": 1,
   "maoDeDirecao": "direita",
   "policia": "Polizia",
-  "escala": 0.266,
+  "distanciaKm": 9461, "escala": 0.266,
   "ruas": ["Via dei Pini", "Via della Fontana", "Via degli Aranci", "Via del Forno", "Via delle Rose", "Via dei Vasai", "Via del Portico", "Via della Luna", "Via degli Ulivi", "Via del Gelsomino", "Via dei Mercanti", "Via della Torre Bassa", "Via del Pozzo", "Via delle Rondini", "Via dei Fiori", "Via del Melograno"],
   "cores": ["#f7ead0", "#f2c9a1", "#e9b27a", "#fbf6ea", "#e8a48c", "#d9c7a3"],
   "vegetacao": {"rua": 1.0, "flor": "#8f6bb3", "florida": 0.2},

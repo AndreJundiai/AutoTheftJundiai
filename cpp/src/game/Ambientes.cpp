@@ -29,6 +29,7 @@ void Ambientes::descarregar() { for (Mesh &m : folha) if (m.vertexCount) { Unloa
 void Ambientes::procurar(float px, float pz, const Streamer &mapa, const RoadGraph &g, const Physics &phys, Portas &portas) {
   bool procurou = false;
   for (int i = 0; i < CASAS; ++i) {
+    if (semVenda && i == A_VENDA) { portas.p[std::size_t(1 + i)].ok = false; continue; }
     Casa &c = casas[std::size_t(i)]; const float a = 0.6f + float(i) * 2.f * PI / float(CASAS), r = ajuste.raio + ajuste.passoRaio * float((i * 2) % CASAS), alvoX = ax + std::sin(a) * r, alvoZ = az + std::cos(a) * r;
     if (!c.ok && !procurou && std::hypot(alvoX - px, alvoZ - pz) < 180.f && mapa.ready(alvoX, alvoZ)) {
       procurou = true; // uma por segundo: raios na parede, pela calçada, cada vez mais longe do ponto pedido

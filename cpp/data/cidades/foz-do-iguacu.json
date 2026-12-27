@@ -13,7 +13,7 @@
   "fuso": -3,
   "maoDeDirecao": "direita",
   "policia": "Polícia",
-  "escala": 0.305,
+  "distanciaKm": 822, "escala": 0.305,
   "ruas": ["Rua das Araucárias", "Rua do Pinhão", "Rua da Serra", "Rua das Hortênsias", "Rua dos Imigrantes", "Rua da Geada", "Rua das Cerejeiras", "Rua da Colônia", "Rua da Gralha Azul", "Rua do Chafariz", "Rua das Camélias", "Rua do Moinho", "Rua dos Tropeiros", "Rua da Ponte", "Rua das Bromélias", "Rua do Mirante"],
   "cores": ["#efe3c8", "#d8c3a0", "#b5563f", "#e4e6e2", "#c9d3cc", "#d7a86e"],
   "vegetacao": {"rua": 1.5, "flor": "#e8c530", "florida": 0.2},

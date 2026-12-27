@@ -13,7 +13,7 @@
   "fuso": -3,
   "maoDeDirecao": "direita",
   "policia": "Polícia",
-  "escala": 0.4,
+  "distanciaKm": 2423, "escala": 0.4,
   "ruas": ["Rua do Rio", "Rua das Seringueiras", "Rua dos Igarapés", "Rua da Samaúma", "Rua do Açaí", "Rua das Castanheiras", "Rua do Porto", "Rua da Vitória-Régia", "Rua dos Botos", "Rua da Ribeira", "Rua do Buriti", "Rua das Andirobas", "Rua dos Remos", "Rua da Várzea", "Rua do Trapiche", "Rua das Garças"],
   "cores": ["#f6c453", "#e8806a", "#7fb8d6", "#f7efe0", "#a8d08d", "#d98cb3", "#e9dcc3"],
   "vegetacao": {"rua": 1.0, "flor": "#d9468f", "florida": 0.25},

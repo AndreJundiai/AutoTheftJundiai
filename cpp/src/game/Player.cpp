@@ -40,7 +40,7 @@ void Player::create(Physics &phys, RVec3 pos) {
   s.mMaxSlopeAngle = DegreesToRadians(50.f);
   s.mSupportingVolume = Plane(Vec3::sAxisY(), -R);
   ch = new CharacterVirtual(&s, pos, Quat::sIdentity(), 0, &phys.sys);
-  antes = visivel = {float(pos.GetX()), float(pos.GetY()), float(pos.GetZ())};
+  antes = visivel = {float(pos.GetX()), float(pos.GetY()), float(pos.GetZ())}; topo = antes.y; // sem isto, começar abaixo da altura 0 contava como queda
 }
 
 void Player::ligar(Multidao *m) { md = m; tipo = m ? m->indice("andre") : -1; if (tipo < 0) md = nullptr; }

@@ -45,6 +45,12 @@ bool PlacesIndex::porNome(int i, float &x, float &z) const {
   std::lock_guard<std::mutex> lk(m); const P &p = nom[std::size_t(i)].p; if (p.ok) { x = p.x; z = p.z; } return p.ok;
 }
 
+bool PlacesIndex::aeroporto(float &x, float &z) const {
+  if (cidade.load() || fin) return porNome(aeroI, x, z);
+  if (aeroI < 0 || aeroI >= int(nom.size())) return false;
+  std::lock_guard<std::mutex> lk(m); const P &p = nom[std::size_t(aeroI)].p; if (p.ok) { x = p.x; z = p.z; } return p.ok;
+}
+
 void PlacesIndex::run() {
   Alloc::threadDeFundo();
   PMTiles pm(MapConfig::overtureUrl("places"), "overture/places");

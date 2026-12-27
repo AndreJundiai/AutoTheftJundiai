@@ -13,7 +13,7 @@
   "fuso": -4,
   "maoDeDirecao": "direita",
   "policia": "Policía",
-  "escala": 0.274,
+  "distanciaKm": 2581, "escala": 0.274,
   "ruas": ["Calle de los Cóndores", "Calle del Cerro", "Calle de la Quebrada", "Calle de los Alerces", "Calle del Sol", "Calle de la Vicuña", "Calle del Mar", "Calle de las Terrazas", "Calle de los Molles", "Calle del Mirador", "Calle de la Cantuta", "Calle del Viento", "Calle de los Olivos", "Calle de la Plata", "Calle del Huerto", "Calle de la Ermita"],
   "cores": ["#d9d6cf", "#c9c4ba", "#b8bcc0", "#e6dfd2", "#cdb79a", "#a9b0b6"],
   "vegetacao": {"rua": 0.9, "flor": "#8f6bb3", "florida": 0.15},

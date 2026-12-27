@@ -13,7 +13,7 @@
   "fuso": -8,
   "maoDeDirecao": "direita",
   "policia": "Police",
-  "escala": 0.204,
+  "distanciaKm": 10388, "escala": 0.204,
   "ruas": ["Maple Street", "Harbor Street", "Juniper Street", "Elm Street", "Sunset Hill Street", "Copper Street", "Willow Street", "Lantern Street", "Magnolia Street", "Foundry Street", "Cedar Street", "Orchard Row Street", "Sycamore Street", "Beacon Street", "Chestnut Street", "Riverbend Street"],
   "cores": ["#f0e3c0", "#b9cfd8", "#e8b4a0", "#c9d8b8", "#d8c8e0", "#fbf6ea"],
   "vegetacao": {"rua": 0.8, "flor": "#e9b8c8", "florida": 0.15},

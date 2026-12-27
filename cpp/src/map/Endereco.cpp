@@ -234,6 +234,9 @@ void BuscaEndereco::fazerBusca(const std::string &q0) {
   }
   const std::string qa = Guia::semAcento(q0);
   // 1) lugares do Guia de Jundiaí (os do jogo) cujo nome tem o texto
+  if (float x, z; lugares && proj && qa.size() >= 4 && std::string("aeroporto de jundiai").find(qa) != std::string::npos && lugares->aeroporto(x, z) && n < 3) {
+    Resultado &r = out[n++]; proj->toLonLat(x, z, r.lon, r.lat); copiar(r.titulo, sizeof r.titulo, std::string("Aeroporto de Jundiaí")); std::snprintf(r.sub, sizeof r.sub, "Viagens para outras cidades"); r.exato = true;
+  }
   if (guia && lugares && proj && qa.size() >= 3)
     for (std::size_t i = 0; i < guia->lugares.size() && n < 3; ++i) {
       const Lugar &l = guia->lugares[i];

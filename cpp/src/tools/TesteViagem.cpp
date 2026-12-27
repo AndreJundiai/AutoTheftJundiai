@@ -25,5 +25,12 @@ int testeViagem(const std::string &configuracao, const std::string &pastaCidades
       std::printf("  %s (%s): %.0f m a %.0f graus; na escala da cidade deveria ser %.0f m a %.0f graus%s\n", ae.nome.c_str(), ae.codigo.c_str(), double(d), double(g), double(real), double(ae.direcao), ae.confirmado ? "" : " [NAO CONFIRMADO]");
       ok(std::fabs(dif) < 12.f && std::fabs(d - real) < real * 0.15f, "aeroporto na direcao e na distancia certas"); }
   }
+  { // passagem, preço, primeira viagem grátis, desistência e jogo salvo
+    TravelManager t; t.carregar(configuracao, pastaCidades); const int a = t.acharId("porto-alegre"), b = t.acharId("toquio"); std::printf("passagem: Porto Alegre R$ %.0f e Toquio R$ %.0f depois da primeira\n", double(t.config.precoBase + t.config.precoPorKm * t.km(a)), double(t.config.precoBase + t.config.precoPorKm * t.km(b)));
+    const auto espera = [&] { while (!t.destinoPronto()) t.passo(); }; ok(t.preco(a) <= 0 && t.preco(b) <= 0, "1a ida gratis para qualquer cidade"); t.comprar(a); ok(t.salvo() == "-,0,0,porto-alegre", "passagem no salvo"); t.embarcou(p, 0); ok(t.salvo() == "-,0,0,porto-alegre", "no meio do voo vale o de antes"); (void)t.cancelou(); ok(t.preco(b) <= 0 && t.bilhete() == TravelManager::NENHUMA, "voo cancelado: a gratuidade volta");
+    while (!t.liberar()) {} t.comprar(a); t.embarcou(p, 0); espera(); t.chegou(); ok(t.aqui() == a && t.preco(TravelManager::JUNDIAI) <= 0, "a volta da 1a viagem e gratis"); const std::string s = t.salvo(); TravelManager u; u.carregar(configuracao, pastaCidades); u.abrir(s); ok(u.aqui() == a && u.salvo() == s && u.preco(TravelManager::JUNDIAI) <= 0, "reabrir o jogo: mesma cidade e volta gratis");
+    t.comprar(TravelManager::JUNDIAI); t.embarcou(p, 0); ok(t.destinoPronto(), "Jundiai esta sempre pronta"); t.chegou(); ok(t.liberar() && !t.cidade(), "cidade fora da memoria"); ok(t.preco(a) > 0 && t.preco(b) > t.preco(a), "a 2a viagem e cobrada, e mais longe custa mais");
+    t.comprar(b); t.embarcou(p, t.preco(b)); ok(t.pagoNoVoo() > 0 && t.cancelou() > 0, "desistencia devolve o dinheiro"); u.abrir("lixo"); ok(u.aqui() == TravelManager::JUNDIAI, "salvo de antes das viagens: Jundiai"); while (!t.liberar()) {}
+  }
   std::printf("%s\n", falhas ? "REPROVADO" : "APROVADO"); return falhas != 0;
 }

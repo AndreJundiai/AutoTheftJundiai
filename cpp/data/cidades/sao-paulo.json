@@ -13,7 +13,7 @@
   "fuso": -3,
   "maoDeDirecao": "direita",
   "policia": "Polícia",
-  "escala": 0.4,
+  "distanciaKm": 48, "escala": 0.4,
   "ruas": ["Rua das Palmeiras", "Rua do Mirante", "Rua das Acácias", "Rua da Fonte", "Rua do Sol", "Rua dos Ipês", "Rua da Ladeira", "Rua da Praça", "Rua das Flores", "Rua do Cruzeiro", "Rua da Alvorada", "Rua dos Pinheiros", "Rua do Comércio", "Rua da Paz", "Rua das Laranjeiras", "Rua do Bosque"],
   "cores": ["#d9d6cf", "#c9c4ba", "#b8bcc0", "#e6dfd2", "#cdb79a", "#a9b0b6"],
   "vegetacao": {"rua": 0.9, "flor": "#8f6bb3", "florida": 0.15},

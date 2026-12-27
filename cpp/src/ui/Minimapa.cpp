@@ -3,7 +3,9 @@
 #include "ai/Traffic.hpp"
 #include "render/Hud.hpp"
 #include "raylib.h"
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace Minimapa {
 namespace {
@@ -24,9 +26,13 @@ bool cortaCirculo(Vector2 &p, Vector2 &q, Vector2 c, float R) {
   p = a; q = b; return true;
 }
 }
+void aviao(Vector2 p, float r, Color fundo) {
+  DrawCircleV(p, r + 1.6f, WHITE); DrawCircleV(p, r, fundo); const float k = r / 9.f; const auto q = [&](float x, float y) { return Vector2{p.x + x * k, p.y + y * k}; };
+  DrawLineEx(q(0, -6.4f), q(0, 5.6f), 2.2f * k, WHITE); Hud::tri(q(0, -2.6f), q(-6.6f, 2.2f), q(0, 1.2f), WHITE); Hud::tri(q(0, -2.6f), q(0, 1.2f), q(6.6f, 2.2f), WHITE); Hud::tri(q(0, 3.4f), q(-2.9f, 6.2f), q(0, 5.6f), WHITE); Hud::tri(q(0, 3.4f), q(0, 5.6f), q(2.9f, 6.2f), WHITE);
+}
 /** Minimapa REDONDO (como o do jogo JS): ruas reais girando com a câmera, viaturas piscando, alvo e destino. */
 void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float yaw, float heading, bool temMarc, float mx, float mz, float simT,
-                     float cx, float cy, float R, const Ponto *pontos, int nPontos, const Busca *busca) {
+                     float cx, float cy, float R, const Ponto *pontos, int nPontos, const Busca *busca, const Hud::Fontes *fontes) {
   const float k = R / 240.f, cs = std::cos(yaw), sn = std::sin(yaw);
   auto tela = [&](float x, float z) { const float dx = x - px, dz = z - pz; return Vector2{cx + (dx * cs - dz * sn) * k, cy + (dx * sn + dz * cs) * k}; };
   const Vector2 C{cx, cy};
@@ -57,6 +63,11 @@ void desenhar(const RoadGraph &g, const Traffic &tr, float px, float pz, float y
     Vector2 p = tela(pontos[i].x, pontos[i].z);
     const float dx = p.x - cx, dy = p.y - cy, d = std::sqrt(dx * dx + dy * dy), Rm = R - 7;
     if (d > Rm) { p.x = cx + dx / d * Rm; p.y = cy + dy / d * Rm; }
+    if (pontos[i].icone == AVIAO) { // aeroporto: sempre no mapa; na borda, com a distância
+      aviao(p, 9.f, pontos[i].c); if (const float m = std::hypot(pontos[i].x - px, pontos[i].z - pz); fontes && m > 60.f) { char b[24]; if (m < 950.f) std::snprintf(b, sizeof b, "%.0f m", double(m)); else std::snprintf(b, sizeof b, "%.1f km", double(m) * 0.001);
+        const float w = Hud::largura(fontes->bold, b, 12), cxT = p.x + (cx - p.x) * (d > 1.f ? 24.f / std::max(d, 24.f) : 0.f), yT = p.y + (p.y > cy ? -23.f : 10.f); DrawRectangleRounded({cxT - w * 0.5f - 4, yT, w + 8, 15}, 0.5f, 4, Color{12, 30, 56, 225}); Hud::texto(fontes->bold, b, cxT - w * 0.5f, yT + 1.f, 12, WHITE, false); }
+      continue;
+    }
     const float r = 5.f + (int(simT * 2) % 2 ? 1.f : 0.f);
     DrawPoly(p, 4, r + 1.5f, 0, Color{20, 20, 20, 255});
     DrawPoly(p, 4, r, 0, pontos[i].c);

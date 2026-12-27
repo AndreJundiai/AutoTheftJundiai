@@ -13,7 +13,7 @@
   "fuso": 0,
   "maoDeDirecao": "esquerda",
   "policia": "Police",
-  "escala": 0.301,
+  "distanciaKm": 9474, "escala": 0.301,
   "ruas": ["Bramble Road", "Station Road", "Vicarage Road", "Mill Road", "Rosemary Road", "Chapel Road", "Foxglove Road", "Tanner Road", "Orchard Road", "Barley Road", "Kingfisher Road", "Weaver Road", "Primrose Road", "Cobbler Road", "Heron Road", "Bellmaker Road"],
   "cores": ["#a5573f", "#8f4a38", "#b8694c", "#c9b79a", "#7d4334", "#d9cdb4"],
   "vegetacao": {"rua": 1.2, "flor": "#e9b8c8", "florida": 0.2},
