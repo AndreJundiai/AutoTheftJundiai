@@ -8,8 +8,8 @@
 #include <new>
 #if defined(__linux__) && !defined(__ANDROID__) // Android: sem execinfo (o rastreamento é só para os testes no PC)
 #define ATJ_RASTRO 1
-#include <dlfcn.h>
 #include <execinfo.h>
+#include <link.h>
 #include <pthread.h>
 #include <signal.h>
 #include <unistd.h>
@@ -61,12 +61,24 @@ static void guardar() {
  * LLVM, que usa o nosso operator new)? Conta à parte: não é código do jogo. Só com vigiarDriver() ligado (testes).
  */
 static bool gVigiar = false;
+#if defined(ATJ_RASTRO)
+// Onde o driver está na memória, lido uma vez: perguntar ao dladdr em cada alocação percorria a tabela de símbolos do LLVM
+// inteira, e compilar UM desenho novo (sem o cache do Mesa, como no GitHub) passava de 30 s.
+struct Faixa { std::uintptr_t de, ate; };
+static Faixa gFaixas[16]; static int gNumFaixas = 0;
+static int acharDriver(dl_phdr_info *i, std::size_t, void *) {
+  if (!i->dlpi_name || !(std::strstr(i->dlpi_name, "libgallium") || std::strstr(i->dlpi_name, "libLLVM"))) return 0;
+  for (int k = 0; k < i->dlpi_phnum && gNumFaixas < 16; ++k)
+    if (const auto &h = i->dlpi_phdr[k]; h.p_type == PT_LOAD && (h.p_flags & PF_X)) gFaixas[gNumFaixas++] = {i->dlpi_addr + h.p_vaddr, i->dlpi_addr + h.p_vaddr + h.p_memsz};
+  return 0;
+}
+#endif
 static bool doDriver() {
 #if defined(ATJ_RASTRO)
   if (!gVigiar || tDentro) return false;
   tDentro = true;
   void *fr[24]; const int n = backtrace(fr, 24); bool sim = false;
-  for (int i = 0; i < n && !sim; ++i) { Dl_info d; sim = dladdr(fr[i], &d) && d.dli_fname && (std::strstr(d.dli_fname, "libgallium") || std::strstr(d.dli_fname, "libLLVM")); }
+  for (int i = 0; i < n && !sim; ++i) for (int k = 0; k < gNumFaixas && !sim; ++k) sim = std::uintptr_t(fr[i]) >= gFaixas[k].de && std::uintptr_t(fr[i]) < gFaixas[k].ate;
   tDentro = false;
   return sim;
 #else
@@ -152,7 +164,12 @@ void install() {
 void threadDeFundo() { tFundo = true; Plataforma::prioridadeBaixa(); }
 std::uint64_t count() { return gCount.load(std::memory_order_relaxed); }
 std::uint64_t driver() { return gDriver.load(std::memory_order_relaxed); }
-void vigiarDriver() { gVigiar = true; }
+void vigiarDriver() {
+#if defined(ATJ_RASTRO)
+  if (!gNumFaixas) dl_iterate_phdr(acharDriver, nullptr);
+#endif
+  gVigiar = true;
+}
 std::uint64_t poolHits() { return gPoolHits.load(std::memory_order_relaxed); }
 void arm(int n) { if (std::getenv("ATJ_RASTREAR")) gTrace = n; }
 void quadroNovo() {

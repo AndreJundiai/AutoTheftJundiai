@@ -1025,3 +1025,8 @@ A conta de "parede" mudou no meio: agora só vale o que barra em duas alturas, a
 - **Teste corrigido, sem mudar o critério:** a batida na placa escolhia um lugar com parede logo atrás; agora exige o caminho livre depois do alvo.
 - **Ainda resta:** em 1 de 8 sementes, uma pessoa ficou 30 s presa atrás de carro; com outras sementes o trânsito ainda pode parar por mais de 80 s.
 - **Não testado:** celular de verdade.
+
+**No GitHub (cpp-v75), as 4 cenas de missão reprovaram por "TRAVOU".** Não era o jogo: o driver de vídeo por software compilava o desenho dos vidros, e o contador de alocações chamava `dladdr` em cada alocação dele, passando de 30 s num quadro. Aqui não aparecia porque o Mesa já tinha o desenho em cache.
+- **Correção:** `AllocCounter` compara com as faixas de memória do driver, lidas uma vez; o critério (zero alocação do jogo) e o limite de 30 s são os mesmos.
+- **Vigia:** ao encerrar um teste travado, mostra a pilha da linha principal (`Alloc::ondeParou`).
+- **Para repetir como no GitHub:** `MESA_SHADER_CACHE_DISABLE=true ./testes.sh tudo` → 46 de 46 em 401 s (332 s com o cache). Níveis: rápido 9,4 s, médio 52 s, completo 47 s.
