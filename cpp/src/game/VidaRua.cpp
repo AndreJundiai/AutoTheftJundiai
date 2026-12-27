@@ -124,6 +124,7 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
     calma[k] -= dt;
     if (!p.act[k] || p.state[k] == Peds::CAIDO || p.state[k] == Peds::NALOJA) {
       par[k] = -1;
+      if (!p.act[k] || p.morto[k]) { if (voz) voz->calar(i); baloes.calar(i); } // sumiu ou morreu: a voz para junto
       if (p.noBalcao(i) && !pediu[k] && std::hypot(p.x[k] - px, p.z[k] - pz) < 14.f) { pediu[k] = true; dizer(i, p, LOJA, 2.8f); } // faz o pedido
       continue;
     }
@@ -241,7 +242,7 @@ int VidaRua::pessoasNoPonto(const Ponto &o) const {
 void VidaRua::evento(const Event &e, Peds &p, float, float) {
   const int vit = int(e.b); if (vit < 0 || vit >= Peds::N || e.type == Ev::Batida) return; const auto k = std::size_t(vit);
   if (e.type == Ev::Tropecou) { if (calma[k] <= 6) { dizer(vit, p, TROPECO, 2.4f); calma[k] = 8; } }
-  else if (e.type == Ev::Atropelou) { par[k] = -1; if (!p.grave(vit)) dizer(vit, p, QUEDA, 3.f); }
+  else if (e.type == Ev::Atropelou || e.type == Ev::AtropeloRua) { par[k] = -1; if (!p.grave(vit)) dizer(vit, p, QUEDA, 3.f); }
   else if (e.type == Ev::Golpe) { // quem apanha responde do jeito dele
     par[k] = -1; if (p.state[k] == Peds::CAIDO || calma[k] > 6.f) return;
     dizer(vit, p, p.state[k] == Peds::BRIGANDO ? REVIDA : p.guiado[k] || p.jeito(vit) == Peds::PEDE_AJUDA ? AJUDA : p.jeito(vit) == Peds::IMPLORA ? IMPLORA : TROPECO, 2.4f); calma[k] = 8;

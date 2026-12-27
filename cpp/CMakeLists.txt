@@ -274,7 +274,8 @@ add_test(NAME roteiro_pega_moto COMMAND atj --teste-mapa 24 ${CMAKE_BINARY_DIR}/
 set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_VEICULO=7;ATJ_PEGA=1;ATJ_FROTA=11;ATJ_QUALIDADE=0;ATJ_TELA=640x360" TIMEOUT 600)
 # bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede (perto do Dom, no Centro, no hospital e no teatro); atropelo em 3 velocidades, esquiva e ambulância; batidas em parede, poste, árvore, trânsito e objetos; tombos do jogador;
 # o jogador entra andando num lugar de cada tipo (também os do Centro), usa a ação e sai
-foreach(t "lojas,2400,ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_TESTE_LOJAS=catedral" "hospital,2400,ATJ_TESTE_LOJAS=sao-vicente" "teatro,2400,ATJ_TESTE_LOJAS=polytheama"
+foreach(t "npcs-multidao,300,ATJ_NPCS_MEDE=multidao:50" "npcs-tiroteio,300,ATJ_NPCS_MEDE=tiroteio:50" "npcs-perseguicao,300,ATJ_NPCS_MEDE=perseguicao:50" "npcs-travado,300,ATJ_NPCS_MEDE=travado:50"
+    "lojas,2400,ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_TESTE_LOJAS=catedral" "hospital,2400,ATJ_TESTE_LOJAS=sao-vicente" "teatro,2400,ATJ_TESTE_LOJAS=polytheama"
           "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "aeroporto,1200,ATJ_AEROPORTO=1" "celular,700,ATJ_CELULAR_APP=1" "npcs,500,ATJ_NPCS_TESTE=1" "movimento,200,ATJ_MOVIMENTO=1")
   string(REPLACE "," ";" p ${t})
   list(GET p 0 nome)

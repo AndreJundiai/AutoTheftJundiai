@@ -176,6 +176,15 @@ void NavCalcadas::parar() {
   montando = false; parando = false;
 }
 
+float NavCalcadas::levar(int k, float x, float z) {
+  dtCrowdAgent *a = crowd && query ? crowd->getEditableAgent(k) : nullptr;
+  if (!a || !a->active) return 0;
+  const float de[2] = {a->npos[0], a->npos[2]}, p[3] = {x, a->npos[1], z};
+  if (!a->corridor.movePosition(p, query, filtro)) return 0;
+  const float *q = a->corridor.getPos(); a->npos[0] = q[0]; a->npos[1] = q[1]; a->npos[2] = q[2];
+  return std::hypot(q[0] - de[0], q[2] - de[1]);
+}
+
 bool NavCalcadas::ponto(float x, float z, float raio, dtPolyRef &ref, float out[3]) const {
   if (!query) return false;
   const float c[3] = {x, 0, z}, ext[3] = {raio, 3.f, raio};

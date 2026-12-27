@@ -82,7 +82,7 @@ public:
 
   // ---- controlador de animação ----
   static constexpr int MAX_ID = 128;
-  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 40, ID_JOGADOR = 60, ID_LIVRE = 61 }; // quem usa quais ids
+  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 50, ID_JOGADOR = 70, ID_LIVRE = 71 }; // quem usa quais ids
   static constexpr float MISTURA = 0.25f; // s: transição entre dois clipes
   /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */
   float (*chao)(void *, float, float) = nullptr; void *chaoUd = nullptr;

@@ -1,4 +1,5 @@
 #pragma once
+#include "ai/NpcConfig.hpp"
 #include "core/EventBus.hpp"
 #include "raylib.h"
 #include <array>
@@ -18,14 +19,7 @@ class VidaRua;
  */
 class Socorro {
 public:
-  struct Ajuste {
-    float ligacao = 4.f;       // s entre a queda e a chamada
-    float nasceDe = 90.f, nasceAte = 170.f; // m do jogador: onde a ambulância aparece
-    float paraA = 13.f;        // m da vítima: distância de parar
-    float desiste = 50.f;      // s: se a rua não deixa chegar, a ambulância aparece na esquina mais perto fora da vista
-    float vPasso = 1.7f, vMaca = 1.15f; // m/s dos socorristas sem e com a maca
-    float atende = 4.f;        // s agachados junto da vítima
-  } ajuste;
+  AjusteSocorro &ajuste = NPC_CONFIG.socorro;
   void evento(const Event &e, const Peds &p);
   void update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g, const Terrain &ter, VidaRua &rua, EventBus<> &bus, Vector3 foco, Vector3 camF);
   void draw(const Peds &p) const;

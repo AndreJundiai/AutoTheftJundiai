@@ -1,4 +1,5 @@
 #pragma once
+#include "ai/NpcConfig.hpp"
 #include "ai/RoadGraph.hpp"
 #include "core/EventBus.hpp"
 #include "game/CarModels.hpp"
@@ -21,39 +22,6 @@ struct Wanted {
   void add(int n) { pendente = pendente + n > 5 ? 5 : pendente + n; }
   /** Estrelas direto, sem testemunha (missões e testes). */
   void impor(int n) { level = n > 5 ? 5 : n; pendente = 0; }
-};
-
-/**
- * AJUSTE DE CUSTO DO TRÂNSITO (dados):
- *  - LOD de atualização: carro civil longe do jogador roda a IA completa (obstáculos N², nós, relevo, corpo do
- *    Jolt) só a cada `passoLonge` quadros, com o dt acumulado; nos quadros pulados só desliza na direção que já
- *    tinha (barato e sem "pulo" na tela). Viatura e alvo de missão sempre rodam todo quadro;
- *  - LOD de desenho: carro fora do cone da câmera não é desenhado; rodas só perto; na sombra, só a carroceria
- *    dos carros dentro da área da sombra (rodas só bem perto).
- */
-struct AjusteTransito {
-  float cautela = 1.f;      // multiplica a velocidade de cruzeiro (menos na chuva)
-  float longe = 110.f;      // m do jogador a partir do qual a IA roda em passo reduzido
-  int passoLonge = 4;       // quadros entre duas atualizações completas de um carro longe
-  float dtMax = 0.25f;      // s: teto do dt acumulado (quadro travado não teleporta o carro)
-  float raioCarro = 3.2f;   // m: esfera que envolve o carro (teste de visibilidade)
-  float detalheAte = 26.f;  // m da câmera: até aqui, o modelo detalhado; depois, a versão simples
-  float rodasAte = 70.f;    // m da câmera: mais longe que isso, as rodas não são desenhadas
-  float rodasSombraAte = 30.f; // m da câmera: rodas na sombra só bem perto
-  float suavePos = 0.35f;   // fração por quadro a 60 Hz: troca de faixa nas esquinas
-  float suaveRumo = 0.25f;  // fração por quadro a 60 Hz: giro do carro
-  float motoristaAte = 26.f, motoqueiroAte = 80.f; // m da câmera: gente ao volante; piloto da moto (moto sem piloto se nota)
-  float folga = 1.3f;       // m entre para-choques parado
-  float freada = 4.5f;      // m/s²: freada confortável (sinal, pedestre)
-  float toque = 1.2f;       // m/s: encostão mais fraco que isto não tira o carro da faixa
-  float atrito = 0.3f;      // do carro solto (com o do asfalto dá ~5 m/s²: pneu arrastando)
-  float susto = 7.f, sustoPolicia = 1.5f; // s parado de pisca-alerta depois da batida
-  float amassa = 2.2f, danoPorMs = 0.06f; // m/s de tranco para amassar; dano por m/s
-  float nasceDe = 60.f, nasceAte = 170.f, somem = 150.f; // m do jogador: anel onde os carros nascem; além de `somem`, atrás da câmera, saem de cena
-  float vemPara = 0.8f;     // chance de nascer andando para o lado do jogador
-  float puxa = 0.7f, puxaDe = 80.f; // longe do jogador (m), as esquinas que trazem para cá valem mais
-  float passagem = 0.9f, passagemDe = 45.f, meioDaRua = 1.5f; // sirene atrás ou vindo: m que os carros chegam para a direita, a partir de que distância; m que a viatura vai para o meio
-  float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar
 };
 
 /**
@@ -87,7 +55,20 @@ public:
   void drawVidros(const Material &mat, const Camera3D &cam) const;
   const Semaforos *sinais = nullptr;          // semáforos (nulo = sem)
   /** Pedestres que os motoristas respeitam (arrays do Peds, sem cópia). */
-  const float *pedX = nullptr, *pedZ = nullptr; const bool *pedAct = nullptr; int nPed = 0;
+  /** Rota da viatura, ambulância ou alvo (A*): pontos no chão (modo de depuração). */
+  int rota(const RoadGraph &g, int i, Vector3 *pontos, int max) const;
+  Caixa2D caixa(int i) const { const CarSpec &s = carSpec(cop[std::size_t(i)] ? CarType::VIATURA : type[std::size_t(i)]); return {x[std::size_t(i)], z[std::size_t(i)], std::sin(yaw[std::size_t(i)]), std::cos(yaw[std::size_t(i)]), s.halfW, s.halfL}; }
+  class Peds *gente = nullptr;
+  /** O que está parado na rua e não é do trânsito (carros do jogador estacionados): os motoristas desviam. */
+  const Caixa2D *obst = nullptr; int nObst = 0;
+  std::array<bool, N> fila{};    // esperando o sinal ou gente atravessar, direto ou atrás de quem espera (não é carro preso)
+  std::array<bool, N> direto{};  // viatura fora da faixa, indo até o jogador
+  std::array<std::int8_t, N> naFrente{}; // o carro da fila logo à frente (−1: nenhum)
+  std::array<std::int8_t, N> naFila{}; // quantos carros até quem espera de verdade (corta a roda de carros esperando uns pelos outros)
+  std::array<float, N> esperaGente{}, imovel{}, passa{}, insiste{}; std::array<bool, N> vermelho{}; // (insiste: s avançando devagar entre pessoas) · s esperando a mesma pessoa · s sem sair do lugar fora do sinal · parado por causa do sinal
+  std::array<bool, N> barrado{};  // o último passo encostaria em alguém e foi desfeito
+  std::array<bool, N> cruzando{}; // dando a vez na esquina sem sinal
+  int retornos = 0, fantasmas = 0;             // último recurso usado: passou encostando (teste)
   // ---- pedidos da polícia (game/Policia) ----
   int viaturas = 1; bool alerta = false, polVisto = false, chamada = false; /* vai até (polX, polZ) sem perseguir ninguém */ float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
   std::array<bool, N> chegou{}; // a viatura está no ponto da rua mais perto de (polX, polZ): os policiais descem ali
@@ -96,7 +77,7 @@ public:
   float buzinando = 0;                        // s: algum motorista preso atrás do jogador está buzinando perto
   /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */
   bool vemCarro(float px, float pz, float seg) const;
-  AjusteTransito ajuste;
+  AjusteTransito &ajuste = NPC_CONFIG.transito;
   /** Há prédio ou morro entre a câmera em (ax,az) e o ponto (bx,bz)? */
   bool escondido(const Physics &phys, const Terrain &ter, float ax, float az, float bx, float bz) const;
   /** Antes de cada passo da física: solta da faixa quem vai ser atingido por um veículo de `b` (ou por outro carro solto). */
@@ -158,11 +139,26 @@ public:
   std::array<JPH::BodyID, N> body{};
   std::array<std::array<int, PATH>, N> path{};
 private:
+  std::array<float, N> vCede{};  // m/s de lado: a frente aponta para onde ele desvia
+  /** Encaixa na rua mais perto de onde está; a diferença some aos poucos (VOLTANDO). false = sem rua perto. */
+  bool voltarParaFaixa(RoadGraph &g, const Terrain &ter, int i, float dt);
+  /** O carro saiu de `antes` e ficou como está: a carroceria entrou (mais) em outro carro, obstáculo ou pessoa? */
+  bool encostou(int i, const Caixa2D &antes, bool soGente = false) const;
+  bool dentroDeAlguem(int i) const;
+  /** k vai no mesmo sentido e não está encostado em i (fila normal: espera-se por ele, nunca se passa por dentro). */
+  bool naMinhaFrente(int i, int k) const;
+  /** A rua para onde ele vai, logo depois da esquina, está cheia? (não entra no cruzamento para ficar parado nele) */
+  bool saidaCheia(const RoadGraph &g, int i, int proxima, std::uint32_t no) const;
+  /** Lugar para onde o carro sairia está livre? (ré e saída da faixa) */
+  bool vagaLivre(int i, float px, float pz, float fx, float fz) const;
+  /** Esquina sem sinal: alguém que cruza o caminho passa primeiro? */
+  bool daAVez(const RoadGraph &g, int i, float falta) const;
+  /** Coisas paradas na faixa: quanto sair para o lado (m, direita positiva). false = nada parado; `espera` = a outra mão está ocupada. */
+  bool contornar(int i, float largura, bool forcando, float &lado, bool &espera) const;
   int polE = -1; float polT = 0, polRel = 0; // aresta e ponto dela mais perto do alvo da polícia (refeito a cada 0,4 s)
   void soltarDaFaixa(Physics &phys, int i);
   /** Um quadro de quem está solto ou avariado. true = não roda a IA neste quadro. */
   bool updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt);
-  Caixa2D caixa(int i) const { const CarSpec &s = carSpec(cop[std::size_t(i)] ? CarType::VIATURA : type[std::size_t(i)]); return {x[std::size_t(i)], z[std::size_t(i)], std::sin(yaw[std::size_t(i)]), std::cos(yaw[std::size_t(i)]), s.halfW, s.halfL}; }
   std::array<float, N> tFis{}, tQuieto{}, tocou{}, desvX{}, desvZ{}, desvY{}; // tocou: m/s com que o jogador bateu (0 = não)
   std::array<Quaternion, N> rotF{};
   std::array<Vector3, N> vAntes{};

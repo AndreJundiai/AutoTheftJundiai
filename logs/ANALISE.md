@@ -953,3 +953,40 @@ Da mais grave à mais leve:
 - **Não testado:** as outras 39 cidades (a pedido do dono) e celular de verdade.
 - **Limites:** o voo sai direto de Jundiaí; faltam o traslado a Viracopos ou Guarulhos, a janela da aproximação e a busca por texto. De uma cidade só se volta para Jundiaí. O salvo guarda a cidade, não a posição nela: reabre no aeroporto.
 - **Bateria:** 28 de 29. `bairro_atropelo` reprovou uma vez na esquiva (de 16 que pularam, 8 escaparam) e passou nas 3 repetições (14 ou 15 escaparam). Os pedestres não foram mexidos nesta rodada; a causa da variação não foi investigada.
+
+## Rodada 42: correção geral dos NPCs
+
+- **Pedido do dono:** ler tudo, listar os defeitos com causa e gravidade, corrigir a causa, valores num bloco só, modo de depuração e testes com 1, 20 e 50 pessoas.
+- **Medida nova** (`tools/MedidaNpcs.hpp`): conta, por minuto, cada defeito em cinco cenas. As rodadas variam entre si; "antes" é uma rodada.
+
+| 50 pessoas, por minuto | multidão antes | multidão depois (1 rodada) | tiroteio antes | tiroteio depois (3 rodadas) |
+|---|---|---|---|---|
+| carros sobrepostos (soma, s) | 51,1 | 1,8 | 139,7 | 26,9 a 95 |
+| pessoas dentro de carro (s) | 150,9 | 0 | 79,6 | 0 a 1 |
+| carro que atravessou pessoa | 11,5 | 0 | 8,5 | 0 a 1 |
+| pessoa que atravessou parede (total) | 11 | 0 | 78 | 0 |
+| tiros com civil na linha (total) | 0 | 0 | 53 | 0 |
+| de costas ou de lado (s) | 0,6 | 1,7 | 5,2 | 1,4 a 2,8 |
+| rodopios | 0,5 | 0,5 | 0,5 | 0 a 1 |
+
+A conta de "parede" mudou no meio: agora só vale o que barra em duas alturas, a até 60 m, porque uma laje fina do mapa contava como parede. Parte da queda nessa linha vem daí.
+
+| Gravidade | Defeito | Causa | Onde |
+|---|---|---|---|
+| alta | carro atravessava pessoa e outro carro | o trânsito só via o jogador e o carro da mesma faixa | `Traffic` |
+| alta | polícia atirava com gente na linha | só a parede era conferida | `Policia` |
+| alta | jogador atropelado dentro do terminal, igreja ou casa | a batida não olhava a altura; as salas ficam embaixo da rua | `main.cpp` |
+| alta | pessoas e policiais afundados no asfalto (até 1 m) | usavam a altura média da rua; o asfalto é desenhado em placas retas | `RoadGraph::elevacaoRodas` |
+| média | pessoa presa, girando ou andando de costas junto de carro | não contornava carro parado | `Peds::contornar` |
+| média | gente surgindo ou sumindo à vista | só a distância era conferida | `Peds`, `Traffic` |
+| média | carros travados em cruzamento | sem prioridade, sem ré, entravam sem saída livre | `Traffic` |
+| baixa | troca repetida de estado; voz depois de morto | sem tempo mínimo entre sustos; a fala não era calada | `Peds`, `VidaRua` |
+
+- **"E" perdido no terminal** (pendente desde a rodada do aeroporto): era o atropelamento por um carro da rua de cima. É provável que explique também o jogador arrastado na igreja; isso não foi comprovado.
+- **Regressão minha, corrigida:** quando os carros deixaram de atravessar uns aos outros, `bairro_movimento` passou a reprovar cerca de 6 em 10 (carro parado mais de 45 s). Causas: espera sem limite para dar a vez; pessoa e carro esperando um pelo outro; dois carros lado a lado se bloqueando; carro batido que não voltava à faixa. Depois: 12 de 12, maior parada 37 s. O limite do teste não mudou.
+- **Tetos dos testes `bairro_npcs-*`:** têm folga sobre o medido, porque o trânsito varia a cada rodada. Servem para pegar uma piora grande, não uma pequena.
+- **10 minutos seguidos** com 1, 20 e 50 (antes do último ajuste do trânsito): ninguém sumiu nem brotou à vista; a memória cresceu 0,06 MB.
+- **Depuração:** `F6`. Foto: `coletados/2026-12-27-npcs-depuracao.jpg`.
+- **Ainda resta:** como último recurso, um carro travado passa devagar encostando em outro; voltas curtas e alguns segundos por minuto de passo de lado ao contornar carros; uma pessoa surgiu à vista uma vez, a 62 m, em dezenas de rodadas; viatura cruza a ponta de um muro num ponto da Rua do Retiro; `bairro_policia` reprovou 1 vez em 8 (o policial não chegou em 120 s, falha rara já vista na rodada 39).
+- **Não testado:** celular de verdade.
+- **Bateria final:** 33 de 33; navegador e APK compilados.

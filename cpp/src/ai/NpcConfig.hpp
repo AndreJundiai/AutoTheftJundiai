@@ -1,7 +1,8 @@
 #pragma once
 /**
  * NPC_CONFIG: todos os números do comportamento das pessoas da rua, num lugar só (dados, sem código).
- * Quem usa: ai/Percepcao (sentidos), ai/Peds (movimento e corpo), game/VidaRua (reações) e game/Policia (testemunha).
+ * Quem usa: ai/Percepcao (sentidos), ai/Peds (movimento e corpo), game/VidaRua (reações), ai/Traffic (motoristas),
+ * game/Policia e game/Socorro.
  */
 /** O que pode ser percebido. A ordem é a da tabela `estimulo`. */
 enum class Est : int { TIRO, BATIDA, ATROPELO, ROUBO, AGRESSAO, CORPO, SIRENE, N };
@@ -24,8 +25,80 @@ struct NpcCorpo {
   float corpoFica = 45.f;                          // s no chão antes de poder sumir (e só fora da vista)
 };
 
+/**
+ * MOTORISTAS E CUSTO DO TRÂNSITO (ai/Traffic):
+ *  - LOD de atualização: carro civil longe do jogador roda a IA completa (obstáculos N², nós, relevo, corpo do
+ *    Jolt) só a cada `passoLonge` quadros, com o dt acumulado; nos quadros pulados só desliza na direção que já
+ *    tinha (barato e sem "pulo" na tela). Viatura e alvo de missão sempre rodam todo quadro;
+ *  - LOD de desenho: carro fora do cone da câmera não é desenhado; rodas só perto; na sombra, só a carroceria
+ *    dos carros dentro da área da sombra (rodas só bem perto).
+ */
+struct AjusteTransito {
+  float cautela = 1.f;      // multiplica a velocidade de cruzeiro (menos na chuva)
+  float longe = 110.f;      // m do jogador a partir do qual a IA roda em passo reduzido
+  int passoLonge = 4;       // quadros entre duas atualizações completas de um carro longe
+  float dtMax = 0.25f;      // s: teto do dt acumulado (quadro travado não teleporta o carro)
+  float raioCarro = 3.2f;   // m: esfera que envolve o carro (teste de visibilidade)
+  float detalheAte = 26.f;  // m da câmera: até aqui, o modelo detalhado; depois, a versão simples
+  float rodasAte = 70.f;    // m da câmera: mais longe que isso, as rodas não são desenhadas
+  float rodasSombraAte = 30.f; // m da câmera: rodas na sombra só bem perto
+  float suavePos = 0.35f;   // fração por quadro a 60 Hz: troca de faixa nas esquinas
+  float suaveRumo = 0.25f;  // fração por quadro a 60 Hz: giro do carro
+  float motoristaAte = 26.f, motoqueiroAte = 80.f; // m da câmera: gente ao volante; piloto da moto (moto sem piloto se nota)
+  float folga = 1.3f;       // m entre para-choques parado
+  float freada = 4.5f;      // m/s²: freada confortável (sinal, pedestre)
+  float toque = 1.2f;       // m/s: encostão mais fraco que isto não tira o carro da faixa
+  float atrito = 0.3f;      // do carro solto (com o do asfalto dá ~5 m/s²: pneu arrastando)
+  float susto = 7.f, sustoPolicia = 1.5f; // s parado de pisca-alerta depois da batida
+  float amassa = 2.2f, danoPorMs = 0.06f; // m/s de tranco para amassar; dano por m/s
+  float nasceDe = 60.f, nasceAte = 170.f, somem = 150.f; // m do jogador: anel onde os carros nascem; além de `somem`, atrás da câmera, saem de cena
+  float vemPara = 0.8f;     // chance de nascer andando para o lado do jogador
+  float puxa = 0.7f, puxaDe = 80.f; // longe do jogador (m), as esquinas que trazem para cá valem mais
+  float passagem = 0.9f, passagemDe = 45.f, meioDaRua = 1.5f; // sirene atrás ou vindo: m que os carros chegam para a direita, a partir de que distância; m que a viatura vai para o meio
+  float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar (desvia; depois, dá ré)
+  float cansaVez = 6.f, cansaSaida = 10.f; // s parado na esquina: depois disso não espera mais a vez, nem a saída esvaziar
+  float insiste = 8.f, vInsiste = 1.f; // s e m/s avançando devagar entre pessoas que não saem da frente (nunca entra nelas)
+  float ultimoCaso = 18.f;  // s travado (metade para quem bateu e volta à faixa): passa devagar mesmo encostando (último recurso, para a rua nunca parar de vez)
+  float retorna = 15.f;     // s travado com a rua fechada: faz o retorno
+  float desvio = 4.f;       // m/s ao passar por carro parado, corpo no chão ou obstáculo
+  float folgaLado = 0.45f;  // m de lado ao desviar
+  float vemVindo = 30.f;    // m livres na outra mão para invadir
+  float passaPor = 4.f;     // s que dura essa passagem
+  float paciencia = 3.5f;    // s esperando uma pessoa parada na frente: depois, contorna ou dá ré
+  float cruza = 14.f;       // m da esquina sem sinal: daqui em diante, quem está mais perto passa primeiro
+};
+
+/** POLÍCIA (game/Policia). */
+struct AjustePolicia {
+  float veCarro = 75.f, vePe = 55.f, veHeli = 95.f, veDisfarce = 16.f;   // m
+  float ligacao = 5.f, testemunhaAte = 40.f, notar = 1.2f;                              // s para a testemunha terminar a ligação · m
+  float busca[6] = {0, 14, 22, 30, 38, 46};                              // s sem ver até desistir
+  float chegar = 35.f;                                                   // s a mais para a primeira viatura chegar ao endereço da ligação
+  int viaturas[6] = {1, 1, 2, 3, 4, 4}, policiais[6] = {0, 1, 2, 4, 4, 6};
+  float raioBusca = 55.f, raioPorEstrela = 14.f;                         // m: círculo no radar
+  float foraDoCirculo = 1.6f, comDisfarce = 2.2f;                        // o tempo passa mais rápido
+  float vCorre[6] = {0, 3.4f, 5.4f, 5.6f, 5.8f, 6.0f};                   // m/s a pé (o jogador dispara a 7)
+  float danoTiro = 6.f, tiroCada = 1.1f, tiroAte = 34.f;
+  float acerta = 0.62f, erraPorM = 0.012f, erraPorVel = 0.035f, erraCarro = 0.12f; // chance de acertar colado e parado; quanto cai por metro, por m/s do jogador e com ele no carro
+  float acertaMin = 0.08f, acertaMax = 0.6f, erroMin = 0.8f, erroVar = 1.f; // limites da chance · m: por quanto erra
+  float reto = 25.f;                                                    // m: daqui para perto, com o caminho livre, a viatura sai da faixa e vai até o jogador
+  int multa[6] = {0, 40, 120, 260, 450, 700};
+  float descontoRendicao = 0.6f;
+};
+
+/** Ambulância e socorristas (game/Socorro). */
+struct AjusteSocorro {
+  float ligacao = 4.f;       // s entre a queda e a chamada
+  float nasceDe = 90.f, nasceAte = 170.f; // m do jogador: onde a ambulância aparece
+  float paraA = 13.f;        // m da vítima: distância de parar
+  float desiste = 50.f;      // s: se a rua não deixa chegar, a ambulância aparece na esquina mais perto fora da vista
+  float vPasso = 1.7f, vMaca = 1.15f; // m/s dos socorristas sem e com a maca
+  float atende = 4.f;        // s agachados junto da vítima
+};
+
+/** TODOS os ajustes dos NPCs num lugar só: pessoas, sentidos, movimento, motoristas, polícia e socorro. */
 struct NpcConfig {
-  NpcCorpo corpo;
+  NpcCorpo corpo; AjusteTransito transito; AjustePolicia policia; AjusteSocorro socorro;
   // ---- sentidos ----
   float veDia = 40.f, veNoite = 24.f;   // m
   float cosVisao = 0.17f;               // meio ângulo de 80 graus para cada lado
@@ -57,6 +130,12 @@ struct NpcConfig {
   // ---- custo por distância do jogador ----
   float perto = 30.f, medio = 70.f;         // m
   float decideMedio = 0.5f, decideLonge = 1.f; // s entre decisões
+  float espacoNascer = 1.3f;                // m: não nasce mais perto que isto de alguém
+  float somePerto = 14.f, someSempre = 90.f; // m: atrás da câmera pode sumir daqui em diante; à frente, só além de `someSempre`
+  float sustoSeguido = 4.f;                 // s: assustado de novo logo depois de se acalmar, foge pelo menos isto (não fica trocando de ideia)
+  float folgaCarro = 0.38f, contorna = 1.3f; // m de folga ao contornar um carro parado; m/s de lado
+  float tPassagem = 1.4f, vPassagem = 1.5f; // s e m/s do passo de lado de quem dá passagem a um carro
+  float paredeDe = 0.6f;                    // m: parede ou poste à frente que a malha não conhece
   float simplesDe = 45.f;                   // m: daqui em diante anda sem o desvio fino dos outros
 };
 inline NpcConfig NPC_CONFIG;

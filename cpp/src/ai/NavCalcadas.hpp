@@ -28,7 +28,7 @@ typedef unsigned int dtPolyRef;
 class NavCalcadas {
 public:
   /** Agentes no máximo (pedestres + 1 do jogador). */
-  static constexpr int MAX_AGENTES = 48; // Peds::N + o jogador e folga: sem vaga, quem sai da loja sumiria
+  static constexpr int MAX_AGENTES = 60; // Peds::N + o jogador e folga: sem vaga, quem sai da loja sumiria
   NavCalcadas() = default;
   NavCalcadas(const NavCalcadas &) = delete;
   NavCalcadas &operator=(const NavCalcadas &) = delete;
@@ -48,6 +48,8 @@ public:
   std::uint32_t versao() const { return ver; }
   /** Ponto da malha mais perto de (x,z), procurando até `raio` m. Escreve o ponto em `out` (x,y,z). */
   bool ponto(float x, float z, float raio, dtPolyRef &ref, float out[3]) const;
+  /** Leva o agente para perto de (x,z) sem sair da malha (contornar carro parado ou parede). Devolve quantos m ele andou. */
+  float levar(int agente, float x, float z);
   /** Espera a thread e solta tudo (chamar antes de fechar a janela). */
   void parar();
 

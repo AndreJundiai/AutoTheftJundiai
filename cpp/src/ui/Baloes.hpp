@@ -23,6 +23,8 @@ public:
   bool falando(int dono) const { for (const B &q : b) if (q.t > 0 && q.dono == dono) return true; return false; }
   /** Acompanha quem anda. */
   void mover(int dono, float x, float y, float z) { for (B &q : b) if (q.t > 0 && q.dono == dono) q.p = {x, y, z}; }
+  /** Quem falava saiu de cena ou morreu. */
+  void calar(int dono) { for (B &q : b) if (q.dono == dono) q.t = 0; }
   void update(float dt) { for (B &q : b) q.t -= dt; }
   void limpar() { for (B &q : b) q.t = 0; }
   /** W×H: espaço lógico do HUD; `escala`: pixels por unidade lógica. */

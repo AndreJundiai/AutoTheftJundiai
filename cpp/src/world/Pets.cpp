@@ -128,7 +128,7 @@ void Pets::update(float dt, float px, float pz, float velJog, bool aPe, Vector3 
       const auto q = std::size_t(c); if (!tr.act[q] || std::fabs(tr.x[q] - x[k]) > 24.f || std::fabs(tr.z[q] - z[k]) > 24.f) continue;
       const CarSpec &s = carSpec(tr.type[q]); desviar(i, dt, {tr.x[q], tr.z[q], tr.yaw[q], tr.speed[q], s.halfL, s.halfW, true});
     }
-    y[k] = ter.height(x[k], z[k]) + g.elevacao(x[k], z[k]) + alt[k];
+    y[k] = ter.height(x[k], z[k]) + g.elevacaoRodas(ter, x[k], z[k]) + alt[k];
   }
 }
 

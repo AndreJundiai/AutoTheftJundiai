@@ -49,13 +49,8 @@ bool Traffic::updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int k
   }
   if (fis[i] == AVARIADO) {
     if ((tFis[i] -= dt) > 0 || parado[i] || Vector3RotateByQuaternion({0, 1, 0}, rotF[i]).y < 0.85f) return true; // tombado fica
-    float tt; const int e = g.nearestEdge(x[i], z[i], tt, 12.f); if (e < 0) return true;
-    const RoadGraph::Edge &E = g.edges[std::size_t(e)]; const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b];
-    edge[i] = e; dir[i] = (B.x - A.x) * std::sin(yaw[i]) + (B.z - A.z) * std::cos(yaw[i]) >= 0 ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt; pathLen[i] = 0; repath[i] = 0;
-    const float vx = x[i], vz = z[i], vy = yaw[i]; desvX[i] = desvZ[i] = desvY[i] = 0;
-    pose(k, g, ter, dt, true);
-    desvX[i] = vx - x[i]; desvZ[i] = vz - z[i]; desvY[i] = std::remainder(vy - yaw[i], 2 * PI); x[i] = vx; z[i] = vz; yaw[i] = vy;
-    speed[i] = 0; travado[i] = 0; fis[i] = VOLTANDO;
+    if (!voltarParaFaixa(g, ter, k, dt)) return true;
+    speed[i] = 0; travado[i] = 0;
     return false;
   }
   JPH::RVec3 p; JPH::Quat q; bi.GetPositionAndRotation(body[i], p, q);
@@ -69,7 +64,7 @@ bool Traffic::updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int k
     dano[i][lado] = std::min(1.f, dano[i][lado] + (tranco - ajuste.amassa) * ajuste.danoPorMs + 0.08f);
   }
   speed[i] = std::hypot(v.GetX(), v.GetZ()); wheelRot[i] += speed[i] * 0.2f * dt / carSpec(type[i]).wheelR; tFis[i] += dt;
-  piso[i] += (g.elevacao(x[i], z[i]) - piso[i]) * std::min(1.f, dt * 8.f);
+  piso[i] += (g.elevacaoRodas(ter, x[i], z[i]) - piso[i]) * std::min(1.f, dt * 8.f);
   if (p.GetY() < ter.height(x[i], z[i]) - 3.f && !cena[i]) { despawn(phys, k); return true; } // o bloco do mapa saiu de baixo
   tQuieto[i] = speed[i] < 0.3f ? tQuieto[i] + dt : 0.f;
   if (tQuieto[i] > 0.6f || tFis[i] > 9.f) {
@@ -77,6 +72,17 @@ bool Traffic::updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int k
     bi.SetMotionType(body[i], JPH::EMotionType::Kinematic, JPH::EActivation::DontActivate);
     fis[i] = AVARIADO; speed[i] = 0; tFis[i] = cop[i] ? ajuste.sustoPolicia : ajuste.susto + float(k % 5);
   }
+  return true;
+}
+
+bool Traffic::voltarParaFaixa(RoadGraph &g, const Terrain &ter, int k, float dt) {
+  const auto i = std::size_t(k); float tt; const int e = g.nearestEdge(x[i], z[i], tt, 12.f); if (e < 0) return false;
+  const RoadGraph::Edge &E = g.edges[std::size_t(e)]; const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b];
+  edge[i] = e; dir[i] = (B.x - A.x) * std::sin(yaw[i]) + (B.z - A.z) * std::cos(yaw[i]) >= 0 ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt; pathLen[i] = 0; repath[i] = 0;
+  const float vx = x[i], vz = z[i], vy = yaw[i]; desvX[i] = desvZ[i] = desvY[i] = 0;
+  pose(k, g, ter, dt, true);
+  desvX[i] = vx - x[i]; desvZ[i] = vz - z[i]; desvY[i] = std::remainder(vy - yaw[i], 2 * PI); x[i] = vx; z[i] = vz; yaw[i] = vy;
+  fis[i] = VOLTANDO;
   return true;
 }
 

@@ -32,7 +32,7 @@ struct RoteiroTombos {
         if (alvo < 0) return;
         const auto k = std::size_t(alvo); pl.teleport(JPH::RVec3(pe.x[k] - std::sin(pe.yaw[k]) * 3.5f, pe.y[k] + 0.2f, pe.z[k] - std::cos(pe.yaw[k]) * 3.5f));
       }
-      t = 0; tombos0 = tombo.tombos; esb0 = vr.esbarroes; que0 = pe.quedas; caiu = false; return;
+      t = 0; tombos0 = tombo.tombos; esb0 = vr.esbarroes; que0 = pe.quedas; caiu = bateuEm = false; return;
     }
     t += dt; caiu |= tombo.ativo();
     if (caso == BAIXO || caso == ALTO) // mede só a queda: tira da rua o carro que chegaria até o jogador (o atropelamento tem caso próprio)
@@ -40,6 +40,7 @@ struct RoteiroTombos {
     if ((caso == ESBARRA || caso == DERRUBA) && t < 2.5f && vr.esbarroes == esb0) { // corre atrás da pessoa
       const auto k = std::size_t(alvo); const Vector3 q = pl.position(); yaw = std::atan2(pe.x[k] - q.x, pe.z[k] - q.z) + PI; in.fwd = 1; in.run = true; if (caso == DERRUBA) pl.correndo = 3.f;
     }
+    if (caso == DERRUBA && vr.esbarroes != esb0 && !bateuEm) { bateuEm = true; std::printf("  trombou aos %.2f s a %.1f m/s (cai a partir de 6,6)\n", double(t), double(pl.speed)); }
     if (caso == CARRO && t > 1.5f && !caiu && tentativas++ < 5) { t = -1; return; } // o motorista conseguiu desviar ou parar: outro carro
     if ((caso == ESBARRA || caso == DERRUBA) && t >= 2.5f && vr.esbarroes == esb0 && tentativas++ < 5) { t = -1; return; } // a pessoa saiu do caminho: outra
     const Vector3 q = pl.position(); camAlvo = {q.x, q.y + 0.7f, q.z}; const float a = (caso == MOTO ? rumo : pl.heading * 0.f) + 1.9f; camOlho = {q.x + std::sin(a) * 6, q.y + 2.4f, q.z + std::cos(a) * 6};
@@ -54,5 +55,5 @@ struct RoteiroTombos {
 private:
   static bool rua(const Streamer &m, Vector3 c, Vector3 &r) { float h; return m.nearestRoad(c.x + 20.f, c.z, r, h) && m.ready(r.x, r.z); }
   void proximo() { t = -1; procura = 0; tentativas = 0; if (++caso >= N_CASOS) fim = true; }
-  RoteiroBatidas bat; int caso = 0, alvo = -1, tombos0 = 0, esb0 = 0, que0 = 0, bons = 0, tentativas = 0; bool caiu = false; float t = -1, procura = 0, rumo = 0;
+  RoteiroBatidas bat; int caso = 0, alvo = -1, tombos0 = 0, esb0 = 0, que0 = 0, bons = 0, tentativas = 0; bool caiu = false, bateuEm = false; float t = -1, procura = 0, rumo = 0;
 };

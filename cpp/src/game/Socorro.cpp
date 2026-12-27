@@ -11,7 +11,7 @@
 namespace { constexpr float MEIA_MACA = 1.15f; /* m do meio da maca até quem segura */ }
 
 void Socorro::evento(const Event &e, const Peds &p) {
-  if (e.type != Ev::Atropelou && e.type != Ev::Derrubou) return;
+  if (e.type != Ev::Atropelou && e.type != Ev::AtropeloRua && e.type != Ev::Derrubou) return;
   const int i = int(e.b);
   if (i < 0 || i >= Peds::N || !p.grave(i)) return; // quem levanta sozinho não precisa
   for (int &f : fila) if (f == i) return;
@@ -35,7 +35,7 @@ bool Socorro::ir(int k, float ax, float az, float v, float dt, const Terrain &te
   const float dx = ax - sx[k], dz = az - sz[k], d = std::sqrt(dx * dx + dz * dz), q = std::min(1.f, v * dt / (d + 1e-4f));
   sx[k] += dx * q; sz[k] += dz * q; passo[k] += std::min(v * dt, d);
   if (d > 0.05f) syaw[k] += std::remainder(std::atan2(dx, dz) - syaw[k], 2 * PI) * std::min(1.f, dt * 8.f);
-  const float alvo = ter.height(sx[k], sz[k]) + g.elevacao(sx[k], sz[k]);
+  const float alvo = ter.height(sx[k], sz[k]) + g.elevacaoRodas(ter, sx[k], sz[k]);
   sy[k] = std::fabs(alvo - sy[k]) > 2.f ? alvo : sy[k] + (alvo - sy[k]) * std::min(1.f, dt * 10.f);
   return d < 0.15f;
 }

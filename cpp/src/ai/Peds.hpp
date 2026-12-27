@@ -26,7 +26,7 @@ class Semaforos;
  */
 class Peds {
 public:
-  static constexpr int N = 40;
+  static constexpr int N = 50; // vagas; quantas são usadas depende da qualidade (main: limPedestres)
   /** Quantas pessoas no máximo (celular: menos). */
   int limite = N;
   enum State : std::uint8_t { ANDANDO, FUGINDO, CAIDO, PARADO, NALOJA, INDO_A, BRIGANDO }; // INDO_A: vai a um ponto e lá faz um gesto (irAte) · BRIGANDO: revida, vai atrás do jogador e bate
@@ -36,6 +36,8 @@ public:
   /** Física dos arremessados (nulo = cai no lugar). */
   class Corpos *corpos = nullptr;
   const class Physics *fisica = nullptr; // para nascer atrás de um prédio, fora da vista
+  Vector3 olho{0, -1e6f, 0};             // câmera: ninguém some nem aparece à vista dela
+  const Caixa2D *obst = nullptr; int nObst = 0; // carros do jogador estacionados
   float carroL = 2.1f, carroW = 0.9f; // meio comprimento e meia largura do veículo do jogador
   void init();
   void unload();
@@ -81,7 +83,7 @@ public:
   int nascerGuiado(RoadGraph &g, float px, float pz, int var, float vel);
   void guiar(int i, const RoadGraph &g, float px, float pz);
   bool chegou(int i) const { return chegouGuia[std::size_t(i)]; }
-  void largarGuiado(int i) { sairDaMalha(i); act[std::size_t(i)] = guiado[std::size_t(i)] = false; varFixa[std::size_t(i)] = -1; }
+  void largarGuiado(int i) { largar(i); guiado[std::size_t(i)] = false; varFixa[std::size_t(i)] = -1; }
   std::array<bool, N> guiado{};
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
   void assustar(int i, float deX, float deZ, float seg);
@@ -92,11 +94,11 @@ public:
   /** O socorro cuida do pedestre i: ele não some mais sozinho. `levar` põe na maca; `recolher` tira da rua. */
   std::array<bool, N> socorrido{}, fora{}; // fora: pulou para o asfalto e ainda não voltou
   void levar(int i, float px, float py, float pz, float yw) { const auto k = std::size_t(i); x[k] = px; y[k] = py; z[k] = pz; yaw[k] = yw; naMaca[k] = true; }
-  void recolher(int i) { sairDaMalha(i); act[std::size_t(i)] = false; socorrido[std::size_t(i)] = naMaca[std::size_t(i)] = false; }
+  void recolher(int i) { largar(i); socorrido[std::size_t(i)] = naMaca[std::size_t(i)] = false; }
   bool pulo_(int i) const { return pulo[std::size_t(i)] > 0; } // pulando para o lado agora
   bool tropecou(int i) const { return tropeco[std::size_t(i)] > 0; }
   int reRotas = 0, decisoes = 0; // rotas refeitas por estar preso · decisões tomadas (teste)
-  int pulos = 0, tropecos = 0, quedas = 0, arremessos = 0; // estatísticas (teste)
+  int pulos = 0, tropecos = 0, quedas = 0, atropelosRua = 0, arremessos = 0; // estatísticas (teste)
   float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
   /** Golpe do jogador (Player::Golpe) em (px,pz) virado para `rumo`: tira vida, derruba, faz desmaiar ou mata. Devolve quem levou, ou -1. */
   /** Área de paz (entrada da igreja): ali ninguém se machuca nem briga. */
@@ -123,6 +125,13 @@ public:
   int perto(float px, float pz, float raio) const;
   /** Modelo do pedestre i (o mesmo desenhado). */
   int variante(int i) const { return varFixa[std::size_t(i)] >= 0 ? varFixa[std::size_t(i)] : shirt[std::size_t(i)] * 4 + pants[std::size_t(i)] + i * 7; }
+  /** Quantos agentes do Detour têm dono (teste: o resto é fantasma). */
+  /** Um carro espera há tempo demais: quem está em volta deste ponto muda de rumo e sai dali. */
+  void darPassagem(const RoadGraph &g, float px, float pz, float raio, float fx, float fz);
+  /** Rota que i está seguindo: pontos no chão (modo de depuração). Devolve quantos. */
+  int rota(int i, Vector3 *pontos, int max) const;
+  bool longe(int i) const { return simples[std::size_t(i)]; }
+  int agentes() const { int n = agJogador >= 0; for (const int a : ag) n += a >= 0; return n; }
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   std::array<bool, N> act{};
   std::array<State, N> state{};
@@ -136,6 +145,20 @@ private:
   std::array<bool, N> briga{};          // CAIDO que levanta para revidar
   std::array<bool, N> levanta{};        // CAIDO que vai se levantar (timer negativo = já levantando)
   float noJogador = 0; Vector3 vista{}; float jx = 0, jz = 0; // soco dado no jogador · câmera e jogador do quadro
+  /** Sai de cena: devolve a vaga E o agente do Detour (sem isto ficava um obstáculo invisível na calçada). */
+  void largar(int i) { sairDaMalha(i); act[std::size_t(i)] = fora[std::size_t(i)] = false; }
+  bool naTela(float px, float py, float pz) const;
+  /** Pode sumir sem ninguém notar? */
+  bool podeSumir(int i) const;
+  /** Ficou sem calçada embaixo: some se ninguém vê; senão volta andando para a mais perto. */
+  void semCalcada(int i);
+  /** Carro parado, poste ou parede no caminho: passa ao lado. */
+  void contornar(int i, float dt, float antesX, float antesZ, const RoadGraph &g);
+  /** Atropelado por carro do trânsito. true = foi ao chão. */
+  bool contatoTransito(int i, const Terrain &ter, Wanted &w, EventBus<> &bus);
+  /** O carro (dirX, dirZ; meias medidas) a `v` m/s encostou em i. */
+  bool bater(int i, float v, float frente, float lado, float cx, float cz, float meioL, float meioW, bool jogador, const Terrain &ter, Wanted &w, EventBus<> &bus);
+  std::array<float, N> ladoCarro{}, tLado{}, tParede{}, desvio{}, vMax{}, calma{}, tBloq{}, tPasso{}, passoX{}, passoZ{};
   void nascer(int i) { vida[std::size_t(i)] = 100.f; morto[std::size_t(i)] = false; }
   void brigar(int i);
   /** Tira vida; morador da história nunca passa de desmaiado. true = morreu. */
@@ -157,6 +180,7 @@ private:
   std::array<bool, N> naMaca{};
   std::array<float, N> pulo{}, tropeco{}, esquivaCD{}, lado_{}, vPulo_{}, dirPX{}, dirPZ{}, distVoo{}, batX{}, batZ{}, destSeg{}; std::array<int, N> destClipe{};
   float ultCX = 1e9f, ultCZ = 0, dirX = 0, dirZ = 1; // por onde o carro anda
+  int transitoVez = 0;
   void rumoDoCarro(float cx, float cz) { const float dx = cx - ultCX, dz = cz - ultCZ, l = std::sqrt(dx * dx + dz * dz); if (l > 0.02f && l < 6.f) { dirX = dx / l; dirZ = dz / l; } ultCX = cx; ultCZ = cz; }
   std::array<bool, N> lento{}; // de pé esperando passagem (não marcha no lugar)
   /** Avança a passada: 2π por ciclo, no comprimento medido do clipe (o pé não desliza). */

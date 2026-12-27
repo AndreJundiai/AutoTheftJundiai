@@ -121,15 +121,23 @@ bool Policia::andar(int k, float ax, float az, float v, float dt, const Physics 
   float px = x[q] + std::sin(r) * std::min(vel[q] * dt, d), pz = z[q] + std::cos(r) * std::min(vel[q] * dt, d);
   for (std::size_t i = 0; i < std::size_t(N); ++i) if (i != q && act[i]) { const float ox = px - x[i], oz = pz - z[i], o = std::hypot(ox, oz); if (o < 0.8f && o > 1e-3f) { px += ox / o * (0.8f - o) * 0.5f; pz += oz / o * (0.8f - o) * 0.5f; } }
   x[q] = px; z[q] = pz; passo[q] += vel[q] * dt;
-  const float chao = ter.height(px, pz) + g.elevacao(px, pz); y[q] = std::fabs(chao - y[q]) > 2.f ? chao : y[q] + (chao - y[q]) * std::min(1.f, dt * 10.f);
+  const float chao = ter.height(px, pz) + g.elevacaoRodas(ter, px, pz); y[q] = std::fabs(chao - y[q]) > 2.f ? chao : y[q] + (chao - y[q]) * std::min(1.f, dt * 10.f);
+  return false;
+}
+
+bool Policia::genteNaLinha(int k, const Jogador &j, const Peds &pe) const {
+  const auto q = std::size_t(k); const float dx = j.x - x[q], dz = j.z - z[q], d = std::hypot(dx, dz) + 1e-3f, ux = dx / d, uz = dz / d;
+  const auto na = [&](float px, float pz) { const float a = (px - x[q]) * ux + (pz - z[q]) * uz; return a > 0.3f && a < d - 0.3f && std::fabs((px - x[q]) * uz - (pz - z[q]) * ux) < 0.45f + a * 0.02f; };
+  for (std::size_t i = 0; i < std::size_t(N); ++i) if (i != q && act[i] && acao[i] != CAIDO && na(x[i], z[i])) return true;
+  for (std::size_t i = 0; i < std::size_t(Peds::N); ++i) if (pe.act[i] && pe.state[i] != Peds::CAIDO && pe.state[i] != Peds::NALOJA && na(pe.x[i], pe.z[i])) return true;
   return false;
 }
 
 void Policia::atirar(int k, const Jogador &j) {
-  const auto q = std::size_t(k); const float d = std::hypot(j.x - x[q], j.z - z[q]), chance = std::clamp(0.62f - d * 0.012f - j.vel * 0.035f - (j.aPe ? 0.f : 0.12f), 0.08f, 0.6f);
-  const bool acerta = frand() < chance; const float e = acerta ? 0.f : 0.8f + frand();
+  const auto q = std::size_t(k); const float d = std::hypot(j.x - x[q], j.z - z[q]), chance = std::clamp(ajuste.acerta - d * ajuste.erraPorM - j.vel * ajuste.erraPorVel - (j.aPe ? 0.f : ajuste.erraCarro), ajuste.acertaMin, ajuste.acertaMax);
+  const bool acerta = frand() < chance; const float e = acerta ? 0.f : ajuste.erroMin + ajuste.erroVar * frand();
   tiro[iTiro] = {{x[q] + std::sin(yaw[q]) * 0.6f, y[q] + 1.38f, z[q] + std::cos(yaw[q]) * 0.6f}, {j.x + (frand() - 0.5f) * 2 * e, j.y + 1.1f + (frand() - 0.3f) * e, j.z + (frand() - 0.5f) * 2 * e}, 0.09f}; iTiro = (iTiro + 1) % MAX_TIRO;
-  if (percepcao) percepcao->emitir(Est::TIRO, {x[q], y[q], z[q]}); ++tiros; Som::tiro(std::clamp(1.f - d / 90.f, 0.2f, 1.f)); proxTiro[q] = ajuste.tiroCada * (0.8f + 0.7f * frand());
+  if (percepcao) percepcao->emitir(Est::TIRO, {x[q], y[q], z[q]}); ++tiros; tirosComGente += gente && genteNaLinha(k, j, *gente); Som::tiro(std::clamp(1.f - d / 90.f, 0.2f, 1.f)); proxTiro[q] = ajuste.tiroCada * (0.8f + 0.7f * frand());
   if (acerta) dano += ajuste.danoTiro * (j.aPe ? 1.f : 0.5f);
 }
 
@@ -141,10 +149,10 @@ void Policia::policial(int k, float dt, Wanted &w, const Jogador &j, Traffic &tr
   const int c = carro[q]; const bool temCarro = c >= 0 && tr.act[std::size_t(c)] && tr.cop[std::size_t(c)];
   if (!temCarro) carro[q] = -1;
   const bool atras = (x[q] - j.x) * j.camF.x + (z[q] - j.z) * j.camF.z < 0;
-  if (w.level == 0 || (d > 60.f && !visto) || (!j.aPe && j.vel > 6.f && d > 18.f)) acao[q] = VOLTA; else if (acao[q] == VOLTA) acao[q] = INDO;
+  if (w.level == 0 || (d > 60.f && !visto) || (!j.aPe && j.vel > 6.f && d > 18.f)) { if (acao[q] != VOLTA) t[q] = 0; acao[q] = VOLTA; } else if (acao[q] == VOLTA) acao[q] = INDO;
   if (acao[q] == VOLTA) { // volta para a viatura e vai embora com ela
     if (!temCarro) { if (d > 70.f || (d > 25.f && atras)) sair(k, tr); else andar(k, x[q] - dx, z[q] - dz, 1.6f, dt, phys, g, ter, tr); return; }
-    const auto cc = std::size_t(c); if (std::hypot(tr.x[cc] - x[q], tr.z[cc] - z[q]) < 2.6f || t[q] > 60.f) { sair(k, tr); return; }
+    const auto cc = std::size_t(c); if (std::hypot(tr.x[cc] - x[q], tr.z[cc] - z[q]) < 2.6f || (t[q] > 60.f && atras && d > 14.f)) { sair(k, tr); return; }
     andar(k, tr.x[cc] - std::cos(tr.yaw[cc]) * 1.5f, tr.z[cc] + std::sin(tr.yaw[cc]) * 1.5f, w.level ? 5.f : 1.7f, dt, phys, g, ter, tr); return;
   }
   if (!visto && !rendendo) { // procura em volta da última posição vista
@@ -165,10 +173,15 @@ void Policia::policial(int k, float dt, Wanted &w, const Jogador &j, Traffic &tr
       const auto cc = std::size_t(c); const float cx = tr.x[cc] - j.x, cz = tr.z[cc] - j.z, cd = std::hypot(cx, cz) + 1e-3f, s = k & 1 ? 0.9f : -0.9f, ax = tr.x[cc] + cx / cd * 1.9f + cz / cd * s, az = tr.z[cc] + cz / cd * 1.9f - cx / cd * s;
       if (cd > 6.f && std::hypot(ax - x[q], az - z[q]) > 0.7f && t[q] < 6.f) { acao[q] = COBERTURA; andar(k, ax, az, 4.5f, dt, phys, g, ter, tr); return; }
     }
+    if (abre[q] > 0) { // tem gente na linha de tiro: segura o fogo e abre para o lado até ter ângulo
+      abre[q] -= dt; acao[q] = COBERTURA; andar(k, x[q] + dz / d * abreLado[q] * 3.f, z[q] - dx / d * abreLado[q] * 3.f, 2.6f, dt, phys, g, ter, tr); return;
+    }
     encara(); if (acao[q] != ATIRA && acao[q] != COBERTURA) t[q] = 0;
     acao[q] = proxTiro[q] < 0.5f || proxTiro[q] > ajuste.tiroCada * 0.75f ? ATIRA : COBERTURA;
-    if (proxTiro[q] <= 0) { int juntos = 0; for (std::size_t i = 0; i < std::size_t(N); ++i) juntos += act[i] && i < q && acao[i] == ATIRA && proxTiro[i] < 0.5f; if (juntos < 2 && livre(phys, {x[q], y[q] + 1.4f, z[q]}, {j.x, j.y + 1.2f, j.z})) atirar(k, j); else proxTiro[q] = 0.4f; }
-    if (d > 16.f && t[q] > 5.f + float(k)) { t[q] = 0; andar(k, j.x, j.z, ajuste.vCorre[w.level], dt, phys, g, ter, tr); }
+    if (proxTiro[q] <= 0) { int juntos = 0; for (std::size_t i = 0; i < std::size_t(N); ++i) juntos += act[i] && i < q && acao[i] == ATIRA && proxTiro[i] < 0.5f; if (juntos < 2 && livre(phys, {x[q], y[q] + 1.4f, z[q]}, {j.x, j.y + 1.2f, j.z})) {
+      if (gente && genteNaLinha(k, j, *gente)) { ++segurou; abre[q] = 0.8f; abreLado[q] = abreLado[q] == 0 ? (k & 1 ? 1.f : -1.f) : segurou % 3 ? abreLado[q] : -abreLado[q]; proxTiro[q] = 0.3f; } else atirar(k, j);
+    } else proxTiro[q] = 0.4f; }
+    if (d > 16.f && t[q] > 5.f + float(k)) { if (t[q] > 6.6f + float(k)) t[q] = 0; andar(k, j.x, j.z, ajuste.vCorre[w.level] * 0.8f, dt, phys, g, ter, tr); } // avança por 1,6 s e volta a mirar
     return;
   }
   acao[q] = INDO; if (t[q] > 7.f && d < 25.f) { t[q] = 0; ordena(ALTO[int(frand() * 2.99f)]); }
@@ -205,6 +218,7 @@ void Policia::voar(float dt, const Wanted &w, const Jogador &j, const Terrain &t
 
 void Policia::update(float dt, Wanted &w, const Jogador &j, Traffic &tr, Peds &pe, Physics &phys, RoadGraph &g, const Terrain &ter, VidaRua &rua, EventBus<> &bus) {
   if (g.empty()) return;
+  gente = &pe;
   hostil = std::max(0.f, hostil - dt); for (Tiro &s : tiro) s.t -= dt;
   if (w.level > 0 && estado == PATRULHA) { estado = INVESTIGAR; tVisto = 0; busca = ajuste.busca[w.level] + ajuste.chegar; w.ux = j.x; w.uz = j.z; } // estrela dada por missão
   if ((tOlha -= dt) <= 0) { tOlha = 0.2f; const bool antes = visto; visto = olhar(j, tr, phys, ter); if (visto && !antes && w.level > 0) Som::apito(); if (visto && std::hypot(w.ux - j.x, w.uz - j.z) < 40.f) disfarce = disfarce && !visto; }

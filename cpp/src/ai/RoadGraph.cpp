@@ -111,7 +111,7 @@ float RoadGraph::elevacaoRodas(const Terrain &ter, float x, float z) const {
   const float k = std::clamp((t - s) / passo, 0.f, 1.f), v = lado / meia * 0.5f + 0.5f;
   const auto canto = [&](float ao, float l) { return ter.height(A.x + ux * ao - uz * l, A.z + uz * ao + ux * l); };
   const float ini = canto(s, -meia) * (1 - v) + canto(s, meia) * v, fim = canto(s + passo, -meia) * (1 - v) + canto(s + passo, meia) * v;
-  return std::clamp(ini + (fim - ini) * k - ter.height(x, z), -0.25f, 0.45f) + e.piso;
+  return std::clamp(ini + (fim - ini) * k - ter.height(x, z), -0.5f, 1.1f) + e.piso;
 }
 
 bool RoadGraph::naCalcada(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const {
