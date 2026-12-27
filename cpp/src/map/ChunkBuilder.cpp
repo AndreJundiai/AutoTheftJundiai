@@ -57,7 +57,7 @@ void anexar(MeshData &a, const MeshData &b) {
  * Roda na thread de carregamento (aloca à vontade); a ordem dos triângulos dentro da célula é preservada.
  */
 void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N, std::vector<PecaMalha> &out, std::vector<Solto> *soltos = nullptr, int versao = 0) {
-  const std::size_t nTri = m.verts() / 3;
+  const std::size_t nTri = ChunkBuilder::semMalhas ? 0 : m.verts() / 3;
   if (!nTri) return;
   const float LADO = ChunkData::SIZE / float(N);
   std::vector<std::uint8_t> cel(nTri);
@@ -78,18 +78,22 @@ void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N
     }
   }
   for (std::size_t t = 0; t < nTri; ++t) ++conta[cel[t]];
+  // triângulos em ordem de célula numa passada só (percorrer a malha inteira para cada célula custava 64 passadas por bloco)
+  std::vector<std::uint32_t> ordem(nTri); std::vector<std::size_t> prox(conta.size()); { std::size_t a = 0; for (std::size_t c = 0; c < conta.size(); ++c) { prox[c] = a; a += std::size_t(conta[c]); } }
+  for (std::size_t t = 0; t < nTri; ++t) ordem[prox[cel[t]]++] = std::uint32_t(t);
+  std::size_t o = 0; // próximo de `ordem`
   constexpr std::size_t MAX_TRI = ChunkData::MAX_VERTS / 3;
   for (int c = 0; c < N * N; ++c) {
-    std::size_t resta = std::size_t(conta[std::size_t(c)]), t = 0;
+    std::size_t resta = std::size_t(conta[std::size_t(c)]);
     while (resta) {
       const std::size_t n = std::min(resta, MAX_TRI);
       PecaMalha pc; pc.tipo = tipo;
       { const float cx0 = x0 + float(c % N) * LADO, cz0 = z0 + float(c / N) * LADO; pc.celula = {{cx0, -1e4f, cz0}, {cx0 + LADO, 1e4f, cz0 + LADO}}; }
       MeshData &d = pc.malha;
-      d.pos.reserve(n * 9); d.nrm.reserve(n * 9); d.uv.reserve(n * 6); d.inf.reserve(n * 6); d.col.reserve(n * 12);
+      d.pos.resize(n * 9); d.nrm.resize(n * 9); d.uv.resize(n * 6); d.inf.resize(n * 6); d.col.resize(n * 12);
       Vector3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
-      for (std::size_t k = 0; k < n; ++t) {
-        if (cel[t] != c) continue;
+      for (std::size_t k = 0; k < n; ++k) {
+        const std::size_t t = ordem[o++];
         if (!dono.empty() && dono[t]) { // onde a peça ficou no buffer de índices deste pedaço
           Solto &q = (*soltos)[dono[t] - 1u]; const int p = int(out.size());
           for (int f = versao * 2; f < versao * 2 + 2; ++f) {
@@ -97,17 +101,13 @@ void particionar(const MeshData &m, std::uint8_t tipo, float x0, float z0, int N
             if (q.faixa[f].peca == p) { q.faixa[f].n += 3; break; }
           }
         }
-        d.pos.insert(d.pos.end(), m.pos.begin() + std::ptrdiff_t(t * 9), m.pos.begin() + std::ptrdiff_t(t * 9 + 9));
-        d.nrm.insert(d.nrm.end(), m.nrm.begin() + std::ptrdiff_t(t * 9), m.nrm.begin() + std::ptrdiff_t(t * 9 + 9));
-        d.uv.insert(d.uv.end(), m.uv.begin() + std::ptrdiff_t(t * 6), m.uv.begin() + std::ptrdiff_t(t * 6 + 6));
-        d.inf.insert(d.inf.end(), m.inf.begin() + std::ptrdiff_t(t * 6), m.inf.begin() + std::ptrdiff_t(t * 6 + 6));
-        d.col.insert(d.col.end(), m.col.begin() + std::ptrdiff_t(t * 12), m.col.begin() + std::ptrdiff_t(t * 12 + 12));
+        std::copy_n(&m.pos[t * 9], 9, &d.pos[k * 9]); std::copy_n(&m.nrm[t * 9], 9, &d.nrm[k * 9]);
+        std::copy_n(&m.uv[t * 6], 6, &d.uv[k * 6]); std::copy_n(&m.inf[t * 6], 6, &d.inf[k * 6]); std::copy_n(&m.col[t * 12], 12, &d.col[k * 12]);
         for (int v = 0; v < 3; ++v) {
           const float *p = &m.pos[t * 9 + std::size_t(v) * 3];
           lo = {std::min(lo.x, p[0]), std::min(lo.y, p[1]), std::min(lo.z, p[2])};
           hi = {std::max(hi.x, p[0]), std::max(hi.y, p[1]), std::max(hi.z, p[2])};
         }
-        ++k;
       }
       pc.caixa = {lo, hi};
       d.indexar(); // vértices repetidos viram índices já aqui: o bloco inteiro nunca fica solto na memória

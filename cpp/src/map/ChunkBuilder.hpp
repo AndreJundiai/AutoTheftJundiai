@@ -93,6 +93,8 @@ class CityGenerator;
 class ChunkBuilder {
 public:
   ChunkBuilder(const Projection &p, Terrain &t);
+  /** Testes sem foto: monta chão, colisão, calçadas e lugares, mas não as malhas de desenho. O jogo nunca liga. */
+  static inline bool semMalhas = false;
   void setGuia(const Guia *g) { guia = g; }
   /** Nomes fictícios das placas (só leitura depois de carregado). */
   void setNomes(const Nomes *n) { nomes = n; }

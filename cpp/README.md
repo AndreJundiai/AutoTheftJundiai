@@ -292,8 +292,17 @@ Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução ger
 ## Teste automático
 
 ```bash
-cd cpp/build && ctest --output-on-failure          # num servidor sem monitor: xvfb-run -a ctest ...
+cd cpp
+./testes.sh rapido        # a cada mudança: só o que foi alterado
+./testes.sh medio         # ao fechar um grupo de correções: pessoas, trânsito, polícia, colisão, briga
+./testes.sh completo      # no final: 10 min de jogo com 1, 20 e 50 pessoas + desempenho com gráficos
+./testes.sh tudo          # a bateria inteira, antes de publicar
+./testes.sh falhas        # só os que falharam;  ./testes.sh policia = só os com esse nome
 ```
+Compila antes e usa o xvfb se não houver monitor. **Modo sem gráficos** (`ATJ_SEM_DESENHO=1`, só vale com `--teste-*`): passo fixo de 1/60 s em laço direto, sem desenho, som ou partículas,
+mapa e calçadas carregados de forma síncrona e física sem threads extras. A mesma cena sai **idêntica** a cada rodada. `ATJ_SEMENTE=n` troca a sorte, para caçar defeitos em outras situações;
+`ATJ_DESENHA_CADA=n` desenha 1 quadro em n. Quem ficar 30 s sem avançar é encerrado e diz em que etapa parou (`src/tools/TempoTeste.hpp`).
+
 Testes: `missoes_1-4`, `missoes_5-8`, `missoes_9-12` e `missoes_13-13` jogam a história inteira; `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
 teste) e `roteiro_mapa_real` (o mesmo roteiro no mapa real). Roteiro: anda até o carro → entra → acelera, faz curva, freia → sai. **Reprova** se não entrar/sair, se o carro
 andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laço**. Imprime tempo médio e pior quadro e

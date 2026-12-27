@@ -33,6 +33,12 @@ public:
   void update(float px, float pz);
   /** Tempo máximo (ms) de envio de malhas por quadro: folgado nas telas de carregamento, curto durante o jogo. */
   void setOrcamento(float ms) { orcamentoMs = ms; }
+  /** Testes: `update` espera os blocos pedidos e os integra sempre na mesma ordem (rodada repetível). O jogo nunca liga. */
+  void setSincrono(bool s) { sincrono = s; }
+  /** Segundos parados à espera dos blocos desde a última chamada. */
+  double tirarEspera() { const double e = esperaS; esperaS = 0; return e; }
+  /** Há bloco pedido ou entrando? */
+  bool chegando() const { return inFlight.load() > 0 || entrando != nullptr; }
   static constexpr float ORCAMENTO_CARGA = 10.f, ORCAMENTO_JOGO = 2.f;
   void draw(const Camera3D &cam, const Shader &fog) const;
   /** Folhas recortadas das árvores de perto, com o shader de render/Ramos (depois do draw). */
@@ -192,7 +198,7 @@ private:
   mutable Material mat{}; // material único dos pedaços (o shader troca: névoa no desenho, profundidade na sombra)
   std::chrono::steady_clock::time_point criado = std::chrono::steady_clock::now();
   bool primeiroPronto = false;
-  float orcamentoMs = ORCAMENTO_CARGA;
+  float orcamentoMs = ORCAMENTO_CARGA; bool sincrono = false; double esperaS = 0; void esperarTodos();
   static constexpr int SOLTAR_POR_QUADRO = 6; // malhas soltas da GPU por quadro
   static constexpr int RADIUS = 1; // 3×3 blocos
   /** O bloco (cx, cz) deve estar carregado com a câmera em (px, pz)? Memória curta (platform/Memoria): só os blocos que a névoa deixa ver. */

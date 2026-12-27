@@ -80,9 +80,10 @@ public:
   bool oculto(int i) const { return state[std::size_t(i)] == NALOJA && visita[std::size_t(i)] == DENTRO && nCam[std::size_t(i)] == 0; }
   /** GUIADOS (game/Moradores): pessoa com destino próprio. Anda, desvia, foge e cai como qualquer uma, mas a rua não puxa conversa
    *  com ela nem a manda para lojas. `var`: variante do modelo; devolve o pedestre ou -1 (sem vaga ou sem calçada). */
-  int nascerGuiado(RoadGraph &g, float px, float pz, int var, float vel);
+  int nascerGuiado(RoadGraph &g, float px, float pz, float chao, int var, float vel); // chao: altura do terreno ali
   void guiar(int i, const RoadGraph &g, float px, float pz);
   bool chegou(int i) const { return chegouGuia[std::size_t(i)]; }
+  bool foraDeVista(int i) const { return podeSumir(i); } // pode sair de cena sem o jogador ver
   void largarGuiado(int i) { largar(i); guiado[std::size_t(i)] = false; varFixa[std::size_t(i)] = -1; }
   std::array<bool, N> guiado{};
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
@@ -133,6 +134,7 @@ public:
   bool longe(int i) const { return simples[std::size_t(i)]; }
   int agentes() const { int n = agJogador >= 0; for (const int a : ag) n += a >= 0; return n; }
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
+  void semente(std::uint32_t s) { rng = s; } // testes: outra rua, repetível
   std::array<bool, N> act{};
   std::array<State, N> state{};
   std::array<int, N> edge{}, dir{}, side{}, shirt{}, pants{};
@@ -188,6 +190,7 @@ private:
   int clipeAndando(int i) const;
   bool spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Vector3 camF, bool aVista = false);
   /** Põe o pedestre i na multidão do Detour (no ponto mais perto da calçada) e manda ir ao fim da quadra. */
+  void novaMalha(const RoadGraph &g);
   bool entrarNaMalha(int i, const RoadGraph &g);
   /** Destino: ponta da calçada no fim da aresta atual (lado `side`). */
   void mirar(int i, const RoadGraph &g);

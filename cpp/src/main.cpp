@@ -75,6 +75,7 @@
 #include "ui/Celular.hpp"
 #include "world/Bichos.hpp"
 #include "world/Pets.hpp"
+#include "tools/TempoTeste.hpp"
 #include "tools/RoteiroBriga.hpp"
 #include "tools/RoteiroPolicia.hpp"
 #include "game/Policia.hpp"
@@ -228,6 +229,7 @@ int main(int argc, char **argv) {
   int autoQ = Aparelho::qualidadeInicial(aparelho), qualidade = escolha < 0 ? autoQ : escolha; // qualidade = a que vale agora
   Log::info("ATJ: aparelho: %.1f GB, %d nucleos, %s; qualidade automatica %d, em uso %d%s", double(aparelho.memoriaGB), aparelho.nucleos, aparelho.placa, autoQ, qualidade, escolha < 0 ? " (automatico)" : "");
   SetExitKey(KEY_NULL); // Esc pausa (ui/Pausa); fechar é pelo menu ou pela janela
+  ChunkBuilder::semMalhas = teste && std::getenv("ATJ_SEM_MALHAS") != nullptr;
   Http::init();
   if (!teste) { Som::init(); Som::ligar(somLigado); }
 
@@ -329,7 +331,7 @@ int main(int argc, char **argv) {
     ter.setOrigin();
     if (!std::getenv("ATJ_SEM_MOBILIARIO")) Mobiliario::carregar(arquivo("models/rua", ATJ_MISSOES), qualidade == 0); // antes das threads: depois é só leitura
     Cenario::comRamos = qualidade >= 1;
-    mapa = std::make_unique<Streamer>(phys, proj, ter); // threads conforme os núcleos
+    mapa = std::make_unique<Streamer>(phys, proj, ter); mapa->setSincrono(teste && std::getenv("ATJ_SEM_DESENHO") != nullptr); // threads conforme os núcleos
     mapa->prebaixar(0, 0); // a rede já baixa os 3×3 blocos enquanto o acharDom roda
     mapa->setGuia(&guia); mapa->setNomes(&nomes);
     if (!interiores.catalogo().tipos.empty()) mapa->setInteriores(&interiores.catalogo());
@@ -724,6 +726,11 @@ int main(int argc, char **argv) {
     player.teleport(RVec3(fora0.x, (mapa ? mapa->height(fora0.x, fora0.z) : 0.f) + 0.3f, fora0.z)); player.speed = 0; player.heading = fora0.yaw; rig.yaw = fora0.yaw + PI; player.clipeForcado = -1;
   };
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
+  // testes de comportamento: a simulação espera o mapa e as calçadas em vez de correr à frente deles (rodada repetível e sem espera cega)
+  const bool semDesenho = teste && std::getenv("ATJ_SEM_DESENHO") != nullptr; const int desenhaCada = teste && std::getenv("ATJ_DESENHA_CADA") ? std::max(1, std::atoi(std::getenv("ATJ_DESENHA_CADA"))) : 1;
+  if (semDesenho) { calcadas.sincrona = true; for (int i = 0; i < 4000 && !lugaresIdx.finished(); ++i) WaitTime(0.005); } // os lugares achados (hospital, delegacia) mudam o que acontece na rua
+  if (const char *q = teste ? std::getenv("ATJ_SEMENTE") : nullptr) { const auto k = std::uint32_t(std::atoi(q)) * 7919u + 1u; pedestres.semente(k); transito.semente(k * 31u); } // sem isto, sempre a mesma
+  TempoTeste tempo; tempo.comecar(teste); if (mapa) mapa->tirarEspera();
   Diario::Estado diario; Pausa::Estado pausa; bool sair = false, focada = IsWindowFocused();
   const auto pausar = [&](bool abre) {
     if (pausa.aberta == abre) return;
@@ -833,7 +840,7 @@ int main(int argc, char **argv) {
       if (ac == Pausa::Acao::SAIR) sair = true;
       continue;
     }
-    const double t0 = GetTime();
+    const double t0 = GetTime(); tempo.quadro(simT);
     Alloc::quadroNovo();
     Perfil::inicio();
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits();
@@ -1304,7 +1311,7 @@ int main(int argc, char **argv) {
     pneus.fimDasRodas(dt); Som::pneu(pneus.canto);
     // malha viária refeita só quando um bloco entrou/saiu (quadro de carregamento)
     if (mapa && mapa->version != grafoVer) { const Perfil::Medida med(Perfil::OP_GRAFO); grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); sinais.refazer(grafo, +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }, mapa.get()); mapa->busy = true; }
-    if (pedestres.nav && calcadas.update(grafo, foco.x, foco.z, mapa.get()) && mapa) mapa->busy = true;
+    if (pedestres.nav && !(semDesenho && mapa && mapa->chegando()) && calcadas.update(grafo, foco.x, foco.z, mapa.get()) && mapa) mapa->busy = true;
     Perfil::marca(Perfil::MAPA);
     {
       const Vector3 camF = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
@@ -1576,8 +1583,8 @@ int main(int argc, char **argv) {
     const bool naCena = aero.voo.auto_ || (temMissoes && elenco.camera(missoes, rig, phys, player.position(), alturaPiso, &piso)); // conversa da história: câmera de cinema
     // teste no mapa: duas fotos antes do roteiro (vista do alto e a fila de carros)
     bool fotoAlto = false, fotoCarros = false, fotoNoticiaAgora = false;
-    if (testeMapa && !shotAlto && simT > 0.4f) { fotoAlto = true; cam.target = {roadPos.x, roadPos.y, roadPos.z}; cam.position = {roadPos.x + 170, roadPos.y + 130, roadPos.z + 170}; }
-    else if (testeMapa && !shotCarros && simT > 0.8f) {
+    if (testeMapa && !semDesenho && !shotAlto && simT > 0.4f) { fotoAlto = true; cam.target = {roadPos.x, roadPos.y, roadPos.z}; cam.position = {roadPos.x + 170, roadPos.y + 130, roadPos.z + 170}; }
+    else if (testeMapa && !semDesenho && !shotCarros && simT > 0.8f) {
       fotoCarros = true;
       const Vector3 mid{roadPos.x - fx * 15, roadPos.y + 0.6f, roadPos.z - fz * 15};
       cam.target = mid; cam.position = {mid.x + rx * 9 + fx * 9, mid.y + 3.5f, mid.z + rz * 9 + fz * 9};
@@ -1682,7 +1689,7 @@ int main(int argc, char **argv) {
     }
     // teste: perseguição — câmera do alto mostrando a viatura mais perto e o jogador
     bool fotoPolicia = false;
-    if (testeMapa && tPerseg > 0 && !shotPolicia && transito.police() > 0 && transito.nearestPolice(foco.x, foco.z) < 45.f) {
+    if (testeMapa && !semDesenho && tPerseg > 0 && !shotPolicia && transito.police() > 0 && transito.nearestPolice(foco.x, foco.z) < 45.f) {
       int k = -1; float bd = 1e9f;
       for (int i = 0; i < Traffic::N; ++i) if (transito.act[i] && transito.cop[i]) { const float d = std::hypot(transito.x[i] - foco.x, transito.z[i] - foco.z); if (d < bd) { bd = d; k = i; } }
       if (k >= 0) {
@@ -1787,16 +1794,23 @@ int main(int argc, char **argv) {
 
     Perfil::marca(Perfil::CAMERA);
     // testes de comportamento (ATJ_SEM_DESENHO=1): só desenha o quadro que vira foto; a simulação corre muito mais rápido
-    static const bool semDesenho = teste && std::getenv("ATJ_SEM_DESENHO") != nullptr;
-    if (semDesenho && frames > 90 && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !briga.pronta && !rotPol.pronta && !rotCel.pronta && !cel.aberto && tFoto <= 0 && !rotHosp.pronta && !rotHosp.aquece() && !rotCasas.pronta && !rotCasas.aquece() && !rotIgreja.pronta && !rotIgreja.aquece() && !rotAero.pronta && !rotViagem.pronta && !rotPas.pronta && !rotPas.aquece() && !rotAero.aquece() && !rotRadio.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
+    // ATJ_DESENHA_CADA=n: roteiros que medem o desenho mostram 1 quadro em cada n (as alocações contam em todos)
+    const bool pulaCada = desenhaCada > 1 && frames > 90 && frames % desenhaCada && !fotoEtapa && !fotoAlto && !fotoCarros && !fotoPolicia && !fotoPqAgora && !fotoPessoaAgora && !fotoIntAgora && !fotoLugarAgora && !fotoNoticiaAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto]);
+    const bool aquece = frames % 8 == 0 && (rotHosp.aquece() || rotCasas.aquece() || rotIgreja.aquece() || rotPas.aquece() || rotAero.aquece()); // poses e TV antes de uma foto: 1 quadro em 8 basta
+    if (pulaCada) {
+      tempo.simulou(); if (mapa && mapa->busy) ++carregando; else { allocLoop += Alloc::count() - a0; poolLoop += Alloc::poolHits() - p0; }
+      if (++frames; simT < testeSeg) continue;
+      break;
+    }
+    if (semDesenho && frames > 2 && !aquece && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !briga.pronta && !rotPol.pronta && !rotCel.pronta && !(cel.aberto && frames % 4 == 0) && tFoto <= 0 && !rotHosp.pronta && !rotCasas.pronta && !rotIgreja.pronta && !rotAero.pronta && !rotViagem.pronta && !rotPas.pronta && !rotRadio.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
       Perfil::marca(Perfil::IA); ++frames;
       if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim) break;
-      if (mapa && mapa->pending() > 0) WaitTime(0.004); // sem desenho o jogo corre: dá tempo às threads do mapa e das calçadas
-      if (calcadas.refazendo()) WaitTime(0.012);
+      double e = mapa ? mapa->tirarEspera() : 0; if (viagem.naMemoria() && !viagem.cidade()->pronta()) { WaitTime(0.004); e += 0.004; } // cidade sendo criada: o voo dura o que ela leva
+      tempo.simulou(e);
       continue;
     }
     // ---- desenho ----
-    BeginDrawing();
+    tempo.simulou(); BeginDrawing();
     // sombra do sol: prédios, árvores e carros perto da câmera, vistos do sol (mapa de profundidade)
     const bool comSombra = sombraOn && !salas.ativa() && ritmo.atual().sombra && mapa && sombra.ok && sunDir.y > 0.08f;
     if (comSombra) {
@@ -2061,6 +2075,7 @@ int main(int argc, char **argv) {
     }
     if (fotoPolicia) { shotPolicia = true; screenshot(saida, "policia.png"); fotoNoQuadro = true; }
 
+    tempo.desenhou();
     // ---- medições do teste: quadros normais (sem bloco do mapa entrando/saindo) ----
     const double cpu = (GetTime() - t0) * 1000.0;
     const bool carregou = mapa && mapa->busy;
@@ -2081,7 +2096,7 @@ int main(int argc, char **argv) {
     if (testeMissoes && (missoes.terminou() || missoes.missao() >= missaoAte) && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }
   }
 
-  salvarJogo();
+  salvarJogo(); tempo.resumo();
 
   if (teste) std::printf("vozes: %d falas com som, %d só com legenda (longe, sem vaga ou sem gravação)\n", voz.tocadas, voz.mudas);
   int code = 0;

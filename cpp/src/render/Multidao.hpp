@@ -124,6 +124,9 @@ private:
   bool comGuardaChuva(int id, Clipe c) const { return chuva > 0.15f && id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6 && (c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR); }
   Vector3 quadrilDeitado[2]{}; // fim do clipe DEITAR (homem, mulher)
   void enviar(int t, bool perto, const Matrix &corpo);
+public:
+  bool soPose = false; // teste dos ossos: calcula a pose e não manda a malha para a placa
+private:
   Mesh fone{}; Material matFone{};
   void amostra(const ModelAnimation &a, float fase, Quaternion *r, Vector3 &quadril) const;
   void medirPassada(int g, Clipe c);

@@ -1,4 +1,5 @@
 #include "map/Streamer.hpp"
+#include "core/Vigia.hpp"
 #include "viagem/CityGenerator.hpp"
 #include "platform/Memoria.hpp"
 #include "rlgl.h"
@@ -106,7 +107,7 @@ void Streamer::integrar() {
       if (p.malha.verts()) novo.pecas.push_back({p.malha.upload(), p.caixa, p.tipo, p.celula});
       else for (Solto &s : c.soltos) for (Solto::Faixa &f : s.faixa) if (f.peca > int(novo.pecas.size())) --f.peca; // pedaço vazio não vai para a GPU
       p.malha = MeshData{}; // solta a cópia da CPU já
-      if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > orcamentoMs) break;
+      if (std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count() > orcamentoMs && !sincrono) break;
     }
     if (proxPeca >= c.pecas.size()) etapa = Etapa::CORPOS;
     break;
@@ -187,6 +188,14 @@ void Streamer::pedir(int cx, int cz) {
   ++inFlight; cv.notify_one(); busy = true;
 }
 
+void Streamer::esperarTodos() {
+  const double t0 = GetTime(); struct Conta { double t, &s; ~Conta() { s += GetTime() - t; } } const conta{t0, esperaS};
+  for (int i = 0; i < 60000; ++i) { // até 60 s: na primeira vez pode haver download
+    { std::lock_guard<std::mutex> lk(m); if (int(prontos.size()) >= inFlight) { std::sort(prontos.begin(), prontos.end(), [](const auto &a, const auto &b) { return std::make_pair(a->cx, a->cz) < std::make_pair(b->cx, b->cz); }); return; } }
+    ++Vigia::pulso; std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+}
+
 void Streamer::update(float px, float pz) {
   busy = false;
   const int pcx = int(std::floor(px / ChunkData::SIZE)), pcz = int(std::floor(pz / ChunkData::SIZE));
@@ -204,6 +213,7 @@ void Streamer::update(float px, float pz) {
       if (esperando) continue;
       pedir(cx, cz);
     }
+  if (sincrono && !entrando && inFlight > 0) esperarTodos();
   // chegada: continua o bloco que está entrando, ou pega o próximo pronto
   if (entrando) integrar();
   else {

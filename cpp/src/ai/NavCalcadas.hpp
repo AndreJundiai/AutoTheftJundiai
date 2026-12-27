@@ -44,6 +44,7 @@ public:
   bool pronta() const { return crowd != nullptr; }
   /** Refazendo a malha numa thread agora? (os testes sem desenho esperam: o tempo do jogo corre mais que ela) */
   bool refazendo() const { return montando; }
+  bool sincrona = false; // testes: espera a malha nova em vez de seguir com a velha
   /** Muda a cada troca de malha: quem guarda índices de agente precisa recriá-los. */
   std::uint32_t versao() const { return ver; }
   /** Ponto da malha mais perto de (x,z), procurando até `raio` m. Escreve o ponto em `out` (x,y,z). */

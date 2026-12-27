@@ -990,3 +990,38 @@ A conta de "parede" mudou no meio: agora só vale o que barra em duas alturas, a
 - **Ainda resta:** como último recurso, um carro travado passa devagar encostando em outro; voltas curtas e alguns segundos por minuto de passo de lado ao contornar carros; uma pessoa surgiu à vista uma vez, a 62 m, em dezenas de rodadas; viatura cruza a ponta de um muro num ponto da Rua do Retiro; `bairro_policia` reprovou 1 vez em 8 (o policial não chegou em 120 s, falha rara já vista na rodada 39).
 - **Não testado:** celular de verdade.
 - **Bateria final:** 33 de 33; navegador e APK compilados.
+
+## Rodada 43 — testes rápidos e os defeitos que eles acharam (27/12/2026)
+
+**Pedido:** acelerar os testes ao máximo sem deixar de achar defeitos. Medido na mesma máquina (4 núcleos, sem placa de vídeo).
+
+| | antes | depois |
+|---|---|---|
+| os mesmos 33 testes | 989 s | fazem parte dos 347 s abaixo |
+| bateria inteira (46, com as 13 missões e 10 min com 1, 20 e 50 pessoas) | não medida de uma vez | 347 s |
+| `viagem_passagem` | 577 s | 120 s |
+| `roteiro_mapa_real` | 353 s | 64 s |
+| `missoes_1-4` | 235 s | 36 s |
+| `fisica_ladeiras` | 20 s | 2,4 s |
+| 10 minutos de jogo com 50 pessoas | teste novo | 33 s |
+
+**De onde veio:** desenho por software (agora 1 quadro em 8 nos roteiros), blocos do mapa montados numa passada em vez de 64 (`ChunkBuilder::particionar`; o jogo normal também carrega mais rápido), espera do mapa síncrona, sem esperas fixas, física sem threads com poucos corpos.
+
+**Semente fixa e repetível:** 4 rodadas da mesma cena, com a máquina carregada ou não, saem iguais linha a linha. Isso permitiu achar a causa de falhas que antes apareciam "às vezes":
+
+| Gravidade | Defeito | Causa | Onde |
+|---|---|---|---|
+| alta | pessoa parada para sempre na calçada | sem calçada na ponta da rua, nenhum destino novo era pedido | `Peds::mirar` |
+| alta | carro e viatura por dentro de um prédio | prédio do mapa avança sobre a pista; a faixa não desviava | `Traffic::medirAperto` |
+| alta | morador da história e carro travados um no outro (até 170 s) | o pedido de passagem ignorava os moradores | `Peds::darPassagem` |
+| média | obstáculo invisível na calçada | agente sem dono quando a pessoa nascia na troca da malha | `Peds::novaMalha` |
+| média | morador aparecia um quadro no ar ou sob o chão (2 a 15 m) | a altura não era definida ao nascer | `Peds::nascerGuiado` |
+| média | pessoa atravessando parede fora da calçada | o pulo e a volta para a calçada não olhavam parede | `Peds::updateFora` |
+| média | troca de rumo a cada 2 s sem conseguir contornar um carro | tempo curto demais por tentativa; contador zerado | `Peds::preso` |
+| média | viatura chamada travada no cruzamento | dar ré zerava a paciência | `Traffic::update` |
+| baixa | morador sumindo à vista | ninguém conferia a câmera | `Moradores::update` |
+
+- **Tentativa desfeita:** exigir o joelho livre em `contornar` não resolvia nada e criou rodopios (11,5 por min); voltou ao original.
+- **Teste corrigido, sem mudar o critério:** a batida na placa escolhia um lugar com parede logo atrás; agora exige o caminho livre depois do alvo.
+- **Ainda resta:** em 1 de 8 sementes, uma pessoa ficou 30 s presa atrás de carro; com outras sementes o trânsito ainda pode parar por mais de 80 s.
+- **Não testado:** celular de verdade.

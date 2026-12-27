@@ -146,7 +146,7 @@ int testeAnimacao(const char *pasta, const char *pessoas, int parte) {
 
   // ---- 2) multidões, taxas de quadros, ladeiras e trocas de clipe ----
   std::printf("2) comprimento dos ossos, articulacoes e saltos\n");
-  md->chao = chaoTeste; md->chaoUd = nullptr;
+  md->chao = chaoTeste; md->chaoUd = nullptr; md->soPose = true; // daqui em diante só se medem os ossos (a imagem foi conferida na parte 1)
   const RenderTexture2D mini = LoadRenderTexture(64, 36);
   Camera3D alto{}; alto.position = {0, 3, 12}; alto.target = {0, 1, 0}; alto.up = {0, 1, 0}; alto.fovy = 60;
   constexpr int REVEZA[] = {M::PARADO, M::ANDAR, M::CORRER, M::FUGIR, M::PARADO, M::CONVERSAR, M::ANDAR, M::OLHAR, M::TELEFONE, M::VIRAR, M::ACENAR, M::ESPERA, M::REAGIR, M::CORRER, M::TORCER, M::SENTAR, M::PULAR, M::POUSAR, M::LIGACAO, M::APONTAR, M::COMEMORAR, M::CAIR, M::EMPURRAR, M::DEITAR, M::LEVANTAR, M::AGACHAR, M::AGACHADO, M::LUTAR};
@@ -232,6 +232,7 @@ int testeAnimacao(const char *pasta, const char *pessoas, int parte) {
   }
   confere(maior < 0.1f, "diferenca com 29 vizinhos (graus)", TextFormat("%.3f", double(maior)));
 
+  md->soPose = false;
   // ---- fotos: a mesma multidão em plano e ladeira, para olhar ----
   for (int n : {1, 10, 30, 50}) {
     md->esquecer(); subida = n == 30 ? 0.2f : 0.f; const int col = n == 1 ? 1 : n == 10 ? 5 : 10, lin = (n + col - 1) / col;

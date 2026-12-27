@@ -1,5 +1,6 @@
 #include "physics/Physics.hpp"
 #include "platform/Memoria.hpp"
+#include <cstdlib>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -16,7 +17,7 @@ Physics::Physics() {
 #if defined(__EMSCRIPTEN__)
   const int threads = Memoria::economia() ? 1 : 2; // navegador: cada thread é um Web Worker do pool fixo (ver CMakeLists, PTHREAD_POOL_SIZE)
 #else
-  const int threads = std::max(1, int(std::thread::hardware_concurrency()) - 1);
+  const int threads = std::getenv("ATJ_SEM_DESENHO") ? 0 : std::max(1, int(std::thread::hardware_concurrency()) - 1); // testes de comportamento: vários rodam ao mesmo tempo, e acordar threads custava mais que a conta
 #endif
   jobs = std::make_unique<JobSystemThreadPool>(cMaxPhysicsJobs, cMaxPhysicsBarriers, threads);
 

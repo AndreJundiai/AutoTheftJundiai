@@ -341,6 +341,7 @@ void Multidao::auxiliares(const Transform *rep) {
 
 /** Manda os ossos montados em `matrizes` para a placa e desenha a malha. */
 void Multidao::enviar(int t, bool perto, const Matrix &corpo) {
+  if (soPose) return;
   Model &m = mod[t];
   const int malha = perto ? 0 : 1;
   rlEnableShader(skin.id);

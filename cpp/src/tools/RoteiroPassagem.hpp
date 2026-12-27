@@ -36,7 +36,7 @@ struct RoteiroPassagem {
     case 10: if (!tm.naMemoria()) { ok(true, "a outra cidade saiu da memoria"); segunda = true; dinheiro = 2000; vai(0); } break;
     }
   }
-  const char *id = ""; bool aquece() const { return (passo == 2 && t > 2.f) || passo == 3 || passo == 4 || (passo == 8 && t > 4.5f) || (passo == 9 && t > 3.5f); }
+  const char *id = ""; bool aquece() const { return (passo == 2 && t > 2.f) || passo == 3 || passo == 4 || (passo == 8 && t > 4.5f && !viu) || (passo == 9 && t > 3.5f); }
   int resumo() const { std::printf("%s (%.0f s de jogo)\n", !fim || falhas ? "REPROVADO" : "APROVADO", double(total)); return !fim || falhas; }
 private:
   float t = 0, total = 0, t0 = 0, antes = 0, ax = 0, az = 0; int passo = 0, falhas = 0, destino = 0; bool feito = false, viu = false, volta = false, segunda = false;

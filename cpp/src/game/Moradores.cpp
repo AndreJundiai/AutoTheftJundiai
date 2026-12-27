@@ -325,9 +325,10 @@ void Moradores::update(float dt, float hora, RoadGraph &g, const Streamer &mapa,
     const float dj = std::hypot(x[k] - px, z[k] - pz);
     if (c >= 0 && dj > SOME && !p.socorrido[std::size_t(c)] && p.state[std::size_t(c)] != Peds::CAIDO) { p.largarGuiado(c); c = -1; }
     const bool visivel = estado[k] == NO_LUGAR || estado[k] == ANDANDO || (estado[k] == EM_CASA && !noite);
+    if (c >= 0 && !visivel && !p.socorrido[std::size_t(c)] && p.state[std::size_t(c)] != Peds::CAIDO && p.foraDeVista(c)) { p.largarGuiado(c); c = -1; }
     semCorpo[k] -= dt;
     if (c < 0 && visivel && dj < APARECE && semCorpo[k] <= 0) {
-      c = p.nascerGuiado(g, x[k], z[k], gente[k].variante, velocidade);
+      c = p.nascerGuiado(g, x[k], z[k], mapa.height(x[k], z[k]), gente[k].variante, velocidade);
       semCorpo[k] = 1.f; paradoHa[k] = 0;
       if (c >= 0 && estado[k] == ANDANDO && kPt[k] < nPts[k]) p.guiar(c, g, pts[k][std::size_t(kPt[k])].x, pts[k][std::size_t(kPt[k])].y);
     }
@@ -370,7 +371,7 @@ void Moradores::update(float dt, float hora, RoadGraph &g, const Streamer &mapa,
           if (std::hypot(x[k] - refX[k], z[k] - refZ[k]) > 2.f) { refX[k] = x[k]; refZ[k] = z[k]; paradoHa[k] = 0; }
           else if (p.state[std::size_t(c)] == Peds::ANDANDO && (paradoHa[k] += dt) > 6.f) {
             paradoHa[k] = 0;
-            if (dj > 35.f) { p.largarGuiado(c); c = -1; semCorpo[k] = 8.f; }
+            if (dj > 35.f && p.foraDeVista(c)) { p.largarGuiado(c); c = -1; semCorpo[k] = 8.f; }
             else if (kPt[k] + 1 < nPts[k]) { ++kPt[k]; p.guiar(c, g, pts[k][std::size_t(kPt[k])].x, pts[k][std::size_t(kPt[k])].y); }
             else kPt[k] = nPts[k]; // já está na porta
           }
@@ -383,7 +384,7 @@ void Moradores::update(float dt, float hora, RoadGraph &g, const Streamer &mapa,
         }
         if (kPt[k] >= nPts[k]) {
           chegouHa[k] = 0;
-          if (paraCasa) { estado[k] = EM_CASA; if (c >= 0) { p.largarGuiado(c); c = -1; } } // entrou em casa
+          if (paraCasa) estado[k] = EM_CASA; // na porta; de noite, entra quando ninguém está olhando
           else { estado[k] = NO_LUGAR; lugar[k] = destino[k]; falta[k] = ficaMin + frand() * (ficaMax - ficaMin); }
         }
         break;

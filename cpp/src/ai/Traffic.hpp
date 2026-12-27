@@ -68,6 +68,7 @@ public:
   std::array<float, N> esperaGente{}, imovel{}, passa{}, insiste{}; std::array<bool, N> vermelho{}; // (insiste: s avançando devagar entre pessoas) · s esperando a mesma pessoa · s sem sair do lugar fora do sinal · parado por causa do sinal
   std::array<bool, N> barrado{};  // o último passo encostaria em alguém e foi desfeito
   std::array<bool, N> cruzando{}; // dando a vez na esquina sem sinal
+  void semente(std::uint32_t s) { rng = s; } // testes
   int retornos = 0, fantasmas = 0;             // último recurso usado: passou encostando (teste)
   // ---- pedidos da polícia (game/Policia) ----
   int viaturas = 1; bool alerta = false, polVisto = false, chamada = false; /* vai até (polX, polZ) sem perseguir ninguém */ float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
@@ -163,6 +164,8 @@ private:
   std::array<Quaternion, N> rotF{};
   std::array<Vector3, N> vAntes{};
   bool spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g, float px, float pz, Vector3 camF, bool police, float rmin, float rmax, bool aVista = false);
+  std::array<float, N> aperto{}, apertoAlvo{}; // m que a parede invade a faixa: anda mais perto do eixo
+  void medirAperto(const Physics &phys, const RoadGraph &g, const Terrain &ter, int i);
   void pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool snap = false);
   void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);

@@ -160,7 +160,7 @@ int log2i(int v) { int r = 0; while ((1 << r) < v) ++r; return r; }
 /** O que a thread entrega: a malha pronta e números para o log. */
 struct NavCalcadas::Resultado {
   dtNavMesh *nav = nullptr;
-  int ladrilhos = 0, triangulos = 0;
+  int ladrilhos = 0, triangulos = 0, ilhas = 0;
   float ms = 0, cx = 0, cz = 0;
 };
 
@@ -194,7 +194,7 @@ bool NavCalcadas::ponto(float x, float z, float raio, dtPolyRef &ref, float out[
 
 bool NavCalcadas::update(const RoadGraph &g, float px, float pz, const Streamer *mapa) {
   if (montando) {
-    if (!pronto.load(std::memory_order_acquire)) return false;
+    if (!sincrona && !pronto.load(std::memory_order_acquire)) return false;
     const Perfil::Medida med(Perfil::OP_CALCADAS);
     th.join();
     montando = false;
@@ -239,6 +239,32 @@ bool NavCalcadas::update(const RoadGraph &g, float px, float pz, const Streamer 
   montando = true;
   th = std::thread([this, r = ruas, b = bar, m = mac, x = px, z = pz]() mutable { montar(std::move(r), std::move(b), std::move(m), x, z); });
   return true;
+}
+
+/**
+ * Tira de uso as ILHAS: pedaços de calçada sem ligação com o resto (um muro ou um prédio do mapa corta os dois lados).
+ * Quem nascia ali não tinha para onde ir e ficava parado de vez. Roda na thread da montagem.
+ */
+static int apagarIlhas(dtNavMesh &nav, float menor) {
+  const dtNavMesh &c = nav; std::vector<dtPolyRef> grupo; int apagadas = 0;
+  constexpr unsigned short MARCA = 0x8000;
+  for (int t = 0; t < c.getMaxTiles(); ++t) {
+    const dtMeshTile *T = c.getTile(t); if (!T || !T->header) continue;
+    for (int k = 0; k < T->header->polyCount; ++k) {
+      if (T->polys[k].flags & MARCA || !T->polys[k].flags) continue;
+      float x0 = 1e9f, x1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+      const auto marca = [&](dtPolyRef r) { unsigned short f = 0; nav.getPolyFlags(r, &f); if (!f || f & MARCA) return; nav.setPolyFlags(r, static_cast<unsigned short>(f | MARCA)); grupo.push_back(r); };
+      grupo.clear(); marca(c.getPolyRefBase(T) | dtPolyRef(k));
+      for (std::size_t i = 0; i < grupo.size(); ++i) {
+        const dtMeshTile *q; const dtPoly *p; c.getTileAndPolyByRefUnsafe(grupo[i], &q, &p);
+        for (int v = 0; v < p->vertCount; ++v) { const float *w = &q->verts[p->verts[v] * 3]; x0 = std::min(x0, w[0]); x1 = std::max(x1, w[0]); z0 = std::min(z0, w[2]); z1 = std::max(z1, w[2]); }
+        for (unsigned int l = p->firstLink; l != DT_NULL_LINK; l = q->links[l].next) if (q->links[l].ref) marca(q->links[l].ref);
+      }
+      if (std::hypot(x1 - x0, z1 - z0) < menor) { ++apagadas; for (const dtPolyRef r : grupo) nav.setPolyFlags(r, MARCA); } // só a marca: sai já abaixo
+    }
+  }
+  for (int t = 0; t < c.getMaxTiles(); ++t) if (const dtMeshTile *T = c.getTile(t); T && T->header) for (int k = 0; k < T->header->polyCount; ++k) T->polys[k].flags &= static_cast<unsigned short>(~MARCA); // flags 0: o filtro não passa
+  return apagadas;
 }
 
 void NavCalcadas::montar(std::vector<float> ruas, std::vector<float> barreiras, std::vector<float> macicos, float x0, float z0) {
@@ -286,6 +312,7 @@ void NavCalcadas::montar(std::vector<float> ruas, std::vector<float> barreiras, 
         if (dtStatusFailed(nav->addTile(d, tam, DT_TILE_FREE_DATA, 0, nullptr))) dtFree(d);
         else ++r->ladrilhos;
       }
+    r->ilhas = apagarIlhas(*nav, 45.f); // m de ponta a ponta: menor que meia quadra não é passeio
   } else { dtFreeNavMesh(nav); nav = nullptr; }
   r->nav = nav;
   r->ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
@@ -317,6 +344,6 @@ void NavCalcadas::trocar() {
     filtro = crowd->getFilter(0);
     ++ver;
   }
-  TraceLog(LOG_INFO, "ATJ: calçadas (Recast): %d ladrilhos, %d triângulos de calçada, %d barreiras, montada em %.0f ms", r->ladrilhos, r->triangulos, int(barTmp.size() / 4), double(r->ms));
+  TraceLog(LOG_INFO, "ATJ: calçadas (Recast): %d ladrilhos, %d triângulos de calçada, %d barreiras, %d ilhas sem saída fora de uso, montada em %.0f ms", r->ladrilhos, r->triangulos, int(barTmp.size() / 4), r->ilhas, double(r->ms));
   delete r;
 }
