@@ -18,5 +18,7 @@ void threadDeFundo();          // chamar no início de uma thread de carregament
                                // e ela roda com prioridade baixa (Plataforma::prioridadeBaixa): o jogo vem primeiro
 void arm(int n);               // diagnóstico: com ATJ_RASTREAR=1, imprime a pilha das próximas n alocações no sistema
 void quadroNovo();             // ATJ_RASTREAR=1: começa a guardar as pilhas das alocações deste quadro (buffers fixos)
+void marcarPrincipal();       // testes: guarda qual é a linha principal, para ondeParou()
+void ondeParou();              // testes: a pilha da linha principal AGORA (chamado pelo vigia, de outra thread, quando ela não avança)
 void mostrarQuadro();          // imprime as pilhas guardadas (chamar só quando o quadro contou alocação)
 }

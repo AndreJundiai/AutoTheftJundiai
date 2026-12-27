@@ -1,4 +1,5 @@
 #pragma once
+#include "core/AllocCounter.hpp"
 #include "core/Vigia.hpp"
 #include "raylib.h"
 #include <atomic>
@@ -17,13 +18,16 @@ struct TempoTeste {
   /** Antes do primeiro quadro. */
   void comecar(bool liga) {
     ligado = liga; if (!ligado) return;
+    Alloc::marcarPrincipal();
     abertura = GetTime(); tq = abertura;
     th = std::thread([this] {
       unsigned ult = Vigia::pulso; int parado = 0;
       while (!fim) {
         std::this_thread::sleep_for(std::chrono::milliseconds(200));
         const unsigned p = Vigia::pulso; parado = p == ult ? parado + 1 : 0; ult = p;
-        if (parado >= TRAVOU * 5) { std::printf("REPROVADO: TRAVOU - %d s sem avancar, no quadro %d (%.1f s de jogo)\n", TRAVOU, quadros, double(jogo.load())); std::fflush(stdout); std::_Exit(3); }
+        if (parado >= TRAVOU * 5) { std::printf("REPROVADO: TRAVOU - %d s sem avancar, no quadro %d (%.1f s de jogo)\n", TRAVOU, quadros, double(jogo.load())); std::fflush(stdout);
+          for (int i = 0; i < 3; ++i) { Alloc::ondeParou(); std::this_thread::sleep_for(std::chrono::milliseconds(400)); } // três fotos: a mesma pilha = preso; pilhas diferentes = lento
+          std::_Exit(3); }
       }
     });
   }

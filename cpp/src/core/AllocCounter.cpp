@@ -10,6 +10,8 @@
 #define ATJ_RASTRO 1
 #include <dlfcn.h>
 #include <execinfo.h>
+#include <pthread.h>
+#include <signal.h>
 #include <unistd.h>
 #endif
 #include <Jolt/Jolt.h>
@@ -158,6 +160,21 @@ void quadroNovo() {
   gGuardar = ligado;
 #if defined(ATJ_RASTRO)
   gNum = 0;
+#endif
+}
+#if defined(ATJ_RASTRO)
+static pthread_t gPrincipal;
+static void pilhaAgora(int) { void *fr[40]; const int n = backtrace(fr, 40); const char t[] = "--- onde a linha principal parou:\n"; (void)!write(2, t, sizeof t - 1); backtrace_symbols_fd(fr, n, 2); }
+#endif
+void marcarPrincipal() {
+#if defined(ATJ_RASTRO)
+  gPrincipal = pthread_self(); void *fr[2]; backtrace(fr, 2); // a 1ª chamada carrega a libgcc: aqui, e não dentro do sinal
+  struct sigaction a{}; a.sa_handler = pilhaAgora; a.sa_flags = SA_RESTART; sigaction(SIGUSR1, &a, nullptr);
+#endif
+}
+void ondeParou() {
+#if defined(ATJ_RASTRO)
+  pthread_kill(gPrincipal, SIGUSR1);
 #endif
 }
 void mostrarQuadro() {
