@@ -952,3 +952,4 @@ Da mais grave à mais leve:
 - **Medido (`viagem_passagem`, Porto Alegre):** cidade criada em cerca de 0,3 s, dentro de um voo de 16 s; ida e volta de graça; a segunda ida é cobrada no portão; a cidade sai da memória na volta. A conta (`--teste-viagem`) confere preço, desistência com devolução e o texto do salvo. O preço é base R$ 60 + R$ 0,08 por km: Porto Alegre R$ 130, Tóquio R$ 1.540.
 - **Não testado:** as outras 39 cidades (a pedido do dono) e celular de verdade.
 - **Limites:** o voo sai direto de Jundiaí; faltam o traslado a Viracopos ou Guarulhos, a janela da aproximação e a busca por texto. De uma cidade só se volta para Jundiaí. O salvo guarda a cidade, não a posição nela: reabre no aeroporto.
+- **Bateria:** 28 de 29. `bairro_atropelo` reprovou uma vez na esquiva (de 16 que pularam, 8 escaparam) e passou nas 3 repetições (14 ou 15 escaparam). Os pedestres não foram mexidos nesta rodada; a causa da variação não foi investigada.
