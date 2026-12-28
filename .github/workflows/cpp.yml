@@ -26,7 +26,7 @@ jobs:
       - working-directory: cpp/build-es
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x720x24" ctest --output-on-failure -R animacao
 
-  # Os testes em 5 máquinas ao mesmo tempo, cada uma com a sua parte (um por um, levavam 15 minutos); não seguram a Release.
+  # Os testes em 7 máquinas ao mesmo tempo, cada uma com a sua parte (um por um, levavam 15 minutos); não seguram a Release.
   # Teste novo no CMake: conferir se o nome cai em uma, e só uma, das expressões abaixo.
   testes:
     runs-on: ubuntu-24.04
@@ -39,6 +39,8 @@ jobs:
           - { parte: viagem, filtro: '^viagem_' }
           - { parte: missoes-a, filtro: '^missoes_(1|5)-' }
           - { parte: missoes-b, filtro: '^missoes_(9|13)-' }
+          - { parte: missoes-c, filtro: '^missoes_(17|20)-' }
+          - { parte: missoes-d, filtro: '^missoes_(23-|sem_defesa_)' }
     steps:
       - uses: actions/checkout@v4
       - name: Dependências (X11/OpenGL, curl, zlib, tela virtual)

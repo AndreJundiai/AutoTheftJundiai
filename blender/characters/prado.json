@@ -1,0 +1,42 @@
+{
+ "mulher": false,
+ "altura": 1.03,
+ "pele": "#c99a78",
+ "corpo": {
+  "idade": 0.6,
+  "musculo": 0.5,
+  "peso": 0.42,
+  "raca": {
+   "african": 1.0
+  },
+  "rosto": {}
+ },
+ "cabelo": {
+  "estilo": "curto",
+  "cor": "#2a221e",
+  "grisalho": 0.45,
+  "entradas": 0.8
+ },
+ "camisa": {
+  "tipo": "blazer",
+  "cor": "#6d5a45",
+  "cor2": "#e6e3da",
+  "manga": 1.94,
+  "folga": 0.021,
+  "barra": -0.08,
+  "baixo": "#eef0f2"
+ },
+ "calca": {
+  "tipo": "social",
+  "cor": "#2a2b30",
+  "folga": 0.011
+ },
+ "sapato": {
+  "cor": "#3a2316",
+  "sola": "#f0f0ec",
+  "tenis": true,
+  "faixa": "#202020"
+ },
+ "barba": 0.15,
+ "oculos": true
+}

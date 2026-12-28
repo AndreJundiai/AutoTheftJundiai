@@ -2,6 +2,7 @@
 //  - falhar volta ao último ponto de retorno, com o objeto na mão, e nunca recomeça a missão;
 //  - as decisões vão para o jogo salvo e voltam; comprar sem dinheiro não passa;
 //  - no roteiro de verdade, toda missão tem página no diário, com qualquer decisão.
+#include "game/CarModels.hpp"
 #include "game/Missions.hpp"
 #include "game/Guia.hpp"
 #include "game/PlacesIndex.hpp"
@@ -29,6 +30,8 @@ missoes = {
     { tipo = "comprar", lugar = "casa", custo = 30, texto = "Pague" },
   } },
   { id = "b", titulo = "B", diario = function() return "d" .. tostring(decisoes.a) end, etapas = { { tipo = "esperar", segundos = 1, texto = "b" } } },
+  { id = "c", titulo = "C", etapas = { { tipo = "corrida", pontos = { "longe", "casa" }, rivais = 2, texto = "c" } } },
+  { id = "d", titulo = "D", etapas = { { tipo = "entrar_carro", carro = "furgao", traz = true, texto = "d" }, { tipo = "despistar", agressores = 1, max = 100, texto = "d" }, { tipo = "escoltar", lugar = "longe", n = 1, agressores = 0, texto = "d" } } },
 }
 function __escolher(m, si, k) end
 )";
@@ -69,6 +72,21 @@ int testeRoteiro(const char *roteiroReal) {
     conf("roteiro: sem dinheiro nao paga", !joga([&] { return m.missao() == 1; }, 5) && std::strstr(m.objetivo(), "Faltam"), m.missao());
     c.dinheiro = 50; conf("roteiro: com dinheiro paga", joga([&] { return m.missao() == 1; }, 5), m.missao());
     std::string t, d; m.diario(1, t, d); conf("roteiro: diario pela decisao", t == "B" && d == "d2", long(d.size()));
+    // ---- corrida e fuga com carros de mentira (sem trânsito: os rivais andam só no mapa) ----
+    c = {}; c.dirigindo = true; c.tipoCarro = int(CarType::SEDAN); bus.drain([](const Event &) {}); m.comecarEm(2); const int antes = m.falhas;
+    conf("roteiro: parado, os rivais ganham a corrida", joga([&] { return m.falhas > antes; }, 400), m.falhas - antes);
+    joga([&] { return !m.emPausa() && m.tipoEtapa() == 3; }, 10); c.px = 900; joga([&] { return false; }, 0.2f); c.px = 0;
+    conf("roteiro: chegando primeiro, ganha", joga([&] { return m.missao() == 3; }, 5), m.missao());
+    MissionCmd pedido; const auto passo = [&](float seg, auto vigia) { for (int k = 0; k < int(seg / DT); ++k) { MissionCmd cmd; m.update(c, cmd, DT, bus); if (vigia(cmd)) { pedido = cmd; return true; } } return false; };
+    conf("roteiro: pede o furgao perto e nao aceita outro carro", passo(9, [](const MissionCmd &q) { return q.traz == int(CarType::FURGAO); }) && m.etapa() == 0, pedido.traz);
+    c.tipoCarro = int(CarType::FURGAO);
+    conf("roteiro: a fuga pede um carro atras do jogador", passo(5, [](const MissionCmd &q) { return q.novo[0].papel == PapelCarro::AGRESSOR && q.novo[0].segue == MissionCmd::JOGADOR; }), long(pedido.novo[0].z));
+    c.carroOk[0] = true; c.carroX[0] = c.px + 4; const int f2 = m.falhas;
+    conf("roteiro: colado no jogador, a fuga falha", passo(30, [&](const MissionCmd &) { return m.falhas > f2; }), m.falhas - f2);
+    c.carroOk[0] = false; passo(10, [&](const MissionCmd &) { return !m.emPausa() && m.tipoEtapa() == 15; }); c.carroOk[0] = true; c.carroX[0] = c.px + 300;
+    conf("roteiro: longe por 4 s, despistou", passo(30, [&](const MissionCmd &) { return m.tipoEtapa() == 14; }), m.tipoEtapa());
+    c.carroOk[0] = false; passo(3, [](const MissionCmd &q) { return q.novo[0].papel == PapelCarro::COMBOIO; }); c.carroOk[0] = true; c.carroX[0] = 890; c.carroZ[0] = 0;
+    conf("roteiro: caminhao chegou, comboio completo", passo(5, [&](const MissionCmd &) { return m.missao() == 4; }), m.missao());
     m.definirDecisoes("x:1,a:1,b:-3"); conf("roteiro: decisoes do salvo (id estranho cai)", m.decisoes() == "a:1", long(m.decisoes().size()));
   }
   Missions m(guia, lugares); conf("historia: carrega", m.load(roteiroReal), m.total());

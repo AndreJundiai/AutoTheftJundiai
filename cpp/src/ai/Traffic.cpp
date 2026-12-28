@@ -278,7 +278,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     { const float passo = std::min((0.35f + 0.4f * speed[i]), 1.6f) * dt, q = std::clamp(lateral - cede[i], -passo, passo); cede[i] += q; vCede[i] += (q / std::max(dt, 1e-3f) * std::min(1.f, speed[i]) - vCede[i]) * std::min(1.f, dt * 5.f); }
     const bool pesado = type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO;
     const float pressa = pesado ? 0.8f : type[i] == CarType::MOTO ? 1.12f : 0.86f + 0.032f * float((i * 7 + mesh[i]) % 10); // cada motorista tem o seu jeito
-    float target = alvo[i] ? 14.f : fuga[i] ? 15.f : chase ? 17.f : (E.w >= 10 ? 13.f : E.w >= 8 ? 11.f : 8.5f) * pressa * ajuste.cautela;
+    float target = alvo[i] ? vAlvo[i] : fuga[i] ? 15.f : chase ? 17.f : (E.w >= 10 ? 13.f : E.w >= 8 ? 11.f : 8.5f) * pressa * ajuste.cautela;
     // o que está à frente: outros carros, o jogador e pedestres na pista (medido entre os para-choques)
     const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), alcance = 9.f + speed[i] * 1.3f, perto = (alcance + sp.halfL + 8.f) * 1.42f;
     float vao = 99; int quem = -1; // quem: -2 jogador, -3 pedestre, k carro
@@ -294,7 +294,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     for (int k = 0; k < N; ++k)
         if (k != i && act[k] && (!encosta || naMinhaFrente(i, k)) && std::fabs(x[k] - x[i]) + std::fabs(z[k] - z[i]) < perto && std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz > -0.6f) test(x[k], z[k], carSpec(type[k]).halfL * 0.95f, carSpec(type[k]).halfW + 0.15f, k); // quem vem na outra mão não conta
-    if (!chase || cv < 0) test(px, pz, cv >= 0 ? 2.1f : 0.4f, cv >= 0 ? 1.0f : 0.7f, -2); // a pé, até a viatura freia: ela cerca, não atropela
+    if (!chase || cv < 0 || (alvo[i] && educado[i])) test(px, pz, cv >= 0 ? 2.1f : 0.4f, cv >= 0 ? 1.0f : 0.7f, -2); // a pé, até a viatura freia: ela cerca, não atropela
     if (d < 90.f && gente) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && gente->state[k] != Peds::NALOJA) { const bool deitado = gente->state[k] == Peds::CAIDO, vai = insiste[i] > 0 && !deitado; test(gente->x[k], gente->z[k], vai ? 0.3f : 0.9f, vai ? 0.1f : 0.45f, deitado ? -4 : -3); } // viatura e ambulância também freiam para gente
     if (!encosta) for (int k = 0; k < nObst; ++k) { const Caixa2D &o = obst[k]; const float c = std::fabs(o.fx * fx + o.fz * fz); test(o.x, o.z, o.hl * c + o.hw * (1.f - c), o.hw * c + o.hl * (1.f - c) + 0.15f, -4); } // -4: não sai sozinho
     if (barrado[i] && quem == -1) quem = -4;
@@ -606,14 +606,17 @@ void Traffic::drawSombra(const Material &mat, Vector3 centro, float raio, Vector
   }
 }
 
-int Traffic::spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float px, float pz, int destNode) {
-    int i = -1;
-  for (int k = 0; k < N && i < 0; ++k) if (!act[k]) i = k;
-  if (i < 0) { i = 0; for (int k = 0; k < N; ++k) if (!cop[k]) { i = k; break; } } // sem vaga: reaproveita um civil
+int Traffic::spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float px, float pz, int destNode, CarType tipo, int cor, float v, bool freiaParaOJogador) {
+  const int i = vaga();
+  if (i < 0) return -1;
   float tt; const int e = g.nearestEdge(px, pz, tt, 120.f);
   if (e < 0) return -1;
-  act[i] = true; cop[i] = false; alvo[i] = true; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; re[i] = 0; edge[i] = e; dir[i] = 1; t[i] = tt; speed[i] = 8;
-  type[i] = CarType::ESPORTIVO; freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0; mesh[i] = 0; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
+  if (act[i]) despawn(phys, i);
+  const RoadGraph::Edge &E = g.edges[std::size_t(e)]; const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b];
+  bool ida = true; // já nasce virado para o destino: sem meia-volta no primeiro cruzamento
+  if (destNode >= 0) { const RoadGraph::Node &D = g.nodes[std::size_t(destNode)]; ida = (B.x - A.x) * (D.x - px) + (B.z - A.z) * (D.z - pz) >= 0; }
+  act[i] = true; cop[i] = false; alvo[i] = true; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; re[i] = 0; edge[i] = e; dir[i] = ida ? 1 : -1; t[i] = ida ? tt : E.len - tt; speed[i] = std::min(8.f, v);
+  type[i] = tipo; mesh[i] = cor; vAlvo[i] = v; educado[i] = freiaParaOJogador; freando[i] = false; seta[i] = 0; volante[i] = travado[i] = imovel[i] = passa[i] = cede[i] = 0; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; dest[i] = destNode; dtAcum[i] = 0;
   pose(i, g, ter, 0.f, true);
   vestir(phys, i);
   return i;

@@ -15,7 +15,7 @@
  */
 class Multidao {
 public:
-  static constexpr int MAX_TIPOS = 56;
+  static constexpr int MAX_TIPOS = 60;
   static constexpr int FIXO = 1 << 20; // variante FIXO + k = exatamente o modelo k
   /** Jeito de segurar um objeto: posição dos braços por cima do clipe (só andando ou parado). SOMBRINHA é o guarda-chuva. */
   enum Pega : int { NADA, SOMBRINHA, DUAS_MAOS, APOIO, GUIA, EMPURRA, TOCAR, PESO, PESOS,

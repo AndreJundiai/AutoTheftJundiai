@@ -96,8 +96,9 @@ public:
   int police() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i] && cop[i]; return n; }
   /** Viatura mais perto do ponto (distância), ou 1e9. */
   float nearestPolice(float x, float z) const;
-  /** Missões: põe um carro ALVO na rua perto de (x,z) fugindo até o nó `dest` (pelo A*). Devolve o índice ou -1. */
-  int spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest);
+  /** Missões: põe um carro de roteiro na rua perto de (x,z), indo até o nó `dest` (pelo A*) a `v` m/s, já virado para lá.
+   *  `educado`: freia para o jogador (comboio); os outros não param. Quem cuida dele é game/Frota. Devolve o índice ou -1. */
+  int spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest, CarType tipo = CarType::ESPORTIVO, int cor = 0, float v = 14.f, bool educado = false);
   void removeAlvo(Physics &phys, int i) { if (i >= 0 && i < N) { alvo[i] = false; despawn(phys, i); } }
   /** Carro civil mais perto de (x,z) até `raio` m (para roubar com E), ou -1. Viatura e alvo de missão não contam. */
   int civilPerto(float x, float z, float raio) const;
@@ -122,7 +123,8 @@ public:
   /** Tira o carro i do trânsito (ele vira o carro do jogador). */
   void roubar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) despawn(phys, i); }
   // ---- componentes (arrays por carro) ----
-  std::array<bool, N> act{}, cop{}, alvo{}, freio{}; // alvo: carro de missão · freio: a missão manda parar
+  std::array<bool, N> act{}, cop{}, alvo{}, freio{}, educado{}; // alvo: carro de missão · freio: a missão manda parar · educado: carro de missão que freia para o jogador
+  std::array<float, N> vAlvo{}; // m/s do carro de missão
   std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{}, dest{};
   std::array<float, N> t{}, speed{}, x{}, z{}, y{}, yaw{}, pitch{}, wheelRot{}, repath{}, hitCD{};
   std::array<float, N> dtAcum{}; // dt desde a última atualização completa (LOD de longe)

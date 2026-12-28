@@ -46,7 +46,7 @@ bash blender/estudio.sh personagem editar lu                                # .b
 ```
 
 Cada comando grava a ficha (`blender/characters/NOME.json`), o modelo (`public/models/pessoas/NOME.glb`) e a linha em `pessoas.txt`, que o jogo lê ao abrir.
-Quem se chama `multidao_*` anda na rua. Outros nomes ficam disponíveis para missões. A mesma semente dá sempre as mesmas pessoas. O jogo aceita até 48 modelos.
+Quem se chama `multidao_*` anda na rua. Outros nomes ficam disponíveis para missões. A mesma semente dá sempre as mesmas pessoas. O jogo aceita até 60 modelos.
 
 | Campo | Valores |
 |---|---|

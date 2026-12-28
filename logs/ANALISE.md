@@ -1128,3 +1128,30 @@ Só o desenho mudou; física, missões e saves não foram tocados.
 - **Como:** uma chave só (`ATJ_FOFOCA`, em `main.cpp`). O código e os testes ficam. O jogo salvo não muda.
 - **Efeito na rua:** o limite de pedestres não depende mais da "confiança" do caso, que o reduzia quando caía.
 - **Testes:** 46 de 46 (339,93 s).
+
+## Rodada 51: missões 14 a 25 (etapa 2 do roteiro das 50)
+
+- **Pedido do dono:** "Aprovado, pode programar as missões 14 a 25".
+- **O que entrou:** 12 missões, 3 personagens com modelo próprio (Prado, Nina e Nivaldo), 2 objetos (marmita e nota).
+
+| O que | Como | Onde |
+|---|---|---|
+| Corrida com rivais | carros que disputam na rua; longe do jogador andam só no mapa; se um chega primeiro, a missão falha | `game/MissoesCarros.cpp` |
+| Comboio | 1 ou 2 caminhões até o destino e carros que tentam pará-los | `game/MissoesCarros.cpp` |
+| Fuga de carros | despistar perseguidores que não são da polícia | `game/MissoesCarros.cpp` |
+| Carros de missão na rua | 4 vagas, no trânsito que já existe | `game/Frota.cpp` |
+
+Defeitos achados nos testes e corrigidos:
+
+| Defeito | Causa | Correção |
+|---|---|---|
+| O comboio "passava" sem caminhão na rua | o jogador do teste ia para um bloco ainda não carregado e a etapa era pulada | o teste espera o bloco e o caminhão |
+| O carro que ataca o comboio ia embora | nascia na rua mais perto em linha reta, que podia não ter ligação com a do caminhão | `Frota::pontoLigado` confere o caminho; se mesmo assim se perder, outro vem no lugar |
+| Câmera da conversa atrás de uma parede | a câmera não olhava se havia prédio entre os dois | passa para o lado de quem fala |
+| Quadro da missão em cima do relógio, do nome do lugar e da ligação (PC, dirigindo) | posições fixas | tudo desce junto com a barra do rádio |
+
+- **Testes novos:** `missoes_13-16`, `17-19`, `20-22` e `23-25`; `missoes_sem_defesa_*` (se o jogador não reage, a fuga e o comboio têm de falhar) e 7 conferências em `dados_`.
+- **Fotos:** `coletados/rodada-51-missoes-14-a-25.png`.
+- **FPS, original (cpp-v77) × agora (Médio, dois pares alternados, sem placa de vídeo):** 74,55 · 76,21 → 65,16 · 67,08 ms por quadro.
+- **Testes:** 51 de 51 (436,33 s); `npm test` 28 de 28; smoke 40 de 40. Conferidos à parte: os dois caminhos da missão 25 e a derrota na corrida da 19.
+- **Não testado:** dificuldade e ritmo jogando de verdade; celular de verdade.

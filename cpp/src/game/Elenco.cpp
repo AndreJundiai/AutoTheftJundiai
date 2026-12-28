@@ -57,6 +57,16 @@ Mesh malhaObjeto(Missions::Objeto o) {
     caixa(m, {0, 0.13f, 0}, {0.012f, 0.13f, 0.18f}, Color{206, 170, 112, 255});
     caixa(m, {0.013f, 0.15f, 0}, {0.002f, 0.02f, 0.03f}, Color{170, 34, 30, 255});
     break;
+  case Missions::MARMITA: // três marmitas empilhadas numa cinta
+    for (int i = 0; i < 3; ++i) { const float h = 0.04f + 0.085f * float(i); caixa(m, {0, h, 0}, {0.085f, 0.036f, 0.12f}, Color{190, 194, 200, 255}); caixa(m, {0, h + 0.038f, 0}, {0.09f, 0.006f, 0.125f}, Color{226, 228, 232, 255}); }
+    for (float s : {-0.05f, 0.05f}) caixa(m, {0, 0.15f, s}, {0.092f, 0.15f, 0.008f}, Color{176, 60, 40, 255});
+    caixa(m, {0, 0.33f, 0}, {0.012f, 0.03f, 0.07f}, Color{176, 60, 40, 255});
+    break;
+  case Missions::NOTA: // folha dobrada, com linhas escritas e carimbo
+    caixa(m, {0, 0.12f, 0}, {0.004f, 0.12f, 0.085f}, Color{246, 242, 226, 255});
+    for (int i = 0; i < 6; ++i) caixa(m, {0.005f, 0.205f - 0.022f * float(i), i % 2 ? 0.01f : 0.f}, {0.001f, 0.003f, i % 2 ? 0.05f : 0.065f}, Color{70, 74, 92, 255});
+    caixa(m, {0.005f, 0.045f, -0.035f}, {0.001f, 0.018f, 0.028f}, Color{52, 92, 168, 255});
+    break;
   default: caixa(m, {0, 0.05f, 0}, {0.05f, 0.05f, 0.05f}, WHITE); break;
   }
   return m.upload();
@@ -218,6 +228,7 @@ bool Elenco::camera(const Missions &m, CameraRig &rig, const Physics &phys, Vect
     const Vector3 ouve = andre ? b : a, fala = andre ? a : b, dir = andre ? Vector3Negate(e) : e;
     pos = Vector3Add(ouve, Vector3Add(Vector3Scale(dir, -(0.95f - aprox)), Vector3Scale(lado, 0.62f))); pos.y += 0.16f;
     alvo = Vector3Add(fala, Vector3Scale(lado, 0.12f)); alvo.y -= 0.12f; fov = 40;
+    if (const float f = CameraRig::livre(phys, fala, pos); f < 0.98f) { pos = Vector3Lerp(fala, pos, std::max(0.3f, f - 0.12f)); fov = 52; } // parede entre os dois: a câmera passa para o lado de quem fala
   }
   pos.y = std::max(pos.y, altura(ud, pos.x, pos.z) + 0.6f);
   rig.cam.position = pos; rig.cam.target = alvo; rig.cam.fovy = fov;

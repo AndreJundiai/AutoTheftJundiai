@@ -98,14 +98,16 @@ void desenhar(const Ctx &c) {
     DrawRectangleRounded({bx, by, bw * v, bh}, 0.5f, 6, v < 0.3f ? Color{226, 64, 52, 255} : Color{232, 88, 96, 255});
   }
   if (c.divida > 0.5f) { const char *q = TextFormat("dívida %s", Hud::reais(c.divida)); const float tm = cel ? 11.f : 13.f; Hud::texto(FB, q, W - (cel ? 18 : 22) - Hud::largura(FB, q, tm), cel ? 72.f : 126.f, tm, Color{255, 140, 110, 255}); }
+  // PC: abaixo do quadro da missão (62 de altura) e das opções; senão o aviso da polícia e o nome do lugar ficam atrás dele
+  const float desceMissao = desceRadio + (!cel && temMissoes ? 68.f + 40.f * float(missoes.opcoes().size()) : 0.f);
   if (c.avisoPolicia) { // o que a polícia está fazendo (topo, centro)
-    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel && ee.estado != Estado::DIRIGINDO ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 116.f + desceRadio) : cel ? (ee.estado == Estado::DIRIGINDO ? 88.f : 18.f) : 50.f + desceRadio;
+    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel && ee.estado != Estado::DIRIGINDO ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 104.f + desceMissao) : cel ? (ee.estado == Estado::DIRIGINDO ? 88.f : 18.f) : 50.f + desceMissao;
     DrawRectangleRounded({xp, yp, lw, tm + 14}, 0.4f, 6, Color{20, 34, 70, 215}); DrawRectangleRec({xp + 8, yp + tm + 10, lw - 16, 2}, int(simT * 3) % 2 ? Color{230, 60, 60, 255} : Color{70, 120, 255, 255});
     Hud::texto(FB, c.avisoPolicia, xp + 13, yp + 6, tm, WHITE, false);
   }
   // nome do lugar em que o jogador entrou (prédio explorável)
   if (c.lugarDentro) {
-    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), c.tipoDentro ? Hud::largura(FR, c.tipoDentro, ts) : 0.f) + 36, yp = cel ? 52.f : 62.f + desceRadio;
+    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), c.tipoDentro ? Hud::largura(FR, c.tipoDentro, ts) : 0.f) + 36, yp = cel ? 52.f : 50.f + desceMissao;
     Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + (c.tipoDentro ? ts + 20 : 15), 190);
     Hud::textoCentro(FB, c.lugarDentro, W / 2.f, yp + 7, tp, Color{255, 212, 0, 255});
     if (c.tipoDentro) Hud::textoCentro(FR, c.tipoDentro, W / 2.f, yp + 11 + tp, ts, LIGHTGRAY);
@@ -146,12 +148,12 @@ void desenhar(const Ctx &c) {
     const char *ti = missoes.terminou() ? "FIM — Auto Theft Jundiaí" : TextFormat("Missão %d/%d · %s", std::min(missoes.missao() + 1, missoes.total()), missoes.total(), missoes.titulo());
     const float lw = std::fmax(Hud::largura(FB, ti, 20), Hud::largura(FR, missoes.objetivo(), 16)) + 40;
     if (!cel) {
-      Hud::cartao(W / 2.f - lw / 2, 50, lw, 62, 185);
-      Hud::textoCentro(FB, ti, W / 2.f, 57, 20, Color{255, 212, 0, 255});
-      Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84, 16, RAYWHITE);
+      Hud::cartao(W / 2.f - lw / 2, 50 + desceRadio, lw, 62, 185);
+      Hud::textoCentro(FB, ti, W / 2.f, 57 + desceRadio, 20, Color{255, 212, 0, 255});
+      Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84 + desceRadio, 16, RAYWHITE);
     }
     const auto &op = missoes.opcoes();
-    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + k * 40.f, 600, 34, 190); opcao(W / 2.f - 300, 122 + k * 40.f, 600, 34); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
+    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + desceRadio + k * 40.f, 600, 34, 190); opcao(W / 2.f - 300, 122 + desceRadio + k * 40.f, 600, 34); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + desceRadio + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
     if (missoes.terminou()) { // tela final
       Hud::cartao(W / 2.f - 290, 130, 580, 220, 215);
       Hud::textoCentro(FB, "Você zerou Auto Theft Jundiaí!", W / 2.f, 148, 28, Color{255, 212, 0, 255});
@@ -164,7 +166,7 @@ void desenhar(const Ctx &c) {
   // cartão da direita: ligação da missão ou curiosidade do Guia
   if (temMissoes && missoes.ligacaoT > 0) {
     const float cw = cel ? std::fmin(420.f, W * 0.42f) : 360.f, tt = cel ? 14.f : 16.f, th = Hud::quebrar(FR, missoes.ligacaoTexto(), 0, 0, cw - 32, tt, WHITE, false);
-    const float x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - (th + 44) : 118.f;
+    const float x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - (th + 44) : 118.f + desceRadio;
     Hud::cartao(x, y, cw, th + (cel ? 44 : 50), 210);
     Hud::texto(FB, TextFormat("Ligação · %s", missoes.ligacaoDe()), x + 16, y + 10, cel ? 15 : 18, Color{125, 230, 110, 255}, false);
     Hud::quebrar(FR, missoes.ligacaoTexto(), x + 16, y + (cel ? 32 : 36), cw - 32, tt, Color{235, 235, 235, 255});
@@ -172,7 +174,7 @@ void desenhar(const Ctx &c) {
     const auto &Lg = guia.lugares[std::size_t(cardLugar)];
     const char *rod = TextFormat("(%d/%d lugares de Jundiaí visitados)", nVisitados, int(guia.lugares.size()));
     const float cw = cel ? std::fmin(420.f, W * 0.42f) : 330.f, t1 = Hud::quebrar(FB, Lg.nome.c_str(), 0, 0, cw - 54, 18, WHITE, false), t2 = Hud::quebrar(FR, Lg.texto.c_str(), 0, 0, cw - 32, 15, WHITE, false);
-    const float ch = t1 + t2 + 46, x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - ch : 118.f;
+    const float ch = t1 + t2 + 46, x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - ch : 118.f + desceRadio;
     Hud::cartao(x, y, cw, ch, 215);
     DrawCircleV({x + 22, y + 20}, 6.5f, Color{226, 60, 52, 255}); Hud::tri({x + 16.5f, y + 22}, {x + 22, y + 31}, {x + 27.5f, y + 22}, Color{226, 60, 52, 255}); DrawCircleV({x + 22, y + 20}, 2.4f, WHITE);
     Hud::quebrar(FB, Lg.nome.c_str(), x + 38, y + 10, cw - 54, 18, Color{125, 230, 110, 255});

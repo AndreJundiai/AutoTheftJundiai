@@ -1,4 +1,5 @@
 #include "game/Missions.hpp"
+#include "game/CarModels.hpp"
 #include "raylib.h"
 #include "game/Guia.hpp"
 #include "game/PlacesIndex.hpp"
@@ -145,10 +146,19 @@ static int lugarIdx(const Guia &g, const std::vector<Missions::Ponto> &pts, cons
 }
 
 static Missions::Objeto objetoDe(const std::string &s) {
-  return s == "maleta" ? Missions::MALETA : s == "sacola" ? Missions::SACOLA : s == "caixa_uva" ? Missions::CAIXA_UVA : s == "envelope" ? Missions::ENVELOPE : Missions::NENHUM;
+  return s == "maleta" ? Missions::MALETA : s == "sacola" ? Missions::SACOLA : s == "caixa_uva" ? Missions::CAIXA_UVA : s == "envelope" ? Missions::ENVELOPE : s == "marmita" ? Missions::MARMITA : s == "nota" ? Missions::NOTA : Missions::NENHUM;
 }
 static const char *plural(Missions::Objeto o) {
-  constexpr const char *N[Missions::N_OBJETOS] = {"itens", "maletas", "sacolas", "caixas de uva", "envelopes"}; return N[o];
+  constexpr const char *N[Missions::N_OBJETOS] = {"itens", "maletas", "sacolas", "caixas de uva", "envelopes", "marmitas", "notas"}; return N[o];
+}
+
+/** Nome do veículo no roteiro → CarType, ou -1. */
+static int veiculoDe(const std::string &s) {
+  constexpr struct { const char *nome; CarType t; } V[] = {{"sedan", CarType::SEDAN}, {"hatch", CarType::HATCH}, {"picape", CarType::PICAPE}, {"taxi", CarType::TAXI}, {"esportivo", CarType::ESPORTIVO},
+    {"suv", CarType::SUV}, {"furgao", CarType::FURGAO}, {"caminhao", CarType::CAMINHAO}, {"moto", CarType::MOTO}};
+  for (const auto &v : V) if (s == v.nome) return int(v.t);
+  if (!s.empty()) TraceLog(LOG_WARNING, "ATJ: veiculo desconhecido no roteiro: %s", s.c_str());
+  return -1;
 }
 
 // lista de falas {{"quem", "texto", "gesto"}, ...} da etapa no topo da pilha (quem = id do personagem ou "andre")
@@ -179,7 +189,7 @@ void Missions::lerEtapa() {
   auto num = [&](const char *k, float d) { lua_getfield(L, -1, k); const float v = lua_isnumber(L, -1) ? float(lua_tonumber(L, -1)) : d; lua_pop(L, 1); return v; };
   const std::string tipo = str("tipo");
   cur.tipo = tipo == "entrar_carro" ? ENTRAR : tipo == "ir_ate" ? IR : tipo == "esperar" ? ESPERAR : tipo == "corrida" ? CORRIDA : tipo == "perseguir" ? PERSEGUIR
-           : tipo == "fugir" ? FUGIR : tipo == "taxi" ? TAXI : tipo == "escolha" ? ESCOLHA : tipo == "fim" ? FIM : tipo == "comprar" ? COMPRAR : tipo == "falar" ? FALAR : tipo == "coletar" ? COLETAR : tipo == "seguir" ? SEGUIR : NADA;
+           : tipo == "fugir" ? FUGIR : tipo == "taxi" ? TAXI : tipo == "escolha" ? ESCOLHA : tipo == "fim" ? FIM : tipo == "comprar" ? COMPRAR : tipo == "falar" ? FALAR : tipo == "coletar" ? COLETAR : tipo == "seguir" ? SEGUIR : tipo == "escoltar" ? ESCOLTAR : tipo == "despistar" ? DESPISTAR : NADA;
   cur.texto = str("texto"); cur.carro = str("carro");
   cur.prazo = num("prazo", 0); cur.raio = num("raio", 18); cur.segundos = num("segundos", 3); cur.carga = num("carga", 0);
   cur.estrelas = int(num("estrelas", 0)); cur.corridas = int(num("corridas", 1));
@@ -187,9 +197,11 @@ void Missions::lerEtapa() {
   lua_getfield(L, -1, "a_pe"); cur.aPe = lua_toboolean(L, -1); lua_pop(L, 1);
   if (cur.tipo == COMPRAR && cur.raio == 18) cur.raio = 3.5f;
   auto flag = [&](const char *k) { lua_getfield(L, -1, k); const bool v = lua_toboolean(L, -1); lua_pop(L, 1); return v; };
+  cur.veiculo = veiculoDe(cur.carro); cur.nome = str("nome"); cur.v = num("vel", 0); cur.traz = flag("traz") && cur.veiculo >= 0;
+  cur.rivais = std::clamp(int(num("rivais", 0)), 0, int(FROTA)); cur.agressores = std::max(0, int(num("agressores", 2)));
   cur.embarca = flag("embarca"); cur.desce = flag("desce"); cur.tira = flag("tira"); cur.aqui = flag("aqui");
   cur.objeto = objetoDe(str("objeto")); cur.da = objetoDe(str("da"));
-  cur.n = std::clamp(int(num("n", 3)), 1, MAX_ITENS); cur.min = num("min", 14); cur.max = num("max", 110);
+  cur.n = std::clamp(int(num("n", 3)), 1, MAX_ITENS); cur.min = num("min", 14); cur.max = num("max", cur.tipo == DESPISTAR ? 150 : 110);
   lerFalas("conversa", cur.conversa);
   if (cur.tipo == FALAR) { // quem está na cena: o anfitrião (`com`) e quem mais tem fala
     lerFalas("falas", cur.falas);
@@ -240,12 +252,13 @@ void Missions::startMissao(MissionCmd &cmd, EventBus<> &bus) {
 void Missions::startEtapa(MissionCmd &cmd, EventBus<> &bus) {
   mudou = true;
   lerEtapa();
-  t = 0; hold = 0; ponto = 0; alvoPedido = false;
+  t = 0; hold = 0; ponto = 0;
+  cmd.removerTodos = true; visto.fill(false); feito.fill(false); pedT.fill(0); fecha.fill(0); rPonto.fill(0); vida = 100; longe = 0; ondaT = 6; restam = cur.agressores; largou = false;
   // ponto de retorno: o começo desta etapa; se ela é de carro e veio logo depois de "pegue um carro", volta para lá
-  const bool deCarro = cur.tipo == PERSEGUIR || cur.tipo == SEGUIR || cur.tipo == FUGIR || cur.tipo == CORRIDA || cur.tipo == IR;
+  const bool deCarro = cur.tipo == PERSEGUIR || cur.tipo == SEGUIR || cur.tipo == FUGIR || cur.tipo == CORRIDA || cur.tipo == IR || cur.tipo == ESCOLTAR || cur.tipo == DESPISTAR;
   if (cur.tipo != ESPERAR && cur.tipo != NADA && !(deCarro && retorno.entrar)) retorno = {si, passageiro, item, cur.tipo == ENTRAR};
   if (cur.tipo == FUGIR) cmd.setProcurado = cur.estrelas;
-  if (cur.tipo == PERSEGUIR) alvoPedido = false; // o pedido sai no update, quando o destino estiver localizado
+  if (cur.tipo == ENTRAR) dano = 0; // a carga começa inteira quando se entra no carro
   if (cur.tipo == TAXI) corridas0 = -1;          // marca na primeira atualização
   if (cur.tipo == NADA) { concluirEtapa(cmd, bus); return; }
   conversa.parar(); falou = false; nPegos = 0; pego.fill(false);
@@ -255,7 +268,7 @@ void Missions::startEtapa(MissionCmd &cmd, EventBus<> &bus) {
 }
 
 void Missions::concluirEtapa(MissionCmd &cmd, EventBus<> &bus) {
-  if (cur.tipo == PERSEGUIR || cur.tipo == SEGUIR) cmd.removerAlvo = true;
+  cmd.removerTodos = true;
   if (cur.tira) item = NENHUM;
   if (cur.da != NENHUM) item = cur.da;
   if (cur.embarca) passageiro = cur.com;
@@ -280,12 +293,12 @@ void Missions::concluirEtapa(MissionCmd &cmd, EventBus<> &bus) {
 
 void Missions::falhar(const char *motivo, EventBus<> &bus) {
   mudou = true;
-  falha = motivo; falhou = false;
+  falha = motivo; falhou = false; ++falhas;
   std::snprintf(objBuf, sizeof objBuf, "FALHOU: %s · voltando ao último ponto", motivo);
   bus.push({Ev::MissaoFalhou, float(mi)});
   TraceLog(LOG_INFO, "ATJ: missao %d falhou: %s", mi + 1, motivo);
   conversa.parar(); legendas.parar(); passageiro = retorno.passageiro; item = retorno.item;
-  pausa = 4; voltar = true;
+  pausa = 4; voltar = limpar = true;
 }
 
 void Missions::pularEtapa() { concluir = true; }
@@ -306,7 +319,8 @@ bool Missions::marcador(float &x, float &z) const {
   if (!iniciada || pausa > 0) return false;
   if ((cur.tipo == IR || cur.tipo == COMPRAR) && destino(x, z)) return true;
   if (cur.tipo == CORRIDA && ponto < int(cur.lugares.size())) return pos(cur.lugares[std::size_t(ponto)], x, z);
-  if (cur.tipo == PERSEGUIR) return destino(x, z);
+  if (cur.tipo == PERSEGUIR || cur.tipo == ESCOLTAR) return destino(x, z);
+  if (cur.tipo == ENTRAR && largou) { x = cX[0]; z = cZ[0]; return true; }
   if (cur.tipo == FALAR) return !conversa.ativo() && destino(x, z);
   if (cur.tipo == COLETAR && cur.fixo) { // o objeto que falta mais perto
     float bd = 1e9f; int b = -1;
@@ -348,27 +362,30 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
   tempoTotal += dt;
   ligacaoT -= dt;
   ultX = c.px; ultZ = c.pz;
+  if (limpar) { limpar = false; cmd.removerTodos = true; }
   // pedidos feitos de dentro do Lua (jogo.dinheiro / jogo.procurado)
   if (dinheiroPendente != 0) { cmd.dinheiro += dinheiroPendente; ganho += dinheiroPendente; dinheiroPendente = 0; }
   if (procuradoPendente >= 0) { cmd.setProcurado = procuradoPendente; procuradoPendente = -1; }
   if (pausa > 0) { pausa -= dt; if (pausa > 0) return; }
   if (!iniciada) { startMissao(cmd, bus); return; }
   if (voltar) { voltar = false; dano = 0; si = retorno.si; startEtapa(cmd, bus); return; }
-  if (falhou) { falhar(falha.c_str(), bus); cmd.removerAlvo = true; cmd.setProcurado = 0; return; }
+  if (falhou) { falhar(falha.c_str(), bus); cmd.setProcurado = 0; return; }
   if (concluir) { concluir = false; concluirEtapa(cmd, bus); return; }
   t += dt;
   legendas.update(dt, false);
   if (cur.tipo == FALAR) localizarEncontro(c);
   if (cur.distancia > 0 && naRua() && !cur.temPonto && pontoNaRua) cur.temPonto = pontoNaRua(pontoUd, c.px, c.pz, cur.distancia, cur.ptX, cur.ptZ); // malha ainda chegando
   if (conversa.ativo()) t -= dt; // o relógio para durante a cena
-  if (cur.prazo > 0 && t > cur.prazo) { falhar("Tempo esgotado", bus); cmd.removerAlvo = true; return; }
+  if (cur.prazo > 0 && t > cur.prazo) { falhar("Tempo esgotado", bus); return; }
   const int resta = cur.prazo > 0 ? int(cur.prazo - t) : -1;
   char tempo[24] = "";
   if (resta >= 0) std::snprintf(tempo, sizeof tempo, " · %d:%02d", resta / 60, resta % 60);
   float x, z;
   switch (cur.tipo) {
   case ENTRAR: {
-    const bool ok = c.dirigindo && (cur.carro.empty() || (cur.carro == "taxi" && c.tipoCarro == 3));
+    const bool ok = c.dirigindo && (cur.veiculo < 0 || c.tipoCarro == cur.veiculo);
+    if (cur.traz && !ok && !c.trazido && (pedT[0] -= dt) <= 0) { pedT[0] = 1.5f; cmd.traz = cur.veiculo; }
+    largou = cur.traz && c.trazido; cX[0] = c.trazX; cZ[0] = c.trazZ; // marcador em cima do veículo
     std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str());
     if (ok) concluirEtapa(cmd, bus);
     break;
@@ -387,32 +404,10 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str());
     if (t >= cur.segundos) concluirEtapa(cmd, bus);
     break;
-  case CORRIDA: {
-    if (ponto >= int(cur.lugares.size())) { concluirEtapa(cmd, bus); break; }
-    const int lug = cur.lugares[std::size_t(ponto)];
-    if (!pos(lug, x, z)) { std::snprintf(objBuf, sizeof objBuf, "Corrida: localizando os pontos..."); t -= dt; break; }
-    const float d = std::hypot(x - c.px, z - c.pz);
-    std::snprintf(objBuf, sizeof objBuf, "Corrida %d/%d: %s · %.0f m%s", ponto + 1, int(cur.lugares.size()), lug >= 0 ? guia.lugares[std::size_t(lug)].nomeAscii.c_str() : "?", d, tempo);
-    if (d < cur.raio) { ++ponto; bus.push({Ev::Chegou, float(ponto)}); }
-    break;
-  }
-  case PERSEGUIR: {
-    if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "Localizando o destino do fujão..."); t -= dt; break; }
-    if (!alvoPedido) { // o fujão aparece na rua, 60 m à frente, e corre para o destino
-      alvoPedido = true; cmd.spawnAlvo = true; cmd.alvoDeX = c.px; cmd.alvoDeZ = c.pz; cmd.alvoAteX = x; cmd.alvoAteZ = z;
-      std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str());
-      break;
-    }
-    if (c.alvoIdx < 0) break;
-    const float d = std::hypot(c.alvoX - c.px, c.alvoZ - c.pz);
-    if (d < 7.f && c.dirigindo) hold += dt; else hold = std::max(0.f, hold - dt * 0.5f);
-    cmd.freioAlvo = hold > 0.4f;
-    std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m · segurando %.1f/2,5 s%s", cur.texto.c_str(), d, hold, tempo);
-    if (hold >= 2.5f) { bus.push({Ev::Chegou}); concluirEtapa(cmd, bus); }
-    else if (c.alvoChegou) { falhar("O esportivo chegou no destino e sumiu", bus); cmd.removerAlvo = true; }
-    else if (d > 420.f) { falhar("Você perdeu o esportivo de vista", bus); cmd.removerAlvo = true; }
-    break;
-  }
+  case CORRIDA: atualizarCorrida(c, cmd, dt, bus, tempo); break;
+  case PERSEGUIR: case SEGUIR: atualizarFuga(c, cmd, dt, bus, tempo); break;
+  case ESCOLTAR: atualizarEscolta(c, cmd, dt, bus, tempo); break;
+  case DESPISTAR: atualizarDespiste(c, cmd, dt, bus, tempo); break;
   case FUGIR:
     std::snprintf(objBuf, sizeof objBuf, "%s · %d estrela(s)%s", cur.texto.c_str(), c.procurado, tempo);
     if (t > 1.f && c.procurado == 0) concluirEtapa(cmd, bus);
@@ -481,18 +476,6 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     }
     if (nPegos >= cur.n) { bus.push({Ev::Chegou}); concluirEtapa(cmd, bus); break; }
     std::snprintf(objBuf, sizeof objBuf, "%s · %d/%d %s · %.0f m%s", cur.texto.c_str(), nPegos, cur.n, plural(cur.objeto), perto, tempo);
-    break;
-  }
-  case SEGUIR: { // ir atrás sem ser visto: nem perto demais nem longe demais
-    if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "Localizando o carro..."); t -= dt; break; }
-    if (!alvoPedido) { alvoPedido = true; hold = 0; cmd.spawnAlvo = true; cmd.alvoDeX = c.px; cmd.alvoDeZ = c.pz; cmd.alvoAteX = x; cmd.alvoAteZ = z; std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str()); break; }
-    if (c.alvoIdx < 0) break;
-    const float d = std::hypot(c.alvoX - c.px, c.alvoZ - c.pz);
-    const bool colado = d < cur.min && t > 4.f, sumindo = d > cur.max;
-    hold = colado || sumindo ? hold + dt : std::max(0.f, hold - dt * 0.7f);
-    std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m%s", colado ? "Perto demais! Ele vai desconfiar" : sumindo ? "Ele está sumindo! Acelere" : cur.texto.c_str(), d, tempo);
-    if (c.alvoChegou) { bus.push({Ev::Chegou}); concluirEtapa(cmd, bus); }
-    else if (hold > 5.f) { falhar(colado ? "Ele percebeu que estava sendo seguido" : "Você perdeu o carro de vista", bus); cmd.removerAlvo = true; }
     break;
   }
   case FIM: if (!fim) marcar(mi, Estado::CONCLUIDA); fim = true; break;

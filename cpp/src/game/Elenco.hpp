@@ -40,7 +40,7 @@ private:
   int vaga(Vector3 jogador) const;
   void virar(std::size_t k, float rumo, float dt);
   Multidao *md = nullptr;
-  std::array<int, 16> modelo{}; // personagem → modelo da Multidao
+  std::array<int, 32> modelo{}; // personagem → modelo da Multidao
   // atores
   std::array<bool, N> act{}, noCarro{};
   std::array<int, N> quemE{}, clipe{};

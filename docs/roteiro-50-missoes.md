@@ -1,6 +1,13 @@
 # Roteiro das 50 missões
 
-**Situação: aguardando aprovação do dono do jogo.** As missões 1 a 13 já existem e não mudam. As 37 seguintes ainda não estão no jogo.
+**Situação: aprovado.** As missões 1 a 25 estão no jogo. Faltam as 25 seguintes (26 a 50).
+
+Mudanças ao programar as missões 14 a 25:
+
+- **19, Cinco Curvas:** o trajeto ficou no Centro (Ponte Torta, Catedral, Polytheama, Argos, Mercadão e volta). Com o Paço e o Parque da Uva a corrida passava de 7 km.
+- **20, O Nome no Topo:** a segunda parada é o Solar do Barão. Os dados do mapa não têm a posição da Galeria Fernanda Milani.
+- **21 e 22:** André dirige um furgão. O jogo ainda não tem caminhão para o jogador dirigir (etapa dos veículos).
+- **"Libera":** oficina, lojas, casas e trabalhos entram na etapa 3 em diante. Até lá, as missões pagam em dinheiro.
 
 História original. Todos os personagens são adultos e fictícios. O jogador não usa armas de fogo. Nenhuma missão acontece dentro da igreja nem fere animais.
 

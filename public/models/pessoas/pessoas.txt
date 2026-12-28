@@ -51,3 +51,6 @@ tipo_tatico.glb h 1.050
 tipo_medico.glb h 1.010
 tipo_piloto.glb h 1.020
 tipo_comissaria.glb m 1.000
+prado.glb h 1.030
+nivaldo.glb h 0.990
+nina.glb m 1.000

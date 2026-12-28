@@ -155,6 +155,8 @@ set(ATJ_SRC
   src/world/DomOlivio.cpp
   src/game/PlacesIndex.cpp
   src/game/Missions.cpp
+  src/game/MissoesCarros.cpp
+  src/game/Frota.cpp
   src/game/Taxi.cpp
   src/game/NamedNpcs.cpp
   src/audio/Som.cpp
@@ -312,8 +314,15 @@ foreach(final bom ruim)
   add_test(NAME caso_${final} COMMAND atj --teste-mapa 1800 ${CMAKE_BINARY_DIR}/teste-caso-${final})
   set_tests_properties(caso_${final} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_HORA=9;ATJ_QUALIDADE=1;ATJ_TELA=960x540;ATJ_SEM_DESENHO=1;ATJ_FOFOCA=1;ATJ_TESTE_CASO=${final}" TIMEOUT 600)
 endforeach()
-# as 13 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 4 partes para rodarem juntas
-foreach(parte "1,4" "5,8" "9,12" "13,13")
+# corrida, fuga e comboio têm de FALHAR quando o jogador não reage (os carros que perseguem chegam mesmo até ele)
+foreach(parte "16,16" "22,23")
+  string(REPLACE "," "-" nome ${parte})
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-sem-defesa-${nome})
+  add_test(NAME missoes_sem_defesa_${nome} COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-sem-defesa-${nome})
+  set_tests_properties(missoes_sem_defesa_${nome} PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_MISSOES_DE=${parte};ATJ_SEM_DEFESA=1;ATJ_LEVE=1;ATJ_TELA=640x360;ATJ_SEM_DESENHO=1" TIMEOUT 900)
+endforeach()
+# as 25 missões do começo ao fim no mapa real (atalhos de teleporte), sem alocação no laço; em 7 partes para rodarem juntas
+foreach(parte "1,4" "5,8" "9,12" "13,16" "17,19" "20,22" "23,25")
   string(REPLACE "," "-" nome ${parte})
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-missoes-${nome})
   add_test(NAME missoes_${nome} COMMAND atj --teste-missoes 900 ${CMAKE_BINARY_DIR}/teste-missoes-${nome})
