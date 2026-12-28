@@ -1105,3 +1105,18 @@ Só o desenho mudou; física, missões e saves não foram tocados.
 - **As alturas da ponte são estimadas** (6 m no meio, vão de até 10 m): não encontrei medida oficial. O contorno é o do mapa.
 - **Já existia:** Serra do Japi com neblina (refeita na etapa 1), Parque da Uva, Fepasa em tijolo, Anhanguera, ladeiras, ipês, postes com fiação, padarias, botecos e ônibus, tudo com nomes fictícios.
 - **Testes:** 46 de 46.
+- **Fotos:** `coletados/rodada-48-ponte-e-vinhedos.png`.
+
+## Rodada 49: melhoria em 6 etapas · etapa 6, polícia, missões e áudio
+
+| O que | Como | Onde |
+|---|---|---|
+| Relâmpago e trovão | só na chuva forte; o som chega depois do clarão, conforme a distância (340 m/s); "efeitos reduzidos" tira o clarão e deixa o som | `Clima::tempestade`, `Som::trovao` |
+| Carros que passam | pneu no asfalto e motor do carro mais audível num raio de 45 m; mais baixo dentro de carro e de prédio | `Som::transito` |
+| Falhar a missão | além do aviso na tela, duas notas que descem | `main.cpp` |
+
+- **Polícia e missões não foram reescritas:** já têm perseguição, última posição vista, busca e desistência; objetivo, ponto de retorno, falha e recompensa. Continuam cobertas por `bairro_policia` e `missoes_*`.
+- **Teste novo em `fisica_ladeiras`:** 10 minutos de chuva forte dão 27 trovões, todos com clarão antes; garoa, nenhum.
+- **FPS, original × etapa 6 (Médio, quatro pares alternados):** 77,99 · 76,43 · 76,49 · 73,68 → 74,64 · 75,37 · 69,49 · 67,71 ms; médias 76,2 → 71,8 ms, cerca de 6% a menos. Na mesma rodada, etapas 3, 5 e 6 deram 70,7, 67,7 e 68,6 ms: a diferença entre etapas está dentro da variação da máquina.
+- **Testes:** 46 de 46 (363,56 s).
+- **Não testado:** o som em caixa de som de verdade (os volumes foram só calculados) e um celular de verdade.

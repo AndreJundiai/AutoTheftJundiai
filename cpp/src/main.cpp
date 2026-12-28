@@ -741,7 +741,7 @@ int main(int argc, char **argv) {
   const auto pausar = [&](bool abre) {
     if (pausa.aberta == abre) return;
     pausa = {}; pausa.aberta = abre; diario.aberto = false;
-    if (abre) { EnableCursor(); salvarJogo(); Som::update(0, 0, false, -1.f, false); Som::ambiente(0, true); Som::raspao(0); Som::pneu(0); }
+    if (abre) { EnableCursor(); salvarJogo(); Som::update(0, 0, false, -1.f, false); Som::ambiente(0, true); Som::raspao(0); Som::pneu(0); Som::transito(0, 0); }
     else DisableCursor();
   };
   // ---- celular do personagem: o que ele mostra e o que ele faz ----
@@ -1547,7 +1547,7 @@ int main(int argc, char **argv) {
         Som::batida(0.2f);
         break;
       }
-      case Ev::MissaoFalhou: std::snprintf(toast, sizeof toast, "%s", missoes.objetivo()); break;
+      case Ev::MissaoFalhou: Som::dinheiro(false); std::snprintf(toast, sizeof toast, "%s", missoes.objetivo()); break;
       case Ev::Coletou: std::snprintf(toast, sizeof toast, "Pegou %d de %d", int(e.a), int(e.b)); Som::batida(0.08f); break;
       case Ev::Chegou: case Ev::MissaoInicio: case Ev::MissaoEtapa: return; // sem aviso (o objetivo já mudou)
       case Ev::CorridaOk: std::snprintf(toast, sizeof toast, "Corrida de táxi: R$ %.2f%s", e.a, e.b > 0 ? " (com gorjeta)" : ""); break;
@@ -1779,10 +1779,17 @@ int main(int argc, char **argv) {
     // ---- hora do dia → cores do céu, do sol e da luz ambiente (Timecyc, sem alocar) ----
     if (!teste && !horaFixa) { hora += dt / 120.f; if (hora >= 24.f) { hora -= 24.f; ++dia; } }
     clima.atualizar(float(dia) * 24.f + hora, teste || horaFixa ? 0.f : dt / 120.f);
+    const float trovao = clima.tempestade(dt, efeitosReduzidos);
     Timecyc::Amostra tc = Timecyc::sample(hora); clima.colorir(tc);
     const bool naCabine = rig.modo == CameraRig::DENTRO && ee.estado == Estado::DIRIGINDO, abrigado = salas.ativa() || interiores.dentroDe() != nullptr || (dom.pronto() && domPose.noPredio(cam.position.x, cam.position.z));
     Fog::floatu(fog.sh, fog.locMolhado, clima.molhado()); Fog::floatu(fog.sh, fog.locChuva, clima.chuva());
+    if (trovao > 0) Som::trovao(trovao * (abrigado ? 0.5f : 1.f));
     Som::chuva(clima.chuva() * (abrigado ? 0.25f : naCabine ? 0.5f : 1.f));
+    { // carros que passam: vale o mais audível (perto e andando)
+      float melhor = 0, v = 0; const Vector3 o = cam.position;
+      for (std::size_t i = 0; i < std::size_t(Traffic::N); ++i) if (transito.act[i]) { const float d = std::hypot(transito.x[i] - o.x, transito.y[i] - o.y, transito.z[i] - o.z), q = d < 45.f ? (1.f - d / 45.f) * (1.f - d / 45.f) * std::min(1.f, 0.15f + std::fabs(transito.speed[i]) / 10.f) : 0.f; if (q > melhor) { melhor = q; v = std::fabs(transito.speed[i]); } }
+      Som::transito(abrigado ? melhor * 0.2f : naCabine ? melhor * 0.45f : melhor, v);
+    }
     for (Vehicle *v : cars) v->aderenciaPista = clima.aderencia();
     transito.ajuste.cautela = 1.f - 0.22f * clima.molhado(); multidao.chuva = clima.chuva();
     if (salas.ativa()) { tc.sunI = 0; tc.night = 0; tc.ambI = 1.f; tc.ambSky = {1.25f, 1.22f, 1.15f}; tc.ambGround = {0.95f, 0.92f, 0.86f}; tc.horizon = tc.skyTop = {0.62f, 0.64f, 0.66f}; } // luz de lâmpada para as pessoas

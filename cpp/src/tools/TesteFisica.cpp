@@ -5,6 +5,7 @@
 #include "core/CameraRig.hpp"
 #include "game/Player.hpp"
 #include "game/Vehicle.hpp"
+#include "world/Clima.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -214,6 +215,18 @@ int testeFisica() {
       char oque[48]; std::snprintf(oque, sizeof oque, "%.0f Hz (sem suavizar: %.0f %%)", double(hz), double(piorF));
       confere(piorV < 6.f, "sedan", oque, piorV);
     }
+  }
+  { // trovoada: 10 minutos em cada tempo
+    std::printf("trovoada em 10 minutos\n");
+    const auto roda = [](float chuva, bool sem, float &maior, int &ordem) {
+      Clima c; c.fixar(chuva); int n = 0; maior = 0; ordem = 0; bool viu = false;
+      for (int k = 0; k < 36000; ++k) { const float t = c.tempestade(DT, sem); maior = std::max(maior, c.raio()); viu |= c.raio() > 0.1f; if (t > 0) { ++n; ordem += !viu; viu = false; } }
+      return n;
+    };
+    float luz = 0; int semLuzAntes = 0, n = roda(1.f, false, luz, semLuzAntes);
+    confere(n >= 18 && n <= 55, "chuva forte", "trovoes", float(n)); confere(luz > 0.5f && luz <= 1.f, "chuva forte", "clarao mais forte", luz); confere(semLuzAntes == 0, "chuva forte", "trovoes sem clarao antes", float(semLuzAntes));
+    n = roda(1.f, true, luz, semLuzAntes); confere(n >= 18 && luz == 0, "efeitos reduzidos", "clarao (so o som)", luz);
+    n = roda(0.3f, false, luz, semLuzAntes); confere(n == 0 && luz == 0, "garoa", "trovoes", float(n));
   }
   std::printf(falhas ? "REPROVADO: %d falha(s)\n" : "APROVADO\n", falhas);
   return falhas ? 1 : 0;

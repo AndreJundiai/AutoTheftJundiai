@@ -75,7 +75,17 @@ void Clima::atualizar(float horas, float dtHoras) {
   molhado_ += std::clamp(m - molhado_, -dtHoras * 0.7f, dtHoras * 4.f); // molha rápido, seca em ~1 h 30
 }
 
+float Clima::tempestade(float dt, bool semClarao) {
+  tClarao += dt; clarao = semClarao || tClarao > 0.45f ? 0.f : forca * (tClarao < 0.07f ? 1.f : tClarao < 0.13f ? 0.15f : std::max(0.f, 0.8f - (tClarao - 0.13f) * 2.6f)); // dois lampejos e some
+  if (chuva_ > 0.55f && (tRaio -= dt) <= 0) {
+    const auto sorte = [this] { rngRaio = rngRaio * 1103515245u + 12345u; return float((rngRaio >> 16) & 1023u) / 1023.f; };
+    const float longe = 300.f + 3200.f * sorte(); forca = std::clamp(1.15f - longe / 3600.f, 0.2f, 1.f); tClarao = 0; tTrovao = longe / 340.f; tRaio = 11.f + 22.f * sorte(); // o próximo só depois deste trovão chegar
+  }
+  if (tTrovao >= 0 && (tTrovao -= dt) < 0) return forca;
+  return 0;
+}
 void Clima::colorir(Timecyc::Amostra &a) const {
+  if (clarao > 0.01f) { const Vector3 b{0.75f, 0.82f, 1.f}; a.skyTop = Vector3Lerp(a.skyTop, b, clarao * 0.45f); a.horizon = Vector3Lerp(a.horizon, b, clarao * 0.35f); a.ambSky = Vector3Lerp(a.ambSky, b, clarao * 0.6f); a.ambI += clarao * 0.7f; }
   if (chuva_ < 0.005f) return;
   const float k = std::min(1.f, chuva_ * 1.25f);
   auto cinza = [&](Vector3 c, float ganho) { const float l = (c.x * 0.3f + c.y * 0.59f + c.z * 0.11f) * ganho; return Vector3Lerp(c, Vector3{l * 0.95f, l, l * 1.05f}, k * 0.88f); };

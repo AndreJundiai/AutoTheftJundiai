@@ -39,5 +39,9 @@ void mata(float forca);
 /** Opção do menu: som ligado/desligado (volume geral). */
 /** Barulho da chuva (0..1; mais baixo dentro de carro ou prédio). */
 void chuva(float forca);
+/** Trovão que acabou de chegar (0..1): perto estala e ronca, longe só ronca. */
+void trovao(float forca);
+/** Carros passando por perto: `forca` 0..1 (distância) e `vel` do mais audível, em m/s. */
+void transito(float forca, float vel);
 void ligar(bool sim);
 }

@@ -28,7 +28,12 @@ public:
   /** Atrito da pista: 1 seca, ~0,68 na chuva forte. */
   float aderencia() const { return 1.f - 0.32f * molhado_; }
 
+  /** Trovoada: só na chuva forte. `dt` em segundos reais; `semClarao` = opção de efeitos reduzidos. Devolve a força (0..1) do trovão que chega agora, 0 = nenhum. */
+  float tempestade(float dt, bool semClarao);
+  float raio() const { return clarao; }
+
 private:
+  float tRaio = 6.f, tTrovao = -1.f, forca = 0, tClarao = 9.f, clarao = 0; unsigned rngRaio = 77; // s até o próximo raio · até o som chegar (distância / 340 m/s)
   static constexpr int PINGOS = 2600;
   float chuva_ = 0, molhado_ = 0, fixo = -1;
   Mesh malha{}; Material mat{};

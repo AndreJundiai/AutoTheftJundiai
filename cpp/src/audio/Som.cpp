@@ -6,7 +6,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aMata{0};
+std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aTrovao{0.f}, aTransito{0.f}, aTransVel{0.f}, aMata{0};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPneu{0}, aMoeda{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -42,6 +42,8 @@ void cbEfeitos(void *buf, unsigned int frames) {
   static float tir = 0, tirT = 9, tl = 0, apT = 9, apPh = 0, hel = 0, hl = 0, hf = 0, av = 0, avG = 0, avA = 0, avB = 0, avL = 0;
   if (const float g = aTiro.exchange(0.f); g > 0) { tir = g; tirT = 0; }
   if (aApito.exchange(0.f) > 0) apT = 0;
+  static float tro = 0, troT = 99, tr1 = 0, tr2 = 0, tr3 = 0, ts = 0, tsV = 0, ta1 = 0, ta2 = 0, tsF = 0;
+  if (const float g = aTrovao.exchange(0.f); g > 0) { tro = g; troT = 0; }
   static float tosT = 9, tos1 = 0, tos2 = 0; if (aTosse.exchange(0.f) > 0) tosT = 0;
   if (const float b = aBicho.exchange(0.f); b > 0) { bic = int(b); bicT = 0; }
   float *o = static_cast<float *>(buf);
@@ -111,6 +113,16 @@ void cbEfeitos(void *buf, unsigned int frames) {
     }
     // ---- chuva: chiado de faixa média com um fundo grave ----
     if (const float vc = aChuva.load(std::memory_order_relaxed); vc > 0.01f) { const float n = noise(); ch1 += (n - ch1) * 0.42f; ch2 += (n - ch2) * 0.06f; s += (ch1 - ch2) * vc * 0.085f + ch2 * vc * 0.14f; }
+    if (troT < 7.f) { // trovão: estalo (só de perto) e um ronco grave que rola em ondas
+      troT += 1.f / RATE; const float n = noise(); tr1 += (n - tr1) * 0.30f; tr2 += (n - tr2) * 0.012f; tr3 += (tr2 - tr3) * 0.02f;
+      const float rola = 0.55f + 0.45f * std::sin(troT * 5.1f + 1.7f * std::sin(troT * 2.3f)), sobe = std::fmin(1.f, troT * (2.f + 30.f * tro * tro));
+      s += (tr1 * std::exp(-troT * 9.f) * tro * tro * 0.8f + (tr2 * 1.2f + tr3 * 3.2f) * rola * std::exp(-troT * 0.75f) * (0.5f + 0.9f * tro)) * sobe;
+    }
+    if (const float vt = aTransito.load(std::memory_order_relaxed); vt > 0.01f || ts > 0.001f) { // carro que passa: borracha no asfalto e o motor ao fundo, os dois sobem com a velocidade
+      ts += (vt - ts) * 0.00025f; tsV += (aTransVel.load(std::memory_order_relaxed) - tsV) * 0.0004f; const float n = noise(), k = std::fmin(1.f, tsV / 16.f);
+      ta1 += (n - ta1) * (0.08f + 0.22f * k); ta2 += (n - ta2) * 0.025f; tsF += (34.f + 3.2f * tsV) / RATE; if (tsF > 1) tsF -= 1;
+      s += ((ta1 - ta2) * 0.13f * k + std::tanh(1.6f * std::sin(tsF * 6.2832f)) * 0.022f) * ts;
+    }
     // ---- passos ----
     const float pe = aPe.load(std::memory_order_relaxed);
     if (pe > 0.5f) {
@@ -174,6 +186,8 @@ void ambiente(float pe, bool noite) {
   aPe = pe; aAmb = noite ? 0.03f : 0.055f; aPassaro = noite || pe < 0 ? 0.f : 1.f;
 }
 void chuva(float forca) { aChuva = forca; }
+void trovao(float forca) { aTrovao = forca; }
+void transito(float forca, float vel) { aTransito = forca; aTransVel = vel; }
 void mata(float forca) { aMata = forca; }
 void ligar(bool sim) { if (ok) SetMasterVolume(sim ? 1.f : 0.f); }
 }
