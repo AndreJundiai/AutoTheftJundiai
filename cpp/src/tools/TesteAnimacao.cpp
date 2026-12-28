@@ -87,7 +87,7 @@ int testeAnimacao(const char *pasta, const char *pessoas, int parte) {
   std::printf("caminho grafico: %s\n", rlGetVersion() == RL_OPENGL_ES_30 || rlGetVersion() == RL_OPENGL_ES_20 ? "OpenGL ES (celular e navegador)" : "OpenGL (PC)");
   const Fog::State fog = Fog::load(SKYBLUE, 0.f);
   Fog::vec3u(fog.sh, fog.locSun, Vector3Normalize({0.4f, 0.8f, 0.6f})); Fog::vec3u(fog.sh, fog.locSunCol, {0.75f, 0.72f, 0.66f});
-  Fog::vec3u(fog.sh, fog.locAmbSky, {0.5f, 0.52f, 0.56f}); Fog::vec3u(fog.sh, fog.locAmbGround, {0.34f, 0.32f, 0.3f});
+  Fog::luzSimples(fog, {0.5f, 0.52f, 0.56f}, {0.34f, 0.32f, 0.3f}); Fog::vec3u(fog.sh, fog.locAmbGround, {0.34f, 0.32f, 0.3f});
   auto md = std::make_unique<M>();
   if (!md->load(pessoas, fog)) { std::printf("FALHA: pessoas não carregaram de %s\n", pessoas); return 1; }
 

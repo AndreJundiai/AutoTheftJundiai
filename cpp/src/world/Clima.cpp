@@ -90,7 +90,7 @@ void Clima::colorir(Timecyc::Amostra &a) const {
   const float k = std::min(1.f, chuva_ * 1.25f);
   auto cinza = [&](Vector3 c, float ganho) { const float l = (c.x * 0.3f + c.y * 0.59f + c.z * 0.11f) * ganho; return Vector3Lerp(c, Vector3{l * 0.95f, l, l * 1.05f}, k * 0.88f); };
   a.skyTop = cinza(a.skyTop, 1.05f); a.horizon = cinza(a.horizon, 0.78f); a.ambSky = cinza(a.ambSky, 0.94f); a.sun = cinza(a.sun, 0.9f);
-  a.sunI *= 1.f - 0.80f * k; a.ambI *= 1.f + 0.55f * k * (1.f - a.night); // nuvem espalha a luz do sol: menos sombra, não noite
+  a.sunI *= 1.f - 0.80f * k; a.ambI = std::min(a.ambI * (1.f + 0.55f * k * (1.f - a.night)), std::max(a.ambI, 1.95f)); // nuvem espalha a luz do sol: menos sombra, não noite; no fim da tarde, que já tem luz ambiente alta, as paredes claras estouravam
 }
 
 void Clima::desenhar(const Camera3D &cam, float tempo, const Timecyc::Amostra &a, float perto) const {

@@ -223,6 +223,8 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
   Paço, shopping, estação); igrejas ganham duas torres com pináculo (a Catedral, as maiores); casas, telhado de quatro águas.
 - **Luz da hora do dia** (`render/Timecyc.hpp`, o mesmo timecyc do JS) e **sombra do sol** (`render/Shadow.hpp`, mapa
   de profundidade 2048² seguindo a câmera); céu em degradê e neblina dourada.
+- **Luz do céu e reflexos**: o céu ilumina por direção e gera o mapa de reflexo (`render/Ambiente.hpp`); o chão molhado reflete
+  a cena (`render/Reflexo.hpp`). Efeitos por qualidade em `render/Efeitos.hpp`; no jogo, pausa → COMPARAR EFEITOS.
 - **Filtro final** (`render/Post.hpp`): o mesmo "grade" do PostFX do JS (dourado nos claros, frio nas sombras, curva de
   filme, granulação e vinheta).
 - **Ruas vivas**: calçada com meio-fio, árvores nas calçadas e nos parques, postes de luz nas avenidas (geometria

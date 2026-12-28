@@ -54,3 +54,16 @@ python tools/texturas/materiais.py cpp/data/materiais tijolo            # 512 px
 2. Meça o quadro antes e depois, alternando as versões na mesma máquina (`ATJ_CELULAR=1 ATJ_QUALIDADE=0 ./atj --teste-mapa 9 PASTA`, linha `perfil`). Sem placa de vídeo, a primeira vez que cada material aparece demora: é compilação de shader, não conta.
 3. Compile também para o navegador: o GLSL ES reprova coisas que o PC aceita.
 4. `ctest`, `npm test`, `npm run build`; registre em `logs/ANALISE.md` com a foto em `logs/coletados/`.
+
+## Comparar e medir um efeito sozinho (rodada 52)
+
+| O quê | Como |
+|---|---|
+| Foto sem um efeito | `ATJ_EFEITOS=<máscara>`: bit desligado apaga o efeito (ordem em `render/Efeitos.hpp`; 1023 = todos) |
+| Custo de cada efeito | `ATJ_DEMO=p ATJ_PAUSA=p ATJ_CUSTO=1 ATJ_FOTO_EM=1,60 ./atj`: cena parada, liga e desliga em rodízio e escreve as linhas `custo` |
+| Farol e água dos pneus | `ATJ_OLHO=andando`: câmera ao lado do carro mais rápido por perto |
+| No jogo | pausa → COMPARAR EFEITOS |
+
+Efeito novo entra em `render/Efeitos.hpp` (nome e nível por qualidade) e aparece no painel e na medição sem mais nada.
+
+Cuidados que custaram caro: o mapa é desenhado **sem mistura de cor**, e só ele pode gravar o alfa do chão molhado (`uEf.z`); o resto da cena usa o alfa para transparência.

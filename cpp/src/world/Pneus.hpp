@@ -12,6 +12,7 @@ struct AjustePneus {
   float passo = 0.3f;             // m entre dois pedaços da marca
   float largura = 0.19f, vidaMarca = 25.f, vidaFumo = 1.1f; // m · s · s
   float fumoPorS = 26.f;          // tufos por segundo com o efeito inteiro
+  float aguaDe = 2.5f, aguaCheia = 15.f, aguaPorS = 52.f, vidaAgua = 0.60f; // pista molhada: m/s em que começa e em que chega ao máximo · borrifos por segundo e por roda · s
 };
 inline constexpr AjustePneus AJUSTE_PNEUS{};
 /**
@@ -20,7 +21,7 @@ inline constexpr AjustePneus AJUSTE_PNEUS{};
  */
 class Pneus {
 public:
-  static constexpr int M = 220, F = 48, RODAS = 4;
+  static constexpr int M = 220, F = 48, A = 224, RODAS = 4;
   float sobraCapo = 0;
   float canto = 0; // 0..1: quanto o pneu está cantando (som)
   void carregar() {
@@ -37,7 +38,19 @@ public:
     for (std::size_t i = 0; i < M; ++i) if (mv[i] > 0) mv[i] -= dt;
     const float freio = std::exp(-1.8f * dt);
     for (std::size_t i = 0; i < F; ++i) if (fv[i] > 0) { fv[i] -= dt; fx[i] += fvx[i] * dt; fz[i] += fvz[i] * dt; fy[i] += 0.65f * dt; fvx[i] *= freio; fvz[i] *= freio; }
+    const float ar = std::exp(-2.2f * dt);
+    for (std::size_t i = 0; i < A; ++i) if (av[i] > 0) { av[i] -= dt; ax[i] += avx[i] * dt; ay[i] += avy[i] * dt; az[i] += avz[i] * dt; avx[i] *= ar; avz[i] *= ar; avy[i] -= 4.5f * dt; }
     alvo = 0;
+  }
+  /** Água levantada por uma roda na pista molhada: `p` no chão, `vel` do carro (m/s), `molhado` 0..1. Só visual. */
+  void agua(Vector3 p, Vector3 vel, float molhado, float quanto, float dt) {
+    const AjustePneus &J = AJUSTE_PNEUS; const float v = std::sqrt(vel.x * vel.x + vel.z * vel.z), q = molhado * std::min(1.f, (v - J.aguaDe) / (J.aguaCheia - J.aguaDe));
+    if (q <= 0.f) return;
+    for (float n = dt * J.aguaPorS * quanto * (0.35f + 0.65f * q) + sorte(); n >= 1.f; n -= 1.f) { // sorteio em vez de sobra: várias rodas dividem a mesma reserva por igual
+      const auto i = std::size_t(pa); pa = (pa + 1) % A; const float lx = -vel.z / v, lz = vel.x / v, e = (sorte() - 0.5f) * (1.2f + 1.6f * q), tras = sorte() * v * dt; // espalhada no caminho do quadro
+      ax[i] = p.x + lx * e * 0.12f - vel.x / v * tras; ay[i] = p.y + 0.08f; az[i] = p.z + lz * e * 0.12f - vel.z / v * tras;
+      avx[i] = vel.x * 0.38f + lx * e; avz[i] = vel.z * 0.38f + lz * e; avy[i] = (0.9f + 1.9f * sorte()) * (0.5f + 0.7f * q); av[i] = J.vidaAgua * (0.6f + 0.4f * sorte()); aq[i] = 0.35f + 0.65f * q;
+    }
   }
   /** Uma roda no chão: ponto (já no piso desenhado), deslize em m/s, velocidade do carro ali. `rua`: asfalto; `molhado` 0..1. */
   void roda(int r, Vector3 p, float deslize, Vector3 vel, bool rua, float molhado, float dt) {
@@ -91,6 +104,12 @@ public:
       const auto v = [&](float s, float h, float tu, float tv) { rlTexCoord2f(tu, tv); rlVertex3f(p.x + (d.x * s + c.x * h) * t, p.y + (d.y * s + c.y * h) * t, p.z + (d.z * s + c.z * h) * t); };
       v(-1, -1, 0, 1); v(1, -1, 1, 1); v(1, 1, 1, 0); v(-1, 1, 0, 0);
     }
+    for (std::size_t i = 0; i < A; ++i) if (av[i] > 0) { // borrifo: nasce pequeno e denso, abre e some
+      const float u = 1.f - av[i] / AJUSTE_PNEUS.vidaAgua, t = 0.10f + u * 0.62f * (0.6f + 0.4f * aq[i]); const Vector3 p{ax[i], ay[i] + t * 0.3f, az[i]}; const float g = 70.f + 150.f * luz;
+      rlColor4ub(static_cast<unsigned char>(g * 0.95f), static_cast<unsigned char>(g * 0.98f), static_cast<unsigned char>(g * 1.02f), static_cast<unsigned char>(170.f * aq[i] * std::min(1.f, av[i] * 5.f) * (1.f - 0.55f * u)));
+      const auto v = [&](float s, float h, float tu, float tv) { rlTexCoord2f(tu, tv); rlVertex3f(p.x + (d.x * s + c.x * h) * t, p.y + (d.y * s + c.y * h) * t, p.z + (d.z * s + c.z * h) * t); };
+      v(-1, -1, 0, 1); v(1, -1, 1, 1); v(1, 1, 1, 0); v(-1, 1, 0, 0);
+    }
     rlEnd(); rlSetTexture(0); rlDrawRenderBatchActive(); rlEnableDepthMask(); rlEnableBackfaceCulling();
   }
 private:
@@ -98,5 +117,6 @@ private:
   std::array<Vector3, M> a{}, b{}; std::array<float, M> lx{}, lz{}, mv{}, mf{};
   std::array<float, F> fx{}, fy{}, fz{}, fvx{}, fvz{}, fv{}, fq{}; std::array<bool, F> terra{};
   std::array<Vector3, RODAS> ult{}; std::array<bool, RODAS> tem{}; std::array<float, RODAS> sobra{};
+  std::array<float, A> ax{}, ay{}, az{}, avx{}, avy{}, avz{}, av{}, aq{}; int pa = 0;
   Texture2D tex{}; float alvo = 0; int pm = 0, pf = 0; unsigned semente = 7;
 };

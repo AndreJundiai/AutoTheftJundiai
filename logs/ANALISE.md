@@ -1155,3 +1155,36 @@ Defeitos achados nos testes e corrigidos:
 - **FPS, original (cpp-v77) × agora (Médio, dois pares alternados, sem placa de vídeo):** 74,55 · 76,21 → 65,16 · 67,08 ms por quadro.
 - **Testes:** 51 de 51 (436,33 s); `npm test` 28 de 28; smoke 40 de 40. Conferidos à parte: os dois caminhos da missão 25 e a derrota na corrida da 19.
 - **Não testado:** dificuldade e ritmo jogando de verdade; celular de verdade.
+
+## Rodada 52: luz do céu, materiais, rua molhada e painel de comparação
+
+- **Pedido do dono:** rua, prédios, carros, pessoas, árvores e céu no mesmo nível de realismo, principalmente no pôr do sol e na chuva, melhorando os shaders que já existem.
+
+| Item | O que mudou | Onde |
+|---|---|---|
+| 1. Luz do céu | o próprio céu ilumina por direção (parede virada para o sol quente, sombra fria) e gera um mapa de reflexo 128×64, repintado uma faixa por quadro | `render/Ambiente.hpp`, `Ceu.hpp`, `Fog.hpp` |
+| 2. Materiais | aspereza e metal por material; roda e grade viraram metal de verdade | `render/Fog.hpp`, `tools/blender/carros.py` |
+| 3. Rua molhada | reflete prédios, árvores, carros e pessoas, em resolução reduzida e só com chão molhado | `render/Reflexo.hpp`, `Post.hpp` |
+| 4. Farol | feixe no ar à noite, mais forte na chuva e na neblina | `render/Luzes.hpp` |
+| 5. Água dos pneus | 224 borrifos fixos; carro em uso e trânsito perto | `world/Pneus.hpp` |
+| 6. Roupa e capacete | dobras presas ao corpo; capacete liso com verniz e viseira de vidro | `render/Fog.hpp`, `Multidao.cpp` |
+| 7. Sombra | nítida onde encosta, macia longe | `render/Fog.hpp`, `Shadow.hpp` |
+| 8. Bloom | a cena não usa HDR (8 bits); ficou assim, ver abaixo | `render/Post.hpp` |
+| Painel | pausa → COMPARAR EFEITOS: liga e desliga cada um, com FPS e ms | `ui/PainelEfeitos.hpp`, `render/Efeitos.hpp` |
+
+Defeitos achados nas fotos e corrigidos:
+
+| Defeito | Causa | Correção |
+|---|---|---|
+| Carro sem sombra ao meio-dia | folga da sombra valia 2,4 m | folga medida em texels do mapa |
+| Parede branca estourada na chuva às 17h58 | luz ambiente sem limite | limite em `Clima.cpp` |
+| Pontilhado na roupa e nas paredes | oclusão com 4 giros sem média | média do bloco de 2×2, sem leitura a mais |
+| Fundo azul no letreiro (surgiu nesta rodada) | mistura de cor desligada num modelo que precisa dela | a marca do chão molhado vale só no mapa |
+
+- **Custo (processador, sem placa de vídeo, 640×360, cena parada, liga e desliga em rodízio, margem de uns 4 ms):** tudo ligado (inclui bloom, oclusão e raios, que já existiam) custa de 13 a 15 ms no Ultra e 11,5 ms no Alto, à noite com chuva; 8 ms no Ultra às 17h58. Sozinhos, só a sombra macia passa da margem (4 a 5 ms no Ultra). Os outros ficam dentro dela.
+- **Médio e Baixo, antes × agora:** Médio 77,7 × 76,8 ms (duas medidas de cada). Baixo, seis pares ao mesmo tempo: mediana 50,0 × 52,2 ms, com variação de uns 10 ms entre medidas; não dá para afirmar ganho nem perda. O filtro final ganhou uma variante enxuta para essas duas.
+- **HDR (16 bits):** cerca de 95 ms contra 85 ms, uns 11% a mais, e o dobro da memória da imagem. O shader do mundo já comprime os claros antes de gravar. Não foi adotado.
+- **Simplificado:** no Alto, reflexo e sombra usam menos leituras, as dobras perdem o detalhe fino e o farol no ar vai só até 45 m; Médio e Baixo só recebem a luz do céu por direção (e o Médio, a água do carro em uso). O reflexo só mostra o que está na tela. O pátio do Dom Olívio reflete só o céu.
+- **Fotos:** `coletados/rodada-52-luz-do-ceu-e-rua-molhada.jpg` (antes à esquerda, agora à direita).
+- **Não avaliado:** FPS em PC com placa de vídeo e em celular de verdade; as metas de 60 e 30 FPS não foram conferidas.
+- **Testes:** `cpp/testes.sh tudo`: 100% tests passed, 0 tests failed out of 51 (491.19 sec); `npm test` 28 de 28; `npm run build` sem erro.

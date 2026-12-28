@@ -143,9 +143,11 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
     MeshData k; // capacete: casca de 13,5 cm com a viseira escura na frente
     constexpr int U = 14, V = 8; const Vector3 r{0.128f, 0.140f, 0.150f};
     auto P = [&](int u, int v) { const float a = 2 * PI * float(u) / U, b = PI * (0.80f * float(v) / V); return Vector3{r.x * std::sin(b) * std::sin(a), r.y * std::cos(b), r.z * std::sin(b) * std::cos(a)}; };
+    const auto nor = [&](Vector3 p) { return Vector3Normalize({p.x / (r.x * r.x), p.y / (r.y * r.y), p.z / (r.z * r.z)}); }; // lisa: o verniz corre sem quinas
     for (int v = 0; v < V; ++v) for (int u = 0; u < U; ++u) {
       const bool viseira = v >= 3 && v <= 5 && (u < 3 || u >= U - 3);
-      k.quadOut(P(u, v), P(u + 1, v), P(u + 1, v + 1), P(u, v + 1), viseira ? Color{18, 20, 26, 255} : v == 2 ? Color{210, 60, 40, 255} : Color{232, 232, 236, 255}, {0, 0, 0});
+      k.mat = viseira ? Mat::VIDRO_CARRO : Mat::LATARIA; const Color cc = viseira ? Color{18, 20, 26, 255} : v == 2 ? Color{210, 60, 40, 255} : Color{232, 232, 236, 255};
+      const Vector3 q[4] = {P(u, v), P(u, v + 1), P(u + 1, v + 1), P(u + 1, v)}; for (const int i : {0, 1, 2, 0, 2, 3}) k.vert(q[i], nor(q[i]), {0, 0}, cc);
     }
     capacete = k.upload();
     MeshData u; // guarda-chuva: cabo e pano de 8 gomos (a cor vem do material); origem na mão

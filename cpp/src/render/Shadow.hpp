@@ -64,8 +64,11 @@ inline void comecarMoveis(State &s) {
   BeginMode3D(s.cam);
 }
 inline void end() { EndMode3D(); EndTextureMode(); }
-/** Liga a sombra no shader do mundo (textura na unidade 10) — chamar antes de desenhar a cena. */
-inline void bind(const State &s, const Fog::State &f, bool on) {
+/** Folga contra a superfície fazer sombra em si mesma, em metros na direção do sol: um texel e meio. Já foi 2,4 m, e o carro parado não fazia sombra de dia. */
+constexpr float FOLGA_TEXEIS = 1.5f, FOLGA_MIN = 0.12f, LONGE = 2000.f; // LONGE: plano de corte (rlSetClipPlanes)
+constexpr float SOL = 0.028f, PENUMBRA_MAX = 0.9f; // meia largura da borda por metro até o objeto (o sol de verdade dá 0,005; um pouco mais lê melhor) e o máximo, m
+/** Liga a sombra no shader do mundo (textura na unidade 10) — chamar antes de desenhar a cena. `macia`: 0 borda fixa, 1 e 2 = penumbra leve e completa. */
+inline void bind(const State &s, const Fog::State &f, bool on, int macia = 0) {
   const float o = on && s.ok ? 1.f : 0.f;
   SetShaderValue(f.sh, f.locShadowOn, &o, SHADER_UNIFORM_FLOAT);
   if (!on || !s.ok) return;
@@ -75,7 +78,9 @@ inline void bind(const State &s, const Fog::State &f, bool on) {
   rlActiveTextureSlot(slot); rlEnableTexture(s.rt.depth.id); rlActiveTextureSlot(0);
   SetShaderValue(f.sh, f.locShadowMap, &slot, SHADER_UNIFORM_INT);
   const float tx = 1.f / float(s.res); SetShaderValue(f.sh, f.locTexel, &tx, SHADER_UNIFORM_FLOAT);
-  const float leve = s.res <= RES_CELULAR ? 1.f : 0.f; SetShaderValue(f.sh, f.locSombraLeve, &leve, SHADER_UNIFORM_FLOAT);
+  const float leve = s.res <= RES_CELULAR ? 1.f : -float(macia), folga = std::fmax(FOLGA_MIN, FOLGA_TEXEIS * s.area / float(s.res)) / LONGE, pen[2] = {LONGE * SOL / s.area, PENUMBRA_MAX / s.area};
+  Fog::floatu(f.sh, f.locFolga, folga); SetShaderValue(f.sh, f.locPenumbra, pen, SHADER_UNIFORM_VEC2);
+  SetShaderValue(f.sh, f.locSombraLeve, &leve, SHADER_UNIFORM_FLOAT);
 }
 inline void unload(State &s) {
   for (RenderTexture2D *t : {&s.rt, &s.fixa}) { if (t->depth.id) rlUnloadTexture(t->depth.id); if (t->id) rlUnloadFramebuffer(t->id); *t = {}; }

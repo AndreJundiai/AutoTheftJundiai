@@ -17,6 +17,9 @@ void main() { raio = uFrente + uDireita * vertexPosition.x + uCima * vertexPosit
 inline const char *FS = R"(#version 330
 in vec3 raio; out vec4 finalColor;
 uniform vec3 uAlto; uniform vec3 uHoriz; uniform vec3 uSol; uniform vec3 uSolCor; uniform float uClarao; uniform float uNoite; uniform float uTempo; uniform float uNuvens;
+#ifdef AMBIENTE
+uniform vec3 uChao; uniform float uFechado;
+#endif
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); // o mesmo ruído sem seno do Fog.hpp
   vec4 a = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * 0.1031), b = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * 0.1031);
@@ -25,11 +28,19 @@ float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); //
 float grosso(vec2 p) { return 0.5 * vn(p) + 0.25 * vn(p * 2.03 + vec2(17.0, 9.0)); }                                   // forma da nuvem
 float fino(vec2 p) { p = p * 4.1209 + vec2(51.51, 27.27); return 0.125 * vn(p) + 0.0625 * vn(p * 2.03 + vec2(17.0, 9.0)); } // borda
 void main() {
+#ifdef AMBIENTE // mapa de reflexo (render/Ambiente): cada ponto da textura é uma direção; embaixo, o chão; guarda metade do valor, para caber o clarão
+  float az = (raio.x - 0.5) * 6.2831853, el = (raio.y - 0.5) * 3.1415927; vec3 d = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
+#else
   vec3 d = normalize(raio);
+#endif
   float h = max(d.y, 0.0), c = max(dot(d, uSol), 0.0), c4 = c * c; c4 *= c4;
   vec3 col = mix(uHoriz, uAlto, 1.0 - pow(1.0 - min(h * 1.25, 1.0), 2.2));
   col += uSolCor * uClarao * c4 * (1.0 - 0.4 * h);
   float limpo = uNuvens < 0.0 ? 1.0 + uNuvens : uNuvens > 0.0 ? smoothstep(0.5, 0.97, uNuvens) : 1.0; // chuva fecha o céu: sem estrela, lua nem disco do sol
+#ifdef AMBIENTE
+  limpo = 1.0 - uFechado; float baixo = clamp(1.15 - uSol.y * 1.6, 0.0, 1.0);
+  col += uSolCor * ((1.0 - uNoite) * limpo * (0.10 * c * c + (0.15 + 0.55 * baixo) * c4 + 0.9 * pow(c, 60.0)));
+#else
   if (uNoite * limpo > 0.01) { // estrelas e lua
     vec3 semAstros = col;
     vec2 g = vec2(atan(d.z, d.x) * 90.0, d.y * 130.0), id = floor(g), q = fract(g) - 0.5;
@@ -40,6 +51,7 @@ void main() {
     col += vec3(0.20, 0.22, 0.30) * pow(c, 180.0) * uNoite;
     col = mix(semAstros, col, limpo);
   }
+#endif
   col += uSolCor * (1.0 - uNoite) * limpo * (smoothstep(0.9992, 0.9996, c) * 1.2 + pow(c, 350.0) * 0.35);
   if (uNuvens > 0.0 && d.y > 0.015) {
     vec2 p = d.xz / (d.y + 0.12) * 1.15 + vec2(uTempo * 0.006, uTempo * 0.002);
@@ -51,6 +63,9 @@ void main() {
     col = mix(col, mix(sombra, luz, claro) + uSolCor * c4 * 0.10, cob * 0.9);
     }
   }
+#ifdef AMBIENTE
+  col = mix(uChao * 0.45 + uSolCor * (0.10 * max(uSol.y, 0.0) * (1.0 - uNoite)), col, smoothstep(-0.05, 0.02, d.y)); col *= 0.5; // a rua, escura, com a emenda macia
+#endif
   finalColor = vec4(col, 1.0);
 })";
 struct Estado { Material mat{}; Mesh tela{}; int frente = -1, direita = -1, cima = -1, alto = -1, horiz = -1, sol = -1, solCor = -1, clarao = -1, noite = -1, tempo = -1, nuvens = -1; bool ok = false; };

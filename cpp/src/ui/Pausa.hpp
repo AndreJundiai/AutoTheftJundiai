@@ -11,13 +11,13 @@
  * Medidas no espaço lógico do HUD (ver ui/Escala.hpp).
  */
 namespace Pausa {
-enum class Acao { NADA, CONTINUAR, DIARIO, QUALIDADE, SOM, EFEITOS, SAIR };
+enum class Acao { NADA, CONTINUAR, DIARIO, QUALIDADE, COMPARAR, SOM, EFEITOS, SAIR };
 struct Estado { bool aberta = false; int foco = 0, apertado = -1; };
 /** Um quadro do menu. `podeSair` = falso no navegador (quem fecha é a aba). `ajuda` = linha de baixo (controles). */
 inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, ComandoMenu c, const char *qualidade, const char *som, const char *efeitos, bool podeSair, const char *ajuda) {
-  const int n = podeSair ? 6 : 5;
-  const Acao acoes[6] = {Acao::CONTINUAR, Acao::DIARIO, Acao::QUALIDADE, Acao::SOM, Acao::EFEITOS, Acao::SAIR};
-  char rot[6][48]; std::snprintf(rot[0], 48, "CONTINUAR"); std::snprintf(rot[1], 48, "DIÁRIO"); std::snprintf(rot[2], 48, "GRÁFICOS: %s", qualidade); std::snprintf(rot[3], 48, "SOM: %s", som); std::snprintf(rot[4], 48, "TREMOR E CLARÃO: %s", efeitos); std::snprintf(rot[5], 48, "SALVAR E SAIR");
+  const int n = podeSair ? 7 : 6;
+  const Acao acoes[7] = {Acao::CONTINUAR, Acao::DIARIO, Acao::QUALIDADE, Acao::COMPARAR, Acao::SOM, Acao::EFEITOS, Acao::SAIR};
+  char rot[7][48]; std::snprintf(rot[0], 48, "CONTINUAR"); std::snprintf(rot[1], 48, "DIÁRIO"); std::snprintf(rot[2], 48, "GRÁFICOS: %s", qualidade); std::snprintf(rot[3], 48, "COMPARAR EFEITOS"); std::snprintf(rot[4], 48, "SOM: %s", som); std::snprintf(rot[5], 48, "TREMOR E CLARÃO: %s", efeitos); std::snprintf(rot[6], 48, "SALVAR E SAIR");
   const float w = std::fmin(330.f, W * 0.8f), passo = std::fmin(55.f, (H - 104.f) / float(n)), h = passo * 0.8f, gap = passo - h, y0 = H * 0.5f - (float(n) * (h + gap)) * 0.5f + 12.f, x = (W - w) * 0.5f;
   DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{8, 10, 20, 176});
   Hud::textoCentro(f.bold, "PAUSA", W * 0.5f, y0 - 56.f, 34, Color{255, 212, 0, 255});

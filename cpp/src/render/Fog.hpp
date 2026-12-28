@@ -29,13 +29,19 @@ uniform float time;
 uniform mat4 boneMatrices[24]; uniform float uSkin; // uSkin = 1 só enquanto a Multidao desenha
 uniform vec4 uPecas; uniform vec3 uDobra; uniform vec3 uVolante; uniform vec4 uDano; uniform vec2 uMeia; // uDano: amassado frente, trás, esquerda, direita (0..1); uMeia: meia largura e meio comprimento · carro: abertura das portas (rad), giro do volante; dobradiça; centro do volante
 out vec2 fragTexCoord; out vec2 fragInf; out vec4 fragColor; out vec3 fragPos; out vec3 fragNormal;
+#ifndef LEVE
+out vec3 fragCorpo; // pessoa: o ponto na pose de repouso (as dobras da roupa andam com ela); 0 no resto
+#endif
 #ifdef LEVE // luz pronta no vértice (ver render/FogLeve.hpp)
 out vec3 fragLuz; out float fragSol;
-uniform vec3 sunDir; uniform vec3 ambSky; uniform vec3 ambGround; uniform float night; uniform vec4 uLuz[12]; uniform float uNLuz;
+uniform vec3 sunDir; uniform vec3 uSH[4]; uniform float night; uniform vec4 uLuz[12]; uniform float uNLuz;
 #endif
 void main() {
   fragTexCoord = vertexTexCoord; fragInf = vertexTexCoord2; fragColor = vertexColor;
   vec4 p = vec4(vertexPosition, 1.0); vec3 n = vertexNormal;
+#ifndef LEVE
+  fragCorpo = uSkin > 0.5 ? vertexPosition : vec3(0.0);
+#endif
   if (uSkin > 0.5) {
     mat4 sk = vertexBoneWeights.x * boneMatrices[int(vertexBoneIndices.x)] + vertexBoneWeights.y * boneMatrices[int(vertexBoneIndices.y)]
             + vertexBoneWeights.z * boneMatrices[int(vertexBoneIndices.z)] + vertexBoneWeights.w * boneMatrices[int(vertexBoneIndices.w)];
@@ -65,7 +71,7 @@ void main() {
   fragNormal = mat3(matModel) * n;
 #ifdef LEVE
   vec3 N = normalize(fragNormal);
-  fragNormal = N; fragSol = max(dot(N, sunDir), 0.0); fragLuz = mix(ambGround, ambSky, N.y * 0.5 + 0.5);
+  fragNormal = N; fragSol = max(dot(N, sunDir), 0.0); fragLuz = max(uSH[0] + uSH[1] * N.x + uSH[2] * N.y + uSH[3] * N.z, 0.0);
   if (night > 0.01) {
     vec3 soma = vec3(0.0);
     for (int i = 0; i < 6; i++) { // postes mais perto: alcance de 22 m
@@ -80,24 +86,32 @@ void main() {
 })";
 
 inline const char *FS = R"(#version 330
-in vec2 fragTexCoord; in vec2 fragInf; in vec4 fragColor; in vec3 fragPos; in vec3 fragNormal;
+in vec2 fragTexCoord; in vec2 fragInf; in vec4 fragColor; in vec3 fragPos; in vec3 fragNormal; in vec3 fragCorpo;
 uniform sampler2D texture0; uniform vec4 colDiffuse;
 uniform vec3 camPos; uniform vec3 fogColor; uniform float fogDensity;
-uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 ambSky; uniform vec3 ambGround; uniform vec3 skyRefl;
+uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 ambGround; uniform vec3 skyRefl;
 uniform float night; uniform float time; uniform vec2 centro;
-uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel; uniform float uSombraLeve; uniform vec3 uSombraBorda; // 1 = Médio: 4 leituras em vez de 9
+uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel; uniform float uSombraLeve; uniform vec3 uSombraBorda; uniform float uFolga; uniform vec2 uPenumbra; // uSombraLeve: 1 = Médio, 4 leituras em vez de 9; -1 e -2 = penumbra leve e completa · uPenumbra: raio por distância, raio máximo
 uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants; // gente de verdade (render/Gente): w = liga; xyz = tom de pele
 uniform vec4 uLuz[12]; uniform float uNLuz;     // postes acesos mais perto: posição e força
 uniform vec4 uFarol; uniform vec3 uFarolDir;    // farol do carro do jogador (w = força) e para onde aponta
 uniform vec4 uLuzes;                            // carro: freio, seta esquerda, seta direita, farol aceso
 uniform float uMolhado; uniform float uChuva;    // clima (world/Clima): chão molhado e chuva caindo, 0..1
 uniform float uClarao;                          // clarão do sol no horizonte (0 à noite)
+uniform vec3 uSH[4];                            // luz do céu por direção: média, x, y, z (render/Ambiente)
+uniform sampler2D uAmbMapa;                     // o céu inteiro em 128x64, com reduções (reflexo)
+uniform vec4 uEf;                               // efeitos ligados (render/Efeitos): reflexo do céu, materiais, marca do chão molhado, dobras da roupa
 //MATERIAIS
 uniform sampler2DArray uMatRel;             // inclinação (rg) e fresta escura (b) da mesma camada
 out vec4 finalColor;
 
 float hl(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } // igual ao de FogLeve e de map/Fachada
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+/** Cor do céu na direção R, borrada conforme a aspereza (0 = espelho). */
+vec3 ceuEm(vec3 R, float asp) {
+  if (uEf.x < 0.5) return mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(-0.25, 0.15, R.y));
+  return textureLod(uAmbMapa, vec2(atan(R.z, R.x) * 0.15915494 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.31830989 + 0.5), asp * 5.0).rgb * 2.0;
+}
 // step suavizado pela derivada na tela: faixas pintadas e juntas sem serrilhado (sobretudo vistas de lado)
 float aas(float e, float x) { float w = (fwidth(x) + fwidth(e)) * 0.75 + 1e-4; return smoothstep(e - w, e + w, x); }
 // quanto do pixel (largura w, na mesma unidade de x) cai entre a e b: bordas nítidas de perto, média de longe
@@ -108,6 +122,16 @@ float vnoise(vec2 p) {
   vec4 a = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * 0.1031), b = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * 0.1031);
   vec4 d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33), h = fract((a + b + 2.0 * d) * (a + d));
   return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+/** Brilho do sol numa superfície de aspereza `asp` (GGX, a forma curta de Karis para celular). */
+float brilhoSol(vec3 N, vec3 V, float asp) {
+  vec3 H = normalize(V + sunDir); float nh = max(dot(N, H), 0.0), lh = max(dot(sunDir, H), 0.0), a = asp * asp, a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.00001;
+  return min(a2 / (d * d * max(0.1, lh * lh) * (asp * 4.0 + 2.0)), 40.0) * max(dot(N, sunDir), 0.0);
+}
+/** Quanto uma superfície reflete do ambiente: (fração que multiplica a cor do reflexo, fração branca da beirada). Aproximação de Karis. */
+vec2 reflete(float asp, float nv) {
+  vec4 r = asp * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  return vec2(-1.04, 1.04) * (min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y) + r.zw;
 }
 vec3 luzesDaNoite(vec3 P, vec3 N) {
   vec3 soma = vec3(0.0);
@@ -172,14 +196,26 @@ float sombra(vec3 p, vec3 n) {
   vec3 q = lp.xyz / lp.w * 0.5 + 0.5;
   if (q.x <= 0.0 || q.x >= 1.0 || q.y <= 0.0 || q.y >= 1.0 || q.z >= 1.0) return 1.0;
   float s = 0.0;
-  if (uSombraLeve > 0.5) { // os 4 texels vizinhos, pesados pela posição: borda lisa com menos da metade das leituras
-    vec2 t = q.xy / shadowTexel - 0.5, f = fract(t), c = (floor(t) + 0.5) * shadowTexel; float z = q.z - 0.0012;
+  if (uSombraLeve < -0.5) { // sombra de verdade: nítida onde o objeto encosta, macia longe dele (o sol tem tamanho)
+    float g = hh(floor(gl_FragCoord.xy * 0.5) + mod(floor(gl_FragCoord.xy), 2.0) * 7.0) * 6.2832, z = q.z - uFolga, soma = 0.0, n = 0.0; vec2 gx = vec2(cos(g), sin(g)), t = gx;
+    int busca = uSombraLeve < -1.5 ? 8 : 5, pontos = uSombraLeve < -1.5 ? 14 : 8;
+    for (int k = 0; k < busca; k++) { // quem está na frente do sol, e a que distância
+      float d = texture(shadowMap, q.xy + t * (sqrt((float(k) + 0.5) / float(busca)) * uPenumbra.y)).r; if (d < z) { soma += d; n += 1.0; }
+      t = vec2(t.x * -0.7374 - t.y * 0.6755, t.x * 0.6755 - t.y * 0.7374); // giro de ouro
+    }
+    if (n > 0.0) {
+      float r = clamp((q.z - soma / n) * uPenumbra.x, shadowTexel * 0.9, uPenumbra.y); t = gx;
+      for (int k = 0; k < pontos; k++) { s += z > texture(shadowMap, q.xy + t * (sqrt((float(k) + 0.5) / float(pontos)) * r)).r ? 0.0 : 1.0; t = vec2(t.x * -0.7374 - t.y * 0.6755, t.x * 0.6755 - t.y * 0.7374); }
+      s /= float(pontos);
+    } else s = 1.0;
+  } else if (uSombraLeve > 0.5) { // os 4 texels vizinhos, pesados pela posição: borda lisa com menos da metade das leituras
+    vec2 t = q.xy / shadowTexel - 0.5, f = fract(t), c = (floor(t) + 0.5) * shadowTexel; float z = q.z - uFolga;
     vec4 l = step(vec4(z), vec4(texture(shadowMap, c).r, texture(shadowMap, c + vec2(shadowTexel, 0.0)).r,
                                 texture(shadowMap, c + vec2(0.0, shadowTexel)).r, texture(shadowMap, c + vec2(shadowTexel)).r));
     s = mix(mix(l.x, l.y, f.x), mix(l.z, l.w, f.x), f.y);
   } else {
     for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++)
-      s += (q.z - 0.0012 > texture(shadowMap, q.xy + vec2(x, y) * shadowTexel).r) ? 0.0 : 1.0;
+      s += (q.z - uFolga > texture(shadowMap, q.xy + vec2(x, y) * shadowTexel).r) ? 0.0 : 1.0;
     s /= 9.0;
   }
   vec2 e = abs(q.xy - 0.5 - uSombraBorda.xy) * 2.0 * uSombraBorda.z; // distância até o foco, não até o centro do mapa (que anda aos saltos)
@@ -198,7 +234,7 @@ void main() {
   vec3 vc = fragColor.rgb;
   vec3 vq = floor(vc * 255.0 + 0.5) / 255.0; // cor exata do vértice: a interpolada varia no último bit e o hash virava chuvisco
   vec2 wuv = max(fwidth(uv), vec2(1e-4));    // tamanho do pixel em metros da superfície
-  vec3 c; vec3 emis = vec3(0.0); float refl = 0.0, brilho = 0.0, alfa = 1.0; // brilho: força do reflexo do sol
+  vec3 c; vec3 emis = vec3(0.0); float refl = 0.0, brilho = 0.0, alfa = 1.0, asp = 0.85, metal = 0.0; // asp: aspereza (0 espelho, 1 giz) · brilho: força do reflexo do sol
   float est = hl(floor(vq.rg * 255.0 + 0.5) * 1.7 + 3.0);                      // estilo do prédio
   // textura da superfície: `tx` multiplica a cor pedida (média 1); `rug` = quanto do relevo dela vale no fim (0 em vidro, porta, tinta)
   vec3 ct = camadaDe(m, est, 0.0, uv, P, N); vec4 tx4 = texture(uMatCor, vec3(ct.xy, max(ct.z, 0.0))), rl = texture(uMatRel, vec3(ct.xy, max(ct.z, 0.0)));
@@ -221,7 +257,17 @@ void main() {
       r = mix(r, min(L * uRecolor.xyz, vec3(1.0)), skin * (1.0 - blueish));
       c = pow(max(r, vec3(0.0)), vec3(1.0 / 2.2));
     }
+    if (uEf.w > 0.5 && fragCorpo.y > 0.09 && dist < 16.0) { // roupa: dobras largas e finas, atravessadas no corpo; pele e cabelo ficam de fora
+      vec3 k = fragCorpo; float g = c.g / max(c.r, 0.01), pele = step(0.16, c.r) * smoothstep(0.50, 0.58, g) * smoothstep(0.92, 0.86, g) * smoothstep(0.90, 0.82, c.b / max(c.r, 0.01));
+      float forca = (1.0 - pele) * smoothstep(16.0, 9.0, dist) * smoothstep(1.46, 1.38, k.y) * (uEf.w > 1.5 ? 1.0 : 0.8);
+      if (forca > 0.02) {
+        float a = vnoise(vec2(k.x * 6.0 + k.z * 9.0 + 3.0, k.y * 15.0 + k.x * 11.0)), b = uEf.w > 1.5 ? vnoise(vec2(k.x * 13.0 - k.z * 11.0, k.y * 34.0 - k.x * 16.0 + 7.0)) : 0.5, h = (a * 0.72 + b * 0.28);
+        vec3 px = dFdx(P), py = dFdy(P), u = cross(py, N), v = cross(N, px); float det = dot(px, u);
+        N = normalize(abs(det) * N - sign(det) * (dFdx(h) * u + dFdy(h) * v) * (0.012 * forca)); c *= 1.0 + (h - 0.5) * 0.26 * forca; asp = 0.90;
+      } else asp = mix(0.9, 0.55, pele);
+    }
     if (fragInf.y < -1.5) emis = c * night * 0.9; // letreiro aceso
+    else if (fragInf.y < -0.5) asp = max(vc.r, vc.g) < 0.10 ? 0.80 : 0.45; // carro: borracha fosca · plástico e estofado
   } else if (m < 7.5) {
     // ---------------- FACHADAS (porte do wallMaterial do JS, com esquadrias, venezianas e sacadas) ----------------
     float zn = m - 1.0, hTop = fragInf.y;
@@ -354,7 +400,7 @@ void main() {
     float trilha = abs(abs(uv.x - w * 0.5) - w * 0.25);
     c *= 0.93 + 0.10 * smoothstep(0.3, 1.1, abs(trilha - 0.75));                 // marca dos pneus em cada faixa
     float wear = mix(1.0, 0.35 + 0.65 * smoothstep(0.22, 0.5, vnoise(P.xz * 6.0) * 0.6 + vnoise(P.xz * 1.1) * 0.4), 0.8); // tinta gasta
-    refl = 0.10; brilho = 0.18;
+    refl = 0.10; brilho = 0.18; asp = 0.72 + 0.16 * vnoise(P.xz * 0.7 + 3.0);
     float a = uv.x / w, d = abs(a - 0.5);
     if (flag > 0.5) {
       float cc, lane = 0.0;
@@ -403,7 +449,7 @@ void main() {
     float pd = vnoise(b * 3.1), te = abs(vnoise(b * 1.7 + time * 0.22) - vnoise(b * 1.9 - time * 0.19 + 7.0));
     vec3 fundo = mix(vec3(0.24, 0.21, 0.13), vec3(0.42, 0.38, 0.27), pd) * (0.75 + 0.4 * vnoise(b * 9.0)) + vec3(0.17, 0.17, 0.12) * smoothstep(0.07, 0.0, te) * (1.0 - night);
     vec3 dentro = mix(vec3(0.07, 0.17, 0.2), fundo * vec3(0.62, 0.92, 0.86), exp(-anda * 0.75) * smoothstep(90.0, 25.0, dist));
-    c = mix(dentro, skyRefl, 0.12 + 0.78 * fres);
+    c = mix(dentro, uEf.x > 0.5 ? ceuEm(reflect(-v, n), 0.1) : skyRefl, 0.12 + 0.78 * fres);
     emis = sunCol * pow(max(dot(reflect(-sunDir, n), v), 0.0), 120.0) * 0.8 * (1.0 - night);
     N = vec3(0.0, 1.0, 0.0);
   } else if (m < 16.5) { // TRILHO: brita, dormentes e dois trilhos
@@ -425,10 +471,10 @@ void main() {
     if (beira < 0.42 && folha > beira * 1.5 + 0.16) discard;   // silhueta de folhas, não de bola
     c = vc * mix(vec3(dot(tx, vec3(0.333))), tx, 0.35) * (0.62 + 0.55 * f1);
     N = normalize(N + vec3(f1 - 0.5, f2 - 0.3, folha - 0.5) * 0.5);
-    emis = c * sunCol * 0.18 * pow(max(dot(-V, sunDir), 0.0), 3.0); // sol passando pela copa
+    asp = 0.52; emis = c * sunCol * 0.18 * pow(max(dot(-V, sunDir), 0.0), 3.0); // sol passando pela copa
   } else if (m < 22.5) { // LATARIA: verniz com reflexo do céu e do sol
     if (fragInf.y > 0.5 && vc.r < 0.32) vc = mix(vc, vec3(0.86), smoothstep(1.8, 4.2, dist)); // junta das portas: menor que um pixel, virava pontinhos
-    c = vc * mix(vec3(1.0), colDiffuse.rgb, clamp(fragInf.y, 0.0, 1.0)); refl = 0.42; brilho = 1.0; // cor da pintura: uma malha para todas as cores
+    c = vc * mix(vec3(1.0), colDiffuse.rgb, clamp(fragInf.y, 0.0, 1.0)); refl = 0.42; brilho = 1.0; asp = 0.38; if (fragInf.y < -0.5) { metal = 1.0; asp = vc.b > 0.62 ? 0.10 : 0.42; } // cor da pintura: uma malha para todas as cores
   } else if (m < 23.5) { // VIDRO de carro
     c = vc * 0.7; refl = 0.75; brilho = 1.0;
   } else if (m < 24.5) { // FAROL
@@ -482,10 +528,11 @@ void main() {
     emis = mix(vec3(0.30, 0.30, 0.31), vec3(1.0, 0.97, 0.9), linha) * fr; c *= 1.0 - fr;
   } else { // VITRINE: transparente de frente; de lado espelha o céu, o chão e o contorno dos prédios do outro lado da rua
     vec3 R = reflect(-V, N); float fr = 0.07 + 0.80 * pow(1.0 - abs(dot(V, N)), 3.0), predios = contorno(R);
-    vec3 ref = R.y < 0.0 ? ambGround * 0.35 : mix(mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)), fogColor * vec3(0.50, 0.49, 0.50), predios * 0.85);
+    vec3 ref = R.y < 0.0 ? ambGround * 0.35 : mix(uEf.x > 0.5 ? ceuEm(R, 0.0) : mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)), fogColor * vec3(0.50, 0.49, 0.50), predios * 0.85);
     float gl = pow(max(dot(R, sunDir), 0.0), 420.0);
     finalColor = vec4(mix((ref * fr + vc * 0.05) / (fr + 0.05) + sunCol * gl * 2.0 * (1.0 - night), nev, f), clamp(fr + 0.05 + gl, 0.0, 0.95)); return;
   }
+  if (m > 8.5 && m < 11.5) asp = 0.74; // telha e laje
   if (m < 0.5) { float pt = floor((fragInf.x - m) * 20.0 + 0.5); if (pt > 8.5) emis = vc * 0.75; else if (pt > 6.5) emis = vec3(1.0, 0.45, 0.04) * 1.2 * (pt < 7.5 ? uLuzes.y : uLuzes.z); } // setas
 
   // ---------------- relevo fino e água da chuva ----------------
@@ -508,7 +555,7 @@ void main() {
   }
   // ---------------- LUZ: sol (com sombra) + céu/chão ----------------
   float nd = max(dot(N, sunDir), 0.0), sh = nd <= 0.0 ? 0.0 : shadowOn > 0.5 ? sombra(P, N) : 1.0; // de costas para o sol já não recebe luz
-  vec3 amb = mix(ambGround, ambSky, N.y * 0.5 + 0.5);
+  vec3 amb = max(uSH[0] + uSH[1] * N.x + uSH[2] * N.y + uSH[3] * N.z, 0.0); // luz do céu (render/Ambiente)
   vec3 luz = amb * (1.0 + 0.6 * (1.0 - sh) * (1.0 - night)) + sunCol * nd * sh; // de dia a sombra recebe luz rebatida da rua
   if (night > 0.01) luz += luzesDaNoite(P, N) * night;
   vec3 col = c * luz + emis;
@@ -516,12 +563,34 @@ void main() {
     col = m > 29.5 ? c * 0.96 + emis : m > 19.5 ? c * 1.35 : c * (vec3(1.0, 0.97, 0.9) * (0.72 + 0.28 * (N.y * 0.5 + 0.5)));
   }
   if (uMolhado > 0.0 && night > 0.05 && m > 11.5 && m < 13.5) col += luzNoMolhado(P, N, V, mix(26.0, 90.0, poca)) * (uMolhado * night * (0.30 + 0.55 * poca));
-  if (refl > 0.0) {
+  if (uEf.y > 0.5 && (m < 14.5 || (m > 15.5 && m < 18.5) || m > 20.5) && m < 29.5) { // MATERIAIS: a luz soma ao quadrado, perto de como os olhos (e a câmera) somam
+    float nv = clamp(dot(N, V), 0.001, 1.0), sol = sh * (1.0 - 0.8 * night) * (1.0 - 0.92 * uChuva), molha = uMolhado * smoothstep(0.35, 0.9, N.y); vec3 R = reflect(-V, N), q = col * col, sc = sunCol * sunCol;
+    if (m > 21.5 && m < 26.5 && (m < 23.5 || m > 25.5)) { // carro: tinta com metal moído, verniz por cima; cromo; vidro
+      vec3 rua = mix(ambGround * 0.42, fogColor * 0.5, 0.25);
+      vec3 lim = mix(rua, mix(ceuEm(R, metal > 0.5 ? asp : 0.02), fogColor * vec3(0.46, 0.45, 0.46), 0.75 * contorno(R)), smoothstep(-0.04, 0.05, R.y));
+      if (metal > 0.5) { vec2 e = reflete(asp, nv); vec3 f0 = c * c * 1.25; q = q * 0.5 + lim * lim * (f0 * e.x + e.y) * 0.9 + sc * f0 * (brilhoSol(N, V, asp) * sol) + emis * emis; }
+      else {
+        float fr = 0.05 + 0.95 * pow(1.0 - nv, 5.0); vec3 baixo = ceuEm(R, 0.55); // a tinta por baixo do verniz: reflexo largo, na cor dela
+        if (m < 22.5) { vec2 e = reflete(0.42, nv); vec3 f0 = c * c * 0.55 + 0.02; q = q * 0.74 + baixo * baixo * smoothstep(-0.3, 0.3, R.y) * f0 * e.x * 0.9 + sc * f0 * (brilhoSol(N, V, 0.40) * sol); }
+        else fr = 0.08 + 0.92 * pow(1.0 - nv, 5.0);
+        q = q * (1.0 - fr) + lim * lim * fr * (m < 22.5 ? 1.5 : 1.9) + sc * (min(brilhoSol(N, V, 0.09), 24.0) * 0.05 * sol);
+      }
+    } else {
+      if (refl > 0.0) { // janela e rua molhada: espelho limpo
+        float fr = pow(1.0 - nv, 3.0), chao = m > 11.5 && m < 13.5 ? 1.0 : 0.0; if (chao > 0.5) { R.y = abs(R.y); asp = mix(asp, mix(0.34, 0.06, poca), uMolhado); }
+        vec3 ceu = ceuEm(R, chao > 0.5 ? asp : 0.06); if (m < 7.5) { ceu = mix(ceu, fogColor * vec3(0.50, 0.49, 0.50), 0.7 * contorno(R) * step(0.0, R.y)); asp = mix(asp, 0.10, brilho); }
+        q = mix(q, ceu * ceu, refl * (0.25 + 0.75 * fr) * (chao > 0.5 ? uMolhado : 1.0));
+      } else if (m > 13.5) asp = mix(asp, 0.40, molha * 0.6); // telhado, folha e meio-fio molhados
+      if (uEf.y > 1.5 && dist < 45.0) { vec2 e = reflete(asp, nv); vec3 b = ceuEm(R, asp); q += b * b * ((0.04 * e.x + e.y) * smoothstep(-0.2, 0.3, R.y) * smoothstep(45.0, 30.0, dist)); } // todo material espelha um pouco de lado
+      if (sol > 0.0) q += sc * (brilhoSol(N, V, asp) * 0.045 * sol);
+    }
+    col = sqrt(q);
+  } else if (refl > 0.0) {
     float fr = pow(1.0 - max(dot(V, N), 0.0), 3.0);
     vec3 R = reflect(-V, N);
-    vec3 ceu = mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(-0.25, 0.15, R.y));
+    vec3 ceu = ceuEm(R, m > 11.5 && m < 13.5 ? mix(0.45, 0.02, poca) : 0.1);
     if (m > 21.5 && m < 26.5) { // carro: verniz espelha o céu, o contorno dos prédios e a rua embaixo, com a linha do horizonte marcada
-      vec3 rua = mix(ambGround * 0.42, fogColor * 0.5, 0.25), alto = mix(mix(fogColor, skyRefl, clamp(R.y * 1.9, 0.0, 1.0)), fogColor * vec3(0.46, 0.45, 0.46), 0.75 * contorno(R));
+      vec3 rua = mix(ambGround * 0.42, fogColor * 0.5, 0.25), alto = mix(uEf.x > 0.5 ? ceuEm(R, 0.05) : mix(fogColor, skyRefl, clamp(R.y * 1.9, 0.0, 1.0)), fogColor * vec3(0.46, 0.45, 0.46), 0.75 * contorno(R));
       ceu = mix(rua, alto, smoothstep(-0.04, 0.05, R.y)); fr = 0.12 + 0.88 * fr;
       col += sunCol * (sh * brilho * 1.4 * pow(max(dot(R, sunDir), 0.0), 700.0) * (1.0 - night)); // ponto de sol nítido, por cima do espalhado
     }
@@ -530,6 +599,9 @@ void main() {
     if (brilho > 0.0) col += sunCol * (brilho * sh * pow(max(dot(R, sunDir), 0.0), m > 11.5 && m < 12.5 ? 14.0 : 90.0) * (1.0 - 0.75 * night));
   }
   col = min(col, 0.78 + 0.22 * (1.0 - exp(-max(col - 0.78, 0.0) * 3.0))); // ombro suave: os claros não estouram
+  if (uEf.z > 0.5 && m > 11.5 && m < 13.5) { // marca para o reflexo da cena (render/Reflexo): quanto este ponto molhado espelha
+    float fr = 1.0 - max(dot(V, vec3(0.0, 1.0, 0.0)), 0.0); fr *= fr * fr; alfa = 1.0 - 0.5 * uMolhado * mix(0.42, 0.95, poca) * (0.30 + 0.70 * fr) * (1.0 - f);
+  }
   finalColor = vec4(mix(col, nev, f), m < 0.5 ? fragColor.a * colDiffuse.a : alfa);
 })";
 
@@ -545,13 +617,14 @@ enum Nivel { SIMPLES, MEDIO, COMPLETO };
 struct State {
   Shader sh{}, depth{};
   Nivel feito = COMPLETO; float centro[2] = {0, 0};
-  int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbSky = -1, locAmbGround = -1, locSkyRefl = -1;
-  int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1, locSombraLeve = -1, locSombraBorda = -1;
+  int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbGround = -1, locSkyRefl = -1;
+  int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1, locSombraLeve = -1, locSombraBorda = -1, locFolga = -1, locPenumbra = -1;
   int locLuz = -1, locNLuz = -1, locFarol = -1, locFarolDir = -1, locClarao = -1;
   int locRecolor = -1, locShirt = -1, locPants = -1;
   // esqueleto na GPU: o raylib acha estes locais sozinho, mas eles ficam FORA de sh.locs (senão o Nathan, que usa
   // este shader com animação na CPU, deixaria de ser animado); a Multidao usa uma cópia dos locs com eles
   int locMolhado = -1, locChuva = -1;
+  int locSH = -1, locAmbMapa = -1, locEf = -1;
   int locSkin = -1, locBoneIds = -1, locBoneWeights = -1, locBoneMatrices = -1;
 };
 /** Fragmento com o trecho das texturas de material no lugar marcado. */
@@ -567,13 +640,14 @@ inline void locais(State &s) {
   s.sh.locs[SHADER_LOC_VERTEX_TEXCOORD02] = GetShaderLocationAttrib(s.sh, "vertexTexCoord2");
   s.sh.locs[SHADER_LOC_VERTEX_NORMAL] = GetShaderLocationAttrib(s.sh, "vertexNormal");
   s.locCam = L("camPos"); s.locFogCol = L("fogColor"); s.locDensity = L("fogDensity");
-  s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbSky = L("ambSky"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
+  s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
-  s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel"); s.locSombraLeve = L("uSombraLeve"); s.locSombraBorda = L("uSombraBorda");
+  s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel"); s.locSombraLeve = L("uSombraLeve"); s.locSombraBorda = L("uSombraBorda"); s.locFolga = L("uFolga"); s.locPenumbra = L("uPenumbra");
   s.locLuz = L("uLuz"); s.locNLuz = L("uNLuz"); s.locFarol = L("uFarol"); s.locFarolDir = L("uFarolDir"); s.locClarao = L("uClarao");
   s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
   s.locMolhado = L("uMolhado"); s.locChuva = L("uChuva");
-  s.locSkin = L("uSkin");
+  s.locSkin = L("uSkin"); s.locSH = L("uSH"); s.locAmbMapa = L("uAmbMapa"); s.locEf = L("uEf");
+  { const int u = 13; SetShaderValue(s.sh, s.locAmbMapa, &u, SHADER_UNIFORM_INT); } // Ambiente::UNIDADE
   s.locBoneIds = GetShaderLocationAttrib(s.sh, "vertexBoneIndices");
   s.locBoneWeights = GetShaderLocationAttrib(s.sh, "vertexBoneWeights");
   s.locBoneMatrices = L("boneMatrices");
@@ -604,6 +678,8 @@ inline bool variante(State &s, Nivel n) {
   return true;
 }
 inline void vec3u(const Shader &sh, int loc, Vector3 v) { const float p[3] = {v.x, v.y, v.z}; SetShaderValue(sh, loc, p, SHADER_UNIFORM_VEC3); }
+/** Luz ambiente simples, só céu em cima e chão embaixo (o jogo usa render/Ambiente). */
+inline void luzSimples(const State &s, Vector3 ceu, Vector3 chao) { const Vector3 v[4] = {Vector3Scale(Vector3Add(ceu, chao), 0.5f), {0, 0, 0}, Vector3Scale(Vector3Subtract(ceu, chao), 0.5f), {0, 0, 0}}; SetShaderValueV(s.sh, s.locSH, v, SHADER_UNIFORM_VEC3, 4); }
 inline void floatu(const Shader &sh, int loc, float v) { SetShaderValue(sh, loc, &v, SHADER_UNIFORM_FLOAT); }
 /** Todo quadro: posição da câmera (sem alocação). */
 inline void frame(const State &s, Vector3 cam) { vec3u(s.sh, s.locCam, cam); }

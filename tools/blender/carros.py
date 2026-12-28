@@ -30,13 +30,13 @@ PARTES = {'Body': 0, 'Door_FL': 1, 'Door_FR': 2, 'SteeringWheel': 3, 'Door_RL': 
 PECAS = {
     'pintura': (LATARIA, (255, 255, 255), 1), 'pintura_escura': (LATARIA, (120, 120, 120), 1),
     'vidro': (VIDRO, (30, 38, 46), 0), 'borracha': (LISO, (20, 20, 22), 0), 'plastico': (LISO, (38, 39, 42), 0),
-    'fresta': (LATARIA, (72, 72, 74), 1), 'cromado': (LATARIA, (196, 200, 206), 0), 'grade': (LISO, (22, 23, 25), 0),
+    'fresta': (LATARIA, (72, 72, 74), 1), 'cromado': (LATARIA, (196, 200, 206), -1), 'grade': (LISO, (22, 23, 25), 0),
     'lente': (VIDRO, (120, 128, 138), 0), 'farol': (FAROL, (250, 246, 232), 0), 'lanterna': (LANTERNA, (168, 16, 20), 0),
     're': (LISO, (222, 222, 218), 0), 'pisca': (LISO, (232, 120, 24), 0), 'placa': (LISO, (232, 233, 230), 0), 'azul': (LISO, (28, 60, 150), 0),
     'letra': (LISO, (26, 26, 30), 0), 'poco': (LISO, (12, 12, 13), 0), 'cacamba': (LISO, (44, 45, 48), 0), 'taxi': (PLACA_LUZ, (245, 200, 20), 0),
     'vidro_t': (VIDRO_T, (34, 44, 50), 0), 'espelho': (VIDRO, (150, 160, 170), 0), 'forro': (LISO, (74, 74, 78), 0), 'estofado': (LISO, (52, 54, 62), 0),
     'painel': (LISO, (40, 40, 44), 0), 'mostrador': (LISO, (34, 56, 66), 0), 'letreiro': (PLACA_LUZ, (255, 168, 40), 0), 'uva': (LATARIA, (92, 40, 112), 0),
-    'verde': (LATARIA, (40, 122, 74), 0), 'faixa': (LATARIA, (170, 24, 30), 0), 'cinza': (LATARIA, (110, 114, 122), 0), 'bau': (LATARIA, (232, 233, 236), 0), 'metal': (LATARIA, (120, 122, 128), 0),
+    'verde': (LATARIA, (40, 122, 74), 0), 'faixa': (LATARIA, (170, 24, 30), 0), 'cinza': (LATARIA, (110, 114, 122), 0), 'bau': (LATARIA, (232, 233, 236), 0), 'metal': (LATARIA, (120, 122, 128), -1), # -1: metal nu (cromo, alumínio, aço): espelha com a própria cor, sem tinta nem verniz (render/Fog.hpp)
 }
 NOMES = list(PECAS)
 ID = {n: i for i, n in enumerate(NOMES)}
