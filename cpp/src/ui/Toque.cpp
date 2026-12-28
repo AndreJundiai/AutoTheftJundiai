@@ -21,7 +21,7 @@ BotoesToque botoes() {
   b.camera = {b.buzina.x, b.freio.y};                                // em cima da BUZINA/BATER (embaixo do GUIA ela cobria o botão E)
   b.pausa = {W - 194, 188};                                          // à esquerda do minimapa, longe do PULAR
   b.notas = {b.pausa.x, b.pausa.y - 2 * b.rT - 10};                    // em cima do MENU: caderno da fofoca
-  b.cel = {b.notas.x, b.notas.y - 2 * b.rT - 10};                      // em cima do NOTAS: celular do personagem
+  b.cel = comNotas ? Vector2{b.notas.x, b.notas.y - 2 * b.rT - 10} : b.notas; // em cima do NOTAS (ou no lugar dele): celular do personagem
   return b;
 }
 static bool dentro(Vector2 p, Vector2 c, float r) { const float dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy <= (r + 6) * (r + 6); }
@@ -52,7 +52,7 @@ void ler(Toque &tq, FrameInput &in) {
     else if (!tq.dirigindo && dentro(p, b.camera, b.rT)) aA = true;
     else if (dentro(p, b.taxi, b.rM)) tA = true;
     else if (dentro(p, b.guia, b.rT)) gA = true;
-    else if (dentro(p, b.notas, b.rT)) nA = true;
+    else if (comNotas && dentro(p, b.notas, b.rT)) nA = true;
     else if (dentro(p, b.cel, b.rT)) cA = true;
     else if (dentro(p, b.pausa, b.rT)) tq.pausa = true;
     else if (tq.dirigindo && dentro(p, b.camera, b.rT)) vA = true;
@@ -124,7 +124,7 @@ void desenhar(const Toque &tq, const Font &fb, bool soGuia) {
   DrawCircleV({k.x, k.y + 2}, 25, Color{0, 0, 0, (unsigned char)(60 * a / 255)});
   DrawCircleV(k, 25, Color{255, 255, 255, (unsigned char)(204 * a / 255)});
   botao(fb, b.e, b.rE, "E", 30, tq.e);
-  botao(fb, b.notas, b.rT, "NOTAS", 10, tq.tNotas); botao(fb, b.cel, b.rT, "CELULAR", 8.5f, tq.tCel);
+  if (comNotas) botao(fb, b.notas, b.rT, "NOTAS", 10, tq.tNotas); botao(fb, b.cel, b.rT, "CELULAR", 8.5f, tq.tCel);
   if (tq.novas > 0) { DrawCircleV({b.cel.x + 15, b.cel.y - 15}, 8, Color{178, 50, 50, 255}); Hud::texto(fb, TextFormat("%d", tq.novas), b.cel.x + 12, b.cel.y - 21, 11, WHITE, false); }
   if (tq.voo) { const bool a = tq.voo == 1; botao(fb, b.taxi, b.rM, a ? "ACELERA" : "SOBE", a ? 10 : 13, tq.sobe); botao(fb, b.buzina, b.rM, a ? "FREIA" : "DESCE", 12, tq.descendo); botao(fb, b.guia, b.rT, "GUIA", 11, tq.g); botao(fb, b.pausa, b.rT, "MENU", 10, false); return; }
   if (tq.dirigindo) { botao(fb, b.freio, b.rM, "FREIO", 12, tq.freio); botao(fb, b.buzina, b.rM, "BUZINA", 11, tq.buzina); botao(fb, b.camera, b.rT, "CÂM", 11, tq.v); }

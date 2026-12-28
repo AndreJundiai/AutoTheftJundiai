@@ -38,6 +38,7 @@ struct Toque {
 struct BotoesToque { Vector2 e, freio, buzina, taxi, guia, camera, pausa, notas, cel; float rE, rM, rT; };
 
 namespace ToqueUi {
+inline bool comNotas = false; // botão NOTAS (caderno da fofoca): oculto; só aparece com ATJ_FOFOCA=1
 BotoesToque botoes();
 /** Lê os dedos na tela e preenche a entrada do quadro (joystick, câmera, botões). */
 void ler(Toque &tq, FrameInput &in);

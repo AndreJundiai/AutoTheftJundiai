@@ -624,10 +624,10 @@ int main(int argc, char **argv) {
   if (!multidao.pronto() || multidao.indice("andre") < 0) player.carregarNathan(arquivo("models/nathan/scene.gltf", ATJ_ASSETS).c_str(), fog.sh);
   if (mapa) { multidao.chaoUd = mapa.get(); multidao.chao = +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }; }
   elenco.ligar(missoes, multidao.pronto() ? &multidao : nullptr);
-  // O CASO DA FOFOCA: 6 moradores com rotina, o boato e o caderno (cpp/data/fofoca/caso.json). Fora dos testes que contam pedestres.
+  // O CASO DA FOFOCA: 6 moradores com rotina, o boato e o caderno (cpp/data/fofoca/caso.json). OCULTO a pedido do dono do jogo: só liga com ATJ_FOFOCA=1 (testes).
   Moradores moradores; Caderno caderno; RoteiroCaso roteiroCaso;
-  const bool casoPronto = mapa && !testeMissoes && !lojas.ligado && !(teste && std::getenv("ATJ_ATROPELA")) && moradores.carregar(arquivo("fofoca/caso.json", ATJ_MISSOES));
-  bool temCaso = casoPronto && !cidade; int casosJogados = 0;
+  const bool casoPronto = std::getenv("ATJ_FOFOCA") && mapa && !testeMissoes && !lojas.ligado && !(teste && std::getenv("ATJ_ATROPELA")) && moradores.carregar(arquivo("fofoca/caso.json", ATJ_MISSOES));
+  bool temCaso = casoPronto && !cidade; int casosJogados = 0; ToqueUi::comNotas = casoPronto;
   const auto novoCaso = [&] {
     const char *e = teste ? std::getenv("ATJ_CASO") : nullptr;
     moradores.novoCaso(teste ? unsigned(e ? std::atoi(e) : 1) : unsigned(GetRandomValue(1, 1 << 30)), casosJogados); caderno.reiniciar();

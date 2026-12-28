@@ -18,7 +18,7 @@
       "palavras": ["distrito policial", "delegacia de policia", "delegacia de defesa", "delegacia seccional"], "permite": ["office", "escritorio"],
       "piso": "#cfd0cc", "parede": "#e9e8e1", "destaque": "#2b3a55", "balcao": "#8a6a48", "detalhe": "#c9a23a",
       "produtos": ["#2b3a55", "#c9a23a", "#ffffff"],
-      "acao": {"texto": "perguntar do plantão", "preco": 0, "efeito": "nada", "valor": 0, "msg": "\"Fofoca não é crime, mas acusar a pessoa errada dá confusão. Junte provas antes.\""}
+      "acao": {"texto": "perguntar do plantão", "preco": 0, "efeito": "nada", "valor": 0, "msg": "\"Precisou, ligue 190. A viatura sai na hora e vai até o endereço.\""}
     },
     {
       "id": "teatro", "nome": "Teatro", "layout": "plateia", "raio_m": 2600, "area_max_m2": 12000, "clientes": 12,

@@ -1120,3 +1120,11 @@ Só o desenho mudou; física, missões e saves não foram tocados.
 - **FPS, original × etapa 6 (Médio, quatro pares alternados):** 77,99 · 76,43 · 76,49 · 73,68 → 74,64 · 75,37 · 69,49 · 67,71 ms; médias 76,2 → 71,8 ms, cerca de 6% a menos. Na mesma rodada, etapas 3, 5 e 6 deram 70,7, 67,7 e 68,6 ms: a diferença entre etapas está dentro da variação da máquina.
 - **Testes:** 46 de 46 (363,56 s).
 - **Não testado:** o som em caixa de som de verdade (os volumes foram só calculados) e um celular de verdade.
+
+## Rodada 50: sistema da fofoca oculto
+
+- **Pedido do dono:** "oculta esse sistema de fofoca ou tira, é inútil".
+- **O que saiu do jogo:** painel FOFOCA, caderno (tecla N e botão NOTAS), nomes, facho e pontos no mapa, os 6 moradores do caso e a fofoca de balcão. O botão CELULAR desceu para o lugar do NOTAS.
+- **Como:** uma chave só (`ATJ_FOFOCA`, em `main.cpp`). O código e os testes ficam. O jogo salvo não muda.
+- **Efeito na rua:** o limite de pedestres não depende mais da "confiança" do caso, que o reduzia quando caía.
+- **Testes:** 46 de 46 (339,93 s).

@@ -13,7 +13,7 @@ O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a v
 - **entrar e sair do carro** como máquina de estados (estilo GTA), desacoplada por **barramento de eventos**;
 - **pedestres com navegação de verdade** (Recast & Detour): malha das calçadas montada numa thread a partir das ruas reais; cada pedestre é um agente do DetourCrowd, atravessa na esquina e desvia dos outros e do jogador (`src/ai/NavCalcadas`);
 - **prédios exploráveis** (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): 17 tipos. Num raio de 1.900 m do Empório Dom Olívio (900 m em aparelho fraco), o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, posto, mercado, oficina, loja e loja de roupas ganha porta na fachada virada para a rua, rampa, toldo e letreiro e o térreo mobiliado, com atendente, clientes e compra que recupera a vida (ou saque no banco). Hospital, delegacia, Teatro Polytheama e Catedral abrem onde ficam de verdade; o jogador tem casa (dormir até as 7h) e garagem (traz o último carro usado);
-- **ponto de fofoca**: em qualquer balcão, quem atende conta onde viu um morador do caso, que passa a aparecer no mapa (`Moradores::fofocaDoBalcao`);
+- **ponto de fofoca** (oculto; ver "A fofoca"): em qualquer balcão, quem atende conta onde viu um morador do caso, que passa a aparecer no mapa (`Moradores::fofocaDoBalcao`);
 - **parques vivos** (`src/world/Parques`, `src/game/ParqueVivo`, dados em `src/map/parques.json`): as áreas verdes grandes ganham pista de caminhada, bancos, postes e quiosques; o Parque da Uva ganha também o pavilhão e o monumento do cacho de uva. Gente caminhando, correndo, sentada e na praça conforme a hora;
 - **mapa de partida** (`src/ui/MapaInicio`, `src/map/MapaTiles`, `src/map/Endereco`, estilo em `data/mapa.json`): depois de JOGAR abre um mapa de Jundiaí com cara de app de mapa, desenhado com os dados do próprio jogo (Overture Maps: ruas com nome, prédios, água e parques; lugares do Guia). Dá para buscar um endereço — o geocodificador do OpenStreetMap acha a rua e os endereços do Overture (rua, número e CEP de cada imóvel) dão o ponto exato do número — ou tocar no mapa; o jogo começa ali, com o André na calçada e os carros estacionados na rua. Sem escolher, começa no Dom Olívio. No celular, teclado na tela;
 - **zero alocação no sistema dentro do laço**, provado pelo teste (o Jolt usa um **pool/arena** de 32 MB reservado no início).
@@ -285,7 +285,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · N caderno da fofoca · H buzina · V câmera · mouse câmera · Esc ou P pausa
+# E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 
@@ -336,6 +336,8 @@ O teste de missões salva uma foto por conversa (`cena-MM-E-L.png`) e por etapa 
 - Testes: desligado (rede); `ATJ_NOTICIAS=1` liga, `ATJ_NOTICIA_AQUI=1` traz as cenas para perto do jogador.
 
 ## A fofoca (`game/Fofoca`, `game/Moradores`, `ui/Caderno`)
+
+**Oculta no jogo a pedido do dono:** painel, caderno, botão NOTAS, moradores do caso e fofoca de balcão só ligam com a variável `ATJ_FOFOCA=1`, que os testes `caso_*` e `bairro_lugares` usam.
 
 Um caso de detetive no bairro da partida: seis moradores, um boato, um mentiroso sorteado. Como jogar e como funciona: `docs/fofoca/plano.md`, seção 6.
 Dados em `data/fofoca/`. Vozes: `tools/voz/gerar.py` (só regrava o que mudou).
