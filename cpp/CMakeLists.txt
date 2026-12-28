@@ -105,6 +105,8 @@ set(ATJ_SRC
   src/game/Vehicle.cpp
   src/game/Player.cpp
   src/game/Salvo.cpp
+  src/game/Economia.cpp
+  src/game/Comercio.cpp
   src/game/EnterExit.cpp
   src/net/Http.cpp
   src/platform/Memoria.cpp
@@ -189,7 +191,7 @@ if(EMSCRIPTEN)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades DESTINATION ${ATJ_WEB_DADOS})
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
-            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json ${CMAKE_CURRENT_SOURCE_DIR}/data/celular.json ${CMAKE_CURRENT_SOURCE_DIR}/data/viagem.json DESTINATION ${ATJ_WEB_DADOS})
+            ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/economia.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json ${CMAKE_CURRENT_SOURCE_DIR}/data/celular.json ${CMAKE_CURRENT_SOURCE_DIR}/data/viagem.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
   target_link_options(atj PRIVATE
     -sUSE_GLFW=3 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFETCH=1

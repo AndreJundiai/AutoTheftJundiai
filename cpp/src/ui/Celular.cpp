@@ -11,8 +11,8 @@ namespace {
 constexpr Color FUNDO{18, 22, 30, 255}, VERDE{34, 116, 82, 255}, AZUL{44, 88, 150, 255}, VERM{168, 46, 46, 255}, CINZA{52, 60, 76, 255}, AMARELO{255, 212, 0, 255}, CLARO{226, 230, 236, 255}, FRACO{160, 168, 180, 255};
 struct App { const char *nome; int tela; Color c; };
 constexpr App APPS[] = {{"Mapa e GPS", Celular::MAPA, {40, 128, 96, 255}}, {"Contatos", Celular::CONTATOS, {60, 100, 176, 255}}, {"Banco", Celular::BANCO, {120, 84, 170, 255}}, {"Câmera", Celular::CAMERA, {86, 92, 104, 255}},
-                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}};
-constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda"};
+                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}};
+constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios"};
 /** Desenho de cada aplicativo, só com formas simples. */
 void icone(int t, float x, float y, float s) {
   const Color w = WHITE;
@@ -23,6 +23,7 @@ void icone(int t, float x, float y, float s) {
   case Celular::CAMERA: DrawRectangleRounded({x - s * 0.36f, y - s * 0.2f, s * 0.72f, s * 0.48f}, 0.3f, 6, w); DrawRectangleRec({x - s * 0.12f, y - s * 0.3f, s * 0.24f, s * 0.12f}, w); DrawCircleV({x, y + s * 0.04f}, s * 0.15f, APPS[3].c); break;
   case Celular::MENSAGENS: DrawRectangleRounded({x - s * 0.36f, y - s * 0.3f, s * 0.72f, s * 0.46f}, 0.4f, 6, w); Hud::tri({x - s * 0.2f, y + s * 0.12f}, {x + s * 0.04f, y + s * 0.12f}, {x - s * 0.2f, y + s * 0.36f}, w); break;
   case Celular::EMERGENCIA: DrawRectangleRec({x - s * 0.1f, y - s * 0.34f, s * 0.2f, s * 0.68f}, w); DrawRectangleRec({x - s * 0.34f, y - s * 0.1f, s * 0.68f, s * 0.2f}, w); break;
+  case Celular::NEGOCIOS: DrawRectangleRec({x - s * 0.32f, y - s * 0.04f, s * 0.64f, s * 0.38f}, w); for (int k = 0; k < 4; ++k) DrawRectangleRounded({x - s * 0.38f + float(k) * s * 0.19f, y - s * 0.3f, s * 0.17f, s * 0.28f}, 0.5f, 6, k % 2 ? Color{255, 196, 210, 255} : w); DrawRectangleRec({x - s * 0.08f, y + s * 0.08f, s * 0.16f, s * 0.26f}, APPS[7].c); break; // toldo e porta
   default: DrawRectangleRounded({x - s * 0.32f, y - s * 0.28f, s * 0.64f, s * 0.6f}, 0.2f, 6, w); DrawRectangleRec({x - s * 0.32f, y - s * 0.14f, s * 0.64f, s * 0.05f}, APPS[6].c); for (int k = 0; k < 3; ++k) DrawRectangleRec({x - s * 0.22f + float(k) * s * 0.17f, y + s * 0.02f, s * 0.1f, s * 0.1f}, APPS[6].c); break;
   }
 }
@@ -92,6 +93,14 @@ void Celular::montar(const Dados &d) {
   case EMERGENCIA:
     std::snprintf(b, sizeof b, d.vida < 99.f ? "Curativo no local · R$ %.0f" : "Para quem está ferido na rua. Para você: R$ %.0f", double(precoAmbulancia)); linha(AMBULANCIA, 0, "Chamar ambulância", b, "", VERM);
     linha(POLICIA, 0, d.procurado > 0 ? "Ligar e se entregar" : "Chamar a polícia", d.procurado > 0 ? "Fique parado e espere. A multa sai menor." : "A viatura vem até aqui e afasta quem estiver agredindo você", "", AZUL); linha(NADA, 0, "Use só se precisar", "Trote atrasa o socorro de quem precisa de verdade."); break;
+  case NEGOCIOS: { // a renda espera no caixa: recolher e comprar são a mesma ação, quem decide é o jogo
+    float soma = 0; for (int k = 0; k < d.nNegocios; ++k) if (d.negocio[std::size_t(k)].dono) soma += d.negocio[std::size_t(k)].renda;
+    std::snprintf(q, sizeof q, "R$ %.0f/dia", double(soma)); std::snprintf(b, sizeof b, "O caixa guarda até %d dias. Passe aqui para recolher.", d.diasGuardados); linha(NADA, 0, "Sua renda", b, q);
+    for (int k = 0; k < d.nNegocios; ++k) {
+      const Negocio &g = d.negocio[std::size_t(k)];
+      if (g.dono) { std::snprintf(b, sizeof b, g.caixa > 0 ? "Seu · toque para recolher o caixa" : "Seu · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.caixa)); linha(NEGOCIO, k, g.nome, b, q, VERDE, g.caixa > 0); }
+      else { if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "À venda · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.preco)); linha(NEGOCIO, k, g.nome, b, q, AZUL, !*g.falta && d.dinheiro >= g.preco); }
+    } break; }
   case AGENDA:
     linha(NADA, 0, *d.missao ? d.missao : "Sem missão agora", d.objetivo, "Missão");
     linha(NADA, 0, d.proximoCulto, "Próximo culto", "Igreja"); for (const char *c : d.culto) if (*c) linha(NADA, 0, c, "Todos os dias");

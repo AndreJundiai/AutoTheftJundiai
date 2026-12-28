@@ -11,14 +11,16 @@ class RoadGraph; class Traffic;
  */
 class Celular {
 public:
-  enum Tela : int { INICIO, MAPA, CONTATOS, BANCO, CAMERA, MENSAGENS, EMERGENCIA, AGENDA, N_TELAS };
-  enum Acao : int { NADA, FECHOU, GPS /* valor: destino */, GPS_LIMPA, GUIA, PAGAR /* valor: R$ */, FOTO, SELFIE, BAIXAR, AMBULANCIA, POLICIA, LIGAR /* valor: contato */, ABRIR /* valor: tela (tratado aqui) */ };
+  enum Tela : int { INICIO, MAPA, CONTATOS, BANCO, CAMERA, MENSAGENS, EMERGENCIA, AGENDA, NEGOCIOS, N_TELAS };
+  enum Acao : int { NADA, FECHOU, GPS /* valor: destino */, GPS_LIMPA, GUIA, PAGAR /* valor: R$ */, FOTO, SELFIE, BAIXAR, AMBULANCIA, POLICIA, LIGAR /* valor: contato */, NEGOCIO /* valor: qual; compra ou recolhe */, ABRIR /* valor: tela (tratado aqui) */ };
   enum Faz : int { CONVERSA, TAXI, GUINCHO };
   struct Destino { const char *nome; float x, z; };
-  static constexpr int DESTINOS = 8;
+  static constexpr int DESTINOS = 8, MAX_NEGOCIOS = 8;
+  struct Negocio { const char *nome = "", *falta = "" /* missão que libera; "" = liberado */; float preco = 0, renda = 0, caixa = 0; bool dono = false; };
   struct Dados {
     float dinheiro = 0, divida = 0, hospital = 0, vida = 100, hora = 12; int dia = 1, procurado = 0;
     const char *missao = "", *objetivo = "", *passagem = "", *voo = "", *culto[3] = {"", "", ""}, *proximoCulto = "", *casa = ""; bool cenaEmergencia = false;
+    std::array<Negocio, MAX_NEGOCIOS> negocio{}; int nNegocios = 0, diasGuardados = 0;
     std::array<Destino, DESTINOS> destino{}; int nDestinos = 0; bool gps = false; const char *gpsNome = "";
     const RoadGraph *ruas = nullptr; const Traffic *transito = nullptr; float x = 0, z = 0, camera = 0, rumo = 0, mx = 0, mz = 0; bool temMarca = false; float t = 0;
   };

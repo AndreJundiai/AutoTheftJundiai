@@ -13,6 +13,7 @@
 #include "map/Terrain.hpp"
 #include "map/MapConfig.hpp"
 #include "game/Salvo.hpp"
+#include "game/Economia.hpp"
 #include "core/Controle.hpp"
 #include "platform/Aparelho.hpp"
 #include "ui/Escala.hpp"
@@ -112,7 +113,7 @@ int testeDados() {
     const std::string arq = (std::filesystem::temp_directory_path() / "atj-teste-salvo.txt").string(); // a pasta do jogo pode ser só leitura (CI)
     Salvo::apagar(arq);
     Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
-    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.divida = 320.5f; a.dia = 7; a.hora = 21.25f; a.casa = true; a.estacao = 3; a.volume = 4; a.radio = false; a.casaX = -120.5f; a.casaZ = 88.f;
+    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.economia = "1;00000000300000000000000000000000;5,0,0,0,0"; a.divida = 320.5f; a.dia = 7; a.hora = 21.25f; a.casa = true; a.estacao = 3; a.volume = 4; a.radio = false; a.casaX = -120.5f; a.casaZ = 88.f;
     conf("salvo: grava", Salvo::gravar(arq, a), 0);
     conf("salvo: volta igual", Salvo::ler(arq, b) && a == b, b.missao);
     conf("salvo: sem sobra", !FileExists((arq + ".novo").c_str()), 0);
@@ -122,6 +123,26 @@ int testeDados() {
     char lixo[] = "mis"; SaveFileText(arq.c_str(), lixo); char bom[] = "missao=4 dinheiro=10.00 visitados=0 id=entrega\n"; SaveFileText((arq + ".novo").c_str(), bom);
     conf("salvo: principal estragado usa o outro", Salvo::ler(arq, b) && b.id == "entrega", b.missao);
     Salvo::apagar(arq);
+  }
+  { // economia (etapa 3): peças, negócios e jogo salvo
+    using C = Economia::Compra; Economia e; conf("economia: arquivo lido", e.carregar(ATJ_MISSOES "/economia.json"), long(e.negocios.size()));
+    const float p0 = e.precoPeca(2, Economia::MOTOR), justo = p0; float din = p0 - 1.f;
+    conf("economia: sem dinheiro não compra", e.melhorar(2, Economia::MOTOR, din, true) == C::SEM_DINHEIRO && din == p0 - 1.f && e.nivel(2, Economia::MOTOR) == 0, 0);
+    din = justo; conf("economia: antes da missão, bloqueado", e.melhorar(2, Economia::MOTOR, din, false) == C::BLOQUEADO && din == justo, 0);
+    conf("economia: compra com o valor exato", e.melhorar(2, Economia::MOTOR, din, true) == C::FEITA && din == 0.f && e.fator(2, Economia::MOTOR) > 1.f, e.nivel(2, Economia::MOTOR));
+    conf("economia: só o carro melhorado muda", e.fator(1, Economia::MOTOR) == 1.f && e.fator(2, Economia::FREIOS) == 1.f, 0);
+    din = 1e5f; for (int i = 0; i < Economia::NIVEIS; ++i) e.melhorar(2, Economia::MOTOR, din, true);
+    const float resto = din; conf("economia: nível máximo não cobra", e.melhorar(2, Economia::MOTOR, din, true) == C::JA_TEM && din == resto && e.nivel(2, Economia::MOTOR) == Economia::NIVEIS, e.nivel(2, Economia::MOTOR));
+    const float renda = e.negocios[0].renda;
+    conf("negócio: compra uma vez só", e.comprar(0, din, 5, true) == C::FEITA && e.comprar(0, din, 5, true) == C::JA_TEM && din == resto - e.negocios[0].preco, 0);
+    conf("negócio: não rende no dia da compra", e.noCaixa(0, 5) == 0.f && e.noCaixa(0, 6) == renda, long(e.noCaixa(0, 6)));
+    conf("negócio: caixa para no limite de dias", e.noCaixa(0, 500) == renda * float(e.diasGuardados), long(e.noCaixa(0, 500)));
+    conf("negócio: recolhe uma vez por dia", e.recolher(0, 7) == renda * 2.f && e.recolher(0, 7) == 0.f && e.recolher(0, 3) == 0.f, 0);
+    conf("negócio: de outro dono não rende", e.noCaixa(1, 99) == 0.f, 0);
+    Economia v; v.carregar(ATJ_MISSOES "/economia.json"); v.abrir(e.salvo());
+    conf("economia: salva e volta igual", v.salvo() == e.salvo() && v.nivel(2, Economia::MOTOR) == Economia::NIVEIS && v.dono(0) && !v.dono(1), 0);
+    int zerou = 0; for (const char *t : {"", "1;", "lixo", "1;99999999999999999999999999999999;1"}) { v.abrir(t); zerou += v.nivel(2, Economia::MOTOR) == 0 && !v.dono(0); }
+    conf("economia: salvo vazio ou estragado começa do zero", zerou == 4, zerou);
   }
   { // nomes: marca real nunca aparece; praça, parque e museu mantêm o nome público
     Nomes nm; const bool leu = nm.carregar(ATJ_MISSOES "/fofoca/nomes.json"); int vazou = 0;

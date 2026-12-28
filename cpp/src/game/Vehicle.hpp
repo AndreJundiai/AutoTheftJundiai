@@ -52,6 +52,7 @@ struct AjusteMoto {
   float reMax = 1.4f;         // m/s: empurra com o pé, moto não tem ré
   float freioFrente = 340.f, freioTras = 130.f, freioMao = 500.f; // N·m
   float arrasto = 0.36f;      // N por (m/s)²
+  float pecaMotor = 0.5f;     // parte do ganho da peça de motor: leve, com tudo a roda patina e continua empurrando no começo da freada
   float aprumo = 26.f, aprumoAmort = 7.f; // 1/s² e 1/s: no ar ou caída, volta a ficar em pé
 };
 inline constexpr AjusteMoto AJUSTE_MOTO{};
@@ -79,6 +80,9 @@ public:
   /** O que se vê do carro: portas, volante, freio, setas e amassados. */
   ModelosCarro::Pose pose() const;
   bool amassado() const { return dano[0] + dano[1] + dano[2] + dano[3] > 0.01f; }
+  /** Peças da oficina (game/Economia): multiplicam motor, freios e aderência; `lataria` é quanto do amassado passa. 1 = original. */
+  struct Pecas { float motor = 1, freios = 1, pneus = 1, lataria = 1; };
+  void equipar(Physics &phys, const Pecas &p);
   void consertar() { for (float &d : dano) d = 0; }
   /** `longe`: versão simples do modelo (mapa de sombra, carro distante). */
   void draw(Physics &phys, const Material &mat, bool longe = false) const;
@@ -129,6 +133,7 @@ private:
   JPH::RMat44 visivel() const { return JPH::RMat44::sRotationTranslation(rotV, posV); }
   JPH::RVec3 posA = JPH::RVec3::sZero(), posV = JPH::RVec3::sZero(); // antes do último passo · visível agora
   JPH::Quat rotA = JPH::Quat::sIdentity(), rotV = JPH::Quat::sIdentity();
+  Pecas pecas; float freioDeFabrica[4]{};
   float pancada = 0, somaTranco = 0, tTranco = 0; // a mesma batida dura alguns quadros: soma e entrega de uma vez
   float solta = 0;         // 0..1: quanto a traseira está solta pelo freio de mão
   float tSeta = 0;         // s até a seta desligar sozinha

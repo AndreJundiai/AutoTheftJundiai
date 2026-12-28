@@ -1,0 +1,72 @@
+#include "game/Economia.hpp"
+#include "raylib.h"
+#include <algorithm>
+#include <cstdlib>
+#include <nlohmann/json.hpp>
+
+bool Economia::carregar(const std::string &arquivo) {
+  char *txt = LoadFileText(arquivo.c_str()); if (!txt) return false;
+  const auto j = nlohmann::json::parse(txt, nullptr, false); UnloadFileText(txt);
+  if (!j.is_object()) { TraceLog(LOG_WARNING, "ATJ: economia.json com erro de escrita"); return false; }
+  Economia n;
+  try {
+    n.conserto = j.at("conserto"); n.pintura = j.at("pintura"); n.diasGuardados = j.at("diasGuardados");
+    bool certo = n.conserto >= 0 && n.pintura >= 0 && n.diasGuardados > 0;
+    for (const auto &p : j.at("pecas")) {
+      DadosPeca d; d.id = p.at("id"); d.nome = p.at("nome"); d.missao = p.at("missao"); d.preco = p.at("preco").get<std::array<float, NIVEIS>>(); d.fator = p.at("fator").get<std::array<float, NIVEIS>>();
+      for (std::size_t k = 0; k < NIVEIS; ++k) certo = certo && d.preco[k] > 0 && d.fator[k] > 0 && d.fator[k] < 2;
+      n.pecas.push_back(std::move(d));
+    }
+    for (const auto &g : j.at("negocios")) { Negocio d; d.id = g.at("id"); d.nome = g.at("nome"); d.missao = g.at("missao"); d.preco = g.at("preco"); d.renda = g.at("renda"); certo = certo && d.preco > 0 && d.renda > 0; n.negocios.push_back(std::move(d)); }
+    if (!certo || n.pecas.size() != PECAS) { TraceLog(LOG_WARNING, "ATJ: economia.json com valor fora do esperado"); return false; }
+  } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: economia.json: %s", e.what()); return false; }
+  n.dias_.assign(n.negocios.size(), 0); *this = std::move(n);
+  return true;
+}
+
+Economia::Compra Economia::melhorar(int veiculo, Peca p, float &dinheiro, bool liberado) {
+  if (!valido(veiculo) || std::size_t(p) >= pecas.size() || !liberado) return Compra::BLOQUEADO;
+  const float preco = precoPeca(veiculo, p);
+  if (preco < 0) return Compra::JA_TEM;
+  if (dinheiro < preco) return Compra::SEM_DINHEIRO;
+  dinheiro -= preco; ++niveis_[std::size_t(veiculo)][std::size_t(p)];
+  return Compra::FEITA;
+}
+
+Economia::Compra Economia::comprar(int negocio, float &dinheiro, int dia, bool liberado) {
+  if (negocio < 0 || negocio >= int(negocios.size()) || !liberado) return Compra::BLOQUEADO;
+  if (dono(negocio)) return Compra::JA_TEM;
+  const float preco = negocios[std::size_t(negocio)].preco;
+  if (dinheiro < preco) return Compra::SEM_DINHEIRO;
+  dinheiro -= preco; dias_[std::size_t(negocio)] = std::max(1, dia); // o primeiro dia de renda é o seguinte
+  return Compra::FEITA;
+}
+
+float Economia::noCaixa(int negocio, int dia) const {
+  if (!dono(negocio)) return 0;
+  return negocios[std::size_t(negocio)].renda * float(std::clamp(dia - dias_[std::size_t(negocio)], 0, diasGuardados));
+}
+
+float Economia::recolher(int negocio, int dia) {
+  const float v = noCaixa(negocio, dia);
+  if (v > 0) dias_[std::size_t(negocio)] = dia;
+  return v;
+}
+
+std::string Economia::salvo() const { // "1;<8×4 níveis>;<dia de cada negócio>": sem espaço, porque o salvo é separado por espaços
+  std::string t = "1;";
+  for (const auto &v : niveis_) for (const int n : v) t += char('0' + n);
+  t += ';';
+  for (std::size_t i = 0; i < dias_.size(); ++i) { if (i) t += ','; t += std::to_string(dias_[i]); }
+  return t;
+}
+
+void Economia::abrir(const std::string &t) {
+  niveis_ = {}; std::fill(dias_.begin(), dias_.end(), 0);
+  constexpr std::size_t N = std::size_t(VEICULOS) * PECAS;
+  if (t.rfind("1;", 0) != 0 || t.size() < 3 + N || t[2 + N] != ';') return;
+  for (std::size_t i = 0; i < N; ++i) if (t[2 + i] < '0' || t[2 + i] > '0' + NIVEIS) return;
+  for (std::size_t i = 0; i < N; ++i) niveis_[i / PECAS][i % PECAS] = t[2 + i] - '0';
+  const char *p = t.c_str() + 3 + N;
+  for (std::size_t i = 0; i < dias_.size() && *p; ++i) { char *fim = nullptr; const long d = std::strtol(p, &fim, 10); if (fim == p) break; dias_[i] = int(std::clamp(d, 0L, 1000000L)); p = *fim == ',' ? fim + 1 : fim; }
+}

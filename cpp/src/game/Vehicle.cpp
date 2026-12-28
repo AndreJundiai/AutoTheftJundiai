@@ -94,11 +94,18 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   JPH::Ref<JPH::VehicleCollisionTester> pneu = moto ? new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING, 1.f) : new JPH::VehicleCollisionTesterCastCylinder(Layer::MOVING);
   pneu->SetObjectLayerFilter(&soChao); vc->SetVehicleCollisionTester(pneu);
   vc->SetCombineFriction([this](JPH::uint roda, float &ao, float &de, const JPH::Body &chao, const JPH::SubShapeID &) { // a conta do Jolt × a pista molhada
-    const float k = std::sqrt(chao.GetFriction()) * aderenciaPista; ao = std::sqrt(ao) * k; de = std::sqrt(de) * k;
+    const float k = std::sqrt(chao.GetFriction()) * aderenciaPista * pecas.pneus; ao = std::sqrt(ao) * k; de = std::sqrt(de) * k;
     if (roda >= nRodas() / 2) de *= AJUSTE_CARRO.traseira * (1.f - (1.f - AJUSTE_CARRO.maoTraseira) * solta); // a frente escorrega antes: o carro abre a curva em vez de rodar
   });
+  for (unsigned i = 0; i < nRodas(); ++i) freioDeFabrica[i] = static_cast<const JPH::WheelSettingsWV *>(vc->GetWheel(i)->GetSettings())->mMaxBrakeTorque;
   phys.sys.AddConstraint(vc);
   phys.sys.AddStepListener(vc);
+}
+
+void Vehicle::equipar(Physics &, const Pecas &p) {
+  pecas = p; auto *ctl = static_cast<JPH::WheeledVehicleController *>(vc->GetController()); ctl->GetEngine().mMaxTorque = carSpec(type).torque * (duasRodas(type) ? 1.f + (p.motor - 1.f) * AJUSTE_MOTO.pecaMotor : p.motor);
+  // cada roda tem os próprios dados, criados em `create` só para este veículo: mudar aqui não mexe nos outros
+  for (unsigned i = 0; i < nRodas(); ++i) const_cast<JPH::WheelSettingsWV *>(static_cast<const JPH::WheelSettingsWV *>(vc->GetWheel(i)->GetSettings()))->mMaxBrakeTorque = freioDeFabrica[i] * p.freios;
 }
 
 void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
@@ -115,7 +122,7 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
     if (tTranco > 0 && (tTranco -= dt) <= 0) { pancada = somaTranco; somaTranco = 0; }
     if (tranco > aj.batidaMin) {
       const int lado = std::fabs(tz) > std::fabs(tx) ? (tz < 0 ? 0 : 1) : (tx < 0 ? 2 : 3);
-      dano[lado] = std::min(1.f, dano[lado] + (tranco - aj.batidaMin) * aj.batidaDano + 0.08f);
+      dano[lado] = std::min(1.f, dano[lado] + ((tranco - aj.batidaMin) * aj.batidaDano + 0.08f) * pecas.lataria);
     }
   }
   vAntes = v;
@@ -138,12 +145,12 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   float curso = 1.f;
   if (!duasRodas(type)) { // carro: até onde o pneu segura nesta velocidade, mais um pouco (na moto, quem limita é a inclinação)
     const CarSpec &s = carSpec(type); const float entreEixos = s.wheelZ - (s.rodaTras != 0 ? s.rodaTras : -s.wheelZ);
-    const float pneu = std::atan(entreEixos * aj.curvaMax * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
+    const float pneu = std::atan(entreEixos * aj.curvaMax * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista * pecas.pneus / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
     curso = std::min({1.f, 1.f + (aj.estercoRapido / aj.esterco - 1.f) * std::min(1.f, va / 35.f), pneu / aj.esterco});
   } else {
     const CarSpec &s = carSpec(type); const AjusteMoto &am = AJUSTE_MOTO; // esterço que faz a moto deitar o quanto pedimos: v²/(g·R) = tan(inclinação)
     const float deitar = am.curva + (am.curvaRapido - am.curva) * std::min(1.f, va / 30.f);
-    const float g = 2.f * s.wheelZ * std::tan(deitar * DEG2RAD) * 9.81f * aderenciaPista / std::max(1.f, va * va);
+    const float g = 2.f * s.wheelZ * std::tan(deitar * DEG2RAD) * 9.81f * aderenciaPista * pecas.pneus / std::max(1.f, va * va);
     curso = std::min(1.f, std::asin(std::min(1.f, g)) * RAD2DEG / am.esterco);
   }
   if (duasRodas(type) && brk > 0 && in.brake > 0) { // freio com a moto deitada: alivia, senão a roda escorrega e ela cai

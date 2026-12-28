@@ -1,4 +1,6 @@
 #pragma once
+#include "game/Comercio.hpp"
+#include "ui/Painel.hpp"
 #include "core/EventBus.hpp"
 #include "game/EnterExit.hpp"
 #include "game/Guia.hpp"
@@ -28,7 +30,8 @@
 class RoteiroLugares {
 public:
   /** O que o teste mexe e confere no jogo. */
-  struct Jogo { float &dinheiro, &vida, &hora; int &dia; const char *dialogo; Vehicle *const *carros; const PlacesIndex &onde; const Guia &guia; bool caso; int fofocas; const NamedNpcs &npcs; };
+  struct Jogo { float &dinheiro, &vida, &hora; int &dia; const char *dialogo; Vehicle *const *carros; const PlacesIndex &onde; const Guia &guia; bool caso; int fofocas; const NamedNpcs &npcs; Painel &painel; Economia &economia; Comercio &comercio; };
+  int escolha = 0; // botão que o teste aperta no painel aberto
   bool ligado = false, fim = false, pronta = false; char foto[48] = "";
 
   void iniciar() { const char *e = std::getenv("ATJ_TESTE_LUGARES"); ligado = e != nullptr; if (ligado && std::strcmp(e, "1")) so = std::string(",") + e + ","; }
@@ -166,6 +169,7 @@ private:
         case TipoInterior::DESCANSO: confere(j.hora == 7.f && j.dia == dia0 + 1 && j.vida == 100.f, "dormir às 22h"); j.hora = 3; dia0 = j.dia; in.pressE = true; etapa = 4; return;
         case TipoInterior::CONSERTO: { // sem carro amassado por perto: não cobra; com um na porta: cobra e arruma
           confere(j.dinheiro == 500.f && std::strcmp(j.dialogo, tp.acaoMsg.c_str()) != 0, "cobrou sem ter o que arrumar");
+          j.painel.fechar(); // com um carro inteiro perto, o balcão abre
           Vector3 r; float h; if (mapa.nearestRoad(aqui.foraX, aqui.foraZ, r, h)) j.carros[0]->teleport(phys, r.x, mapa.height(r.x, r.z) + 0.9f, r.z, h);
           j.carros[0]->dano[1] = 0.7f; etapa = 5; t = 0; return;
         }
@@ -179,8 +183,22 @@ private:
     if (etapa == 2) { confere(j.dinheiro == 500.f && j.vida == 30.f && std::strcmp(j.dialogo, tp.acaoMsg.c_str()) != 0, "repetiu antes da hora"); concluir(tp, j); return; }
     if (etapa == 4) { confere(j.hora == 7.f && j.dia == dia0, "dormir às 3h não pode pular um dia"); concluir(tp, j); return; }
     if (etapa == 5 && t > 0.5f) { confere(perto(*j.carros[0]) < 45.f, "a rua fica longe demais da porta"); etapa = 6; j.dinheiro = 500; in.pressE = true; return; }
-    if (etapa == 6) { confere(!j.carros[0]->amassado() && std::fabs(j.dinheiro - 500.f + tp.preco) < 0.5f, "não arrumou o carro da porta"); concluir(tp, j); }
+    if (etapa == 6) { confere(!j.carros[0]->amassado() && std::fabs(j.dinheiro - 500.f + tp.preco) < 0.5f, "não arrumou o carro da porta"); j.dinheiro = 5000; in.pressE = true; etapa = 7; t = 0; return; }
+    if (etapa == 7 && t > 0.2f) { // carro inteiro na porta: abre o balcão, e a primeira peça é cobrada e montada
+      confere(j.painel.dono == Comercio::P_OFICINA && j.dinheiro == 5000.f, "o balcão da oficina não abriu"); escolha = Economia::MOTOR + 1; etapa = 11; t = 0; return;
+    }
+    if (etapa == 11 && t > 0.2f) { // antes da missão da oficina a peça não sai; depois dela, sai
+      confere(j.economia.nivel(0, Economia::MOTOR) == 0 && j.dinheiro == 5000.f, "vendeu a peça antes da missão da oficina"); j.comercio.tudoLiberado = true; in.pressE = true; etapa = 12; t = 0; return;
+    }
+    if (etapa == 12 && t > 0.2f && !balcao) { balcao = true; std::snprintf(foto, sizeof foto, "lugar-oficina-balcao.png"); pronta = true; return; }
+    if (etapa == 12 && t > 0.2f) {
+      nivel0 = j.economia.nivel(0, Economia::MOTOR); preco0 = j.economia.precoPeca(0, Economia::MOTOR); escolha = Economia::MOTOR + 1; etapa = 8; t = 0; return;
+    }
+    if (etapa == 8 && t > 0.2f) { confere(j.economia.nivel(0, Economia::MOTOR) == nivel0 + 1 && std::fabs(j.dinheiro - 5000.f + preco0) < 0.5f, "a peça não foi instalada ou o preço saiu errado"); j.dinheiro = 5000; escolha = Economia::PECAS + 1; etapa = 9; t = 0; return; }
+    if (etapa == 9 && t > 0.2f) { confere(j.painel.dono == Comercio::P_PINTURA, "a cartela de cores não abriu"); escolha = 2; etapa = 10; t = 0; return; }
+    if (etapa == 10 && t > 0.2f) { confere(j.carros[0]->cor.b > 150 && std::fabs(j.dinheiro - 5000.f + j.economia.pintura) < 0.5f && !j.painel.aberto(), "a pintura não mudou ou o preço saiu errado"); concluir(tp, j); }
   }
+  int nivel0 = 0; float preco0 = 0; bool balcao = false;
   void concluir(const TipoInterior &, Jogo j) { j.hora = hora0; etapa = FOTO; t = 0; }
   /** Foto com o balão de quem atende já na tela; depois, a volta pela mesma porta. */
   void fotografar(const TipoInterior &tp, const Jogo &j) {

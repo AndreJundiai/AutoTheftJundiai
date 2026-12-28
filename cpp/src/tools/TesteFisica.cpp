@@ -2,6 +2,7 @@
 // Para cada carro dirigível: segura parado na ladeira, sobe saindo do zero, desce ganhando velocidade, passa o topo da
 // ladeira sem decolar, para em distância plausível e nunca atravessa o chão. No plano: curvas de 18 a 108 km/h sem virar
 // pião, ré curta, freio de mão, e a moto deita na curva e levanta do tombo.
+#include "game/Comercio.hpp"
 #include "core/CameraRig.hpp"
 #include "game/Player.hpp"
 #include "game/Vehicle.hpp"
@@ -193,6 +194,27 @@ int testeFisica() {
       }
       confere(fundo > -0.05f, nome, "afundou no chao (m)", fundo);
       v.teleport(p, 500.f + t * 10, -50, 0, 0);
+    }
+  }
+  { // peças da oficina: o nível máximo tem de melhorar, sem desequilibrar (preços e fatores em data/economia.json)
+    std::printf("pecas da oficina (original x nivel maximo)\n"); Economia e; e.carregar(ATJ_MISSOES "/economia.json");
+    Physics p; laje(p, 0, 0, 0, 600, 0); float rico = 1e6f; for (int k = 0; k < Economia::PECAS; ++k) for (int n = 0; n < Economia::NIVEIS; ++n) e.melhorar(0, Economia::Peca(k), rico, true);
+    for (int t = 0; t < N_TIPOS_CARRO; ++t) {
+      if (!dirigivel(CarType(t))) continue;
+      const char *nome = carSpec(CarType(t)).nome; float arranca[2]{}, freia[2]{}, amassa[2]{}, inclina = 1;
+      for (int m = 0; m < 2; ++m) {
+        Vehicle v; v.create(p, JPH::RVec3(0, 1, -280), 0, CarType(t), WHITE); // um veículo novo por medição: nada sobra da anterior
+        Comercio::montar(e, v, m ? 0 : 1, p); const auto anda = [&](float s, DriveInput in) { for (int k = 0; k < int(s / DT); ++k) { v.drive(p, in, DT); p.step(DT); v.suavizar(p, 1); inclina = std::min(inclina, p.bodies().GetRotation(v.body).RotateAxisY().GetY()); } };
+        v.teleport(p, 0, 0.8f, -280, 0); anda(0.5f, {}); for (; arranca[m] < 25 && v.speed(p) < 22.2f; arranca[m] += DT) anda(DT * 1.01f, {1, 0, 0, 0});
+        v.teleport(p, 0, 0.8f, -150, 0); anda(0.5f, {}); for (float s = 0; s < 20 && v.speed(p) < 16.7f; s += DT) anda(DT * 1.01f, {1, 0, 0, 0}); /* chega a 60 km/h acelerando, como no jogo */ const float z0 = v.position(p).z; for (float s = 0; s < 6 && v.speed(p) > 0.8f; s += DT) anda(DT * 1.01f, {0, 0, 1, 0}); freia[m] = v.position(p).z - z0;
+        v.consertar(); v.teleport(p, 0, 0.8f, -150, 0); anda(0.5f, {}); p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, 12.f)); anda(0.05f, {}); p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, 2.f)); anda(0.05f, {}); amassa[m] = v.dano[0]; // tranco de 10 m/s
+        std::printf("       %s %s: 0 a 80 em %.1f s, freada %.1f m, amassado %.2f\n", nome, m ? "com pecas" : "original", double(arranca[m]), double(freia[m]), double(amassa[m]));
+        v.teleport(p, 500.f + float(t) * 20 + float(m) * 10, -50, 0, 0);
+      }
+      confere(arranca[1] < arranca[0] * 0.97f, nome, "arrancada com pecas / original", arranca[1] / arranca[0]);
+      confere(freia[1] < freia[0] * 0.97f, nome, "freada com pecas / original", freia[1] / freia[0]);
+      confere(amassa[0] > 0.1f && amassa[1] < amassa[0] * 0.6f, nome, "amassado com pecas / original", amassa[1] / std::max(0.01f, amassa[0]));
+      confere(inclina > 0.7f, nome, "continuou de pe", inclina);
     }
   }
   testeCurvas(confere); testePulo(confere); testeCamera(confere);

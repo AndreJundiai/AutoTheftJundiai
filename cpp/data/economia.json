@@ -1,0 +1,19 @@
+{
+  "_nota": "Preços e efeitos da etapa 3 (game/Economia). 'missao' = missão que libera o item; vazio ou inexistente = já liberado. A ordem das listas é a do jogo salvo: item novo entra no fim.",
+  "conserto": 80,
+  "pintura": 60,
+  "pecas": [
+    { "id": "motor", "nome": "Motor", "preco": [300, 600, 1100], "fator": [1.10, 1.20, 1.32], "missao": "oficina_do_dito" },
+    { "id": "freios", "nome": "Freios", "preco": [200, 400, 700], "fator": [1.12, 1.25, 1.40], "missao": "oficina_do_dito" },
+    { "id": "pneus", "nome": "Pneus", "preco": [180, 360, 650], "fator": [1.05, 1.10, 1.16], "missao": "oficina_do_dito" },
+    { "id": "lataria", "nome": "Lataria reforçada", "preco": [250, 500, 900], "fator": [0.75, 0.50, 0.30], "missao": "oficina_do_dito" }
+  ],
+  "negocios": [
+    { "id": "lanchonete", "nome": "Lanchonete", "preco": 900, "renda": 220, "missao": "" },
+    { "id": "padaria", "nome": "Padaria", "preco": 1200, "renda": 300, "missao": "" },
+    { "id": "oficina", "nome": "Oficina", "preco": 2000, "renda": 480, "missao": "oficina_do_dito" },
+    { "id": "mercado", "nome": "Mercado", "preco": 2400, "renda": 560, "missao": "" },
+    { "id": "vinicola", "nome": "Vinícola", "preco": 3500, "renda": 850, "missao": "comboio" }
+  ],
+  "diasGuardados": 3
+}
