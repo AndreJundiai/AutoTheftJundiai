@@ -1822,9 +1822,13 @@ int main(int argc, char **argv) {
     if (comSombra) {
       const Vector3 fw = Vector3Normalize(Vector3{cam.target.x - cam.position.x, 0, cam.target.z - cam.position.z});
       const Vector3 fc = Vector3Add(cam.target, Vector3Scale(fw, 60.f));
-      Shadow::begin(sombra, fc, sunDir);
-      mapa->drawCasters(fc, sombra.area * 0.75f, fog.depth);
-      dom.drawCasters(fog.depth);
+      if (Shadow::preparar(sombra, fc, sunDir, mapa->version * 4096u + unsigned(mapa->arrancadas))) { // prédios e árvores: só quando algo muda
+        Shadow::comecarFixa(sombra); ++Perfil::sombrasFixas;
+        mapa->drawCasters(sombra.cam.target, sombra.area * 0.75f, fog.depth);
+        dom.drawCasters(fog.depth);
+        Shadow::end();
+      }
+      Shadow::comecarMoveis(sombra);
       for (Vehicle *v : cars) v->draw(phys, sombraMat, true);
       transito.drawSombra(sombraMat, fc, sombra.area * 0.75f, cam.position); objetos.desenhar(sombraMat);
       Shadow::end();

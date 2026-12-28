@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -41,6 +42,7 @@ public:
   bool chegando() const { return inFlight.load() > 0 || entrando != nullptr; }
   static constexpr float ORCAMENTO_CARGA = 10.f, ORCAMENTO_JOGO = 2.f;
   void draw(const Camera3D &cam, const Shader &fog) const;
+  bool cortaTapados = !std::getenv("ATJ_SEM_CORTE"); // (ATJ_SEM_CORTE=1: para comparar) não desenha o que está inteiro atrás dos prédios (render/Horizonte)
   /** Folhas recortadas das árvores de perto, com o shader de render/Ramos (depois do draw). */
   void drawRamos(const Camera3D &cam, const Shader &sh) const;
   /** Passada da sombra (dentro do BeginMode3D da câmera do sol): só as células de prédios e árvores dentro da área
@@ -147,7 +149,7 @@ private:
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
     std::vector<LetreiroInfo> letreiros;
-    std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<Solto> soltos; std::vector<std::array<float, 6>> macicos;
+    std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<Solto> soltos; std::vector<std::array<float, 6>> macicos; std::vector<Horizonte::Parede> paredes;
     std::vector<PontoOnibus> pontosOnibus;
     std::vector<std::uint8_t> mata; // ChunkData::mata
     JPH::BodyID ground, build;
@@ -195,6 +197,7 @@ private:
   std::size_t proxPeca = 0;
   Etapa etapa = Etapa::MALHAS;
   int quadrosEntrando = 0;
+  mutable Horizonte horizonte;
   mutable Material mat{}; // material único dos pedaços (o shader troca: névoa no desenho, profundidade na sombra)
   std::chrono::steady_clock::time_point criado = std::chrono::steady_clock::now();
   bool primeiroPronto = false;

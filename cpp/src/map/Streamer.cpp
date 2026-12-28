@@ -126,7 +126,7 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
-    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.paredes = std::move(c.paredes); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.mata = std::move(c.mata);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
@@ -280,6 +280,12 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
   Frustum fr; fr.daCameraAtual(); // dentro do BeginMode3D(cam): pirâmide da câmera do jogo
   mat.shader = fog;
   const Matrix id = MatrixIdentity();
+  horizonte.comecar(cam.position);
+  if (cortaTapados) for (const Live &l : live) {
+    const float x0 = float(l.cx) * ChunkData::SIZE, z0 = float(l.cz) * ChunkData::SIZE, r = Horizonte::ALCANCE + 40.f; // + 40: o prédio é do bloco do centro dele
+    if (cam.position.x < x0 - r || cam.position.x > x0 + ChunkData::SIZE + r || cam.position.z < z0 - r || cam.position.z > z0 + ChunkData::SIZE + r) continue;
+    for (const Horizonte::Parede &p : l.paredes) horizonte.tapar(p);
+  }
   // tudo aqui é opaco: sem mistura de cores, a placa do celular descarta o que está escondido antes de pintar
   rlDrawRenderBatchActive(); rlDisableColorBlend();
   const auto pintar = [&](const PecaGPU &pc) { DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount; };
@@ -297,6 +303,7 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
         if (d2 > lim2) continue; // além da névoa (ponto mais perto da célula)
         if (tipo == Peca::PROPS_LONGE && d2 <= distLodProps * distLodProps && Memoria::economia() < 2) continue; // perto: a versão completa já foi
         if (!fr.contem(pc.caixa)) continue;                           // fora da câmera
+        if (horizonte.tapada(pc.caixa)) { ++Perfil::tapados; continue; } // atrás dos prédios
         if (tipo == Peca::PREDIOS && visiveis.size() < visiveis.capacity()) visiveis.push_back({d2, &pc}); else pintar(pc);
       }
     if (tipo != Peca::PREDIOS) continue;
@@ -311,7 +318,7 @@ void Streamer::drawRamos(const Camera3D &cam, const Shader &sh) const {
   mat.shader = sh; const Matrix id = MatrixIdentity(); const float lim = std::min(distLodProps, distProps), lim2 = lim * lim; // os mesmos quadrados das árvores completas
   rlDrawRenderBatchActive(); rlDisableColorBlend(); rlDisableBackfaceCulling(); // cartões vistos dos dois lados
   for (const Live &l : live) for (const PecaGPU &pc : l.pecas) {
-    if (pc.tipo != Peca::RAMOS || distancia2Caixa(cam.position, pc.celula) > lim2 || !fr.contem(pc.caixa)) continue;
+    if (pc.tipo != Peca::RAMOS || distancia2Caixa(cam.position, pc.celula) > lim2 || !fr.contem(pc.caixa) || horizonte.tapada(pc.caixa)) continue; // o horizonte é o do draw deste quadro
     DrawMesh(pc.malha, mat, id); ++Perfil::desenhos; Perfil::triangulos += pc.malha.triangleCount;
   }
   rlEnableBackfaceCulling(); rlEnableColorBlend();

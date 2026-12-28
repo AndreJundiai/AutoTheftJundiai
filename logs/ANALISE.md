@@ -1046,3 +1046,20 @@ A conta de "parede" mudou no meio: agora só vale o que barra em duas alturas, a
 | média | celular: nome da estação ilegível; relógio em cima do velocímetro | barra estreita demais; mesma posição | `Radio::desenhar` (segunda linha) e `HudJogo` |
 
 **FPS, original × etapa 1 (dois pares alternados, quadro médio):** Médio 88,9 e 84,6 → 96,9 e 88,4 ms; Alto 167,7 e 164,3 → 165,0 e 150,5 ms. Fica dentro da variação da máquina: a etapa não acelera nem pesa de forma mensurável.
+
+## Rodada 45: melhoria em 6 etapas · etapa 2, desempenho
+
+Só o desenho mudou; física, missões e saves não foram tocados.
+
+| O que | Como | Onde |
+|---|---|---|
+| Não desenhar o que está atrás de prédio | horizonte por direção (4096 fatias) montado com as paredes a até 160 m; bloco ou árvore inteiro abaixo dele é pulado | `render/Horizonte.hpp`, `Streamer::draw` |
+| Sombra do que não se mexe guardada | o mapa de sombra dos prédios só é refeito a cada 10 m andados (7 m no celular), quando o sol anda 0,2° ou o mapa muda; em cada quadro entram só carros e pessoas | `render/Shadow.hpp` |
+| Chão pintado de cima para baixo | rua, depois calçada, depois terreno: o que fica coberto não é pintado duas vezes | `ChunkBuilder` |
+
+**FPS, original (`cpp-v77`) × etapa 2, dois pares alternados, quadro médio, sem placa de vídeo:** Médio 73,4 e 74,3 → 70,4 e 68,4 ms (perto de 6% mais rápido); Alto 139,4 e 138,0 → 130,2 e 119,8 ms (perto de 10%). No Alto, por quadro: desenhos 178 → 111, triângulos 417 → 291 mil; no Médio, 96 → 69 e 222 → 169 mil. A sombra parada é refeita em 10 a 14% dos quadros.
+
+- **Imagem conferida:** com e sem o corte (`ATJ_SEM_CORTE=1`), em 6 lugares, só mudou o número do FPS na tela. Sombras comparadas com o original às 9 h (Médio) e às 16 h (Alto), no mesmo ponto: iguais a olho; 448 e 508 pixels de 518 mil diferem.
+- **Já existia:** malhas quantizadas (28 a 36 bytes por vértice), LOD, instâncias, blocos carregados aos poucos, qualidade automática.
+- **Não feito:** árvores de longe como figura plana (impostors); trim sheets.
+- **Não testado:** placa de vídeo e celular de verdade. As metas de 60 e 30 FPS não estão confirmadas.

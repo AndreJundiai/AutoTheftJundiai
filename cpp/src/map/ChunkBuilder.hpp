@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include "render/Horizonte.hpp"
 #include "map/Fachada.hpp"
 #include "map/MVT.hpp"
 #include "map/Nomes.hpp"
@@ -58,7 +59,7 @@ struct ChunkData {
   static constexpr int MAX_VERTS = 65535; // vértices por pedaço (múltiplo de 3; cabe no índice de 16 bits de MeshData::indexar)
   int cx = 0, cz = 0;
   float x0 = 0, z0 = 0;
-  MeshData terrain, roads, areas, buildings, buildingsFar; // buildingsFar: não usado (as janelas agora são do shader)
+  MeshData terrain, roads, areas, buildings;
   MeshData ramos; // folhas recortadas das árvores de perto (render/Ramos)
   MeshData relevo; // relevo das fachadas (map/Fachada): vira pedaços PROPS logo depois dos prédios, para não somar no pico de memória
   MeshData props, propsLonge; // árvores e postes (geometria mesclada): versão de perto e versão simples de longe
@@ -71,6 +72,7 @@ struct ChunkData {
   std::vector<Vector3> arvoresMata;     // árvores da serra (x, raio, z): fora de `troncos` porque são milhares e nenhuma calçada passa por elas
   std::vector<Vector4> barreiras;       // paredes, bancos, muros e abrigos em cima das calçadas: segmento x,z → x,z na altura da cintura (ai/NavCalcadas desvia)
   std::vector<std::array<float, 6>> macicos; // chão dos prédios que tocam uma calçada, em triângulos (x,z)×3: ninguém nasce nem anda ali
+  std::vector<Horizonte::Parede> paredes; // paredes compridas e altas: tapam o que está atrás (render/Horizonte)
   std::vector<Solto> soltos;            // placas, lixeiras, bancos...: o que um carro arranca
   std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
   std::vector<PontoOnibus> pontosOnibus;

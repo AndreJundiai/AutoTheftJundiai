@@ -15,7 +15,7 @@ uniform sampler2D texture0; uniform vec4 colDiffuse;
 uniform vec3 camPos; uniform vec3 fogColor; uniform float fogDensity;
 uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyRefl;
 uniform float night; uniform vec2 centro;
-uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel;
+uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel; uniform vec3 uSombraBorda;
 uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants;
 uniform vec4 uFarol; uniform vec3 uFarolDir; uniform vec4 uLuzes;
 uniform float uMolhado; uniform float uClarao;
@@ -25,7 +25,7 @@ float hh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33
 float faixa(float x, float a, float b, float w) { return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0); }
 float sombra(vec3 p) {
   vec3 q = (lightVP * vec4(p, 1.0)).xyz * 0.5 + 0.5; // câmera do sol é ortográfica: w = 1
-  vec2 e = abs(q.xy - 0.5) * 2.0; float b = max(e.x, e.y);
+  vec2 e = abs(q.xy - 0.5 - uSombraBorda.xy) * 2.0 * uSombraBorda.z; float b = max(e.x, e.y);
   if (b >= 1.0 || q.z >= 1.0) return 1.0;
   vec2 t = q.xy / shadowTexel - 0.5, f = fract(t), c = (floor(t) + 0.5) * shadowTexel; float z = q.z - 0.0012;
   vec4 l = step(vec4(z), vec4(texture(shadowMap, c).r, texture(shadowMap, c + vec2(shadowTexel, 0.0)).r,

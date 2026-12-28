@@ -816,6 +816,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           o.ci.insert(o.ci.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
         };
         const float Lw = std::hypot(b.x - a.x, b.z - a.z);
+        if (int(i) != portaAresta && Lw > 3.f && !semMalhas) c.paredes.push_back({a.x, a.z, b.x, b.z, top});
         if (int(i) == portaAresta && Lw > 0.01f) { // fachada com o vão da porta
           const float d0 = portaU - InteriorGeo::PORTA_L * 0.5f, d1 = portaU + InteriorGeo::PORTA_L * 0.5f;
           const Vector3 p0{a.x + (b.x - a.x) * d0 / Lw, 0, a.z + (b.z - a.z) * d0 / Lw}, p1{a.x + (b.x - a.x) * d1 / Lw, 0, a.z + (b.z - a.z) * d1 / Lw};
@@ -1719,15 +1720,16 @@ bool ChunkBuilder::build(ChunkData &c) {
     if (r.IsValid()) c.buildShape = r.Get();
   }
   // divide as malhas em células de 200 m (recorte fino no desenho e na sombra) e solta as malhas inteiras
-  MeshData solo = std::move(c.terrain);
-  anexar(solo, c.areas); anexar(solo, c.roads);
+  // o que fica por cima vai primeiro (rua, grama, relevo): o que está embaixo nem chega a ser pintado
+  MeshData solo = std::move(c.roads);
+  anexar(solo, c.areas); anexar(solo, c.terrain);
   c.areas = {}; c.roads = {};
   particionar(solo, Peca::SOLO, c.x0, c.z0, ChunkData::CELULAS, c.pecas); solo = {};
   particionar(c.buildings, Peca::PREDIOS, c.x0, c.z0, ChunkData::CELULAS, c.pecas); c.buildings = {};
   particionar(c.props, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas, &c.soltos, 0); c.props = {};
   particionar(c.propsLonge, Peca::PROPS_LONGE, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas, &c.soltos, 1);
   particionar(c.ramos, Peca::RAMOS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.ramos = {};
-  c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.buildingsFar = {}; c.props = {}; c.propsLonge = {};
+  c.terrain = {}; c.areas = {}; c.roads = {}; c.buildings = {}; c.props = {}; c.propsLonge = {};
   c.ok = c.groundShape != nullptr;
   return c.ok;
 }
