@@ -8,7 +8,7 @@
 #include <cstring>
 
 namespace {
-constexpr const char *NOMES[Acessorios::N_OBJETOS] = {"", "vassoura", "bengala", "sacola", "maleta", "mochila", "mochila_entrega", "bolsa", "capacete_obra", "violao", "carrinho", "cachorro", "cachorro_pata", "cachorro_rabo"};
+constexpr const char *NOMES[Acessorios::N_OBJETOS] = {"", "vassoura", "bengala", "sacola", "maleta", "mochila", "mochila_entrega", "bolsa", "capacete_obra", "violao", "carrinho", "cachorro", "cachorro_pata", "cachorro_rabo", "bone", "oculos"};
 constexpr Color PELO[5] = {{206, 140, 74, 255}, {206, 140, 74, 255}, {74, 60, 52, 255}, {232, 224, 210, 255}, {150, 118, 88, 255}}; // o caramelo é o mais comum
 enum Osso { PEITO = 2, CABECA = 4, MAO_E = 8, MAO_D = 12 };
 /** Peça em pé em `p`, virada para `yaw`, com o eixo y inclinado para `y` (unitário). */
@@ -123,6 +123,11 @@ void Acessorios::cachorro(const Multidao &md, int id, float x, float y, float z,
   const Vector3 m = md.mao(true), c = Vector3Transform({0, 0.52f, 0.25f}, corpo), v = Vector3Subtract(c, m); const float l = Vector3Length(v);
   if (l < 0.05f || l > 3.f) return;
   por(NENHUM, MatrixMultiply(MatrixMultiply(MatrixScale(1, 1, l), QuaternionToMatrix(QuaternionFromVector3ToVector3({0, 0, 1}, Vector3Scale(v, 1.f / l)))), MatrixTranslate(m.x, m.y, m.z)), d2);
+}
+
+void Acessorios::naCabeca(const Multidao &md, Objeto o, Color cor) {
+  if (!ok) return;
+  mat.maps[MATERIAL_MAP_DIFFUSE].color = cor; DrawMesh(malha[o][0], mat, md.naJunta(CABECA));
 }
 
 void Acessorios::desenhar() {

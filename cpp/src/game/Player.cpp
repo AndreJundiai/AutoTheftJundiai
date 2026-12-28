@@ -1,5 +1,6 @@
 #include "game/Player.hpp"
 #include "game/Salas.hpp"
+#include "render/Acessorios.hpp"
 #include "render/ModeloGltf.hpp"
 #include "render/Multidao.hpp"
 #include "raymath.h"
@@ -179,19 +180,25 @@ void Player::animar(float dt) {
   if (!Multidao::umaVez(c)) fase -= std::floor(fase);
 }
 
+void Player::desenharCabeca() const {
+  if (!md || !acessorios) return;
+  if (bone) acessorios->naCabeca(*md, Acessorios::BONE, corBone);
+  if (oculos) acessorios->naCabeca(*md, Acessorios::OCULOS, WHITE);
+}
+
 void Player::draw(float dt) {
   if (md) {
     animar(dt); // mesmo invisível: o estado não fica velho
     if (!visible) return;
     const Vector3 p = position();
     md->comecar();
-    if (solto) { md->desenharSolto(tipo, osso, {quadril.x, quadril.y + piso, quadril.z}, p.x, p.y + piso, p.z, heading, Multidao::ID_JOGADOR); md->fim(); return; }
+    if (solto) { md->desenharSolto(tipo, osso, {quadril.x, quadril.y + piso, quadril.z}, p.x, p.y + piso, p.z, heading, Multidao::ID_JOGADOR); md->fim(); desenharCabeca(); return; }
     if (lutando > 0 && empurra >= 0) { md->pega = Multidao::EMPURRA; inclina = 0.30f * std::sin(std::min(1.f, empurra * 1.6f) * PI); }
     if (lutando > 0) md->chute = chute;
     const float rc = clipeForcado >= 0 ? recuo : 0.f;
     if (float f = fase, sobe = 0; clipeForcado >= 0 && gestoForcado) { relogioGesto += dt; clipe = Salas::pose(gestoForcado, *md, 1, relogioGesto, f, sobe); fase = f; }
     md->desenhar(tipo, Multidao::Clipe(clipe), fase, p.x - std::sin(heading) * rc, p.y + (noAr > 0 ? piso * 0.5f : piso), p.z - std::cos(heading) * rc, heading, Multidao::ID_JOGADOR, inclina);
-    md->fim();
+    md->fim(); desenharCabeca();
     return;
   }
   if (!visible) return;

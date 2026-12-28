@@ -64,6 +64,8 @@ public:
 
   /** Onde ficou a junta `osso` da última pessoa desenhada, com a rotação dela, no mundo: para pendurar um objeto. */
   Matrix naJunta(int osso) const;
+  /** Textura da roupa e da pele do modelo (Pintura troca a do André); nulo = sem modelo. */
+  Texture2D *textura(int tipo);
   /** Palma da mão da última pessoa desenhada, no mundo. */
   Vector3 mao(bool direita) const;
 

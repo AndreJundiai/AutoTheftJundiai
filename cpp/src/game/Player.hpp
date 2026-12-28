@@ -57,6 +57,9 @@ public:
   int tipoModelo() const { return tipo; }
   void updateFoot(Physics &phys, const FootInput &in, float dt);
   void draw(float dt);
+  /** Boné e óculos comprados: na cabeça do André que acabou de ser desenhado (a pé, no carro ou caído). */
+  void desenharCabeca() const;
+  class Acessorios *acessorios = nullptr; bool bone = false, oculos = false; Color corBone = WHITE;
   void teleport(JPH::RVec3 pos);
   void unload();
   /** Onde ele aparece neste quadro: entre os dois últimos passos da física (ver Vehicle::suavizar). */

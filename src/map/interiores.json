@@ -1,5 +1,5 @@
 {
-  "_sobre": "Interiores exploráveis dos lugares reais (Overture places) perto do Empório Dom Olívio. O prédio do mapa ganha porta na fachada virada para a rua e o térreo é mobiliado conforme o tipo. 'palavras' casam com a categoria e o nome do lugar (sem acento, minúsculo), sempre no começo de uma palavra (as de até 3 letras, como 'bar', precisam ser a palavra inteira); a ordem importa (o primeiro que casar vence). 'layout': prateleiras | mesas | atendimento | vitrine | oficina | araras | hospital | delegacia | plateia | casa. 'comeca': o NOME do lugar começa assim (a categoria do mapa não serve: 'hospital' inclui consultório). 'raio_fraco_m': o raio nos aparelhos modestos (menos memória). 'permite': palavras de 'excluir' que não barram este tipo; 'raio_m' e 'area_max_m2' do tipo valem no lugar dos gerais; 'propria': não vem do nome, é uma casa comum perto do Dom escolhida em tempo de execução. 'acao.efeito': vida (recupera a vida) | dinheiro (soma 'valor' em R$) | conserto | descanso | garagem | nada. Cores em #rrggbb.",
+  "_sobre": "Interiores exploráveis dos lugares reais (Overture places) perto do Empório Dom Olívio. O prédio do mapa ganha porta na fachada virada para a rua e o térreo é mobiliado conforme o tipo. 'palavras' casam com a categoria e o nome do lugar (sem acento, minúsculo), sempre no começo de uma palavra (as de até 3 letras, como 'bar', precisam ser a palavra inteira); a ordem importa (o primeiro que casar vence). 'layout': prateleiras | mesas | atendimento | vitrine | oficina | araras | hospital | delegacia | plateia | casa. 'comeca': o NOME do lugar começa assim (a categoria do mapa não serve: 'hospital' inclui consultório). 'raio_fraco_m': o raio nos aparelhos modestos (menos memória). 'permite': palavras de 'excluir' que não barram este tipo; 'raio_m' e 'area_max_m2' do tipo valem no lugar dos gerais; 'propria': não vem do nome, é uma casa comum perto do Dom escolhida em tempo de execução. 'acao.efeito': vida (recupera a vida) | dinheiro (soma 'valor' em R$) | conserto | descanso | garagem | estilo (roupas, cabelo, barba e tatuagem) | nada. Cores em #rrggbb.",
   "raio_m": 1900,
   "raio_fraco_m": 900,
   "area_min_m2": 35,
@@ -46,7 +46,14 @@
       "palavras": ["clothing", "clothes", "shoe", "boutique", "fashion", "calcados", "roupas", "moda", "modas", "vestuario", "jeans"],
       "piso": "#e4dccf", "parede": "#fbf6ee", "destaque": "#b0446a", "balcao": "#efe3d4", "detalhe": "#d4a017",
       "produtos": ["#c2185b", "#1565c0", "#f5f0e6", "#2e7d32", "#f9a825", "#37474f", "#e57373"],
-      "acao": {"texto": "comprar um boné", "preco": 35, "efeito": "vida", "valor": 10, "msg": "Boné novo, sol nenhum. O pessoal da loja aprovou."}
+      "acao": {"texto": "experimentar roupas", "preco": 0, "efeito": "estilo", "valor": 0, "msg": "Fique à vontade! O provador é ali no fundo."}
+    },
+    {
+      "id": "barbearia", "nome": "Barbearia e Tatuagem", "layout": "vitrine", "clientes": 3,
+      "palavras": ["barber", "barbearia", "barbeiro", "hairdresser", "hair_salon", "cabelei", "tattoo", "tatua"], "permite": ["barber", "beauty", "salao", "estetica"],
+      "piso": "#3c3a3a", "parede": "#efe7da", "destaque": "#9c2f2b", "balcao": "#5a3b26", "detalhe": "#d9b15c",
+      "produtos": ["#9c2f2b", "#1f3d63", "#d9b15c", "#f4efe6", "#2b2b2b"],
+      "acao": {"texto": "cabelo, barba e tatuagem", "preco": 0, "efeito": "estilo", "valor": 0, "msg": "Senta aí, chefe. O que vai ser hoje?"}
     },
     {
       "id": "banco", "nome": "Banco", "layout": "atendimento", "clientes": 7,

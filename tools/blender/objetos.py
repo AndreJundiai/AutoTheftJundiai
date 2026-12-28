@@ -17,9 +17,9 @@ import bmesh
 from mathutils import Matrix, Vector
 
 C = M.C
-C.PECAS.update({'palha_v': (C.LISO, (196, 160, 88), 0), 'cabo_v': (C.LISO, (170, 118, 70), 0), 'sacola_p': (C.LISO, (232, 236, 240), 0), 'couro': (C.LISO, (92, 56, 34), 0),
+C.PECAS.update({'bone_p': (C.LISO, (244, 244, 244), 1), 'palha_v': (C.LISO, (196, 160, 88), 0), 'cabo_v': (C.LISO, (170, 118, 70), 0), 'sacola_p': (C.LISO, (232, 236, 240), 0), 'couro': (C.LISO, (92, 56, 34), 0),
                 'lona_a': (C.LISO, (36, 64, 118), 0), 'lona_v': (C.LISO, (196, 46, 42), 0), 'lona_e': (C.LISO, (226, 92, 34), 0), 'tira': (C.LISO, (34, 36, 42), 0),
-                'pele_c': (C.LISO, (232, 232, 232), 0), 'pele_f': (C.LISO, (150, 142, 138), 0), 'pipoca': (C.LISO, (250, 238, 190), 0), 'vidro_o': (C.LISO, (150, 176, 186), 0),
+                'pele_c': (C.LISO, (232, 232, 232), 1), 'pele_f': (C.LISO, (150, 142, 138), 1), 'pipoca': (C.LISO, (250, 238, 190), 0), 'vidro_o': (C.LISO, (150, 176, 186), 0),
                 'violao_t': (C.LISO, (206, 142, 72), 0), 'violao_l': (C.LISO, (112, 58, 30), 0), 'legume': (C.LISO, (70, 132, 52), 0)})
 C.NOMES[:] = list(C.PECAS)
 C.ID.update({n: i for i, n in enumerate(C.NOMES)})
@@ -130,6 +130,40 @@ def capacete_obra(bm, L, p):
     C.caixa(bm, L, (0, c[1] + 0.112, c[2]), (0.012, 0.022, 0.085), 'amarelo_p', 0.008 if p else 0)
 
 
+def bone(bm, L, p):
+    """Boné do jogador: copa e aba curva para a frente. Branco: quem desenha escolhe a cor."""
+    n, m = (18, 6) if p else (9, 3)
+    c = (0, 0.106, 0.008); rx, ry, rz = 0.097, 0.090, 0.119
+    V = [[bm.verts.new((c[0] + rx * math.cos(b) ** 0.8 * math.sin(a), c[1] + ry * math.sin(b), c[2] + rz * math.cos(b) ** 0.8 * math.cos(a))) for a in (2 * math.pi * k / n for k in range(n))]
+         for b in (math.pi / 2 * i / m for i in range(m))]
+    t = bm.verts.new((c[0], c[1] + ry, c[2])); base = [bm.verts.new(v.co - Vector((0, 0.022, 0))) for v in V[0]]
+    faces = []
+    for k in range(n):
+        q = (k + 1) % n
+        faces.append((base[k], base[q], V[0][q], V[0][k]))
+        faces += [(V[i][k], V[i][q], V[i + 1][q], V[i + 1][k]) for i in range(m - 1)] + [(V[m - 1][k], V[m - 1][q], t)]
+    s = 10 if p else 4; d, f, d2, f2 = [], [], [], []
+    for k in range(s + 1):
+        a = math.radians(-62 + 124 * k / s); x, z = math.sin(a), math.cos(a); avanca = 0.075 * max(0.0, math.cos(a * 1.45)); cai = 0.022 * (x * x) / 0.78
+        for baixo, dd, ff in ((0, d, f), (0.004, d2, f2)):
+            dd.append(bm.verts.new((c[0] + rx * x, c[1] - 0.016 - baixo, c[2] + rz * z - 0.004))); ff.append(bm.verts.new((c[0] + rx * x * 1.04, c[1] - 0.020 - cai - baixo, c[2] + rz * z + avanca)))
+    for k in range(s):
+        faces.append((d[k], f[k], f[k + 1], d[k + 1])); faces.append((d2[k + 1], f2[k + 1], f2[k], d2[k])); faces.append((f[k], f2[k], f2[k + 1], f[k + 1]))
+    for q in faces:
+        bm.faces.new(q)[L] = C.ID['bone_p']
+    if p: elipse(bm, L, (c[0], c[1] + ry + 0.002, c[2]), (0.008, 0.005, 0.008), 'bone_p', False)
+
+
+def oculos(bm, L, p):
+    """Óculos escuros do jogador, presos à junta da cabeça."""
+    y, z = 0.058, 0.118
+    for s in (1, -1):
+        elipse(bm, L, (s * 0.032, y, z), (0.026, 0.019, 0.006), 'preto_p', p)
+        C.caixa(bm, L, (s * 0.071, y + 0.006, z - 0.055), (0.0025, 0.004, 0.052), 'preto_p', 0)
+        C.caixa(bm, L, (s * 0.064, y + 0.006, z - 0.006), (0.009, 0.005, 0.004), 'preto_p', 0)
+    C.caixa(bm, L, (0, y + 0.006, z + 0.003), (0.010, 0.003, 0.003), 'preto_p', 0)
+
+
 def violao(bm, L, p):
     """Corpo na barriga, braço para a esquerda da pessoa (+x), um pouco para cima."""
     a = math.radians(20)
@@ -223,7 +257,7 @@ def cachorro_rabo(bm, L, p):
     C.tubo(bm, L, [(0, 0, 0.03), (0, 0.05, -0.05), (0, 0.13, -0.085), (0, 0.21, -0.065)], 0.019, 'pele_c', 6 if p else 3)
 
 
-OBJETOS = {f.__name__: f for f in (vassoura, bengala, sacola, maleta, mochila, mochila_entrega, bolsa, capacete_obra, violao, carrinho, cachorro, cachorro_pata, cachorro_rabo)}
+OBJETOS = {f.__name__: f for f in (vassoura, bengala, sacola, maleta, mochila, mochila_entrega, bolsa, capacete_obra, violao, carrinho, cachorro, cachorro_pata, cachorro_rabo, bone, oculos)}
 
 
 def main():

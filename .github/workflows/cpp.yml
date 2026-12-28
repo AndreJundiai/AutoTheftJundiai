@@ -79,7 +79,7 @@ jobs:
           mkdir -p pacote/AutoTheftJundiai/assets/models
           cp cpp/build-linux/atj pacote/AutoTheftJundiai/
           cp -r public/models/nathan public/models/pessoas cpp/data/models/carros cpp/data/models/rua pacote/AutoTheftJundiai/assets/models/
-          cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json cpp/data/mapa.json cpp/data/economia.json cpp/data/igreja.json cpp/data/aeroporto.json cpp/data/celular.json cpp/data/viagem.json pacote/AutoTheftJundiai/assets/
+          cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json cpp/data/mapa.json cpp/data/economia.json cpp/data/visual.json cpp/data/igreja.json cpp/data/aeroporto.json cpp/data/celular.json cpp/data/viagem.json pacote/AutoTheftJundiai/assets/
           cp -r cpp/data/fonts cpp/data/fofoca cpp/data/materiais cpp/data/radio cpp/data/cidades pacote/AutoTheftJundiai/assets/
           mkdir -p pacote/AutoTheftJundiai/assets/video && cp cpp/data/video/abertura.mpg pacote/AutoTheftJundiai/assets/video/
           tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
@@ -111,7 +111,7 @@ jobs:
           Copy-Item -Recurse public/models/pessoas "$d/assets/models/"
           Copy-Item -Recurse cpp/data/models/carros "$d/assets/models/"
           Copy-Item -Recurse cpp/data/models/rua "$d/assets/models/"
-          Copy-Item src/map/LugaresJundiai.json, src/map/interiores.json, src/map/parques.json, src/npcs/profissoes.json, cpp/data/missoes.lua, cpp/data/noticias.json, cpp/data/mapa.json, cpp/data/economia.json, cpp/data/igreja.json, cpp/data/aeroporto.json, cpp/data/celular.json, cpp/data/viagem.json "$d/assets/"
+          Copy-Item src/map/LugaresJundiai.json, src/map/interiores.json, src/map/parques.json, src/npcs/profissoes.json, cpp/data/missoes.lua, cpp/data/noticias.json, cpp/data/mapa.json, cpp/data/economia.json, cpp/data/visual.json, cpp/data/igreja.json, cpp/data/aeroporto.json, cpp/data/celular.json, cpp/data/viagem.json "$d/assets/"
           Copy-Item -Recurse cpp/data/fonts "$d/assets/"
           Copy-Item -Recurse cpp/data/fofoca "$d/assets/"
           Copy-Item -Recurse cpp/data/materiais "$d/assets/"

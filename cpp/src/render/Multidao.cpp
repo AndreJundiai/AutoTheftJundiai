@@ -75,6 +75,12 @@ void Multidao::religar() {
   locsSkin[SHADER_LOC_MATRIX_BONETRANSFORMS] = fog->locBoneMatrices;
 }
 
+Texture2D *Multidao::textura(int t) {
+  if (t < 0 || t >= n) return nullptr;
+  for (int k = 0; k < mod[t].materialCount; ++k) if (Texture2D &q = mod[t].materials[k].maps[MATERIAL_MAP_DIFFUSE].texture; q.id != rlGetTextureIdDefault()) return &q;
+  return nullptr;
+}
+
 bool Multidao::load(const char *pasta, const Fog::State &f) {
   fog = &f;
   const std::string dir = std::string(pasta) + "/";

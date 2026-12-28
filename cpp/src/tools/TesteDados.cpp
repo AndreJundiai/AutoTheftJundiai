@@ -1,5 +1,7 @@
 // Teste dos dados do mapa SEM janela: baixa/decodifica o tile do Centro de Jundiaí (Overture) e o relevo e
 // confere quantidades mínimas. Uso: atj --teste-dados
+#include "game/Estilo.hpp"
+#include "render/Pintura.hpp"
 #include "game/Moradores.hpp"
 #include "audio/Voz.hpp"
 #include "map/Nomes.hpp"
@@ -113,7 +115,7 @@ int testeDados() {
     const std::string arq = (std::filesystem::temp_directory_path() / "atj-teste-salvo.txt").string(); // a pasta do jogo pode ser só leitura (CI)
     Salvo::apagar(arq);
     Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
-    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.economia = "1;00000000300000000000000000000000;5,0,0,0,0"; a.divida = 320.5f; a.dia = 7; a.hora = 21.25f; a.casa = true; a.estacao = 3; a.volume = 4; a.radio = false; a.casaX = -120.5f; a.casaZ = 88.f;
+    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.visual = "1;21000010;0402000000020000"; a.economia = "1;00000000300000000000000000000000;5,0,0,0,0"; a.divida = 320.5f; a.dia = 7; a.hora = 21.25f; a.casa = true; a.estacao = 3; a.volume = 4; a.radio = false; a.casaX = -120.5f; a.casaZ = 88.f;
     conf("salvo: grava", Salvo::gravar(arq, a), 0);
     conf("salvo: volta igual", Salvo::ler(arq, b) && a == b, b.missao);
     conf("salvo: sem sobra", !FileExists((arq + ".novo").c_str()), 0);
@@ -123,6 +125,18 @@ int testeDados() {
     char lixo[] = "mis"; SaveFileText(arq.c_str(), lixo); char bom[] = "missao=4 dinheiro=10.00 visitados=0 id=entrega\n"; SaveFileText((arq + ".novo").c_str(), bom);
     conf("salvo: principal estragado usa o outro", Salvo::ler(arq, b) && b.id == "entrega", b.missao);
     Salvo::apagar(arq);
+  }
+  { // estilo (etapa 3): roupa, cabelo, barba, tatuagem e a pintura da textura
+    Estilo e; conf("estilo: arquivo lido", e.carregar(ATJ_MISSOES "/visual.json"), long(e.grupos.size())); float din = 100; const float p = e.grupos[Estilo::CAMISA].itens[2].preco;
+    conf("estilo: sem dinheiro não veste", [&] { float pouco = p - 1; return !e.escolher(Estilo::CAMISA, 2, pouco, true) && pouco == p - 1 && e.original(); }(), 0);
+    conf("estilo: compra e veste", e.escolher(Estilo::CAMISA, 2, din, true) && din == 100.f - p && e.qual(Estilo::CAMISA) == 2, long(din));
+    conf("estilo: volta e veste de novo sem pagar", e.escolher(Estilo::CAMISA, 0, din, true) && e.escolher(Estilo::CAMISA, 2, din, true) && din == 100.f - p, long(din));
+    conf("estilo: bloqueado antes da missão", !e.escolher(Estilo::CAMISA, 6, din, false) && e.qual(Estilo::CAMISA) == 2, 0);
+    Estilo v; v.carregar(ATJ_MISSOES "/visual.json"); v.abrir(e.salvo()); conf("estilo: salva e volta igual", v.salvo() == e.salvo() && v.qual(Estilo::CAMISA) == 2 && v.tem(Estilo::CAMISA, 2) && !v.tem(Estilo::CAMISA, 1), 0);
+    int zerou = 0; for (const char *q : {"", "1;", "2;20000000;0400000000000000", "1;99999999;zzzzzzzzzzzzzzzz"}) { v.abrir(q); zerou += v.original(); } v.abrir("1;20000000;0000000000000000"); zerou += v.original(); // usa o que não comprou
+    conf("estilo: salvo vazio ou estragado começa do original", zerou == 5, zerou);
+    Image im = GenImageColor(8, 8, Color{180, 190, 205, 255}), mp = GenImageColor(8, 8, Color{32, 160, 0, 255}); ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8); ImageFormat(&mp, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8); for (int y = 0; y < 8; ++y) static_cast<Color *>(mp.data)[y * 8] = {0, 0, 0, 255};
+    Pintura::pintar(im, mp, e); const Color fora = static_cast<Color *>(im.data)[0], dentro = static_cast<Color *>(im.data)[3]; conf("estilo: pinta só a parte da roupa", fora.r == 180 && fora.b == 205 && dentro.r < 60 && dentro.b < 70, dentro.r); UnloadImage(im); UnloadImage(mp);
   }
   { // economia (etapa 3): peças, negócios e jogo salvo
     using C = Economia::Compra; Economia e; conf("economia: arquivo lido", e.carregar(ATJ_MISSOES "/economia.json"), long(e.negocios.size()));

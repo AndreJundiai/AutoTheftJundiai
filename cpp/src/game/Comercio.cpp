@@ -1,11 +1,12 @@
 #include "game/Comercio.hpp"
 #include "game/Vehicle.hpp"
 #include "ui/Painel.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <iterator>
 
 namespace {
-constexpr int PINTAR = Economia::PECAS + 1, NEGOCIO = Economia::PECAS + 2; // botões depois das peças (1..PECAS)
+constexpr int PINTAR = Economia::PECAS + 1, NEGOCIO = Economia::PECAS + 2, VOLTAR = 90; // botões depois das peças (1..PECAS)
 struct Tinta { const char *nome; Color cor; };
 constexpr Tinta TINTAS[] = {{"Vermelho", {196, 28, 32, 255}}, {"Azul", {28, 84, 168, 255}}, {"Verde", {30, 110, 66, 255}}, {"Amarelo", {236, 196, 40, 255}}, {"Branco", {242, 242, 242, 255}}, {"Prata", {150, 152, 158, 255}}, {"Preto", {20, 20, 22, 255}}, {"Uva", {92, 34, 92, 255}}};
 int negocioOficina(const Economia &e) { for (std::size_t i = 0; i < e.negocios.size(); ++i) if (e.negocios[i].id == "oficina") return int(i); return -1; }
@@ -43,8 +44,34 @@ bool Comercio::negociar(int n, float &dinheiro, int dia, char *recado, std::size
   std::snprintf(recado, cap, "%s: agora também é negócio seu. O caixa enche a cada dia.", g.nome.c_str()); return true;
 }
 
+void Comercio::estilo(const Vivo &v, Onde o) {
+  if (!est || est->grupos.empty()) return;
+  onde = o; char t[120], b[72]; if (o == CASA) std::snprintf(t, sizeof t, "O que você já comprou fica guardado aqui."); else std::snprintf(t, sizeof t, "O que for comprado é seu para sempre. Você tem R$ %.0f.", double(v.dinheiro));
+  v.painel.abrir(P_ESTILO, o == ROUPAS ? "Loja de roupas" : o == BARBEARIA ? "Barbearia e tatuagem" : "Guarda-roupa", t);
+  for (int g = 0; g < Estilo::GRUPOS; ++g) if (const auto &d = est->grupos[std::size_t(g)]; d.roupa == (o != BARBEARIA)) { std::snprintf(b, sizeof b, "%s · %s", d.nome.c_str(), est->usando(g)->nome.c_str()); v.painel.botao(g + 1, b); }
+}
+
+void Comercio::itens(const Vivo &v, int g) {
+  grupo = g; const auto &d = est->grupos[std::size_t(g)]; char t[80], b[72]; std::snprintf(t, sizeof t, "Você tem R$ %.0f.", double(v.dinheiro)); v.painel.abrir(P_ITENS, d.nome.c_str(), t);
+  for (int i = 0; i < int(d.itens.size()); ++i) {
+    const auto &q = d.itens[std::size_t(i)]; const bool tem = est->tem(g, i), usa = est->qual(g) == i, livre = liberado(q.missao); if (onde == CASA && !tem) continue;
+    if (usa) std::snprintf(b, sizeof b, "%s · em uso", q.nome.c_str()); else if (tem) std::snprintf(b, sizeof b, "%s", q.nome.c_str()); else if (!livre) std::snprintf(b, sizeof b, "%s · depois de uma missão", q.nome.c_str()); else std::snprintf(b, sizeof b, "%s · R$ %.0f", q.nome.c_str(), double(q.preco));
+    v.painel.botao(i + 1, b, !usa && (tem || (livre && v.dinheiro >= q.preco)));
+  }
+  v.painel.botao(VOLTAR, "Voltar");
+}
+
 void Comercio::escolha(int op, const Vivo &v) {
-  const int de = v.painel.dono; v.painel.fechar(); if (!eco || !carro) return;
+  const int de = v.painel.dono; v.painel.fechar();
+  if (de == P_ESTILO) { if (est && op >= 1 && op <= Estilo::GRUPOS) itens(v, op - 1); return; }
+  if (de == P_ITENS) {
+    if (!est) return;
+    if (op == VOLTAR) { estilo(v, onde); return; }
+    const bool novo = !est->tem(grupo, op - 1); if (!est->escolher(grupo, op - 1, v.dinheiro, liberado(est->grupos[std::size_t(grupo)].itens[std::size_t(op - 1)].missao))) return;
+    if (novo && grupo == Estilo::BONE) v.vida = std::min(100.f, v.vida + 10.f); // o boné já dava vida: sol nenhum
+    roupaNova = est->grupos[std::size_t(grupo)].roupa; v.salvar = true; itens(v, grupo); return; // a lista continua aberta: dá para experimentar
+  }
+  if (!eco || !carro) return;
   char t[120];
   if (de == P_PINTURA) {
     if (op < 1 || op > int(std::size(TINTAS)) || v.dinheiro < eco->pintura) return;

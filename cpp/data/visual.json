@@ -1,0 +1,53 @@
+{
+  "_sobre": "Aparência do André. 'onde': roupas (loja e guarda-roupa de casa) | barbearia. O primeiro item de cada grupo é o original e não custa nada. 'padrao' da camisa: liso | listras | faixa | ombros; da barba: feita | cheia | cavanhaque; da tatuagem: uva | tribal | faixas. 'missao': só aparece à venda depois dela. Cores em #rrggbb.",
+  "grupos": [
+    { "id": "camisa", "nome": "Camisas", "onde": "roupas", "itens": [
+      { "nome": "Azul-clara", "preco": 0 },
+      { "nome": "Branca", "preco": 30, "cor": "#f2f2ee" },
+      { "nome": "Preta", "preco": 40, "cor": "#26272b" },
+      { "nome": "Listrada", "preco": 55, "cor": "#f0eee6", "cor2": "#27406e", "padrao": "listras" },
+      { "nome": "Uva, com faixa", "preco": 70, "cor": "#5a2350", "cor2": "#efe6cf", "padrao": "faixa" },
+      { "nome": "Verde da Serra", "preco": 65, "cor": "#2f6a45", "cor2": "#e8e2c8", "padrao": "ombros" },
+      { "nome": "Vinho de festa", "preco": 160, "cor": "#7a1420", "missao": "noite_no_polytheama" } ] },
+    { "id": "calca", "nome": "Calças", "onde": "roupas", "itens": [
+      { "nome": "Jeans azul", "preco": 0 },
+      { "nome": "Jeans preto", "preco": 70, "cor": "#2a2b30" },
+      { "nome": "Sarja caqui", "preco": 80, "cor": "#a88b5e" },
+      { "nome": "Jeans claro", "preco": 75, "cor": "#8fa9c6" },
+      { "nome": "Verde-oliva", "preco": 80, "cor": "#59603c" },
+      { "nome": "Cinza social", "preco": 180, "cor": "#5c5f66", "missao": "noite_no_polytheama" } ] },
+    { "id": "tenis", "nome": "Tênis", "onde": "roupas", "itens": [
+      { "nome": "Preto", "preco": 0 },
+      { "nome": "Vermelho", "preco": 90, "cor": "#b02a2a" },
+      { "nome": "Azul", "preco": 90, "cor": "#2b56a4" },
+      { "nome": "Cinza", "preco": 85, "cor": "#8c9096" },
+      { "nome": "Marrom", "preco": 120, "cor": "#6e4527" } ] },
+    { "id": "bone", "nome": "Bonés", "onde": "roupas", "itens": [
+      { "nome": "Sem boné", "preco": 0 },
+      { "nome": "Preto", "preco": 35, "cor": "#2a2b2f" },
+      { "nome": "Vermelho", "preco": 35, "cor": "#b3262a" },
+      { "nome": "Azul", "preco": 35, "cor": "#28508f" },
+      { "nome": "Bege", "preco": 35, "cor": "#c9b48a" },
+      { "nome": "Uva", "preco": 35, "cor": "#64285c" } ] },
+    { "id": "oculos", "nome": "Óculos", "onde": "roupas", "itens": [
+      { "nome": "Sem óculos", "preco": 0 },
+      { "nome": "Escuros", "preco": 60, "cor": "#303236" } ] },
+    { "id": "cabelo", "nome": "Cabelo", "onde": "barbearia", "itens": [
+      { "nome": "Castanho natural", "preco": 0 },
+      { "nome": "Preto", "preco": 40, "cor": "#17161a" },
+      { "nome": "Loiro", "preco": 60, "cor": "#b98d4a" },
+      { "nome": "Grisalho", "preco": 45, "cor": "#8e8f92" },
+      { "nome": "Ruivo", "preco": 60, "cor": "#8a3d1c" },
+      { "nome": "Máquina zero", "preco": 25, "padrao": "raspado" } ] },
+    { "id": "barba", "nome": "Barba", "onde": "barbearia", "itens": [
+      { "nome": "Por fazer", "preco": 0 },
+      { "nome": "Bem feita", "preco": 20, "padrao": "feita" },
+      { "nome": "Cheia", "preco": 30, "padrao": "cheia" },
+      { "nome": "Cavanhaque", "preco": 30, "padrao": "cavanhaque" } ] },
+    { "id": "tatuagem", "nome": "Tatuagem", "onde": "barbearia", "itens": [
+      { "nome": "Sem tatuagem", "preco": 0 },
+      { "nome": "Ramo de uva", "preco": 150, "padrao": "uva" },
+      { "nome": "Tribal", "preco": 120, "padrao": "tribal" },
+      { "nome": "Faixas", "preco": 90, "padrao": "faixas" } ] }
+  ]
+}

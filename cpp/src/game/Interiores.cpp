@@ -104,7 +104,7 @@ bool Interiores::usar(float px, float pz, float &dinheiro, float &vida, char *ms
   }
   if (tp.preco > dinheiro) { std::snprintf(msg, cap, "Dinheiro insuficiente: custa R$ %.2f.", double(tp.preco)); return true; }
   dinheiro -= tp.preco;
-  if (tp.efeito == TipoInterior::CONSERTO || tp.efeito == TipoInterior::DESCANSO || tp.efeito == TipoInterior::GARAGEM) { pedido = tp.efeito; pago = tp.preco; }
+  if (tp.efeito == TipoInterior::CONSERTO || tp.efeito == TipoInterior::DESCANSO || tp.efeito == TipoInterior::GARAGEM || tp.efeito == TipoInterior::ESTILO) { pedido = tp.efeito; pago = tp.preco; }
   if (tp.efeito == TipoInterior::DINHEIRO) dinheiro += tp.valor;
   else if (tp.efeito != TipoInterior::NADA) vida = std::min(100.f, vida + tp.valor);
   std::snprintf(msg, cap, "%s", tp.acaoMsg.c_str());

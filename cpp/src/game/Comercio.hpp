@@ -1,6 +1,7 @@
 #pragma once
 #include "game/Ambientes.hpp"
 #include "game/Economia.hpp"
+#include "game/Estilo.hpp"
 class Vehicle;
 /**
  * BALCÃO DA OFICINA (etapa 3): peças, pintura e o próprio negócio, no painel de escolha do jogo. Só conversa entre `Economia` (regra),
@@ -8,13 +9,17 @@ class Vehicle;
  */
 class Comercio {
 public:
-  enum Dono : int { P_OFICINA = 20, P_PINTURA };
+  enum Dono : int { P_OFICINA = 20, P_PINTURA, P_ESTILO, P_ITENS };
+  enum Onde : int { ROUPAS, BARBEARIA, CASA }; // em CASA só aparece o que já é do jogador
   /** A missão que libera já foi concluída? Sem missão (ou missão que este jogo não tem) = liberado. */
   using Feita = bool (*)(void *, const char *id);
-  void ligar(Economia &e, Feita f, void *u) { eco = &e; feita = f; quem = u; }
+  void ligar(Economia &e, Estilo &s, Feita f, void *u) { eco = &e; est = &s; feita = f; quem = u; }
   bool tudoLiberado = false; // só os testes ligam: como se todas as missões já estivessem feitas
   /** Abre o balcão para o veículo `indice` do jogador. */
   void oficina(const Vivo &v, Vehicle &carro, int indice);
+  /** Loja de roupas, barbearia ou guarda-roupa: primeiro o que trocar, depois a lista. */
+  void estilo(const Vivo &v, Onde o);
+  bool roupaNova = false; // trocou de roupa (o jogo lê e limpa: despista a polícia)
   /** Opção escolhida nos painéis daqui. */
   void escolha(int op, const Vivo &v);
   /** A missão que ainda falta para este negócio; "" = liberado. */
@@ -25,5 +30,7 @@ public:
   static void montar(const Economia &e, Vehicle &carro, int indice, Physics &phys);
 private:
   bool liberado(const std::string &missao) const { return tudoLiberado || missao.empty() || !feita || feita(quem, missao.c_str()); }
+  void itens(const Vivo &v, int g);
+  Estilo *est = nullptr; Onde onde = ROUPAS; int grupo = 0;
   Economia *eco = nullptr; Feita feita = nullptr; void *quem = nullptr; Vehicle *carro = nullptr; int indice = -1;
 };

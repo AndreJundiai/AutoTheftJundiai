@@ -20,7 +20,7 @@
 /** Um tipo de interior (uma entrada de interiores.json). */
 struct TipoInterior {
   enum Layout : std::uint8_t { PRATELEIRAS, MESAS, ATENDIMENTO, VITRINE, OFICINA, ARARAS, HOSPITAL, DELEGACIA, PLATEIA, CASA };
-  enum Efeito : std::uint8_t { VIDA, DINHEIRO, CONSERTO, DESCANSO, GARAGEM, NADA }; // CONSERTO, DESCANSO e GARAGEM quem cumpre é o jogo (Interiores::pedido)
+  enum Efeito : std::uint8_t { VIDA, DINHEIRO, CONSERTO, DESCANSO, GARAGEM, ESTILO, NADA }; // CONSERTO, DESCANSO e GARAGEM quem cumpre é o jogo (Interiores::pedido)
   std::string id, nome;
   std::vector<std::string> palavras, comeca, permite; // permite: palavras de `excluir` que não barram este tipo
   float raio = 0, areaMax = 0;                // 0 = os do catálogo

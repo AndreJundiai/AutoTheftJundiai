@@ -47,7 +47,7 @@ bool CatalogoInteriores::carregar(const std::string &caminho, bool fraco) {
       ti.acaoTexto = a.value("texto", ""); ti.acaoMsg = a.value("msg", ""); ti.acaoEspera = a.value("msg_espera", "");
       ti.preco = a.value("preco", 0.f); ti.valor = a.value("valor", 0.f); ti.espera = a.value("espera_s", 0.f);
       const std::string ef = a.value("efeito", "vida");
-      ti.efeito = ef == "dinheiro" ? TipoInterior::DINHEIRO : ef == "conserto" ? TipoInterior::CONSERTO : ef == "descanso" ? TipoInterior::DESCANSO : ef == "garagem" ? TipoInterior::GARAGEM : ef == "nada" ? TipoInterior::NADA : TipoInterior::VIDA;
+      ti.efeito = ef == "dinheiro" ? TipoInterior::DINHEIRO : ef == "conserto" ? TipoInterior::CONSERTO : ef == "descanso" ? TipoInterior::DESCANSO : ef == "garagem" ? TipoInterior::GARAGEM : ef == "estilo" ? TipoInterior::ESTILO : ef == "nada" ? TipoInterior::NADA : TipoInterior::VIDA;
     }
     ti.clientes = std::clamp(t.value("clientes", 3), 0, InteriorInfo::MAX_VAGAS);
     if (!ti.id.empty() && (ti.propria || !ti.palavras.empty() || !ti.comeca.empty())) tipos.push_back(std::move(ti));

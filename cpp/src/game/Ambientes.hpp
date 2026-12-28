@@ -21,7 +21,7 @@ struct AjusteCasas { float preco = 1800.f, vidaGeladeira = 35.f, horasGeladeira 
 /** O que os ambientes podem mexer no jogo. */
 struct Vivo {
   float &vida, &dinheiro, &hora; int &dia; Player &player; Painel &painel; Salas &salas; Portas &portas; Transicao &trans; Physics &phys; Noticiario &noticias;
-  char *aviso; std::size_t nAviso; float &avisoT; bool &salvar; float &camYaw;
+  char *aviso; std::size_t nAviso; float &avisoT; bool &salvar; float &camYaw; bool &guardaRoupa;
   void avisar(const char *t, float s = 5.f) const { std::snprintf(aviso, nAviso, "%s", t); avisoT = s; }
   float relogio() const { return float(dia) * 24.f + hora; }
 };

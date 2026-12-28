@@ -85,7 +85,7 @@ void Ambientes::acao(int a, Vivo &v) {
     break;
   case AcaoSala::CAMA:
     if (casa && !minha) { v.avisar(v.salas.tipo() == Planta::CASA1 + A_VENDA ? "Compre a casa para dormir aqui" : "Essa cama não é sua!", 3.f); break; }
-    v.painel.abrir(P_CAMA, "Sua cama", "Dormir recupera toda a vida e salva o jogo. O dia passa de verdade."); v.painel.botao(1, "Dormir até as 7h"); v.painel.botao(2, "Cochilar 3 horas"); v.painel.botao(3, "Só salvar o jogo"); break;
+    v.painel.abrir(P_CAMA, "Sua cama", "Dormir recupera toda a vida e salva o jogo. O dia passa de verdade."); v.painel.botao(1, "Dormir até as 7h"); v.painel.botao(2, "Cochilar 3 horas"); v.painel.botao(3, "Só salvar o jogo"); v.painel.botao(4, "Guarda-roupa"); break;
   case AcaoSala::SENTAR: {
     const Vector3 p = v.player.position(); const Planta::Posto *g = v.salas.lugarPerto(Papel::ASSENTO, p.x, p.z); if (!g) break;
     sentou = true; v.player.teleport(JPH::RVec3(g->x + std::sin(g->yaw) * 0.72f, v.salas.de().entrada.y, g->z + std::cos(g->yaw) * 0.72f)); v.player.heading = g->yaw; v.player.speed = 0; v.player.clipeForcado = Multidao::SENTAR; v.player.faseForcada = 0.5f; v.player.recuo = 0.72f; v.camYaw = g->yaw + PI;
@@ -100,7 +100,8 @@ void Ambientes::escolha(int op, Vivo &v, int &entrarEm) {
     if (op == 1 && v.dinheiro >= ajuste.preco) { v.dinheiro -= ajuste.preco; comprada = true; v.salvar = true; v.avisar("A casa é sua! Aqui você dorme, salva e come de graça.", 6.f); v.noticias.anotar(Noticiario::CASA); }
     entrarEm = 1 + A_VENDA;
   } else if (d == P_CAMA) {
-    if (op == 3) { v.salvar = true; v.avisar("Jogo salvo", 3.f); }
+    if (op == 4) v.guardaRoupa = true;
+    else if (op == 3) { v.salvar = true; v.avisar("Jogo salvo", 3.f); }
     else { horasSono = op == 2 ? 3.f : 0.f; v.trans.iniciar(Transicao::SONO, op == 2 ? "Cochilando…" : "Boa noite", 0.9f, 1.6f); }
   }
 }

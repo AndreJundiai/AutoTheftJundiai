@@ -30,7 +30,7 @@
 class RoteiroLugares {
 public:
   /** O que o teste mexe e confere no jogo. */
-  struct Jogo { float &dinheiro, &vida, &hora; int &dia; const char *dialogo; Vehicle *const *carros; const PlacesIndex &onde; const Guia &guia; bool caso; int fofocas; const NamedNpcs &npcs; Painel &painel; Economia &economia; Comercio &comercio; };
+  struct Jogo { float &dinheiro, &vida, &hora; int &dia; const char *dialogo; Vehicle *const *carros; const PlacesIndex &onde; const Guia &guia; bool caso; int fofocas; const NamedNpcs &npcs; Painel &painel; Economia &economia; Comercio &comercio; Estilo &estilo; };
   int escolha = 0; // botão que o teste aperta no painel aberto
   bool ligado = false, fim = false, pronta = false; char foto[48] = "";
 
@@ -154,6 +154,8 @@ private:
     const auto confere = [&](bool ok, const char *q) { if (!ok) { char m[200]; std::snprintf(m, sizeof m, "%s (dinheiro %.0f, vida %.0f, hora %.1f, dia %d, recado \"%s\")", q, double(j.dinheiro), double(j.vida), double(j.hora), j.dia, j.dialogo); falhar(m); } };
     const auto preparar = [&] { j.dinheiro = 500; j.vida = 30; dia0 = j.dia; in.pressE = true; ++etapa; };
     const auto perto = [&](Vehicle &v) { const Vector3 q = v.position(phys); return std::hypot(q.x - aqui.foraX, q.z - aqui.foraZ); };
+    if (fechar) { fechar = false; j.painel.fechar(); concluir(tp, j); return; }
+    if (etapa >= 13 && etapa <= 16) { experimentar(tp, j); return; }
     if (etapa == FOTO) { if (t > 0.8f) fotografar(tp, j); return; }
     if (etapa == 0) {
       hora0 = j.hora; fofocas0 = j.fofocas;
@@ -174,6 +176,7 @@ private:
           j.carros[0]->dano[1] = 0.7f; etapa = 5; t = 0; return;
         }
         case TipoInterior::GARAGEM: confere(perto(*j.carros[CARRO]) < 40.f && !j.carros[CARRO]->amassado(), "o último carro usado não veio para a porta"); break;
+        case TipoInterior::ESTILO: confere(j.painel.dono == Comercio::P_ESTILO && j.dinheiro == 500.f, "a lista do que trocar não abriu"); escolha = 1 + (tp.id == "barbearia" ? int(Estilo::BARBA) : int(Estilo::CAMISA)); etapa = 13; t = 0; return;
         case TipoInterior::NADA: confere(j.dinheiro == 500.f && j.vida == 30.f, "não devia mexer em nada"); break;
       }
       confere(!tp.acaoMsg.empty() && std::strcmp(j.dialogo, tp.acaoMsg.c_str()) == 0, "recado errado");
@@ -199,6 +202,19 @@ private:
     if (etapa == 10 && t > 0.2f) { confere(j.carros[0]->cor.b > 150 && std::fabs(j.dinheiro - 5000.f + j.economia.pintura) < 0.5f && !j.painel.aberto(), "a pintura não mudou ou o preço saiu errado"); concluir(tp, j); }
   }
   int nivel0 = 0; float preco0 = 0; bool balcao = false;
+  /** Loja de roupas e barbearia: compra o terceiro item, volta ao original e veste de novo sem pagar. */
+  void experimentar(const TipoInterior &tp, Jogo j) {
+    const auto confere = [&](bool ok, const char *q) { if (!ok) falhar(q); };
+    const int g = tp.id == "barbearia" ? int(Estilo::BARBA) : int(Estilo::CAMISA); const float preco = j.estilo.grupos[std::size_t(g)].itens[2].preco;
+    if (t < 0.25f) return;
+    t = 0; confere(j.painel.dono == Comercio::P_ITENS, "a lista de itens não ficou aberta");
+    if (etapa == 13) { escolha = 3; }
+    else if (etapa == 14) { confere(j.estilo.qual(g) == 2 && std::fabs(j.dinheiro - 500.f + preco) < 0.5f, "não vestiu ou cobrou errado"); escolha = 1; }
+    else if (etapa == 15) { confere(j.estilo.original(), "não voltou ao original"); escolha = 3; }
+    else { confere(j.estilo.qual(g) == 2 && std::fabs(j.dinheiro - 500.f + preco) < 0.5f, "cobrou de novo o que já era dele"); std::snprintf(foto, sizeof foto, "lugar-%s-lista.png", tp.id.c_str()); pronta = true; fechar = true; }
+    ++etapa;
+  }
+  bool fechar = false;
   void concluir(const TipoInterior &, Jogo j) { j.hora = hora0; etapa = FOTO; t = 0; }
   /** Foto com o balão de quem atende já na tela; depois, a volta pela mesma porta. */
   void fotografar(const TipoInterior &tp, const Jogo &j) {

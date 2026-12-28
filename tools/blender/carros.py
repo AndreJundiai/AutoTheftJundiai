@@ -1129,7 +1129,7 @@ def finaliza(bm, L, base=None, angulo=38, ao=True, chao=None, so=None):
                 pos.append(v.co[:])
                 nor.append(n[:])
                 cor.append([int(min(255, q * k)) for q in c] + [255])
-                inf.append((mat + mp * 0.05, pint if mat else -1))
+                inf.append((mat + mp * 0.05, pint if mat or pint else -1))
             tri.append(mapa[chv])
         if len(set(tri)) == 3:
             idx.append(tri)

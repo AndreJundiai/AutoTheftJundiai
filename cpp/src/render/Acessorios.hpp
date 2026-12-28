@@ -14,7 +14,7 @@ class Terrain;
  */
 class Acessorios {
 public:
-  enum Objeto : int { NENHUM, VASSOURA, BENGALA, SACOLA, MALETA, MOCHILA, MOCHILA_ENTREGA, BOLSA, CAPACETE_OBRA, VIOLAO, CARRINHO, CACHORRO, PATA, RABO, N_OBJETOS };
+  enum Objeto : int { NENHUM, VASSOURA, BENGALA, SACOLA, MALETA, MOCHILA, MOCHILA_ENTREGA, BOLSA, CAPACETE_OBRA, VIOLAO, CARRINHO, CACHORRO, PATA, RABO, BONE, OCULOS, N_OBJETOS };
   static constexpr int MAX = 50; // pessoas (ai/Peds::N)
   static Objeto porNome(const char *nome);
   /** Jeito de segurar cada objeto (Multidao::Pega). */
@@ -27,6 +27,8 @@ public:
   Matrix corpoCachorro(Vector3 p, float yaw, float fase, float vel, float d2, int cor, bool alegre = false);
   /** Desenha a fila (depois de Multidao::fim). */
   void desenhar();
+  /** Boné ou óculos na cabeça da última pessoa que `md` desenhou; desenha na hora. */
+  void naCabeca(const Multidao &md, Objeto o, Color cor);
   /** Uma vez por quadro: relógio, câmera e relevo. */
   void quadro(float dt, Vector3 olho, const Terrain *ter) { dtQuadro = dt; relogio += dt; cam = olho; terreno = ter; nFila = 0; }
   /** A vaga `id` mudou de pessoa: o cachorro e o carrinho novos nascem ao lado dela. */
