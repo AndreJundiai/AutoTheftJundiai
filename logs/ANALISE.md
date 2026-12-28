@@ -1078,3 +1078,19 @@ Só o desenho mudou; física, missões e saves não foram tocados.
 - **FPS, original × etapa 3 (Médio, dois pares alternados):** 74,3 e 75,1 → 67,6 e 65,8 ms.
 - **Já existia:** dano pela velocidade da batida, trânsito que desvia, pedestres que reagem, suspensão, polícia que perde de vista e desiste.
 - **Não testado:** volante e toque num celular de verdade.
+
+## Rodada 47: melhoria em 6 etapas · etapa 4, visual
+
+| O que | Como | Onde | Quem vê |
+|---|---|---|---|
+| Sol atravessando folhas e prédios | em cada ponto, 10 leituras da profundidade na direção do sol: só passa luz onde há céu aberto | `Post` (`uSol`) | Alto do PC e Ultra |
+| Borrão de velocidade | só nas beiradas, a partir de 50 km/h; desliga com "efeitos reduzidos" | `Post` (`uRapido`) | Alto do PC e Ultra |
+| Desfoque de fundo | só nas cenas de conversa, pela distância até quem fala | `Post` (`uFoco`) | Alto do PC e Ultra |
+| Poeira no sol | 70 grãos em volta da câmera, sem estado e sem alocação, contra a luz | `world/Poeira.hpp` | Alto do PC e Ultra |
+| Água com refração | o raio entorta ao entrar na água e mostra um fundo de areia com teias de luz; o fundo é inventado pelo shader, não é o do lago real | `Fog.hpp`, material 15 | Alto |
+| **Defeito:** manchas de grama por cima do lago do Parque da Cidade | triângulos de até 30 m cortavam o relevo; agora a grama e o relevo descem 70 cm sob a água (só o desenho) e a água segue o chão em pedaços de 10 m | `ChunkBuilder::buildAreas`, `urbanizar` | todos |
+| Defeito do teste: `ATJ_OLHO=@parque…` ia parar noutra rua | o "r" do nome valia como "vá para a rua" | `main.cpp` | testes |
+
+- **FPS, original × etapa 4 com tudo ligado (Alto, dois pares alternados):** 139,3 e 143,4 → 124,3 e 120,4 ms.
+- **Já existia:** PBR com relevo e aspereza por material, céu e pôr do sol por código, janelas, postes e faróis acesos, oclusão de ambiente, asfalto molhado com reflexo do céu e das lâmpadas, brilho e tratamento de cor, mato e folhas instanciados.
+- **Não testado:** placa de vídeo de verdade.

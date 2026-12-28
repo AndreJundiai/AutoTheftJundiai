@@ -398,7 +398,12 @@ void main() {
     vec3 n = normalize(vec3(0.05 * (sin(q.x * 1.7 + time * 1.3) + sin(q.y * 2.3 - time)), 1.0, 0.05 * (cos(q.y * 1.9 + time * 1.1) + sin(q.x * 2.9 + time * 0.7))));
     vec3 v = normalize(camPos - P);
     float fres = pow(1.0 - max(dot(v, n), 0.0), 3.0);
-    c = mix(vec3(0.07, 0.17, 0.2), skyRefl, 0.25 + 0.65 * fres);
+    // refração: o raio entra na água, entorta (1/1,33) e mostra o fundo de areia e pedra a ~0,9 m, com as teias de luz do sol
+    vec3 rf = refract(-v, normalize(vec3(n.x * 2.2, n.y, n.z * 2.2)), 0.75); float anda = 0.9 / max(-rf.y, 0.2); vec2 b = q + rf.xz * anda;
+    float pd = vnoise(b * 3.1), te = abs(vnoise(b * 1.7 + time * 0.22) - vnoise(b * 1.9 - time * 0.19 + 7.0));
+    vec3 fundo = mix(vec3(0.24, 0.21, 0.13), vec3(0.42, 0.38, 0.27), pd) * (0.75 + 0.4 * vnoise(b * 9.0)) + vec3(0.17, 0.17, 0.12) * smoothstep(0.07, 0.0, te) * (1.0 - night);
+    vec3 dentro = mix(vec3(0.07, 0.17, 0.2), fundo * vec3(0.62, 0.92, 0.86), exp(-anda * 0.75) * smoothstep(90.0, 25.0, dist));
+    c = mix(dentro, skyRefl, 0.12 + 0.78 * fres);
     emis = sunCol * pow(max(dot(reflect(-sunDir, n), v), 0.0), 120.0) * 0.8 * (1.0 - night);
     N = vec3(0.0, 1.0, 0.0);
   } else if (m < 16.5) { // TRILHO: brita, dormentes e dois trilhos

@@ -119,6 +119,7 @@
 #include "physics/Raspao.hpp"
 #include "world/Faiscas.hpp"
 #include "world/Pneus.hpp"
+#include "world/Poeira.hpp"
 #include "ui/Reacao.hpp"
 #include "world/Objetos.hpp"
 #include "tools/RoteiroLojas.hpp"
@@ -1712,7 +1713,7 @@ int main(int argc, char **argv) {
       if (nv < 0) { const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; nv = e ? std::sscanf(e, "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4) : 0;
         if (float gx, gz; e && *e == '@') { if (!lugarDeTeste(e + 1, gx, gz)) nv = -1; else if (nv = std::sscanf(std::strchr(e, ',') ? std::strchr(e, ',') + 1 : "0,0,2,0,0", "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4); nv == 5) { v[0] += gx; v[1] += gz; } } // "@ponte-torta,dx,dz,altura,giro,inclinação": em volta de um lugar do Guia
         Vector3 rp; float rh; // "r" no fim: vai para a rua mais perto, com o giro contado a partir dela
-        if (nv == 5 && std::strchr(e, 'r') && mapa && mapa->nearestRoad(v[0], v[1], rp, rh)) { v[0] = rp.x; v[1] = rp.z; v[3] += rh * RAD2DEG; } }
+        if (nv == 5 && e[std::strlen(e) - 1] == 'r' && mapa && mapa->nearestRoad(v[0], v[1], rp, rh)) { v[0] = rp.x; v[1] = rp.z; v[3] += rh * RAD2DEG; } }
       if (nv == 0 && simT > 1.f) if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strcmp(e, "ponto") == 0 && mapa) { // o ponto de ônibus mais perto, visto da rua
         float bd = 1e9f; nv = -2;
         mapa->forEachPontoOnibus([&](const PontoOnibus &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d < bd) { bd = d; v[0] = q.x + std::sin(q.yaw) * 5.5f + std::cos(q.yaw) * 2.5f; v[1] = q.z + std::cos(q.yaw) * 5.5f - std::sin(q.yaw) * 2.5f; v[2] = 1.8f; v[3] = q.yaw * RAD2DEG + 180.f + 22.f; v[4] = -5.f; nv = 5; } });
@@ -1946,11 +1947,16 @@ int main(int argc, char **argv) {
       if (ee.estado == Estado::DIRIGINDO && ee.carro) { const Vector3 f = ee.carro->forward(phys); farois(ee.carro->position(phys), std::atan2(f.x, f.z), ee.carro->type); }
       Luzes::fimHalos();
     }
-    pneus.desenhar(cam, 1.f - 0.8f * tc.night); faiscas.desenhar();
+    pneus.desenhar(cam, 1.f - 0.8f * tc.night); faiscas.desenhar(); if (post.bloom) Poeira::desenhar(cam, sunDir, simT, (1.f - tc.night) * (1.f - clima.chuva()));
     }
     if (mapa) depura.mundo(pedestres, transito, grafo, policia, procurado, cam.position, tc.night);
     EndMode3D();
-    if (posOn) Post::end(post, simT);
+    if (posOn) { // efeitos de cinema (só no Alto do PC e no Ultra; ver render/Post)
+      Post::raios(post, cam, sunDir, salas.ativa() ? 0.f : 0.42f * (1.f - tc.night) * (1.f - clima.chuva()) * Clamp(sunDir.y * 12.f, 0.f, 1.f) * Clamp(1.35f - sunDir.y, 0.35f, 1.f));
+      post.rapido = efeitosReduzidos || ee.estado != Estado::DIRIGINDO || rig.dentro || !ee.carro ? 0.f : Clamp((std::fabs(ee.carro->speed(phys)) - 14.f) / 22.f, 0.f, 1.f);
+      post.foco = Vector3Distance(cam.position, cam.target); post.desfoca += ((naCena && !aero.voo.auto_ ? 1.f : 0.f) - post.desfoca) * std::min(1.f, dt * 4.f); if (post.desfoca < 0.01f) post.desfoca = 0;
+      Post::end(post, simT);
+    }
     if (tFoto > 0 && (tFoto -= dtReal) <= 0) { // foto do celular: a cena já está na tela e os botões ainda não
       rlDrawRenderBatchActive(); Image im = LoadImageFromScreen();
       if (im.data) { ExportImage(im, teste ? TextFormat("%s/foto-%d.png", saida, cel.fotos + 1) :

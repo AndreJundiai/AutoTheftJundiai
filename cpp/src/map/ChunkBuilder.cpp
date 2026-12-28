@@ -303,6 +303,9 @@ struct ChunkBuilder::Obra {
     }
     return false;
   }
+  std::vector<Poly> lagos;  // água do mapa: a grama e o relevo descem por baixo dela (só o desenho), senão furam o espelho
+  static constexpr float LEITO = 0.7f;
+  bool naAgua(float x, float z) const { for (const Poly &q : lagos) if (q.dentro(x, z)) return true; return false; }
   std::vector<Vector4> entradas;                                      // da calçada à porta dos lugares exploráveis, (x,z)-(x,z): poste, árvore e banco ficam fora
   bool naEntrada(float x, float z, float folga) const {
     for (const Vector4 &e : entradas) {
@@ -1008,6 +1011,7 @@ void ChunkBuilder::urbanizar(ChunkData &c, const Obra &o) {
     T.col[v * 4 + 3] = std::uint8_t(255.f - u);
     const int ti = std::clamp(int(std::lround((T.pos[v * 3] - c.x0) / SPT)), 0, NT - 1), tj = std::clamp(int(std::lround((T.pos[v * 3 + 2] - c.z0) / SPT)), 0, NT - 1);
     if (vala[std::size_t(tj) * NT + std::size_t(ti)]) T.pos[v * 3 + 1] -= Obra::VALA;
+    else if (!o.lagos.empty() && o.naAgua(T.pos[v * 3], T.pos[v * 3 + 2])) T.pos[v * 3 + 1] -= Obra::LEITO;
   }
 }
 
@@ -1507,6 +1511,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         }
       }
       if (viagem) { float ax0 = 1e9f, ax1 = -1e9f, az0 = 1e9f, az1 = -1e9f; for (const Tri::P &p : poly) { ax0 = std::min(ax0, p.x); ax1 = std::max(ax1, p.x); az0 = std::min(az0, p.z); az1 = std::max(az1, p.z); } if (ax1 < c.x0 || ax0 > x1 || az1 < c.z0 || az0 > z1) continue; }
+      if (water && !viagem) { Obra::Poly q{1e9f, 1e9f, -1e9f, -1e9f, poly}; for (const Tri::P &p : poly) { q.x0 = std::min(q.x0, p.x); q.z0 = std::min(q.z0, p.z); q.x1 = std::max(q.x1, p.x); q.z1 = std::max(q.z1, p.z); } o.lagos.push_back(std::move(q)); }
       tris.clear();
       if (!Tri::earcut(poly, tris)) continue;
       for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {
@@ -1523,6 +1528,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           }
           const float maior2 = std::max({d2(t.a, t.b), d2(t.b, t.c), d2(t.c, t.a)});
           if (lado2 > 49.f && maior2 > 49.f && o.naPista(mx, mz, std::sqrt(maior2) * 0.6f)) lado2 = 49.f; // perto de rua: pedaços de até 7 m
+          if (!viagem && lado2 > 100.f && maior2 > 100.f && (water || (!o.lagos.empty() && (o.naAgua(mx, mz) || o.naAgua(t.a.x, t.a.z) || o.naAgua(t.b.x, t.b.z) || o.naAgua(t.c.x, t.c.z))))) lado2 = 100.f; // água e margem: até 10 m, acompanha o relevo
           if (maior2 > lado2) {
             const Tri::P ab{(t.a.x + t.b.x) / 2, (t.a.z + t.b.z) / 2}, bc{(t.b.x + t.c.x) / 2, (t.b.z + t.c.z) / 2}, ca{(t.c.x + t.a.x) / 2, (t.c.z + t.a.z) / 2};
             stack.push_back({t.a, ab, ca}); stack.push_back({ab, t.b, bc}); stack.push_back({ca, bc, t.c}); stack.push_back({ab, bc, ca});
@@ -1532,7 +1538,9 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           if (lado2 < 900.f && o.dentroPredio(t.a.x, t.a.z) && o.dentroPredio(t.b.x, t.b.z) && o.dentroPredio(t.c.x, t.c.z)) continue;
           const bool ra = o.naPista(t.a.x, t.a.z, 0.2f), rb = o.naPista(t.b.x, t.b.z, 0.2f), rc = o.naPista(t.c.x, t.c.z, 0.2f);
           if (!water && ra && rb && rc && o.naPista(mx, mz, 0.f)) continue; // inteiro debaixo do asfalto
-          const auto alto = [&](Tri::P q, bool rua) { return Vector3{q.x, ter.height(q.x, q.z) + (rua ? lift - Obra::VALA : lift), q.z}; };
+          const auto fundo = [&](Tri::P q) { return !water && !o.lagos.empty() && o.naAgua(q.x, q.z); };
+          const bool la = fundo(t.a), lb = fundo(t.b), lc = fundo(t.c); if (la && lb && lc) continue; // grama debaixo do lago
+          const auto alto = [&](Tri::P q, bool rua) { return Vector3{q.x, ter.height(q.x, q.z) + (rua ? lift - Obra::VALA : fundo(q) ? lift - Obra::LEITO : lift), q.z}; };
           const Vector3 A = alto(t.a, ra), B = alto(t.b, rb), C = alto(t.c, rc);
           c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
           if (!water) { // árvores espalhadas: ~1 a cada 220 m² (mata: 1 a cada 60 m²)
@@ -1670,8 +1678,8 @@ bool ChunkBuilder::build(ChunkData &c) {
   faixa(13, [&](int tx, int ty) {
     if (TileP t = tile(pmBase, "a", 13, tx, ty)) {
       if (const MVT::Layer *L = t->layer("infrastructure")) limparAerodromo(c, *L, 13, tx, ty, o);
+      if (const MVT::Layer *L = t->layer("water")) buildAreas(c, *L, 13, tx, ty, true, o); // antes da grama: ela precisa saber onde é lago
       if (const MVT::Layer *L = t->layer("land_use")) buildAreas(c, *L, 13, tx, ty, false, o);
-      if (const MVT::Layer *L = t->layer("water")) buildAreas(c, *L, 13, tx, ty, true, o);
       if (const MVT::Layer *L = t->layer("water"); L && !c.mata.empty()) buildCorregos(c, *L, 13, tx, ty);
     }
   });

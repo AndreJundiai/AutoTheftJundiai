@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "raymath.h"
 #include "rlgl.h"
 #include <cmath>
 #include "render/Glsl.hpp"
@@ -17,6 +18,7 @@ inline const char *FS = R"(#version 330
 in vec2 fragTexCoord; in vec4 fragColor;
 uniform sampler2D texture0; uniform float uTime; uniform vec2 uRes; uniform float uBloom; uniform float uLeve; // 1 = Baixo: só a cor (uma leitura por pixel)
 uniform sampler2D uProf; uniform float uAO; uniform vec2 uTela; // oclusão de ambiente (Ultra): profundidade da cena, força, foco da câmera
+uniform vec3 uSol; uniform float uRapido; uniform vec2 uFoco; // sol na tela (x, y) e força dos raios · borrão da velocidade 0..1 · foco (m) e força do desfoque
 out vec4 finalColor;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 // FXAA (versão compacta do algoritmo de Timothy Lottes), em texels da textura da cena
@@ -64,6 +66,23 @@ void main() {
     c = clamp(c + (c - (n1 + n2 + n3 + n4) * 0.25) * 0.55, lo, hi);
   }
   if (uAO > 0.0) c *= oclusao(uv);
+  if (uFoco.y > 0.0) { // cena de conversa: o que está longe do foco perde a nitidez (as reduções da imagem são o borrão)
+    float d = 1.0 / inv(uv), cc = clamp(abs(d - uFoco.x) / max(d, 0.5) - 0.18, 0.0, 1.0) * uFoco.y;
+    vec2 e = vec2(2.5 * cc) / uRes; float n = cc * 2.4;
+    vec3 b = (textureLod(texture0, uv + e, n).rgb + textureLod(texture0, uv - e, n).rgb + textureLod(texture0, uv + vec2(e.x, -e.y), n).rgb + textureLod(texture0, uv + vec2(-e.x, e.y), n).rgb) * 0.25;
+    c = mix(c, b, smoothstep(0.05, 0.3, cc));
+  }
+  if (uRapido > 0.0) { // velocidade: as beiradas borram para fora; o meio, onde está o carro, fica nítido
+    vec2 r = uv - vec2(0.5, 0.52); float k = smoothstep(0.24, 0.62, length(r)) * uRapido;
+    if (k > 0.01) { vec2 p = r * k * 0.035; c = (c + texture(texture0, uv - p).rgb + texture(texture0, uv - p * 2.0).rgb + texture(texture0, uv - p * 3.0).rgb) * 0.25; }
+  }
+  if (uSol.z > 0.0) { // raios de sol: quanto céu aberto há entre este ponto e o sol (folhas e prédios fazem a sombra)
+    vec2 p = (uSol.xy - uv) * 0.085; float dl = length((uSol.xy - uv) * vec2(uRes.x / uRes.y, 1.0)), s = 0.0, a = hash(floor(uv * uRes));
+    if (dl < 1.1) {
+      for (int k = 0; k < 10; k++) { vec2 q = uv + p * (float(k) + a); if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) s += step(inv(q), 0.0022) * (1.0 - float(k) * 0.05); }
+      float f = 1.0 - dl / 1.1; c += vec3(1.0, 0.84, 0.58) * (s * 0.1 * f * f * uSol.z);
+    }
+  }
   if (uBloom > 0.0) { // médias da própria cena (mipmaps): as partes claras vazam para os lados
     vec3 b = max(textureLod(texture0, uv, 3.0).rgb - 0.80, 0.0) + max(textureLod(texture0, uv, 4.5).rgb - 0.72, 0.0) + max(textureLod(texture0, uv, 6.0).rgb - 0.66, 0.0);
     c += b * uBloom;
@@ -79,8 +98,8 @@ void main() {
   float v = smoothstep(0.88, 0.32, length(uv - 0.5));
   finalColor = vec4(iv * mix(0.88, 1.0, v), 1.0);
 })";
-struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false, leve = false; int locLeve = -1; float ao = 0; int locAO = -1, locProf = -1, locTela = -1; float noite = 0.f, fovy = 60.f; }; // noite: o brilho das luzes é mais forte no escuro
-inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locAO = GetShaderLocation(s.sh, "uAO"); s.locProf = GetShaderLocation(s.sh, "uProf"); s.locTela = GetShaderLocation(s.sh, "uTela"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); s.locLeve = GetShaderLocation(s.sh, "uLeve"); }
+struct State { Shader sh{}; RenderTexture2D rt{}; int locTime = -1, locRes = -1, locBloom = -1, w = 0, h = 0; float parte = 1.f; bool bloom = false, leve = false; int locLeve = -1; float ao = 0; int locAO = -1, locProf = -1, locTela = -1, locSol = -1, locRapido = -1, locFoco = -1; Vector3 sol{}; float rapido = 0, foco = 0, desfoca = 0; float noite = 0.f, fovy = 60.f; }; // noite: o brilho das luzes é mais forte no escuro
+inline void load(State &s) { s.sh = LoadShaderFromMemory(nullptr, Glsl::fonte(FS).c_str()); s.locTime = GetShaderLocation(s.sh, "uTime"); s.locRes = GetShaderLocation(s.sh, "uRes"); s.locAO = GetShaderLocation(s.sh, "uAO"); s.locProf = GetShaderLocation(s.sh, "uProf"); s.locTela = GetShaderLocation(s.sh, "uTela"); s.locSol = GetShaderLocation(s.sh, "uSol"); s.locRapido = GetShaderLocation(s.sh, "uRapido"); s.locFoco = GetShaderLocation(s.sh, "uFoco"); s.locBloom = GetShaderLocation(s.sh, "uBloom"); s.locLeve = GetShaderLocation(s.sh, "uLeve"); }
 /** Textura da cena com a profundidade também em textura (a oclusão de ambiente a lê). */
 inline RenderTexture2D comProfundidade(int w, int h) {
   RenderTexture2D t{}; t.id = rlLoadFramebuffer();
@@ -134,6 +153,9 @@ inline void end(State &s, float time) {
   }
   const float ao = s.ao > 0 && s.rt.depth.id && s.parte >= 1.f ? s.ao : 0.f; // com a resolução automática reduzida, desliga
   SetShaderValue(s.sh, s.locAO, &ao, SHADER_UNIFORM_FLOAT);
+  // efeitos de cinema: precisam da profundidade e das reduções (Alto do PC e Ultra, resolução cheia)
+  const bool cinema = ao > 0 && s.bloom; const float sol[3] = {s.sol.x, s.sol.y, cinema ? s.sol.z : 0.f}, rapido = cinema ? s.rapido : 0.f, foco[2] = {s.foco, cinema ? s.desfoca : 0.f};
+  SetShaderValue(s.sh, s.locSol, sol, SHADER_UNIFORM_VEC3); SetShaderValue(s.sh, s.locRapido, &rapido, SHADER_UNIFORM_FLOAT); SetShaderValue(s.sh, s.locFoco, foco, SHADER_UNIFORM_VEC2);
   BeginShaderMode(s.sh);
   if (ao > 0) {
     const float f = 0.5f / std::tan(s.fovy * 0.5f * DEG2RAD), tela[2] = {f * float(s.h) / float(s.w), f};
@@ -142,6 +164,13 @@ inline void end(State &s, float time) {
   // a textura vem de cabeça para baixo; ocupa a tela inteira (ampliada se a cena foi desenhada menor)
   DrawTexturePro(s.rt.texture, fonte(s), Rectangle{0, 0, float(GetScreenWidth()), float(GetScreenHeight())}, Vector2{0, 0}, 0.f, WHITE);
   EndShaderMode();
+}
+/** Onde o sol está na tela (coordenada da textura) e a força dos raios: forte com o sol baixo e de frente, nada à noite, na chuva ou dentro de casa. */
+inline void raios(State &s, const Camera3D &cam, Vector3 dirSol, float forca) {
+  const Vector3 f = Vector3Normalize(Vector3Subtract(cam.target, cam.position)); const float frente = Vector3DotProduct(f, dirSol);
+  s.sol = {0, 0, 0}; if (forca <= 0.f || frente < 0.25f) return;
+  const Vector2 p = GetWorldToScreen(Vector3Add(cam.position, Vector3Scale(dirSol, 1000.f)), cam);
+  s.sol = {p.x / float(GetScreenWidth()), 1.f - p.y / float(GetScreenHeight()), forca * std::fmin(1.f, (frente - 0.25f) * 2.5f)};
 }
 inline void unload(State &s) { if (s.rt.id) UnloadRenderTexture(s.rt); UnloadShader(s.sh); }
 }
