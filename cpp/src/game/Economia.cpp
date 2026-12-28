@@ -10,8 +10,8 @@ bool Economia::carregar(const std::string &arquivo) {
   if (!j.is_object()) { TraceLog(LOG_WARNING, "ATJ: economia.json com erro de escrita"); return false; }
   Economia n;
   try {
-    n.conserto = j.at("conserto"); n.pintura = j.at("pintura"); n.diasGuardados = j.at("diasGuardados");
-    bool certo = n.conserto >= 0 && n.pintura >= 0 && n.diasGuardados > 0;
+    n.conserto = j.at("conserto"); n.pintura = j.at("pintura"); n.diasGuardados = j.at("diasGuardados"); const auto &c = j.at("casaCentro"); n.casaCentro = {c.at("preco"), c.at("missao"), c.at("perto"), c.at("afastado")};
+    bool certo = n.casaCentro.preco > 0 && n.conserto >= 0 && n.pintura >= 0 && n.diasGuardados > 0;
     for (const auto &p : j.at("pecas")) {
       DadosPeca d; d.id = p.at("id"); d.nome = p.at("nome"); d.missao = p.at("missao"); d.preco = p.at("preco").get<std::array<float, NIVEIS>>(); d.fator = p.at("fator").get<std::array<float, NIVEIS>>();
       for (std::size_t k = 0; k < NIVEIS; ++k) certo = certo && d.preco[k] > 0 && d.fator[k] > 0 && d.fator[k] < 2;

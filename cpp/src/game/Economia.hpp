@@ -39,6 +39,7 @@ public:
 
   std::vector<DadosPeca> pecas; std::vector<Negocio> negocios;
   float conserto = 0, pintura = 0; int diasGuardados = 0;
+  struct Casa { float preco = 0; std::string missao, perto; float afastado = 0; } casaCentro; // apartamento à venda: a tantos metros do lugar do Guia, para a porta não cair na parede dele
 
 private:
   static bool valido(int v) { return v >= 0 && v < VEICULOS; }

@@ -15,5 +15,6 @@
     { "id": "mercado", "nome": "Mercado", "preco": 2400, "renda": 560, "missao": "" },
     { "id": "vinicola", "nome": "Vinícola", "preco": 3500, "renda": 850, "missao": "comboio" }
   ],
+  "casaCentro": { "preco": 4200, "missao": "folha_do_prado", "perto": "polytheama", "afastado": 60 },
   "diasGuardados": 3
 }

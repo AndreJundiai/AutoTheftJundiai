@@ -22,6 +22,7 @@ public:
   bool roupaNova = false; // trocou de roupa (o jogo lê e limpa: despista a polícia)
   /** Opção escolhida nos painéis daqui. */
   void escolha(int op, const Vivo &v);
+  bool liberado(const std::string &missao) const { return tudoLiberado || missao.empty() || !feita || feita(quem, missao.c_str()); }
   /** A missão que ainda falta para este negócio; "" = liberado. */
   const std::string &falta(int negocio) const { static const std::string nada; const std::string &m = eco->negocios[std::size_t(negocio)].missao; return liberado(m) ? nada : m; }
   /** Compra o negócio ou recolhe o caixa dele, e escreve o recado. false = nada mudou. */
@@ -29,7 +30,6 @@ public:
   /** Leva as peças compradas para a física do veículo. */
   static void montar(const Economia &e, Vehicle &carro, int indice, Physics &phys);
 private:
-  bool liberado(const std::string &missao) const { return tudoLiberado || missao.empty() || !feita || feita(quem, missao.c_str()); }
   void itens(const Vivo &v, int g);
   Estilo *est = nullptr; Onde onde = ROUPAS; int grupo = 0;
   Economia *eco = nullptr; Feita feita = nullptr; void *quem = nullptr; Vehicle *carro = nullptr; int indice = -1;

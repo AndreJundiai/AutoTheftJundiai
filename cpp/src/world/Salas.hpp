@@ -14,7 +14,8 @@ enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, A
   PORTA_TERMINAL /* daqui em diante quem chama é game/Aeroporto */, GUICHE, FILA, VIGIA, LOJISTA, EMBARQUE, PORTAO, MALA, FREGUES, TRIPULANTE, DESEMBARQUE, N };
 }
 struct Planta {
-  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, N_TIPOS };
+  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, CASA6 /* apartamento do Centro */, N_TIPOS };
+  static constexpr bool ehCasa(int t) { return (t >= CASA1 && t <= CASA5) || t == CASA6; }
   enum Pose : std::uint8_t { EM_PE, SENTADO, DEITADO };
   struct Posto { float x, z, y, yaw; Pose pose; std::uint8_t papel; int no; };
   struct Acao { float x, z, raio; int id; const char *texto; };

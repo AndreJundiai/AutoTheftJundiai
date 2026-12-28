@@ -693,7 +693,7 @@ int main(int argc, char **argv) {
   float tPerseg = 0, minDistPolicia = 1e9f; int maxPolicia = 0, maxTransito = 0, maxPedestres = 0; bool shotPolicia = false;
   bool shotAlto = false, shotCarros = false, shot0 = false, shot1 = false, shot2 = false, fotoNoQuadro = false; bool shotCurva = false, shotMonta = false; float maxAlto = 0; // maxAlto: m acima do relevo (nenhum veículo pode ser arremessado)
   float tMonta = 0;
-  const auto lugarDeTeste = [&](const char *id, float &x, float &z) { // testes: "ponte-torta" (até a vírgula) → onde fica, se já achado
+  const auto lugarDoGuia = [&](const char *id, float &x, float &z) { // "ponte-torta" (até a vírgula) → onde fica, se já achado
     const std::size_t n = std::strcspn(id, ",");
     for (int i = 0; i < int(guia.lugares.size()); ++i) if (const std::string &q = guia.lugares[std::size_t(i)].id; q.size() == n && q.compare(0, n, id, n) == 0) return lugaresIdx.get(i, x, z);
     return false;
@@ -716,6 +716,8 @@ int main(int argc, char **argv) {
   };
   Comercio comercio; comercio.ligar(economia, estilo, [](void *u, const char *id) { const Missions &m = *static_cast<Missions *>(u); const int i = m.indice(id); return i < 0 || m.missao() > i; }, &missoes);
   std::array<std::string, Celular::MAX_NEGOCIOS> liberaNegocio; // título da missão que libera cada negócio, lido uma vez
+  amb.ajuste.precoCentro = economia.casaCentro.preco; amb.centro.comprado = casaSalva.casaCentro; std::array<std::string, N_CARROS> nomeVeiculo; for (std::size_t i = 0; i < nomeVeiculo.size(); ++i) { std::string &n = nomeVeiculo[i]; n = carSpec(tipos[i]).nome; if (n[0] >= 'a' && n[0] <= 'z') n[0] = char(n[0] - 32); amb.veiculo[i] = n.c_str(); }
+  if (const int m = missoes.indice(economia.casaCentro.missao.c_str()); m >= 0) { std::string nome, resumo; missoes.diario(m, nome, resumo); std::snprintf(amb.centro.falta, sizeof amb.centro.falta, "\"%s\"", nome.c_str()); }
   for (std::size_t i = 0; i < economia.negocios.size() && i < liberaNegocio.size(); ++i) if (const int m = missoes.indice(economia.negocios[i].missao.c_str()); m >= 0) { std::string resumo; missoes.diario(m, liberaNegocio[i], resumo); }
   static_assert(N_CARROS <= Economia::VEICULOS); for (int i = 0; i < N_CARROS; ++i) Comercio::montar(economia, carros[i], i, phys);
   // piso desenhado (relevo + calçada/rua) para os personagens
@@ -735,7 +737,7 @@ int main(int argc, char **argv) {
   if (cidade) { guardarCarros(); emCasa.semLugar = true; emCasa.comprada = casaSalva.casa; emCasa.x = casaSalva.casaX; emCasa.z = casaSalva.casaZ; }
   const auto salvarJogo = [&] {
     if (teste || !missoesProntas) return;
-    Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro + viagem.pagoNoVoo(); d.viagem = viagem.salvo(); d.economia = economia.salvo(); d.visual = estilo.salvo(); d.divida = divida; d.dia = dia; d.hora = hora; d.estacao = radio.atual; d.voo = aero.liberado; d.passagem = aero.passagem; d.volume = int(radio.vol * 10.f + 0.5f); d.radio = radio.ligada; d.casa = cidade ? emCasa.comprada : amb.comprada; if (d.casa) { d.casaX = cidade ? emCasa.x : amb.ancoraX(); d.casaZ = cidade ? emCasa.z : amb.ancoraZ(); } d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
+    Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro + viagem.pagoNoVoo(); d.viagem = viagem.salvo(); d.economia = economia.salvo(); d.visual = estilo.salvo(); d.divida = divida; d.dia = dia; d.hora = hora; d.estacao = radio.atual; d.voo = aero.liberado; d.passagem = aero.passagem; d.volume = int(radio.vol * 10.f + 0.5f); d.radio = radio.ligada; d.casa = cidade ? emCasa.comprada : amb.comprada; d.casaCentro = amb.centro.comprado; if (d.casa) { d.casaX = cidade ? emCasa.x : amb.ancoraX(); d.casaZ = cidade ? emCasa.z : amb.ancoraZ(); } d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
     d.decisoes = missoes.decisoes(); d.hospital = std::min(divHosp, divida);
     { char v[256]; int n = std::snprintf(v, sizeof v, "%d", emCasa.tem ? emCasa.ultimo : ultimoCarro ? int(ultimoCarro - carros) : -1); for (int i = 0; i < N_CARROS; ++i) { const Color c = emCasa.tem ? emCasa.cor[i] : carros[i].cor; const float *a = emCasa.tem ? emCasa.dano[std::size_t(i)].data() : carros[i].dano; n += std::snprintf(v + n, sizeof v - std::size_t(n), ";%02x%02x%02x:%d:%d:%d:%d", c.r, c.g, c.b, int(a[0] * 100.f), int(a[1] * 100.f), int(a[2] * 100.f), int(a[3] * 100.f)); } d.veiculos = v; }
     for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) d.visitados |= 1ull << i;
@@ -743,7 +745,8 @@ int main(int argc, char **argv) {
   };
   const auto pagar = [&](float valor, bool doHospital = false) { const float p = std::min(std::max(0.f, dinheiro), valor); dinheiro -= p; divida += valor - p; if (doHospital) divHosp += valor - p; return valor - p; }; // o que faltar vira dívida
   bool pedeRoupa = false;
-  Vivo vivo{vida, dinheiro, hora, dia, player, painel, salas, portas, trans, phys, jornal, toast, sizeof toast, toastT, pedeSalvar, rig.yaw, pedeRoupa};
+  int pedeCarro = -1;
+  Vivo vivo{vida, dinheiro, hora, dia, player, painel, salas, portas, trans, phys, jornal, toast, sizeof toast, toastT, pedeSalvar, rig.yaw, pedeRoupa, pedeCarro};
   Aeroporto::Mundo mundoAero{procurado, ee, guia, lugaresIdx, hosp, mapa.get()};
   const auto entrarNaSala = [&](Planta::Tipo t, float x, float y, float z, float yw) { // tela preta: monta o ambiente embaixo da porta
     fora0 = {x + std::sin(yw) * 0.8f, z + std::cos(yw) * 0.8f, yw}; tombo.cancelar(player, corpos); salas.abrir(t, x, y, z, phys, qualidade == 0 ? 26 : Salas::N, amb.comMorador(t)); multidao.chao = nullptr;
@@ -781,6 +784,7 @@ int main(int argc, char **argv) {
     if (float x, z; aeroNoMapa(x, z)) vai("Aeroporto (viagens)", x, z);
     if (portas.p[1 + Ambientes::A_VENDA].ok) { casaX = portas.p[1 + Ambientes::A_VENDA].x; casaZ = portas.p[1 + Ambientes::A_VENDA].z; }
     if (casaX != 0) vai(amb.comprada ? "Minha casa" : "Casa à venda", casaX, casaZ);
+    if (float x, z; amb.ondeCentro(x, z)) vai(amb.centro.comprado ? "Meu apartamento" : "Apartamento à venda", x, z);
     if (culto.achou() && !culto.fora) vai("Igreja", culto.onde().x, culto.onde().z);
     static const struct { const char *id, *nome; } PUB[] = {{"hospital", "Hospital mais perto"}, {"delegacia", "Delegacia mais perto"}};
     for (const auto &q : PUB) if (float x = player.position().x, z = player.position().z; lugaresIdx.publico(interiores.catalogo().id(q.id), x, z)) vai(q.nome, x, z);
@@ -954,7 +958,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotIgreja.ligado) {
       rotIgreja.quadro(dt, simT, in, dinheiro, hora, player, salas, painel, trans, portas, amb, culto, procurado, *mapa); if (rotIgreja.rastro) { rotIgreja.rastro = false; player.contatos(phys); }
     } else if (testeMapa && rotCasas.ligado) {
-      rotCasas.quadro(dt, simT, in, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa);
+      rotCasas.quadro(dt, simT, in, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa, [&](int i) { const Vector3 a = cars[i]->position(phys), b = player.position(); return std::hypot(a.x - b.x, a.z - b.z); });
     } else if (testeMapa && rotHosp.ligado) {
       rotHosp.quadro(dt, simT, in, vida, dinheiro, divida, hora, dia, player, ee, carros, hosp, salas, painel, trans, portas, phys, *mapa);
     } else if (testeMapa && rotCel.ligado) {
@@ -1122,7 +1126,8 @@ int main(int argc, char **argv) {
       else if (op > 0 && painel.dono >= Comercio::P_OFICINA && painel.dono <= Comercio::P_ITENS) comercio.escolha(op, vivo);
       else if (op > 0 && painel.dono == Culto::P_OFERTA) culto.escolha(op, vivo);
       else if (op > 0 && painel.dono >= Aeroporto::P_PASSAGEM && painel.dono <= Aeroporto::P_VIAGEM) aero.escolha(op, vivo, mundoAero);
-      else if (op > 0) { int entra = -1; amb.escolha(op, vivo, entra); if (entra >= 0) { portaAlvo = entra; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); } }
+      else if (op > 0 && Ambientes::dono(painel.dono)) { int entra = -1; amb.escolha(op, vivo, entra); if (entra >= 0) { portaAlvo = entra; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); } }
+      if (pedeCarro >= 0) { Vehicle *v = pedeCarro < N_CARROS ? cars[pedeCarro] : nullptr; if (trazer(v)) { ultimoCarro = v; vivo.avisar("Seu veículo está na porta, desamassado", 4.f); } else vivo.avisar("Não há rua livre aqui perto para deixar o veículo", 4.f); pedeCarro = -1; }
       if (pedeRoupa) { pedeRoupa = false; comercio.estilo(vivo, Comercio::CASA); }
       if (comercio.roupaNova) { comercio.roupaNova = false; if (procurado.level > 0) policia.disfarcar(); }
       if (!painel.aberto() && !aero.pedeLista && !teste && !toque.on) DisableCursor();
@@ -1588,7 +1593,8 @@ int main(int argc, char **argv) {
     }
     if (mapa && !salas.ativa() && (portasT -= dt) <= 0) { // onde ficam as portas dos ambientes fechados, perto do jogador
       if (cidade) if (const char *b = cidade->bairro(foco.x, foco.z); b && b != bairroAntes && simT > 2.f && toastT <= 0) { std::snprintf(toast, sizeof toast, bairroAntes ? "%s" : "Bem-vindo a %s", bairroAntes ? b : cidade->receita().nome.c_str()); toastT = 4.f; bairroAntes = b; }
-      portasT = 1.f; amb.procurar(foco.x, foco.z, *mapa, grafo, phys, portas); culto.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); aero.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); Portas::Porta &h = portas.p[0]; h.ok = false; const int th = interiores.catalogo().id("hospital"); float bd = 160.f;
+      portasT = 1.f; if (!cidade) { if (!amb.centro.tem) amb.centro.tem = lugarDoGuia(economia.casaCentro.perto.c_str(), amb.centro.x, amb.centro.z), amb.centro.x += amb.centro.tem ? economia.casaCentro.afastado : 0.f; amb.centro.livre = rotCasas.liberaCentro || comercio.liberado(economia.casaCentro.missao); }
+      amb.procurar(foco.x, foco.z, *mapa, grafo, phys, portas); culto.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); aero.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); Portas::Porta &h = portas.p[0]; h.ok = false; const int th = interiores.catalogo().id("hospital"); float bd = 160.f;
       mapa->forEachInterior([&](const InteriorInfo &q) { if (q.tipo != th) return; if (const float d = std::hypot(q.portaX - foco.x, q.portaZ - foco.z); d < bd) { bd = d; h = {Planta::HOSPITAL, q.foraX, q.chaoY, q.foraZ, std::atan2(-q.nx, -q.nz), "[E] entrar no hospital", 0, true}; } });
       if (float hx = foco.x, hz = foco.z, rh = 0; !h.ok && lugaresIdx.publico(th, hx, hz) && std::hypot(hx - foco.x, hz - foco.z) < 160.f && mapa->ready(hx, hz)) if (float cx, cz, cr; grafo.naCalcada(hx, hz, 90.f, cx, cz, cr)) h = {Planta::HOSPITAL, cx, mapa->height(cx, cz), cz, std::atan2(cx - hx, cz - hz), "[E] entrar no hospital", 0, true}; // prédio que não abre no mapa: a porta fica na calçada em frente
     }
@@ -1693,7 +1699,7 @@ int main(int argc, char **argv) {
     }
     if (testeMapa && mapa) { // teste: ATJ_LEVAR=x,z (ou o id de um lugar do Guia, ex.: ponte-torta) leva o jogador a pé para outro lugar do mapa e espera o bloco chegar
       static const char *lv = std::getenv("ATJ_LEVAR"); static float lx = 0, lz = 0; static bool levou = false;
-      if (lv && !levou && simT > 0.3f && (std::sscanf(lv, "%f,%f", &lx, &lz) == 2 || lugarDeTeste(lv, lx, lz))) { player.teleport(RVec3(lx, mapa->height(lx, lz) + (mapa->ready(lx, lz) ? 0.4f : 3.f), lz)); levou = mapa->ready(lx, lz); }
+      if (lv && !levou && simT > 0.3f && (std::sscanf(lv, "%f,%f", &lx, &lz) == 2 || lugarDoGuia(lv, lx, lz))) { player.teleport(RVec3(lx, mapa->height(lx, lz) + (mapa->ready(lx, lz) ? 0.4f : 3.f), lz)); levou = mapa->ready(lx, lz); }
     }
     // teste: pessoas da rua (ATJ_FOTO_PESSOAS=segundos) — câmera ao nível da rua olhando o pedestre mais perto
     // teste: prédios exploráveis (ATJ_FOTO_INTERIORES=segundos) — para até 4 tipos diferentes: fachada e lado de dentro
@@ -1789,7 +1795,7 @@ int main(int argc, char **argv) {
     { // teste: câmera parada em ATJ_OLHO=x,z,altura,giro,inclinação (metros e graus) — comparar o mesmo lugar antes e depois
       static float v[5]; static int nv = -1;
       if (nv < 0) { const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; nv = e ? std::sscanf(e, "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4) : 0;
-        if (float gx, gz; e && *e == '@') { if (!lugarDeTeste(e + 1, gx, gz)) nv = -1; else if (nv = std::sscanf(std::strchr(e, ',') ? std::strchr(e, ',') + 1 : "0,0,2,0,0", "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4); nv == 5) { v[0] += gx; v[1] += gz; } } // "@ponte-torta,dx,dz,altura,giro,inclinação": em volta de um lugar do Guia
+        if (float gx, gz; e && *e == '@') { if (!lugarDoGuia(e + 1, gx, gz)) nv = -1; else if (nv = std::sscanf(std::strchr(e, ',') ? std::strchr(e, ',') + 1 : "0,0,2,0,0", "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4); nv == 5) { v[0] += gx; v[1] += gz; } } // "@ponte-torta,dx,dz,altura,giro,inclinação": em volta de um lugar do Guia
         Vector3 rp; float rh; // "r" no fim: vai para a rua mais perto, com o giro contado a partir dela
         if (nv == 5 && e[std::strlen(e) - 1] == 'r' && mapa && mapa->nearestRoad(v[0], v[1], rp, rh)) { v[0] = rp.x; v[1] = rp.z; v[3] += rh * RAD2DEG; } }
       if (nv == 0 && simT > 1.f) if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strcmp(e, "ponto") == 0 && mapa) { // o ponto de ônibus mais perto, visto da rua
