@@ -376,8 +376,8 @@ void main() {
     float mch = vnoise(P.xz * 0.55 + 9.0); c *= 0.90 + 0.16 * mch; c = mix(c, vec3(0.27, 0.31, 0.14), junta * smoothstep(0.62, 0.80, mch) * 0.75); // manchas e mato nas juntas
     float centro2 = 1.0 - smoothstep(700.0, 900.0, distance(P.xz, centro));
     float stone = 0.82 + hh(floor(P.xz * 9.0)) * 0.18;
-    float wave = aas(0.5, fract((P.x + sin(P.z * 0.55) * 1.4) * 0.28));
-    c = mix(c, mix(vec3(0.08), vec3(0.88, 0.86, 0.82), wave) * stone, centro2);
+    float wx = (P.x + sin(P.z * 1.7) * 0.45) * 0.85, wave = mix(aas(0.62, fract(wx)), 0.38, clamp(fwidth(wx) * 2.2 - 0.25, 0.0, 1.0)); // ondas de ~1,2 m; de longe viram um cinza só, sem chuvisco
+    c = mix(c, mix(vec3(0.62, 0.60, 0.56), vec3(0.17, 0.17, 0.18), wave) * stone * (0.88 + 0.14 * mch), centro2);
   } else if (m < 14.5) { // GRAMA; perto dos prédios (alfa baixo, ver ChunkBuilder::urbanizar) vira quintal de cimento e terra
     float n1 = vnoise(P.xz * 0.045), n2 = vnoise(P.xz * 0.6), n3 = vnoise(P.xz * 5.0), pert = 1.0 - clamp(max(wuv.x, length(fwidth(P.xz))) * 3.0 - 0.2, 0.0, 1.0);
     c = vc * vec3(0.86, 1.02, 0.84) * (0.74 + 0.34 * n1) * (0.88 + 0.20 * n2) * mix(vec3(dot(tx, vec3(0.333))), tx, 0.35);

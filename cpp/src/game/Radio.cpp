@@ -75,7 +75,8 @@ void Radio::botoes(Rectangle *r, float W) { // ◄ [nome] ► − + liga: em cim
 void Radio::desenhar(const Hud::Fontes &f, float W, int apertado, bool toque) const {
   if (est.empty()) return;
   Rectangle r[BOTOES]; botoes(r, W); const float x = r[0].x, w = r[4].x + r[4].width - x; const Estacao &e = est[std::size_t(atual)]; const Color am{255, 212, 0, 255};
-  DrawRectangleRounded({x, r[0].y, w, ALTO}, 0.3f, 8, Color{14, 17, 24, 190});
+  const bool estreita = w < 300.f; // celular: o nome da estação não cabe entre as setas e desce para uma segunda linha
+  DrawRectangleRounded({x, r[0].y, w, ALTO + (estreita ? LINHA : 0.f)}, 0.3f, 8, Color{14, 17, 24, 190});
   for (int i = 0; i < BOTOES; ++i) {
     if (apertado == i + 1) DrawRectangleRounded(r[i], 0.3f, 6, Color{255, 212, 0, 90});
     const float cx = r[i].x + r[i].width * 0.5f, cy = r[i].y + ALTO * 0.5f;
@@ -83,9 +84,9 @@ void Radio::desenhar(const Hud::Fontes &f, float W, int apertado, bool toque) co
     else if (i < 2) { const float d = i ? 1.f : -1.f; Hud::tri({cx - 5 * d, cy - 9}, {cx + 7 * d, cy}, {cx - 5 * d, cy + 9}, WHITE); } // setas e sinais desenhados: a fonte não tem
     else { DrawRectangleRec({cx - 8, cy - 1.5f, 16, 3}, WHITE); if (i == 3) DrawRectangleRec({cx - 1.5f, cy - 8, 3, 16}, WHITE); }
   }
-  const float tx = r[0].x + 46, tw = r[1].x - tx - 4; const Parte *q = tocando(); char a[96], b[128]; std::snprintf(a, sizeof a, "%s %s", e.nome.c_str(), e.freq.c_str());
+  const float tx = r[0].x + (estreita ? 8.f : 46.f), tw = estreita ? w - 16.f : r[1].x - tx - 4, ty = r[0].y + (estreita ? ALTO - 7.f : 5.f); const Parte *q = tocando(); char a[96], b[128]; std::snprintf(a, sizeof a, "%s %s", e.nome.c_str(), e.freq.c_str());
   if (!ligada) std::snprintf(b, sizeof b, "rádio desligado"); else if (tMostra > 0 && tMostra < 4.1f && int(vol * 10.f + 0.5f) != 7) std::snprintf(b, sizeof b, "%s · volume %d", e.genero.c_str(), int(vol * 10.f + 0.5f)); else if (!q) b[0] = 0; else std::snprintf(b, sizeof b, "%s · %s", q->titulo.c_str(), q->artista.c_str());
-  float s = 15; const float la = Hud::largura(f.bold, a, s); if (la > tw) s *= tw / la; Hud::texto(f.bold, a, tx + (tw - Hud::largura(f.bold, a, s)) * 0.5f, r[0].y + 5, s, am, false);
-  s = 13; const float lb = Hud::largura(f.reg, b, s); if (lb > tw) s *= tw / lb; Hud::texto(f.reg, b, tx + (tw - Hud::largura(f.reg, b, s)) * 0.5f, r[0].y + 25, s, Color{226, 230, 236, 255}, false);
+  float s = 15; const float la = Hud::largura(f.bold, a, s); if (la > tw) s *= tw / la; Hud::texto(f.bold, a, tx + (tw - Hud::largura(f.bold, a, s)) * 0.5f, ty, s, am, false);
+  s = 13; const float lb = Hud::largura(f.reg, b, s); if (lb > tw) s *= tw / lb; Hud::texto(f.reg, b, tx + (tw - Hud::largura(f.reg, b, s)) * 0.5f, ty + (estreita ? 17.f : 20.f), s, Color{226, 230, 236, 255}, false);
   if (!toque) Hud::texto(f.reg, "R troca   B liga   , .  volume", x + w * 0.5f - Hud::largura(f.reg, "R troca   B liga   , .  volume", 11) * 0.5f, r[0].y + ALTO + 2, 11, Color{255, 255, 255, 150});
 }

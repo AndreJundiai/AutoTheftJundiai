@@ -9,22 +9,24 @@
 
 namespace {
 const char *VS = R"(#version 330
-in vec3 vertexPosition; in vec3 vertexNormal; uniform mat4 mvp; uniform vec3 uCam; uniform float uProf; out vec3 pos; out vec3 nor;
+in vec3 vertexPosition; in vec3 vertexNormal; uniform mat4 mvp; uniform vec3 uCam; uniform float uProf; out vec3 pos; out vec3 nor; out float alt2;
 void main() {
-  pos = vertexPosition; nor = vertexNormal; vec4 p = mvp * vec4(vertexPosition, 1.0);
+  pos = vertexPosition; nor = vertexNormal; vec3 w = vertexPosition;
+  w.y *= 1.0 + 0.9 * smoothstep(3000.0, 7000.0, distance(w.xz, uCam.xz)); // estilizada: ao longe a serra sobe quase o dobro; de perto, a altura é a real
+  vec4 p = mvp * vec4(w, 1.0); alt2 = w.y;
   // profundidade própria (o plano de corte do mapa da rua é de 2 km): fica logo atrás do ponto em que a névoa já cobre o mapa da rua (uProf);
   // o que o mapa desenha além dali é só branco e gravaria profundidade na frente dos morros
   p.z = uProf * p.w - 0.045; gl_Position = p;
 })";
 const char *FS = R"(#version 330
-in vec3 pos; in vec3 nor; out vec4 finalColor;
+in vec3 pos; in vec3 nor; in float alt2; out vec4 finalColor;
 uniform vec3 uCam; uniform vec3 uHoriz; uniform vec3 uSol; uniform vec3 uSolCor; uniform vec3 uCeu; uniform vec4 uPar; uniform float uMar; uniform float uIni;
 float vn(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f);
   vec4 a = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * 0.1031), b = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * 0.1031);
   vec4 d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33), h = fract((a + b + 2.0 * d) * (a + d));
   return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 void main() {
-  vec3 v = pos - uCam; float d = length(v); if (d < uIni) discard; v /= d; // perto, quem manda é o mapa da rua
+  vec3 v = vec3(pos.x, alt2, pos.z) - uCam; float d = length(v); if (d < uIni) discard; v /= d; // perto, quem manda é o mapa da rua
   vec3 n = normalize(nor);
   float alt = pos.y + uMar, g = vn(pos.xz * 0.011), g2 = vn(pos.xz * 0.034 + 7.0);
   vec3 campo = vec3(0.30, 0.34, 0.16), mata = vec3(0.066, 0.112, 0.056), altaMata = vec3(0.112, 0.140, 0.080), pedra = vec3(0.36, 0.34, 0.31);
@@ -36,7 +38,9 @@ void main() {
   float s = max(dot(v, uSol), 0.0); s *= s; s *= s;
   vec3 h = uHoriz + uSolCor * uPar.x * s;                       // o mesmo horizonte do céu: sem emenda
   float ar = 1.0 - exp(-d / uPar.y);                            // azul da distância
-  float ve = smoothstep(uPar.w + 25.0, uPar.w + 150.0, pos.y) * smoothstep(uIni, uIni + 450.0, d) * (1.0 - uPar.z); // o que é baixo fica na névoa da cidade
+  // a cor entra aos poucos com a distância: a planície sai da névoa da cidade e chega ao pé do morro sem falha (antes só o topo tinha cor e boiava no céu)
+  float nebl = 1.0 - smoothstep(60.0, 330.0, pos.y + 170.0 * (vn(pos.xz * vec2(0.0011, 0.0016)) - 0.5)); // neblina rala nos vales
+  float ve = smoothstep(uIni, uIni + 5500.0, d) * (1.0 - 0.38 * nebl) * (1.0 - uPar.z);
   finalColor = vec4(mix(h, mix(c * luz, h * vec3(0.60, 0.72, 0.84), ar), ve), 1.0);
 })";
 }
@@ -75,7 +79,6 @@ void Serra::montar(const Projection &p) {
       const auto A = static_cast<unsigned short>(i * V + k), B = static_cast<unsigned short>(A + V), C = static_cast<unsigned short>(A + 1), D = static_cast<unsigned short>(B + 1);
       for (const unsigned short u : {A, C, B, B, C, D}) *I++ = u;
     }
-    if (hi < 40.f) { MemFree(m.vertices); MemFree(m.normals); MemFree(m.indices); continue; } // baixo: escondido pela cidade
     q.c = {x0 + float(CEL) * passo / 2, (lo + hi) / 2, z0 + float(CEL) * passo / 2}; q.r = std::hypot(float(CEL) * passo * 0.7072f, (hi - lo) / 2);
     pedacos.push_back(q);
   }
@@ -97,7 +100,7 @@ void Serra::desenhar(const Camera3D &cam, float aspecto, const Luz &l) const {
   constexpr float PERTO = 0.3f, LONGE = 2000.f; // planos de corte do jogo (rlSetClipPlanes)
   const float ini = std::min(l.opaca, 0.97f * LONGE), w = 0.78f * ini;
   Fog::floatu(sh, uIni, ini); Fog::floatu(sh, uProf, (LONGE + PERTO) / (LONGE - PERTO) - 2 * LONGE * PERTO / (LONGE - PERTO) / w + 0.045f / w);
-  const Vector4 par{l.clarao, 11000.f, l.nevoa, std::min(cam.position.y, 120.f)}; SetShaderValue(sh, uPar, &par, SHADER_UNIFORM_VEC4);
+  const Vector4 par{l.clarao, 11000.f, l.nevoa, 0}; SetShaderValue(sh, uPar, &par, SHADER_UNIFORM_VEC4);
   const Vector3 f = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
   const float ty = std::tan(cam.fovy * 0.5f * DEG2RAD), meio = std::atan(ty * std::sqrt(1 + aspecto * aspecto)); // cone que contém a tela
   for (std::size_t i = 0; i < subidos; ++i) {

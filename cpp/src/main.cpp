@@ -683,6 +683,11 @@ int main(int argc, char **argv) {
   float tPerseg = 0, minDistPolicia = 1e9f; int maxPolicia = 0, maxTransito = 0, maxPedestres = 0; bool shotPolicia = false;
   bool shotAlto = false, shotCarros = false, shot0 = false, shot1 = false, shot2 = false, fotoNoQuadro = false; bool shotCurva = false, shotMonta = false; float maxAlto = 0; // maxAlto: m acima do relevo (nenhum veículo pode ser arremessado)
   float tMonta = 0;
+  const auto lugarDeTeste = [&](const char *id, float &x, float &z) { // testes: "ponte-torta" (até a vírgula) → onde fica, se já achado
+    const std::size_t n = std::strcspn(id, ",");
+    for (int i = 0; i < int(guia.lugares.size()); ++i) if (const std::string &q = guia.lugares[std::size_t(i)].id; q.size() == n && q.compare(0, n, id, n) == 0) return lugaresIdx.get(i, x, z);
+    return false;
+  };
   const float scriptStart = std::getenv("ATJ_LEVAR") ? 14.f : testeMapa ? 1.2f : 0.5f; // no mapa: antes, duas fotos (vista do alto e os carros); ATJ_LEVAR: espera os blocos do outro lugar
 
   if (dinheiroSalvo >= 0) { dinheiro = dinheiroSalvo; divida = dividaSalva; divHosp = std::min(divida, casaSalva.hospital); }
@@ -1603,9 +1608,9 @@ int main(int argc, char **argv) {
         fotoNoticiaAgora = true;
       }
     }
-    if (testeMapa && mapa) { // teste: ATJ_LEVAR=x,z leva o jogador a pé para outro lugar do mapa e espera o bloco chegar
+    if (testeMapa && mapa) { // teste: ATJ_LEVAR=x,z (ou o id de um lugar do Guia, ex.: ponte-torta) leva o jogador a pé para outro lugar do mapa e espera o bloco chegar
       static const char *lv = std::getenv("ATJ_LEVAR"); static float lx = 0, lz = 0; static bool levou = false;
-      if (lv && !levou && simT > 0.3f && std::sscanf(lv, "%f,%f", &lx, &lz) == 2) { player.teleport(RVec3(lx, mapa->height(lx, lz) + (mapa->ready(lx, lz) ? 0.4f : 3.f), lz)); levou = mapa->ready(lx, lz); }
+      if (lv && !levou && simT > 0.3f && (std::sscanf(lv, "%f,%f", &lx, &lz) == 2 || lugarDeTeste(lv, lx, lz))) { player.teleport(RVec3(lx, mapa->height(lx, lz) + (mapa->ready(lx, lz) ? 0.4f : 3.f), lz)); levou = mapa->ready(lx, lz); }
     }
     // teste: pessoas da rua (ATJ_FOTO_PESSOAS=segundos) — câmera ao nível da rua olhando o pedestre mais perto
     // teste: prédios exploráveis (ATJ_FOTO_INTERIORES=segundos) — para até 4 tipos diferentes: fachada e lado de dentro
@@ -1701,6 +1706,7 @@ int main(int argc, char **argv) {
     { // teste: câmera parada em ATJ_OLHO=x,z,altura,giro,inclinação (metros e graus) — comparar o mesmo lugar antes e depois
       static float v[5]; static int nv = -1;
       if (nv < 0) { const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; nv = e ? std::sscanf(e, "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4) : 0;
+        if (float gx, gz; e && *e == '@') { if (!lugarDeTeste(e + 1, gx, gz)) nv = -1; else if (nv = std::sscanf(std::strchr(e, ',') ? std::strchr(e, ',') + 1 : "0,0,2,0,0", "%f,%f,%f,%f,%f", v, v + 1, v + 2, v + 3, v + 4); nv == 5) { v[0] += gx; v[1] += gz; } } // "@ponte-torta,dx,dz,altura,giro,inclinação": em volta de um lugar do Guia
         Vector3 rp; float rh; // "r" no fim: vai para a rua mais perto, com o giro contado a partir dela
         if (nv == 5 && std::strchr(e, 'r') && mapa && mapa->nearestRoad(v[0], v[1], rp, rh)) { v[0] = rp.x; v[1] = rp.z; v[3] += rh * RAD2DEG; } }
       if (nv == 0 && simT > 1.f) if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strcmp(e, "ponto") == 0 && mapa) { // o ponto de ônibus mais perto, visto da rua
@@ -1849,7 +1855,8 @@ int main(int argc, char **argv) {
     const auto carroDetalhado = [&](const Vehicle &v) { return Vector3Distance(v.position(phys), cam.position) <= (qualidade == 0 && ee.carro != &v ? 5.f : transito.ajuste.detalheAte); };
     dom.draw(cam.position);
     Ceu::desenhar(ceu, cam, float(GetScreenWidth()) / float(GetScreenHeight()), tc.skyTop, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), clarao, tc.night, simT, qualidade == 0 ? -clima.chuva() : 1.f - 0.55f * clima.chuva());
-    serra.quadro(); if (!cidade) serra.desenhar(cam, float(GetScreenWidth()) / float(GetScreenHeight()), {tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI), tc.ambSky, clarao * 0.4f, tc.night, std::clamp(0.9f * clima.chuva() + 1.1f * neblina, 0.f, 1.f), mapa ? mapa->opaca() : 2000.f});
+    for (int k = semDesenho ? 40 : 1; k > 0; --k) serra.quadro(); // um pedaço por quadro; no teste sem desenho, todos de uma vez
+    if (!cidade) serra.desenhar(cam, float(GetScreenWidth()) / float(GetScreenHeight()), {tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI), tc.ambSky, clarao * 0.4f, tc.night, std::clamp(0.9f * clima.chuva() + 1.1f * neblina, 0.f, 1.f), mapa ? mapa->opaca() : 2000.f});
     bichos.desenhar(cam);
     { // sombra de contato embaixo de pessoas e carros (como o BlobShadows do JS)
       auto chao = [&](float x, float z) { return mapa ? mapa->height(x, z) : 0.f; };

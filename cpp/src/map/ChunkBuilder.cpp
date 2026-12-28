@@ -275,6 +275,34 @@ struct ChunkBuilder::Obra {
     for (const Poly &q : predios) if (q.dentro(x, z)) return &q;
     return nullptr;
   }
+  // grade das pistas (células de 25 m), para perguntar rápido se um ponto cai no asfalto; montada depois das ruas
+  static constexpr float GP = 25.f; static constexpr int NGP = int(ChunkData::SIZE / GP) + 2;
+  std::vector<std::vector<int>> gradePistas; float gx0 = 0, gz0 = 0;
+  void montarPistas(float x0, float z0) {
+    gx0 = x0; gz0 = z0; gradePistas.assign(std::size_t(NGP) * NGP, {});
+    for (std::size_t k = 0; k < pistas.size(); ++k) {
+      const RoadPiece &r = pistas[k]; const float steps = std::max(1.f, std::hypot(r.bx - r.ax, r.bz - r.az) / (GP * 0.5f));
+      for (int s = 0; s <= int(steps); ++s) {
+        const float t = float(s) / steps; const int i = std::clamp(int((r.ax + (r.bx - r.ax) * t - x0) / GP), 0, NGP - 1), j = std::clamp(int((r.az + (r.bz - r.az) * t - z0) / GP), 0, NGP - 1);
+        auto &v = gradePistas[std::size_t(j) * NGP + std::size_t(i)]; if (v.empty() || v.back() != int(k)) v.push_back(int(k));
+      }
+    }
+  }
+  /** Fundo da vala: a parte mais baixa em que a grama ou o relevo passam por baixo do asfalto (o triângulo grande deles corta a lombada e aparecia por cima da pista). */
+  static constexpr float VALA = 0.16f;
+  bool naPista(float x, float z, float pad) const {
+    if (gradePistas.empty()) return false;
+    const int i0 = int((x - gx0) / GP), j0 = int((z - gz0) / GP);
+    for (int j = j0 - 1; j <= j0 + 1; ++j) for (int i = i0 - 1; i <= i0 + 1; ++i) {
+      if (i < 0 || j < 0 || i >= NGP || j >= NGP) continue;
+      for (const int k : gradePistas[std::size_t(j) * NGP + std::size_t(i)]) {
+        const RoadPiece &r = pistas[std::size_t(k)]; const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz;
+        const float t = l2 > 0 ? std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
+        if (std::hypot(x - (r.ax + vx * t), z - (r.az + vz * t)) < r.w * 0.5f + pad) return true;
+      }
+    }
+    return false;
+  }
   std::vector<Vector4> entradas;                                      // da calçada à porta dos lugares exploráveis, (x,z)-(x,z): poste, árvore e banco ficam fora
   bool naEntrada(float x, float z, float folga) const {
     for (const Vector4 &e : entradas) {
@@ -968,12 +996,17 @@ void ChunkBuilder::urbanizar(ChunkData &c, const Obra &o) {
     }
   }
   MeshData &T = c.terrain;
+  constexpr int NT = ChunkData::GRID; constexpr float SPT = ChunkData::SIZE / float(NT - 1); // a malha do relevo passa por baixo das ruas (só o desenho: a física não muda)
+  std::vector<std::uint8_t> vala(std::size_t(NT) * NT, 0);
+  for (int j = 0; j < NT; ++j) for (int i = 0; i < NT; ++i) vala[std::size_t(j) * NT + std::size_t(i)] = o.naPista(c.x0 + float(i) * SPT, c.z0 + float(j) * SPT, 0.f);
   for (std::size_t v = 0; v < T.verts(); ++v) {
     const float fx = std::clamp((T.pos[v * 3] - c.x0) / SP, 0.f, float(N - 1)), fz = std::clamp((T.pos[v * 3 + 2] - c.z0) / SP, 0.f, float(N - 1));
     const int i = std::min(int(fx), N - 2), j = std::min(int(fz), N - 2); const float a = fx - float(i), b = fz - float(j);
     auto G = [&](int ii, int jj) { return float(g[std::size_t(jj) * N + std::size_t(ii)]); };
     const float u = (G(i, j) * (1 - a) + G(i + 1, j) * a) * (1 - b) + (G(i, j + 1) * (1 - a) + G(i + 1, j + 1) * a) * b;
     T.col[v * 4 + 3] = std::uint8_t(255.f - u);
+    const int ti = std::clamp(int(std::lround((T.pos[v * 3] - c.x0) / SPT)), 0, NT - 1), tj = std::clamp(int(std::lround((T.pos[v * 3 + 2] - c.z0) / SPT)), 0, NT - 1);
+    if (vala[std::size_t(tj) * NT + std::size_t(ti)]) T.pos[v * 3 + 1] -= Obra::VALA;
   }
 }
 
@@ -1238,29 +1271,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     }
     o.predios.push_back(std::move(q));
   }
-  // grade das pistas do bloco: a calçada de uma rua não pode cobrir o asfalto de outra (esquinas)
-  constexpr float G = 25.f;
-  const int NG = int(ChunkData::SIZE / G) + 2;
-  std::vector<std::vector<int>> grade(std::size_t(NG) * NG);
-  auto cel = [&](float x, float z) { const int i = std::clamp(int((x - c.x0) / G), 0, NG - 1), j = std::clamp(int((z - c.z0) / G), 0, NG - 1); return std::size_t(j) * NG + i; };
-  for (std::size_t k = 0; k < o.pistas.size(); ++k) {
-    const RoadPiece &r = o.pistas[k];
-    const float steps = std::max(1.f, std::hypot(r.bx - r.ax, r.bz - r.az) / (G * 0.5f));
-    for (int s = 0; s <= int(steps); ++s) { const float t = s / steps; auto &v = grade[cel(r.ax + (r.bx - r.ax) * t, r.az + (r.bz - r.az) * t)]; if (v.empty() || v.back() != int(k)) v.push_back(int(k)); }
-  }
-  auto naPista = [&](float x, float z, float pad) {
-    const int i0 = int((x - c.x0) / G), j0 = int((z - c.z0) / G);
-    for (int j = j0 - 1; j <= j0 + 1; ++j) for (int i = i0 - 1; i <= i0 + 1; ++i) {
-      if (i < 0 || j < 0 || i >= NG || j >= NG) continue;
-      for (int k : grade[std::size_t(j) * NG + i]) {
-        const RoadPiece &r = o.pistas[std::size_t(k)];
-        const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz;
-        const float t = l2 > 0 ? std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
-        if (std::hypot(x - (r.ax + vx * t), z - (r.az + vz * t)) < r.w * 0.5f + pad) return true;
-      }
-    }
-    return false;
-  };
+  const auto naPista = [&](float x, float z, float pad) { return o.naPista(x, z, pad); }; // a calçada de uma rua não pode cobrir o asfalto de outra (esquinas)
   MeshData &W = c.roads;
   const float CW = 2.4f, H = 0.16f; // largura da calçada e altura do meio-fio
   const CityGenerator *const viagem = daCidade(c); const float maisArv = viagem ? viagem->receita().arvoresRua : 1.f, florida = viagem ? viagem->receita().florida : 0.f;
@@ -1509,14 +1520,19 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
             const float ax0 = std::min({t.a.x, t.b.x, t.c.x}), ax1 = std::max({t.a.x, t.b.x, t.c.x}), az0 = std::min({t.a.z, t.b.z, t.c.z}), az1 = std::max({t.a.z, t.b.z, t.c.z});
             for (const Obra::Poly *q : abertos) if (ax1 > q->x0 && ax0 < q->x1 && az1 > q->z0 && az0 < q->z1) lado2 = 16.f;
           }
-          if (std::max({d2(t.a, t.b), d2(t.b, t.c), d2(t.c, t.a)}) > lado2) {
+          const float maior2 = std::max({d2(t.a, t.b), d2(t.b, t.c), d2(t.c, t.a)});
+          if (lado2 > 49.f && maior2 > 49.f && o.naPista(mx, mz, std::sqrt(maior2) * 0.6f)) lado2 = 49.f; // perto de rua: pedaços de até 7 m
+          if (maior2 > lado2) {
             const Tri::P ab{(t.a.x + t.b.x) / 2, (t.a.z + t.b.z) / 2}, bc{(t.b.x + t.c.x) / 2, (t.b.z + t.c.z) / 2}, ca{(t.c.x + t.a.x) / 2, (t.c.z + t.a.z) / 2};
             stack.push_back({t.a, ab, ca}); stack.push_back({ab, t.b, bc}); stack.push_back({ca, bc, t.c}); stack.push_back({ab, bc, ca});
             continue;
           }
           if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue;
           if (lado2 < 900.f && o.dentroPredio(t.a.x, t.a.z) && o.dentroPredio(t.b.x, t.b.z) && o.dentroPredio(t.c.x, t.c.z)) continue;
-          const Vector3 A{t.a.x, ter.height(t.a.x, t.a.z) + lift, t.a.z}, B{t.b.x, ter.height(t.b.x, t.b.z) + lift, t.b.z}, C{t.c.x, ter.height(t.c.x, t.c.z) + lift, t.c.z};
+          const bool ra = o.naPista(t.a.x, t.a.z, 0.2f), rb = o.naPista(t.b.x, t.b.z, 0.2f), rc = o.naPista(t.c.x, t.c.z, 0.2f);
+          if (!water && ra && rb && rc && o.naPista(mx, mz, 0.f)) continue; // inteiro debaixo do asfalto
+          const auto alto = [&](Tri::P q, bool rua) { return Vector3{q.x, ter.height(q.x, q.z) + (rua ? lift - Obra::VALA : lift), q.z}; };
+          const Vector3 A = alto(t.a, ra), B = alto(t.b, rb), C = alto(t.c, rc);
           c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
           if (!water) { // árvores espalhadas: ~1 a cada 220 m² (mata: 1 a cada 60 m²)
             const float ar = std::fabs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z)) * 0.5f;
@@ -1643,6 +1659,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   }
   // ruas antes dos prédios: a porta dos prédios exploráveis fica na fachada virada para a rua mais perto
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmTrans, "t", 14, tx, ty)) if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty, o); });
+  o.montarPistas(c.x0, c.z0);
   if (interiores && dom.ok && dom.regX >= c.x0 && dom.regX < x1 && dom.regZ >= c.z0 && dom.regZ < z1) {
     faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) candidatasCasa(c, *L, 14, tx, ty); });
     std::sort(c.casas.begin(), c.casas.end(), [](const Vector3 &a, const Vector3 &b) { return a.y < b.y; });

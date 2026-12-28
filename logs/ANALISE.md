@@ -1030,3 +1030,19 @@ A conta de "parede" mudou no meio: agora só vale o que barra em duas alturas, a
 - **Correção:** `AllocCounter` compara com as faixas de memória do driver, lidas uma vez; o critério (zero alocação do jogo) e o limite de 30 s são os mesmos.
 - **Vigia:** ao encerrar um teste travado, mostra a pilha da linha principal (`Alloc::ondeParou`).
 - **Para repetir como no GitHub:** `MESA_SHADER_CACHE_DISABLE=true ./testes.sh tudo` → 46 de 46 em 401 s (332 s com o cache). Níveis: rápido 9,4 s, médio 52 s, completo 47 s.
+
+## Rodada 44: melhoria em 6 etapas · etapa 1, diagnóstico e defeitos
+
+**Referência ("original"):** versão publicada `cpp-v77`. Para comparar, os dois binários rodam alternados na mesma máquina (`ATJ_PASSEIO=20`): o tempo absoluto muda de uma hora para outra, a diferença não.
+
+**Onde vai o tempo (carro a 20 m/s, sem placa de vídeo):** 90% ou mais é pintura de pixels (cena, depois tela e sombra). A lógica inteira leva 1,6 ms por quadro. Nenhuma alocação no laço.
+
+| Gravidade | Defeito | Causa | Onde |
+|---|---|---|---|
+| alta | grama por cima do asfalto em cruzamentos do Centro | triângulos de parque com até 30 m cortavam o morro acima da rua | `ChunkBuilder::buildAreas` e `urbanizar`: perto de rua, pedaços de 7 m; o que fica sob a pista desce 16 cm (só o desenho) |
+| alta | Serra do Japi virava ilhas escuras boiando no céu | só o topo tinha cor; o pé do morro e a planície não eram pintados | `world/Serra`: a cor entra com a distância, neblina nos vales, altura quase dobrada ao longe |
+| média | mosaico das calçadas parecia listra de zebra e chuviscava de longe | ondas de 3,5 m em preto puro | `Fog.hpp`: ondas de 1,2 m em cinza de pedra, que viram um tom só ao longe |
+| média | barra do rádio em cima do relógio (PC) | os dois no alto, no centro | `HudJogo`: no carro o relógio e os avisos descem |
+| média | celular: nome da estação ilegível; relógio em cima do velocímetro | barra estreita demais; mesma posição | `Radio::desenhar` (segunda linha) e `HudJogo` |
+
+**FPS, original × etapa 1 (dois pares alternados, quadro médio):** Médio 88,9 e 84,6 → 96,9 e 88,4 ms; Alto 167,7 e 164,3 → 165,0 e 150,5 ms. Fica dentro da variação da máquina: a etapa não acelera nem pesa de forma mensurável.

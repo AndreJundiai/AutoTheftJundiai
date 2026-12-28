@@ -27,7 +27,7 @@ public:
   const Parte *tocando() const { return est.empty() || parte < 0 ? nullptr : &est[std::size_t(atual)].grade[std::size_t(parte)]; }
   float relogio() const { return float(rel); } float noPonto() const { return pos; }
   const Tocador &som() const { return toc; }
-  static void botoes(Rectangle *r, float W); static constexpr float ALTO = 46.f;
+  static void botoes(Rectangle *r, float W); static constexpr float ALTO = 46.f, LINHA = 28.f; // LINHA: a segunda linha da barra na tela estreita
   void desenhar(const Hud::Fontes &f, float W, int apertado, bool toque) const;
 private:
   void achar(int &p, float &onde) const; void link(const char *url, float v);

@@ -64,15 +64,17 @@ void desenhar(const Ctx &c) {
   nOp = 0;
   if (temMissoes) if (const Dialogo *d = missoes.cena()) { desenharCena(fontes, missoes, *d, float(W), float(H), cel, toque.on); return; } // cena: só a conversa na tela
   const Vector3 pp = ee.estado == Estado::DIRIGINDO ? ee.carro->position(phys) : player.position();
+  const float desceRadio = !cel && ee.estado == Estado::DIRIGINDO ? 62.f : 0.f; // no carro a barra do rádio ocupa o alto do centro: relógio e avisos descem
   // relógio (topo, centro): hora do jogo · dia · sol/lua
   {
     const int hh = int(hora), mm = int((hora - hh) * 60.f);
     const char *rel = TextFormat("%02d:%02d  ·  Dia %d", hh, mm, dia);
-    const float tr = cel ? 14.f : 19.f, ch = cel ? 24.f : 32.f, y0 = cel ? H - 30.f - ch : 10.f; // celular: embaixo, no centro
+    const float tr = cel ? 14.f : 19.f, ch = cel ? 24.f : 32.f, y0 = cel ? H - 30.f - ch : 10.f + desceRadio; // celular: embaixo, no centro
     const float lw = Hud::largura(FB, rel, tr) + (cel ? 44 : 58);
-    Hud::cartao(W / 2.f - lw / 2, y0, lw, ch, 170);
-    Hud::texto(FB, rel, W / 2.f - lw / 2 + (cel ? 10 : 14), y0 + (ch - tr) / 2 - 1, tr, RAYWHITE, false);
-    const float ix = W / 2.f + lw / 2 - (cel ? 15 : 20), iy = y0 + ch / 2;
+    const float cx = cel && ee.estado == Estado::DIRIGINDO ? W / 2.f - 48.f : W / 2.f; // no celular o velocímetro fica à direita dele
+    Hud::cartao(cx - lw / 2, y0, lw, ch, 170);
+    Hud::texto(FB, rel, cx - lw / 2 + (cel ? 10 : 14), y0 + (ch - tr) / 2 - 1, tr, RAYWHITE, false);
+    const float ix = cx + lw / 2 - (cel ? 15 : 20), iy = y0 + ch / 2;
     if (c.chuva > 0.15f) { // chovendo: nuvem com três pingos
       const Color nuvem{196, 204, 214, 255};
       DrawCircleV({ix - 4.f, iy - 1.f}, 4.2f, nuvem); DrawCircleV({ix + 1.f, iy - 3.5f}, 5.2f, nuvem); DrawCircleV({ix + 5.5f, iy - 0.5f}, 3.8f, nuvem);
@@ -97,13 +99,13 @@ void desenhar(const Ctx &c) {
   }
   if (c.divida > 0.5f) { const char *q = TextFormat("dívida %s", Hud::reais(c.divida)); const float tm = cel ? 11.f : 13.f; Hud::texto(FB, q, W - (cel ? 18 : 22) - Hud::largura(FB, q, tm), cel ? 72.f : 126.f, tm, Color{255, 140, 110, 255}); }
   if (c.avisoPolicia) { // o que a polícia está fazendo (topo, centro)
-    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 116.f) : c.ee.estado == Estado::DIRIGINDO ? 72.f : (cel ? 18.f : 50.f);
+    const float tm = cel ? 13.f : 16.f, lw = Hud::largura(FB, c.avisoPolicia, tm) + 26, xp = (cel && ee.estado != Estado::DIRIGINDO ? W * 0.66f : W * 0.5f) - lw * 0.5f, yp = c.lugarDentro ? (cel ? 96.f : 116.f + desceRadio) : cel ? (ee.estado == Estado::DIRIGINDO ? 88.f : 18.f) : 50.f + desceRadio;
     DrawRectangleRounded({xp, yp, lw, tm + 14}, 0.4f, 6, Color{20, 34, 70, 215}); DrawRectangleRec({xp + 8, yp + tm + 10, lw - 16, 2}, int(simT * 3) % 2 ? Color{230, 60, 60, 255} : Color{70, 120, 255, 255});
     Hud::texto(FB, c.avisoPolicia, xp + 13, yp + 6, tm, WHITE, false);
   }
   // nome do lugar em que o jogador entrou (prédio explorável)
   if (c.lugarDentro) {
-    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), c.tipoDentro ? Hud::largura(FR, c.tipoDentro, ts) : 0.f) + 36, yp = cel ? 52.f : 62.f;
+    const float tp = cel ? 15.f : 18.f, ts = cel ? 11.f : 13.f, lw = std::fmax(Hud::largura(FB, c.lugarDentro, tp), c.tipoDentro ? Hud::largura(FR, c.tipoDentro, ts) : 0.f) + 36, yp = cel ? 52.f : 62.f + desceRadio;
     Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + (c.tipoDentro ? ts + 20 : 15), 190);
     Hud::textoCentro(FB, c.lugarDentro, W / 2.f, yp + 7, tp, Color{255, 212, 0, 255});
     if (c.tipoDentro) Hud::textoCentro(FR, c.tipoDentro, W / 2.f, yp + 11 + tp, ts, LIGHTGRAY);

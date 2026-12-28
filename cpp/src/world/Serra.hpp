@@ -9,9 +9,9 @@
  * SERRAS NO HORIZONTE: a silhueta real dos morros em volta de Jundiaí (a Serra do Japi fica a uns 12 km da partida),
  * vista de qualquer rua. O mapa da rua só vai até a névoa (centenas de metros); daqui para longe vale esta malha única
  * de 26 × 26 km, no relevo aberto que o jogo já usa (zoom 11, ~70 m por ponto), baixado e montado em segundo plano.
- *  - posição, altura e proporção são as reais; nenhum morro é inventado e nada é ampliado;
+ *  - posição e forma são as reais e nenhum morro é inventado; a mais de 7 km a altura quase dobra (cidade estilizada), de perto é a real;
  *  - a cor vem da altitude (mata, mata de altitude e laje de pedra) e some no azul da distância; chuva e neblina tampam;
- *  - terreno plano não vira malha; fora da câmera não é desenhado. Pouco detalhe de propósito: é paisagem de longe.
+ *  - fora da câmera não é desenhado. Pouco detalhe de propósito: é paisagem de longe.
  */
 class Serra {
 public:
