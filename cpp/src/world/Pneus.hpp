@@ -21,6 +21,7 @@ inline constexpr AjustePneus AJUSTE_PNEUS{};
 class Pneus {
 public:
   static constexpr int M = 220, F = 48, RODAS = 4;
+  float sobraCapo = 0;
   float canto = 0; // 0..1: quanto o pneu está cantando (som)
   void carregar() {
     Image im = GenImageColor(32, 32, BLANK);
@@ -58,6 +59,14 @@ public:
       const auto i = std::size_t(pf); pf = (pf + 1) % F;
       fx[i] = p.x + (sorte() - 0.5f) * 0.3f; fy[i] = p.y + 0.15f; fz[i] = p.z + (sorte() - 0.5f) * 0.3f;
       fvx[i] = vel.x * 0.22f + sorte() - 0.5f; fvz[i] = vel.z * 0.22f + sorte() - 0.5f; fv[i] = A.vidaFumo * (0.7f + 0.3f * sorte()); fq[i] = q; terra[i] = !rua;
+    }
+  }
+  /** Vapor do capô de um carro muito batido na frente: `forca` 0..1. Só visual, na mesma reserva da fumaça. */
+  void capo(Vector3 p, Vector3 vel, float forca, float dt) {
+    for (sobraCapo += dt * 9.f * forca; sobraCapo >= 1.f; sobraCapo -= 1.f) {
+      const auto i = std::size_t(pf); pf = (pf + 1) % F;
+      fx[i] = p.x + (sorte() - 0.5f) * 0.5f; fy[i] = p.y; fz[i] = p.z + (sorte() - 0.5f) * 0.5f;
+      fvx[i] = vel.x * 0.6f + sorte() - 0.5f; fvz[i] = vel.z * 0.6f + sorte() - 0.5f; fv[i] = AJUSTE_PNEUS.vidaFumo; fq[i] = 0.4f + 0.6f * forca; terra[i] = false;
     }
   }
   void solta(int r) { tem[std::size_t(r)] = false; }

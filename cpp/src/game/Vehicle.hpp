@@ -29,6 +29,10 @@ struct AjusteCarro {
   float derrapaExtra = 2.5f;   // graus de esterço além do que o pneu segura na velocidade (mais que isto o carro virava pião)
   float curvaMax = 9.f;       // m/s² de curva que o pneu segura no seco
   float traseira = 1.2f;     // aderência lateral das rodas de trás em relação às da frente: a traseira não ultrapassa a frente
+  float maoTraseira = 0.42f;  // freio de mão: quanto sobra da aderência lateral das rodas de trás (a traseira sai)
+  float maoVolta = 0.45f;     // s para a aderência voltar toda depois de soltar
+  float maoEsterco = 16.f;    // graus a mais de volante com a traseira solta: dá para contraesterçar
+  float rodaMax = 38.f, rodaFreio = 7.f; // graus de derrapagem a partir dos quais o giro é contido, e quanto (1/s): derrapa sem virar pião
   float curvaRe = 0.55f;      // de ré quem esterça é a roda de trás do movimento: metade da curva, senão o carro gira
   float lento = 4.5f, freioLento = 1.6f; // m/s e m/s²: solto no plano, abaixo disto ele vai parando
   float reMax = 8.5f;          // m/s: a ré é uma marcha curta (32 km/h)
@@ -126,6 +130,7 @@ private:
   JPH::RVec3 posA = JPH::RVec3::sZero(), posV = JPH::RVec3::sZero(); // antes do último passo · visível agora
   JPH::Quat rotA = JPH::Quat::sIdentity(), rotV = JPH::Quat::sIdentity();
   float pancada = 0, somaTranco = 0, tTranco = 0; // a mesma batida dura alguns quadros: soma e entrega de uma vez
+  float solta = 0;         // 0..1: quanto a traseira está solta pelo freio de mão
   float tSeta = 0;         // s até a seta desligar sozinha
   JPH::Ref<JPH::VehicleConstraint> vc;
 };

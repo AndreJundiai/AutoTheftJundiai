@@ -95,7 +95,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   pneu->SetObjectLayerFilter(&soChao); vc->SetVehicleCollisionTester(pneu);
   vc->SetCombineFriction([this](JPH::uint roda, float &ao, float &de, const JPH::Body &chao, const JPH::SubShapeID &) { // a conta do Jolt × a pista molhada
     const float k = std::sqrt(chao.GetFriction()) * aderenciaPista; ao = std::sqrt(ao) * k; de = std::sqrt(de) * k;
-    if (roda >= nRodas() / 2) de *= AJUSTE_CARRO.traseira; // a frente escorrega antes: o carro abre a curva em vez de rodar
+    if (roda >= nRodas() / 2) de *= AJUSTE_CARRO.traseira * (1.f - (1.f - AJUSTE_CARRO.maoTraseira) * solta); // a frente escorrega antes: o carro abre a curva em vez de rodar
   });
   phys.sys.AddConstraint(vc);
   phys.sys.AddStepListener(vc);
@@ -130,13 +130,15 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   }
   if (in.estacionado) { solto = fwd = 0; brk = mao = 1.f; }
   freando = in.brake > 0 && fwd >= 0 && brk > 0.1f;
+  // freio de mão andando: a traseira perde aderência de lado e a recupera aos poucos
+  if (!duasRodas(type) && in.handbrake > 0 && vz > 4.f && !in.estacionado) solta = 1.f; else solta = std::max(0.f, solta - dt / aj.maoVolta);
   // volante: suave, e menos esterço quanto mais rápido (32° a 120 km/h seria capotar)
   volante += (in.steer - volante) * std::min(1.f, dt * (duasRodas(type) ? AJUSTE_MOTO.guidao : aj.volanteRapidez));
   if (std::fabs(volante) < 1e-3f) volante = 0;
   float curso = 1.f;
   if (!duasRodas(type)) { // carro: até onde o pneu segura nesta velocidade, mais um pouco (na moto, quem limita é a inclinação)
     const CarSpec &s = carSpec(type); const float entreEixos = s.wheelZ - (s.rodaTras != 0 ? s.rodaTras : -s.wheelZ);
-    const float pneu = std::atan(entreEixos * aj.curvaMax * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra;
+    const float pneu = std::atan(entreEixos * aj.curvaMax * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
     curso = std::min({1.f, 1.f + (aj.estercoRapido / aj.esterco - 1.f) * std::min(1.f, va / 35.f), pneu / aj.esterco});
   } else {
     const CarSpec &s = carSpec(type); const AjusteMoto &am = AJUSTE_MOTO; // esterço que faz a moto deitar o quanto pedimos: v²/(g·R) = tan(inclinação)
@@ -162,6 +164,10 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
     const Vec3 f = q.RotateAxisZ(); const float rola = std::asin(std::clamp((q * Vec3::sAxisX()).GetY(), -1.f, 1.f)); // + = lado esquerdo para cima
     const Vec3 w = bi.GetAngularVelocity(body); const float dw = (-rola * AJUSTE_MOTO.aprumo - w.Dot(f) * AJUSTE_MOTO.aprumoAmort) * std::min(dt, 0.05f);
     bi.SetAngularVelocity(body, w + f * dw);
+  }
+  if (solta > 0 && noChao && dt > 0 && vz > 3.f) { // passou do ponto: segura o giro, a derrapagem continua
+    const float d = std::atan2(local.GetX(), vz) * RAD2DEG, passa = std::fabs(d) - aj.rodaMax; const Vec3 w = bi.GetAngularVelocity(body), cima = q.RotateAxisY(); const float g = w.Dot(cima);
+    if (passa > 0 && g * d < 0) bi.SetAngularVelocity(body, w - cima * (g * std::min(1.f, aj.rodaFreio * std::min(1.f, passa / 12.f) * dt)));
   }
   if (solto > 0 && noChao) bi.AddImpulse(body, q.RotateAxisZ() * (std::clamp(-vz, -solto * dt, solto * dt) * carSpec(type).massKg)); // freio motor
   if (v2 > 4.f && dt > 0) {

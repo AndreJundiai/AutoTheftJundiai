@@ -1063,3 +1063,18 @@ Só o desenho mudou; física, missões e saves não foram tocados.
 - **Já existia:** malhas quantizadas (28 a 36 bytes por vértice), LOD, instâncias, blocos carregados aos poucos, qualidade automática.
 - **Não feito:** árvores de longe como figura plana (impostors); trim sheets.
 - **Não testado:** placa de vídeo e celular de verdade. As metas de 60 e 30 FPS não estão confirmadas.
+
+## Rodada 46: melhoria em 6 etapas · etapa 3, direção, batidas e câmera
+
+| O que mudou | Antes | Agora | Onde |
+|---|---|---|---|
+| Freio de mão | travava as rodas, mas a traseira continuava presa | a traseira perde 58% da aderência de lado e a recupera em 0,45 s; volante abre 16° a mais para contraesterçar; o giro é contido depois de 38° | `AjusteCarro::mao*`, `Vehicle::drive` |
+| Câmera e parede | um raio fino: a quina da tela cortava parede e a câmera pulava em cada poste | esfera de 28 cm; encosta na hora e volta aos poucos | `CameraRig::livreEsfera` |
+| Peso | câmera a distância fixa | arrancada deixa a câmera para trás, freada a traz para perto | `CameraRig::recuo` |
+| Batida forte na frente | só amassava | também sai vapor do capô (só visual: a força do motor não muda) | `Pneus::capo` |
+| Toque | ABAIXA cobria o botão E; botões pequenos de 42 px | ABAIXA/CÂM em cima de BATER/BUZINA; pequenos com 48 px | `ToqueUi::botoes` |
+
+- **Testes novos (`fisica_ladeiras`):** 0,8 s de freio de mão a 60 km/h solta a traseira de 35 a 50 graus, conforme o carro, e ele sai reto depois; a câmera, num beco e junto de um poste, nunca ficou a menos de 28 cm da parede.
+- **FPS, original × etapa 3 (Médio, dois pares alternados):** 74,3 e 75,1 → 67,6 e 65,8 ms.
+- **Já existia:** dano pela velocidade da batida, trânsito que desvia, pedestres que reagem, suspensão, polícia que perde de vista e desiste.
+- **Não testado:** volante e toque num celular de verdade.

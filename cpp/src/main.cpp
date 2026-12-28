@@ -1313,6 +1313,10 @@ int main(int argc, char **argv) {
       Vector3 pr, vr; float desliza = 0;
       if (ee.carro->deslize(phys, r, pr, vr, desliza)) pneus.roda(int(r), pr, desliza, vr, !mapa || RoadGraph::leito(grafo.elevacao(pr.x, pr.z)), clima.chuva(), dt); else pneus.solta(int(r));
     } else pneus.soltaTodas();
+    if (ee.estado == Estado::DIRIGINDO && !duasRodas(ee.carro->type) && ee.carro->dano[0] > 0.65f) { // frente muito batida: sai vapor do capô
+      const CarSpec &e = carSpec(ee.carro->type); const Vector3 f = ee.carro->forward(phys), c = ee.carro->position(phys); const float v = ee.carro->speed(phys);
+      pneus.capo({c.x + f.x * e.halfL * 0.75f, c.y + e.belt, c.z + f.z * e.halfL * 0.75f}, Vector3Scale(f, v), (ee.carro->dano[0] - 0.65f) / 0.35f, dt);
+    }
     pneus.fimDasRodas(dt); Som::pneu(pneus.canto);
     // malha viária refeita só quando um bloco entrou/saiu (quadro de carregamento)
     if (mapa && mapa->version != grafoVer) { const Perfil::Medida med(Perfil::OP_GRAFO); grafoVer = mapa->version; mapa->roadLists(listas); grafo.build(listas); sinais.refazer(grafo, +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }, mapa.get()); mapa->busy = true; }

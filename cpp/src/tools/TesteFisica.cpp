@@ -2,6 +2,7 @@
 // Para cada carro dirigível: segura parado na ladeira, sobe saindo do zero, desce ganhando velocidade, passa o topo da
 // ladeira sem decolar, para em distância plausível e nunca atravessa o chão. No plano: curvas de 18 a 108 km/h sem virar
 // pião, ré curta, freio de mão, e a moto deita na curva e levanta do tombo.
+#include "core/CameraRig.hpp"
 #include "game/Player.hpp"
 #include "game/Vehicle.hpp"
 #include "raymath.h"
@@ -82,6 +83,16 @@ template <class F> void testeCurvas(F &&confere) {
     Curva c = manobra(p, v, 0, {0, 0, 1, 0}, 5); confere(c.vmin < -1.f && c.vmin > (moto ? -3.f : -10.f), nome, "re (m/s)", c.vmin);
     c = manobra(p, v, 0, {0, 1, 1, 0}, 4); confere(c.derrapa < 25.f, nome, "derrapa na re com curva (graus)", c.derrapa);
     c = manobra(p, v, 14, {0, 1, 0, 1}, 2); confere(-c.giro > 40.f, nome, "freio de mao vira (graus)", -c.giro);
+    if (!moto) { // derrapagem: 0,8 s de freio de mão com volante a 60 km/h, depois solta e acelera reto
+      v.teleport(p, 0, 0.8f, 0, 0); for (int k = 0; k < 40; ++k) { v.drive(p, {}, DT); p.step(DT); }
+      p.bodies().SetLinearVelocity(v.body, JPH::Vec3(0, 0, 16.7f)); float maior = 0, fim = 0;
+      for (int k = 0; k < 190; ++k) {
+        v.drive(p, k < 48 ? DriveInput{0, 1, 0, 1} : DriveInput{0.6f, 0, 0, 0}, DT); p.step(DT); v.suavizar(p, 1);
+        const JPH::Vec3 l = p.bodies().GetRotation(v.body).Conjugated() * p.bodies().GetLinearVelocity(v.body); fim = l.Length() > 2.f ? std::fabs(std::atan2(l.GetX(), l.GetZ())) * RAD2DEG : 0; maior = std::max(maior, fim);
+      }
+      confere(maior > 18.f && maior < 75.f, nome, "freio de mao solta a traseira (graus)", maior); confere(fim < 6.f && v.speed(p) > 5.f, nome, "sai da derrapagem reto (graus)", fim);
+      std::printf("         velocidade na saida %.1f m/s\n", double(v.speed(p)));
+    }
     c = manobra(p, v, 20, {0, 1, 1, 0}, 2.5f); confere(c.derrapa < 25.f && c.inclina < 45.f, nome, "freada na curva derrapa (graus)", c.derrapa);
     c = manobra(p, v, 0, {1, 0, 0, 0}, 14); confere(c.vfim > 30.f && c.vfim < 45.f, nome, "velocidade apos 14 s (m/s)", c.vfim);
     c = manobra(p, v, 6, {}, 8); confere(std::fabs(c.vfim) < 0.1f, nome, "solto no plano para sozinho (m/s)", c.vfim);
@@ -110,6 +121,25 @@ template <class F> void testeCurvas(F &&confere) {
       confere(std::fabs(v.right(p).y) < 0.06f, nome, "em pe 3 s depois do tombo", std::fabs(v.right(p).y));
     }
     v.teleport(p, 800.f, -50.f - float(t) * 5, 0, 0);
+  }
+}
+/** Câmera: beco de paredes finas (0,2 m) e um poste no caminho; ela nunca encosta, e a volta é suave. */
+template <class F> void testeCamera(F &&confere) {
+  std::printf("camera contra parede\n");
+  Physics p; laje(p, 0, 0, 0, 200, 0);
+  constexpr struct { float x, z, mx, mz; } W[] = {{1.6f, 0, 0.1f, 12}, {-1.6f, 0, 0.1f, 12}, {0.9f, 14.f, 0.12f, 0.12f}};
+  for (const auto &w : W) p.bodies().CreateAndAddBody(JPH::BodyCreationSettings(new JPH::BoxShape(JPH::Vec3(w.mx, 4.f, w.mz)), JPH::RVec3(w.x, 4.f, w.z), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+  for (const bool carro : {false, true}) {
+    CameraRig c; c.iniciar(0); float perto = 99.f, salto = 0, dAntes = 0;
+    for (int k = 0; k < 1200; ++k) { // anda pelo beco e sai dele girando a câmera
+      c.olhar(0.012f, 0); c.update(DT, carro, {0, 0.05f, -10.f + float(k) * 0.03f}, {0, 0, 1}, carro ? 1.8f : 0.f, true, p, nullptr, nullptr);
+      const Vector3 q = c.cam.position; const float d = Vector3Distance(q, c.cam.target);
+      for (const auto &w : W) perto = std::min(perto, std::hypot(std::max(0.f, std::fabs(q.x - w.x) - w.mx), std::max(0.f, std::fabs(q.z - w.z) - w.mz)));
+      if (k > 60) salto = std::max(salto, d - dAntes);
+      dAntes = d;
+    }
+    confere(perto > 0.2f, "camera", carro ? "no carro: distancia da parede (m)" : "a pe: distancia da parede (m)", perto);
+    confere(salto < 0.8f, "camera", carro ? "no carro: maior recuo em um quadro (m)" : "a pe: maior recuo em um quadro (m)", salto);
   }
 }
 }
@@ -164,7 +194,7 @@ int testeFisica() {
       v.teleport(p, 500.f + t * 10, -50, 0, 0);
     }
   }
-  testeCurvas(confere); testePulo(confere);
+  testeCurvas(confere); testePulo(confere); testeCamera(confere);
   { // telas rápidas: a física anda a 60 Hz; o que se vê tem de andar por igual em cada quadro (Vehicle::suavizar)
     std::printf("movimento por quadro a 16 m/s (maior diferenca para o quadro ideal, em %%)\n");
     Physics p; laje(p, 0, 0, 0, 400, 0);

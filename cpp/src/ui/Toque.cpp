@@ -11,14 +11,14 @@ namespace ToqueUi {
 BotoesToque botoes() {
   const float W = uiW(), H = uiH();
   BotoesToque b{};
-  b.rE = 39; b.rM = 29; b.rT = 21;                                   // 78, 58 e 42 px (como no JS)
+  b.rE = 39; b.rM = 29; b.rT = 24;                                   // 78, 58 e 48 px
   const float col2 = W - 22 - b.rE, col1 = W - 22 - 2 * b.rE - 14 - b.rM;
   b.e = {col2, H - 26 - b.rE};
   b.taxi = {col1, H - 26 - b.rM};
   b.freio = {col1, H - 26 - 2 * b.rM - 14 - b.rM};
   b.buzina = {col1 - 2 * b.rM - 14, H - 26 - b.rM};                 // à esquerda do TÁXI (o alto da direita é do minimapa e do GUIA)
   b.guia = {W - 14 - b.rT, 234 + b.rT};                              // abaixo do minimapa (topo, direita)
-  b.camera = {b.guia.x, b.guia.y + 2 * b.rT + 12};                   // embaixo do GUIA
+  b.camera = {b.buzina.x, b.freio.y};                                // em cima da BUZINA/BATER (embaixo do GUIA ela cobria o botão E)
   b.pausa = {W - 194, 188};                                          // à esquerda do minimapa, longe do PULAR
   b.notas = {b.pausa.x, b.pausa.y - 2 * b.rT - 10};                    // em cima do MENU: caderno da fofoca
   b.cel = {b.notas.x, b.notas.y - 2 * b.rT - 10};                      // em cima do NOTAS: celular do personagem
