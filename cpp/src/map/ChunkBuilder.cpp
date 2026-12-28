@@ -5,6 +5,7 @@
 #include "map/ChunkBuilder.hpp"
 #include "viagem/CityGenerator.hpp"
 #include "map/Cenario.hpp"
+#include "map/Marcos.hpp"
 #include "map/Fachada.hpp"
 #include "map/Mobiliario.hpp"
 #include "map/MapConfig.hpp"
@@ -692,6 +693,16 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         }
       const std::string tudo = nome + " " + cats;
       const std::string gid = lugarGuia >= 0 && guia ? guia->lugares[std::size_t(lugarGuia)].id : std::string();
+      if (gid == "ponte-torta") { // o contorno do mapa é o da própria ponte: arco de tijolo no lugar de um prédio
+        bool ela = false; for (const PlaceInfo &pl : c.places) ela |= pl.lugar == lugarGuia && (bp.dentro(pl.x, pl.z) || std::hypot(pl.x - mx, pl.z - mz) < 8.f);
+        if (ela) {
+          float rx = mx, rz = mz; const float d = ruaPerto(mx, mz, rx, rz), l = std::max(0.1f, std::hypot(rx - mx, rz - mz)), k = (d < 13.f ? -11.f : 11.f) / l;
+          for (PlaceInfo &pl : c.places) if (pl.lugar == lugarGuia) { pl.x = std::clamp(mx + (rx - mx) * k, c.x0 + 1.f, x1 - 1.f); pl.z = std::clamp(mz + (rz - mz) * k, c.z0 + 1.f, z1 - 1.f); } // a placa sai de dentro do arco
+          float chao = 0; for (const Vector3 &p : pts) chao += ter.height(p.x, p.z) / float(pts.size());
+          Marcos::ponteTorta(dupla(c), o.cv, o.ci, poly, chao); o.vazios.push_back({mx, 14.f, mz});
+          TraceLog(LOG_INFO, "ATJ: Ponte Torta erguida em %.0f, %.0f", double(mx), double(mz)); continue;
+        }
+      }
       const bool igreja = tem(tudo, {"igreja", "paroquia", "capela", "catedral", "santuario", "church", "religious", "place_of_worship", "mosteiro"}) || gid == "catedral";
       const bool catedral = gid == "catedral" || tem(tudo, {"catedral", "desterro"});
       const bool torreApto = tem(nome, {"edificio ", "ed. ", "residencial ", "torre ", "apartamentos", "flat ", "condominio edificio"});
@@ -1231,6 +1242,41 @@ void ChunkBuilder::posto(ChunkData &c, Obra &o, const std::vector<Vector3> &pts,
 }
 
 // ---------------- terminal de ônibus: plataforma coberta ----------------
+/** AJUSTE DOS VINHEDOS (dados). */
+struct AjusteVinhedo { int porLugar = 6, porBloco = 14, fileiras = 7; float comp = 30.f, passo = 2.6f, raio = 260.f, desnivel = 7.f; };
+static constexpr AjusteVinhedo AJUSTE_VINHEDO{};
+void ChunkBuilder::vinhedos(ChunkData &c, Obra &o) {
+  const AjusteVinhedo &A = AJUSTE_VINHEDO; std::vector<Vector2> feitos; const std::size_t n = c.places.size();
+  const float meiaL = float(A.fileiras - 1) * A.passo * 0.5f + 1.2f, meiaC = A.comp * 0.5f + 1.2f;
+  for (std::size_t i = 0; i < n && int(feitos.size()) < A.porBloco; ++i) {
+    const PlaceInfo &pl = c.places[i]; const bool rota = pl.lugar >= 0 && guia && guia->lugares[std::size_t(pl.lugar)].id == "rota-vinho";
+    if (!rota && pl.real.find("vinicola") == std::string::npos && pl.real.find("adega") == std::string::npos && pl.categoria.find("winery") == std::string::npos && pl.categoria.find("vineyard") == std::string::npos) continue;
+    if (std::hypot(pl.x - cxJ, pl.z - czJ) < 2500.f) continue; // adega do Centro é loja, não sítio
+    int meus = 0;
+    for (float raio = 28.f; raio < A.raio && meus < A.porLugar; raio += 22.f) for (int a = 0; a < 14 && meus < A.porLugar; ++a) {
+      const float g = float(a) * 0.4488f + raio * 0.013f, x = pl.x + std::cos(g) * raio, z = pl.z + std::sin(g) * raio;
+      if (x < c.x0 + 24 || z < c.z0 + 24 || x > c.x0 + ChunkData::SIZE - 24 || z > c.z0 + ChunkData::SIZE - 24) continue;
+      bool livre = true; for (const Vector2 &q : feitos) livre &= std::hypot(q.x - x, q.y - z) > 34.f;
+      if (!livre) continue;
+      const float hx = ter.height(x + 6.f, z) - ter.height(x - 6.f, z), hz = ter.height(x, z + 6.f) - ter.height(x, z - 6.f), hl = std::hypot(hx, hz);
+      const float ux = hl > 0.05f ? -hz / hl : 1.f, uz = hl > 0.05f ? hx / hl : 0.f; // fileiras em curva de nível
+      float lo = 1e9f, hi = -1e9f;
+      for (float u = -meiaC; u <= meiaC + 0.1f && livre; u += meiaC * 0.25f) for (float v = -meiaL; v <= meiaL + 0.1f; v += meiaL * 0.25f) {
+        const float px = x + ux * u - uz * v, pz = z + uz * u + ux * v, h = ter.height(px, pz); lo = std::min(lo, h); hi = std::max(hi, h);
+        if (hi - lo > A.desnivel || o.naPista(px, pz, 4.f) || o.dentroPredio(px, pz) || o.naAgua(px, pz)) { livre = false; break; }
+      }
+      if (!livre) continue;
+      feitos.push_back({x, z}); ++meus;
+      for (int k = 0; k < A.fileiras; ++k) for (int s = 0; s < 3; ++s) { // três pedaços por fileira: acompanha o morro
+        const float v = (float(k) - float(A.fileiras - 1) * 0.5f) * A.passo, u0 = A.comp * (float(s) / 3.f - 0.5f), u1 = u0 + A.comp / 3.f;
+        const auto P = [&](float u) { const float px = x + ux * u - uz * v, pz = z + uz * u + ux * v; return Vector3{px, ter.height(px, pz), pz}; };
+        Marcos::fileiraDeUva(dupla(c), P(u0), P(u1), std::uint32_t(std::int64_t(x * 7.f + z * 3.f)) + std::uint32_t(k * 31 + s));
+      }
+      for (float u = -A.comp * 0.5f; u <= A.comp * 0.5f; u += 6.f) for (float v = -meiaL + 3.f; v < meiaL; v += 6.f) o.vazios.push_back({x + ux * u - uz * v, 5.f, z + uz * u + ux * v}); // sem árvore no meio
+    }
+  }
+  if (!feitos.empty()) TraceLog(LOG_INFO, "ATJ: vinhedos: %d no bloco (%.0f, %.0f)", int(feitos.size()), double(c.x0), double(c.z0));
+}
 void ChunkBuilder::terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista) {
   const std::size_t n = c.places.size();
   for (std::size_t i = 0; i < n; ++i) {
@@ -1282,6 +1328,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   const CityGenerator *const viagem = daCidade(c); const float maisArv = viagem ? viagem->receita().arvoresRua : 1.f, florida = viagem ? viagem->receita().florida : 0.f;
   int nArv = 0, nPoste = 0, viaPoste = -1, naFrente = 0;
   terminais(c, o, naPista);
+  if (!viagem) vinhedos(c, o);
   float andouMob = 20.f; // metros de calçada desde o último banco, orelhão, hidrante…
   float andou = 1e9f; bool temUlt = false; Vector3 ultPoste{};
   std::uint64_t lote = 0;

@@ -1094,3 +1094,14 @@ Só o desenho mudou; física, missões e saves não foram tocados.
 - **FPS, original × etapa 4 com tudo ligado (Alto, dois pares alternados):** 139,3 e 143,4 → 124,3 e 120,4 ms.
 - **Já existia:** PBR com relevo e aspereza por material, céu e pôr do sol por código, janelas, postes e faróis acesos, oclusão de ambiente, asfalto molhado com reflexo do céu e das lâmpadas, brilho e tratamento de cor, mato e folhas instanciados.
 - **Não testado:** placa de vídeo de verdade.
+
+## Rodada 48: melhoria em 6 etapas · etapa 5, Jundiaí
+
+| O que | Antes | Agora | Onde |
+|---|---|---|---|
+| Ponte Torta | um prédio genérico, torto, com telhado | arco de tijolo aparente erguido sobre o contorno que vem do mapa, com aduelas, mureta e rufo; dá para passar por baixo; a placa saiu de dentro dela | `map/Marcos::ponteTorta` |
+| Rota da Uva e do Vinho | pasto vazio | parreirais em espaldeira, em curva de nível, com mourões, folhas e cachos; só onde o terreno está livre, em volta das vinícolas e adegas que o mapa traz | `Marcos::fileiraDeUva`, `ChunkBuilder::vinhedos` |
+
+- **As alturas da ponte são estimadas** (6 m no meio, vão de até 10 m): não encontrei medida oficial. O contorno é o do mapa.
+- **Já existia:** Serra do Japi com neblina (refeita na etapa 1), Parque da Uva, Fepasa em tijolo, Anhanguera, ladeiras, ipês, postes com fiação, padarias, botecos e ônibus, tudo com nomes fictícios.
+- **Testes:** 46 de 46.

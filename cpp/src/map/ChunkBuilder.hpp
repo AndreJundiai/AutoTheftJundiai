@@ -132,6 +132,8 @@ private:
   void candidatasCasa(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   /** Terminais de ônibus: o mapa só tem o nome e o ponto; a plataforma coberta vai no vão livre mais perto. */
   void terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista);
+  /** Parreirais em volta das vinícolas e adegas do mapa, onde há terreno livre (map/Marcos). */
+  void vinhedos(ChunkData &c, Obra &o);
   /** Mata, lajedos e córregos da serra (world/Serra cuida do horizonte): polígonos de cobertura do Overture. */
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);

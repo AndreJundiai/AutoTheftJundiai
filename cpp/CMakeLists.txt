@@ -113,6 +113,7 @@ set(ATJ_SRC
   src/map/Terrain.cpp
   src/map/ChunkBuilder.cpp
   src/map/Cenario.cpp
+  src/map/Marcos.cpp
   src/map/Fachada.cpp
   src/map/Mobiliario.cpp
   src/world/Clima.cpp
