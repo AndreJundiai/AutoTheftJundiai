@@ -3,7 +3,7 @@ import { cached } from '../core/TileCache.js';
 import { hyp } from '../core/math.js';
 
 /**
- * RELEVO REAL DE JUNDIAÍ (ladeiras e morros), sem mexer na física.
+ * RELEVO REAL DE JUNDIAÍ (ladeiras e morros). A dinâmica do carro amostra as alturas dos pneus.
  *
  * A lógica do jogo (Rapier, colisões, trânsito, pedestres) continua num plano y = 0. O relevo é
  * uma DEFORMAÇÃO NA HORA DE DESENHAR: todo vértice de todo material do three.js sobe pela altura

@@ -1,7 +1,7 @@
 import { makeHuman, animateHuman, ANDRE_LOOK } from '../entities/Human.js';
 import { makeRealHuman, animateRealHuman, realHumanReady } from '../entities/RealHuman.js';
 import { driveArcade } from './Vehicle.js';
-import { lerpAngle, hyp } from '../core/math.js';
+import { lerpAngle, hyp, angleDiff, clamp } from '../core/math.js';
 
 // André: anda a pé (character controller Rapier) ou dirige um Vehicle.
 export class Player {
@@ -11,19 +11,22 @@ export class Player {
     // André realista (modelo escaneado); se não carregar, usa o boneco simples
     this.real = realHumanReady() ? makeRealHuman(null) : null;
     this.mesh = this.real ? this.real.root : makeHuman(ANDRE_LOOK, true);
+    this.mesh.rotation.order = 'YXZ';
+    this.baseHeight = this.mesh.scale.y;
     this.mesh.position.set(x, 0.05, z);
     scene.add(this.mesh);
     this.body = phys.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0.05, z));
     this.collider = phys.world.createCollider(R.ColliderDesc.capsule(0.6, 0.3).setTranslation(0, 0.9, 0), this.body);
     this.ctrl = phys.world.createCharacterController(0.02);
     this.ctrl.enableSnapToGround(0.4);
-    this.vy = 0;
+    this.vx = this.vz = this.vy = this.gait = 0;
+    this.grounded = true;
+    this.jumpBuffer = this.landing = this.lean = 0;
     this.health = 100;
     this.vehicle = null;
     this.phase = 0;
     this.heading = 0;
     this.footSpeed = 0;
-    this.grounded = true;
     this.hasBriefcase = false;
     this.hasGroceries = false;
     this.money = 150;
@@ -35,7 +38,9 @@ export class Player {
     if (this.vehicle) this.exitVehicle();
     this.phys.teleport(this.body, x, 0.05, z);
     this.mesh.position.set(x, 0.05, z);
-    this.vy = 0;
+    this.vx = this.vz = this.vy = this.gait = 0;
+    this.grounded = true;
+    this.jumpBuffer = this.landing = this.lean = 0;
   }
 
   updateFoot(dt, input, yaw) {
@@ -50,9 +55,16 @@ export class Player {
     const push = Math.min(1, l);
     const sp = ax.active ? (push > 0.9 ? 6 : 1.2 + push * 2.4) : input.down('ShiftLeft', 'ShiftRight') ? 6 : 3.2;
     // aceleração suave (sem ir de 0 a 100% num quadro)
-    this.vx = (this.vx || 0) + (mx * sp - (this.vx || 0)) * Math.min(1, 10 * dt);
-    this.vz = (this.vz || 0) + (mz * sp - (this.vz || 0)) * Math.min(1, 10 * dt);
-    if (this.grounded && input.hit('Space')) this.vy = 6;
+    const response = 1 - Math.exp(-(this.grounded ? (push ? 11 : 16) : 3) * dt);
+    this.vx += (mx * sp - this.vx) * response;
+    this.vz += (mz * sp - this.vz) * response;
+    // Memoriza um salto apertado pouco antes do contato com o chão.
+    this.jumpBuffer = input.hit('Space') ? 0.13 : Math.max(0, this.jumpBuffer - dt);
+    const wasGrounded = this.grounded;
+    if (this.grounded && this.jumpBuffer > 0) {
+      this.vy = 6;
+      this.jumpBuffer = 0;
+    }
     else if (!this.grounded) this.vy -= 20 * dt;
     else this.vy = Math.min(this.vy, -1);
     const D = (this._d ??= { x: 0, y: 0, z: 0 }); // deslocamento do quadro, reaproveitado
@@ -65,15 +77,29 @@ export class Player {
       this.grounded = true;
     }
     this.mesh.position.set(res.pos.x, res.pos.y, res.pos.z);
-    const real = hyp(this.vx, this.vz), moving = real > 0.25;
-    this.footSpeed = real;
-    if (moving) { this.heading = lerpAngle(this.heading, Math.atan2(this.vx, this.vz), 12 * dt); this.phase += dt * (real > 4.5 ? 9.5 : 1.8 * real); }
-    this.mesh.rotation.y = this.heading;
-    if (this.real) animateRealHuman(this.real, dt, moving ? real : 0);
-    else animateHuman(this.mesh, this.phase, !moving ? 0 : real > 4.5 ? 1 : 0.6);
+    // Passos seguem a distância realmente percorrida após deslizar nas paredes.
+    const distance = hyp(res.moved.x, res.moved.z);
+    this.footSpeed = dt > 0 ? Math.min(6, distance / dt) : 0;
+    if (!wasGrounded && this.grounded && this.vy < -2) this.landing = Math.min(1, -this.vy / 7);
+    this.landing *= Math.exp(-9 * dt);
+    const prevHeading = this.heading;
+    if (this.footSpeed > 0.15) {
+      this.heading = lerpAngle(this.heading, Math.atan2(res.moved.x, res.moved.z), 1 - Math.exp(-13 * dt));
+    }
+    const turn = angleDiff(prevHeading, this.heading) / Math.max(0.001, dt);
+    const lean = clamp(-turn * this.footSpeed * 0.005, -0.13, 0.13);
+    this.lean += (lean - this.lean) * (1 - Math.exp(-10 * dt));
+    this.mesh.rotation.set(0.015 * this.gait + 0.12 * this.landing, this.heading, this.lean);
+    this.mesh.scale.y = this.baseHeight * (1 - 0.055 * this.landing);
+    const walk = this.grounded ? this.footSpeed : 0;
+    this.gait += (walk - this.gait) * (1 - Math.exp(-14 * dt));
+    this.phase += walk * dt * 1.7;
+    if (this.real) animateRealHuman(this.real, dt, this.gait);
+    else animateHuman(this.mesh, this.phase, Math.min(1, this.gait * 0.19));
   }
 
   enterVehicle(v) {
+    v.setDriver(true);
     this.vehicle = v;
     this.mesh.visible = false;
     this.collider.setEnabled(false);
@@ -86,7 +112,9 @@ export class Player {
     const spots = [[-fz * 2.2, fx * 2.2], [fz * 2.2, -fx * 2.2], [-fx * 3.4, -fz * 3.4], [fx * 3.4, fz * 3.4]];
     const [ox, oz] = spots.find(([a, b]) => !insideBuilding(v.pos.x + a, v.pos.z + b)) || spots[0];
     this.vehicle = null;
-    v.speed = v.lat = 0;
+    v.speed = v.lat = v.vx = v.vz = 0;
+    v.setDriver(false);
+    v.resetDynamics();
     this.mesh.visible = true;
     this.collider.setEnabled(true);
     this.teleport(v.pos.x + ox, v.pos.z + oz);

@@ -11,9 +11,9 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 // vinheta, bloom forte nas luzes e desfoque radial em alta velocidade. Tudo num passe só (barato).
 // uIV = 0 volta ao visual quente "San Andreas" de antes.
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHaze: { value: 0 }, uWarm: { value: 1 }, uIV: { value: 1 }, uSpeed: { value: 0 }, uGrain: { value: 1 }, uRes: { value: new THREE.Vector2(1280, 720) } },
+  uniforms: { tDiffuse: { value: null }, uRain: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uWarm: { value: 1 }, uIV: { value: 1 }, uSpeed: { value: 0 }, uGrain: { value: 1 }, uRes: { value: new THREE.Vector2(1280, 720) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime, uHaze, uWarm, uIV, uSpeed, uGrain; uniform vec2 uRes; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uRain, uNight, uTime, uHaze, uWarm, uIV, uSpeed, uGrain; uniform vec2 uRes; varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){
       vec2 uv = vUv;
@@ -36,15 +36,17 @@ const GradeShader = {
       sa = (sa - 0.5) * 1.06 + 0.5;
       // visual GTA IV: dessatura, claros dourados, sombras frias, curva de filme
       vec3 iv = mix(vec3(l), c, 0.66);
-      iv *= vec3(1.07, 1.0, 0.84);
+      // Compensa a dominante amarela à noite e preserva detalhes sob chuva.
+      iv *= mix(vec3(1.035, 1.0, 0.94), vec3(0.92, 1.0, 1.085), max(uRain, uNight));
+      iv += vec3(0.022, 0.032, 0.05) * (1.0 - smoothstep(0.0, 0.42, l)) * (uRain + uNight);
       iv = mix(iv, iv * vec3(0.86, 0.97, 1.02), (1.0 - smoothstep(0.0, 0.45, l)) * 0.55);
       iv = clamp(iv, 0.0, 1.0);
       iv = mix(iv, iv * iv * (3.0 - 2.0 * iv), 0.45);  // curva em S de filme: mais contraste nos meios-tons
       iv = pow(iv, vec3(1.1)) * 0.96 + 0.015;          // um pouco mais escuro e pretos levemente "lavados" (película)
       c = mix(sa, iv, uIV);
       // granulação de película (muda a cada quadro)
-      c += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.045 * uGrain * uIV;
-      float v = smoothstep(mix(0.95, 0.85, uIV), 0.32, length(vUv - 0.5)); // vinheta
+      c += (hash(uv * uRes + fract(uTime * 7.13) * 91.7) - 0.5) * 0.021 * uGrain * uIV;
+      float v = 1.0 - smoothstep(0.32, mix(0.95, 0.85, uIV), length(vUv - 0.5)); // vinheta
       gl_FragColor = vec4(c * mix(mix(0.78, 0.68, uIV), 1.0, v), 1.0);
     }`,
 };
@@ -75,7 +77,9 @@ export class PostFX {
     this.composer.setPixelRatio(pixelRatio);
   }
   setSize(w, h) { this.composer.setSize(w, h); this.grade.uniforms.uRes.value.set(w, h); }
-  render(time, haze, speed = 0) {
+  render(time, haze, speed = 0, rain = 0, night = 0) {
+    this.grade.uniforms.uRain.value = rain;
+    this.grade.uniforms.uNight.value = night;
     this.grade.uniforms.uTime.value = time;
     this.grade.uniforms.uHaze.value = haze;
     const sp = this.blur ? Math.min(1, Math.max(0, (Math.abs(speed) - 14) / 22)) : 0; // a partir de ~50 km/h

@@ -31,6 +31,7 @@ export class Clock {
   get night() { return this.hour < 6 || this.hour >= 19; }
 
   update(dt) {
+    this.g.skyDome.material.uniforms.uWind.value += dt * (0.00072 + 0.0013 * this.rain);
     this.hour += (dt * 24) / (DAY_MINUTES * 60);
     if (this.hour >= 24) { this.hour -= 24; this.day++; this.g.onNewDay?.(this.day); }
     // clima: a cada 2–5 minutos decide se vai chover
@@ -71,14 +72,15 @@ export class Clock {
     u.uSun.value.copy(tc.sun).multiplyScalar(1 - 0.8 * r);
     u.uSunDir.value.copy(g.sunDir);
     u.uNight.value = tc.night;
+    u.uRain.value = r;
     uniforms.uNight.value = tc.night;
     uniforms.uSky.value.copy(tc.horizon).lerp(tc.skyTop, 0.35);
-    uniforms.uWet.value = 0.3 + r * 0.7;
+    uniforms.uWet.value = 0.08 + r * 0.92;
     setFurnitureNight(tc.night > 0.5);
-    setCarLightsNight(tc.night);     // faróis, lanternas e feixes de luz
+    setWetRoad(r);
+    setCarLightsNight(Math.max(tc.night, 0.58 * r));     // faróis, lanternas e feixes de luz
     g.landmarks?.setNight(tc.night); // letreiros dos mercados (Tauste 24 h brilha mais)
     g.domModel?.setNight(tc.night);   // letreiro e vitrine do Dom Olívio
-    setWetRoad(r);
     g.hour = this.hour;
     g.night = this.night;
     g.haze = !g.night && this.hour >= 10 && this.hour <= 16 && r < 0.1 ? 1 : 0;

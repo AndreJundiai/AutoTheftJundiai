@@ -1,3 +1,5 @@
+import { runningGear, rollWheels } from '../render/RunningGear.js';
+import { sampleRoad, stepCar } from '../physics/VehicleDynamics.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, quatY, hyp } from '../core/math.js';
@@ -27,12 +29,20 @@ export const CAR_TYPES = Object.keys(TYPES);
 // Lataria + faróis/lanternas numa malha só (1 draw call por carro): as luzes são vértices com aGlow = 1,
 // que o shader acende como emissivo (mais forte à noite, brilhando no bloom).
 const LIGHT_K = { value: 0.9 };
+const GLASS_K = { value: 1 };
 const BODY_MAT = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x666666, reflectivity: 0.35, combine: THREE.MixOperation });
 BODY_MAT.onBeforeCompile = (sh) => {
   sh.uniforms.uLightK = LIGHT_K;
+  sh.uniforms.uGlassK = GLASS_K;
   sh.vertexShader = 'attribute float aGlow;\nvarying float vGlow;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvGlow = aGlow;');
-  sh.fragmentShader = 'uniform float uLightK;\nvarying float vGlow;\n' + sh.fragmentShader
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * vGlow * uLightK;');
+  sh.fragmentShader = 'uniform float uLightK, uGlassK;\nvarying float vGlow;\n' + sh.fragmentShader
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor * max(vGlow,0.0) * uLightK;')
+    .replace('#include <envmap_fragment>', `#include <envmap_fragment>
+      if (vGlow < -0.5) {
+        vec3 reflectionDir = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+        float sky = smoothstep(-0.2, 0.55, reflectionDir.y);
+        outgoingLight = mix(outgoingLight, mix(vec3(0.018,0.026,0.035), vec3(0.22,0.34,0.46),sky) * uGlassK, 0.67);
+      }`);
 };
 const BAR = new THREE.BoxGeometry(0.55, 0.14, 0.3);
 let WET = 0; // 0 = seco, 1 = chuva forte
@@ -65,10 +75,14 @@ const BEAM_MAT = new THREE.ShaderMaterial({
 BEAM_MAT.visible = false;
 /** Liga os faróis (cones + luz no chão) e deixa lanternas/faróis mais fortes (brilham no bloom). */
 export function setCarLightsNight(k) {
-  const on = k > 0.35;
+  const fade = clamp((k - 0.2) / 0.65, 0, 1);
+  const on = fade > 0;
+  BODY_MAT.reflectivity = 0.32 - 0.18 * k + 0.06 * WET;
+  BODY_MAT.shininess = 60 + 30 * WET;
   BEAM_MAT.visible = on;
-  BEAM_MAT.uniforms.uI.value = Math.min(1, k);
-  LIGHT_K.value = on ? 2.6 : 0.9;
+  BEAM_MAT.uniforms.uI.value = fade;
+  GLASS_K.value = 1 - 0.78 * k;
+  LIGHT_K.value = 0.9 + 1.7 * fade;
 }
 const beamCache = new Map();
 function beamGeometry(type) {
@@ -154,13 +168,15 @@ function wheel(x, z, r) {
 }
 
 const cache = new Map();
+const brakeMat = new THREE.MeshBasicMaterial({ color: 0xff1912, toneMapped: false });
+const wheelsByRadius = new Map();
 function carGeometry(color, type, police) {
   const key = `${color}_${type}_${police}`;
   if (cache.has(key)) return cache.get(key);
   const t = TYPES[type], L = t.lift;
   const parts = [
     paint(extrudeSide(bodyShape(t), 1.8, 0.06), color),
-    paint(extrudeSide(cabinShape(t), 1.56, 0.04), 0x0c1118),
+    paint(extrudeSide(cabinShape(t), 1.56, 0.04), 0x0c1118, -1),
     paint(extrudeSide(roofShape(t), 1.52, 0.02), color),
     paint(box(1.58, t.roof - t.belt - 0.06, 0.09, 0, (t.roof + t.belt) / 2, (t.roofRear + t.roofFront) / 2 - 0.1), color), // coluna B
     paint(box(1.0, 0.14, 0.04, 0, 0.6 + L, t.front + 0.04), 0x161616), // grade
@@ -172,7 +188,7 @@ function carGeometry(color, type, police) {
     paint(box(0.18, 0.1, 0.1, -0.96, t.belt + 0.06, t.cabinFront - 0.18), color),
     paint(box(0.012, 0.02, 0.9, 0.905, t.belt - 0.28, (t.cabinRear + t.cabinFront) / 2), 0x111111), // friso das portas
     paint(box(0.012, 0.02, 0.9, -0.905, t.belt - 0.28, (t.cabinRear + t.cabinFront) / 2), 0x111111),
-    ...[[0.82, 1.35], [-0.82, 1.35], [0.82, -1.35], [-0.82, -1.35]].flatMap(([x, z]) => wheel(x, z, t.wheelR)),
+
   ];
   for (const x of [0.91, -0.91]) { // maçanetas
     parts.push(paint(box(0.02, 0.035, 0.14, x, t.belt - 0.12, (t.cabinRear + t.cabinFront) / 2 + 0.35), 0x888888));
@@ -203,13 +219,35 @@ function carGeometry(color, type, police) {
     parts.push(paint(box(0.72, 0.2, 0.3, 0, t.roof + 0.14, (t.roofRear + t.roofFront) / 2), 0xffd200, 0.6));
     for (const x of [0.912, -0.912]) for (let k = 0; k < 10; k++) parts.push(paint(box(0.012, 0.07, 0.18, x, 0.72 + L + (k % 2) * 0.07, -0.9 + k * 0.18), k % 2 ? 0x111111 : 0xf2f2f2));
   }
+  // Molduras dos vidros, soleiras e grade integradas à malha estática.
+  for (const side of [-1, 1]) {
+    const span = t.cabinFront - t.cabinRear;
+    parts.push(paint(box(0.032, 0.035, span, side * 0.81, t.belt, (t.cabinRear + t.cabinFront) / 2), 0xafb7bc));
+    for (const front of [true, false]) {
+      const base = front ? t.cabinFront - 0.05 : t.cabinRear + 0.05;
+      const top = front ? t.roofFront : t.roofRear;
+      const dy = t.roof - t.belt, dz = top - base;
+      const pillar = new THREE.BoxGeometry(0.072, hyp(dy,dz), 0.078);
+      pillar.rotateX(Math.atan2(dz,dy)).translate(side * 0.777, t.belt + dy / 2, (base + top) / 2);
+      parts.push(paint(pillar, color));
+    }
+    parts.push(paint(box(0.02, 0.55, 0.018, side * 0.907, t.belt - 0.3, (t.roofRear + t.roofFront) / 2 - 0.1), 0x232329));
+  }
+  for (let i = 0; i < 3; i++) parts.push(paint(box(0.79, 0.016, 0.02, 0, 0.56 + L + i * 0.045, t.front + 0.097), 0x9aa4a8));
   // faróis e lanternas entram na mesma malha (aGlow = 1)
   parts.push(
-    paint(box(0.36, 0.12, 0.05, -0.6, t.hood - 0.1, t.front - 0.06), 0xfff2c0, 1), paint(box(0.36, 0.12, 0.05, 0.6, t.hood - 0.1, t.front - 0.06), 0xfff2c0, 1),
-    paint(box(0.34, 0.12, 0.05, -0.62, t.trunk - 0.12, t.rear - 0.01), 0xff1a1a, 1), paint(box(0.34, 0.12, 0.05, 0.62, t.trunk - 0.12, t.rear - 0.01), 0xff1a1a, 1),
+    paint(box(0.36, 0.12, 0.05, -0.6, t.hood - 0.1, t.front + 0.058), 0xfff2c0, 1), paint(box(0.36, 0.12, 0.05, 0.6, t.hood - 0.1, t.front + 0.058), 0xfff2c0, 1),
+    paint(box(0.34, 0.12, 0.05, -0.62, t.trunk - 0.12, t.rear - 0.065), 0xa41518, 1), paint(box(0.34, 0.12, 0.05, 0.62, t.trunk - 0.12, t.rear - 0.065), 0xa41518, 1),
   );
+  // Últimos vértices reservados às rodas para trocar de modo sem copiar buffers.
+  const count = parts.reduce((n, part) => n + part.attributes.position.count, 0);
+  for (const x of [0.82, -0.82]) for (const z of [1.35, -1.35]) parts.push(...wheel(x, z, t.wheelR));
   const body = mergeGeometries(parts);
-  const out = { body, roof: t.roof };
+  const chassis = new THREE.BufferGeometry();
+  for (const name in body.attributes) chassis.setAttribute(name, body.attributes[name]);
+  chassis.setDrawRange(0, count);
+  const stops = mergeGeometries([-0.62, 0.62].map(x => box(0.35, 0.12, 0.025, x, t.trunk - 0.12, t.rear - 0.097)));
+  const out = { body, chassis, stops, roof: t.roof };
   cache.set(key, out);
   return out;
 }
@@ -222,6 +260,10 @@ export function makeCarMesh(color, police = false, type = 'sedan') {
   beams.renderOrder = 3;
   g.add(body, beams);
   g.userData.body = body;
+  g.userData.geo = geo;
+  const stop = g.userData.stop = new THREE.Mesh(geo.stops, brakeMat);
+  stop.visible = false;
+  body.add(stop);
   if (police) {
     const r = new THREE.Mesh(BAR, new THREE.MeshLambertMaterial({ color: 0x550000, emissive: 0xff0000, emissiveIntensity: 0 }));
     const b = new THREE.Mesh(BAR, new THREE.MeshLambertMaterial({ color: 0x000055, emissive: 0x2050ff, emissiveIntensity: 0 }));
@@ -240,6 +282,7 @@ export function carTriangles(type = 'sedan') {
 export class Vehicle {
   constructor(color = 0xc81e1e, police = false, type = 'sedan') {
     this.type = type;
+    this.roof = TYPES[type].roof;
     if (TYPES[type].color && !police) color = TYPES[type].color; // táxi é sempre branco
     this.mesh = makeCarMesh(color, police, type);
     if (TYPES[type].halfLen) this.halfLen = TYPES[type].halfLen; // picape e furgão: cápsula de colisão maior
@@ -251,8 +294,36 @@ export class Vehicle {
     this.vz = 0;
     this.police = police;
     this.health = 100;
+    this.resetDynamics();
   }
-  place(x, z, h) { this.pos.set(x, 0, z); this.heading = h; this.mesh.rotation.y = h; this.speed = this.lat = 0; }
+  setDriver(active) {
+    const { body, geo, stop } = this.mesh.userData;
+    stop.visible = false;
+    body.geometry = active ? geo.chassis : geo.body;
+    if (!active) {
+      if (this.rig) this.mesh.remove(this.rig.wheels);
+      this.rig = null;
+      return;
+    }
+    const r = TYPES[this.type].wheelR;
+    if (!wheelsByRadius.has(r)) {
+      // O lado da calota depende do sinal de x ao construir a roda.
+      const rim = mergeGeometries(wheel(0.82, 0, r)).translate(-0.82, -r, 0);
+      wheelsByRadius.set(r, rim);
+    }
+    this.rig = runningGear(this.type, r, wheelsByRadius.get(r), BODY_MAT);
+    this.mesh.add(this.rig.wheels);
+    rollWheels(this.rig, 0, 0, false);
+  }
+  resetDynamics() {
+    this.gear = 1; this.rpm = 850;
+    this.shiftTime = this.yawRate = this.roll = this.pitch = this.rollSpeed = this.pitchSpeed = 0;
+    this._acc = this.steer = this.load = this.spring = this.springSpeed = this.roadSpeed = 0;
+    this.mesh.userData.stop.visible = false;
+    const body = this.mesh.userData.body;
+    body.position.y = body.rotation.x = body.rotation.z = 0;
+  }
+  place(x, z, h) { this.resetDynamics(); this.pos.set(x, 0, z); this.heading = h; this.mesh.rotation.y = h; this.speed = this.lat = this.vx = this.vz = 0; }
   siren(on, t) {
     const s = this.mesh.userData.siren;
     if (!s) return;
@@ -277,19 +348,17 @@ export function driveArcade(v, dt, input, phys) {
   const brk = ax.active ? Math.max(0, ax.y * 1.25 - 0.1) : input.down('KeyS', 'ArrowDown') ? 1 : 0;
   const steerIn = ax.active ? -ax.x : (input.down('KeyA', 'ArrowLeft') ? 1 : 0) - (input.down('KeyD', 'ArrowRight') ? 1 : 0);
   v._acc = (v._acc || 0) + dt;
-  let dx = 0, dz = 0, n = 0, yawSum = 0;
-  const v0 = v.speed;
+  let dx = 0, dz = 0, n = 0;
+
   while (v._acc >= STEP && n < MAX_STEPS) {
-    // ladeira: inclinação da rua sob o carro (frente − traseira), medida a cada sub-passo
-    const px = v.pos.x + dx, pz = v.pos.z + dz, fx = Math.sin(v.heading), fz = Math.cos(v.heading);
-    v.grade = (heightAt(px + fx * 2, pz + fz * 2) - heightAt(px - fx * 2, pz - fz * 2)) / 4;
-    const d = stepCar(v, STEP, thr, brk, steerIn, hand);
-    dx += d[0]; dz += d[1]; yawSum += d[2];
+    sampleRoad(v, v.pos.x + dx, v.pos.z + dz, heightAt);
+    stepCar(v, STEP, Math.min(1, thr), Math.min(1, brk), steerIn, hand, WET);
+    dx += v.vx * STEP; dz += v.vz * STEP;
     v._acc -= STEP; n++;
   }
   if (n === MAX_STEPS) v._acc = 0; // quadro muito lento: descarta o atraso em vez de acumular
   if (!n) return 0;
-  const T = n * STEP;
+
   // colisão: um movimento só, com o total dos sub-passos
   phys.carBody.setNextKinematicRotation(quatY(v.heading, CAR_Q));
   CAR_D.x = dx; CAR_D.y = 0; CAR_D.z = dz;
@@ -297,45 +366,13 @@ export function driveArcade(v, dt, input, phys) {
   let impact = 0;
   const wl = hyp(dx, dz), ml = hyp(res.moved.x, res.moved.z);
   if (wl > 0.02 && ml < wl * 0.55) { impact = Math.abs(v.speed); v.speed *= -0.25; v.lat *= 0.3; }
+  if (v.rig) rollWheels(v.rig, Math.sign(v.speed) * ml, v.steer * 0.46 / (1 + Math.abs(v.speed) * 0.06), hand);
+  v.mesh.userData.stop.visible = hand || (brk > 0 && v.speed >= 0) || (thr > 0 && v.speed < 0);
   v.pos.set(res.pos.x, 0, res.pos.z);
   v.mesh.rotation.y = v.heading;
-  // suspensão visual: mergulha na freada, empina na arrancada e inclina nas curvas
-  const longAcc = (v.speed - v0) / T, yawRate = yawSum / T;
   const body = v.mesh.userData.body;
-  if (body) {
-    const k = Math.min(1, T * 8);
-    body.rotation.x += (clamp(-longAcc * 0.0045, -0.05, 0.05) - body.rotation.x) * k;
-    body.rotation.z += (clamp(yawRate * Math.abs(v.speed) * 0.0032, -0.06, 0.06) - body.rotation.z) * k;
-  }
+  body.position.y = v.spring;
+  body.rotation.x = v.pitch;
+  body.rotation.z = v.roll;
   return impact;
-}
-
-// Um sub-passo da dinâmica. Retorna [dx, dz, dYaw].
-function stepCar(v, dt, thr, brk, steerIn, hand) {
-  // volante gira aos poucos e volta ao centro sozinho
-  v.steer = (v.steer || 0) + (steerIn - (v.steer || 0)) * Math.min(1, (steerIn === 0 ? 7 : 4.5) * dt);
-  const steer = v.steer, before = v.speed;
-  const MAX = 36, REV = -9;
-  if (thr) v.speed += (v.speed < 0 ? 22 : 10 * (1 - v.speed / MAX) + 1) * Math.min(1, thr) * dt;
-  if (brk) v.speed -= (v.speed > 0.5 ? 22 : 7) * Math.min(1, brk) * dt;
-  if (!thr && !brk) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 3 * dt);
-  if (hand) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 8 * dt);
-  // gravidade na ladeira: subindo perde velocidade, descendo embala (freio de mão segura o carro parado)
-  const g = 9.81 * clamp(v.grade || 0, -0.35, 0.35) * 0.55;
-  if (!(hand && Math.abs(v.speed) < 1)) v.speed -= g * dt;
-  v.speed = clamp(v.speed, REV, MAX);
-  // transferência de peso: freando, o peso vai para a frente (mais aderência para virar);
-  // acelerando, vai para trás (a traseira solta mais fácil)
-  const acc = (v.speed - before) / dt;
-  v.load = (v.load || 0) + (clamp(acc / 18, -1, 1) - (v.load || 0)) * Math.min(1, 6 * dt);
-  const grip = clamp(Math.abs(v.speed) / 6, 0, 1) / (1 + Math.abs(v.speed) * 0.025);
-  const yawRate = steer * 1.7 * grip * (v.speed < 0 ? -1 : 1) * (hand ? 1.5 : 1) * (1 - 0.22 * v.load) / (1 + Math.abs(v.speed) * 0.012);
-  v.heading += yawRate * dt;
-  v.lat += yawRate * Math.abs(v.speed) * (hand ? 0.35 : 0.1) * dt; // força centrífuga
-  const rearGrip = (hand ? 1.2 : 6) * (1 - 0.55 * WET) * (1 - 0.3 * Math.max(0, v.load));
-  v.lat *= Math.exp(-rearGrip * dt); // chuva e acelerador forte: o carro escorrega mais
-  const fx = Math.sin(v.heading), fz = Math.cos(v.heading), rx = -fz, rz = fx;
-  v.vx = fx * v.speed + rx * v.lat;
-  v.vz = fz * v.speed + rz * v.lat;
-  return [v.vx * dt, v.vz * dt, yawRate * dt];
 }

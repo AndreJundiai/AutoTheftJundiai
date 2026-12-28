@@ -179,11 +179,11 @@ export class Sound {
     const c = this.ctx, v = Math.abs(s.speed || 0), t = c.currentTime;
     // ---- motor ----
     const [idle, cyl, rough, bright] = TIMBRE[s.carType] || TIMBRE.sedan;
-    const GEAR = 8.5, gear = Math.min(5, Math.floor(v / GEAR)), inGear = (v - gear * GEAR) / GEAR;
+    const gear = s.gear || 0;
     const load = s.driving ? Math.min(1, s.throttle || 0) : 0;
-    const rpm = s.driving ? 0.12 + inGear * (0.72 - gear * 0.04) + load * 0.12 : 0; // 0 = desligado, ~1 = giro alto
+    const rpm = s.driving ? (s.rpm || 850) / 6800 : 0; // 0 = desligado, ~1 = giro alto
     if (s.driving && gear !== this.lastGear) { // troca de marcha: giro cai e um estalo curto do escapamento
-      if (gear > this.lastGear && load > 0.3) this.blip(0.08, 160, 0.06);
+      if (this.lastGear > 0 && gear > this.lastGear && load > 0.3) this.blip(0.08, 160, 0.06);
       this.lastGear = gear;
     }
     const f0 = idle * (1 + rpm * 4.2) * (cyl / 2);

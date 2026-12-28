@@ -180,8 +180,8 @@ export function setHumanShadow() { /* blob shadows: sombra dinâmica desligada p
 
 /** Walk/run cycle. amp: 0 parado, ~0.5 andando, >0.85 correndo. */
 export function animateHuman(g, phase, amp) {
-  const J = g.userData.j, run = amp > 0.85, s = Math.sin(phase);
-  const leg = amp * (run ? 0.8 : 0.55), arm = amp * (run ? 0.9 : 0.45);
+  const J = g.userData.j, run = Math.max(0, (amp - 0.6) / 0.4), s = Math.sin(phase);
+  const leg = amp * (0.55 + run * 0.25), arm = amp * (0.45 + run * 0.45);
   J.hipL.rotation.x = -s * leg;
   J.hipR.rotation.x = s * leg;
   // knee bends while the foot travels back (phase-shifted), never hyper-extends
@@ -191,10 +191,10 @@ export function animateHuman(g, phase, amp) {
   J.ankleR.rotation.x = -J.kneeR.rotation.x * 0.25;
   J.shoulderL.rotation.set(s * arm, 0, 0.07);
   J.shoulderR.rotation.set(-s * arm, 0, -0.07);
-  const elbow = run ? -1.4 : -0.15 - amp * 0.35;
+  const elbow = -0.15 - amp * 0.35 - run * 0.9;
   J.elbowL.rotation.x = elbow;
   J.elbowR.rotation.x = elbow;
-  J.spine.rotation.set(run ? 0.16 : 0.02, s * 0.08 * amp, 0);
+  J.spine.rotation.set(0.02 + run * 0.14, s * 0.08 * amp, 0);
   J.neck.rotation.x = -J.spine.rotation.x * 0.7;
-  J.hips.position.y = 0.97 - (amp > 0 ? 0.02 - Math.abs(Math.cos(phase)) * 0.035 * amp : 0);
+  J.hips.position.y = 0.97 - (amp * (0.02 - Math.abs(Math.cos(phase)) * 0.035));
 }

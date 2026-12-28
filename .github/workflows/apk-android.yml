@@ -3,7 +3,7 @@ name: APK Android + PC — Auto Theft Jundiaí
 
 on:
   push:
-    branches: [main]
+    branches: [main, melhorias-atj-v2]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 
 # um envio novo cancela a compilação anterior (evita dois downloads do mapa ao mesmo tempo no OpenStreetMap)
 concurrency:
-  group: apk-android
+  group: apk-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -61,7 +61,7 @@ jobs:
 
       - name: Preparar a chave de assinatura
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -77,8 +77,8 @@ jobs:
       - name: Gerar o APK (release assinado)
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEY_ALIAS || '' }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
@@ -92,6 +92,7 @@ jobs:
           path: AutoTheftJundiai.apk
 
       - name: Publicar no Release (link para baixar no celular)
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -148,7 +149,19 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false # sem certificado de assinatura de código
         run: npm run ${{ matrix.script }}
 
+      - name: Guardar versão PC de teste
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoTheftJundiai-${{ runner.os }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.zip
+            desktop/release/*.AppImage
+          if-no-files-found: error
+
       - name: Publicar no Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

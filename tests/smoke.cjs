@@ -7,9 +7,10 @@ const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok, info }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); };
 
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];
+  p.on('console', msg => { if (msg.type() === 'error' && /THREE.WebGLProgram|Shader Error/.test(msg.text())) errors.push(msg.text().slice(0, 500)); });
   p.on('pageerror', (e) => errors.push(e.message));
   await p.route(/overpass|mail\.ru|private\.coffee|openfreemap|nominatim|photon/, (r) => r.abort());
   await p.addInitScript(() => { localStorage.setItem('quality', 'baixo'); localStorage.removeItem('autotheft-save-v1'); });
@@ -25,6 +26,17 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
     await p.click('.tt-intro');
     await p.waitForFunction(() => !document.getElementById('title') && !window.game.paused, null, { timeout: 20000 });
     check('introdução e início do jogo', true);
+    if (process.env.SMOKE_SCREENSHOT) await p.screenshot({ path: process.env.SMOKE_SCREENSHOT });
+    // SwiftShader em CI: opção explícita para reduzir só os desenhos após a introdução.
+    const stride = Number(process.env.SMOKE_RENDER_STRIDE);
+    if (Number.isInteger(stride) && stride > 1) {
+      console.log("Renderização a cada", stride, "quadros");
+      await p.evaluate((n) => {
+        const fx = window.game.postfx, render = fx.render.bind(fx);
+        let frame = 0;
+        fx.render = (...args) => { if (++frame % n === 0) render(...args); };
+      }, stride);
+    }
 
     const pos = () => p.evaluate(() => [window.game.player.pos.x, window.game.player.pos.z]);
     let a = await pos();
@@ -37,7 +49,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
     await p.evaluate(() => { const g = window.game, v = g.myCar, fx = Math.sin(v.heading), fz = Math.cos(v.heading);
       g.player.teleport(v.pos.x - fz * 3, v.pos.z + fx * 3); g.rig.yaw = Math.atan2(-fz, fx) + Math.PI; });
     // anda reto na direção do carro (de lado) por 2 s
-    await p.evaluate(() => { const g = window.game, v = g.myCar; const dx = v.pos.x - g.player.pos.x, dz = v.pos.z - g.player.pos.z; g.rig.yaw = Math.atan2(-dx, -dz); g.rig.update = () => {}; });
+    await p.evaluate(() => { const g = window.game, v = g.myCar; const dx = v.pos.x - g.player.pos.x, dz = v.pos.z - g.player.pos.z; g.rig.yaw = Math.atan2(-dx, -dz); });
     await p.keyboard.down('KeyW'); await wg(2); await p.keyboard.up('KeyW');
     const gap = await p.evaluate(() => { const g = window.game, v = g.myCar, fx = Math.sin(v.heading), fz = Math.cos(v.heading);
       const px = g.player.pos.x - v.pos.x, pz = g.player.pos.z - v.pos.z; return Math.abs(-px * fz + pz * fx); });

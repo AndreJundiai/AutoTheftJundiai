@@ -9,6 +9,7 @@ import * as THREE from 'three';
 const cache = new Map();
 let ANISO = 4;
 const ALL = new Set();
+function forgetTexture(event) { ALL.delete(event.target); }
 
 /** Chamado depois de criar o renderer: aplica o filtro anisotrópico máximo da placa de vídeo. */
 export function setAnisotropy(n) {
@@ -36,6 +37,7 @@ function texture(c, { repeat = 1, srgb = true, aniso = true, nearest = false } =
   t.userData.aniso = aniso && !nearest;
   t.anisotropy = t.userData.aniso ? ANISO : 1;
   ALL.add(t);
+  t.addEventListener('dispose', forgetTexture);
   return t;
 }
 
@@ -85,6 +87,14 @@ export function asphaltTexture() {
   return once('asphalt', () => {
     const S = 512, c = canvas(S, S), g = c.getContext('2d'), R = rng(11);
     g.fillStyle = '#46464b'; g.fillRect(0, 0, S, S);
+    // Variação larga de desgaste, contínua nas bordas e sem outra leitura no shader.
+    const wear = rng(912);
+    for (let i = 0; i < 32; i++) {
+      const r = 30 + wear() * 65;
+      const opacity = 0.04 + wear() * 0.08;
+      wrapDraw(S, S, wear() * S, wear() * S, r,
+        (x, y) => blot(g, x, y, r, 'rgba(165,156,142,A)', opacity));
+    }
     // agregado: pedrinhas claras e escuras
     for (let i = 0; i < 9000; i++) {
       const v = R() < 0.5 ? 30 + R() * 30 : 95 + R() * 60;

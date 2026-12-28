@@ -2,7 +2,7 @@ import { Pose } from '../map/RoadGraph.js';
 import { Vehicle } from '../player/Vehicle.js';
 import { clamp, lerpAngle, angleDiff, hyp } from '../core/math.js';
 import { signalState } from '../map/StreetFurniture.js';
-import { carVsCar, personVsCar } from '../systems/Collisions.js';
+import { carVsCar, personVsCar, vehicleImpulse } from '../systems/Collisions.js';
 
 // proporção dos modelos no trânsito de Jundiaí: muito hatch e sedã, alguns SUVs, picapes, furgões, táxis e esportivos
 const TRAFFIC_MIX = ['hatch', 'hatch', 'hatch', 'sedan', 'sedan', 'suv', 'suv', 'pickup', 'van', 'taxi', 'coupe'];
@@ -75,7 +75,11 @@ export class TrafficController {
         need--;
         if (!c.active) { c.active = true; c.v.mesh.visible = true; this._spawn(c, ctx, 110, 200); }
         c.chasing = true;
-      } else c.chasing = false;
+      } else if (c.chasing) {
+        c.chasing = false;
+        c.ghost = 0;
+        this._routeFrom(c, this.g.nearest(c.v.pos.x, c.v.pos.z).id);
+      }
     }
     let budget = 1; // no máximo 1 carro do trânsito reaparece por quadro
     for (const c of this.cars) {
@@ -93,7 +97,7 @@ export class TrafficController {
           continue;
         }
       }
-      if (c.kind === 'police' && c.chasing) this._chase(c, dt, ctx, d);
+      if (c.kind === 'police' && c.chasing) this._chase(c, dt, ctx);
       else this._follow(c, dt, ctx);
       v.siren(c.kind === 'police' && c.chasing, ctx.time);
     }
@@ -121,6 +125,7 @@ export class TrafficController {
     c.ghost -= dt;
     c.stuck = target < 0.5 && c !== this.target ? c.stuck + dt : 0;
     if (c.stuck > 6) { c.ghost = 2; c.stuck = 0; } // destrava cruzamentos
+    v.mesh.userData.stop.visible = target < v.speed - 0.5 || target < 0.5;
     v.speed += clamp(target - v.speed, -10 * dt, 4 * dt);
     c.t += Math.max(0, v.speed) * dt;
     while (p.len && c.t >= p.len) {
@@ -142,13 +147,24 @@ export class TrafficController {
     v.vz = Math.cos(v.heading) * v.speed;
   }
 
-  _chase(c, dt, ctx, d) {
+  _chase(c, dt, ctx) {
     const v = c.v;
+    const pursuit = ctx.pursuit;
+    const tx = pursuit.lastX, tz = pursuit.lastZ;
+    const d = hyp(tx - v.pos.x, tz - v.pos.z);
     c.replan -= dt;
-    if (d < 35 || c.path.length < 2) {
+    if (!pursuit.seen && d < 10) {
+      // Verifica a última posição enquanto outras viaturas se aproximam.
+      v.speed = v.vx = v.vz = 0;
+      v.mesh.userData.stop.visible = true;
+      c.replan = 0;
+      return;
+    }
+    if (d < 35 && pursuit.physics.clearSight(v.pos.x, v.pos.z, tx, tz)) {
       // perseguição direta nos últimos metros
-      v.heading = lerpAngle(v.heading, Math.atan2(ctx.px - v.pos.x, ctx.pz - v.pos.z), 3 * dt);
+      v.heading = lerpAngle(v.heading, Math.atan2(tx - v.pos.x, tz - v.pos.z), 3 * dt);
       const want = d < 6 ? 0 : Math.min(20, d * 0.9);
+      v.mesh.userData.stop.visible = want < v.speed || want === 0;
       v.speed += clamp(want - v.speed, -14 * dt, 6 * dt);
       v.pos.x += Math.sin(v.heading) * v.speed * dt;
       v.pos.z += Math.cos(v.heading) * v.speed * dt;
@@ -160,11 +176,12 @@ export class TrafficController {
     }
     if (c.replan <= 0) {
       c.replan = 1.5;
-      const s = this.g.nearest(v.pos.x, v.pos.z), g = this.g.nearest(ctx.px, ctx.pz);
+      const s = this.g.nearest(v.pos.x, v.pos.z), g = this.g.nearest(tx, tz);
       c.path = this.g.astar(s.id, g.id, 4000) || [s.id]; // polícia perseguindo: um pouco mais de busca
       c.seg = 0;
       c.t = 0;
     }
+    if (c.path.length < 2) { v.vx = v.vz = v.speed = 0; return; }
     c.ghost = 1; // viatura não espera ninguém
     this._follow(c, dt, ctx, 17);
   }
@@ -181,6 +198,15 @@ export class TrafficController {
       else { const p = parked[i - cars.length - 1]; x = p.pos.x; z = p.pos.z; }
       const dx = x - vx0, dz = z - vz0, along = dx * fx + dz * fz;
       if (along > 0 && along <= 14 && along < best && Math.abs(-dx * fz + dz * fx) < 2.2) best = along;
+    }
+    // Freia para quem já está atravessando a faixa de circulação.
+    const crowd = ctx.npc;
+    if (crowd && c.kind === 'traffic') for (let i = 0; i < crowd.active; i++) {
+      const q = crowd.peds[i];
+      if (!q.spawned) continue;
+      const dx = q.pos.x - vx0, dz = q.pos.z - vz0;
+      const along = dx * fx + dz * fz;
+      if (along > 0 && along < 16 && Math.abs(dx * fz - dz * fx) < 1.25) best = Math.min(best, along);
     }
     // semáforo vermelho/amarelo virado para este carro: para antes da faixa
     for (const L of ctx.lights || []) {
@@ -217,12 +243,10 @@ export class TrafficController {
         const hit = carVsCar(pv, v); // forma real do carro (cápsula), não um círculo de 3 m
         if (hit.d < 0) {
           const nx = hit.nx, nz = hit.nz;
-          const rel = Math.abs((pv.vx - v.vx) * nx + (pv.vz - v.vz) * nz);
+          const rel = vehicleImpulse(pv, v, nx, nz, true);
           ctx.pushPlayer(-nx * hit.d, -nz * hit.d);
           if (rel > 1.5 && c.hitCD <= 0) {
             c.hitCD = 0.8;
-            pv.speed *= 0.35;
-            v.speed *= 0.2;
             ctx.onCrash(c, rel);
           }
         }
