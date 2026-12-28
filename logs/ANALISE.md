@@ -1188,3 +1188,30 @@ Defeitos achados nas fotos e corrigidos:
 - **Fotos:** `coletados/rodada-52-luz-do-ceu-e-rua-molhada.jpg` (antes à esquerda, agora à direita).
 - **Não avaliado:** FPS em PC com placa de vídeo e em celular de verdade; as metas de 60 e 30 FPS não foram conferidas.
 - **Testes:** `cpp/testes.sh tudo`: 100% tests passed, 0 tests failed out of 51 (491.19 sec); `npm test` 28 de 28; `npm run build` sem erro.
+
+## Rodada 53: etapa 3 das 50 missões · oficina, roupas, casas e negócios
+
+- **Pedido do dono:** oficina com efeito real no carro, roupas, barbeiro, tatuagem, casas com garagem e negócios que rendem por dia.
+
+| Item | Como ficou | Onde |
+|---|---|---|
+| Oficina | motor, freios, pneus e lataria em 3 níveis por veículo, e pintura; liberada por "oficina_do_dito". Carro amassado continua sendo arrumado direto | `game/Economia`, `game/Comercio`, `Vehicle::equipar` |
+| Negócios | cinco, comprados e recolhidos pelo celular; a renda junta por até 3 dias | `data/economia.json`, `ui/Celular` |
+| Roupas, barbearia e tatuagem | 8 grupos; o que foi comprado fica no guarda-roupa; roupa nova despista a polícia | `data/visual.json`, `game/Estilo`, `render/Pintura` |
+| Casas | apartamento no Centro (segunda casa) e garagem com os 8 veículos | `game/Ambientes`, `world/PlantaCasas` |
+
+- **Peças, medido na física (nível máximo × original):** sedã de 0 a 80 km/h em 4,0 × 4,8 s, freada em 14,0 × 16,1 m, amassado 0,13 × 0,42; moto em 3,6 × 4,2 s, freada em 18,2 × 28,9 m.
+
+| Defeito achado nos testes e fotos | Causa | Correção |
+|---|---|---|
+| Moto freava pior com tudo no máximo | motor forte girava a roda de trás na freada | a moto recebe metade do ganho do motor |
+| Boné sempre branco e pelo dos cachorros sempre claro | o gerador marcava toda peça lisa como "sem pintura" | `carros.py`: peça lisa pode receber cor |
+| Barba com borda dura; pele raspada em outro tom | máscara sem transição e cor escolhida no olho | peso de borda no mapa; tom medido no rosto |
+| Porta do apartamento na parede da Catedral | a busca parte do próprio lugar do Guia | outro ponto de partida e 60 m de distância |
+| Compra antes da missão só era barrada pelo botão | a regra não conferia | `Ambientes::escolha` confere |
+
+- **Mudança no que já existia:** na loja de roupas, o E abre a lista em vez de vender só o boné (o boné continua a R$ 35 e com +10 de vida). Na casa comprada, o E pergunta entre entrar e garagem.
+- **Preços:** escolha desta rodada, ainda sem aprovação do dono; ficam todos nos dois arquivos de dados.
+- **Desempenho, v86 × agora (Médio, três pares ao mesmo tempo, sem placa de vídeo):** 129,0, 110,4 e 113,8 × 107,2, 118,5 e 115,5 ms. Sem diferença fora da variação.
+- **Fotos:** `coletados/rodada-53-oficina-roupas-e-casas.jpg`.
+- **Não avaliado:** FPS e toque em aparelho de verdade; se os preços ficam equilibrados jogando a história inteira.

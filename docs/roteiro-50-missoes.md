@@ -7,7 +7,7 @@ Mudanças ao programar as missões 14 a 25:
 - **19, Cinco Curvas:** o trajeto ficou no Centro (Ponte Torta, Catedral, Polytheama, Argos, Mercadão e volta). Com o Paço e o Parque da Uva a corrida passava de 7 km.
 - **20, O Nome no Topo:** a segunda parada é o Solar do Barão. Os dados do mapa não têm a posição da Galeria Fernanda Milani.
 - **21 e 22:** André dirige um furgão. O jogo ainda não tem caminhão para o jogador dirigir (etapa dos veículos).
-- **"Libera":** oficina, lojas, casas e trabalhos entram na etapa 3 em diante. Até lá, as missões pagam em dinheiro.
+- **"Libera":** oficina, roupas, casas e negócios já funcionam (etapa 3; preços em `cpp/data/economia.json` e `visual.json`). Os trabalhos entram na etapa 5.
 
 História original. Todos os personagens são adultos e fictícios. O jogador não usa armas de fogo. Nenhuma missão acontece dentro da igreja nem fere animais.
 
@@ -116,6 +116,6 @@ As escolhas das missões 10, 13, 38 e 46 mudam quem aparece, algumas falas e a d
 | Modelos 3D de Prado, Nina, Nivaldo e Inês | 15 em diante |
 | Objetos de mão: marmita, garrafa, lona, papel | 15, 29, 32, 39, 44 |
 
-- O que cada missão **libera** (oficina, roupas, casas) só passa a funcionar na etapa 3 do plano. Até lá, ela paga em dinheiro.
+- O que cada missão **libera** (oficina, roupas, casas e negócios) funciona desde a etapa 3; os trabalhos, só na etapa 5.
 - Quem já terminou as 13 missões continua da 14, sem perder nada do jogo salvo.
 - O `id` de cada missão está reservado em ordem, porque o jogo salvo depende dele: `oficina_do_dito`, `marmita_quente`, `carona_do_estadio`, `moto_do_rafa`, `noite_no_polytheama`, `cinco_curvas`, `folha_do_prado`, `primeiro_frete`, `pedagio_do_prado`, `comboio`, `vagao_esquecido`, `motorista_sem_salario`, `vidro`, `sombra`, `carro_marcado`, `greve`, `racha_da_anhanguera`, `terra_a_venda`, `agua_da_serra`, `tres_dias_na_trilha`, `barril`, `visto_de_cima`, `trator`, `cade_a_marta`, `vindima`, `chuva_de_granizo`, `descida_da_serra`, `convite`, `procurado`, `bento_volta`, `mercadao_lotado`, `quem_entregou`, `perdoar`, `cidade_acordada`, `pista_livre`, `acima_das_nuvens`, `dono_da_cidade`.
