@@ -125,12 +125,12 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **A história em 25 missões** (roteiro das 50 em `docs/roteiro-50-missoes.md`; as 13 primeiras vêm da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
+- **A história em 38 missões** (roteiro das 50 em `docs/roteiro-50-missoes.md`; as 13 primeiras vêm da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
   Interceptação, Corrida, Dona Zélia, Blitz, O Carro do Chefe, Na Cola (com escolha), Véspera de Festa e o final.
   Falhou: volta ao último ponto de retorno (o começo da etapa). As decisões mudam falas e etapas e vão para o jogo salvo. O jogo salvo guarda o **id** da missão (`id=`), então missões novas não bagunçam saves antigos
   (`Missions::deSaveAntigo` converte os de 8 missões).
 - **Etapas do motor**: além de ir, comprar, fechar carro, perseguir, despistar, táxi e escolha, há `falar` (encontro com
-  um personagem em 3D e conversa), `coletar` (objetos na rua) e `seguir` (de longe, sem ser visto). Em `missoes.lua`,
+  um personagem em 3D e conversa), `coletar` (objetos na rua) `seguir` (de longe, sem ser visto), `voo` (anéis no céu, com o avião emprestado) e `fugir` com `troca` (a polícia procura o carro: só acaba trocando sem ninguém ver). Em `missoes.lua`,
   `personagens` define nome e modelo; as falas são dados (`quem`, `texto`, `clipe` = gesto) e um personagem pode
   acompanhar o jogador, a pé e no carro (`embarca`/`desce`).
 - **Personagens da história em cena** (`game/Elenco`): corpo, gestos, acompanhante, objeto na mão e câmera de diálogo
@@ -321,7 +321,7 @@ Compila antes e usa o xvfb se não houver monitor. **Modo sem gráficos** (`ATJ_
 mapa e calçadas carregados de forma síncrona e física sem threads extras. A mesma cena sai **idêntica** a cada rodada. `ATJ_SEMENTE=n` troca a sorte, para caçar defeitos em outras situações;
 `ATJ_DESENHA_CADA=n` desenha 1 quadro em n. Quem ficar 30 s sem avançar é encerrado e diz em que etapa parou (`src/tools/TempoTeste.hpp`).
 
-Testes: `missoes_1-4`, `missoes_5-8`, `missoes_9-12`, `missoes_13-16`, `missoes_17-19`, `missoes_20-22` e `missoes_23-25` jogam a história inteira; `missoes_sem_defesa_*` confere que corrida, fuga e comboio falham se o jogador não reage; `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
+Testes: `missoes_1-4`, `missoes_5-8`, `missoes_9-12`, `missoes_13-16`, `missoes_17-19`, `missoes_20-22`, `missoes_23-25`, `missoes_26-28`, `missoes_29-31`, `missoes_32-34`, `missoes_35-36` e `missoes_37-38` jogam a história inteira; `missoes_sem_defesa_*` confere que corrida, fuga e comboio falham se o jogador não reage; `dados_mapa_real` (lê o Overture e o relevo e confere quantidades), `roteiro_entrar_sair` (cidade de
 teste) e `roteiro_mapa_real` (o mesmo roteiro no mapa real). Roteiro: anda até o carro → entra → acelera, faz curva, freia → sai. **Reprova** se não entrar/sair, se o carro
 andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laço**. Imprime tempo médio e pior quadro e
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,

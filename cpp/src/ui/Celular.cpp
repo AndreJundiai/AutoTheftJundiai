@@ -96,6 +96,7 @@ void Celular::montar(const Dados &d) {
   case NEGOCIOS: { // a renda espera no caixa: recolher e comprar são a mesma ação, quem decide é o jogo
     float soma = 0; for (int k = 0; k < d.nNegocios; ++k) if (d.negocio[std::size_t(k)].dono) soma += d.negocio[std::size_t(k)].renda;
     std::snprintf(q, sizeof q, "R$ %.0f/dia", double(soma)); std::snprintf(b, sizeof b, "O caixa guarda até %d dias. Passe aqui para recolher.", d.diasGuardados); linha(NADA, 0, "Sua renda", b, q);
+    if (d.temGaragem) linha(CARRO, 0, "Pedir meu carro", "A garagem deixa ele no meio-fio, perto de você", "", AZUL);
     for (int k = 0; k < d.nNegocios; ++k) {
       const Negocio &g = d.negocio[std::size_t(k)];
       if (g.dono) { std::snprintf(b, sizeof b, g.caixa > 0 ? "Seu · toque para recolher o caixa" : "Seu · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.caixa)); linha(NEGOCIO, k, g.nome, b, q, VERDE, g.caixa > 0); }

@@ -13,6 +13,7 @@ constexpr float TENTA = 1.5f;       // s entre tentativas de pôr um carro na ru
 // perseguir
 constexpr float SEGURA_M = 7.f, SEGURA_S = 2.5f, PERDEU_M = 420.f;
 // corrida: o rival longe do jogador anda só no mapa e volta a ser um carro quando os dois se aproximam
+constexpr float FREIA_M = 240.f;    // com `freia`: a esta distância da chegada o rival para
 constexpr float V_RIVAL = 15.f, NA_RETA = 0.72f, VIRA_CARRO = 150.f, VIRA_CONTA = 230.f, PASSOU = 45.f; // m/s · ruas não são retas · m
 constexpr float ELASTICO = 700.f, V_MIN = 0.72f, V_MAX = 1.18f;  // m de vantagem que mudam 100% da velocidade · limites
 // escoltar
@@ -84,12 +85,14 @@ void Missions::atualizarCorrida(const MissionCtx &c, MissionCmd &cmd, float dt, 
     const float resto = restoCorrida(rPonto[q], cX[q], cZ[q]), falta = std::hypot(ax - cX[q], az - cZ[q]);
     const float v = (cur.v > 0 ? cur.v : V_RIVAL) * std::clamp(1.f + (resto - meu) / ELASTICO, V_MIN, V_MAX); // na frente alivia, atrás aperta
     const float aoJogador = std::hypot(cX[q] - c.px, cZ[q] - c.pz);
-    bool passou = falta < PASSOU;
+    const bool parou = cur.freia && rPonto[q] == n - 1 && falta < FREIA_M;
+    bool passou = falta < PASSOU && !parou;
+    if (parou) { cmd.freio[q] = true; if (!feito[q] && aoJogador < VIRA_CONTA) { feito[q] = true; bus.push({Ev::Chegou}); } }
     if (c.carroOk[q]) {
-      cX[q] = c.carroX[q]; cZ[q] = c.carroZ[q]; cmd.vel[q] = v; passou |= c.carroChegou[q];
+      cX[q] = c.carroX[q]; cZ[q] = c.carroZ[q]; cmd.vel[q] = v; passou |= c.carroChegou[q] && !parou;
       if (aoJogador > VIRA_CONTA) cmd.tirar[q] = true;
     } else {
-      const float a = std::min(falta, v * NA_RETA * dt); // anda no mapa
+      const float a = parou ? 0.f : std::min(falta, v * NA_RETA * dt); // anda no mapa
       if (falta > 1e-3f) { cX[q] += (ax - cX[q]) / falta * a; cZ[q] += (az - cZ[q]) / falta * a; }
       if ((pedT[q] -= dt) <= 0 && aoJogador < VIRA_CARRO) { pedT[q] = TENTA; cmd.novo[q] = {PapelCarro::RIVAL, int(k == 0 ? CarType::ESPORTIVO : k == 1 ? CarType::HATCH : CarType::MOTO), k == 0 ? PRETO : k * 3, MissionCmd::FIXO, v, cX[q], cZ[q], ax, az}; }
     }
@@ -98,21 +101,22 @@ void Missions::atualizarCorrida(const MissionCtx &c, MissionCmd &cmd, float dt, 
     lugar += resto < meu;
   }
   char col[24] = ""; if (cur.rivais > 0) std::snprintf(col, sizeof col, " · %dº de %d", lugar, cur.rivais + 1);
+  if (feito[0] && cur.freia && ponto == n - 1) { std::snprintf(objBuf, sizeof objBuf, "Ele freou de propósito! Passe e cruze a chegada · %.0f m%s", double(d), tempo); if (d < cur.raio) { ++ponto; bus.push({Ev::Chegou, float(ponto)}); } return; }
   std::snprintf(objBuf, sizeof objBuf, "Corrida %d/%d: %s · %.0f m%s%s", ponto + 1, n, lug >= 0 ? guia.lugares[std::size_t(lug)].nomeAscii.c_str() : "?", double(d), col, tempo);
   if (d < cur.raio) { ++ponto; bus.push({Ev::Chegou, float(ponto)}); }
 }
 
-/** Comboio nas vagas 0 e 1; quem ataca, nas vagas 2 e 3. O jogador salva a carga fechando os agressores. */
+/** Comboio nas primeiras vagas (até 6); quem ataca, nas duas últimas. O jogador salva a carga fechando os agressores. */
 void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus, const char *tempo) {
   float x, z;
   if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "Localizando o destino do comboio..."); t -= dt; return; }
-  const int n = std::min(cur.n, 2); int chegaram = 0, ultimo = -1; float perto = 1e9f, falta = 0;
+  constexpr std::size_t ATAQUE = FROTA - 2; const int n = std::min(cur.n, int(ATAQUE)); int chegaram = 0, ultimo = -1; float perto = 1e9f, falta = 0;
   for (int k = 0; k < n; ++k) {
     const auto q = std::size_t(k);
     if (feito[q]) { ++chegaram; continue; }
     const Carro s = situacao(k, c, dt);
     if (s == Carro::PEDIR) {
-      const float f = 36.f - 17.f * float(k); // o primeiro mais à frente
+      const float f = n > 2 ? 18.f + 13.f * float(n - 1 - k) : 36.f - 17.f * float(k); // o primeiro mais à frente; fila comprida, toda à frente
       const bool jaAndou = fecha[q] > 0;       // sumiu com um bloco do mapa: volta de onde estava
       cmd.novo[q] = {PapelCarro::COMBOIO, cur.veiculo >= 0 ? cur.veiculo : int(CarType::CAMINHAO), 1 + k, MissionCmd::FIXO, cur.v > 0 ? cur.v : V_CAMINHAO, jaAndou ? cX[q] : c.px + c.fx * f, jaAndou ? cZ[q] : c.pz + c.fz * f, x, z};
     }
@@ -120,13 +124,13 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
     if (s != Carro::VIVO) continue;
     fecha[q] = 1;
     const float d = std::hypot(cX[q] - x, cZ[q] - z);
-    if (c.carroChegou[q] || d < 30.f) { TraceLog(LOG_INFO, "ATJ: comboio: caminhao %d chegou (carga %.0f%%)", k + 1, double(vida)); feito[q] = true; cmd.tirar[q] = true; ++chegaram; bus.push({Ev::Chegou}); continue; }
+    if (c.carroChegou[q] || d < 30.f) { TraceLog(LOG_INFO, "ATJ: comboio: veiculo %d chegou (carga %.0f%%)", k + 1, double(vida)); feito[q] = true; cmd.tirar[q] = true; ++chegaram; bus.push({Ev::Chegou}); continue; }
     ultimo = k; falta = std::max(falta, d); perto = std::min(perto, std::hypot(cX[q] - c.px, cZ[q] - c.pz));
   }
   if (chegaram >= n) { concluirEtapa(cmd, bus); return; }
   // ---- agressores: vêm de trás do último caminhão, um de cada vez no começo ----
   ondaT -= dt; float ameaca = 1e9f;
-  for (std::size_t q = 2; q < FROTA; ++q) {
+  for (std::size_t q = ATAQUE; q < FROTA; ++q) {
     if (c.carroOk[q]) {
       if (!visto[q]) { visto[q] = true; --restam; ondaT = ONDA_S; TraceLog(LOG_INFO, "ATJ: comboio: agressor na rua (faltam %d)", restam); }
       cX[q] = c.carroX[q]; cZ[q] = c.carroZ[q];
@@ -145,7 +149,7 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
       if (restam <= 0 || ondaT > 0 || ultimo < 0 || !c.carroOk[std::size_t(ultimo)]) continue;
       ondaT = TENTA; // se a rua não servir, tenta de novo logo
       const float rx = x - cX[std::size_t(ultimo)], rz = z - cZ[std::size_t(ultimo)], r = std::hypot(rx, rz) + 1e-3f;
-      cmd.novo[q] = {PapelCarro::AGRESSOR, int(q == 2 ? CarType::SUV : CarType::PICAPE), PRETO, ultimo, V_AGRESSOR, cX[std::size_t(ultimo)] - rx / r * 70.f, cZ[std::size_t(ultimo)] - rz / r * 70.f, x, z};
+      cmd.novo[q] = {PapelCarro::AGRESSOR, int(q == ATAQUE ? CarType::SUV : CarType::PICAPE), PRETO, ultimo, V_AGRESSOR, cX[std::size_t(ultimo)] - rx / r * 70.f, cZ[std::size_t(ultimo)] - rz / r * 70.f, x, z};
     }
   }
   longe = perto > SOLTO_M && perto < 1e8f ? longe + dt : std::max(0.f, longe - dt);
@@ -159,7 +163,7 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
 
 /** Fugir de carros que não são da polícia: abra distância; quem fica colado estraga a carga. */
 void Missions::atualizarDespiste(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus, const char *tempo) {
-  const int n = std::clamp(cur.agressores, 1, int(FROTA)); float perto = 1e9f; bool faltam = false;
+  const int n = std::clamp(cur.agressores, 1, 4); float perto = 1e9f; bool faltam = false;
   for (int k = 0; k < n; ++k) {
     const auto q = std::size_t(k);
     const Carro s = situacao(k, c, dt);

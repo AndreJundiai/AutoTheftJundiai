@@ -959,6 +959,53 @@ def moto(nome, perto):
     return bm, None, L
 
 
+def trator(nome, perto):
+    """Trator de sítio: capô estreito, para-lamas grandes, banco aberto, arco com toldo e caixas de uva atrás. As rodas (as de trás maiores) são do jogo."""
+    bm = bmesh.new()
+    L = bm.faces.layers.int.new('peca')
+    parte = bm.faces.layers.int.new('parte')
+    n = 10 if perto else 5
+    b = 0.04 if perto else 0
+    tras, frente, raio, eixo = -0.85, 1.10, 0.714, 0.164  # z dos eixos · raio e altura da roda de trás (chão em -0,55)
+    caixa(bm, L, (0, 0.10, 0.35), (0.20, 0.20, 1.15), 'plastico', b)                       # motor e câmbio
+    caixa(bm, L, (0, 0.60, 0.92), (0.30, 0.24, 0.72), 'pintura', 0.09 if perto else 0.04, 0, 3 if perto else 1)  # capô
+    caixa(bm, L, (0, 0.55, 1.645), (0.24, 0.20, 0.02), 'grade', b * 0.3)
+    caixa(bm, L, (0, 0.20, 1.62), (0.26, 0.07, 0.10), 'metal', b)                          # contrapeso
+    tubo(bm, L, [(-0.72, -0.13, frente), (0.72, -0.13, frente)], 0.055, 'plastico', n)
+    tubo(bm, L, [(-0.72, eixo, tras), (0.72, eixo, tras)], 0.11, 'plastico', n)
+    tubo(bm, L, [(0.22, 0.80, 0.95), (0.22, 1.55, 0.95), (0.22, 1.66, 0.88)], 0.035, 'cromado', n)
+    for s in (1, -1):
+        caixa(bm, L, (s * 0.17, 0.66, 1.66), (0.055, 0.045, 0.02), 'farol', b * 0.3)
+        for k in range(4 if perto else 2):                                                 # aletas do capô
+            caixa(bm, L, (s * 0.302, 0.50 + 0.07 * k, 0.75), (0.006, 0.014, 0.22), 'grade')
+        m = 7 if perto else 4
+        for k in range(m):                                                                 # para-lama em arco
+            a = math.radians(-35 + 145 * k / (m - 1))
+            q = raio + 0.09
+            inclinada(bm, L, (s * 0.72, eixo + q * math.cos(a), tras + q * math.sin(a)), (0.235, 0.018, q * math.radians(145 / (m - 1)) * 0.56), 'pintura', a, b * 0.2)
+        caixa(bm, L, (s * 0.47, 0.72, tras + 0.05), (0.018, 0.24, 0.42), 'pintura')
+        caixa(bm, L, (s * 0.80, 0.90, tras - 0.44), (0.05, 0.035, 0.02), 'lanterna')
+        caixa(bm, L, (s * 0.92, 0.90, tras - 0.44), (0.03, 0.035, 0.02), 'pisca')
+        caixa(bm, L, (s * 0.36, 0.30, -0.12), (0.17, 0.02, 0.26), 'metal')                 # estribo
+        tubo(bm, L, [(s * 0.44, 0.60, tras - 0.32), (s * 0.44, 2.00, tras - 0.26)], 0.03, 'plastico', n)
+        tubo(bm, L, [(s * 0.44, 0.30, 0.10), (s * 0.44, 2.00, 0.10)], 0.02, 'plastico', n)
+    caixa(bm, L, (0, 2.03, -0.52), (0.62, 0.03, 0.78), 'pintura', 0.02 if perto else 0)    # toldo
+    caixa(bm, L, (0, 0.78, tras - 0.05), (0.25, 0.05, 0.22), 'estofado', b)
+    inclinada(bm, L, (0, 1.02, tras - 0.27), (0.24, 0.22, 0.045), 'estofado', -0.15, b)
+    caixa(bm, L, (0, 0.52, tras + 0.05), (0.20, 0.22, 0.20), 'plastico')
+    caixa(bm, L, (0, 0.88, 0.16), (0.22, 0.10, 0.07), 'painel', b)
+    volante(bm, L, parte, (0, 1.06, -0.06))
+    caixa(bm, L, (0, 0.34, tras - 0.72), (0.52, 0.02, 0.24), 'metal')                      # plataforma com as caixas de uva
+    for s in (1, -1):
+        caixa(bm, L, (s * 0.26, 0.46, tras - 0.72), (0.23, 0.10, 0.20), 'cacamba', b * 0.3)
+        for i in range(3):
+            for k in range(2):
+                caixa(bm, L, (s * (0.12 + 0.14 * i), 0.575, tras - 0.81 + 0.18 * k), (0.062, 0.035, 0.075), 'uva', b * 0.5)
+    caixa(bm, L, (0, 0.20, tras - 0.965), (0.14, 0.05, 0.005), 'placa')
+    marca_luzes(bm, L, parte)
+    return bm, None, L
+
+
 # medidas dos que não nascem do molde de carro; juntas = dobradiça, volante, quadril
 PESADOS = {
     'onibus': dict(faz=onibus, t=dict(W=1.25, L=5.60, base=-0.17, teto=2.55, rR=0.50, rZ=3.4, rw=1.16,
@@ -970,6 +1017,7 @@ PESADOS = {
                                           cintura=[(-0.92, 0.15), (-0.89, 0.82), (0.72, 0.80), (0.87, 0.60), (0.92, 0.05)]),
                      zc=2.55, rR=0.42, rW=0.26, cy=-0.13, rZs=(2.35, -1.75), bau=(-3.35, 1.50), juntas=((1.0, 0, 3.3), (0.46, 1.06, 2.98), (0.46, 0.70, 2.58))),
     'moto': dict(faz=moto, t=dict(base=-0.30), rR=0.30, rW=0.10, cy=-0.25, rZs=(0.65, -0.65), juntas=((0, 0, 0), (0, 0.50, 0.30), (0, 0.42, -0.22))),
+    'trator': dict(faz=trator, t=dict(base=-0.21), rR=0.42, rW=0.24, cy=-0.13, rZs=(1.10, -0.85), juntas=((0, 0, 0), (0, 1.06, -0.06), (0, 0.80, -0.86))),
 }
 
 
@@ -1172,7 +1220,7 @@ def main():
             f.write(nome + ' ' + ' '.join('%.3f' % v for p in juntas(nome) for v in p) + '\n')
 
 
-TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto')
+TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto', 'trator')
 
 if __name__ == '__main__':
     main()

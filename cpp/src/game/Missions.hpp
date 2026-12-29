@@ -21,7 +21,10 @@ struct MissionCtx {
   int procurado = 0;
   int corridasTaxi = 0;
   float fx = 0, fz = 1;        // para onde a câmera olha (os carros da missão nascem à frente ou atrás)
-  static constexpr int FROTA = 4; // carros da missão ao mesmo tempo
+  bool voando = false; float altura = 0; // pilotando avião ou helicóptero · m acima do chão
+  const void *carro = nullptr;           // qual veículo ele dirige (fuga com troca de carro)
+  bool visto = false;                    // a polícia está vendo o jogador agora
+  static constexpr int FROTA = 8; // carros da missão ao mesmo tempo
   std::array<bool, FROTA> carroOk{}, carroChegou{}; // está na rua · chegou ao destino
   std::array<float, FROTA> carroX{}, carroZ{};
   bool trazido = false; float trazX = 0, trazZ = 0; // o veículo pedido por `traz` já está estacionado ali
@@ -87,12 +90,19 @@ public:
   /** Quem acompanha o jogador (a pé, atrás dele; de carro, dentro), ou -1. */
   int acompanhante() const { return passageiro >= 0 ? passageiro : fim ? parceiro : -1; }
   /** Objetos 3D da história. */
-  enum Objeto : int { NENHUM, MALETA, SACOLA, CAIXA_UVA, ENVELOPE, MARMITA, NOTA, N_OBJETOS };
+  enum Objeto : int { NENHUM, MALETA, SACOLA, CAIXA_UVA, ENVELOPE, MARMITA, NOTA, AGUA, AMOSTRA, VITRAL, MAPA, N_OBJETOS };
   Objeto naMao() const { return item; }
   static constexpr int MAX_ITENS = 8;
   /** Objetos no chão da etapa `coletar`. */
   int itens(Objeto &tipo) const { tipo = cur.objeto; return iniciada && pausa <= 0 && cur.tipo == COLETAR && cur.fixo ? cur.n : 0; }
   bool itemNoChao(int k, float &x, float &z) const { x = itX[std::size_t(k)]; z = itZ[std::size_t(k)]; return !pego[std::size_t(k)]; }
+  /** Etapa `voo`: pontos no céu, em volta do lugar (x, z e quanto acima do chão). `atual` = o próximo. */
+  int pontosCeu(int &atual) const { atual = ponto; return iniciada && pausa <= 0 && cur.tipo == VOO && cur.fixo ? cur.n : 0; }
+  void pontoCeu(int k, float &x, float &z, float &alto) const { x = itX[std::size_t(k)]; z = itZ[std::size_t(k)]; alto = cur.alto; }
+  /** A missão empresta o avião da escola de voo? */
+  bool emprestaAviao() const { return iniciada && pausa <= 0 && cur.tipo == VOO; }
+  /** A fuga atual pede outro carro (e ele ainda não trocou). */
+  bool pedeTroca() const { return iniciada && pausa <= 0 && cur.tipo == FUGIR && cur.troca && !trocou; }
   /** O marcador atual é uma pessoa ou um objeto (seta em cima, em vez da coluna de luz de perto)? */
   bool marcadorPequeno() const { return iniciada && pausa <= 0 && (cur.tipo == FALAR || cur.tipo == COLETAR); }
   /** Quem acha um ponto de rua a ~`dist` m de (x,z) (etapas com `distancia`): o jogo liga na malha viária. */
@@ -100,6 +110,10 @@ public:
   void *pontoUd = nullptr;
   /** Calçada mais perto de (x,z), a até `maxDist` m, e o rumo de quem olha para a rua (onde os personagens esperam). */
   bool (*pontoNaCalcada)(void *ud, float x, float z, float maxDist, float &ox, float &oz, float &rumo) = nullptr;
+  /** Ponto a pé mais perto de (x,z) onde não há calçada (trilha da serra): na beira do caminho ou, sem caminho, o próprio chão. false = o mapa dali ainda não chegou. */
+  bool (*pontoNaTrilha)(void *ud, float x, float z, float maxDist, float &ox, float &oz, float &rumo) = nullptr;
+  /** Decisão guardada da missão `idm` (1, 2...) ou 0. */
+  int decisao(const char *idm) const;
   /** Id da missão m no roteiro ("" se não existe) e o índice de um id (-1 se não existe): é o que vai no jogo salvo. */
   const char *id(int m) const { return m >= 0 && m < int(ids.size()) ? ids[std::size_t(m)].c_str() : ""; }
   int indice(const char *idm) const { for (std::size_t i = 0; i < ids.size(); ++i) if (ids[i] == idm) return int(i); return -1; }
@@ -128,7 +142,7 @@ public:
   bool mudou = false; // trocou de etapa/missão neste quadro (leu o roteiro: o teste de memória ignora este quadro)
   int missao() const { return mi; }
   /** Tipo da etapa atual: 0 entrar 1 ir 2 esperar 3 corrida 4 perseguir 5 fugir 6 taxi 7 escolha 8 fim 9 nada 10 comprar
-   *  11 falar 12 coletar 13 seguir 14 escoltar 15 despistar. */
+   *  11 falar 12 coletar 13 seguir 14 escoltar 15 despistar 16 voo. */
   int tipoEtapa() const { return iniciada && pausa <= 0 ? int(cur.tipo) : 9; }
   /** CarType que a etapa `entrar_carro` exige, ou -1 (qualquer um). */
   int pedeCarro() const { return cur.veiculo; }
@@ -140,7 +154,7 @@ public:
   int batidas = 0, atropelamentos = 0, prisoes = 0, falhas = 0;
   float tempoTotal = 0, ganho = 0;
 private:
-  enum Tipo { ENTRAR, IR, ESPERAR, CORRIDA, PERSEGUIR, FUGIR, TAXI, ESCOLHA, FIM, NADA, COMPRAR, FALAR, COLETAR, SEGUIR, ESCOLTAR, DESPISTAR };
+  enum Tipo { ENTRAR, IR, ESPERAR, CORRIDA, PERSEGUIR, FUGIR, TAXI, ESCOLHA, FIM, NADA, COMPRAR, FALAR, COLETAR, SEGUIR, ESCOLTAR, DESPISTAR, VOO };
   struct Etapa {
     Tipo tipo = NADA; std::string texto, carro; std::vector<int> lugares; float prazo = 0, raio = 18, segundos = 0, carga = 0;
     int estrelas = 0, corridas = 0; std::vector<std::string> opcoes;
@@ -154,6 +168,8 @@ private:
     int veiculo = -1; std::string nome; float v = 0;    // CarType, como chamá-lo nos avisos e velocidade (m/s) do carro da etapa
     bool traz = false;                                  // entrar_carro: o veículo vem estacionado para perto
     int rivais = 0, agressores = 0;                     // corrida · escoltar e despistar
+    bool freia = false, troca = false, trilha = false;  // corrida: o rival para antes da chegada · fugir: só trocando de carro · falar e coletar: sem calçada
+    float alto = 0;                                     // voo: m acima do chão
   };
   void startMissao(MissionCmd &cmd, EventBus<> &bus);
   void startEtapa(MissionCmd &cmd, EventBus<> &bus);
@@ -169,8 +185,11 @@ private:
   int personagem(const std::string &idp) const { for (std::size_t i = 0; i < elenco.size(); ++i) if (elenco[i].id == idp) return int(i); return -1; }
   static constexpr float PERTO_M = 120.f; // encontro mais perto que isto: calçada em volta do jogador, não uma esquina longe
   /** A `distancia` desta etapa é um ponto sorteado na malha viária? */
-  bool naRua() const { return cur.tipo != COLETAR && !(cur.tipo == FALAR && cur.distancia <= PERTO_M); }
+  bool naRua() const { return !cur.trilha && cur.tipo != COLETAR && cur.tipo != VOO && !(cur.tipo == FALAR && cur.distancia <= PERTO_M); }
   void localizarEncontro(const MissionCtx &c);
+  void localizarNaTrilha(const MissionCtx &c);
+  void atualizarVoo(const MissionCtx &c, MissionCmd &cmd, EventBus<> &bus, const char *tempo);
+  void atualizarTroca(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus, const char *tempo); // fugir trocando de carro
   // ---- carros da missão (MissoesCarros.cpp) ----
   enum class Carro { VIVO, PEDIR, ESPERA, SUMIU };
   Carro situacao(int k, const MissionCtx &c, float dt); // PEDIR: hora de (tentar) pôr na rua
@@ -183,7 +202,7 @@ private:
   std::array<bool, FROTA> visto{}, feito{};             // já apareceu na rua · este já chegou ou desistiu
   std::array<float, FROTA> pedT{}, cX{}, cZ{}, fecha{}; // próxima tentativa · última posição · s que o jogador já fechou o agressor
   std::array<int, FROTA> rPonto{};                      // corrida: próximo ponto de cada rival
-  float vida = 100, longe = 0, ondaT = 0; int restam = 0; bool largou = false, limpar = false;
+  float vida = 100, longe = 0, ondaT = 0; int restam = 0; bool largou = false, limpar = false, trocou = false; const void *marcado = nullptr; // marcado: o carro que a polícia procura
   std::vector<Personagem> elenco;
   std::vector<std::string> ids, antigos;
   Dialogo conversa, legendas;

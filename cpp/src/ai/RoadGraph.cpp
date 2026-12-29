@@ -114,6 +114,15 @@ float RoadGraph::elevacaoRodas(const Terrain &ter, float x, float z) const {
   return std::clamp(ini + (fim - ini) * k - ter.height(x, z), -0.5f, 1.1f) + e.piso;
 }
 
+bool RoadGraph::naBeira(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const {
+  float t; const int i = nearestEdge(x, z, t, maxDist);
+  if (i < 0) return false;
+  const Edge &e = edges[std::size_t(i)]; const Node &A = nodes[e.a], &B = nodes[e.b];
+  const float dx = (B.x - A.x) / e.len, dz = (B.z - A.z) / e.len, lado = (x - A.x) * dz - (z - A.z) * dx >= 0 ? 1.f : -1.f, off = e.w * 0.5f + 0.3f;
+  ox = A.x + dx * t + dz * off * lado; oz = A.z + dz * t - dx * off * lado; rumo = std::atan2(-dz * lado, dx * lado);
+  return true;
+}
+
 bool RoadGraph::naCalcada(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const {
   float t; const int i = nearestEdge(x, z, t, maxDist);
   if (i < 0) return false;

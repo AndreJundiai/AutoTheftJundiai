@@ -32,6 +32,8 @@ public:
   float elevacaoRodas(const Terrain &ter, float x, float z) const;
   /** Ponto na CALÇADA mais perto de (x,z), longe das esquinas, e o rumo de quem olha para a rua. false = sem rua perto. */
   bool naCalcada(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const;
+  /** Beira do caminho mais perto de (x,z), de qualquer largura (trilha, viela): onde se espera quando não há calçada. false = nada perto. */
+  bool naBeira(float x, float z, float maxDist, float &ox, float &oz, float &rumo) const;
   /** Nó mais perto (grade espacial). */
   int nearestNode(float x, float z) const;
   /**

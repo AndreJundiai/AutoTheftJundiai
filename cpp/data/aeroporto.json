@@ -2,6 +2,7 @@
   "nome": "Aeroporto",
   "procurar": ["aeroporto estadual", "aeroporto"],
   "voos_a_cada_min": 30,
+  "missao_aviao": "visto_de_cima",
   "destinos": [
     {"lugar": "", "nome": "Voo panorâmico (ida e volta)", "preco": 60, "horas": 0.7},
     {"lugar": "serra-japi", "nome": "Serra do Japi", "preco": 95, "horas": 0.6},

@@ -26,7 +26,7 @@ Vector3 daSala(const Salas &s, float u, float y, float v) { const Vector3 e = s.
 
 bool Aeroporto::carregar(const std::string &json) {
   std::ifstream f(json); if (!f) return false; const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "ATJ: aeroporto.json com erro de escrita"); return false; }
-  nm = j.value("nome", nm); busca = j.value("procurar", busca); outros = j.value("outros_voos", outros); cargaLugares = j.value("cargas", cargaLugares); cada = std::max(5, j.value("voos_a_cada_min", 30));
+  nm = j.value("nome", nm); missaoAviao = j.value("missao_aviao", std::string()); busca = j.value("procurar", busca); outros = j.value("outros_voos", outros); cargaLugares = j.value("cargas", cargaLugares); cada = std::max(5, j.value("voos_a_cada_min", 30));
   for (const auto &q : j["destinos"]) { Destino d; d.lugar = q.value("lugar", ""); d.nome = q.value("nome", ""); d.preco = q.value("preco", 80.f); d.horas = q.value("horas", 0.5f); destinos.push_back(d); }
   const auto &p = j["precos"]; pAviao = p.value("aviao", pAviao); pHeli = p.value("helicoptero", pHeli); pAula = p.value("aula", pAula); pLanche = p.value("lanche", pLanche); pSuco = p.value("suco", pSuco); pCamiseta = p.value("camiseta", pCamiseta);
   const auto &g = j["pagos"]; gMala = g.value("mala", gMala); gBonus = g.value("bonus_malas", gBonus); gCarga = g.value("carga", gCarga);
@@ -85,7 +85,7 @@ void Aeroporto::largar(Vivo &v, Mundo &m) {
 
 const char *Aeroporto::dica(const Vivo &v, const Mundo &m) const {
   if (v.salas.tipo() == Planta::TERMINAL) { if (carregando && alvo >= 0 && std::hypot(v.salas.x[std::size_t(alvo)] - v.player.position().x, v.salas.z[std::size_t(alvo)] - v.player.position().z) < 1.8f) return "[E] entregar a mala"; const char *t = nullptr; const Vector3 p = v.player.position(); const int a = v.salas.acao(p.x, p.z, &t); if (a == AcaoSala::PEGAR && trabalho != BAGAGEM) return nullptr; if (a == AcaoSala::PORTAO && !temPassagem()) return "embarque só com passagem"; return nullptr; }
-  if (m.ee.estado != Estado::APE) return nullptr; const int k = navePerto(v); return k < 0 ? nullptr : liberado >> k & 1 ? (k ? "[E] pilotar o helicóptero" : "[E] pilotar o avião") : (k ? "[E] ver o helicóptero" : "[E] ver o avião");
+  if (m.ee.estado != Estado::APE) return nullptr; const int k = navePerto(v); return k < 0 ? nullptr : livre(k) ? (k ? "[E] pilotar o helicóptero" : "[E] pilotar o avião") : (k ? "[E] ver o helicóptero" : "[E] ver o avião");
 }
 
 bool Aeroporto::marcador(float &x, float &z) const { if (trabalho == CARGA_IDA && voo.ativo) { x = cargaX; z = cargaZ; return true; } if (trabalho == CARGA_VOLTA && campo.pronto()) { const Vector2 q = campo.ponto(campo.comprimento() * 0.5f, 0); x = q.x; z = q.y; return true; } return false; }
@@ -229,7 +229,7 @@ void Aeroporto::update(float dt, FrameInput &in, Vivo &v, Mundo &m) {
     if (m.ee.estado == Estado::APE) { // corpo dos aviões: empurra quem encosta
       const auto casco = [&](float x, float z, float yw, float comp, float raio) { const float s = std::sin(yw), c = std::cos(yw), dx = pj.x - x, dz = pj.z - z, a = std::clamp(dx * s + dz * c, -comp * 0.48f, comp * 0.42f), ex = dx - s * a, ez = dz - c * a, q = std::hypot(ex, ez); if (q > raio || q < 1e-3f) return; v.player.teleport(JPH::RVec3(x + s * a + ex / q * (raio + 0.02f), pj.y, z + c * a + ez / q * (raio + 0.02f))); };
       for (int i = 0; i < Campo::MAX; ++i) if (const auto k = std::size_t(i); campo.est[k] != Campo::FORA && std::fabs(campo.y[k] - pj.y) < 2.5f) casco(campo.x[k], campo.z[k], campo.yaw[k], Aeronaves::medida(campo.tipo[k]).comprimento, campo.tipo[k] == Aeronaves::BIMOTOR ? 1.45f : 1.0f); for (int k = 0; k < 2; ++k) { float yw; const Vector3 q = lugarDa(k, yw); if (std::fabs(q.y - pj.y) < 2.5f) casco(q.x, q.z, yw, k ? 4.4f : 7.f, 1.05f); }
-      if (in.pressE && !v.trans.ativa()) if (const int k = navePerto(v); k >= 0) { in.pressE = false; if (liberado >> k & 1) { aula = false; decolar(k, v, m); } else { noHangar = k; char b[72]; v.painel.abrir(P_HANGAR, k ? "Helicóptero da escola de voo" : "Avião da escola de voo", "Compre a aeronave e voe quando quiser, ou faça a aula: subir acima de 60 metros e pousar inteiro também libera."); std::snprintf(b, sizeof b, "Comprar · R$ %.0f", double(k ? pHeli : pAviao)); v.painel.botao(1, b, v.dinheiro >= (k ? pHeli : pAviao)); std::snprintf(b, sizeof b, "Fazer a aula de voo · R$ %.0f", double(pAula)); v.painel.botao(2, b, v.dinheiro >= pAula); } }
+      if (in.pressE && !v.trans.ativa()) if (const int k = navePerto(v); k >= 0) { in.pressE = false; if (livre(k)) { aula = false; decolar(k, v, m); } else { noHangar = k; char b[72]; v.painel.abrir(P_HANGAR, k ? "Helicóptero da escola de voo" : "Avião da escola de voo", "Compre a aeronave e voe quando quiser, ou faça a aula: subir acima de 60 metros e pousar inteiro também libera."); std::snprintf(b, sizeof b, "Comprar · R$ %.0f", double(k ? pHeli : pAviao)); v.painel.botao(1, b, v.dinheiro >= (k ? pHeli : pAviao)); std::snprintf(b, sizeof b, "Fazer a aula de voo · R$ %.0f", double(pAula)); v.painel.botao(2, b, v.dinheiro >= pAula); } }
     }
   }
   if (!voo.ativo) return;

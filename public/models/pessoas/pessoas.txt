@@ -55,3 +55,6 @@ prado.glb h 1.030
 nivaldo.glb h 0.990
 nina.glb m 1.000
 noel.glb h 1.020
+ines.glb m 0.980
+caio.glb h 1.000
+angelo.glb h 0.960

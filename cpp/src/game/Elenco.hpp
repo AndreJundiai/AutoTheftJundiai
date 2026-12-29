@@ -50,5 +50,5 @@ private:
   int nTrilha = 0, iniTrilha = 0;
   bool focoOk = false;
   float focoX = 0, focoZ = 0, rua = 0, t = 0;
-  Mesh objetos[Missions::N_OBJETOS]{};
+  Mesh objetos[Missions::N_OBJETOS]{}, anel{};
 };

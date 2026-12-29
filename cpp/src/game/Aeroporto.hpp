@@ -59,13 +59,16 @@ public:
   int liberado = 0 /* 1 avião, 2 helicóptero */, passagem = -1; const char *nomePassagem() const;
   void horaDoVoo(const Vivo &v, int k, int &h, int &min) const { const int t = (int((float(v.dia) * 24.f + v.hora) * 60.f) / cada + 1 + k) * cada; h = t / 60 % 24; min = t % 60; }
   int trabalho = SEM, entregues = 0, cargas = 0, viagens = 0, avisos = 0; float pistaT = 0; bool aula = false; // avisos: invasões da pista
+  bool emprestado = false; // uma missão empresta as aeronaves do hangar (o jogo diz a cada quadro)
+  bool livre(int k) const { return emprestado || (liberado >> k & 1); }
+  const std::string &missaoLibera() const { return missaoAviao; } // concluída, o avião fica liberado para sempre
   bool trocouRoupa = false, caiu = false; // o jogo lê e limpa
   bool revistado = false, carregando = false; int alvo = -1;
 private:
   struct Destino { std::string lugar, nome; float preco = 0, horas = 0.5f; int guia = -1; };
   struct Nave { Vector3 p{}; float yaw = 0; bool fora = false; }; // onde ficou parada, se não está na vaga
   TravelManager *tm = nullptr; int querIr = -1, falou = 0; void balcao(Vivo &v, Mundo &m);
-  std::string nm = "Aeroporto", nmDaqui; std::vector<std::string> busca, outros, cargaLugares; std::vector<Destino> destinos; std::array<std::vector<std::string>, 5> falas; int cada = 30;
+  std::string nm = "Aeroporto", nmDaqui, missaoAviao; std::vector<std::string> busca, outros, cargaLugares; std::vector<Destino> destinos; std::array<std::vector<std::string>, 5> falas; int cada = 30;
   float pAviao = 2500, pHeli = 3800, pAula = 180, pLanche = 14, pSuco = 9, pCamiseta = 45, gMala = 14, gBonus = 40, gCarga = 260;
   Parede::Lugar l; int tentativas = 0; float esperou = 0, ax = 0, az = 0; bool procurou = false, trazTaxi = false; JPH::BodyID corpos; Mesh fachada{}, malinha[3]{}; Material mat{}; RenderTexture2D tela{}; float tTela = 0;
   std::array<Nave, 2> naves{}; int noHangar = 0; // em qual aeronave o painel foi aberto

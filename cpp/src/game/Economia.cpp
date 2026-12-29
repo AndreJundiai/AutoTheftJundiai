@@ -1,6 +1,7 @@
 #include "game/Economia.hpp"
 #include "raylib.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <nlohmann/json.hpp>
 
@@ -17,11 +18,21 @@ bool Economia::carregar(const std::string &arquivo) {
       for (std::size_t k = 0; k < NIVEIS; ++k) certo = certo && d.preco[k] > 0 && d.fator[k] > 0 && d.fator[k] < 2;
       n.pecas.push_back(std::move(d));
     }
-    for (const auto &g : j.at("negocios")) { Negocio d; d.id = g.at("id"); d.nome = g.at("nome"); d.missao = g.at("missao"); d.preco = g.at("preco"); d.renda = g.at("renda"); certo = certo && d.preco > 0 && d.renda > 0; n.negocios.push_back(std::move(d)); }
+    for (const auto &g : j.at("negocios")) { Negocio d; d.id = g.at("id"); d.nome = g.at("nome"); d.missao = g.at("missao"); d.preco = g.at("preco"); d.renda = g.at("renda"); d.base = d.preco; certo = certo && d.preco > 0 && d.renda > 0; n.negocios.push_back(std::move(d)); }
+    for (const auto &q : j.value("escolhas", nlohmann::json::array())) {
+      Escolha d; d.missao = q.at("missao"); d.fator = q.at("fator").get<std::array<float, 2>>(); certo = certo && d.fator[0] > 0 && d.fator[1] > 0;
+      for (const auto &i : q.at("negocios")) { const int k = n.indice(i.get<std::string>().c_str()); certo = certo && k >= 0; d.itens.push_back(k); }
+      n.escolhas.push_back(std::move(d));
+    }
     if (!certo || n.pecas.size() != PECAS) { TraceLog(LOG_WARNING, "ATJ: economia.json com valor fora do esperado"); return false; }
   } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: economia.json: %s", e.what()); return false; }
   n.dias_.assign(n.negocios.size(), 0); *this = std::move(n);
   return true;
+}
+
+void Economia::aplicarEscolhas(int (*decisao)(void *, const char *), void *quem) {
+  for (Negocio &g : negocios) g.preco = g.base;
+  for (const Escolha &e : escolhas) if (const int d = decisao(quem, e.missao.c_str()); d == 1 || d == 2) for (const int k : e.itens) negocios[std::size_t(k)].preco = std::round(negocios[std::size_t(k)].base * e.fator[std::size_t(d - 1)] / 50.f) * 50.f;
 }
 
 Economia::Compra Economia::melhorar(int veiculo, Peca p, float &dinheiro, bool liberado) {

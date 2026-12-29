@@ -14,7 +14,8 @@
  */
 struct RoteiroCelular {
   bool ligado = false, fim = false, pronta = false; char foto[32] = ""; int acao = 0, valor = 0; // o jogo executa e zera
-  void quadro(float dt, float simT, Celular &c, float &vida, float &dinheiro, float &divida, bool gps, Traffic &tr, Physics &phys, const Policia &po, Economia &eco, Comercio &com, int &dia, const std::string &pasta) {
+  void quadro(float dt, float simT, Celular &c, float &vida, float &dinheiro, float &divida, bool gps, Traffic &tr, Physics &phys, const Policia &po, Economia &eco, Comercio &com, int &dia, Vehicle &meu, Vector3 jog, const std::string &pasta) {
+    const Vector3 onde = meu.position(phys); const float doCarro = std::hypot(onde.x - jog.x, onde.z - jog.z);
     if (simT < 4.f || fim) return;
     t += dt;
     if (passo < Celular::N_TELAS) { // uma foto de cada tela
@@ -38,6 +39,10 @@ struct RoteiroCelular {
     case 18: if (t < 0.5f) return; nota(eco.dono(livre) && std::fabs(dinheiro - 5000.f + eco.negocios[std::size_t(livre)].preco) < 0.5f, "compra o negócio e cobra o preço"); m0 = dinheiro; acao = Celular::NEGOCIO; valor = livre; proximo(); return;
     case 19: if (t < 0.5f) return; nota(dinheiro == m0, "no mesmo dia o caixa está vazio"); dia += 2; acao = Celular::NEGOCIO; valor = livre; proximo(); return;
     case 20: if (t < 0.5f) return; nota(std::fabs(dinheiro - m0 - 2.f * eco.negocios[std::size_t(livre)].renda) < 0.5f, "dois dias depois, recolhe duas rendas"); dia -= 2; proximo(); return;
+    case 21: { // garagem extra: o celular traz o carro (com a tela já lida pelo jogo)
+      const int g = eco.indice("garagem"); if (t <= dt) { float cofre = 1e5f; c.abrir(Celular::NEGOCIOS); nota(g >= 0 && eco.comprar(g, cofre, dia, true) == Economia::Compra::FEITA, "compra a garagem extra"); meu.teleport(phys, onde.x + 160.f, onde.y + 4.f, onde.z, 0); return; }
+      if (t < 0.6f) return; std::printf("  carro a %.0f m antes de pedir\n", double(doCarro)); antes = doCarro; acao = Celular::CARRO; proximo(); return; }
+    case 22: if (t < 0.6f) return; std::printf("  carro a %.0f m\n", double(doCarro)); nota(antes > 100.f && doCarro < 45.f && !c.aberto, "a garagem traz o carro para perto"); proximo(); return;
     default: {
       Salvo::Dados a, b; a.missao = 3; a.dinheiro = 12.5f; a.divida = 90; a.hospital = 40; a.dia = 4; a.hora = 13.5f; a.id = "x"; a.casa = true; a.estacao = 2; a.veiculos = "3;c41c20:0:12:0:7;f2f2f2:0:0:0:0"; const std::string q = pasta + "teste-save.txt";
       nota(Salvo::gravar(q, a) && Salvo::ler(q, b) && a == b && b.veiculos == a.veiculos && std::fabs(b.hospital - 40.f) < 0.01f, "salva e lê dinheiro, dívida, conta, data, casa, veículos e estação"); Salvo::apagar(q); fim = true; return; }
@@ -47,5 +52,5 @@ struct RoteiroCelular {
 private:
   void proximo() { ++passo; t = 0; }
   void nota(bool ok, const char *q) { std::printf("celular: %s %s\n", ok ? "ok" : "FALHOU", q); std::fflush(stdout); falhas += !ok; }
-  int passo = 0, falhas = 0, preso = -1, livre = -1; float t = 0, d0 = 0, m0 = 0;
+  int passo = 0, falhas = 0, preso = -1, livre = -1; float t = 0, d0 = 0, m0 = 0, antes = 0;
 };

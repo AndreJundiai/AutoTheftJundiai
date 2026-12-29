@@ -25,7 +25,7 @@ void Campo::criar(const Shader &mundo) {
     constexpr Color M[5] = {{150, 52, 48, 255}, {46, 74, 120, 255}, {52, 52, 58, 255}, {188, 132, 62, 255}, {66, 112, 80, 255}}; for (int k = 0; k < 9; ++k) o.caixa(-0.45f + 0.45f * float(k % 3), -0.85f + 0.8f * float(k / 3), 0.19f, 0.32f, 0.52f, 0.95f + 0.1f * float(k * 7 % 4), M[k % 5]); rodas(o, 0.7f, 0.85f); q.indexar(); reboque = q.upload(); }
   Aeronaves::criar(mundo);
 }
-void Campo::soltar(Physics &phys) { if (malha.vertexCount) UnloadMesh(malha); malha = Mesh{}; if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); } est.fill(FORA); dono = -1; som = 0; tentativas = 0; }
+void Campo::soltar(Physics &phys) { if (malha.vertexCount) UnloadMesh(malha); malha = Mesh{}; if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); } est.fill(FORA); dono = -1; som = 0; tentativas = esperas = 0; }
 void Campo::descarregar(Physics &phys) { soltar(phys); UnloadMesh(trator); UnloadMesh(reboque); Aeronaves::descarregar(); }
 float Campo::somaChao(const Streamer &mapa) const { float s = 0; for (int k = 0; k <= 12; ++k) { const Vector2 q = ponto(L * float(k) / 12.f, 0); s += mapa.height(q.x, q.y); } return s; }
 
@@ -93,10 +93,14 @@ void Campo::procurar(float px, float pz, const Aerodromo *a, float tx, float tz,
   float u, t; naPista(px, pz, u, t); const float longe = std::hypot(u - std::clamp(u, 0.f, L), t);
   if (pronto()) {
     if (longe > aj.longe) { soltar(phys); return; }
-    if ((conferir -= 1.f) < 0) { conferir = 5; if (const float s = somaChao(mapa); std::fabs(s - soma) > 0.5f) { TraceLog(LOG_INFO, "ATJ: aeroporto: o relevo da pista chegou, refeito"); const auto E = est; const auto X = x, Y = y, Z = z; const int D = dono; UnloadMesh(malha); malha = Mesh{}; if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); } for (Vaga &g : vagas) g.y = mapa.height(g.x, g.z); montar(*a, mapa, phys); est = E; x = X; y = Y; z = Z; dono = D; } }
+    if ((conferir -= 1.f) < 0) { conferir = 5; if (const float s = somaChao(mapa); std::fabs(s - soma) > 0.5f) { carregou = true; TraceLog(LOG_INFO, "ATJ: aeroporto: o relevo da pista chegou, refeito"); const auto E = est; const auto X = x, Y = y, Z = z; const int D = dono; UnloadMesh(malha); malha = Mesh{}; if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); } for (Vaga &g : vagas) g.y = mapa.height(g.x, g.z); montar(*a, mapa, phys); est = E; x = X; y = Y; z = Z; dono = D; } }
     return;
   }
-  if (longe > aj.perto) return; ++tentativas; if (std::hypot(px - tx, pz - tz) > 450.f && tentativas < 25) return; // de perto do terminal dá para conferir os prédios em volta
+  if (longe > aj.perto) return;
+  carregou = true;
+  // com blocos do mapa a caminho, os prédios em volta ainda não existem: espera por eles (até 40 vezes) em vez de aceitar qualquer vaga
+  if (mapa.pending() == 0 || ++esperas > 40) ++tentativas;
+  if (std::hypot(px - tx, pz - tz) > 450.f && tentativas < 25) return; // de perto do terminal dá para conferir os prédios em volta
   if (!escolherVagas(*a, tx, tz, mapa, phys, tentativas > 12)) return;
   sent = vagas[0].u < L * 0.5f ? 1 : -1; montar(*a, mapa, phys);
   tipo = {Aeronaves::BIMOTOR, Aeronaves::BIMOTOR, Aeronaves::MONOMOTOR}; cor = {0, 2, 1}; if (L < 650.f) tipo[0] = tipo[1] = Aeronaves::MONOMOTOR;

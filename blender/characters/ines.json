@@ -1,0 +1,39 @@
+{
+ "mulher": true,
+ "altura": 0.98,
+ "pele": "#a8714c",
+ "corpo": {
+  "idade": 0.42,
+  "musculo": 0.62,
+  "peso": 0.64,
+  "raca": {
+   "african": 1.0
+  },
+  "rosto": {}
+ },
+ "batom": "#b4565a",
+ "cabelo": {
+  "estilo": "rabo",
+  "cor": "#2a1b14"
+ },
+ "camisa": {
+  "tipo": "uniforme",
+  "cor": "#4d5f3a",
+  "cor2": "#d8c98f",
+  "manga": 0.7,
+  "folga": 0.018
+ },
+ "sapato": {
+  "cor": "#4a3522",
+  "sola": "#1a1512"
+ },
+ "calca": {
+  "tipo": "jeans",
+  "cor": "#46532f",
+  "folga": 0.012
+ },
+ "chapeu": {
+  "tipo": "bone",
+  "cor": "#3f4f2e"
+ }
+}

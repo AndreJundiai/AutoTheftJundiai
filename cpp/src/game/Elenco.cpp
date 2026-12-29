@@ -67,14 +67,42 @@ Mesh malhaObjeto(Missions::Objeto o) {
     for (int i = 0; i < 6; ++i) caixa(m, {0.005f, 0.205f - 0.022f * float(i), i % 2 ? 0.01f : 0.f}, {0.001f, 0.003f, i % 2 ? 0.05f : 0.065f}, Color{70, 74, 92, 255});
     caixa(m, {0.005f, 0.045f, -0.035f}, {0.001f, 0.018f, 0.028f}, Color{52, 92, 168, 255});
     break;
+  case Missions::AGUA: // fardo: seis garrafas cintadas
+    for (int i = 0; i < 2; ++i) for (int k = 0; k < 3; ++k) { const float x = -0.045f + 0.09f * float(i), z = -0.09f + 0.09f * float(k); caixa(m, {x, 0.12f, z}, {0.036f, 0.12f, 0.036f}, Color{150, 202, 232, 255}); caixa(m, {x, 0.27f, z}, {0.016f, 0.02f, 0.016f}, Color{36, 92, 176, 255}); }
+    caixa(m, {0, 0.13f, 0}, {0.084f, 0.035f, 0.129f}, Color{240, 244, 248, 255}); caixa(m, {0, 0.33f, 0}, {0.01f, 0.03f, 0.05f}, Color{240, 244, 248, 255});
+    break;
+  case Missions::AMOSTRA: // frasco com tampa e etiqueta
+    caixa(m, {0, 0.10f, 0}, {0.04f, 0.10f, 0.04f}, Color{132, 186, 196, 255}); caixa(m, {0, 0.22f, 0}, {0.03f, 0.025f, 0.03f}, Color{206, 60, 44, 255}); caixa(m, {0, 0.10f, 0}, {0.042f, 0.035f, 0.042f}, Color{246, 244, 236, 255});
+    break;
+  case Missions::VITRAL: { // painel de vidro colorido na moldura
+    const Color c[5] = {{196, 48, 44, 255}, {236, 176, 44, 255}, {44, 116, 188, 255}, {64, 148, 84, 255}, {150, 70, 160, 255}};
+    for (int i = 0; i < 3; ++i) for (int k = 0; k < 4; ++k) caixa(m, {0, 0.13f + 0.125f * float(k), -0.12f + 0.12f * float(i)}, {0.006f, 0.056f, 0.054f}, c[(i * 2 + k * 3) % 5]);
+    for (float s : {-0.19f, 0.19f}) caixa(m, {0, 0.32f, s}, {0.014f, 0.27f, 0.012f}, Color{92, 66, 42, 255});
+    for (float h : {0.055f, 0.585f}) caixa(m, {0, h, 0}, {0.014f, 0.014f, 0.20f}, Color{92, 66, 42, 255});
+    break;
+  }
+  case Missions::MAPA: // rolo de papel com fita
+    caixa(m, {0, 0.22f, 0}, {0.035f, 0.22f, 0.035f}, Color{238, 230, 206, 255}); caixa(m, {0, 0.24f, 0}, {0.038f, 0.02f, 0.038f}, Color{178, 44, 40, 255});
+    break;
   default: caixa(m, {0, 0.05f, 0}, {0.05f, 0.05f, 0.05f}, WHITE); break;
+  }
+  return m.upload();
+}
+/** Anel dos pontos do céu (etapa `voo`), em pé, de raio 1: o desenho dá o tamanho. */
+Mesh malhaAnel() {
+  constexpr int N = 40; constexpr float G = 0.045f; MeshData m;
+  const auto p = [](int k, float r, float z) { const float a = 2.f * PI * float(k) / float(N); return Vector3{std::cos(a) * r, std::sin(a) * r, z}; };
+  for (int k = 0; k < N; ++k) {
+    const Color c = k / 4 % 2 ? Color{255, 206, 40, 255} : Color{250, 250, 246, 255}; const Vector3 meio = p(k, 1.f, 0);
+    const Vector3 a[4] = {p(k, 1 - G, -G), p(k, 1 + G, -G), p(k, 1 + G, G), p(k, 1 - G, G)}, b[4] = {p(k + 1, 1 - G, -G), p(k + 1, 1 + G, -G), p(k + 1, 1 + G, G), p(k + 1, 1 - G, G)};
+    for (int i = 0; i < 4; ++i) m.quadOut(a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i], c, meio);
   }
   return m.upload();
 }
 }
 
-void Elenco::init() { for (int o = 0; o < Missions::N_OBJETOS; ++o) objetos[o] = malhaObjeto(Missions::Objeto(o)); }
-void Elenco::unload() { for (Mesh &m : objetos) UnloadMesh(m); }
+void Elenco::init() { for (int o = 0; o < Missions::N_OBJETOS; ++o) objetos[o] = malhaObjeto(Missions::Objeto(o)); anel = malhaAnel(); }
+void Elenco::unload() { for (Mesh &m : objetos) UnloadMesh(m); UnloadMesh(anel); }
 
 void Elenco::ligar(const Missions &m, Multidao *mult) {
   md = mult;
@@ -184,9 +212,15 @@ void Elenco::draw(const Missions &m, const Material &mat, Vector3 jog, float yaw
   }
   // objeto na mão direita do André
   if (aPe && m.naMao() != Missions::NENHUM) {
-    const bool caixaG = m.naMao() == Missions::CAIXA_UVA; // caixa vai na frente, com as duas mãos
+    const bool caixaG = m.naMao() == Missions::CAIXA_UVA || m.naMao() == Missions::VITRAL; // caixa e vitral vão na frente, com as duas mãos
     const float s = std::sin(yawJog), c = std::cos(yawJog), fr = caixaG ? 0.36f : 0.06f, ld = caixaG ? 0.f : -0.27f, h = caixaG ? 0.88f : 0.42f;
     DrawMesh(objetos[m.naMao()], mat, MatrixMultiply(MatrixRotateY(caixaG ? yawJog + PI * 0.5f : yawJog), MatrixTranslate(jog.x + s * fr + c * ld, jog.y + h, jog.z + c * fr - s * ld)));
+  }
+  // anéis da etapa de voo: o próximo é grande e gira devagar; os outros esperam menores
+  int agora = 0; const int ceu = m.pontosCeu(agora);
+  for (int k = agora; k < ceu; ++k) {
+    float ax, az, alto; m.pontoCeu(k, ax, az, alto); const float raio = k == agora ? 24.f : 11.f;
+    DrawMesh(anel, mat, MatrixMultiply(MatrixMultiply(MatrixScale(raio, raio, raio), MatrixRotateY(std::atan2(jog.x - ax, jog.z - az))), MatrixTranslate(ax, altura(ud, ax, az) + alto, az)));
   }
   // objetos no chão: giram e flutuam um pouco
   Missions::Objeto tipo; const int n = m.itens(tipo);

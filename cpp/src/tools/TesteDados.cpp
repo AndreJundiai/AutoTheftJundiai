@@ -155,6 +155,11 @@ int testeDados() {
     conf("negócio: de outro dono não rende", e.noCaixa(1, 99) == 0.f, 0);
     Economia v; v.carregar(ATJ_MISSOES "/economia.json"); v.abrir(e.salvo());
     conf("economia: salva e volta igual", v.salvo() == e.salvo() && v.nivel(2, Economia::MOTOR) == Economia::NIVEIS && v.dono(0) && !v.dono(1), 0);
+    const int adega = v.indice("vinicola"), sitio = v.indice("sitio"), gar = v.indice("garagem"); const float base = v.negocios[std::size_t(std::max(0, adega))].base; int qual = 1;
+    const auto escolheu = [&](int d) { qual = d; v.aplicarEscolhas([](void *u, const char *id) { return std::string(id) == "vindima" ? *static_cast<int *>(u) : 0; }, &qual); return v.negocios[std::size_t(adega)].preco; };
+    conf("negócio: vindima, com o cheque fica mais caro", adega >= 0 && sitio >= 0 && gar >= 0 && escolheu(1) > base && v.negocios[std::size_t(gar)].preco == v.negocios[std::size_t(gar)].base, long(escolheu(1)));
+    conf("negócio: vindima, rasgado fica mais barato", escolheu(2) < base && v.negocios[std::size_t(sitio)].preco < v.negocios[std::size_t(sitio)].base, long(escolheu(2)));
+    conf("negócio: sem escolha volta ao preço normal", escolheu(0) == base, long(base));
     int zerou = 0; for (const char *t : {"", "1;", "lixo", "1;99999999999999999999999999999999;1"}) { v.abrir(t); zerou += v.nivel(2, Economia::MOTOR) == 0 && !v.dono(0); }
     conf("economia: salvo vazio ou estragado começa do zero", zerou == 4, zerou);
   }

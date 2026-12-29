@@ -20,10 +20,11 @@ const CarSpec SPECS[] = {{"sedã",      0.90f, 2.25f, -0.30f, 0.30f, 0.86f, -1.1
                          {"ambulância", 0.98f, 2.55f, -0.27f, 0.40f, 1.35f, -2.50f, -2.45f, 1.25f, 1.75f, 0.95f, 0.36f, 0.88f, 1.70f, 2300, 620},
                          {"ônibus",    1.25f, 5.60f, -0.13f, 0.80f, 2.55f, -5.50f, -5.45f, 5.20f, 5.50f, 0.95f, 0.50f, 1.06f, 3.15f, 11000, 1600, -2.75f},
                          {"caminhão",  1.10f, 3.45f, -0.21f, 0.80f, 2.55f, -3.30f, -3.30f, 3.00f, 3.40f, 0.95f, 0.42f, 0.88f, 2.35f, 7000, 1200, -1.75f},
-                         {"moto",      0.38f, 1.00f, -0.33f, 0.30f, 0.60f, -0.90f, -0.80f, 0.30f, 0.50f, 0.50f, 0.30f, 0.00f, 0.65f, 215, 75}};
+                         {"moto",      0.38f, 1.00f, -0.33f, 0.30f, 0.60f, -0.90f, -0.80f, 0.30f, 0.50f, 0.50f, 0.30f, 0.00f, 0.65f, 215, 75},
+                         {"trator",    0.95f, 1.75f, -0.21f, 0.60f, 2.06f, -1.30f, -1.30f, 0.25f, 0.30f, 0.65f, 0.42f, 0.72f, 1.10f, 2600, 700, -0.85f, 1.7f}};
 static_assert(sizeof(SPECS) / sizeof(SPECS[0]) == N_TIPOS_CARRO, "um CarSpec por CarType");
 Mesh corpo[N_TIPOS_CARRO][3]{}, vidros[N_TIPOS_CARRO]{}, roda[N_TIPOS_CARRO][2]{}; // [tipo][ModelosCarro::Detalhe]
-constexpr const char *ARQUIVO[N_TIPOS_CARRO] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto"};
+constexpr const char *ARQUIVO[N_TIPOS_CARRO] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto", "trator"};
 struct Juntas { Vector3 dobra, volante, quadril; } juntas[N_TIPOS_CARRO]{};
 Shader sh{};
 int locPecas = -1, locDobra = -1, locVolante = -1, locLuzes = -1, locDano = -1, locMeia = -1;

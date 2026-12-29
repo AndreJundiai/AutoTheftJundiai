@@ -7,12 +7,14 @@
  * Uma malha por tipo, compartilhada por todos os carros: a cor da pintura entra na hora do desenho (sem cópia por cor).
  * Cada tipo tem uma versão de perto e uma de longe. As medidas abaixo valem para a física e para o script.
  */
-enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, COUNT };
+enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, TRATOR, COUNT };
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
-/** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); moto, ônibus, caminhão, viatura e ambulância são do trânsito. */
+/** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); ônibus, caminhão, viatura, ambulância e trator são do trânsito ou das missões. */
 constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO || t == CarType::MOTO; }
 /** Duas rodas: outra física (deita na curva), sem portas e com o piloto à vista. */
 constexpr bool duasRodas(CarType t) { return t == CarType::MOTO; }
+/** Sem cabine: quem dirige está sempre à vista. */
+constexpr bool aberto(CarType t) { return t == CarType::MOTO || t == CarType::TRATOR; }
 
 struct CarSpec {
   const char *nome;
@@ -24,6 +26,7 @@ struct CarSpec {
   float massKg;
   float torque;              // N·m no motor
   float rodaTras = 0;        // z das rodas de trás quando não é simétrico (0 = -wheelZ)
+  float escalaTras = 1;      // tamanho da roda de trás em relação à da frente (trator)
 };
 const CarSpec &carSpec(CarType t);
 

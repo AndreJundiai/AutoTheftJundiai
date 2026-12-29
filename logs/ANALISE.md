@@ -1390,3 +1390,22 @@ Defeitos achados nas fotos e corrigidos:
 - **Bateria:** `testes.sh tudo`, 70 de 70 em 616 s.
 - **Foto:** `coletados/rodada-61-brincadeiras.jpg`.
 - **Não avaliado:** aparelho de verdade e controle físico nas brincadeiras.
+
+## Rodada 62 — 29/12/2026 · missões 26 a 38 (etapa 4 do roteiro das 50)
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| A história parava na 25 | faltava a etapa 4 | 13 missões novas em `missoes.lua`: fim do capítulo 3 e o capítulo 4 inteiro, com a decisão da vindima |
+| Não havia missão de voo, de trocar de carro nem fila de tratores | faltavam as etapas | `voo` (anéis no céu, avião emprestado pela missão), `fugir` com `troca` (a polícia procura o carro), corrida com `freia` (o rival para de propósito) e comboio de até 6 veículos (`FROTA` de 4 para 8) |
+| Trator, guarda-parque, topógrafo e produtor não existiam | modelos novos | `trator`, `ines`, `caio` e `angelo`, gerados no Blender |
+| Nas missões da moto e do teatro, o carro seguido era sempre o esportivo | o roteiro diz `veiculo` e o motor só lia `carro` | o motor lê os dois; agora aparecem a moto e o sedã pedidos |
+| Na Serra não há calçada para a conversa nem para os objetos | o motor só procurava calçada | `trilha = true`: beira do caminho mais perto, e só depois que o bloco do mapa chega |
+| O avião do hangar às vezes ficava num lugar em que não dava para entrar | com o mapa ainda chegando, a vaga era escolhida sem ver os prédios | `Campo::procurar` espera os blocos do mapa (até 40 tentativas) antes de aceitar qualquer vaga |
+| "Alocação no laço" perto do aeroporto, uma vez sim, outra não | montar o pátio é carregamento, mas o teste só reconhecia os blocos do mapa | o quadro que monta o pátio conta como carregamento (`Campo::carregou`), como já era com o mapa |
+| Rafa dizia "aqui em cima" ainda no chão | a conversa começava com a etapa | no voo, a conversa espera passar de 30 m |
+
+- **Economia:** três negócios novos no fim da lista (o jogo salvo antigo abre normal): garagem extra (R$ 1.500; o celular traz o carro), contrato de frete (R$ 1.000) e sítio (R$ 5.200). A vindima muda o preço da vinícola e do sítio: cheque ×1,25; rasgar ×0,8.
+- **Testes novos:** `missoes_26-28` a `missoes_37-38`, `missoes_sem_defesa_36-36`; voo, troca de carro, rival que freia, tratores, trilha e `veiculo` em `dados_mapa_real`; garagem em `bairro_celular`.
+- **O roteiro automático encurta caminhos:** ele se teleporta entre os lugares e pula os trajetos longos. Dirigir cada trecho no tempo dado, a distância certa para seguir e a dificuldade da fuga não foram jogados por uma pessoa.
+- **Não avaliado:** aparelho de verdade. As falas das missões são só com legenda.
+- **Foto:** `coletados/rodada-62-missoes-26-a-38.jpg`.

@@ -1,6 +1,16 @@
 # Roteiro das 50 missões
 
-**Situação: aprovado.** As missões 1 a 25 estão no jogo. Faltam as 25 seguintes (26 a 50).
+**Situação: aprovado.** As missões 1 a 38 estão no jogo. Faltam as 12 seguintes (39 a 50).
+
+Mudanças ao programar as missões 26 a 38:
+
+- **30, Racha da Anhanguera:** a corrida vai do Terminal Vila Arens ao Centro de Cultura, ao Paço e ao Míni Shopping, na beira da Anhanguera. O rival, Vítor, para de propósito no último trecho.
+- **33, Perdido na Trilha:** "antes de escurecer" é um prazo de 5 minutos. O relógio do jogo não muda.
+- **35, Visto de Cima:** a escola de voo empresta o avião. Concluída a missão, ele fica liberado para sempre.
+- **36, Pé no Trator:** a fila na rua tem 6 tratores; os outros 6 dos 12 já foram na frente, como diz o seu Ângelo.
+- **37, Cadê a Marta?:** o começo é no Polytheama, porque os dados do mapa não têm a posição da Galeria Fernanda Milani (igual à 20).
+- **38, Noite da Vindima:** aceitar o cheque dá R$ 1.500 e aumenta em 25% o preço da vinícola e do sítio; rasgar dá 20% de desconto. O efeito na 47 entra com ela.
+- **"Libera":** garagem extra, contrato de frete e sítio são negócios comprados no celular (preços em `cpp/data/economia.json`). Com a garagem, o celular traz o carro. Guincho (26) e trilhas (33) entram na etapa 5.
 
 Mudanças ao programar as missões 14 a 25:
 

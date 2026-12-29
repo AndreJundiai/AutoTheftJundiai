@@ -22,6 +22,7 @@ public:
   void esquecer(Physics &phys) { soltar(phys); L = 0; sent = 1; conferir = soma = 0; }
   /** Uma vez por segundo: monta quando chega perto, solta quando vai longe. (tx, tz): o terminal, para escolher as vagas perto dele. */
   void procurar(float px, float pz, const Aerodromo *a, float tx, float tz, const Streamer &mapa, Physics &phys);
+  bool carregou = false; // este quadro procurou vaga ou montou o pátio (carregamento: aloca); quem mede o laço apaga
   bool pronto() const { return L > 0 && malha.vertexCount > 0; }
   /** (px, py, pz): quem joga; `voando`: ele está numa aeronave (um avião a menos na conta). */
   void update(float dt, float px, float py, float pz, bool voando, const Streamer &mapa);
@@ -42,7 +43,7 @@ public:
   /** Teste: manda o avião i fazer já o que estava esperando. */
   void apressar(int i) { espera[std::size_t(i)] = 0; }
 private:
-  float L = 0, H = 0; int sent = 1; Vector2 A{}, d{0, 1}; Mesh malha{}, trator{}, reboque{}; Material mat{}; JPH::BodyID corpo; int tentativas = 0; float conferir = 0, soma = 0;
+  float L = 0, H = 0; int sent = 1; Vector2 A{}, d{0, 1}; Mesh malha{}, trator{}, reboque{}; Material mat{}; JPH::BodyID corpo; int tentativas = 0, esperas = 0; float conferir = 0, soma = 0;
   std::array<float, CARROS> cx{}, cz{}, cyaw{}, ck{}, cesp{}; std::array<int, CARROS> cdir{}; float tempo = 0; unsigned rng = 4177;
   float sorte() { rng = rng * 1664525u + 1013904223u; return float(rng >> 8) * (1.f / 16777216.f); }
   void soltar(Physics &phys); bool escolherVagas(const Aerodromo &a, float tx, float tz, const Streamer &mapa, const Physics &phys, bool vale); void montar(const Aerodromo &a, const Streamer &mapa, Physics &phys);

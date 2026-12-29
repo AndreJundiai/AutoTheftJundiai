@@ -13,8 +13,12 @@
     { "id": "padaria", "nome": "Padaria", "preco": 1200, "renda": 300, "missao": "" },
     { "id": "oficina", "nome": "Oficina", "preco": 2000, "renda": 480, "missao": "oficina_do_dito" },
     { "id": "mercado", "nome": "Mercado", "preco": 2400, "renda": 560, "missao": "" },
-    { "id": "vinicola", "nome": "Vinícola", "preco": 3500, "renda": 850, "missao": "comboio" }
+    { "id": "vinicola", "nome": "Vinícola", "preco": 3500, "renda": 850, "missao": "comboio" },
+    { "id": "garagem", "nome": "Garagem extra", "preco": 1500, "renda": 90, "missao": "carro_marcado" },
+    { "id": "frete", "nome": "Contrato fixo de frete", "preco": 1000, "renda": 260, "missao": "racha_da_anhanguera" },
+    { "id": "sitio", "nome": "Sítio na Rota da Uva", "preco": 5200, "renda": 1150, "missao": "vindima" }
   ],
+  "escolhas": [ { "missao": "vindima", "negocios": ["vinicola", "sitio"], "fator": [1.25, 0.8] } ],
   "casaCentro": { "preco": 4200, "missao": "folha_do_prado", "perto": "polytheama", "afastado": 60 },
   "diasGuardados": 3
 }

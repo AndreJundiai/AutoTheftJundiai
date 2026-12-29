@@ -16,6 +16,7 @@ class Traffic;
 class Frota {
 public:
   static constexpr int N = MissionCtx::FROTA;
+  Frota() { esquecer(); }
   /** Antes de Missions::update: onde está cada carro. */
   void preencher(MissionCtx &c, const Traffic &t) const;
   /** Depois de Missions::update: cria, tira, freia e dá rumo. (px,pz) e (fx,fz): jogador e para onde ele anda. */
@@ -30,7 +31,7 @@ private:
   bool pontoLigado(RoadGraph &g, int no, float vx, float vz, float &x, float &z);
   std::array<int, 96> caminho{}; // rascunho do A*
   int noAlvo(int k, const Traffic &t, const RoadGraph &g, float px, float pz, float fx, float fz) const;
-  std::array<int, N> idx{-1, -1, -1, -1}, segue{};
+  std::array<int, N> idx{}, segue{};
   std::array<PapelCarro, N> papel{};
   std::array<float, N> dX{}, dZ{}, noX{}, noZ{}, relogio{}; // destino pedido e o nó da malha mais perto dele
   std::array<bool, N> noDestino{}; // o nó escolhido é o do destino, e não só a borda do mapa já carregado
