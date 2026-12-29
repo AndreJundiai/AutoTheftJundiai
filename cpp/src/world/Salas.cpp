@@ -101,5 +101,16 @@ void Plantas::montar(Planta::Tipo tipo, float x, float y, float z, Planta &p) {
   case Planta::TERMINAL: Plantas::terminal(q); break;
   default: break;
   }
-  q.luz();
+  q.luz(); Plantas::caminhos(p);
+}
+
+void Plantas::caminhos(Planta &p) {
+  constexpr int M = Planta::MAX_NOS; constexpr std::uint8_t SEM = 255;
+  const int n = std::min(int(p.nos.size()), M); std::vector<float> d(std::size_t(n * n), 1e9f); p.prox.assign(std::size_t(M * M), SEM);
+  const auto D = [&](int a, int b) -> float & { return d[std::size_t(a * n + b)]; }; const auto P = [&](int a, int b) -> std::uint8_t & { return p.prox[std::size_t(a * M + b)]; };
+  const auto passo = [&](int a, int b) { if (a >= n || b >= n) return; const auto &q = p.nos[std::size_t(a)], &r = p.nos[std::size_t(b)]; D(a, b) = std::hypot(q.x - r.x, q.y - r.y, q.z - r.z); P(a, b) = std::uint8_t(b); };
+  for (int i = 0; i < n; ++i) { D(i, i) = 0; P(i, i) = std::uint8_t(i); }
+  for (std::size_t k = 0; k + 1 < p.arestas.size(); k += 2) { passo(p.arestas[k], p.arestas[k + 1]); passo(p.arestas[k + 1], p.arestas[k]); }
+  for (std::size_t k = 0; k + 1 < p.idas.size(); k += 2) passo(p.idas[k], p.idas[k + 1]);
+  for (int k = 0; k < n; ++k) for (int i = 0; i < n; ++i) for (int j = 0; j < n; ++j) if (const float s = D(i, k) + D(k, j); s < D(i, j)) { D(i, j) = s; P(i, j) = P(i, k); }
 }

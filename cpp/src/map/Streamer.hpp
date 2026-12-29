@@ -135,6 +135,7 @@ public:
   template <class F> void forEachParque(F &&f) const { for (const Live &l : live) for (const ParqueInfo &p : l.parques) f(p); }
   void setParques(const CatalogoParques *c) { builder.setParques(c); }
   /** Tipos de interior para os blocos montados daqui em diante. */
+  void setShoppings(const DadosShopping *d) { builder.setShoppings(d); }
   void setInteriores(const CatalogoInteriores *c) { builder.setInteriores(c); }
   std::uint32_t version = 0; // muda quando um bloco entra (o que saiu, longe, some da malha viária junto com a próxima entrada)
   /** Espera o bloco de (px, pz) ficar pronto (tela de carregamento). */

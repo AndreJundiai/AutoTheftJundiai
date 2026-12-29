@@ -1,0 +1,260 @@
+#include "world/PlantaShopping.hpp"
+#include "world/Mestre.hpp"
+#include <array>
+/**
+ * CADA ANDAR DO SHOPPING (60 × 30 m), montado com as lojas de data/shoppings.json, um em cima do outro. As vagas são fixas; o que cada loja tem dentro vem do tipo dela.
+ *   v=30 ┌─────┬─────┬─────┬─────┬─────┬─────┐
+ *        │  0  │  1  │  2  │  3  │  4  │  5  │   lojas do fundo (10 × 8 m)
+ *   v=22 ├─────┴─────┴─────┴─────┴─────┴─────┤
+ *        │ corredor  ┌─ vão central ─┐       │   ala velha à esquerda, ala nova (mais alta) à direita
+ *        │ (praça)   │ escada│ponte  │       │   no Piso 2 a esquerda é a praça de alimentação; o vão é aberto de verdade
+ *   v=7  ├───┬───┬───┤    saguão     ├───┬───┼
+ *        │ 6 │ 7 │ 8 │  porta  elev. │ 9 │10 │11
+ *   v=0  └───┴───┴───┴──── ▯ ────────┴───┴───┘
+ */
+char PlantaShopping::senha[24] = "";
+
+namespace {
+using namespace PlantaShopping; // L, SOBE, U0, U1, V…
+constexpr float FRENTE = 7.f, CORR = 22.f, V3 = 30.f, VAO_U = 13.f, VAO_0 = 11.f, VAO_1 = 18.f, SAGUAO = 9.f, H_LOJA = 3.2f, PONTE = 2.0f;
+constexpr Color METAL{158, 164, 170, 255}, PRETO{30, 32, 36, 255}, MADEIRA{172, 126, 82, 255}, CLARO{244, 246, 246, 255}, CEU{196, 222, 240, 255}, QUENTE{255, 244, 222, 255};
+constexpr Color PROD[8] = {{146, 62, 128, 255}, {232, 176, 60, 255}, {70, 140, 96, 255}, {206, 84, 70, 255}, {88, 128, 190, 255}, {238, 228, 206, 255}, {52, 60, 74, 255}, {226, 128, 52, 255}};
+Color mistura(Color a, Color b, float k) { return {(unsigned char)(float(a.r) + (float(b.r) - float(a.r)) * k), (unsigned char)(float(a.g) + (float(b.g) - float(a.g)) * k), (unsigned char)(float(a.b) + (float(b.b) - float(a.b)) * k), 255}; }
+
+/** O andar sendo montado. */
+struct Piso {
+  Mestre &q; Obra &o; Planta &p; const DadosShopping::Andar &an; const bool baixo, ultimo, chique; const int andar; // baixo: tem a porta da rua; ultimo: tem o teto do vão
+  Color par, chao, teto; float hVelha, hNova, hMeio;
+  int corr[2][8]{}, nAlto = -1, escada = -1; // nós dos dois corredores: [0] frente, [1] fundo; o da boca da escada
+  void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cor, Vector3 dentro, bool col = false) { p.m.quadOut(a, b, c, d, cor, dentro, false); if (col) { o.colTri(a, b, c); o.colTri(a, c, d); } }
+  Vector3 P(float u, float y, float v) const { return q.f.p(u, v, o.y0 + y); }
+  void piso(float u0, float u1, float v0, float v1, Color c, float y = 0, bool col = true) { if (u1 > u0 && v1 > v0) quad(P(u0, y, v0), P(u1, y, v0), P(u1, y, v1), P(u0, y, v1), c, P((u0 + u1) * 0.5f, y - 1, (v0 + v1) * 0.5f), col); }
+  void forro(float u0, float u1, float v0, float v1, float y, Color c, bool col = true) { quad(P(u0, y, v0), P(u0, y, v1), P(u1, y, v1), P(u1, y, v0), c, P((u0 + u1) * 0.5f, y + 1, (v0 + v1) * 0.5f), col); }
+  /** Parede que ninguém vê (vidro, corrimão): só colisão. */
+  void barra(float u, float v, float hu, float hv, float ya, float yb) {
+    const Vector3 a = P(u - hu, ya, v - hv), b = P(u + hu, ya, v - hv), c = P(u + hu, ya, v + hv), d = P(u - hu, ya, v + hv); const auto lado = [&](Vector3 m, Vector3 n) { Vector3 m1 = m, n1 = n; m1.y = n1.y = o.y0 + yb; o.colTri(m, n, n1); o.colTri(m, n1, m1); o.colTri(m, n1, n); o.colTri(m, m1, n1); };
+    lado(a, b); lado(b, c); lado(c, d); lado(d, a);
+  }
+  void luzes(float u, float v, float hu, float hv, float y, Color c = QUENTE) { p.m.mat = Mat::LUZ_INTERIOR; quad(P(u - hu, y, v - hv), P(u + hu, y, v - hv), P(u + hu, y, v + hv), P(u - hu, y, v + hv), c, P(u, y + 1, v)); p.m.mat = Mat::INTERIOR; }
+  void aceso(float u, float v, float hu, float hv, float ya, float yb, Color c) { p.m.mat = Mat::LUZ_INTERIOR; o.caixa(u, v, hu, hv, ya, yb, c); p.m.mat = Mat::INTERIOR; }
+  /** Corrimão de vidro: postes, vidro claro embaixo e tubo em cima. */
+  void corrimao(float u0, float v0, float u1, float v1, float y, bool col) {
+    const float c = std::hypot(u1 - u0, v1 - v0); const int n = std::max(1, int(c / 1.6f)); const bool aoU = std::fabs(u1 - u0) > 0.1f;
+    for (int i = 0; i <= n; ++i) { const float t = float(i) / float(n); o.caixa(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, 0.025f, 0.025f, y, y + 1.02f, METAL); }
+    const float u = (u0 + u1) * 0.5f, v = (v0 + v1) * 0.5f, hu = aoU ? c * 0.5f : 0.03f, hv = aoU ? 0.03f : c * 0.5f; o.caixa(u, v, hu, hv, y + 1.02f, y + 1.08f, METAL); for (const float h : {0.18f, 0.46f, 0.74f}) o.caixa(u, v, aoU ? hu : 0.008f, aoU ? 0.008f : hv, y + h, y + h + 0.018f, Color{188, 216, 222, 255});
+    if (col) barra(u, v, hu + 0.04f, hv + 0.04f, y, y + 1.12f);
+  }
+  void palma(float u, float v, float y = 0) { o.caixa(u, v, 0.34f, 0.34f, y, y + 0.5f, chique ? Color{236, 234, 228, 255} : Color{176, 110, 78, 255}, y == 0); for (int k = 0; k < 9; ++k) { const float a = float(k) * 0.7f, r = 0.16f + 0.05f * float(k % 3); o.caixa(u + r * std::cos(a), v + r * std::sin(a), 0.17f, 0.17f, y + 0.5f + 0.16f * float(k % 4), y + 0.95f + 0.2f * float(k % 5), Color{(unsigned char)(44 + k * 5), (unsigned char)(104 + (k % 4) * 14), (unsigned char)(52 + k * 3), 255}); } }
+  void banco(float u, float v, float dv, int n) { // de costas para a planta: dois lugares do público e um do jogador
+    o.caixa(u, v, 1.05f, 0.24f, 0.38f, 0.46f, MADEIRA, true); for (const float s : {-0.85f, 0.85f}) o.caixa(u + s, v, 0.05f, 0.2f, 0, 0.38f, PRETO); o.caixa(u, v - dv * 0.27f, 1.05f, 0.03f, 0.5f, 0.86f, MADEIRA, true);
+    q.posto(Papel::BANCO, Planta::SENTADO, u - 0.62f, v, 0, dv, n); q.sofa(u + 0.5f, v, 0, dv, "[E] sentar no banco");
+  }
+  void lixeira(float u, float v) { o.caixa(u, v, 0.2f, 0.2f, 0, 0.82f, Color{70, 76, 84, 255}, true); o.caixa(u, v, 0.14f, 0.14f, 0.82f, 0.85f, PRETO); }
+  void extintor(float u, float v, float s) { o.caixa(u, v + s * 0.1f, 0.075f, 0.075f, 0.75f, 1.2f, Color{196, 40, 34, 255}); o.caixa(u, v + s * 0.1f, 0.03f, 0.03f, 1.2f, 1.28f, PRETO); o.caixa(u, v + s * 0.02f, 0.14f, 0.01f, 1.4f, 1.68f, Color{196, 40, 34, 255}); }
+  void casca(); void meio(); void saguao(); void corredores(); void praca(); void loja(const DadosShopping::Loja &l, int gente); void recheio(const DadosShopping::Loja &l, float cu, float vf, float s, float W, float D);
+};
+
+/** Paredes de fora, pisos e forros, com o vão central aberto. */
+void Piso::casca() {
+  const float topo = std::max(hNova, hMeio); (void)topo;
+  piso(-L, L, 0, VAO_0, chao); piso(-L, L, VAO_1, V3, chao); piso(-L, -VAO_U, VAO_0, VAO_1, chao); piso(VAO_U, L, VAO_0, VAO_1, chao); if (baixo) piso(-VAO_U, VAO_U, VAO_0, VAO_1, chao); else { piso(U1, PONTE, VAO_0, VAO_1, chao); }
+  // desenho do piso: faixa escura ao longo dos corredores e placas claras (só onde se anda)
+  const Color junta = escurecer(chao, 0.84f), faixa = chique ? Color{206, 188, 160, 255} : Color{198, 120, 74, 255};
+  for (const float v : {FRENTE + 0.35f, CORR - 0.35f}) o.caixa(0, v, L, 0.12f, 0, 0.004f, faixa); for (float u = -L + 2.f; u < L; u += 2.f) { o.caixa(u, (FRENTE + VAO_0) * 0.5f, 0.01f, 2.f, 0, 0.003f, junta); o.caixa(u, (VAO_1 + CORR) * 0.5f, 0.01f, 2.f, 0, 0.003f, junta); }
+  // forro: ala velha baixa, meio, ala nova alta
+  forro(-L, -VAO_U, FRENTE, CORR, hVelha, teto); forro(VAO_U, L, FRENTE, CORR, hNova, teto); forro(-VAO_U, VAO_U, FRENTE, VAO_0, hMeio, teto); forro(-VAO_U, VAO_U, VAO_1, CORR, hMeio, teto); forro(-SAGUAO, SAGUAO, 0, FRENTE, hMeio, teto);
+  o.caixa(-VAO_U, (FRENTE + CORR) * 0.5f, 0.12f, (CORR - FRENTE) * 0.5f, std::min(hVelha, hMeio), std::max(hVelha, hMeio) + 0.02f, par, true); o.caixa(VAO_U, (FRENTE + CORR) * 0.5f, 0.12f, (CORR - FRENTE) * 0.5f, std::min(hNova, hMeio), std::max(hNova, hMeio) + 0.02f, par, true);
+  for (const float s : {-1.f, 1.f}) { const float h = s < 0 ? hVelha : hNova; q.parede(s * L, FRENTE, s * L, CORR, par, par, {}, h); }
+  for (float u = -L + 3.f; u < -VAO_U; u += 4.f) for (const float v : {9.f, 14.5f, 20.f}) luzes(u, v, 0.6f, 0.6f, hVelha - 0.02f);
+  for (float u = VAO_U + 3.f; u < L; u += 4.f) { luzes(u + 0.5f, 14.5f, 0.12f, 6.4f, hNova - 0.02f, CLARO); }
+  for (float u = -10.5f; u < 11.f; u += 4.2f) for (const float v : {9.f, 20.f}) luzes(u, v, 0.5f, 0.5f, hMeio - 0.02f);
+  for (const float u : {-5.f, 0.f, 5.f}) luzes(u, 3.6f, 0.5f, 1.2f, hMeio - 0.02f);
+}
+
+/** O vão: escada rolante, ponte e um pedaço do outro andar, com gente. */
+void Piso::meio() {
+  const float base = 0.f, alto = SOBE; const Color vidro{170, 200, 208, 255};
+  // escada: laterais, corrimão preto e fundo (os degraus andam em game/CentroCompras)
+  const auto lado = [&](float v, float h0, float h1, float e, Color c) { // tira inclinada, dos dois lados
+    const auto pt = [&](float u, float y, float dv) { return P(u, base + y, v + dv); }; const float a = U0 - 0.7f, b = U1 + 0.7f;
+    for (const float s : {-1.f, 1.f}) { quad(pt(U0, h0, s * e), pt(U1, SOBE + h0, s * e), pt(U1, SOBE + h1, s * e), pt(U0, h1, s * e), c, P((U0 + U1) * 0.5f, base + SOBE * 0.5f, v)); quad(pt(a, h0, s * e), pt(U0, h0, s * e), pt(U0, h1, s * e), pt(a, h1, s * e), c, P(U0, base, v)); quad(pt(U1, SOBE + h0, s * e), pt(b, SOBE + h0, s * e), pt(b, SOBE + h1, s * e), pt(U1, SOBE + h1, s * e), c, P(U1, base + SOBE, v)); }
+    quad(pt(U0, h1, -e), pt(U1, SOBE + h1, -e), pt(U1, SOBE + h1, e), pt(U0, h1, e), c, P((U0 + U1) * 0.5f, base - 5.f, v)); quad(pt(a, h1, -e), pt(U0, h1, -e), pt(U0, h1, e), pt(a, h1, e), c, P(U0, base - 5.f, v)); quad(pt(U1, SOBE + h1, -e), pt(b, SOBE + h1, -e), pt(b, SOBE + h1, e), pt(U1, SOBE + h1, e), c, P(U1, base - 5.f, v));
+  };
+  if (baixo) for (const float v : V) { for (const float s : {-1.f, 1.f}) { lado(v + s * (MEIA + 0.08f), -0.30f, 0.12f, 0.06f, METAL); lado(v + s * (MEIA + 0.08f), 0.12f, 0.80f, 0.015f, vidro); lado(v + s * (MEIA + 0.08f), 0.80f, 0.90f, 0.05f, PRETO); }
+    const auto pt = [&](float u, float y, float dv) { return P(u, base + y, v + dv); }; quad(pt(U0, -0.3f, -MEIA), pt(U1, SOBE - 0.3f, -MEIA), pt(U1, SOBE - 0.3f, MEIA), pt(U0, -0.3f, MEIA), Color{206, 210, 214, 255}, P((U0 + U1) * 0.5f, base + SOBE + 4.f, v)); // por baixo
+    for (const float u : {U0 - 0.45f, U1 + 0.45f}) o.caixa(u, v, 0.45f, MEIA, u < -5.f ? base : alto, (u < -5.f ? base : alto) + 0.012f, METAL); }
+  if (baixo) {
+    // rampa em que se pisa (os degraus são desenho), paredes dos lados e o fundo fechado: ninguém passa por baixo
+    const auto inclinada = [&](float v, float h0, float h1) { const Vector3 e[4] = {P(U0, h0, v), P(U1, SOBE + h0, v), P(U1, SOBE + h1, v), P(U0, h1, v)}; o.colTri(e[0], e[1], e[2]); o.colTri(e[0], e[2], e[3]); o.colTri(e[0], e[2], e[1]); o.colTri(e[0], e[3], e[2]); };
+    for (const float v : V) { const float k = MEIA + 0.06f; const Vector3 e[4] = {P(U0, 0, v - k), P(U1, SOBE, v - k), P(U1, SOBE, v + k), P(U0, 0, v + k)}; o.colTri(e[0], e[2], e[1]); o.colTri(e[0], e[3], e[2]);
+      for (const float s : {-1.f, 1.f}) { inclinada(v + s * k, 0, 1.05f); const float w = v + s * k; for (int g = 0; g < 2; ++g) { const Vector3 a = P(U0, 0, w), b_ = P(U1, 0, w), c = P(U1, SOBE, w); if (g) o.colTri(a, b_, c); else o.colTri(a, c, b_); } } }
+    barra(U1 - 0.05f, 14.5f, 0.05f, 1.62f, 0, SOBE - 0.2f); barra(U0 + 0.02f, 14.5f, 0.03f, 0.4f, 0, 1.1f);
+    o.caixa(-4.6f, 14.5f, 2.0f, 1.3f, 0, 0.45f, MADEIRA); for (const float u : {-6.0f, -4.6f, -3.2f}) palma(u, 14.5f, 0.45f);
+  }
+  if (!baixo) { // beiral do vão, corrimões e a ponte onde a escada chega
+    const float y1 = -ESPESSURA; for (const float v : {VAO_0, VAO_1}) { o.caixa(0, v + (v < 14.f ? -0.1f : 0.1f), VAO_U + 0.2f, 0.1f, y1, 0.f, par, true); corrimao(-VAO_U, v, U1, v, 0, true); corrimao(PONTE, v, VAO_U, v, 0, true); } for (const float u : {-VAO_U, VAO_U}) { o.caixa(u + (u < 0 ? -0.1f : 0.1f), 14.5f, 0.1f, 3.5f, y1, 0.f, par, true); corrimao(u, VAO_0, u, VAO_1, 0, true); }
+    for (const float u : {U1 + 0.06f, PONTE - 0.06f}) o.caixa(u, 14.5f, 0.06f, 3.5f, y1, 0, par, true); forro(U1, PONTE, VAO_0, VAO_1, y1, teto);
+    corrimao(PONTE, VAO_0, PONTE, VAO_1, 0, true); corrimao(U1, VAO_0, U1, V[0] - MEIA - 0.1f, 0, true); corrimao(U1, V[1] + MEIA + 0.1f, U1, VAO_1, 0, true); corrimao(U1, V[0] + MEIA + 0.1f, U1, V[1] - MEIA - 0.1f, 0, true);
+  }
+  if (ultimo) { // claraboia
+    const float t = hMeio + 1.6f; for (const float v : {VAO_0, VAO_1}) o.caixa(0, v + (v < 14.f ? -0.08f : 0.08f), VAO_U + 0.16f, 0.08f, hMeio, t, par, true); for (const float u : {-VAO_U, VAO_U}) o.caixa(u + (u < 0 ? -0.08f : 0.08f), 14.5f, 0.08f, 3.5f, hMeio, t, par, true); forro(-VAO_U, VAO_U, VAO_0, VAO_1, t, teto); for (int k = 0; k < 5; ++k) luzes(-10.f + 5.f * float(k), 14.5f, 1.9f, 2.8f, t - 0.03f, CEU);
+  }
+}
+
+/** Saguão da frente: porta da rua (ou janela para a serra), elevador, banheiros, bebedouro, caixas eletrônicos e o mapa. */
+void Piso::saguao() {
+  const float h = hMeio; q.parede(-SAGUAO, 0, -SAGUAO, FRENTE, par, par, {}, h); q.parede(SAGUAO, 0, SAGUAO, FRENTE, par, par, {}, h);
+  if (baixo) {
+    // vestíbulo: da fachada (v = -RECUO) ao saguão, sem parede no caminho
+    const float hp = PORTA_ALTO; for (const float s : {-1.f, 1.f}) { o.caixa(s * (PORTA + SAGUAO) * 0.5f, 0, (SAGUAO - PORTA) * 0.5f, 0.07f, 0, h, par, true); o.caixa(s * (PORTA + 0.07f), -RECUO * 0.5f, 0.07f, RECUO * 0.5f, 0, hp, par, true); }
+    o.caixa(0, 0, PORTA, 0.07f, hp, h, par, true); piso(-PORTA, PORTA, -RECUO, 0, chao); forro(-PORTA, PORTA, -RECUO, 0, hp, teto); luzes(0, -RECUO * 0.5f, 3.2f, 0.35f, hp - 0.02f); o.caixa(0, 1.2f, 2.2f, 1.0f, 0, 0.012f, Color{74, 72, 70, 255}); // tapete
+    for (const float s : {-1.f, 1.f}) { const float a = s * (PORTA - FOLHA * 0.5f); for (const float k : {-1.f, 1.f}) o.caixa(a + k * (FOLHA * 0.5f - 0.03f), -RECUO + 0.12f, 0.03f, 0.03f, 0, hp, METAL); for (const float y : {0.04f, 1.0f, 2.5f, hp - 0.06f}) o.caixa(a, -RECUO + 0.12f, FOLHA * 0.5f, 0.025f, y, y + 0.05f, METAL); barra(a, -RECUO + 0.12f, FOLHA * 0.5f, 0.05f, 0, hp); } // folhas fixas; as do meio correm (game/CentroCompras)
+    aceso(0, 0.1f, 2.9f, 0.03f, hp + 0.02f, h - 0.02f, chique ? CLARO : Color{255, 214, 96, 255}); q.placa(0, 0.15f, (hp + h) * 0.5f, 0, 1, 0.3f, chique ? Color{74, 60, 44, 255} : Color{122, 44, 20, 255}, an.letreiro.empty() ? an.nome.c_str() : an.letreiro.c_str());
+  } else { // painel aceso com a serra
+    p.m.mat = Mat::LUZ_INTERIOR; o.faceV(0.02f, 1, -6.5f, 5.5f, 0.9f, 3.4f, Color{178, 212, 236, 255}); for (int k = 0; k < 24; ++k) { const float u = -6.5f + 0.5f * float(k), a = 1.5f + 0.42f * std::sin(float(k) * 0.42f) + 0.2f * std::sin(float(k) * 1.1f + 1.f); o.faceV(0.03f, 1, u, u + 0.5f, 0.9f, a, Color{72, 112, 92, 255}); o.faceV(0.04f, 1, u, u + 0.5f, 0.9f, a * 0.62f + 0.12f, Color{54, 92, 62, 255}); } p.m.mat = Mat::INTERIOR;
+    q.parede(-SAGUAO, -0.05f, SAGUAO, -0.05f, par, par, {}, h); for (float u = -6.5f; u < 5.6f; u += 2.f) o.caixa(u, 0.06f, 0.04f, 0.04f, 0.9f, 3.4f, METAL); q.placa(-0.5f, 0.12f, 3.75f, 0, 1, 0.34f, Color{58, 78, 66, 255}, "Mural da Serra do Japi"); banco(-4.4f, 2.0f, 1, corr[0][3]); banco(1.4f, 2.0f, 1, corr[0][4]);
+  }
+  // elevador
+  o.caixa(8.1f, 3.4f, 0.85f, 1.25f, 0, h, escurecer(par, 0.9f), true); o.caixa(7.24f, 3.4f, 0.03f, 0.8f, 0, 2.2f, METAL); o.caixa(7.2f, 3.4f, 0.015f, 0.008f, 0, 2.2f, PRETO); aceso(7.22f, 3.4f, 0.02f, 0.3f, 2.32f, 2.52f, Color{255, 190, 90, 255}); o.caixa(7.22f, 4.45f, 0.02f, 0.07f, 1.0f, 1.25f, METAL); q.placa(7.16f, 3.4f, 2.78f, -1, 0, 0.24f, Color{60, 66, 74, 255}, "ELEVADOR"); q.acao(AcaoSala::ELEVADOR, 6.3f, 3.4f, 1.25f, baixo ? "[E] subir de elevador" : "[E] descer de elevador");
+  // banheiros e bebedouro na parede da esquerda
+  for (int k = 0; k < 2; ++k) { const float v = 1.6f + 1.7f * float(k); o.caixa(-SAGUAO + 0.1f, v, 0.03f, 0.5f, 0, 2.1f, k ? Color{58, 98, 150, 255} : Color{164, 70, 104, 255}); o.caixa(-SAGUAO + 0.14f, v + 0.36f, 0.02f, 0.03f, 0.95f, 1.1f, METAL); q.placa(-SAGUAO + 0.15f, v, 1.75f, 1, 0, 0.13f, WHITE, k ? "MASCULINO" : "FEMININO"); } q.placa(-SAGUAO + 0.1f, 2.45f, 2.6f, 1, 0, 0.26f, Color{60, 66, 74, 255}, "BANHEIROS");
+  o.caixa(-SAGUAO + 0.28f, 5.0f, 0.2f, 0.3f, 0.6f, 1.0f, METAL, true); o.caixa(-SAGUAO + 0.36f, 5.0f, 0.02f, 0.02f, 1.0f, 1.12f, PRETO); q.placa(-SAGUAO + 0.1f, 5.0f, 1.55f, 1, 0, 0.15f, Color{58, 98, 150, 255}, "BEBEDOURO"); q.acao(AcaoSala::BEBEDOURO, -SAGUAO + 1.0f, 5.0f, 0.9f, "[E] beber água");
+  // mapa "você está aqui"
+  o.caixa(-3.6f, 5.6f, 0.62f, 0.08f, 0, 2.05f, PRETO, true); aceso(-3.6f, 5.51f, 0.52f, 0.01f, 0.85f, 1.95f, Color{232, 238, 242, 255}); for (int k = 0; k < 6; ++k) { p.m.mat = Mat::LUZ_INTERIOR; o.faceV(5.49f, -1, -4.06f + 0.155f * float(k), -3.93f + 0.155f * float(k), 1.5f, 1.72f, PROD[std::size_t(k)]); o.faceV(5.49f, -1, -4.06f + 0.155f * float(k), -3.93f + 0.155f * float(k), 1.05f, 1.22f, PROD[std::size_t(k + 2)]); p.m.mat = Mat::INTERIOR; }
+  q.placa(-3.6f, 5.48f, 1.82f, 0, -1, 0.1f, Color{180, 40, 36, 255}, "VOCÊ ESTÁ AQUI"); q.acao(AcaoSala::MAPA, -3.6f, 4.7f, 1.1f, "[E] ver o mapa do shopping");
+  if (baixo) for (int k = 0; k < 2; ++k) { const float u = 3.4f + 0.95f * float(k); o.caixa(u, 6.1f, 0.36f, 0.3f, 0, 1.75f, k ? Color{34, 96, 150, 255} : Color{122, 60, 134, 255}, true); aceso(u, 5.79f, 0.24f, 0.01f, 1.1f, 1.45f, Color{190, 224, 236, 255}); q.placa(u, 5.78f, 1.6f, 0, -1, 0.1f, WHITE, "CAIXA 24 H"); } if (baixo) q.acao(AcaoSala::CAIXA, 3.9f, 5.0f, 1.0f, "[E] usar o caixa eletrônico");
+  extintor(5.4f, baixo ? 0.05f : 0.f, 1); lixeira(-6.4f, 6.4f);
+}
+
+/** Quiosques, bancos e plantas dos corredores; no andar da comida, as mesas. */
+void Piso::corredores() {
+  constexpr float UF[8] = {-26.5f, -19.5f, -12.5f, -4.f, 4.f, 12.5f, 19.5f, 26.5f}, UB[8] = {-25.f, -15.f, -9.f, -5.f, 5.f, 9.f, 15.f, 25.f};
+  for (int k = 0; k < 8; ++k) { corr[0][k] = q.no(UF[k], 9.1f); corr[1][k] = q.no(UB[k], 19.9f); if (k) { q.liga(corr[0][k - 1], corr[0][k]); q.liga(corr[1][k - 1], corr[1][k]); } }
+  const int e0 = q.no(-13.7f, 12.f), e1 = q.no(-13.7f, 17.f), d0 = q.no(14.f, 12.f), d1 = q.no(14.f, 17.f), x0 = q.no(-29.f, 9.4f), x1 = q.no(-29.f, 19.6f); q.liga(corr[0][2], e0); q.liga(e0, e1); q.liga(e1, corr[1][1]); q.liga(corr[0][5], d0); q.liga(d0, d1); q.liga(d1, corr[1][6]); q.liga(x0, corr[0][0]); q.liga(x0, x1); q.liga(x1, corr[1][0]);
+  if (!baixo) { const int a = q.no(-0.2f, 9.6f), b = q.no(-0.2f, 14.5f), c = q.no(-0.2f, 19.4f); q.liga(a, corr[0][3]); q.liga(a, corr[0][4]); q.liga(a, b); q.liga(b, c); q.liga(c, corr[1][3]); q.liga(c, corr[1][4]); nAlto = b; }
+  // entrada e saída do público: porta da rua e escada rolante
+  if (baixo) { const int n = q.no(0, 1.8f), m = q.no(0, 6.6f), r = q.no(0, 2.2f - RECUO), e = q.no(U0 - 1.6f, 14.5f); q.liga(r, n); q.liga(n, m); q.liga(m, corr[0][3]); q.liga(m, corr[0][4]); q.liga(e, e0); q.liga(e, e1); escada = e; for (const float u : {-0.9f, 0.9f}) q.posto(Papel::PORTA_LOJAS, Planta::EM_PE, u, 0.8f - RECUO, 0, 1, r); }
+  else escada = nAlto;
+  // vigia e limpeza passam por aqui
+  for (const int k : {0, 3, 5, 7}) q.posto(Papel::GUARDA, Planta::EM_PE, UF[k], 10.f, 0, 1, corr[0][k]); for (const int k : {1, 4, 6}) q.posto(Papel::GUARDA, Planta::EM_PE, UB[k], 19.f, 0, -1, corr[1][k]);
+  for (const int k : {1, 6}) q.posto(Papel::FAXINA, Planta::EM_PE, UF[k] + 1.6f, 10.2f, 1, 0, corr[0][k]); for (const int k : {0, 3, 7}) q.posto(Papel::FAXINA, Planta::EM_PE, UB[k] + 1.6f, 18.8f, -1, 0, corr[1][k]);
+  const auto quiosque = [&](float u, float v, Color c, const char *t) { o.caixa(u, v, 1.2f, 0.8f, 0, 1.0f, c, true); o.caixa(u, v, 1.26f, 0.86f, 1.0f, 1.05f, CLARO); o.caixa(u, v, 0.8f, 0.4f, 0.9f, 1.06f, PRETO); for (const float a : {-1.1f, 1.1f}) for (const float b : {-0.7f, 0.7f}) o.caixa(u + a, v + b, 0.035f, 0.035f, 1.05f, 2.2f, METAL); aceso(u, v, 1.3f, 0.9f, 2.2f, 2.55f, mistura(c, QUENTE, 0.35f)); for (const float s : {-1.f, 1.f}) q.placa(u, v + s * 0.93f, 2.37f, 0, s, 0.22f, WHITE, t); for (int k = 0; k < 8; ++k) o.caixa(u - 0.98f + 0.28f * float(k), v - 0.62f, 0.07f, 0.05f, 1.05f, 1.2f + 0.05f * float(k % 3), PROD[std::size_t(k)]); };
+  const auto ilha = [&](float u, int n0, int n1) { o.caixa(u, 14.5f, 1.2f, 0.7f, 0, 0.42f, chique ? Color{232, 228, 220, 255} : MADEIRA, true); palma(u - 0.6f, 14.5f, 0.3f); palma(u + 0.6f, 14.5f, 0.3f); banco(u, 13.35f, -1, n0); banco(u, 15.65f, 1, n1); };
+  if (baixo) { quiosque(-18.2f, 14.5f, Color{196, 84, 60, 255}, "CAPINHAS E CIA"); quiosque(-26.2f, 14.5f, Color{58, 116, 84, 255}, "CHAVEIRO DO JAPI"); ilha(-22.2f, x0, x1); quiosque(26.f, 14.5f, Color{122, 60, 134, 255}, "ÓCULOS DA HORA"); }
+  ilha(18.5f, d0, d1); if (!baixo) { ilha(24.8f, corr[0][7], corr[1][7]); }
+  if (baixo) { ilha(22.3f, corr[0][6], corr[1][6]); palma(12.f, 12.2f); palma(12.f, 16.8f); quiosque(6.2f, 14.5f, Color{226, 128, 52, 255}, "PIPOCA DOCE"); banco(6.2f, 12.6f, -1, corr[0][4]); banco(6.2f, 16.4f, 1, corr[1][4]); }
+  lixeira(-L + 0.6f, 8.f); lixeira(L - 0.6f, 21.f); lixeira(14.2f, 10.2f); extintor(-14.5f, CORR - 0.1f, -1); extintor(10.f, CORR - 0.1f, -1);
+}
+
+/** Praça de alimentação: doze mesas, gente comendo e lugares para o jogador. */
+void Piso::praca() {
+  constexpr float U[4] = {-27.4f, -24.4f, -18.6f, -15.8f}; const Color tom[3] = {{206, 84, 60, 255}, {64, 122, 92, 255}, {216, 164, 64, 255}};
+  int n[4]; for (int r = 0; r < 4; ++r) { n[r] = q.no(-21.5f, 9.6f + 3.25f * float(r)); if (r) q.liga(n[r - 1], n[r]); } q.liga(n[0], corr[0][1]); q.liga(n[0], corr[0][0]); q.liga(n[3], corr[1][0]); q.liga(n[3], corr[1][1]);
+  for (int c = 0; c < 4; ++c) for (int r = 0; r < 3; ++r) {
+    const float u = U[c], v = 11.2f + 3.25f * float(r); const Color k = tom[(c + r) % 3]; o.caixa(u, v, 0.45f, 0.4f, 0.71f, 0.75f, CLARO, true); o.caixa(u, v, 0.05f, 0.05f, 0.02f, 0.71f, METAL); o.caixa(u, v, 0.25f, 0.25f, 0, 0.02f, METAL); q.cadeira(u, v - 0.8f, 0, 1, k); q.cadeira(u, v + 0.8f, 0, -1, k);
+    if ((c + r) % 3 != 1) { o.caixa(u, v - 0.12f, 0.2f, 0.14f, 0.75f, 0.765f, Color{120, 72, 48, 255}); o.caixa(u - 0.06f, v - 0.12f, 0.06f, 0.06f, 0.765f, 0.83f, PROD[std::size_t((c * 3 + r) % 8)]); o.caixa(u + 0.11f, v - 0.1f, 0.035f, 0.035f, 0.765f, 0.9f, Color{232, 236, 238, 255}); }
+    if ((c == 1 || c == 2) && r < 3) { q.sofa(u, v + 0.8f, 0, -1, "[E] sentar à mesa"); } else q.posto(Papel::MESA, Planta::SENTADO, u, v + 0.8f, 0, -1, n[r + 1]);
+    q.posto(Papel::MESA, Planta::SENTADO, u, v - 0.8f, 0, 1, n[r]);
+  }
+  o.caixa(-21.5f, 14.5f, 1.25f, 0.06f, 2.55f, 3.15f, PRETO); for (const float s : {-1.f, 1.f}) o.caixa(-21.5f + s, 14.5f, 0.015f, 0.015f, 3.15f, hVelha, METAL); for (const float s : {-1.f, 1.f}) q.placa(-21.5f, 14.5f + s * 0.08f, 2.85f, 0, s, 0.36f, Color{255, 120, 60, 255}, PlantaShopping::senha);
+  o.caixa(-21.5f, FRENTE + 0.4f, 3.4f, 0.05f, 2.75f, 3.3f, Color{46, 88, 62, 255}); q.placa(-21.5f, FRENTE + 0.47f, 3.03f, 0, 1, 0.36f, Color{255, 236, 190, 255}, an.letreiro.empty() ? "PRAÇA DE ALIMENTAÇÃO" : an.letreiro.c_str());
+}
+
+/** O que cada tipo de loja tem dentro. (l, d): de lado a partir do meio da vitrine e para dentro. */
+void Piso::recheio(const DadosShopping::Loja &j, float cu, float vf, float s, float W, float D) {
+  const auto B = [&](float l, float d, float hl, float hd, float ya, float yb, Color c, bool col = false) { o.caixa(cu + l, vf + s * d, hl, hd, ya, yb, c, col); };
+  const auto brilha = [&](float l, float d, float hl, float hd, float ya, float yb, Color c) { aceso(cu + l, vf + s * d, hl, hd, ya, yb, c); };
+  const auto escrito = [&](float l, float d, float y, float t, Color c, const char *x) { q.placa(cu + l, vf + s * d, y, 0, -s, t, c, x); };
+  const auto balcao = [&](float d, float hl, Color c) { B(0, d, hl, 0.32f, 0, 1.0f, c, true); B(0, d, hl + 0.05f, 0.38f, 1.0f, 1.05f, CLARO); B(hl * 0.55f, d, 0.17f, 0.14f, 1.05f, 1.32f, PRETO); q.posto(Papel::VENDEDOR, Planta::EM_PE, cu, vf + s * (d + 0.85f), 0, -s, -1); q.acao(AcaoSala::BALCAO + numero(andar, j.vaga), cu, vf + s * (d - 1.05f), std::min(1.7f, hl), j.dica.c_str()); };
+  const auto estante = [&](float l, float d, float hl, float hd, int fileiras, unsigned sem) { // prateleira com produtos
+    for (int r = 0; r < fileiras; ++r) { const float y = 0.25f + 0.48f * float(r); B(l, d, hl, hd, y - 0.03f, y, mistura(MADEIRA, CLARO, 0.4f)); const int n = std::max(1, int(std::max(hl, hd) * 2.f / 0.34f)); for (int k = 0; k < n; ++k) { const unsigned h = hashU(sem * 97u + unsigned(r * 31 + k)); const float t = -1.f + (2.f * float(k) + 1.f) / float(n); const bool ao = hl > hd; B(l + (ao ? t * hl : 0), d + (ao ? 0 : t * hd), ao ? 0.12f : hl * 0.8f, ao ? hd * 0.8f : 0.12f, y, y + 0.18f + 0.03f * float(h % 5u), PROD[h >> 4 & 7u]); } }
+    B(l, d, hl + 0.02f, hd + 0.02f, 0, 0.08f, escurecer(MADEIRA, 0.7f)); barra(cu + l, vf + s * d, hl, hd, 0, 1.9f);
+  };
+  const auto manequim = [&](float l, float d, Color a, Color b) { B(l, d, 0.2f, 0.2f, 0, 0.05f, METAL); B(l, d, 0.13f, 0.09f, 0.1f, 0.85f, b); B(l, d, 0.2f, 0.11f, 0.85f, 1.42f, a); for (const float k : {-0.26f, 0.26f}) B(l + k, d, 0.05f, 0.06f, 0.82f, 1.4f, a); B(l, d, 0.08f, 0.09f, 1.48f, 1.72f, Color{226, 210, 194, 255}); };
+  const auto arara = [&](float l, float d, float hl, unsigned sem) { B(l, d, hl, 0.015f, 1.32f, 1.35f, METAL); for (const float k : {-1.f, 1.f}) B(l + k * hl, d, 0.02f, 0.02f, 0, 1.35f, METAL); const int n = int(hl * 2.f / 0.13f); for (int k = 0; k < n; ++k) { const unsigned h = hashU(sem * 53u + unsigned(k)); B(l - hl + 0.09f + 0.13f * float(k), d, 0.035f, 0.2f, 0.55f + 0.05f * float(h % 4u), 1.3f, mistura(PROD[h >> 5 & 7u], CLARO, 0.08f * float(h % 5u))); } barra(cu + l, vf + s * d, hl, 0.2f, 0, 1.4f); };
+  const unsigned sem = unsigned(j.vaga) * 7u + (baixo ? 1u : 50u);
+  switch (j.tipo) {
+  case DadosShopping::LANCHE: {
+    balcao(3.5f, W - 0.7f, j.cor); B(0, 3.17f, W - 0.7f, 0.02f, 0.3f, 0.6f, j.cor2); B(0, 3.6f, 0.3f, 0.2f, 1.05f, 1.35f, METAL);
+    const int n = std::min(3, int(j.itens.size())); const float w = (W - 0.6f) * 2.f / float(std::max(1, n)); for (int k = 0; k < n; ++k) { const float l = -(W - 0.6f) + w * (float(k) + 0.5f); brilha(l, 4.0f, w * 0.47f, 0.03f, 2.2f, 2.82f, mistura(j.cor, PRETO, 0.35f)); escrito(l, 3.95f, 2.52f, std::min(0.17f, w * 0.055f), j.cor2, j.itens[std::size_t(k)].cartaz.c_str()); }
+    escrito(0, 3.95f, 2.02f, 0.2f, Color{255, 120, 60, 255}, PlantaShopping::senha);
+    B(-W * 0.5f, D - 0.5f, W * 0.4f, 0.35f, 0, 0.9f, METAL, true); brilha(-W * 0.5f, D - 0.5f, W * 0.3f, 0.25f, 0.9f, 0.93f, Color{255, 150, 80, 255}); B(-W * 0.5f, D - 0.4f, W * 0.42f, 0.4f, 2.0f, 2.5f, METAL); B(W * 0.5f, D - 0.4f, W * 0.35f, 0.3f, 0, 1.9f, METAL, true); B(W * 0.5f, D - 0.72f, W * 0.32f, 0.01f, 0.2f, 1.8f, Color{206, 224, 230, 255});
+    if (j.simbolo == "chapeu") { B(-W + 1.0f, 3.5f, 0.3f, 0.3f, 1.05f, 1.09f, Color{226, 190, 110, 255}); B(-W + 1.0f, 3.5f, 0.16f, 0.16f, 1.09f, 1.27f, Color{226, 190, 110, 255}); B(-W + 1.0f, 3.5f, 0.165f, 0.165f, 1.09f, 1.13f, j.cor); }
+    if (j.simbolo == "galo") { const float l = -W + 1.0f; B(l, 3.5f, 0.12f, 0.16f, 1.05f, 1.35f, j.cor2); B(l, 3.38f, 0.07f, 0.07f, 1.35f, 1.5f, j.cor2); B(l, 3.28f, 0.02f, 0.04f, 1.4f, 1.44f, Color{226, 120, 40, 255}); for (const float k : {-0.05f, 0.f, 0.05f}) B(l + k, 3.38f, 0.015f, 0.06f, 1.5f, 1.6f, Color{255, 226, 110, 255}); B(l, 3.7f, 0.03f, 0.1f, 1.25f, 1.6f, j.cor); }
+    for (int k = 0; k < 2; ++k) q.posto(Papel::PEDIDO, Planta::EM_PE, cu + (W - 1.4f), vf + s * (2.5f - 1.0f * float(k)), 0, s, corr[s > 0][s > 0 ? (cu < -20 ? 0 : cu < -10 ? 1 : cu < 0 ? 3 : cu < 10 ? 4 : cu < 20 ? 6 : 7) : (cu < -23 ? 0 : cu < -16 ? 1 : cu < 0 ? 2 : cu < 16 ? 5 : cu < 23 ? 6 : 7)]);
+    break; }
+  case DadosShopping::RESTAURANTE:
+    balcao(D - 2.0f, W - 1.2f, j.cor); for (const float l : {-W + 1.3f, W - 1.3f}) { B(l, 2.2f, 0.42f, 0.42f, 0.72f, 0.76f, Color{178, 60, 48, 255}, true); B(l, 2.2f, 0.05f, 0.05f, 0, 0.72f, PRETO); B(l, 2.2f, 0.12f, 0.12f, 0.76f, 0.775f, CLARO); q.cadeira(cu + l, vf + s * 1.35f, 0, s, j.cor); q.cadeira(cu + l, vf + s * 3.05f, 0, -s, j.cor); }
+    q.sofa(cu + W - 1.3f, vf + s * 1.35f, 0, s, "[E] sentar à mesa"); q.posto(Papel::GARCOM, Planta::EM_PE, cu + W - 2.2f, vf + s * 2.3f, 1, 0, -1); for (int k = 0; k < 3; ++k) { brilha(-W * 0.5f + W * 0.5f * float(k), 2.2f, 0.12f, 0.12f, 2.35f, 2.55f, Color{255, 206, 130, 255}); } estante(0, D - 0.25f, W - 1.f, 0.16f, 3, sem); break;
+  case DadosShopping::MERCADO:
+    for (const float l : {-3.6f, -1.6f}) estante(l, 4.9f, 0.34f, 2.2f, 4, sem + unsigned(l < -2.f)); estante(4.5f, 4.6f, 0.3f, 2.8f, 4, sem + 3); estante(0, D - 0.3f, W - 0.6f, 0.2f, 4, sem + 4); for (int k = 0; k < 4; ++k) { B(1.1f + 0.62f * float(k), 5.6f, 0.28f, 0.4f, 0, 0.7f, MADEIRA, true); for (int m = 0; m < 4; ++m) B(0.98f + 0.62f * float(k) + 0.2f * float(m % 2), 5.4f + 0.36f * float(m / 2), 0.09f, 0.12f, 0.7f, 0.82f, PROD[std::size_t((k * 2 + 1) % 8)]); }
+    balcao(2.6f, 1.6f, j.cor); break;
+  case DadosShopping::FARMACIA:
+    for (const float l : {-W + 0.45f, W - 0.45f}) estante(l, 4.0f, 0.25f, 2.8f, 4, sem + unsigned(l > 0)); estante(0, D - 0.3f, W - 1.f, 0.2f, 4, sem + 5); balcao(D - 1.9f, W - 1.6f, j.cor); estante(-1.3f, 2.8f, 0.3f, 1.0f, 3, sem + 6); brilha(0, D - 0.52f, 0.5f, 0.02f, 2.35f, 2.55f, j.cor); brilha(0, D - 0.53f, 0.1f, 0.02f, 2.0f, 2.9f, j.cor); break;
+  case DadosShopping::MOVEIS:
+    B(-3.0f, 2.2f, 1.0f, 0.42f, 0.18f, 0.45f, Color{120, 78, 60, 255}, true); B(-3.0f, 2.6f, 1.0f, 0.12f, 0.45f, 0.9f, Color{120, 78, 60, 255}, true); B(-3.0f, 5.6f, 1.0f, 0.95f, 0.2f, 0.52f, CLARO, true); B(-3.0f, 6.6f, 1.05f, 0.05f, 0.2f, 1.1f, MADEIRA, true); B(-3.0f, 5.3f, 1.02f, 0.65f, 0.52f, 0.56f, j.cor);
+    for (int k = 0; k < 6; ++k) { const float l = 1.1f + 1.25f * float(k % 3), y = 0.9f + 0.95f * float(k / 3); B(l, D - 0.18f, 0.56f, 0.05f, y, y + 0.72f, PRETO); brilha(l, D - 0.24f, 0.52f, 0.01f, y + 0.04f, y + 0.68f, mistura(PROD[std::size_t(k)], CEU, 0.45f)); } B(2.4f, D - 0.3f, 2.0f, 0.2f, 0, 0.6f, MADEIRA, true); for (int k = 0; k < 3; ++k) { B(W - 0.6f, 1.6f + 1.3f * float(k), 0.38f, 0.42f, 0, 1.75f, k % 2 ? Color{196, 200, 206, 255} : CLARO, true); } balcao(3.8f, 1.3f, j.cor); break;
+  case DadosShopping::ROUPA:
+    for (int k = 0; k < 2; ++k) { arara(-W + 1.5f, 2.2f + 1.9f * float(k), 0.9f, sem + unsigned(k)); arara(W - 1.5f, 2.2f + 1.9f * float(k), 0.9f, sem + 5u + unsigned(k)); } balcao(D - 1.8f, std::min(1.6f, W - 1.9f), j.cor); estante(0, D - 0.25f, W - 0.8f, 0.16f, 4, sem + 9); for (const float l : {-W + 0.8f, W - 0.8f}) manequim(l, 0.9f, j.cor, j.cor2); break;
+  case DadosShopping::ESPORTE:
+    for (const float l : {-W + 0.4f, W - 0.4f}) for (int r = 0; r < 4; ++r) { const float y = 0.55f + 0.5f * float(r); B(l, 3.4f, 0.22f, 2.0f, y - 0.03f, y, CLARO); for (int k = 0; k < 7; ++k) { const float d = 1.7f + 0.56f * float(k); B(l, d, 0.15f, 0.07f, y, y + 0.04f, CLARO); B(l + (l < 0 ? -0.04f : 0.04f), d, 0.1f, 0.06f, y + 0.04f, y + 0.12f, PROD[std::size_t((k * 3 + r) % 8)]); } } for (const float l : {-W + 0.4f, W - 0.4f}) barra(cu + l, vf + s * 3.4f, 0.22f, 2.0f, 0, 2.f);
+    B(-0.6f, 2.6f, 0.5f, 0.5f, 0, 0.35f, MADEIRA, true); for (int k = 0; k < 4; ++k) B(-0.85f + 0.5f * float(k % 2), 2.36f + 0.48f * float(k / 2), 0.13f, 0.13f, 0.35f, 0.6f, k % 2 ? Color{226, 118, 52, 255} : CLARO); balcao(D - 1.8f, W - 2.2f, j.cor); manequim(W - 1.4f, 0.9f, j.cor2, j.cor); break;
+  case DadosShopping::DOCE:
+    balcao(3.4f, W - 0.9f, j.cor); brilha(0, 3.07f, W - 1.1f, 0.01f, 0.35f, 0.9f, Color{255, 232, 196, 255}); for (int k = 0; k < 10; ++k) B(-W + 1.3f + 0.5f * float(k), 3.04f, 0.13f, 0.02f, 0.4f + 0.22f * float(k % 2), 0.55f + 0.22f * float(k % 2), k % 3 ? j.cor : PROD[std::size_t(k % 8)]); estante(0, D - 0.3f, W - 0.6f, 0.2f, 4, sem); B(-W + 1.2f, 1.6f, 0.35f, 0.35f, 0, 0.75f, j.cor2, true); for (int k = 0; k < 3; ++k) B(-W + 1.2f, 1.6f, 0.28f - 0.07f * float(k), 0.28f - 0.07f * float(k), 0.75f + 0.16f * float(k), 0.9f + 0.16f * float(k), k % 2 ? j.cor2 : j.cor); break;
+  case DadosShopping::ACADEMIA:
+    for (int k = 0; k < 3; ++k) { const float l = -W + 1.2f + 1.25f * float(k); B(l, 4.6f, 0.38f, 0.85f, 0, 0.18f, PRETO, true); B(l, 5.4f, 0.36f, 0.05f, 0.18f, 1.25f, METAL, true); brilha(l, 5.32f, 0.22f, 0.02f, 1.1f, 1.3f, Color{120, 220, 190, 255}); } B(W - 0.6f, 4.6f, 0.25f, 1.6f, 0, 0.5f, METAL, true); for (int k = 0; k < 6; ++k) B(W - 0.6f, 3.3f + 0.5f * float(k), 0.2f, 0.1f, 0.5f, 0.68f, PRETO); balcao(2.6f, 1.0f, j.cor); B(0, D - 0.08f, W - 0.4f, 0.02f, 0.4f, 2.4f, Color{202, 222, 228, 255}); break;
+  default: // serviço: banco, correio, lotérica, SAC
+    balcao(3.6f, W - 0.8f, j.cor); for (float l = -W + 1.4f; l < W - 1.f; l += 1.6f) B(l, 3.6f, 0.02f, 0.3f, 1.05f, 1.75f, METAL); brilha(0, D - 0.1f, W - 1.0f, 0.03f, 1.2f, 2.5f, mistura(j.cor, QUENTE, 0.55f)); for (int k = 0; k < 3; ++k) q.cadeira(cu - W + 0.9f + 0.7f * float(k), vf + s * 1.2f, 0, s, j.cor); break;
+  }
+}
+
+/** Vitrine, letreiro e o interior (raso nas lojas que não abrem). */
+void Piso::loja(const DadosShopping::Loja &j, int gente) {
+  const int k = j.vaga; const bool fundo = k < 6; const float cu = fundo ? -25.f + 10.f * float(k) : k < 9 ? -26.5f + 7.f * float(k - 6) : 12.5f + 7.f * float(k - 9), vf = fundo ? CORR : FRENTE, s = fundo ? 1.f : -1.f, W = fundo ? 5.f : 3.5f, D = fundo ? 8.f : 7.f;
+  // loja na divisa de dois forros: a testeira vai até o mais alto
+  const float lado = cu < 0 ? hVelha : hNova, hc = std::fabs(cu) + W <= VAO_U ? hMeio : std::fabs(cu) - W >= VAO_U ? lado : std::max(hMeio, lado); const Color dentro = mistura(j.cor2, CLARO, 0.75f), madeira = mistura(MADEIRA, chao, 0.35f);
+  const auto B = [&](float l, float d, float hl, float hd, float ya, float yb, Color c, bool col = false) { o.caixa(cu + l, vf + s * d, hl, hd, ya, yb, c, col); };
+  // testeira com o letreiro aceso
+  B(0, 0, W, 0.12f, 2.55f, hc, escurecer(j.cor, 0.92f), true); aceso(cu, vf - s * 0.14f, W - 0.5f, 0.03f, 2.68f, 3.22f, mistura(j.cor, QUENTE, 0.12f)); { const float t = std::min(0.46f, (W * 2.f - 1.4f) / (0.52f * float(std::max<std::size_t>(6, j.nome.size())))); q.placa(cu, vf - s * 0.19f, 2.95f, 0, -s, t, j.cor2, j.nome.c_str()); }
+  const float meia = j.aberta ? (fundo ? 2.3f : 1.7f) : 0.f; B(-W + 0.12f, 0, 0.12f, 0.14f, 0, 2.55f, j.cor, true); B(W - 0.12f, 0, 0.12f, 0.14f, 0, 2.55f, j.cor, true);
+  const float fim = j.aberta ? D : 1.5f; const float v0 = std::min(vf, vf + s * fim), v1 = std::max(vf, vf + s * fim);
+  piso(cu - W, cu + W, v0, v1, j.aberta && j.tipo != DadosShopping::LANCHE ? madeira : mistura(chao, j.cor2, 0.25f), 0.004f, false); forro(cu - W, cu + W, v0, v1, std::min(H_LOJA, hc), Color{240, 238, 232, 255}); luzes(cu, vf + s * fim * 0.35f, W * 0.7f, 0.12f, H_LOJA - 0.02f); if (j.aberta) { luzes(cu, vf + s * fim * 0.72f, W * 0.7f, 0.12f, H_LOJA - 0.02f); }
+  const Color fundoCor = j.aberta ? dentro : mistura(j.cor, CLARO, 0.55f); q.parede(cu - W, vf + s * fim, cu + W, vf + s * fim, fundoCor, fundoCor, {}, H_LOJA); for (const float l : {-W + 0.02f, W - 0.02f}) q.parede(cu + l, vf, cu + l, vf + s * fim, dentro, dentro, {}, H_LOJA);
+  // vidro: moldura fina e um risco de reflexo; barra o corpo, não o olhar
+  const auto vidro = [&](float a, float b) { if (b - a < 0.3f) return; const float m = (a + b) * 0.5f, h = (b - a) * 0.5f; B(m, 0, h, 0.03f, 0, 0.22f, escurecer(j.cor, 0.7f)); B(m, 0, h, 0.02f, 2.48f, 2.55f, METAL); B(a, 0, 0.02f, 0.03f, 0, 2.55f, METAL); B(b, 0, 0.02f, 0.03f, 0, 2.55f, METAL); barra(cu + m, vf, h, 0.05f, 0, 2.6f); };
+  const float a0 = -W + 0.24f; if (j.aberta) { vidro(a0, -meia); vidro(meia, -a0); } else { vidro(a0, -W * 0.34f); vidro(-W * 0.34f, W * 0.34f); vidro(W * 0.34f, -a0); }
+  if (!j.aberta) { // só vitrine
+    if (j.tipo == DadosShopping::CINEMA || j.tipo == DadosShopping::BOLICHE) for (int i = 0; i < 4; ++i) { const float l = -W + 1.3f + (W * 2.f - 2.6f) / 3.f * float(i); aceso(cu + l, vf + s * 1.38f, 0.75f, 0.03f, 0.6f, 2.3f, mistura(PROD[std::size_t((i * 3 + 1) % 8)], PRETO, 0.25f)); B(l, 1.33f, 0.5f, 0.02f, 0.75f, 1.1f, QUENTE); B(l + 0.1f, 1.33f, 0.28f, 0.02f, 1.3f, 2.0f, PROD[std::size_t((i * 5 + 2) % 8)]); }
+    else for (int i = 0; i < 5; ++i) { const float l = -W + 1.0f + (W * 2.f - 2.f) / 4.f * float(i); const Color c = PROD[hashU(unsigned(k * 9 + i)) & 7u]; if (j.tipo == DadosShopping::ROUPA) { B(l, 0.75f, 0.13f, 0.09f, 0.1f, 0.85f, j.cor); B(l, 0.75f, 0.2f, 0.11f, 0.85f, 1.42f, c); B(l, 0.75f, 0.08f, 0.09f, 1.48f, 1.72f, Color{226, 210, 194, 255}); } else { B(l, 0.8f, 0.32f, 0.3f, 0, 0.6f + 0.2f * float(i % 2), CLARO); B(l, 0.8f, 0.18f, 0.12f, 0.6f + 0.2f * float(i % 2), 0.95f + 0.2f * float(i % 2), c); } }
+    B(0, 1.42f, 1.1f, 0.02f, 1.75f, 2.1f, CLARO); q.placa(cu, vf + s * 1.38f, 1.93f, 0, -s, 0.2f, j.cor, j.tipo == DadosShopping::CINEMA || j.tipo == DadosShopping::BOLICHE ? "EM BREVE" : "VOLTO JÁ");
+  } else recheio(j, cu, vf, s, W, D);
+  // público: um olhando a vitrine e, na loja aberta, um lá dentro
+  const int n = corr[fundo][fundo ? (k == 0 ? 0 : k == 1 ? 1 : k == 2 ? 3 : k == 3 ? 4 : k == 4 ? 6 : 7) : k - 6 + (k > 8 ? 2 : 0)]; q.posto(Papel::VITRINE, Planta::EM_PE, cu - W + 1.4f, vf - s * 1.1f, 0, s, n); if (gente > 1) q.posto(Papel::VITRINE, Planta::EM_PE, cu + W - 1.4f, vf - s * 1.2f, 0.2f, s, n);
+  if (j.aberta && j.tipo != DadosShopping::LANCHE && j.tipo != DadosShopping::RESTAURANTE) { const int m = q.no(cu, vf + s * 0.9f); q.liga(n, m); q.posto(Papel::VITRINE, Planta::EM_PE, cu + meia - 0.5f, vf + s * 1.55f, 1, 0.2f, m); }
+}
+}
+
+bool PlantaShopping::montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p) {
+  const auto &c = d.centro[std::size_t(centro)]; if (!c.ok()) return false;
+  const bool chique = centro == 0; const int n = int(c.andares.size()); p = Planta{}; p.tipo = Planta::SHOPPING; p.nome = c.nome.c_str(); p.classe = c.andares[0].nome.c_str(); p.postos.reserve(400);
+  const Color par = chique ? Color{238, 234, 226, 255} : Color{232, 226, 212, 255}, chao = chique ? Color{226, 220, 208, 255} : Color{214, 206, 190, 255};
+  int antes = -1;
+  for (int a = 0; a < n; ++a) {
+    const auto &an = c.andares[std::size_t(a)]; Mestre q(p, f, y + SOBE * float(a)); const bool ultimo = a == n - 1; const float forro = SOBE - ESPESSURA; // embaixo de outro andar o forro não passa da laje
+    Piso s{q, q.o, p, an, a == 0, ultimo, chique, a, par, chao, Color{246, 246, 242, 255}, chique ? std::min(4.4f, forro) : 3.5f, ultimo ? 5.2f : forro, ultimo ? 4.6f : forro};
+    s.casca(); s.corredores(); s.meio(); s.saguao(); bool comida = false; for (const auto &l : an.lojas) comida = comida || l.tipo == DadosShopping::LANCHE; if (comida) s.praca(); for (const auto &l : an.lojas) s.loja(l, l.vaga % 2 ? 1 : 2);
+    if (a) { // as duas faixas da escada, cada uma no seu sentido
+      const auto liga = [&](int de, int para) { p.idas.push_back(std::uint16_t(de)); p.idas.push_back(std::uint16_t(para)); }; int b[2], t[2];
+      for (int k = 0; k < 2; ++k) { b[k] = q.no(U0, V[k], -SOBE); t[k] = q.no(U1, V[k]); q.liga(b[k], antes); q.liga(t[k], s.escada); } liga(b[0], t[0]); liga(t[1], b[1]);
+    }
+    antes = s.escada;
+  }
+  { const Vector3 e = f.p(0, 2.2f, y + 0.1f); p.entrada = e; p.entradaYaw = f.yaw(0, 1); }
+  // luz de lâmpada gravada na cor: cada lado um tom, pé da parede mais escuro
+  MeshData &m = p.m; for (std::size_t i = 0; i < m.verts(); ++i) if (m.inf[i * 2] == Mat::INTERIOR) {
+    const float nu = std::fabs(m.nrm[i * 3] * f.ex + m.nrm[i * 3 + 2] * f.ez), ny = m.nrm[i * 3 + 1], r = std::max(0.f, m.pos[i * 3 + 1] - y), h = std::clamp((r - SOBE * std::floor((r + 0.2f) / SOBE)) / 3.6f, 0.f, 1.f), k = ny > 0.5f ? 0.92f : ny < -0.5f ? 0.98f : (0.94f - 0.14f * nu) * (0.80f + 0.24f * std::sqrt(h));
+    for (int q = 0; q < 3; ++q) m.col[i * 4 + std::size_t(q)] = (unsigned char)(std::min(255.f, float(m.col[i * 4 + std::size_t(q)]) * k));
+  }
+  if (int(p.nos.size()) > Planta::MAX_NOS) TraceLog(LOG_WARNING, "ATJ: shopping com nós demais: %d", int(p.nos.size()));
+  Plantas::caminhos(p); return true;
+}

@@ -9,6 +9,8 @@ struct Mestre {
   static constexpr float ALT = 2.95f, PORTA_H = 2.15f; static constexpr Color BRANCO{246, 249, 248, 255};
   Planta &p; Moldura f; Obra o;
   Mestre(Planta &pl, float x, float y, float z) : p(pl), f{x, z, 1, 0, 0, 1}, o{pl.m, pl.cv, pl.ci, f, y} { p.m.mat = Mat::INTERIOR; }
+  /** Planta virada para qualquer lado (dentro de um prédio do mapa). */
+  Mestre(Planta &pl, const Moldura &m, float y) : p(pl), f(m), o{pl.m, pl.cv, pl.ci, f, y} { p.m.mat = Mat::INTERIOR; }
   float X(float u) const { return f.ox + u; } float Z(float v) const { return f.oz + v; }
   /** Piso e teto de um cômodo. */
   void chao(float u0, float u1, float v0, float v1, Color piso, Color teto, float alt = ALT) {
@@ -54,11 +56,11 @@ struct Mestre {
       for (int c = 0; c < 3; ++c) m.col[i * 4 + std::size_t(c)] = (unsigned char)(std::min(255.f, float(m.col[i * 4 + std::size_t(c)]) * k));
     }
   }
-  int no(float u, float v) { p.nos.push_back({X(u), Z(v)}); return int(p.nos.size()) - 1; }
+  int no(float u, float v, float y = 0) { const Vector3 q = f.p(u, v, o.y0 + y); p.nos.push_back({q.x, q.z, q.y}); return int(p.nos.size()) - 1; }
   void liga(int a, int b) { p.arestas.push_back(std::uint16_t(a)); p.arestas.push_back(std::uint16_t(b)); }
-  void posto(std::uint8_t papel, Planta::Pose pose, float u, float v, float du, float dv, int n, float y = 0) { p.postos.push_back({X(u), Z(v), o.y0 + y, f.yaw(du, dv), pose, papel, n}); }
-  void acao(int id, float u, float v, float raio, const char *t) { p.acoes.push_back({X(u), Z(v), raio, id, t}); }
-  void placa(float u, float v, float y, float du, float dv, float tam, Color c, const char *t) { p.placas.push_back({X(u), o.y0 + y, Z(v), f.yaw(du, dv), tam, c, t}); }
+  void posto(std::uint8_t papel, Planta::Pose pose, float u, float v, float du, float dv, int n, float y = 0) { const Vector3 q = f.p(u, v, o.y0 + y); p.postos.push_back({q.x, q.z, q.y, f.yaw(du, dv), pose, papel, n}); }
+  void acao(int id, float u, float v, float raio, const char *t) { const Vector3 q = f.p(u, v, o.y0); p.acoes.push_back({q.x, q.z, raio, id, t, q.y}); }
+  void placa(float u, float v, float y, float du, float dv, float tam, Color c, const char *t) { const Vector3 q = f.p(u, v, o.y0 + y); p.placas.push_back({q.x, q.y, q.z, f.yaw(du, dv), tam, c, t}); }
   /** Lugar de sentar do jogador: `u, v` é o assento e (du, dv) para onde ele olha. */
   void sofa(float u, float v, float du, float dv, const char *t = "[E] sentar no sofá") { posto(Papel::ASSENTO, Planta::SENTADO, u, v, du, dv, -1); acao(AcaoSala::SENTAR, u + du * 0.75f, v + dv * 0.75f, 1.0f, t); }
   void cadeira(float u, float v, float du, float dv, Color c) {

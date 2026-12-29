@@ -14,7 +14,7 @@ class Terrain;
  */
 class Acessorios {
 public:
-  enum Objeto : int { NENHUM, VASSOURA, BENGALA, SACOLA, MALETA, MOCHILA, MOCHILA_ENTREGA, BOLSA, CAPACETE_OBRA, VIOLAO, CARRINHO, CACHORRO, PATA, RABO, BONE, OCULOS, N_OBJETOS };
+  enum Objeto : int { NENHUM, VASSOURA, BENGALA, SACOLA, MALETA, MOCHILA, MOCHILA_ENTREGA, BOLSA, CAPACETE_OBRA, VIOLAO, CARRINHO, CACHORRO, PATA, RABO, BONE, OCULOS, COROA /* de papel: feita aqui, sem arquivo */, N_OBJETOS };
   static constexpr int MAX = 50; // pessoas (ai/Peds::N)
   static Objeto porNome(const char *nome);
   /** Jeito de segurar cada objeto (Multidao::Pega). */

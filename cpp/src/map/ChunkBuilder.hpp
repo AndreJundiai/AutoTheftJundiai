@@ -12,6 +12,7 @@
 #include "world/DomOlivio.hpp"
 #include "world/Interiores.hpp"
 #include "world/Parques.hpp"
+#include "world/PlantaShopping.hpp"
 #include <array>
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
@@ -36,7 +37,7 @@ struct Solto {
   struct Faixa { int peca = -1; std::uint32_t ini = 0, n = 0; } faixa[4];
 };
 /** Entrada principal de um shopping (map/Shopping): `yaw` aponta para a rua. */
-struct ShoppingInfo { float x, y, z, yaw; int qual; float larg, topo; };
+struct ShoppingInfo { float x, y, z, yaw; int qual; float larg, topo; std::shared_ptr<const Planta> planta; Moldura f; }; // planta: o que há dentro, já no lugar (nula = só a fachada); f: a moldura dela
 /** Ponto de ônibus: gente espera nele (ai/VidaRua). */
 struct PontoOnibus { float x, z, yaw; bool banco = false; }; // banco: só um banco de rua (até duas pessoas sentadas)
 
@@ -106,6 +107,8 @@ public:
   void setNomes(const Nomes *n) { nomes = n; }
   /** Tipos de interior (só leitura depois de carregado): prédios de lugares perto do Dom viram exploráveis. */
   void setInteriores(const CatalogoInteriores *c) { interiores = c; }
+  /** Shoppings que abrem por dentro (só leitura depois de carregado). */
+  void setShoppings(const DadosShopping *d) { shoppings = d; }
   /** Parques vivos (só leitura depois de carregado): áreas verdes grandes perto do Dom ganham pista, bancos e gente. */
   void setParques(const CatalogoParques *c) { parques = c; }
   /** Cidade da viagem (viagem/CityGenerator): os blocos dentro da região dela vêm do gerador, não do mapa real. Nulo desliga. */
@@ -148,7 +151,7 @@ private:
   /** Mata, lajedos e córregos da serra (world/Serra cuida do horizonte): polígonos de cobertura do Overture. */
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
-  void buildTerrain(ChunkData &c);
+  void buildTerrain(ChunkData &c, Obra &o);
   void buildSidewalksAndTrees(ChunkData &c, Obra &o);
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
@@ -176,6 +179,7 @@ private:
   PMTiles pmBuild, pmTrans, pmBase, pmPlaces;
   const Guia *guia = nullptr;
   const Nomes *nomes = nullptr;
+  const DadosShopping *shoppings = nullptr;
   const CatalogoInteriores *interiores = nullptr;
   const CatalogoParques *parques = nullptr;
   std::map<std::string, TileP> cache; // tiles decodificados (os blocos vizinhos usam os mesmos)

@@ -316,6 +316,31 @@ def vinheta(estilo):
     return f.fecha({'a': 1, 'b': 0.8}, {'a': 0.5})
 
 
+def shopping():
+    """Música de corredor de shopping: violão e piano mansos, baixa, para tocar em volta sem fim."""
+    f = Fita(92, 24, 60, MAIOR); R = np.random.RandomState(92); prog = [0, 5, 3, 4]
+    for c in range(24):
+        b = c * 16; raiz = prog[c // 2 % 4]; notas = f.acorde(raiz, 0, True)
+        for i, q in enumerate((0, 3, 6, 10, 12)): f.poe('viola', b + q, corda(notas[i % 4], 0.8, 0.55, 0.8), 0.6 + 0.2 * (q == 0))
+        for q in (0, 6, 8, 14): f.poe('baixo', b + q, baixo(f.grau(raiz, -2) + (7 if q in (6, 14) else 0), 0.45), 0.7)
+        for q in range(0, 16, 2): f.poe('bat', b + q, chimbal(), 0.35 + 0.2 * (q % 4 == 0))
+        for m in notas[:3]: f.poe('cama', b, cama(m, 16 * f.p + 0.3), 0.6)
+        if c % 4 != 3:
+            for q in (2, 5, 8, 11):
+                if R.rand() < 0.62: f.poe('piano', b + q, piano(notas[R.randint(4)] + 12, 0.9), 0.5)
+    return f.fecha({'viola': 0.8, 'baixo': 0.5, 'bat': 0.25, 'cama': 0.5, 'piano': 0.55}, {'piano': 0.3, 'viola': 0.15})
+
+
+def alto_falante(voz):
+    """Aviso do shopping: duas notas de campainha e a voz com o eco do corredor."""
+    sino = np.zeros(int(1.5 * SR))
+    for i, m in enumerate((76, 72)):
+        n = int(1.0 * SR); k = int(i * 0.42 * SR); sino[k:k + n] += np.sin(2 * np.pi * hz(m) * tempo(n)) * np.exp(-3.2 * tempo(n)) * 0.28
+    y = np.concatenate([sino, passa(voz, 250, 5200), np.zeros(int(0.7 * SR))])
+    for d, g in ((0.083, 0.26), (0.171, 0.15), (0.29, 0.08)): k = int(d * SR); y[k:] += y[:-k].copy() * g
+    return np.tanh(y) * 0.8
+
+
 def mistura(voz, fundo, dur=None, sobe=0.10):
     """Voz por cima da trilha: o fundo abaixa enquanto se fala. `dur` fixa o tamanho (notícias)."""
     n = int(dur * SR) if dur else max(len(voz) + int(0.9 * SR), 0); ini = int(0.35 * SR); f = np.resize(fundo[: max(1, len(fundo) - 2 * SR)], n) if len(fundo) < n + 2 * SR else fundo[:n].copy(); y = np.zeros(n); k = min(len(voz), n - ini); y[ini:ini + k] = voz[:k]
@@ -339,6 +364,7 @@ def locucoes(pasta):
     ig = json.load(open(os.path.join(SAIDA, '..', 'igreja.json'), encoding='utf-8'))['falas'] # vozes do culto, sem trilha (a banda toca no jogo)
     for etapa, voz in (('chegada', 'f'), ('louvor', 'f'), ('oracao', 's'), ('palavra', 's'), ('fim', 's')):
         for i, t in enumerate(ig[etapa]): out['culto_%s_%d' % (etapa, i + 1)] = lambda t=t, voz=voz: diz(t, voz)
+    for i, t in enumerate(json.load(open(os.path.join(SAIDA, '..', 'shoppings.json'), encoding='utf-8'))['falas']['som']): out['shopping_som_%d' % (i + 1)] = lambda t=t: alto_falante(diz(t, 'f'))
     return out
 
 
@@ -368,7 +394,7 @@ def main():
         'sertanejo1': lambda: sertanejo(5, 112, 62, [0, 4, 5, 3]), 'sertanejo2': lambda: sertanejo(17, 118, 57, [0, 3, 4, 0], seis=True), 'sertanejo3': lambda: sertanejo(29, 92, 59, [0, 4, 4, 0], moda=True),
         'rock1': lambda: rock(3, 142, 52, [0, 5, 2, 6]), 'rock2': lambda: rock(13, 118, 50, [0, 6, 5, 4]), 'rock3': lambda: rock(31, 96, 52, [0, 3, 5, 6], meio=True),
         'gospel1': lambda: gospel(7, 76, 60, [0, 4, 5, 3]), 'gospel2': lambda: gospel(19, 100, 62, [3, 4, 0, 5]), 'gospel3': lambda: gospel(41, 88, 57, [0, 5, 3, 4], seis=True, forte=False),
-        'noticias': noticias, **{'vinheta_' + e: (lambda e=e: vinheta(e)) for e in ('funk', 'sertanejo', 'rock', 'gospel', 'noticias')}}
+        'noticias': noticias, 'shopping': shopping, **{'vinheta_' + e: (lambda e=e: vinheta(e)) for e in ('funk', 'sertanejo', 'rock', 'gospel', 'noticias')}}
     if pasta: obras.update(locucoes(pasta))
     import soundfile as sf
     os.makedirs(SAIDA, exist_ok=True)

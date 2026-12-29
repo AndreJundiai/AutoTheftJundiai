@@ -3,6 +3,7 @@
 #include "map/Projection.hpp"
 #include "world/DomOlivio.hpp"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <map>
@@ -31,6 +32,13 @@ public:
   void nivelar(const DomPose &p) { plano = p; planoOn.store(p.ok); }
   /** Pedreira fictícia: o miolo do terreno dela afunda (o volume de rocha de world/Rocha aparece no lugar). Antes de montar o bloco dali. */
   void cavar(const Cava &c) { cava = c; cavaOn.store(c.ok, std::memory_order_release); }
+  /** Piso plano dentro de um prédio aberto do mapa (shopping): retângulo com origem (x, z), `e` ao longo da fachada e `i` para dentro. */
+  struct Plato { float x = 0, z = 0, ex = 1, ez = 0, ix = 0, iz = 1, u0 = 0, u1 = 0, v0 = 0, v1 = 0, y = 0;
+    bool dentro(float px, float pz, float folga = 0) const { const float dx = px - x, dz = pz - z, u = dx * ex + dz * ez, v = dx * ix + dz * iz; return u > u0 - folga && u < u1 + folga && v > v0 - folga && v < v1 + folga; } };
+  /** Registra o piso `k` (0 ou 1; sempre o mesmo lugar para o mesmo prédio, então pode repetir quando o bloco volta). */
+  void aplainar(int k, const Plato &p) { if (!(platos.load(std::memory_order_acquire) & (1 << k))) { plato[std::size_t(k)] = p; platos.fetch_or(1 << k, std::memory_order_release); } }
+  /** Altura sem os pisos de prédio aberto: é a do desenho e da colisão do relevo. */
+  float heightRelevo(float x, float z) const;
   /** Cava já aberta (nula = nenhuma). */
   const Cava *cavado() const { return cavaOn.load(std::memory_order_acquire) ? &cava : nullptr; }
   /** Cidade da viagem: dentro da região dela o relevo é o do gerador (nulo = mapa real em toda parte). */
@@ -49,6 +57,7 @@ private:
   DomPose plano;
   std::atomic<bool> planoOn{false};
   Cava cava; std::atomic<bool> cavaOn{false};
+  std::array<Plato, 2> plato{}; std::atomic<int> platos{0};
   std::atomic<const CityGenerator *> cidade{nullptr};
   bool loadTile(int x, int y);
 };

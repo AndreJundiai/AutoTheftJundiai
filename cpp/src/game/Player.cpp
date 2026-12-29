@@ -101,7 +101,7 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   correndo = in.run && m > 0.5f && !costas && speed > a.andar ? correndo + dt : 0.f;
   if (m > 1e-3f) alvo = costas ? a.costas : in.run ? (correndo > a.folego ? a.disparada : a.correr) : a.andarMin + (a.andar - a.andarMin) * m;
   if (abaixado) alvo = std::min(alvo, a.agachado);
-  if (lutando > 0) alvo = 0; // plantado enquanto bate
+  alvo *= turbo; if (lutando > 0) alvo = 0; // plantado enquanto bate
   const float dx = m > 1e-3f ? in.mx / m : 0.f, dz = m > 1e-3f ? in.mz / m : 0.f;
   const float wx = dx * alvo, wz = dz * alvo;
   // rampa linear até a velocidade pedida: acelera na mesma direção, freia (mais forte) para parar ou virar
@@ -112,7 +112,7 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
     if (el <= passo) { vx = wx; vz = wz; }
     else { vx += ex * (passo / el); vz += ez * (passo / el); }
   }
-  Vec3 v(vx, ch->GetLinearVelocity().GetY(), vz);
+  Vec3 v(vx + esteira.x, ch->GetLinearVelocity().GetY(), vz + esteira.z);
   const bool apoiado = ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround;
   const float y = float(ch->GetPosition().GetY());
   pousando = std::max(0.f, pousando - dt);
@@ -183,7 +183,7 @@ void Player::animar(float dt) {
 
 void Player::desenharCabeca() const {
   if (!md || !acessorios) return;
-  if (bone) acessorios->naCabeca(*md, Acessorios::BONE, corBone);
+  if (coroa) acessorios->naCabeca(*md, Acessorios::COROA, WHITE); else if (bone) acessorios->naCabeca(*md, Acessorios::BONE, corBone);
   if (oculos) acessorios->naCabeca(*md, Acessorios::OCULOS, WHITE);
 }
 

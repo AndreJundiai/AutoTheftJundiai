@@ -1,0 +1,41 @@
+#include "world/DadosShopping.hpp"
+#include <cstdio>
+#include <fstream>
+#include <nlohmann/json.hpp>
+
+namespace {
+constexpr const char *TIPOS[DadosShopping::N_TIPOS] = {"mercado", "farmacia", "moveis", "roupa", "servico", "doce", "esporte", "lanche", "restaurante", "academia", "cinema", "boliche"};
+constexpr const char *FALAS[DadosShopping::N_FALAS] = {"publico", "guarda", "aviso", "acompanha", "expulsa", "limpeza", "som"};
+constexpr const char *IDS[2] = {"jundiai-shopping", "maxi-shopping"}; // os mesmos de src/map/LugaresJundiai.json
+bool cor(const std::string &h, Color &c) { unsigned v = 0; if (h.size() != 7 || h[0] != '#' || std::sscanf(h.c_str() + 1, "%6x", &v) != 1) return false; c = {(unsigned char)(v >> 16), (unsigned char)(v >> 8 & 255), (unsigned char)(v & 255), 255}; return true; }
+}
+
+bool DadosShopping::carregar(const std::string &arquivo, std::string *erro) {
+  const auto falha = [&](const std::string &m) { if (erro) *erro = m; TraceLog(LOG_WARNING, "ATJ: shoppings.json: %s", m.c_str()); return false; };
+  std::ifstream f(arquivo); if (!f) return falha("arquivo ausente");
+  const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) return falha("erro de escrita");
+  try {
+    const auto &h = j.at("horario"); horario = {h.value("abre", 10.f), h.value("fecha", 22.f), h.value("abre_domingo", 14.f), h.value("fecha_domingo", 20.f), h.value("comida_abre", 11.f), h.value("comida_fecha", 22.f)};
+    const auto &r = j.at("regras"); regras = {r.value("correr_segundos", 4.f), r.value("aviso_some", 40.f), r.value("expulso_horas", 24.f), r.value("comer_segundos", 5.f), r.value("espera_min", 5.f), r.value("espera_max", 9.f), r.value("estrelas_barram", 2), r.value("raspadinha_por_dia", 1)};
+    const auto &p = j.at("publico"); publico.minimo = p.value("minimo", 8); publico.maximo = p.value("maximo", 30); publico.sabado = p.value("sabado", 1.25f); publico.horas = p.at("horas").get<std::vector<float>>(); if (publico.horas.empty()) return falha("publico.horas vazio");
+    for (int k = 0; k < N_FALAS; ++k) { falas[std::size_t(k)] = j.at("falas").at(FALAS[k]).get<std::vector<std::string>>(); if (falas[std::size_t(k)].empty()) return falha(std::string("falas vazias: ") + FALAS[k]); }
+    for (const auto &s : j.at("shoppings")) {
+      const std::string id = s.at("id"); int q = -1; for (int k = 0; k < 2; ++k) if (id == IDS[k]) q = k; if (q < 0) return falha("shopping desconhecido: " + id);
+      Centro &c = centro[std::size_t(q)]; c = {}; c.id = id; c.nome = s.at("nome"); c.frase = s.value("frase", "");
+      for (const auto &a : s.at("andares")) {
+        Andar &an = c.andares.emplace_back(); an.nome = a.at("nome"); an.letreiro = a.value("entrada", a.value("praca", "")); std::array<bool, VAGAS> usada{};
+        for (const auto &l : a.at("lojas")) {
+          Loja &o = an.lojas.emplace_back(); o.id = l.at("id"); o.nome = l.at("nome"); o.fala = l.value("fala", ""); o.provoca = l.value("provoca", ""); o.simbolo = l.value("simbolo", ""); o.vaga = l.at("vaga"); o.aberta = l.value("aberta", false); o.dica = "[E] " + o.nome;
+          if (o.vaga < 0 || o.vaga >= VAGAS || usada[std::size_t(o.vaga)]) return falha("vaga repetida ou invalida: " + o.id); usada[std::size_t(o.vaga)] = true;
+          const std::string t = l.at("tipo"); o.tipo = -1; for (int k = 0; k < N_TIPOS; ++k) if (t == TIPOS[k]) o.tipo = k; if (o.tipo < 0) return falha("tipo desconhecido em " + o.id);
+          if (!cor(l.at("cor"), o.cor) || !cor(l.at("cor2"), o.cor2)) return falha("cor invalida em " + o.id);
+          if (l.contains("itens")) for (const auto &i : l["itens"]) { Item &t2 = o.itens.emplace_back(); t2.nome = i.at("nome"); t2.mimo = i.value("mimo", ""); { char b[96]; std::snprintf(b, sizeof b, "%s  R$ %.0f", t2.nome.c_str(), i.at("preco").get<double>()); t2.cartaz = b; } t2.preco = i.at("preco"); t2.vida = i.value("vida", 0.f); t2.rapido = i.value("rapido", 0.f); t2.presente = i.value("presente", 0); t2.roupa = i.value("roupa", false); t2.coroa = i.value("coroa", false); t2.montar = i.value("montar", false); t2.raspadinha = i.value("raspadinha", false); if (t2.preco < 0) return falha("preco negativo em " + o.id); }
+          if (l.contains("montar")) { if (l["montar"].size() != 3) return falha("montar precisa de 3 escolhas em " + o.id); for (std::size_t k = 0; k < 3; ++k) o.montar[k] = l["montar"][k].get<std::vector<std::string>>(); }
+          if (o.aberta && (o.itens.empty() || o.itens.size() > 7 || o.fala.empty())) return falha("loja aberta precisa de fala e de 1 a 7 itens: " + o.id);
+          for (const Item &i : o.itens) if (i.montar && o.montar[2].empty()) return falha("faltam as escolhas de " + o.id);
+        }
+      }
+    }
+  } catch (const nlohmann::json::exception &e) { return falha(e.what()); }
+  return true;
+}

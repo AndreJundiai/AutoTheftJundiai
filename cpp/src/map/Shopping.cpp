@@ -37,15 +37,20 @@ void vidraca(Cenario::Dupla d, const Face &F, int q, float u0, float u1, float y
 
 int qual(const std::string &id) { return id == "jundiai-shopping" ? AQUI : id == "maxi-shopping" ? MINI : NENHUM; }
 
-void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t> &ci, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &tr, int q, const Rua &rua, Terrain &ter, float top, bool ala, ChunkData &c) {
-  const std::size_t n = pts.size(); int frente = -1; float nota = -1e9f;
+Entrada entrada(const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &tr, const Rua &rua, Terrain &ter, bool ala) {
+  const std::size_t n = pts.size(); Entrada e; float nota = -1e9f; if (ala) return e;
   for (std::size_t i = 0; i < n; ++i) { // a parede da entrada: larga e virada para a rua
     const Vector3 &a = pts[i], &b = pts[(i + 1) % n]; const float L = tr[i].L, mx = (a.x + b.x) * 0.5f, mz = (a.z + b.z) * 0.5f; if (L < 14.f) continue;
     float rx = mx, rz = mz; const float dist = rua(mx, mz, rx, rz), lado = (rx - mx) * -(b.z - a.z) + (rz - mz) * (b.x - a.x); // > 0: a rua fica do lado de fora
-    if (const float s = std::min(L, 70.f) - std::min(dist, 120.f) * 0.6f - (lado > 0 ? 0.f : 60.f); s > nota) { nota = s; frente = int(i); }
+    if (const float s = std::min(L, 70.f) - std::min(dist, 120.f) * 0.6f - (lado > 0 ? 0.f : 60.f); s > nota) { nota = s; e.frente = int(i); }
   }
-  if (frente < 0) return;
-  if (ala) frente = -1;
+  if (e.frente < 0) return e;
+  const Vector3 &a = pts[std::size_t(e.frente)], &b = pts[(std::size_t(e.frente) + 1) % n]; e.L = tr[std::size_t(e.frente)].L; e.meio = e.L * 0.5f; e.meia = std::min(4.2f, e.L * 0.2f); e.alto = 3.9f;
+  const Face F = Fachada::face(a, b, e.L); const Vector3 fora = F.p(e.meio, 1.6f, 0), pe = F.p(e.meio, 0, 0); e.chao = std::max(ter.heightRelevo(fora.x, fora.z), ter.heightRelevo(pe.x, pe.z)) + 0.05f; return e;
+}
+
+void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t> &ci, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &tr, int q, const Rua &rua, Terrain &ter, float top, const Entrada &e, ChunkData &c) {
+  const std::size_t n = pts.size(); const int frente = e.frente;
   for (std::size_t i = 0; i < n; ++i) {
     const Vector3 &a = pts[i], &b = pts[(i + 1) % n]; const float L = tr[i].L; if (L < 1.f) continue;
     const Face F = Fachada::face(a, b, L); const float chao = std::max(a.y, b.y);
@@ -65,22 +70,26 @@ void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t
       for (float u = 4.f; u < L - 1.f; u += 8.f) F.barra(d.perto, u, u + 0.6f, chao - 0.3f, top - 1.35f, 0.16f, Fachada::vezes(PAREDE[q], 0.86f), false, true);
     }
   }
-  if (ala) return;
+  if (frente < 0) return;
   // ---- frente: pano de vidro, pórtico, portas iluminadas e letreiro ----
   const Vector3 &a = pts[std::size_t(frente)], &b = pts[(std::size_t(frente) + 1) % n]; const float L = tr[std::size_t(frente)].L, meio = L * 0.5f; const Face F = Fachada::face(a, b, L);
-  const Vector3 pe = F.p(meio, 1.6f, 0); const float chao = std::max(ter.height(pe.x, pe.z), ter.height(F.p(meio, 0, 0).x, F.p(meio, 0, 0).z)) + 0.05f;
-  const float baixo = std::max({a.y, b.y, chao}) + 0.5f, sinal = q == AQUI ? 3.0f : 2.7f, meiaPorta = std::min(4.2f, L * 0.2f), altoPorta = 4.6f, yVidro = top - (q == AQUI ? 5.4f : 5.f);
+  const float chao = e.chao;
+  const float baixo = std::max({a.y, b.y, chao}) + 0.5f, sinal = q == AQUI ? 3.0f : 2.7f, meiaPorta = e.meia, altoPorta = 4.6f, yVidro = top - (q == AQUI ? 5.4f : 5.f);
   const float W = std::min(L - 2.f, q == AQUI ? 48.f : 34.f), u0 = q == AQUI ? meio - W * 0.5f : std::max(meio - meiaPorta - 2.f, 1.f), u1 = std::min(u0 + W, L - 1.f); // Míni: a ala nova, de vidro, fica de um lado só
   if (u0 < meio - meiaPorta - 0.6f) vidraca(d, F, q, u0, meio - meiaPorta - 0.5f, baixo, yVidro);
   if (u1 > meio + meiaPorta + 0.6f) vidraca(d, F, q, meio + meiaPorta + 0.5f, u1, baixo, yVidro);
   if (yVidro > chao + altoPorta + 2.f) vidraca(d, F, q, meio - meiaPorta - 0.4f, meio + meiaPorta + 0.4f, chao + altoPorta + 1.1f, yVidro);
-  for (MeshData *m : {&d.perto, &d.longe}) { // vão aceso com as folhas de vidro
+  if (!e.dentro) for (MeshData *m : {&d.perto, &d.longe}) { // vão aceso com as folhas de vidro
     plano(*m, F, Mat::LISO, meio - meiaPorta, meio + meiaPorta, chao - 0.6f, chao + altoPorta, 0.09f, ESCURO); plano(*m, F, Mat::LISO, meio - meiaPorta, meio + meiaPorta, chao, chao + altoPorta - 0.5f, 0.12f, Color{236, 206, 156, 255}, -2);
   }
-  const int folhas = 6; for (int i = 0; i <= folhas; ++i) { const float u = meio - meiaPorta + 2.f * meiaPorta * float(i) / float(folhas); F.barra(d.perto, u - 0.045f, u + 0.045f, chao, chao + altoPorta - 0.5f, 0.2f, METAL, false, true); }
-  F.barra(d.perto, meio - meiaPorta, meio + meiaPorta, chao + 2.45f, chao + 2.6f, 0.2f, METAL); F.barra(d.perto, meio - meiaPorta, meio + meiaPorta, chao + 1.0f, chao + 1.05f, 0.18f, METAL);
+  const int folhas = 6; if (!e.dentro) for (int i = 0; i <= folhas; ++i) { const float u = meio - meiaPorta + 2.f * meiaPorta * float(i) / float(folhas); F.barra(d.perto, u - 0.045f, u + 0.045f, chao, chao + altoPorta - 0.5f, 0.2f, METAL, false, true); }
+  if (!e.dentro) F.barra(d.perto, meio - meiaPorta, meio + meiaPorta, chao + 2.45f, chao + 2.6f, 0.2f, METAL); if (!e.dentro) F.barra(d.perto, meio - meiaPorta, meio + meiaPorta, chao + 1.0f, chao + 1.05f, 0.18f, METAL);
   const float sai = q == AQUI ? 3.4f : 2.6f; const Color portico = q == AQUI ? Color{238, 232, 220, 255} : FAIXA[q];
   for (const float s : {-1.f, 1.f}) { const float u = meio + s * (meiaPorta + 0.5f); bloco(d, cv, ci, F, u - 0.35f, u + 0.35f, sai - 0.8f, sai, chao - 1.5f, chao + altoPorta, portico); }
+  if (e.dentro) { // pilaretes: gente passa, carro não; e o batente do vão
+    for (int i = -2; i < 2; ++i) { const float u = meio + 1.7f * (float(i) + 0.5f); bloco(d, cv, ci, F, u - 0.09f, u + 0.09f, sai - 0.35f, sai - 0.17f, chao - 1.f, chao + 0.9f, FRISO[q]); }
+    for (MeshData *m : {&d.perto, &d.longe}) { m->mat = Mat::LISO; m->param = 0; F.barra(*m, meio - meiaPorta - 0.12f, meio + meiaPorta + 0.12f, chao + e.alto - 0.02f, chao + e.alto + 0.14f, 0.14f, METAL, true, true); for (const float s : {-1.f, 1.f}) F.barra(*m, meio + s * (meiaPorta + 0.06f) - 0.06f, meio + s * (meiaPorta + 0.06f) + 0.06f, chao, chao + e.alto, 0.14f, METAL, false, true); }
+  }
   bloco(d, cv, ci, F, meio - meiaPorta - 1.1f, meio + meiaPorta + 1.1f, 0.05f, sai + 0.3f, chao + altoPorta, chao + altoPorta + 0.75f, portico);
   for (MeshData *m : {&d.perto, &d.longe}) { m->mat = Mat::LISO; m->param = -2; const float y = chao + altoPorta - 0.02f; m->quad(F.p(meio - meiaPorta, 0.3f, y), F.p(meio + meiaPorta, 0.3f, y), F.p(meio + meiaPorta, sai - 0.3f, y), F.p(meio - meiaPorta, sai - 0.3f, y), LUZ); m->param = 0; } // forro aceso
   if (q == MINI) { // "Entrada do Sol": meio sol de lata em cima do pórtico
@@ -101,7 +110,7 @@ void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t
   LetreiroInfo l; l.nx = F.nx; l.nz = F.nz; l.alto = sinal; l.meia = std::min(L * 0.46f, sinal * 0.29f * float(std::string(NOME[q]).size()) + 0.8f); l.cor = std::uint8_t(6 + q); l.placa = true;
   const float ys = top - 0.7f, h = sinal * 0.65f + 0.18f; bloco(d, cv, ci, F, meio - l.meia - 0.2f, meio + l.meia + 0.2f, 0.02f, 0.5f, ys - h, ys + h, Fachada::vezes(FAIXA[q], 0.8f));
   const Vector3 pl = F.p(meio, 0.62f, ys); l.x = pl.x; l.y = pl.y; l.z = pl.z; std::snprintf(l.nome, sizeof l.nome, "%s", NOME[q]); c.letreiros.push_back(l);
-  const Vector3 porta = F.p(meio, 0.9f, chao); c.shoppings.push_back({porta.x, chao, porta.z, std::atan2(F.nx, F.nz), q, meiaPorta, top});
+  const Vector3 porta = F.p(meio, 0.9f, chao); c.shoppings.push_back({porta.x, chao, porta.z, std::atan2(F.nx, F.nz), q, meiaPorta, top, nullptr, {}});
   if (q == AQUI) for (float u = 5.f; u < L - 3.f; u += 7.5f) if (std::fabs(u - meio) > meiaPorta + 3.f) { // palmeiras e jardim na frente, onde há espaço até a rua
     const Vector3 p = F.p(u, 3.6f, 0); float rx, rz; if (rua(p.x, p.z, rx, rz) < 1.6f) continue;
     const float y = ter.height(p.x, p.z); Cenario::palmeira(d, p.x, y, p.z, 1.15f, Fachada::hh(u, 7.f)); c.troncos.push_back({p.x, 0.25f, p.z}); for (const float s : {-1.6f, -0.8f, 0.9f, 1.7f}) { const Vector3 g = F.p(u + s, 3.2f + 0.3f * s, 0); Cenario::arbusto(d, g.x, ter.height(g.x, g.z), g.z, 0.55f, Fachada::hh(u + s, 3.f)); }

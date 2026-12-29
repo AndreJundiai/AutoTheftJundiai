@@ -1278,3 +1278,22 @@ Defeitos achados nas fotos e corrigidos:
 - **Testes:** `testes.sh tudo` 57 de 57 (514 s), `npm test`, `npm run build` e `npm run smoke` 40 de 40.
 - **Foto:** `coletados/rodada-55-shoppings-fachadas.jpg`.
 - **Não avaliado:** aparelho de verdade.
+
+## Rodada 56: Míni Shopping por dentro (fases 2 e 3)
+
+**Pedido:** entrar no shopping **dentro do mundo do jogo**, sem ser mandado para uma sala separada; andares, escada rolante, guardas, público, lojas e comida.
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| Entrar trocava de lugar com tela preta | o primeiro desenho usava as salas embaixo do chão (`game/Salas`) | `world/PlantaShopping`: dois andares empilhados dentro do contorno do prédio do mapa, montados na thread do bloco; a parede da entrada fica vazada |
+| O morro atravessaria o salão (de -1,1 a +2,6 m) | o relevo do bloco passa por baixo do prédio | `Terrain::Plato`: o relevo é recortado rente ao piso, no desenho e na colisão |
+| O jogador parava num pilarete | um deles ficava bem no meio da porta | quatro pilaretes com 1,7 m entre eles: passa gente, não passa carro |
+| A rua aparecia por frestas no teto | loja na divisa de dois forros; paredes da claraboia sem fundo | testeira até o forro mais alto; paredes apoiadas em cima do forro |
+| Em frente à porta a cena foi de 14 para 23 ms (Baixo) | a parede vazada deixou de esconder o que está atrás e a gente de dentro era toda desenhada | os lados do vão voltam a tapar; de fora só se desenha quem aparece pela porta: 20 ms |
+
+- **Dá para fazer:** entrar e sair andando, escada rolante nos dois sentidos, elevador, 24 lojas (19 abertas), pedir com senha, bandeja, sentar e comer, coroa de papel, presente, roupa, raspadinha; guardas avisam, acompanham e expulsam por um dia; a grade fecha à noite.
+- **Medido** (Baixo, 960×540, sem placa de vídeo, 1 vez cada): em frente à porta 14,1 ms fechado e 20,4 aberto; lá dentro 23,8 ms. Sem alocação no sistema durante o jogo.
+- **Testes novos:** `bairro_shopping-entra`, `-compra`, `-guardas`, `dados_shopping` e `tests/unit/shoppings.test.mjs` (nenhuma marca real nem menor de idade nos textos).
+- **Foto:** `coletados/rodada-56-mini-por-dentro.jpg`.
+- **Falta:** cinema, boliche e quatro lojas ainda só com vitrine; pátio com tíquete; JundiAQUI por dentro.
+- **Não avaliado:** aparelho de verdade.

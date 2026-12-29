@@ -59,7 +59,7 @@ public:
   void draw(float dt);
   /** Boné e óculos comprados: na cabeça do André que acabou de ser desenhado (a pé, no carro ou caído). */
   void desenharCabeca() const;
-  class Acessorios *acessorios = nullptr; bool bone = false, oculos = false; Color corBone = WHITE;
+  class Acessorios *acessorios = nullptr; bool bone = false, oculos = false, coroa = false /* de papel, por cima do boné não: no lugar dele */; Color corBone = WHITE;
   void teleport(JPH::RVec3 pos);
   void unload();
   /** Onde ele aparece neste quadro: entre os dois últimos passos da física (ver Vehicle::suavizar). */
@@ -72,6 +72,7 @@ public:
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */
   int gestoForcado = 0; float relogioGesto = 0; void gesto(int g) { gestoForcado = g; } // Gesto (world/Salas): o que faz parado durante o clipe forçado
   void contatos(const Physics &phys) const; // diagnóstico dos testes: escreve em que o jogador encosta
+  Vector3 esteira{}; float turbo = 1.f; // esteira: o chão que se move embaixo dele (escada rolante), m/s; turbo: passo mais rápido por um tempo
   bool emSala = false; // dentro de igreja, hospital, casa ou terminal: só colide com o que é fixo
   int clipeForcado = -1; float faseForcada = 0, recuo = 0; // recuo: sentado, o corpo é desenhado `recuo` m atrás de onde os pés estão
   int clipeAtual() const { return clipe; }

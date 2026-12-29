@@ -1,6 +1,7 @@
 #pragma once
 #include "raylib.h"
 #include "render/MeshData.hpp"
+#include "world/Moldura.hpp"
 #include <cmath>
 #include <cstdint>
 #include <vector>
@@ -10,13 +11,6 @@
  */
 inline Color escurecer(Color c, float k) { return Color{(unsigned char)(c.r * k), (unsigned char)(c.g * k), (unsigned char)(c.b * k), 255}; }
 inline std::uint32_t hashU(std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
-
-/** Moldura do salão: origem no meio da porta, u ao longo da fachada, v para dentro. */
-struct Moldura {
-  float ox, oz, ex, ez, ix, iz;
-  Vector3 p(float u, float v, float y) const { return {ox + ex * u + ix * v, y, oz + ez * u + iz * v}; }
-  float yaw(float du, float dv) const { const float dx = ex * du + ix * dv, dz = ez * du + iz * dv; return std::atan2(dx, dz); }
-};
 
 /** Quem monta: malha (com material INTERIOR) + colisão + moldura. */
 struct Obra {

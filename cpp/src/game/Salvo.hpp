@@ -21,9 +21,10 @@ struct Dados {
   std::string veiculos; // "último;rrggbb:frente:trás:esq:dir;…" (amassados em %); vazio = arquivo de antes
   std::string viagem; // onde está, viagens feitas e passagem (viagem/TravelManager::salvo); vazio = arquivo de antes
   std::string visual;   // roupa, cabelo, barba e tatuagem (Estilo::salvo); vazio = original
+  std::string shopping; // compras, brindes e expulsão (CentroCompras::salvo)
   std::string economia; // peças da oficina e negócios (Economia::salvo); vazio = arquivo de antes
   std::string id; // missão pelo nome ("fim" = terminou); vazio = arquivo de antes das 12 missões
-  bool operator==(const Dados &o) const { return casaCentro == o.casaCentro && visual == o.visual && economia == o.economia && viagem == o.viagem && veiculos == o.veiculos && std::fabs(hospital - o.hospital) < 0.01f && missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && std::fabs(divida - o.divida) < 0.01f && voo == o.voo && passagem == o.passagem && dia == o.dia && casa == o.casa && estacao == o.estacao && volume == o.volume && radio == o.radio && std::fabs(casaX - o.casaX) < 0.1f && std::fabs(casaZ - o.casaZ) < 0.1f && std::fabs(hora - o.hora) < 0.5f && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
+  bool operator==(const Dados &o) const { return casaCentro == o.casaCentro && visual == o.visual && economia == o.economia && shopping == o.shopping && viagem == o.viagem && veiculos == o.veiculos && std::fabs(hospital - o.hospital) < 0.01f && missao == o.missao && visitados == o.visitados && id == o.id && decisoes == o.decisoes && std::fabs(divida - o.divida) < 0.01f && voo == o.voo && passagem == o.passagem && dia == o.dia && casa == o.casa && estacao == o.estacao && volume == o.volume && radio == o.radio && std::fabs(casaX - o.casaX) < 0.1f && std::fabs(casaZ - o.casaZ) < 0.1f && std::fabs(hora - o.hora) < 0.5f && dinheiro - o.dinheiro < 0.005f && o.dinheiro - dinheiro < 0.005f; }
 };
 /** Lê `arquivo`; false se não há nada aproveitável. */
 bool ler(const std::string &arquivo, Dados &d);

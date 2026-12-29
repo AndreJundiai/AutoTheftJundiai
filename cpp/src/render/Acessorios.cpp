@@ -8,7 +8,7 @@
 #include <cstring>
 
 namespace {
-constexpr const char *NOMES[Acessorios::N_OBJETOS] = {"", "vassoura", "bengala", "sacola", "maleta", "mochila", "mochila_entrega", "bolsa", "capacete_obra", "violao", "carrinho", "cachorro", "cachorro_pata", "cachorro_rabo", "bone", "oculos"};
+constexpr const char *NOMES[Acessorios::N_OBJETOS] = {"", "vassoura", "bengala", "sacola", "maleta", "mochila", "mochila_entrega", "bolsa", "capacete_obra", "violao", "carrinho", "cachorro", "cachorro_pata", "cachorro_rabo", "bone", "oculos", ""};
 constexpr Color PELO[5] = {{206, 140, 74, 255}, {206, 140, 74, 255}, {74, 60, 52, 255}, {232, 224, 210, 255}, {150, 118, 88, 255}}; // o caramelo é o mais comum
 enum Osso { PEITO = 2, CABECA = 4, MAO_E = 8, MAO_D = 12 };
 /** Peça em pé em `p`, virada para `yaw`, com o eixo y inclinado para `y` (unitário). */
@@ -38,7 +38,7 @@ int Acessorios::pega(int o) {
 
 bool Acessorios::carregar(const std::string &pasta, const Fog::State &fog) {
   int n = 0;
-  for (int i = 1; i < N_OBJETOS; ++i) for (int k = 0; k < 2; ++k) {
+  for (int i = 1; i < COROA; ++i) for (int k = 0; k < 2; ++k) {
     MeshData m;
     if (!Mobiliario::lerPeca(pasta + "/" + NOMES[i] + ".glb", k, m)) continue;
     malha[i][k] = m.upload(); ++n;
@@ -47,9 +47,14 @@ bool Acessorios::carregar(const std::string &pasta, const Fog::State &fog) {
   { constexpr float r = 0.006f; const Vector3 h[4] = {{-r, -r, 0}, {r, -r, 0}, {r, r, 0}, {-r, r, 0}};
     for (int q = 0; q < 4; ++q) { const Vector3 a = h[q], b = h[(q + 1) % 4]; g.quadOut(a, b, {b.x, b.y, 1}, {a.x, a.y, 1}, Color{170, 36, 34, 255}, {0, 0, 0.5f}); } }
   guia = g.upload();
+  { MeshData c; constexpr int N = 16; const auto p = [](int i, float y, float r) { const float a = float(i) * 2.f * PI / float(N); return Vector3{std::sin(a) * 0.106f * r, y, 0.008f + std::cos(a) * 0.121f * r}; }; // coroa de papel: tira com oito pontas, dos dois lados
+    const Color ouro{246, 200, 62, 255}, roxo{104, 52, 140, 255};
+    for (int i = 0; i < N; ++i) { const float y0 = i % 2 ? 0.262f : 0.205f, y1 = i % 2 ? 0.205f : 0.262f; const Vector3 fora = Vector3Scale(p(i, 0.2f, 1), 9.f), centro{0, 0.2f, 0.008f};
+      for (const bool d : {false, true}) { c.quadOut(p(i, 0.150f, 1), p(i + 1, 0.150f, 1), p(i + 1, 0.172f, 1), p(i, 0.172f, 1), roxo, d ? fora : centro); c.quadOut(p(i, 0.172f, 1), p(i + 1, 0.172f, 1), p(i + 1, y1, 1.05f), p(i, y0, 1.05f), ouro, d ? fora : centro); } }
+    for (int k = 0; k < 2; ++k) malha[COROA][k] = c.upload(); }
   mat = LoadMaterialDefault(); mat.shader = fog.sh;
-  ok = n == (N_OBJETOS - 1) * 2;
-  TraceLog(ok ? LOG_INFO : LOG_WARNING, "ATJ: objetos das pessoas: %d de %d malhas", n, (N_OBJETOS - 1) * 2);
+  ok = n == (COROA - 1) * 2;
+  TraceLog(ok ? LOG_INFO : LOG_WARNING, "ATJ: objetos das pessoas: %d de %d malhas", n, (COROA - 1) * 2);
   return ok;
 }
 

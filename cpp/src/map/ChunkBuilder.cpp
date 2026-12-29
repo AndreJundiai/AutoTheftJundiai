@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
+#include "raymath.h"
 #include "map/Semente.hpp"
 #include "viagem/CityGenerator.hpp"
 #include "map/Cenario.hpp"
@@ -227,36 +228,11 @@ void ChunkBuilder::buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int t
   c.areas.mat = Mat::LISO;
 }
 
-void ChunkBuilder::buildTerrain(ChunkData &c) {
-  const int N = ChunkData::GRID;
-  const float sp = ChunkData::SIZE / float(N - 1);
-  c.terrain.mat = Mat::GRAMA;
-  std::vector<float> h(std::size_t(N) * N);
-  for (int iz = 0; iz < N; ++iz) for (int ix = 0; ix < N; ++ix) h[std::size_t(iz) * N + ix] = ter.height(c.x0 + ix * sp, c.z0 + iz * sp);
-  auto P = [&](int ix, int iz) { return Vector3{c.x0 + ix * sp, h[std::size_t(iz) * N + ix], c.z0 + iz * sp}; };
-  for (int iz = 0; iz < N - 1; ++iz) for (int ix = 0; ix < N - 1; ++ix) {
-    const Vector3 a = P(ix, iz), b = P(ix + 1, iz), cc = P(ix + 1, iz + 1), d = P(ix, iz + 1);
-    // capim com manchas de terra nas encostas (inclinação) e variação leve por célula
-    const float slope = std::fabs(a.y - cc.y) / sp, v = rnd(std::uint64_t(c.cx * 7919 + ix) * 104729 + std::uint64_t(c.cz * 31 + iz), 1);
-    const float k = std::min(1.f, slope * 1.6f);
-    Color g{(unsigned char)(112 + 40 * k + v * 14), (unsigned char)(118 - 6 * k + v * 12), (unsigned char)(66 + 18 * k), 255}; // capim mais seco que o dos parques
-    if (!c.mata.empty()) { // chão da serra: folha seca embaixo da mata, pedra nos lajedos
-      const float mx = (a.x + cc.x) * 0.5f - c.x0, mz = (a.z + cc.z) * 0.5f - c.z0; constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA);
-      const auto q = c.mata[std::size_t(std::clamp(int(mz / Q), 0, ChunkData::MATA - 1) * ChunkData::MATA + std::clamp(int(mx / Q), 0, ChunkData::MATA - 1))];
-      if (q == ChunkData::FLORESTA) g = {(unsigned char)(56 + v * 13), (unsigned char)(54 + v * 13), (unsigned char)(33 + v * 8), 255};
-      if (q == ChunkData::LAJEDO) g = {(unsigned char)(88 + v * 26), (unsigned char)(88 + v * 24), (unsigned char)(74 + v * 20), 255};
-      c.terrain.mat = q == ChunkData::LAJEDO ? Mat::LISO : Mat::GRAMA;
-    }
-    c.terrain.tri(a, d, cc, g); c.terrain.tri(a, cc, b, g); // normais para cima (material GRAMA: manchas no shader)
-  }
-  JPH::HeightFieldShapeSettings hs(h.data(), Vec3(c.x0, 0, c.z0), Vec3(sp, 1, sp), std::uint32_t(N));
-  auto r = hs.Create();
-  if (r.IsValid()) c.groundShape = r.Get();
-}
 
 // ---------------- dados temporários de um bloco ----------------
 struct ChunkBuilder::Obra {
   std::vector<float> cv; std::vector<std::uint32_t> ci;                // colisão dos prédios
+  std::vector<Terrain::Plato> platos;                                  // pisos de prédio aberto deste bloco: o relevo é cortado ali
   struct Poly { // casa: a frente do lote ganha muro ou portão
     float x0, z0, x1, z1; std::vector<Tri::P> p; bool casa = false, aberto = false, terra = false; // terra: a pedreira, sem quintal calçado em volta
     bool dentro(float x, float z) const {
@@ -319,6 +295,54 @@ struct ChunkBuilder::Obra {
     return false;
   }
 };
+
+/** Tira do triângulo `t` o que cai no retângulo do piso `q` e entrega as sobras (até 5 pedaços) a `fn`. */
+template <class F> static void foraDoPlato(const Terrain::Plato &q, const Vector3 &a, const Vector3 &b, const Vector3 &c, F &&fn) {
+  Vector3 dentro[12] = {a, b, c}, prox[12]; int n = 3;
+  const auto lado = [&](const Vector3 &p, int k) { const float dx = p.x - q.x, dz = p.z - q.z, u = dx * q.ex + dz * q.ez, v = dx * q.ix + dz * q.iz; return k == 0 ? u - q.u0 : k == 1 ? q.u1 - u : k == 2 ? v - q.v0 : q.v1 - v; }; // > 0: do lado de dentro
+  for (int k = 0; k < 4 && n >= 3; ++k) {
+    Vector3 sobra[12]; int ns = 0, m = 0;
+    for (int i = 0; i < n; ++i) { const Vector3 &p = dentro[i], &r = dentro[(i + 1) % n]; const float dp = lado(p, k), dr = lado(r, k); if (dp >= 0) prox[m++] = p; if (dp <= 0) sobra[ns++] = p; if ((dp > 0 && dr < 0) || (dp < 0 && dr > 0)) { const Vector3 x = Vector3Lerp(p, r, dp / (dp - dr)); prox[m++] = x; sobra[ns++] = x; } }
+    for (int i = 1; i + 1 < ns; ++i) fn(sobra[0], sobra[i], sobra[i + 1]);
+    n = m; std::copy_n(prox, m, dentro);
+  }
+}
+
+void ChunkBuilder::buildTerrain(ChunkData &c, Obra &o) {
+  const int N = ChunkData::GRID;
+  const float sp = ChunkData::SIZE / float(N - 1);
+  c.terrain.mat = Mat::GRAMA;
+  std::vector<float> h(std::size_t(N) * N);
+  for (int iz = 0; iz < N; ++iz) for (int ix = 0; ix < N; ++ix) h[std::size_t(iz) * N + ix] = ter.heightRelevo(c.x0 + ix * sp, c.z0 + iz * sp);
+  // prédio aberto (shopping): o relevo é cortado rente ao piso dele, no desenho e na colisão
+  std::vector<std::uint8_t> semChao; const Terrain::Plato *q = o.platos.empty() ? nullptr : &o.platos[0];
+  if (q) { semChao.assign(std::size_t(N) * N, 0); for (int iz = 0; iz < N; ++iz) for (int ix = 0; ix < N; ++ix) for (const auto &pl : o.platos) if (pl.dentro(c.x0 + ix * sp, c.z0 + iz * sp, sp)) semChao[std::size_t(iz) * N + ix] = 1; }
+  auto P = [&](int ix, int iz) { return Vector3{c.x0 + ix * sp, h[std::size_t(iz) * N + ix], c.z0 + iz * sp}; };
+  for (int iz = 0; iz < N - 1; ++iz) for (int ix = 0; ix < N - 1; ++ix) {
+    const Vector3 a = P(ix, iz), b = P(ix + 1, iz), cc = P(ix + 1, iz + 1), d = P(ix, iz + 1);
+    // capim com manchas de terra nas encostas (inclinação) e variação leve por célula
+    const float slope = std::fabs(a.y - cc.y) / sp, v = rnd(std::uint64_t(c.cx * 7919 + ix) * 104729 + std::uint64_t(c.cz * 31 + iz), 1);
+    const float k = std::min(1.f, slope * 1.6f);
+    Color g{(unsigned char)(112 + 40 * k + v * 14), (unsigned char)(118 - 6 * k + v * 12), (unsigned char)(66 + 18 * k), 255}; // capim mais seco que o dos parques
+    if (!c.mata.empty()) { // chão da serra: folha seca embaixo da mata, pedra nos lajedos
+      const float mx = (a.x + cc.x) * 0.5f - c.x0, mz = (a.z + cc.z) * 0.5f - c.z0; constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA);
+      const auto q = c.mata[std::size_t(std::clamp(int(mz / Q), 0, ChunkData::MATA - 1) * ChunkData::MATA + std::clamp(int(mx / Q), 0, ChunkData::MATA - 1))];
+      if (q == ChunkData::FLORESTA) g = {(unsigned char)(56 + v * 13), (unsigned char)(54 + v * 13), (unsigned char)(33 + v * 8), 255};
+      if (q == ChunkData::LAJEDO) g = {(unsigned char)(88 + v * 26), (unsigned char)(88 + v * 24), (unsigned char)(74 + v * 20), 255};
+      c.terrain.mat = q == ChunkData::LAJEDO ? Mat::LISO : Mat::GRAMA;
+    }
+    if (q && (semChao[std::size_t(iz) * N + ix] || semChao[std::size_t(iz) * N + ix + 1] || semChao[std::size_t(iz + 1) * N + ix] || semChao[std::size_t(iz + 1) * N + ix + 1])) {
+      for (const auto &t : {std::array{a, d, cc}, std::array{a, cc, b}}) { std::vector<std::array<Vector3, 3>> resta{t}; for (const auto &pl : o.platos) { std::vector<std::array<Vector3, 3>> novo; for (const auto &r : resta) foraDoPlato(pl, r[0], r[1], r[2], [&](Vector3 x, Vector3 y, Vector3 z) { novo.push_back({x, y, z}); }); resta.swap(novo); }
+        for (const auto &r : resta) { if (Vector3LengthSqr(Vector3CrossProduct(Vector3Subtract(r[1], r[0]), Vector3Subtract(r[2], r[0]))) < 1e-6f) continue; c.terrain.tri(r[0], r[1], r[2], g); const auto k = std::uint32_t(o.cv.size() / 3); for (const Vector3 &v3 : r) o.cv.insert(o.cv.end(), {v3.x, v3.y, v3.z}); o.ci.insert(o.ci.end(), {k, k + 1, k + 2}); } }
+      continue;
+    }
+    c.terrain.tri(a, d, cc, g); c.terrain.tri(a, cc, b, g); // normais para cima (material GRAMA: manchas no shader)
+  }
+  if (q) for (std::size_t k = 0; k < h.size(); ++k) if (semChao[k]) h[k] = JPH::HeightFieldShapeConstants::cNoCollisionValue; // o pedaço cortado foi para a colisão dos prédios
+  JPH::HeightFieldShapeSettings hs(h.data(), Vec3(c.x0, 0, c.z0), Vec3(sp, 1, sp), std::uint32_t(N));
+  auto r = hs.Create();
+  if (r.IsValid()) c.groundShape = r.Get();
+}
 
 namespace {
 /** Fica com a parte do anel (fechado, coordenadas do tile) em que a coordenada `eixo` (0 = x, 1 = y) é <= lim (`menor`) ou >= lim. */
@@ -829,6 +853,33 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       }
       M.mat = shopping >= 0 ? Mat::PAINEL : float(1 + int(zona));
       if (shopping >= 0) for (Fachada::Trecho &t : trechos) { t.n = 0; t.u0 = 0; t.escala = 1.f; } // painel: o desenho é em metros
+      const Shopping::Rua atePista = [&](float qx, float qz, float &rx, float &rz) { return ruaPerto(qx, qz, rx, rz); };
+      Shopping::Entrada ent; std::shared_ptr<Planta> planta; Moldura mol{};
+      if (shopping >= 0) ent = Shopping::entrada(pts, trechos, atePista, ter, alaDoShopping);
+      if (ent.frente >= 0 && shoppings && !viagem && shoppings->centro[std::size_t(shopping)].ok()) { // abre por dentro, se a planta cabe no contorno
+        namespace PS = PlantaShopping; const Vector3 &a = pts[std::size_t(ent.frente)], &b = pts[(std::size_t(ent.frente) + 1) % n]; const Fachada::Face F = Fachada::face(a, b, ent.L); const Vector3 q = F.p(ent.meio, -PS::RECUO, 0);
+        mol = {q.x, q.z, -F.nz, F.nx, -F.nx, -F.nz}; bool cabe = top - ent.chao > PS::SOBE * float(shoppings->centro[std::size_t(shopping)].andares.size()) + 2.5f;
+        for (float v = 0.3f; v <= PS::FUNDO + 0.1f && cabe; v += 3.7f) for (const float u : {-PS::L - 0.2f, 0.f, PS::L + 0.2f}) { const Vector3 k = mol.p(u, v, 0); cabe = cabe && bp.dentro(k.x, k.z); }
+        planta = std::make_shared<Planta>(); if (!cabe || !PS::montar(*shoppings, shopping, mol, ent.chao, *planta)) { planta.reset(); TraceLog(LOG_WARNING, "ATJ: a planta de %s não cabe no prédio: fica só a fachada", gid.c_str()); }
+      }
+      if (planta) {
+        namespace PS = PlantaShopping; ent.dentro = true;
+        const Terrain::Plato corpo{mol.ox, mol.oz, mol.ex, mol.ez, mol.ix, mol.iz, -PS::L - 0.1f, PS::L + 0.1f, -PS::RECUO, PS::FUNDO + 0.1f, ent.chao}; o.platos.push_back(corpo); ter.aplainar(shopping, corpo);
+        if (corpo.dentro(c.x0, c.z0, 40.f) || mx < c.x0 || mx > x1 || mz < c.z0 || mz > z1) TraceLog(LOG_WARNING, "ATJ: shopping na divisa do bloco");
+        const auto k = std::uint32_t(o.cv.size() / 3); o.cv.insert(o.cv.end(), planta->cv.begin(), planta->cv.end()); for (const std::uint32_t i : planta->ci) o.ci.push_back(i + k); planta->cv = {}; planta->ci = {};
+        if (!semMalhas) { // pedaços: cada andar em três faixas, para a câmera desenhar só o que vê
+          const MeshData &m = planta->m; std::array<PecaMalha, 9> ped; const std::size_t nT = m.verts() / 3;
+          for (std::size_t t = 0; t < nT; ++t) {
+            float cu = 0, cy = 0; for (std::size_t i = t * 3; i < t * 3 + 3; ++i) { cu += ((m.pos[i * 3] - mol.ox) * mol.ex + (m.pos[i * 3 + 2] - mol.oz) * mol.ez) / 3.f; cy += (m.pos[i * 3 + 1] - ent.chao) / 3.f; }
+            PecaMalha &pc = ped[std::size_t(std::clamp(int((cy + PS::ESPESSURA) / PS::SOBE), 0, 2) * 3 + (cu < -10.f ? 0 : cu < 10.f ? 1 : 2))]; MeshData &g = pc.malha; const bool novo = g.pos.empty();
+            for (std::size_t i = t * 3; i < t * 3 + 3; ++i) { const Vector3 v{m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]}; if (novo && i == t * 3) pc.caixa = BoundingBox{v, v}; pc.caixa = BoundingBox{Vector3Min(pc.caixa.min, v), Vector3Max(pc.caixa.max, v)};
+              g.pos.insert(g.pos.end(), {v.x, v.y, v.z}); g.nrm.insert(g.nrm.end(), &m.nrm[i * 3], &m.nrm[i * 3] + 3); g.uv.insert(g.uv.end(), &m.uv[i * 2], &m.uv[i * 2] + 2); g.inf.insert(g.inf.end(), &m.inf[i * 2], &m.inf[i * 2] + 2); g.col.insert(g.col.end(), &m.col[i * 4], &m.col[i * 4] + 4); }
+          }
+          std::size_t tri = 0; for (PecaMalha &pc : ped) if (pc.malha.verts()) { pc.tipo = Peca::INTERIOR; pc.celula = pc.caixa; tri += pc.malha.verts() / 3; pc.malha.indexar(); c.pecas.push_back(std::move(pc)); }
+          TraceLog(LOG_INFO, "ATJ: %s por dentro: %d mil triângulos, %d nós, %d lugares", planta->nome, int(tri / 1000), int(planta->nos.size()), int(planta->postos.size()));
+        }
+        planta->m = MeshData{};
+      }
       for (std::size_t i = 0; i < n; ++i) {
         const Vector3 &a = pts[i], &b = pts[(i + 1) % n];
         // parede (visual + colisão) de a→b entre y0 e y1, com o u da fachada continuando ao longo do contorno
@@ -842,17 +893,21 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           o.ci.insert(o.ci.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
         };
         const float Lw = std::hypot(b.x - a.x, b.z - a.z);
-        if (int(i) != portaAresta && Lw > 3.f && !semMalhas) c.paredes.push_back({a.x, a.z, b.x, b.z, top});
+        if (int(i) != portaAresta && !(planta && int(i) == ent.frente) && Lw > 3.f && !semMalhas) c.paredes.push_back({a.x, a.z, b.x, b.z, top});
         if (int(i) == portaAresta && Lw > 0.01f) { // fachada com o vão da porta
           const float d0 = portaU - InteriorGeo::PORTA_L * 0.5f, d1 = portaU + InteriorGeo::PORTA_L * 0.5f;
           const Vector3 p0{a.x + (b.x - a.x) * d0 / Lw, 0, a.z + (b.z - a.z) * d0 / Lw}, p1{a.x + (b.x - a.x) * d1 / Lw, 0, a.z + (b.z - a.z) * d1 / Lw};
           parede(a, p0, base, top, 0); parede(p1, b, base, top, d1);
           parede(p0, p1, chaoY + InteriorGeo::PORTA_H, top, d0); // verga
           parede(p0, p1, base, chaoY, d0);                       // degrau (abaixo do piso)
+        } else if (planta && int(i) == ent.frente) { // a parede da entrada do shopping, com o vão vazado
+          const auto em = [&](float d) { return Vector3{a.x + (b.x - a.x) * d / Lw, 0, a.z + (b.z - a.z) * d / Lw}; }; const float d0 = ent.meio - ent.meia, d1 = ent.meio + ent.meia;
+          if (!semMalhas) { const Vector3 e0 = em(d0), e1 = em(d1); c.paredes.push_back({a.x, a.z, e0.x, e0.z, top}); c.paredes.push_back({e1.x, e1.z, b.x, b.z, top}); } // dos dois lados do vão continua tapando
+          parede(a, em(d0), base, top, 0); parede(em(d1), b, base, top, d1); parede(em(d0), em(d1), ent.chao + ent.alto, top, d0); parede(em(d0), em(d1), base, ent.chao, d0);
         } else parede(a, b, base, top, 0);
       }
       // ---- letreiro com o nome real de cada loja, na fachada virada para a rua ----
-      if (shopping >= 0) Shopping::fachada(dupla(c), o.cv, o.ci, pts, trechos, shopping, [&](float qx, float qz, float &rx, float &rz) { return ruaPerto(qx, qz, rx, rz); }, ter, top, alaDoShopping, c);
+      if (shopping >= 0) { const std::size_t antes = c.shoppings.size(); Shopping::fachada(dupla(c), o.cv, o.ci, pts, trechos, shopping, atePista, ter, top, ent, c); if (planta && c.shoppings.size() > antes) { c.shoppings.back().planta = std::move(planta); c.shoppings.back().f = mol; } }
       else if (!igreja) letreiros(c, {bp.x0, bp.z0, bp.x1, bp.z1}, pts, trechos, portaAresta, portaU, chaoY);
       // ---- telhado ----
       const bool pitched = zona == CASA && floors <= 2 && !real && area > 25 && area < 320 && n <= 6 && convexo(pts);
@@ -1798,7 +1853,6 @@ bool ChunkBuilder::build(ChunkData &c) {
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
   ter.ensure(c.x0 - 20, c.z0 - 20, x1 + 20, z1 + 20);
   lerMata(c);
-  buildTerrain(c);
   Obra o;
   const CityGenerator *const viagem = daCidade(c); c.mundo = mundo; if (!viagem) o.sem = Semente(c.mundo); // a cidade de viagem tem a semente dela
   // cidade gerada: um "ladrilho" só, com tudo o que toca o bloco e a folga em volta
@@ -1820,6 +1874,7 @@ bool ChunkBuilder::build(ChunkData &c) {
     if (c.casas.size() > 40) c.casas.resize(40);
   }
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, o); });
+  buildTerrain(c, o); // depois dos prédios: o shopping aberto corta o relevo embaixo dele
   faixa(13, [&](int tx, int ty) {
     if (TileP t = tile(pmBase, "a", 13, tx, ty)) {
       if (const MVT::Layer *L = t->layer("infrastructure")) limparAerodromo(c, *L, 13, tx, ty, o);

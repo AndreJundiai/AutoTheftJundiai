@@ -42,6 +42,11 @@ bool Terrain::ensure(float x0, float z0, float x1, float z1) {
 }
 
 float Terrain::height(float x, float z) const {
+  if (const int m_ = platos.load(std::memory_order_acquire)) for (int k = 0; k < 2; ++k) if ((m_ >> k & 1) && plato[std::size_t(k)].dentro(x, z)) return plato[std::size_t(k)].y;
+  return heightRelevo(x, z);
+}
+
+float Terrain::heightRelevo(float x, float z) const {
   float h = heightNatural(x, z);
   if (const Cava *c = cavado(); c && c->dentro(x, z) > 0) h = c->altura(x, z, h);
   if (!planoOn.load(std::memory_order_relaxed)) return h;
