@@ -16,7 +16,7 @@ struct DadosShopping {
   struct Andar { std::string nome, letreiro; std::vector<Loja> lojas; };
   /** Pátio: preço fixo até `ate` horas e `hora` por hora a mais; tempos em minutos do jogo, menos `saidaReal` (s de verdade depois de pagar). */
   struct Tarifa { float valor = 18, ate = 0, hora = 0, gratis = 20; }; struct PatioDados { bool tem = false; Tarifa carro, moto; float perdido = 50, saida = 15, saidaReal = 90, almoco = 60, lavagem = 25, manobrista = 0; bool coberto = false; /* garagem embaixo do prédio */ std::string lavaNome, andar; };
-  struct Centro { std::string id, nome, frase; PatioDados patio; std::vector<Andar> andares; bool ok() const { return !andares.empty(); } };
+  struct Centro { std::string id, nome, frase; PatioDados patio; std::vector<Andar> andares; struct Cartaz { std::string nome, genero; }; std::array<Cartaz, 3> filmes; /* cartazes acesos no saguão do cinema (game/SalaCinema escreve antes de o mapa montar) */ bool ok() const { return !andares.empty(); } };
   std::array<Centro, 2> centro; // na ordem de Shopping::Qual (JundiAQUI, Míni)
   struct Horario { float abre = 10, fecha = 22, abreDom = 14, fechaDom = 20, comidaAbre = 11, comidaFecha = 22; } horario;
   struct Regras { float correr = 4, some = 40, expulso = 24, comer = 5, esperaMin = 5, esperaMax = 9; int estrelas = 2, raspadinha = 1; } regras;

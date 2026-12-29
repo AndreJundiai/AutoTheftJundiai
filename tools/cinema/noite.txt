@@ -1,0 +1,135 @@
+# Noite Ainda Mais Sem Luz · roteiro (tools/cinema/montar.py gera cpp/data/cinema/noite.json e .bin)
+titulo Noite Ainda Mais Sem Luz
+genero terror
+duracao 300
+narrador s 0.82
+quem noel | Papai Noel | multidao_05 | s 0.84 | gorro:#c8202a barba:#f8f8f8 cinto:#c8202a
+quem lurdes | Dona Lurdes | zelia | f 0.92
+quem gancho | Gancho | multidao_31 | m 1.08 | mascara:#20242a
+quem tampinha | Tampinha | multidao_17 | m 1.24 | mascara:#20242a
+quem marreta | Marreta | multidao_33 | s 0.94 | mascara:#20242a
+quem eletrica | Moça da Luz | multidao_34 | f 1.08
+
+cena Apagou | 50 | salanatal | #6878b8 | tensa
+letreiro NOITE|Ainda Mais Sem Luz
+poe lurdes 1.4 0 -20
+narra Véspera de Natal. Onze da noite. O bairro inteiro ligou o forno, o chuveiro e o pisca-pisca ao mesmo tempo. E então.
+treme 1
+som trovao
+lurdes: De novo? Eu tinha acabado de temperar o escuro!
+riso
+poe noel -5 -0.4 60
+vai noel -1.6 0
+espera 1
+som batida
+noel: Ai. Quem pôs uma mesinha no meio do Natal?
+lurdes: Papai Noel? O senhor não vinha pela chaminé?
+noel: Minha senhora, eu tenho hérnia. Eu venho pela lavanderia.
+riso
+lurdes: O senhor está com uma cara cansada.
+noel: É a sexta casa sem luz hoje. Em duas eu deixei presente na geladeira errada.
+
+cena Os três do portão | 50 | salanatal | #5a68a8 | tensa
+poe noel -1.4 0 20
+poe lurdes 0.6 0 -20
+som batida
+lurdes: O senhor ouviu? Tem alguém no portão.
+noel: Renas não batem portão. Renas têm educação.
+riso
+lurdes: São os três do Gancho! Eles entram quando falta luz. Mês passado levaram o meu liquidificador com vitamina dentro!
+noel: Com a vitamina?
+lurdes: De mamão!
+som trovao
+noel: Dona Lurdes, vá para a cozinha. Eu só queria sentar cinco minutos. Mas ninguém mexe com o mamão dos outros.
+vai lurdes 8 0.4
+narra Ele estava cansado. Estava com fome. E tinha, no saco, trezentos brinquedos que fazem barulho.
+noel: Vamos ver quem foi mau este ano.
+
+cena No escuro | 70 | salanatal | #5060a0 | comica
+poe gancho -6 0 60
+poe tampinha -7 0.3 60
+poe marreta -8 -0.2 60
+poe noel 4.5 -2.9 -20
+vai gancho -2 0
+vai tampinha -3.4 0.3
+vai marreta -4.8 -0.2
+espera 1
+gancho: Silêncio total. Ninguém fala, ninguém pisa, ninguém respira.
+tampinha: Posso respirar pela boca?
+gancho: Baixo!
+riso
+marreta: Eu pisei numa coisa macia.
+som riso1
+marreta: A coisa macia riu!
+riso
+tampinha: Chefe, isso é um boneco. Ele disse que me ama.
+gancho: Não responde!
+tampinha: Mas é a primeira vez hoje.
+riso
+narra Do escuro veio um som. Lento. Pesado. De bota.
+noel: Ho.
+gancho: Marreta, foi você?
+marreta: Eu não falo ho.
+noel: Ho.
+tampinha: Chefe, eu quero ir para casa!
+noel: Ho!
+som batida
+treme 2
+faz gancho cair
+gancho: Bolinha de gude! O chão inteiro é bolinha de gude!
+riso
+
+cena A lista | 66 | salanatal | #6a70b0 | heroi
+poe noel 1.4 -0.4 -30
+poe gancho -1.8 0 30
+poe tampinha -3.2 0.3 40
+poe marreta -4.4 -0.2 45
+noel: Gancho. Nome completo: Gerson. Você pediu uma bicicleta em noventa e quatro.
+gancho: Ela nunca veio!
+noel: Veio. O seu irmão escondeu no telhado. Ela ainda está lá.
+espera 1
+gancho: No telhado?
+noel: Marreta. Você pediu uma flauta.
+marreta: Não conta para ninguém!
+riso
+noel: E você, Tampinha. Todo ano você pede a mesma coisa. Um amigo.
+tampinha: E eu ganhei dois.
+gancho: Ô, Tampinha.
+riso
+marreta: Vamos embora, chefe. Eu devolvo o liquidificador.
+som sino
+gancho: O que é isso na minha mão?
+noel: É uma fita. Vocês acabaram de embrulhar trinta presentes no escuro enquanto choravam.
+riso
+narra E, pela primeira vez, ninguém fugiu pela janela.
+
+cena Voltou! | 64 | salanatal | #fff0d0 | festa
+poe noel -0.4 -0.2 10
+poe lurdes 1.4 0 -20
+poe gancho -2.4 0 30
+poe tampinha -3.8 0.3 40
+poe marreta -5 -0.2 45
+poe eletrica 8 0.4 -90
+som maquina
+vai eletrica 3.2 0.3
+eletrica: Boa noite, religuei o poste! Alguém aqui estava usando nove chuveiros?
+lurdes: Era o peru. Eu dei um banho nele.
+riso
+lurdes: E quem são estes três?
+noel: Ajudantes. Temporários. Sem carteira, mas com muita culpa.
+riso
+tampinha: Feliz Natal, dona. Olha o seu liquidificador. A vitamina a gente tomou.
+lurdes: Então sentem. Tem rabanada, tem farofa e tem louça.
+gancho: Louça?
+noel: A lista está aberta, Gerson.
+gancho: Eu lavo.
+riso
+noel: Agora, com licença. Cinco minutos.
+faz noel espera
+lurdes: Papai Noel? Ele dormiu em pé.
+treme 1
+som trovao
+lurdes: Ah, não. De novo não!
+narra E a luz caiu outra vez. Mas naquela casa ninguém mais teve medo do escuro. Só da louça.
+
+creditos Uma história de Jundiaí · Vozes sintéticas · Nenhum mamão ficou ferido

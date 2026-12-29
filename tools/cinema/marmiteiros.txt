@@ -1,0 +1,133 @@
+# Os Marmiteiros 3 · roteiro (tools/cinema/montar.py gera cpp/data/cinema/marmiteiros.json e .bin)
+titulo Os Marmiteiros 3
+genero comedia
+duracao 300
+narrador m 0.94
+quem valdir | Valdir | multidao_18 | m 0.92
+quem celeste | Celeste | rosa | f 0.98
+quem jorge | Jorge Paulo | multidao_06 | s 1.08
+quem ivete | Dona Ondina | zelia | f 0.88
+quem nando | Nando | multidao_20 | m 1.12
+quem bia | Beatriz | multidao_02 | f 1.10
+
+cena Chegamos | 50 | casapraia | #fff0d0 | comica
+letreiro OS MARMITEIROS 3|Agora sem gás
+poe valdir -1.6 0 20
+poe celeste -3 0.2 40
+narra A família de Valdir alugou uma casa na praia. A família de Jorge Paulo também. A família de Beatriz também. Era a mesma casa.
+valdir: Celeste, respira esse ar! Cheiro de mar!
+celeste: É cheiro de esgoto, Valdir. O mar fica para lá.
+riso
+poe jorge 8 0 -90
+vai jorge 1.6 0
+espera 1
+jorge: Opa! Vocês são da limpeza?
+valdir: Eu sou o inquilino!
+jorge: Que coincidência, eu também. Paguei adiantado para um rapaz muito simpático.
+celeste: De óculos escuros, à noite?
+jorge: Esse mesmo!
+riso
+poe bia 8 0.4 -90
+poe nando 9 0 -90
+vai bia 3 0.4
+vai nando 4.4 0
+bia: Bom dia! Que bom, a casa já vem com gente!
+
+cena Um quarto só | 50 | casapraia | #ffe8c0 | comica
+poe valdir -1.4 0 20
+poe celeste -2.8 0.2 40
+poe jorge 0.8 -0.4 0
+poe ivete -4.4 0 50 sentar
+poe bia 2.4 0.2 -30
+poe nando 3.8 0 -40
+valdir: Vamos resolver isso: o mais novo dorme no chão.
+celeste: O mais novo aqui tem trinta e um, Valdir. E já tem bico de papagaio.
+valdir: Então quem tem a coluna pior?
+nando: Eu!
+jorge: Eu!
+ivete: Eu tenho a coluna de mil novecentos e quarenta e oito.
+riso
+bia: Pronto. O quarto é da dona Ondina.
+jorge: E o resto dorme onde?
+nando: Tem uma rede, um colchão murcho e uma boia de pato.
+valdir: Eu fico com o pato.
+riso
+celeste: Gente, e o almoço?
+narra Foi então que alguém girou o botão do fogão. E o fogão fez o barulho mais triste do litoral.
+nando: Acabou o gás.
+
+cena A última marmita | 60 | casapraia | #ffd8a8 | tensa
+poe valdir -1.4 0 20
+poe celeste -2.8 0.2 40
+poe jorge 0.8 -0.4 0
+poe ivete -4.4 0 50 sentar
+poe bia 2.4 0.2 -30
+poe nando 3.8 0 -40
+poe marmita 0 1.1 0
+narra Feriado. Mercado fechado. Dez pessoas na rua com a mesma fome. E dentro da caixa de isopor, uma marmita. Uma só.
+jorge: Arroz, feijão, bife e um ovo.
+bia: Um ovo.
+nando: Um ovo só.
+som trovao
+valdir: Eu voto em dividir por seis.
+celeste: Como é que se divide um ovo por seis, Valdir?
+valdir: Com confiança.
+riso
+jorge: Eu dirigi cinco horas. O ovo é do motorista.
+bia: Eu vim no banco do meio, com o ventilador no colo! O ovo é meu por sofrimento.
+ivete: Quem foi que fez a marmita?
+nando: A senhora, dona Ondina.
+ivete: Então calem a boca que eu estou pensando.
+riso
+
+cena Fogo de verdade | 66 | praiareia | #ffc080 | calma
+poe valdir -2.6 0 30
+poe celeste -4 0.2 40
+poe jorge 2.4 0 -30
+poe ivete -0.8 -0.6 0 sentar
+poe bia 3.8 0.2 -40
+poe nando 0.9 -0.6 -10 agachado
+poe banquinho -0.8 -0.6 0
+narra Dona Ondina mandou todo mundo para a areia. Três tijolos, uma grelha e a tampa de um baú.
+ivete: Cada um vai na sua mala e traz o que escondeu.
+valdir: Eu não escondi nada!
+celeste: Valdir. A linguiça.
+valdir: Era para emergência!
+riso
+bia: Eu trouxe farofa. Dois quilos. Eu não sei viajar sem farofa.
+jorge: Eu tenho uma mandioca. Ela veio de reserva do pneu.
+riso
+nando: Eu tenho sal.
+celeste: Só sal?
+nando: E um limão que eu achei bonito.
+ivete: Agora sim. Isso não é uma marmita. Isso é uma família.
+jorge: E o ovo?
+ivete: O ovo é meu. Eu sou a mais velha.
+riso
+
+cena Brinde | 60 | praiareia | #ff9c70 | festa
+poe valdir -2.6 0 30 sentar
+poe celeste -4 0.2 40 sentar
+poe jorge 2.4 0 -30 sentar
+poe ivete -0.8 -0.6 0 sentar
+poe bia 3.8 0.2 -40 sentar
+poe nando 0.9 -0.6 -10 sentar
+poe cadeiras 0 0 0
+valdir: Eu quero dizer uma coisa. Nunca passei um feriado tão apertado, tão sem gás e tão cheio de gente roncando.
+celeste: Quem roncava era você, Valdir.
+valdir: Eu falei que estava cheio.
+riso
+bia: Ano que vem a gente aluga de novo?
+jorge: A mesma casa?
+nando: Com o mesmo rapaz?
+celeste: Só se ele vier junto e trouxer o gás.
+riso
+som sino
+valdir: Boa noite? Quem é?
+narra Era a quarta família. De mala, de ventilador e de óculos escuros emprestados.
+ivete: Entrem, entrem. Alguém aí tem um ovo?
+riso
+faz jorge comemorar
+narra E foi assim que a casa de um quarto virou pousada.
+
+creditos Uma história de Jundiaí na praia · Vozes sintéticas · O ovo passa bem

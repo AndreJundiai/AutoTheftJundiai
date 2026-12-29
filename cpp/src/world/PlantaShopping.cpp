@@ -51,7 +51,7 @@ struct Piso {
   }
   void lixeira(float u, float v) { o.caixa(u, v, 0.2f, 0.2f, 0, 0.82f, Color{70, 76, 84, 255}, true); o.caixa(u, v, 0.14f, 0.14f, 0.82f, 0.85f, PRETO); }
   void extintor(float u, float v, float s) { o.caixa(u, v + s * 0.1f, 0.075f, 0.075f, 0.75f, 1.2f, Color{196, 40, 34, 255}); o.caixa(u, v + s * 0.1f, 0.03f, 0.03f, 1.2f, 1.28f, PRETO); o.caixa(u, v + s * 0.02f, 0.14f, 0.01f, 1.4f, 1.68f, Color{196, 40, 34, 255}); }
-  void casca(); void meio(); void saguao(); void corredores(); void eventos(); void praca(); void loja(const DadosShopping::Loja &l, int gente); void cinema(const DadosShopping::Loja &l); void escadaria(float cu); bool abre(const DadosShopping::Loja &l) const { return l.aberta && (l.tipo != DadosShopping::CINEMA || comSala) && (l.tipo != DadosShopping::ESCADA || garagem > 0); } void recheio(const DadosShopping::Loja &l, float cu, float vf, float s, float W, float D);
+  void casca(); void meio(); void saguao(); void corredores(); void eventos(); void praca(); void loja(const DadosShopping::Loja &l, int gente); void cinema(const DadosShopping::Loja &l, const std::array<DadosShopping::Centro::Cartaz, 3> &filmes); void escadaria(float cu); bool abre(const DadosShopping::Loja &l) const { return l.aberta && (l.tipo != DadosShopping::CINEMA || comSala) && (l.tipo != DadosShopping::ESCADA || garagem > 0); } void recheio(const DadosShopping::Loja &l, float cu, float vf, float s, float W, float D);
 };
 
 /** Paredes de fora, pisos e forros, com o vão central aberto. */
@@ -261,13 +261,21 @@ void Piso::loja(const DadosShopping::Loja &j, int gente) {
   if (aberta && !j.comida()) { const int m = q.no(cu, vf + s * 0.9f); q.liga(n, m); q.posto(Papel::VITRINE, Planta::EM_PE, cu + meia - 0.5f, vf + s * 1.55f, 1, 0.2f, m); }
 }
 /** Saguão do cinema (cartazes, bilheteria e pipoca) e a sala atrás dele: tela, corredor em rampa, fileiras e poltronas. */
-void Piso::cinema(const DadosShopping::Loja &j) {
+void Piso::cinema(const DadosShopping::Loja &j, const std::array<DadosShopping::Centro::Cartaz, 3> &filmes) {
   constexpr Color VELUDO{122, 26, 36, 255}, CARPETE{74, 26, 32, 255}, PAREDE{62, 44, 50, 255}, PAINEL{88, 58, 60, 255}, TETO{40, 36, 44, 255}; const float cu = 15.f;
   // ---- saguão: tapete até a porta, cartazes acesos, bilheteria à direita e pipoca no fundo
   o.caixa(11.1f, 26.1f, 0.62f, 3.9f, 0, 0.012f, VELUDO); o.caixa(12.6f, 23.0f, 2.1f, 0.62f, 0, 0.011f, VELUDO);
-  for (int i = 0; i < 3; ++i) { const float v = 23.6f + 2.1f * float(i); const Color c = PROD[std::size_t((i * 3 + 1) % 8)]; p.m.mat = Mat::LUZ_INTERIOR; o.faceU(10.1f, 1, v - 0.62f, v + 0.62f, 0.7f, 2.4f, mistura(c, PRETO, 0.35f)); o.faceU(10.11f, 1, v - 0.4f, v + 0.4f, 1.15f, 2.0f, mistura(c, QUENTE, 0.4f)); p.m.mat = Mat::INTERIOR; o.caixa(10.12f, v, 0.03f, 0.68f, 0.62f, 0.7f, j.cor2); o.caixa(10.12f, v, 0.03f, 0.68f, 2.4f, 2.48f, j.cor2); constexpr const char *T[3] = {"DOUTOR BOLETO", "PARTE TRÊS", "EM BREVE"}; q.placa(10.16f, v, 0.94f, 1, 0, 0.15f, WHITE, T[i]); }
-  { // figura do herói no primeiro cartaz: quepe, rosto e capa
-    p.m.mat = Mat::LUZ_INTERIOR; o.faceU(10.12f, 1, 23.36f, 23.84f, 1.15f, 1.62f, Color{31, 63, 122, 255}); o.faceU(10.125f, 1, 23.48f, 23.72f, 1.60f, 1.84f, Color{206, 156, 118, 255}); o.faceU(10.13f, 1, 23.44f, 23.76f, 1.80f, 1.92f, Color{24, 44, 92, 255}); p.m.mat = Mat::INTERIOR; }
+  struct R { float v0, v1, y0, y1; Color c; }; constexpr Color AZUL{31, 63, 122, 255}, PELE{206, 156, 118, 255}, AREIA{222, 150, 70, 255}, NOITE{24, 26, 44, 255}, VERM{206, 48, 52, 255};
+  static const std::pair<const char *, std::vector<R>> FIGURAS[] = { // desenho do cartaz pelo gênero do filme (v a partir do meio, y do chão)
+    {"acao", {{-0.24f, 0.24f, 1.15f, 1.62f, AZUL}, {-0.12f, 0.12f, 1.60f, 1.84f, PELE}, {-0.16f, 0.16f, 1.80f, 1.92f, Color{24, 44, 92, 255}}}},
+    {"ficcao", {{0.08f, 0.28f, 1.70f, 1.90f, Color{250, 214, 120, 255}}, {-0.4f, 0.4f, 1.15f, 1.27f, AREIA}, {-0.3f, 0.16f, 1.27f, 1.39f, AREIA}, {-0.2f, 0.04f, 1.39f, 1.51f, AREIA}, {-0.11f, -0.05f, 1.51f, 1.68f, NOITE}}},
+    {"comedia", {{-0.27f, 0.27f, 1.29f, 1.86f, Color{250, 206, 60, 255}}, {-0.15f, -0.06f, 1.62f, 1.74f, NOITE}, {0.06f, 0.15f, 1.62f, 1.74f, NOITE}, {-0.17f, 0.17f, 1.40f, 1.50f, VERM}}},
+    {"terror", {{-0.4f, 0.4f, 1.15f, 2.0f, NOITE}, {-0.2f, -0.07f, 1.58f, 1.66f, VERM}, {0.07f, 0.2f, 1.58f, 1.66f, VERM}}},
+    {"animacao", {{-0.3f, -0.02f, 1.2f, 1.48f, VERM}, {0.02f, 0.3f, 1.2f, 1.48f, AZUL}, {-0.14f, 0.14f, 1.5f, 1.78f, Color{70, 160, 90, 255}}}},
+    {"romance", {{-0.26f, -0.03f, 1.55f, 1.80f, VERM}, {0.03f, 0.26f, 1.55f, 1.80f, VERM}, {-0.2f, 0.2f, 1.42f, 1.62f, VERM}, {-0.09f, 0.09f, 1.30f, 1.42f, VERM}}},
+    {"drama", {{-0.16f, 0.16f, 1.50f, 1.80f, Color{240, 120, 70, 255}}, {-0.4f, 0.4f, 1.15f, 1.52f, Color{52, 110, 140, 255}}}}};
+  const auto figura = [&](float v, const std::string &genero) { p.m.mat = Mat::LUZ_INTERIOR; for (const auto &[g, rs] : FIGURAS) if (genero == g) { float d = 10.12f; for (const R &r : rs) o.faceU(d += 0.004f, 1, v + r.v0, v + r.v1, r.y0, r.y1, r.c); } p.m.mat = Mat::INTERIOR; };
+  for (int i = 0; i < 3; ++i) { const float v = 23.6f + 2.1f * float(i); const Color c = PROD[std::size_t((i * 3 + 1) % 8)]; p.m.mat = Mat::LUZ_INTERIOR; o.faceU(10.1f, 1, v - 0.62f, v + 0.62f, 0.7f, 2.4f, mistura(c, PRETO, 0.35f)); o.faceU(10.11f, 1, v - 0.4f, v + 0.4f, 1.15f, 2.0f, mistura(c, QUENTE, 0.4f)); p.m.mat = Mat::INTERIOR; o.caixa(10.12f, v, 0.03f, 0.68f, 0.62f, 0.7f, j.cor2); o.caixa(10.12f, v, 0.03f, 0.68f, 2.4f, 2.48f, j.cor2); const auto &t = filmes[std::size_t(i)]; const char *nome = t.nome.empty() ? "EM BREVE" : t.nome.c_str(); figura(v, t.genero); q.placa(10.16f, v, 0.94f, 1, 0, std::min(0.15f, 2.1f / float(std::max<std::size_t>(1, std::strlen(nome)))), WHITE, nome); }
   o.caixa(18.2f, 24.9f, 0.34f, 1.7f, 0, 1.0f, j.cor, true); o.caixa(18.2f, 24.9f, 0.4f, 1.76f, 1.0f, 1.05f, CLARO); aceso(17.84f, 24.9f, 0.01f, 1.5f, 0.3f, 0.6f, j.cor2); o.caixa(18.2f, 25.6f, 0.14f, 0.17f, 1.05f, 1.32f, PRETO); aceso(19.8f, 24.9f, 0.03f, 1.7f, 1.7f, 2.6f, mistura(j.cor, PRETO, 0.3f)); q.placa(19.74f, 24.9f, 2.36f, -1, 0, 0.2f, j.cor2, "INGRESSOS"); q.placa(19.74f, 24.9f, 1.98f, -1, 0, 0.13f, CLARO, "MATINÊ ATÉ 17 H");
   q.posto(Papel::VENDEDOR, Planta::EM_PE, 19.05f, 24.9f, -1, 0, -1); q.acao(AcaoSala::BALCAO + numero(andar, j.vaga), 17.15f, 24.9f, 1.5f, "[E] comprar ingresso");
   o.caixa(16.0f, 28.0f, 2.6f, 0.34f, 0, 1.0f, Color{178, 32, 38, 255}, true); o.caixa(16.0f, 28.0f, 2.66f, 0.4f, 1.0f, 1.05f, CLARO); for (int i = 0; i < 9; ++i) o.caixa(13.7f + 0.57f * float(i), 27.65f, 0.14f, 0.012f, 0.1f, 0.95f, CLARO);
@@ -305,7 +313,7 @@ bool PlantaShopping::montar(const DadosShopping &d, int centro, const Moldura &f
     const auto &an = c.andares[std::size_t(a)]; Mestre q(p, f, y + SOBE * float(a)); const bool ultimo = a == n - 1; const float forro = SOBE - ESPESSURA; // embaixo de outro andar o forro não passa da laje
     Piso s{q, q.o, p, an, a == 0, ultimo, chique, comSala, a ? 0.f : garagem, a, par, chao, Color{246, 246, 242, 255}, chique ? std::min(4.4f, forro) : 3.5f, ultimo ? 5.2f : forro, ultimo ? 4.6f : forro};
     s.casca(); s.corredores(); s.meio(); s.saguao(); bool comida = false; for (const auto &l : an.lojas) comida = comida || l.tipo == DadosShopping::LANCHE; // andar com lanchonete tem a praça das mesas
-    if (comida) s.praca(); for (const auto &l : an.lojas) { s.loja(l, l.vaga % 2 ? 1 : 2); if (l.tipo == DadosShopping::CINEMA && s.abre(l)) { s.cinema(l); p.cinema = true; } }
+    if (comida) s.praca(); for (const auto &l : an.lojas) { s.loja(l, l.vaga % 2 ? 1 : 2); if (l.tipo == DadosShopping::CINEMA && s.abre(l)) { s.cinema(l, c.filmes); p.cinema = true; } }
     if (a) { // as duas faixas da escada, cada uma no seu sentido
       const auto liga = [&](int de, int para) { p.idas.push_back(std::uint16_t(de)); p.idas.push_back(std::uint16_t(para)); }; int b[2], t[2];
       for (int k = 0; k < 2; ++k) { b[k] = q.no(U0, V[k], -SOBE); t[k] = q.no(U1, V[k]); q.liga(b[k], antes); q.liga(t[k], s.escada); } liga(b[0], t[0]); liga(t[1], b[1]);

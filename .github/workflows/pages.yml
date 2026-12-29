@@ -41,6 +41,7 @@ jobs:
           mkdir -p dist/cpp
           cp cpp/build-web/index.html cpp/build-web/coi-sw.js cpp/build-web/app.webmanifest cpp/build-web/icon-192.png cpp/build-web/icon-512.png cpp/build-web/abertura.mp4 cpp/build-web/atj.js cpp/build-web/atj.wasm cpp/build-web/atj.data dist/cpp/
           cp -r cpp/build-web/cinema dist/cpp/
+          cp cpp/data/cinema/*.json dist/cpp/cinema/ # o jogo procura aqui o cartaz mais novo e os filmes que ainda não tem
       # liga o Pages (fonte: GitHub Actions) se ainda estiver desligado
       - uses: actions/configure-pages@v5
         with:

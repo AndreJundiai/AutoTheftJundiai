@@ -1,4 +1,5 @@
 #include "game/SalaCinema.hpp"
+#include "net/Http.hpp"
 #include "audio/Som.hpp"
 #include "raymath.h"
 #include "world/Obra.hpp"
@@ -8,23 +9,30 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <fstream>
+#include <iterator>
+#include <thread>
 #include <nlohmann/json.hpp>
 
 namespace {
 namespace S = PlantaShopping::Sala;
 constexpr const char *FALAS[DadosCinema::N_FALAS] = {"bilheteria", "sem_ingresso", "lanterninha", "celular", "riso", "plateia", "fim"};
-constexpr const char *IDS[2] = {"jundiai-shopping", "maxi-shopping"}; constexpr float ESCONDE = 60.f, TOLERA = 0.34f /* h: quanto depois do começo ainda vende */;
+constexpr const char *IDS[2] = {"jundiai-shopping", "maxi-shopping"}; std::string hoje() { char b[16]; const std::time_t z = std::time(nullptr); std::strftime(b, sizeof b, "%Y-%m-%d", std::localtime(&z)); return b; }
+constexpr float ESCONDE = 60.f, TOLERA = 0.34f /* h: quanto depois do começo ainda vende */;
 }
 
 bool DadosCinema::carregar(const std::string &arquivo, std::string *erro) {
+  std::ifstream a(arquivo, std::ios::binary); if (!a) { if (erro) *erro = "arquivo ausente"; return false; } return ler(std::string(std::istreambuf_iterator<char>(a), {}), erro);
+}
+bool DadosCinema::ler(const std::string &texto, std::string *erro) {
   const auto falha = [&](const std::string &m) { if (erro) *erro = m; TraceLog(LOG_WARNING, "ATJ: cartaz.json: %s", m.c_str()); return false; };
-  std::ifstream a(arquivo); if (!a) return falha("arquivo ausente"); const auto j = nlohmann::json::parse(a, nullptr, false); if (j.is_discarded()) return falha("erro de escrita");
+  const auto j = nlohmann::json::parse(texto, nullptr, false); if (j.is_discarded()) return falha("erro de escrita");
   try {
     DadosCinema d; d.versao = j.at("versao"); d.matineAte = j.value("matine_ate", 17.f); d.sessoes = j.at("sessoes").get<std::vector<float>>(); if (d.sessoes.empty() || !std::is_sorted(d.sessoes.begin(), d.sessoes.end())) return falha("sessões fora de ordem");
     for (std::size_t q = 0; q < 2; ++q) if (const auto &s = j.at("salas"); s.contains(IDS[q])) { const auto &x = s[IDS[q]]; d.sala[q] = {x.at("nome"), x.at("comum"), x.at("matine"), x.value("vip", 0.f)}; if (d.sala[q].comum <= 0 || d.sala[q].matine > d.sala[q].comum) return falha("preço do ingresso"); }
     for (const auto &x : j.at("pipoca")) { DadosShopping::Item i; i.nome = x.at("nome"); i.preco = x.at("preco"); i.vida = x.value("vida", 0.f); i.mimo = x.value("mimo", ""); d.pipoca.push_back(i); }
-    for (const auto &x : j.at("cartaz")) { Filme f{x.at("filme"), x.value("genero", ""), x.at("roteiro"), x.value("de", ""), x.value("ate", ""), {}}; const std::string s = x.value("shopping", "ambos"); for (std::size_t q = 0; q < 2; ++q) f.em[q] = s == "ambos" || s == IDS[q]; if (f.titulo.empty() || f.roteiro.empty() || f.roteiro.find_first_of("/\\.:") != std::string::npos) return falha("filme sem nome ou roteiro"); d.cartaz.push_back(f); }
+    for (const auto &x : j.at("cartaz")) { Filme f{x.at("filme"), x.value("genero", ""), x.at("roteiro"), x.value("de", ""), x.value("ate", ""), {}}; const std::string s = x.value("shopping", "ambos"); for (std::size_t q = 0; q < 2; ++q) f.em[q] = s == "ambos" || s == IDS[q]; if (f.titulo.empty() || !Cinema::nomeValido(f.roteiro)) return falha("filme sem nome ou roteiro"); d.cartaz.push_back(f); }
     for (const auto &x : j.at("trailers")) d.trailers.push_back({x.at("titulo"), x.at("frases").get<std::vector<std::string>>()});
     for (std::size_t k = 0; k < N_FALAS; ++k) if ((d.falas[k] = j.at("falas").at(FALAS[k]).get<std::vector<std::string>>()).empty()) return falha(std::string("falas vazias: ") + FALAS[k]);
     if (d.cartaz.empty() || d.cartaz.size() > 31) return falha("cartaz vazio ou grande demais"); *this = std::move(d);
@@ -33,7 +41,7 @@ bool DadosCinema::carregar(const std::string &arquivo, std::string *erro) {
 }
 
 void SalaCinema::criar(const Shader &mundo, Multidao *md, const std::string &pasta) {
-  dados.carregar(pasta + "cartaz.json"); projetor.criar(md, mundo, pasta); projetor.trailers = dados.trailers; mat = LoadMaterialDefault(); mat.shader = mundo; horas.reserve(16); quais.reserve(16);
+  vistos.reserve(40); projetor.criar(md, mundo, pasta); projetor.trailers = dados.trailers; mat = LoadMaterialDefault(); mat.shader = mundo; horas.reserve(16); quais.reserve(16);
   std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; for (const float u : {-0.62f, 0.62f}) { o.caixa(u, 0, 0.13f, 0.13f, 0, 0.03f, Color{196, 156, 70, 255}); o.caixa(u, 0, 0.025f, 0.025f, 0.03f, 0.95f, Color{214, 174, 84, 255}); o.caixa(u, 0, 0.045f, 0.045f, 0.95f, 1.02f, Color{226, 190, 104, 255}); } for (int k = 0; k < 8; ++k) { const float t = (float(k) + 0.5f) / 8.f, y = 0.86f - 0.22f * (1.f - (2 * t - 1) * (2 * t - 1)); o.caixa(-0.62f + 1.24f * t, 0, 0.08f, 0.022f, y - 0.022f, y + 0.022f, Color{170, 28, 40, 255}); } q.indexar(); cordao = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; for (int k = 0; k < 4; ++k) for (int l = 0; l < 2; ++l) { const float a = -0.0525f + 0.035f * float(k), z = l ? 0.07f : -0.07f; const Color c = k % 2 ? Color{240, 236, 226, 255} : Color{196, 36, 40, 255}; o.caixa(a, z, 0.0175f, 0.004f, -0.09f, 0.07f, c); o.caixa(z, a, 0.004f, 0.0175f, -0.09f, 0.07f, c); } for (int k = 0; k < 26; ++k) { const unsigned h = hashU(unsigned(k) + 3u); o.caixa(-0.055f + 0.11f * float(h % 97u) / 97.f, -0.055f + 0.11f * float(h / 97u % 89u) / 89.f, 0.013f, 0.013f, 0.045f, 0.075f + 0.02f * float(h % 5u) / 5.f, h % 3u ? Color{250, 240, 204, 255} : Color{246, 220, 140, 255}); } q.indexar(); balde = q.upload(); }
@@ -45,8 +53,9 @@ float SalaCinema::preco(int c, float h) const { const auto &s = dados.sala[std::
 void SalaCinema::bilheteria(int c, Vivo &v) {
   char b[200]; if (bilhete.ativo) { if (bilhete.pos > 1.f) std::snprintf(b, sizeof b, "Seu filme está pausado em %d:%02d. A poltrona %s continua sua.", int(bilhete.pos) / 60, int(bilhete.pos) % 60, poltrona()); else std::snprintf(b, sizeof b, "Você já tem ingresso. Poltrona %s: entre pela porta do fundo.", poltrona()); v.avisar(b, 5.f); return; }
   const auto &F = dados.falas[DadosCinema::BILHETERIA]; std::snprintf(b, sizeof b, "\"%s\"", F[std::size_t(vez++) % F.size()].c_str()); v.painel.abrir(P_FILME, dados.sala[std::size_t(c)].nome.c_str(), b); horas.clear(); quais.clear();
-  int n = 0; for (int i = 0; i < int(dados.cartaz.size()); ++i) if (dados.cartaz[std::size_t(i)].em[std::size_t(c)]) ++n; const int cada = n <= 2 ? 3 : n <= 4 ? 2 : 1;
-  for (int i = 0; i < int(dados.cartaz.size()); ++i) { const auto &f = dados.cartaz[std::size_t(i)]; if (!f.em[std::size_t(c)]) continue; int k = 0; for (const float s : dados.sessoes) if (s > v.hora - TOLERA && k < cada && int(horas.size()) < Painel::MAX) { ++k; const float p = preco(c, s); horas.push_back(s); quais.push_back(i); std::snprintf(b, sizeof b, "%02d:%02d · %s · R$ %.0f", int(s), int(s * 60.f) % 60, f.titulo.c_str(), double(p)); v.painel.botao(int(horas.size()), b, v.dinheiro >= p); } }
+  const std::string dia = hoje();
+  int n = 0; for (int i = 0; i < int(dados.cartaz.size()); ++i) if (dados.cartaz[std::size_t(i)].em[std::size_t(c)] && DadosCinema::emCartaz(dados.cartaz[std::size_t(i)], dia.c_str())) ++n; const bool velho = n == 0; /* cartaz vencido e sem internet: passa tudo */ const int cada = n <= 2 ? 3 : n <= 4 ? 2 : 1;
+  for (int i = 0; i < int(dados.cartaz.size()); ++i) { const auto &f = dados.cartaz[std::size_t(i)]; if (!f.em[std::size_t(c)] || !(velho || DadosCinema::emCartaz(f, dia.c_str()))) continue; int k = 0; for (const float s : dados.sessoes) if (s > v.hora - TOLERA && k < cada && int(horas.size()) < Painel::MAX) { ++k; const float p = preco(c, s); horas.push_back(s); quais.push_back(i); std::snprintf(b, sizeof b, "%02d:%02d · %s · R$ %.0f", int(s), int(s * 60.f) % 60, (f.titulo.size() > 28 ? f.titulo.substr(0, f.titulo.find(": ")) : f.titulo).c_str(), double(p)); v.painel.botao(int(horas.size()), b, v.dinheiro >= p); } }
   if (horas.empty()) { v.painel.fechar(); v.avisar("Bilheteria: \"A última sessão já começou. Amanhã tem mais.\"", 4.f); }
 }
 void SalaCinema::pipoca(Vivo &v) { v.painel.abrir(P_PIPOCA, "Pipoca", "\"Quer com manteiga ou com juros?\""); char b[96]; for (int k = 0; k < int(dados.pipoca.size()); ++k) { const auto &i = dados.pipoca[std::size_t(k)]; std::snprintf(b, sizeof b, "%s · R$ %.0f", i.nome.c_str(), double(i.preco)); v.painel.botao(k + 1, b, v.dinheiro >= i.preco); } }
@@ -76,7 +85,7 @@ void SalaCinema::plateiaDiz(Salas &g, int tipo, int quantos) { const auto &F = d
 Vector3 SalaCinema::telaMeio() const { return onde.f.p(S::TELA_U, S::V0 + 0.2f, onde.y + PlantaShopping::SOBE + S::TELA_Y + S::TELA_H * 0.5f); }
 
 void SalaCinema::update(float dt, const FrameInput &in, Vivo &v, Salas &g, const Lugar &l, bool dentro, int limite, bool celular, int linhas) {
-  onde = l; if (!l.ok) return; const Vector3 p = v.player.position(); const float dx = p.x - l.f.ox, dz = p.z - l.f.oz, w = dx * l.f.ix + dz * l.f.iz; const bool antes = la; la = dentro && w > S::V0;
+  onde = l; if (!l.ok) return; trocarCartaz(); const Vector3 p = v.player.position(); const float dx = p.x - l.f.ox, dz = p.z - l.f.oz, w = dx * l.f.ix + dz * l.f.iz; const bool antes = la; la = dentro && w > S::V0;
   { // cordão na porta: sem ingresso, só até o tapete
     if (corpo.IsInvalid()) { corpo = v.phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(new JPH::BoxShape(JPH::Vec3(0.75f, 1.1f, 0.08f), 0.02f), JPH::RVec3(p.x, p.y - ESCONDE, p.z), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate); fechado = false; }
     const bool f = !bilhete.ativo && !la; if (f != fechado || (f && dt == 0)) { fechado = f; const Vector3 q = l.f.p(S::PORTA_U, PlantaShopping::FUNDO - 0.35f, l.y + PlantaShopping::SOBE + (f ? 1.1f : -ESCONDE)); v.phys.bodies().SetPositionAndRotation(corpo, JPH::RVec3(q.x, q.y, q.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), l.f.yaw(0, 1)), JPH::EActivation::DontActivate); }
@@ -98,7 +107,7 @@ void SalaCinema::update(float dt, const FrameInput &in, Vivo &v, Salas &g, const
   if (celular && passa && (tCel -= dt) <= 0) { tCel = 6.f; ++reclamacoes; plateiaDiz(g, DadosCinema::CELULAR, reclamacoes % 3 ? 1 : 3); } else if (!celular) tCel = 0.6f;
   if (passa && (tPapo -= dt) <= 0) { tPapo = 38.f + float(sorte() % 30u); plateiaDiz(g, DadosCinema::PLATEIA, 1); }
   if (projetor.fase == Cinema::FIM) {
-    int bit = 0; for (int i = 0; i < int(dados.cartaz.size()); ++i) if (dados.cartaz[std::size_t(i)].roteiro == bilhete.roteiro) bit = 1 << i; ganhou = !(vistos & bit); vistos |= bit; v.vida = 100.f; bilhete = {}; passe = v.relogio() + 1.f; assistindo = telaCheia = temPipoca = false; levantou = true; projetor.parar(); v.salvar = true; tPalmas = 7.f; for (int i = 0; i < Salas::N; ++i) if (g.act[std::size_t(i)] && g.papel[std::size_t(i)] == Papel::PLATEIA) g.gesto[std::size_t(i)] = Gesto::CANTA_PALMA; plateiaDiz(g, DadosCinema::FIM, 3);
+    ganhou = std::find(vistos.begin(), vistos.end(), bilhete.roteiro) == vistos.end(); if (ganhou && vistos.size() < 40) vistos.push_back(bilhete.roteiro); v.vida = 100.f; bilhete = {}; passe = v.relogio() + 1.f; assistindo = telaCheia = temPipoca = false; levantou = true; projetor.parar(); v.salvar = true; tPalmas = 7.f; for (int i = 0; i < Salas::N; ++i) if (g.act[std::size_t(i)] && g.papel[std::size_t(i)] == Papel::PLATEIA) g.gesto[std::size_t(i)] = Gesto::CANTA_PALMA; plateiaDiz(g, DadosCinema::FIM, 3);
     v.avisar(ganhou ? "Fim! Vida cheia e um brinde do filme: dois chaveiros para dar de presente." : "Fim! Nada como um filme: vida cheia.", 7.f); }
 }
 
@@ -121,5 +130,30 @@ void SalaCinema::hud(const Hud::Fontes &f, float W, float H, bool toque) const {
 }
 
 // ---------------------------------------------------------------- salvo
-std::string SalaCinema::salvo() const { if (!bilhete.ativo && !vistos) return {}; char b[128]; std::snprintf(b, sizeof b, "%d,%.2f,%d,%.1f,%d,%s", int(bilhete.ativo), double(bilhete.inicio), bilhete.lugar + (bilhete.vip ? 3 : 0), double(assistindo ? projetor.voltaPara() : bilhete.pos), vistos, bilhete.ativo ? bilhete.roteiro.c_str() : "-"); return b; }
-void SalaCinema::abrir(const std::string &t) { int a = 0, l = 0, w = 0; float i = 0, p = 0; char r[48] = ""; if (std::sscanf(t.c_str(), "%d,%f,%d,%f,%d,%47s", &a, &i, &l, &p, &w, r) < 6) return; vistos = w; passe = i + 4.f; bool ha = false; for (const auto &f : dados.cartaz) ha = ha || f.roteiro == r; if (a && ha) bilhete = {true, r, i, std::max(0.f, p), std::clamp(l, 0, 5) % 3, l >= 3 && l <= 5}; else if (a) bilhete = {}; }
+/** ativo,início,lugar,ponto do filme,0,roteiro[,visto+visto...]. Antes da versão com vários filmes o 5º campo era 1 para quem viu o primeiro. */
+std::string SalaCinema::salvo() const {
+  if (!bilhete.ativo && vistos.empty()) return {}; char b[128]; std::snprintf(b, sizeof b, "%d,%.2f,%d,%.1f,0,%s", int(bilhete.ativo), double(bilhete.inicio), bilhete.lugar + (bilhete.vip ? 3 : 0), double(assistindo ? projetor.voltaPara() : bilhete.pos), bilhete.ativo ? bilhete.roteiro.c_str() : "-");
+  std::string r = b; for (std::size_t i = 0; i < vistos.size(); ++i) r += (i ? "+" : ",") + vistos[i]; return r;
+}
+void SalaCinema::abrir(const std::string &t) {
+  int a = 0, l = 0, w = 0, n = 0; float i = 0, p = 0; if (std::sscanf(t.c_str(), "%d,%f,%d,%f,%d,%n", &a, &i, &l, &p, &w, &n) < 5 || !n) return;
+  const std::size_t v = t.find(',', std::size_t(n)); const std::string r = t.substr(std::size_t(n), v == std::string::npos ? v : v - std::size_t(n)); vistos.clear(); if (w & 1) vistos.push_back("vizinhadores");
+  for (std::size_t k = v; k != std::string::npos && vistos.size() < 40;) { const std::size_t f = t.find('+', ++k); const std::string q = t.substr(k, f == std::string::npos ? f : f - k); if (Cinema::nomeValido(q)) vistos.push_back(q); k = f; }
+  passe = i + 4.f; if (a && Cinema::nomeValido(r) && r != "-") bilhete = {true, r, i, std::max(0.f, p), std::clamp(l, 0, 5) % 3, l >= 3 && l <= 5}; else if (a) bilhete = {};
+}
+
+// ---------------------------------------------------------------- cartaz da internet
+void SalaCinema::lerCartaz(const std::string &pasta, bool cache) { dados.carregar(pasta + "cartaz.json"); if (DadosCinema d; cache && d.carregar(Http::cacheDir() + "/cinema/cartaz.json") && d.versao > dados.versao) dados = std::move(d); }
+std::array<DadosShopping::Centro::Cartaz, 3> SalaCinema::naParede(int c) const {
+  std::array<DadosShopping::Centro::Cartaz, 3> r; const std::string dia = hoje(); std::size_t n = 0;
+  for (const auto &f : dados.cartaz) if (n < 3 && f.em[std::size_t(c)] && DadosCinema::emCartaz(f, dia.c_str())) { const std::size_t k = f.titulo.find(": "); r[n++] = {k == std::string::npos ? f.titulo : f.titulo.substr(k + 2), f.genero}; } return r;
+}
+void SalaCinema::buscarCartaz() {
+  const std::string guardado = Http::cacheDir() + "/cinema/cartaz.json";
+  novo = std::make_shared<Novo>(); std::thread([n = novo, guardado, tem = dados.versao] { // solta: fechar o jogo não espera a internet
+    std::vector<std::uint8_t> t; if (Http::get(Cinema::endereco() + "cartaz.json", t) != 200 || t.size() > 200000 || !n->d.ler(std::string(t.begin(), t.end())) || n->d.versao <= tem) return;
+    Http::writeFile(guardado, t); n->estado = 1; }).detach();
+}
+bool SalaCinema::trocarCartaz() { // só sem ingresso na mão: quem comprou vê o filme que comprou
+  if (!novo || !novo->estado || bilhete.ativo || assistindo) return false; TraceLog(LOG_INFO, "ATJ: cartaz novo do cinema: versão %d, %d filmes", novo->d.versao, int(novo->d.cartaz.size())); dados = std::move(novo->d); projetor.trailers = dados.trailers; novo.reset(); quais.clear(); horas.clear(); return true;
+}

@@ -21,14 +21,18 @@ class Cinema {
 public:
   enum Fase : int { NADA, CARREGANDO, PRONTO, TRAILER, FILME, FIM, FALHOU };
   static constexpr int MAX_F = 24 /* figuras em cena */, ID_ATOR = 128, ATORES = 12 /* memórias de animação reservadas em Multidao */;
+  static constexpr float SEM_Y = -99.f;
   struct Ato { enum Tipo : std::uint8_t { FALA, POE, VAI, FAZ, VIRA, SOME, SOM, TREME, RISO, LETREIRO, CAMERA };
-    Tipo tipo = FALA; bool corre = false, move = false; int quem = -1, clipe = 0, som = -1; float em = 0, s = 0, x = 0, z = 0, yaw = 0; std::array<float, 6> de{}, ate{}; std::string texto; };
+    Tipo tipo = FALA; bool corre = false, move = false; int quem = -1, clipe = 0, som = -1; float em = 0, s = 0, x = 0, y = SEM_Y /* m acima do chão; SEM_Y = a altura não muda */, z = 0, yaw = 0; std::array<float, 6> de{}, ate{}; std::string texto; };
   struct Cena { std::string nome, musica; float ini = 0, dura = 0; int cenario = 0; Color luz = WHITE; std::vector<Ato> atos; };
   struct Figura { std::string id, nome, modelo; char voz = 's'; float tom = 1; int objeto = -1 /* -1: pessoa */, tipo = -1; std::vector<std::pair<int, Color>> aderecos; };
   struct Filme { std::string id, titulo, genero, creditos; float duracao = 0; char vozNarra = 's'; float tomNarra = 1; std::vector<Figura> figuras; std::vector<Cena> cenas; };
   struct Trailer { std::string titulo; std::vector<std::string> frases; };
   /** Lê e confere o roteiro. `erro` diz o que está errado. */
-  static bool ler(const std::string &pasta, const std::string &id, Filme &f, std::string *erro = nullptr);
+  /** `cenas`: pasta de cenarios.json, quando o filme veio da internet (vazia = a mesma). */
+  static bool ler(const std::string &pasta, const std::string &id, Filme &f, std::string *erro = nullptr, const std::string &cenas = {});
+  /** Onde fica, na internet, a pasta do cinema publicada com o jogo (GitHub Pages); no navegador, ao lado da página. */
+  static std::string endereco(); /** Nome de roteiro aceito: só letras, números, - e _ (vira nome de arquivo). */ static bool nomeValido(const std::string &id);
 
   void criar(Multidao *md, const Shader &mundo, const std::string &pasta); void descarregar();
   std::vector<Trailer> trailers;
@@ -52,7 +56,7 @@ private:
   struct Cenario { std::string id; Color ceu0 = BLACK, ceu1 = BLACK; std::array<float, 6> geral{}; std::vector<Texto> textos; Mesh malha{}; };
   struct Caixa { float c[6]; Color cor; bool acesa; }; struct Osso { int osso; float d[6]; };
   struct Carga; std::shared_ptr<Carga> carga; std::thread fio; void subir();
-  struct Boneco { bool ha = false, corre = false, anda = false; float x = 0, z = 0, ax = 0, az = 0, yaw = 0, base = 0, fase = 0; int clipe = 0; float nasceu = 0; };
+  struct Boneco { bool ha = false, corre = false, anda = false; float x = 0, y = 0, z = 0, ax = 0, ay = 0, az = 0, yaw = 0, base = 0, fase = 0; int clipe = 0; float nasceu = 0; };
   struct Lente { Vector3 de{}, para{}, de1{}, para1{}; float dura = 0, t = 0; };
   Filme f; std::vector<Cenario> cenarios; std::vector<Mesh> objetos; std::vector<std::vector<Mesh>> vestes; std::vector<std::vector<int>> ossos; // uma malha por osso de cada adereço
   Multidao *md = nullptr; Material mat{}; std::string pasta, pedido; int linhas = 360; RenderTexture2D tela{}; Voz voz; Tocador musica; std::array<Sound, N_EFEITOS> som{}; bool temSom = false;

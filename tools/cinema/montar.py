@@ -8,7 +8,7 @@ As falas são sintéticas (Kokoro-82M, Apache 2.0), como as da rua: ninguém rea
 ROTEIRO, uma ação por linha:
   titulo|genero|duracao|creditos|narrador <valor>        quem <id> | <nome> | <modelo> | <voz f/m/s> <tom> [| <adereço:#cor> ...]
   cena <nome> | <segundos (só um palpite)> | <cenário> | <cor da luz> | <música>
-  poe <id> x z yaw [clipe]     vai <id> x z [correr]     faz <id> clipe     vira <id> yaw     some <id>
+  poe <id> x z yaw [clipe] [y]     vai <id> x z [correr|sentar: montado] [y]     faz <id> clipe     vira <id> yaw     some <id>
   <id>: fala                   narra fala                 letreiro A|B       som <nome>        treme <força>   riso   espera <s>
   cam x y z ax ay az [> x y z ax ay az : segundos]        (sem `cam`, o filme enquadra sozinho quem fala)
 A duração de cada fala vem da gravação; o que sobra de `duracao` vira respiro entre as falas, então a soma das cenas é sempre a do filme.
@@ -23,7 +23,7 @@ INICIO, FIM, CREDITOS, PAUSA_MIN = 1.0, 1.2, 9.0, 0.35  # s antes da primeira fa
 
 def ler(nome):
     f = dict(id=nome, titulo='', genero='', duracao=0, creditos='', elenco={}, cenas=[]); narrador = ('s', 0.86)
-    for n, l in enumerate(open(os.path.join(AQUI, nome + '.txt'), encoding='utf-8'), 1):
+    for n, l in enumerate(open(next(q for q in (os.path.join(AQUI, nome + '.txt'), os.path.join(AQUI, 'rascunhos', nome + '.txt')) if os.path.exists(q)), encoding='utf-8'), 1):
         l = l.strip()
         if not l or l[0] == '#': continue
         w, _, r = l.partition(' '); r = r.strip(); p = r.split()
@@ -42,8 +42,8 @@ def ler(nome):
             assert not q or q in f['elenco'], (nome, n, 'quem é', q)
             e = f['elenco'].get(q); v, tom = (e['voz'], e['tom']) if e else narrador
             ato.append(dict(ato='fala', quem=q, texto=t, voz=v, tom=tom))
-        elif w == 'poe': ato.append(dict(ato='poe', quem=p[0], x=float(p[1]), z=float(p[2]), yaw=float(p[3]), clipe=p[4] if len(p) > 4 else 'parado'))
-        elif w == 'vai': ato.append(dict(ato='vai', quem=p[0], x=float(p[1]), z=float(p[2]), clipe=p[3] if len(p) > 3 else 'andar'))
+        elif w == 'poe': ato.append(dict(ato='poe', quem=p[0], x=float(p[1]), z=float(p[2]), yaw=float(p[3]), clipe=p[4] if len(p) > 4 else 'parado', **({'y': float(p[5])} if len(p) > 5 else {})))
+        elif w == 'vai': ato.append(dict(ato='vai', quem=p[0], x=float(p[1]), z=float(p[2]), clipe=p[3] if len(p) > 3 else 'andar', **({'y': float(p[4])} if len(p) > 4 else {})))
         elif w == 'faz': ato.append(dict(ato='faz', quem=p[0], clipe=p[1]))
         elif w == 'vira': ato.append(dict(ato='vira', quem=p[0], yaw=float(p[1])))
         elif w == 'some': ato.append(dict(ato='some', quem=p[0]))
@@ -81,6 +81,7 @@ def montar(nome, modelos):
     fixo = sum(INICIO + FIM + sum(a['s'] for a in c['atos'] if a['ato'] in ('fala', 'espera')) for c in f['cenas']) + (CREDITOS if f['creditos'] else 0)
     pausa = (f['duracao'] - fixo) / len(falas)
     if pausa < PAUSA_MIN: raise SystemExit('%s: as falas não cabem: faltam %.0f s' % (nome, (PAUSA_MIN - pausa) * len(falas)))
+    f['narrador'] = next((dict(voz=a['voz'], tom=a['tom']) for a in falas if not a['quem']), None)
     total = 0.0
     for i, c in enumerate(f['cenas']):
         t = INICIO
@@ -92,7 +93,6 @@ def montar(nome, modelos):
         c['dura'] = round(t + FIM, 2) if i < len(f['cenas']) - 1 else round(f['duracao'] - total, 2)
         print('%6.1f s  %5.1f s  %s' % (total, c['dura'], c['nome'])); total = round(total + c['dura'], 2)
         for a in c['atos']: a.pop('tom', None); a.pop('voz', None) if a.get('quem') else None
-    f['narrador'] = next((dict(voz=a['voz'], tom=0.86) for a in falas if not a['quem']), None)
     for a in falas: a.pop('voz', None)
     linhas = json.dumps({k: v for k, v in f.items() if k != 'cenas'}, ensure_ascii=False)[:-1] + ', "cenas": [\n' + ',\n'.join(
         json.dumps({k: v for k, v in c.items() if k != 'atos'}, ensure_ascii=False)[:-1] + ', "atos": [\n  ' + ',\n  '.join(json.dumps(a, ensure_ascii=False) for a in c['atos']) + ']}' for c in f['cenas']) + '\n]}\n'

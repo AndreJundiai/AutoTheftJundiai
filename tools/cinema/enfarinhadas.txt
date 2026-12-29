@@ -1,0 +1,127 @@
+# Enfarinhadas: Bem-vindas à Padaria · roteiro (tools/cinema/montar.py gera cpp/data/cinema/enfarinhadas.json e .bin)
+titulo Enfarinhadas: Bem-vindas à Padaria
+genero animacao
+duracao 300
+narrador s 0.90
+quem lia | Lia | nina | f 1.10 | touca:#f8f8f4
+quem rute | Rute | multidao_32 | f 0.92 | touca:#f8f8f4
+quem fermino | Seu Fermino | bento | s 0.90 | avental:#f0ece0
+quem carlota | Dona Carlota | multidao_19 | f 1.02
+quem pao | Pão Francês | multidao_36 | m 1.30 | casca:#d89a4a
+quem sonho | Sonho de Creme | multidao_34 | f 1.28 | casca:#f0c868
+
+cena A herança | 50 | padaria | #ffe8c0 | calma
+letreiro ENFARINHADAS|Bem-vindas à Padaria
+poe lia -1 0 20
+poe rute 0.8 0 -20
+narra Duas irmãs que não se falavam havia três anos herdaram, da mesma tia, a mesma padaria. A tia era sábia. E teimosa.
+lia: Você emagreceu.
+rute: Você chegou atrasada.
+lia: Três anos ou quinze minutos?
+rute: Os dois.
+riso
+poe fermino -6 0 60
+vai fermino -2.8 0.2
+fermino: Bom dia, meninas. Eu sou o Fermino, padeiro há quarenta anos. O testamento tem uma regra: nunca abrir o forno do fundo depois da meia-noite.
+rute: Por quê?
+fermino: A tia de vocês dizia que é porque ele fala.
+lia: O forno?
+fermino: O pão.
+riso
+
+cena Meia-noite | 56 | padaria | #7f8cd0 | tensa
+poe lia -1.4 0 20
+poe rute 1.4 0 -20
+som sino
+rute: Lia. É meia-noite.
+lia: Eu sei.
+rute: Você está com a mão na porta do forno.
+lia: Você também!
+riso
+treme 1
+som maquina
+poe pao -0.5 -1.2 0
+poe sonho 0.7 -1.3 0
+pao: Fecha a porta que está fazendo corrente!
+som trovao
+lia: O pão falou!
+sonho: Falou, e fala cuspindo casca. Boa noite. Eu sou o Sonho. De creme.
+riso
+rute: Eu estou sonhando.
+sonho: Não, querida. O sonho sou eu.
+riso
+pao: Nós somos da última fornada da sua tia. Pão que escuta a freguesia o dia inteiro acaba aprendendo a falar.
+
+cena Os segredos | 62 | padaria | #ffd8a0 | comica
+poe pao -0.5 -1.2 0
+poe sonho 0.7 -1.3 0
+poe lia -2.4 0 30
+poe rute 2.6 0 -30
+pao: Eu sei de tudo. O homem das seis e dez compra dois pães e come um no caminho, escondido da mulher.
+sonho: E a mulher compra um sonho às quatro, escondida do homem.
+riso
+rute: E a dona Carlota, que leva quarenta pãezinhos todo dia?
+pao: Mora sozinha. Ela dá um para cada pessoa do ponto de ônibus.
+lia: Que coisa linda.
+sonho: E diz para todo mundo que sobrou, para ninguém agradecer.
+rute: Vocês sabem segredos da nossa tia?
+pao: Um só. Ela fazia duas broas toda sexta-feira. Uma com erva-doce, uma sem.
+lia: Eu gosto com erva-doce.
+rute: Eu gosto sem.
+sonho: Ela punha as duas na vitrine e ficava olhando a porta. Três anos de sextas-feiras.
+espera 1
+rute: Lia, por que foi que a gente brigou?
+lia: Por causa da batedeira.
+rute: E quem ficou com a batedeira?
+lia: Ninguém. A tia escondeu.
+
+cena A fornada das duas | 66 | padaria | #ffe8b8 | festa
+poe lia -1 0.2 20
+poe rute 0.9 0.2 -20
+poe fermino -3 0 40
+poe pao -0.4 -1.3 0
+poe sonho 0.8 -1.4 0
+narra Às quatro da manhã, a luz da padaria acendeu. E a batedeira, que estava no forro, desceu coberta de pó e de perdão.
+rute: Põe a farinha.
+lia: Você sempre mandou.
+rute: E você sempre derrubou.
+som batida
+treme 1
+fermino: Nevou em Jundiaí?
+riso
+lia: Rute, você está branca!
+rute: E você está parecendo um pão de queijo cru!
+riso
+pao: Mais sal!
+sonho: Mais açúcar!
+fermino: Mais silêncio! Pão bom cresce no quieto.
+sonho: Esse homem fala isso há quarenta anos, e há quarenta anos canta enquanto amassa.
+riso
+lia: Duas broas. Uma com erva-doce.
+rute: E uma sem. Na vitrine, de frente para a porta.
+
+cena Seis da manhã | 60 | padaria | #fff4dc | festa
+poe lia -1 0 20
+poe rute 0.9 0 -20
+poe fermino -3 0 40
+poe pao -0.4 -1.3 0
+poe sonho 0.8 -1.4 0
+poe carlota 8 0.4 -90
+vai carlota 2.8 0.4
+narra Às seis, a primeira freguesa entrou. E parou no meio do passo, por causa do cheiro.
+carlota: Quarenta, por favor. Eu sempre peço demais. Acaba sobrando.
+rute: Hoje são quarenta e um, dona Carlota. Um é da senhora. Para comer sentada.
+carlota: Mas eu nunca sentei.
+lia: A cadeira também estava esperando.
+espera 1
+carlota: Quem contou para vocês?
+pao: Ninguém!
+riso
+carlota: O pão falou?
+fermino: É a casca, dona Carlota. Ela estala.
+riso
+sonho: Eu disse que ele fala cuspindo casca.
+narra E, na padaria das duas irmãs, nunca mais sobrou pão. Só conversa.
+faz lia comemorar
+
+creditos Uma história de Jundiaí · Vozes sintéticas · Nenhum sonho foi mordido em cena

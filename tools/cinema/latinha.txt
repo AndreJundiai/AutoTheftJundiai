@@ -1,0 +1,126 @@
+# Verão da Latinha · roteiro (tools/cinema/montar.py gera cpp/data/cinema/latinha.json e .bin)
+titulo Verão da Latinha
+genero drama
+duracao 300
+narrador f 0.92
+quem duda | Eduarda | multidao_34 | f 1.06
+quem celso | Seu Celso da Represa | tiao | s 0.94
+quem mirtes | Dona Mirtes | multidao_12 | f 0.90
+quem rony | Ronaldo Prancha | multidao_11 | m 1.12
+quem delegada | Delegada Moura | multidao_32 | f 0.96
+quem gordo | Seu Amâncio | multidao_18 | s 1.06
+
+cena A primeira lata | 54 | represa | #ffe8b0 | calma
+letreiro VERÃO DA LATINHA
+poe celso -1 0 20
+poe duda 1 0 -20
+poe latas 3.6 -2.2 0
+narra No verão mais quente de que se tem notícia, a represa amanheceu brilhando. Não era o sol. Eram latas.
+celso: Duda, corre aqui! Pesquei uma coisa que não reclama!
+duda: É uma lata, seu Celso.
+celso: Eu sei. É o melhor peixe do mês.
+riso
+duda: Não tem rótulo. É pesada. Será que é perigoso?
+celso: Vamos deixar no chão e olhar de longe, igual conta de luz.
+riso
+espera 1
+duda: Está amassada aqui do lado. Está saindo uma coisa verde.
+celso: Verde?
+duda: Verde, brilhante e com cheiro de festa de avó.
+celso: Duda. Isso é doce de figo!
+som sino
+
+cena A cidade desce | 56 | represa | #ffe0a0 | festa
+poe celso -2.4 0 30
+poe duda -0.8 0 15
+poe rony 1.2 0.2 -20
+poe mirtes 3 0 -35
+poe latas 0 -2.2 0
+narra Eram milhares. Dez mil latas de doce de figo em calda, boiando em fila, como patos comportados.
+rony: Gente, eu surfei numa lata! Eu fiquei em pé quatro segundos!
+mirtes: Você caiu em cima da minha colher.
+riso
+rony: Dona Mirtes, a senhora trouxe colher?
+mirtes: Eu trouxe colher, prato, toalha e um queijo. Eu sou uma mulher preparada.
+riso
+duda: Seu Celso, de quem é tudo isso?
+celso: Do verão.
+narra Naquela semana ninguém ligou o ventilador. O bairro inteiro morou na água, com a boca doce e o dedo grudado.
+mirtes: Eu troquei três latas por um corte de cabelo.
+rony: Ficou lindo.
+mirtes: Era para ser só a franja.
+riso
+
+cena A delegada | 60 | represa | #ffd090 | tensa
+poe celso -2.4 0 30
+poe duda -0.8 0 15
+poe rony 1 0.2 -20
+poe mirtes 2.4 0 -30
+poe delegada 9 0 -90
+vai delegada 4 0.2
+espera 1
+delegada: Boa tarde. Recebi uma denúncia de latas suspeitas.
+rony: Ninguém sabe de nada!
+mirtes: Limpa a boca, menino. Está escorrendo a prova.
+riso
+delegada: O senhor tem trinta e quatro anos, não é menino. E o que é isso na sua boca?
+rony: Protetor solar.
+delegada: De figo?
+rony: Fator quarenta.
+riso
+delegada: Eu preciso de uma amostra. Para perícia.
+celso: Uma colher ou duas, doutora?
+delegada: O laudo exige três.
+riso
+espera 1
+delegada: Isto é gravíssimo. Isto é o doce da minha infância.
+
+cena O dono | 66 | represa | #ffb880 | calma
+poe celso -2.4 0 30
+poe duda -0.8 0 15
+poe delegada 2.6 0 -30
+poe gordo 9 0.2 -90
+vai gordo 1 0.2
+narra No sétimo dia, um homem de avental parou na margem e tirou o chapéu que não tinha.
+gordo: Boa tarde. São minhas. Quer dizer, eram.
+duda: O senhor perdeu dez mil latas?
+gordo: O caminhão tombou na serra. A última fornada da fábrica. Eu ia fechar no fim do mês. Ninguém mais come doce de figo.
+espera 1
+celso: Moço, olhe para trás.
+narra Ele olhou. Tinha gente até na árvore. Todo mundo com uma colher. Todo mundo verde.
+gordo: Eles estão comendo?
+delegada: Há uma semana. Eu tenho o relatório completo. E a receita, eu queria.
+riso
+duda: Seu Amâncio, a cidade deve dez mil latas ao senhor.
+gordo: Deve nada. Eu passei quarenta anos esperando ver essa cara.
+celso: Que cara?
+gordo: A de quem raspa o fundo.
+
+cena O verão seguinte | 60 | represa | #ff9870 | festa
+poe celso -3.4 0 35
+poe duda -1.8 0 20
+poe gordo 0 -0.2 0
+poe mirtes 1.8 0 -20
+poe rony 3.4 0.2 -30
+poe delegada 5 0 -40
+poe latas 0 -2.4 0
+letreiro UM ANO DEPOIS
+narra A fábrica não fechou. Hoje tem fila, tem rótulo e tem um caminhão que desce a serra bem devagarinho.
+gordo: Eu pus o nome de vocês na lata nova.
+rony: O meu também?
+gordo: O seu está nos avisos: não use como prancha.
+riso
+mirtes: E o meu?
+gordo: Sugestão de uso: com queijo.
+riso
+duda: Seu Celso, o que o senhor está fazendo?
+celso: Pescando.
+duda: Mas não tem mais lata na represa.
+celso: Eu sei. Eu trouxe uma e joguei. É só para lembrar.
+espera 1
+som sino
+celso: Opa. Mordeu!
+riso
+narra Todo verão deixa alguma coisa na margem. O daquele ano deixou calda.
+
+creditos Uma história de Jundiaí · Vozes sintéticas · É figo mesmo

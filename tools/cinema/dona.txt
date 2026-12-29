@@ -1,0 +1,408 @@
+# Dona: Parte Três · roteiro (tools/cinema/montar.py gera cpp/data/cinema/dona.json e .bin)
+titulo Dona: Parte Três
+genero ficcao
+duracao 900
+narrador s 0.84
+quem zefa | Dona Zefa | multidao_04 | f 0.88 | lenco:#d8582a avental:#6a4a30
+quem paulinho | Paulinho | multidao_10 | m 1.08
+quem barao | Barão do Cimento | cardim | s 0.86 | capa:#5a5e64
+quem ajudante | Peneira | multidao_23 | m 1.14 | prancheta:#c8b48a
+quem genivaldo | Genivaldo do Caminhão | tiao | s 1.02
+quem neide | Dona Neide | multidao_19 | f 1.02
+quem adilson | Mestre Adilson | tipo_pedreiro | m 0.94
+quem sueli | Agente Sueli | tipo_policial_f | f 1.08
+quem fiscal | Fiscal da Trena | multidao_12 | f 0.98 | prancheta:#f4f4f0
+quem osmar | Seu Osmar | multidao_05 | s 1.08
+
+cena No princípio era a areia | 60 | sonho | #ffd09a | tensa
+letreiro DONA|Parte Três
+cam 0 2.6 12 0 1.6 -4 > 0 1.8 8 0 1.2 -4 : 14
+narra No princípio era a areia. Fina, média e grossa. E a areia estava em toda parte, principalmente dentro do sapato.
+narra Por ela, famílias se ergueram. Por ela, muros subiram, muros caíram e vizinhos deixaram de se falar.
+narra Quem controla a areia controla a massa. Quem controla a massa controla a obra. E quem controla a obra nunca termina a obra.
+espera 1
+poe zefa 0 -1.2 0
+narra Por isso o destino escolheu uma mulher. Uma guerreira. Uma lenda. Uma nota fiscal.
+zefa: Paulinho! Desce desse monte que é para vender!
+riso
+
+cena Areias Dona Zefa | 66 | deposito | #ffe8c0 | comica
+poe zefa -1.2 0.2 20
+poe paulinho 2.6 -1.2 -30
+poe neide 0.8 0.4 -40
+narra Depósito Areias Dona Zefa. O maior monte de areia de construção entre a Serra do Japi e a rodovia. Entrega em casa, se o caminhão pegar.
+neide: Zefa, eu quero meio metro de areia.
+zefa: Meio metro para quê, Neide? Vai rebocar?
+neide: Não. É para o gato novo. Ele é grande.
+riso
+zefa: Areia fina, média ou grossa?
+neide: Qual é a que não entra em casa?
+zefa: Essa ninguém inventou ainda.
+riso
+paulinho: Tia, o monte está mexendo.
+zefa: Monte não mexe, Paulinho. Quem mexe é funcionário, e eu estou vendo que hoje nem isso.
+paulinho: Juro, tia. Ele respirou.
+zefa: Respirou porque é sexta-feira. Até areia cansa.
+riso
+neide: Esse seu sobrinho tem futuro?
+zefa: Tem. O problema é que ele vê.
+
+cena O sonho do caminhão | 66 | sonho | #c8a8ff | calma
+poe paulinho 0 0 0
+narra Paulinho tinha trinta e dois anos e um dom. Quando cochilava depois do almoço, ele via o futuro.
+paulinho: Eu vejo uma estrada. Eu vejo poeira. Eu vejo um caminhão.
+poe genivaldo -9 -1 90
+vai genivaldo -2.4 -0.6
+genivaldo: Já estou chegando.
+paulinho: Você disse isso na terça!
+genivaldo: E na terça eu também estava chegando.
+riso
+paulinho: O que mais eu vejo? Fala, visão!
+genivaldo: Você vê uma promessa. Entre as oito da manhã e as seis da tarde.
+paulinho: Não! O horário comercial!
+som trovao
+genivaldo: E vê que não vai ter ninguém em casa na hora que eu tocar.
+riso
+paulinho: Tem alguém atrás de você. Um homem cinza. Ele não tem poeira no sapato!
+poe barao 3.4 -2.4 -30
+barao: A areia passa, rapaz. O cimento fica.
+treme 1
+paulinho: Tia! Eu vi o futuro, tia!
+narra E o futuro, como sempre, estava atrasado.
+
+cena O império cinza | 66 | palacio | #b8c4d0 | tensa
+poe barao 0 -0.6 0
+poe ajudante 2 0.2 -40
+narra Do outro lado da avenida, atrás de um portão que nunca abre de primeira, vivia o Barão do Cimento.
+barao: Peneira! Quantos sacos nós temos?
+ajudante: Cento e dez mil, Barão. E um que furou.
+barao: E quantos clientes?
+ajudante: Só o que furou.
+riso
+barao: Ninguém compra cimento sem areia. E a areia é dela. A mulher do chinelo limpo.
+ajudante: O senhor podia fazer uma parceria.
+barao: Parceria é o nome que o fraco dá ao desconto!
+som trovao
+ajudante: Que frase bonita, Barão.
+barao: Eu li num caminhão.
+riso
+barao: Escute o plano. O que move a areia, Peneira?
+ajudante: O vento?
+barao: A pá. Compre todas as pás de Jundiaí. Da pá de pedreiro à pá de bolo.
+ajudante: Pá de ventilador também?
+barao: Principalmente. Sem vento e sem pá, aquele monte vira só uma paisagem.
+
+cena Não tem pá | 66 | deposito | #ffe0b8 | comica
+poe zefa -1 0.2 20
+poe paulinho -2.6 -0.2 40
+poe adilson 1.4 0 -30
+adilson: Dona Zefa, preciso de três metros de areia para hoje. A laje não espera.
+zefa: Paulinho, pega a pá.
+paulinho: Tia, não tem pá.
+zefa: Então pega a outra.
+paulinho: Também não tem a outra. Fui em nove lojas. Em todas passou um homem com prancheta e levou tudo.
+adilson: Levaram até a minha, que estava na minha mão.
+riso
+zefa: Isso é coisa do Barão. Eu conheço aquele homem desde quando ele era só um saquinho de cinco quilos.
+paulinho: A senhora conheceu o Barão?
+zefa: Nós já fomos sócios. Areia e cimento. Fizemos um muro juntos.
+adilson: E o que aconteceu?
+zefa: Ele quis pôr mais cimento. Eu quis pôr mais areia. O muro ficou neutro. E caiu.
+riso
+paulinho: E como a gente vai vender sem pá?
+zefa: Do jeito antigo, meu filho. Com a mão, com o balde e com raiva.
+
+cena Balde por balde | 48 | deposito | #ffd8a0 | heroi
+poe zefa -2.4 0.4 40
+poe paulinho 0 0 0
+poe neide 1.8 0.4 -30
+poe adilson 3.4 -0.2 -40
+narra E o bairro veio. Com balde, com bacia, com panela de pressão sem tampa.
+neide: Eu trouxe a forma de pudim. Assim a areia já sai com um furo no meio.
+riso
+adilson: Eu trouxe o capacete.
+paulinho: Tia, nesse ritmo a gente entrega os três metros em março.
+zefa: Março de qual ano?
+paulinho: Eu não quis perguntar para a visão.
+riso
+zefa: Tudo bem. Larga o balde. Chegou a hora de você aprender a andar.
+paulinho: Tia, eu tenho trinta e dois anos.
+zefa: E nunca chegou em casa com o pé limpo.
+
+cena Andar sem sujar o chinelo | 72 | sonho | #ffb070 | heroi
+poe zefa -1 0 20
+poe paulinho 1.2 0 -20
+narra Havia uma arte antiga, passada de tia para sobrinho, porque a mãe já tinha desistido.
+zefa: Quem pisa duro afunda. Quem pisa com pressa espirra. Quem arrasta o pé varre a casa depois.
+paulinho: E quem não pisa?
+zefa: Fica em casa e perde a novela da vida. Olha para mim. Calcanhar no ar. Dedo em gancho. Dignidade.
+vai zefa -4 -1
+vai zefa 2.4 -1.4
+espera 2
+paulinho: Nem um grão! Tia, a senhora flutua!
+zefa: Eu não flutuo. Eu economizo sola.
+riso
+zefa: Agora você. Passo, espera. Passo, passo, espera.
+vai paulinho 4 -0.6
+espera 1
+som batida
+paulinho: Ai! Entrou no olho!
+zefa: Como entrou no olho se era o pé?
+riso
+paulinho: Eu sou talentoso.
+zefa: De novo. A areia sente medo, Paulinho. E sente meia furada.
+vai paulinho 0.6 0.4
+paulinho: Tia! Tia, olha! O chinelo está limpo!
+zefa: Eu esperei trinta anos por isso. Não conta para a sua mãe, que ela vai querer que você ajude lá.
+
+cena A ameaça | 60 | deposito | #ffc890 | tensa
+poe zefa -1 0.2 20
+poe paulinho -2.6 -0.2 40
+poe barao 9 0 -90
+poe ajudante 10 0.4 -90
+vai barao 1.6 0
+vai ajudante 3 0.4
+espera 2
+barao: Zefa.
+zefa: Barão.
+barao: Continua de chinelo.
+zefa: Continua de gravata no calor.
+riso
+barao: Eu vim fazer uma oferta. Eu compro o monte inteiro. Por três prestações e uma caneca.
+ajudante: A caneca é boa. Tem logotipo.
+zefa: O monte não está à venda. A areia está. O monte é família.
+barao: Então amanhã, ao meio-dia, eu despejo cem betoneiras aqui. Viro isto num estacionamento.
+paulinho: Estacionamento? Pago?
+barao: Os quinze primeiros minutos são grátis. Eu não sou um monstro.
+riso
+zefa: Isso é contra a lei da areia!
+barao: Que lei?
+zefa: Areia que eu varri, ninguém cimenta.
+barao: Meio-dia, Zefa. Traga documento e comprovante de residência.
+vai barao 10 0
+vai ajudante 11 0.4
+
+cena A noite antes | 54 | deposito | #7888c8 | calma
+poe zefa -0.8 0 15 sentar
+poe paulinho 0.8 0 -15 sentar
+poe tronco 0 0 0
+narra Naquela noite, os dois se sentaram ao pé do monte. A Serra estava quieta. Até os grilos cobravam menos.
+paulinho: Tia, por que a senhora nunca saiu daqui?
+zefa: Porque o seu avô me deixou três coisas. Este monte, uma dívida e uma sanfona. A dívida eu paguei.
+paulinho: E a sanfona?
+zefa: Está atrás do escritório. Ele dizia que era para tocar só na precisão.
+paulinho: Precisão de quê?
+zefa: Eu achei que era de festa. Nunca tive tempo de descobrir.
+paulinho: Eu fiz seis meses de aula. Só sei tocar um forró.
+zefa: Um só?
+paulinho: E só a primeira parte.
+riso
+zefa: Então toca, meu filho. Se é para perder o monte, que seja com música.
+
+cena O chamado do forró | 72 | deposito | #a8a0e0 | festa
+poe paulinho 0.4 0 0
+poe zefa -1.6 0.2 30
+poe tatu 0 -6.4 0 parado -3.4
+cam 0 1.8 7 0 1.2 -2 > 0 1.6 5 0 1.2 -2 : 8
+narra Paulinho abriu a sanfona. Saiu poeira, saiu uma conta de luz de mil novecentos e oitenta e quatro. E então saiu a música.
+espera 5
+treme 1
+zefa: Paulinho, isso foi você?
+paulinho: Eu almocei leve, tia!
+riso
+treme 2
+som trovao
+zefa: Não para! Não para de tocar!
+espera 3
+treme 3
+vai tatu 0 -4 parado 0
+narra E a terra tremeu. O monte se abriu ao meio. E das profundezas da areia média lavada, ele acordou.
+cam 3.4 1.2 6 0 1.8 -4 > 2 1.4 7.4 0 1.6 -4 : 8
+espera 3
+paulinho: É um tatu.
+zefa: É um tatu enorme.
+paulinho: Tem uma plaquinha na orelha. Está escrito: Tião.
+riso
+zefa: O seu avô falava desse Tião! Eu achei que era o pedreiro!
+paulinho: Ele está balançando o rabo, tia. Ele gosta de forró!
+zefa: Quem não gosta, tem coisa enterrada. Esse aí estava enterrado e gosta.
+
+cena A oferenda | 54 | deposito | #ffd8b0 | comica
+poe tatu 0 -4 0
+poe zefa -2 -0.4 40
+poe paulinho 0.6 -0.2 -20
+poe neide 2.6 0.2 -40
+narra Amanheceu. E a notícia já tinha dado a volta no bairro, parado para um café e voltado maior.
+neide: Zefa, que cachorro é esse?
+zefa: É um tatu, Neide.
+neide: Meu Deus. O meu gato não vai gostar.
+riso
+paulinho: O que será que ele come?
+zefa: Raiz, minhoca e, pelo jeito, a minha placa de promoção.
+som batida
+neide: Eu trouxe bolinho de chuva.
+paulinho: Ele comeu com o prato!
+neide: Era o prato da visita!
+riso
+zefa: Tião, meu velho. Tem um homem que quer cimentar a sua casa. Você deixa?
+treme 2
+paulinho: Eu acho que isso foi um não.
+zefa: Então vamos até lá. Paulinho, pega a sanfona. Neide, pega o bolinho. Tião, me dá uma carona.
+
+cena A travessia da avenida | 78 | avenida | #fff0d0 | heroi
+poe tatu -8 -0.6 90
+poe zefa -7.6 -0.6 90 sentar 1.3
+poe paulinho -8.6 -0.6 90 sentar 1.3
+vai tatu -1.6 -0.6
+vai zefa -1.2 -0.6 sentar
+vai paulinho -2.2 -0.6 sentar
+cam 0 2.2 10 -2 1.8 -0.6 > 0 2 8.4 -0.6 1.8 -0.6 : 10
+narra E ela montou. Trinta toneladas de casca, uma sanfona e uma mulher de chinelo limpo. Nada poderia detê-los.
+espera 2
+som sino
+poe sueli 2 0.8 -60
+sueli: Sinal vermelho!
+riso
+zefa: Para, Tião. Vermelho é vermelho.
+paulinho: Tia, o mundo está acabando!
+zefa: Acabando ou não, tem gente atravessando na faixa.
+poe osmar 5.4 -1.8 -90
+vai osmar 0.6 -2.4
+osmar: Bom dia, Zefa. Trocou de carro?
+zefa: Bom dia, seu Osmar. Esse não paga pedágio.
+osmar: Faz quantos quilômetros por litro?
+paulinho: Faz oito por bolinho.
+riso
+sueli: Documento do veículo, por favor.
+zefa: É tatu.
+sueli: Tatu com mais de quatro lugares é ônibus. Tem seta?
+paulinho: Tem rabo.
+sueli: Rabo para a direita, então. Abriu! Pode seguir, com cuidado. E ponha o cinto.
+riso
+vai tatu 9 -0.6
+vai zefa 9.4 -0.6 sentar
+vai paulinho 8.4 -0.6 sentar
+espera 3
+osmar: No meu tempo o ônibus tinha cobrador.
+
+cena Meio-dia | 60 | palacio | #ffe8c8 | tensa
+poe barao 1.8 -0.4 -20
+poe ajudante 3.6 0 -40
+poe zefa -9 0 90
+poe paulinho -10 0.4 90
+poe fiscal 0 -1.6 0
+vai zefa -1.8 0
+vai paulinho -3.2 0.4
+espera 2
+barao: Meio-dia em ponto. Você veio.
+zefa: Eu sempre venho. Quem atrasa é o caminhão.
+riso
+barao: As betoneiras estão girando, Zefa. Assine aqui e leve a caneca.
+zefa: Pela tradição da obra, eu exijo o duelo.
+ajudante: O duelo não! O último durou até a hora do café!
+fiscal: Eu sou a Fiscal da Trena. Pela norma, quem invoca escolhe o lugar. Quem aceita escolhe o lado do sol.
+barao: Eu aceito. Trena de cinco metros?
+zefa: De oito. Com trava.
+som trovao
+barao: Ninguém usa a de oito desde o acidente do forro de gesso.
+zefa: Então hoje a gente mede direito.
+
+cena O duelo de trenas | 72 | palacio | #ffb888 | heroi
+poe barao 1.8 -0.4 -40
+poe zefa -1.8 -0.4 40
+poe fiscal 0 -1.8 0
+poe ajudante 4 0.2 -50
+poe paulinho -4 0.2 50
+fiscal: Trenas ao alto! Ganha quem esticar mais longe sem dobrar. Em guarda! Medindo!
+som batida
+faz zefa lutar
+faz barao lutar
+barao: Dois metros e dez!
+zefa: Dois e quarenta!
+barao: Três! Com uma mão só!
+paulinho: Tia, cuidado! Ele vai travar!
+som batida
+barao: Travei! Três metros e meio, reta como a minha consciência!
+ajudante: Está meio torta, Barão.
+barao: A trena ou a consciência?
+riso
+zefa: Sabe qual é o seu problema, Barão? Você endurece rápido demais.
+barao: E você se espalha!
+zefa: Eu me espalho, mas entro em qualquer lugar.
+faz zefa lutar
+som batida
+zefa: Quatro! Cinco! Seis metros!
+fiscal: Seis metros sem dobrar! Isso é proibido em três estados!
+vai barao 2.6 -1
+barao: A minha trena! Ela voltou no meu dedo! Ai!
+riso
+fiscal: Trena recolhida é trena vencida. Vitória da areia!
+
+cena A mistura | 60 | palacio | #ffe0b8 | calma
+poe barao 1.2 -0.4 -20 agachado
+poe zefa -0.8 -0.2 30
+poe paulinho -2.8 0.2 40
+poe ajudante 3.4 0 -40
+barao: Acabou. Pode me varrer.
+zefa: Levanta, homem. Vai sujar o joelho.
+faz barao parado
+barao: Eu só queria que alguém construísse alguma coisa comigo. Cento e dez mil sacos, Zefa. Sabe o que é isso num fim de semana chuvoso?
+zefa: Sei. É tudo pedra.
+riso
+paulinho: Tia. Eu vi. Eu vi agora, de olho aberto. Areia, cimento, água e um pouco de brita.
+zefa: Isso é uma visão?
+paulinho: Não, é a receita do concreto. Está no saco dele.
+riso
+ajudante: Barão, e se a gente parasse de brigar e fizesse uma praça?
+barao: Uma praça. Com banco?
+zefa: Com banco, com sombra e com uma caixa de areia do tamanho do Tião.
+barao: Três por um?
+zefa: Três de areia, um de cimento.
+barao: Negócio fechado, sócia.
+
+cena A praça | 66 | praca | #ffecc0 | festa
+poe tatu 0 -4 0
+poe zefa -1 0 20
+poe barao 0.8 0 -20
+poe paulinho -3 0.2 40
+poe neide 2.8 0.2 -35
+poe ajudante 4.4 -0.4 -45 comemorar
+poe adilson -4.8 -0.4 45 comemorar
+poe sueli 6 0 -55
+poe osmar -6.2 0.2 55
+cam 0 3 11 0 1.6 -2 > 0 2 8 0 1.4 -2 : 9
+narra E a praça foi feita. Em duas semanas, que em tempo de obra são dois anos, mas ninguém reclamou, porque tinha sombra.
+adilson: Ficou no prumo. Eu até chorei. Entrou areia no olho.
+riso
+osmar: E o tatu, vai morar aí?
+zefa: Vai. De dia dorme, de noite dança. Só não pode tocar forró depois das dez.
+sueli: E não pode estacionar em cima dele. Eu já multei dois.
+riso
+neide: Barão, bolinho?
+barao: Dona Neide, este bolinho tem a dureza de um bom contrapiso.
+neide: Obrigada! É receita da minha mãe.
+riso
+barao: Zefa, sobraram cento e nove mil sacos.
+zefa: Calma, homem. O bairro inteiro tem goteira.
+
+cena O futuro | 48 | sonho | #d8b0ff | tensa
+poe paulinho 0 0 0
+poe zefa -2 0.4 40
+paulinho: Tia. Está vindo outra visão.
+zefa: É o caminhão?
+paulinho: É maior que o caminhão. Eu vejo água. Eu vejo cano. Eu vejo um homem com uma chave de grifo.
+som trovao
+zefa: Não me diga que é...
+paulinho: O encanador. E ele disse que vai ter que quebrar tudo.
+treme 2
+zefa: A praça não!
+poe genivaldo 9 0 -90
+vai genivaldo 2 0.2
+espera 2
+genivaldo: Boa tarde. Entrega de três metros de areia, para terça-feira.
+zefa: Que terça-feira?
+genivaldo: Eu também estou tentando descobrir.
+riso
+letreiro PARTE QUATRO|entre as oito e as dezoito
+
+creditos Uma história de Jundiaí · Vozes sintéticas · Nenhum tatu foi acordado antes das dez

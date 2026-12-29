@@ -1353,3 +1353,21 @@ Defeitos achados nas fotos e corrigidos:
 - **Bateria:** `testes.sh tudo` 67 de 67 (739 s, com a gravação das vozes da fase 7 rodando junto), `npm test` 30 de 30 e `npm run build`. O `smoke` não rodou: o jogo JavaScript não mudou.
 - **Foto:** `coletados/rodada-59-jundiaqui.jpg`.
 - **Ainda não abre:** Quentura Park (fase 8). **Não avaliado:** aparelho de verdade.
+
+## Rodada 60 — 29/12/2026 · shoppings, fase 7: sete filmes e o cartaz da semana
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| Falas "em cima da outra" em cinco filmes, segundo o teste | o gerador gravava o tom do narrador sempre como 0,86, e a duração não batia com a voz | o tom vem do roteiro |
+| Gente sentada no ar na praia, na feira e no depósito | o cenário não tinha assento ali | cadeiras, caixotes e tronco |
+| Toucas e gorros soltos acima da cabeça | medida errada das peças | peças mais baixas |
+| Letreiro do Barão escondido | uma coluna na frente | letreiro à frente das colunas |
+| Títulos dos cartazes fixos no código | a parede não lia o cartaz | nome e desenho (por gênero) vêm de `cartaz.json` |
+
+- **Filmes:** *Dona: Parte Três* (15 min, 201 falas, nos dois shoppings); no Míni, *Os Marmiteiros 3*, *Enfarinhadas* e *Verão da Latinha*; no JundiAQUI, *Noite Ainda Mais Sem Luz* e *Fomes Vorazes* (5 min cada). Com *Vizinhadores*, são sete. As vozes somam 13 MB no pacote do PC e do Android; no navegador só desce a do filme comprado.
+- **Cartaz automático:** o jogo leva uma cópia e procura uma mais nova na página do projeto, em outra thread. Sem internet, ou com arquivo estragado, vale o último bom. Filme que o jogo ainda não tem é baixado na primeira sessão e guardado. Quem já tem ingresso vê o filme que comprou.
+- **Ferramenta:** `tools/cinema/cartaz.py` recebe a lista de títulos, usa as paródias que existem e deixa o resto em pendentes, com um rascunho de 4 min por gênero. Pendente nunca vai para o jogo sem aprovação.
+- **Testes:** `dados_cinema` confere os sete roteiros, as datas, cartaz estragado, jogo salvo antigo e nomes reais. A busca pela rede foi testada à mão com um servidor local (`atj --teste-cinema rede`), com cartaz novo e com filme que não estava no pacote.
+- **Bateria:** `testes.sh tudo`, 67 de 67 em 569 s.
+- **Foto:** `coletados/rodada-60-filmes.jpg`.
+- **Não avaliado:** aparelho de verdade, e ninguém ouviu a mixagem das vozes com a música.

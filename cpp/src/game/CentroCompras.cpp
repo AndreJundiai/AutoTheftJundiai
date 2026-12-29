@@ -14,7 +14,7 @@ using PlantaShopping::RECUO; using PlantaShopping::SOBE;
 constexpr float ESC_POCO = 24.2f, PERTO = 75.f, LONGE = 95.f /* m da porta em que há gente */, CORTINA = 56.f /* daqui para longe o interior não é desenhado */, ESC_L = 0.78f /* meia largura da porta da escada, na garagem */, ESCONDE = 60.f /* m para baixo: onde fica a grade recolhida */;
 }
 
-bool CentroCompras::carregar(const std::string &arquivo) { return dados.carregar(arquivo); }
+bool CentroCompras::carregar(const std::string &arquivo, const std::string &pastaCinema, bool cache) { if (!dados.carregar(arquivo)) return false; cine.lerCartaz(pastaCinema, cache); for (std::size_t k = 0; k < 2; ++k) dados.centro[k].filmes = cine.naParede(int(k)); return true; }
 
 void CentroCompras::criar(const Shader &mundo, Multidao *md, const std::string &pastaSom, const std::string &pastaCinema) {
   gente.criar(md, mundo); for (Estacionamento &e : patios) e.criar(mundo, md); cine.criar(mundo, md, pastaCinema); using namespace PlantaShopping; pasta = pastaSom; mat = LoadMaterialDefault(); mat.shader = mundo; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};

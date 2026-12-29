@@ -164,7 +164,7 @@ int testeFofoca(); // tools/TesteFofoca.cpp
 int testeViagem(const std::string &configuracao, const std::string &pastaCidades, const std::string &so); // tools/TesteViagem.cpp
 int testeFisica(); // tools/TesteFisica.cpp
 int testePedreira(); // tools/TestePedreira.cpp
-int testePeoes(); int testeCinema(); int projetarFilme(const char *id, const char *saida, const char *quando); int testeShopping(); // tools/TestePeoes.cpp e TesteShopping.cpp
+int testePeoes(); int testeCinema(const char *endereco); int projetarFilme(const char *id, const char *saida, const char *quando); int testeShopping(); // tools/TestePeoes.cpp e TesteShopping.cpp
 int testeSemente(bool mapa); // tools/TesteSemente.cpp
 int testeAnimacao(const char *pasta, const char *pessoas, int parte); // tools/TesteAnimacao.cpp
 using Ui::gUi; using Ui::uiW; using Ui::uiH; using Ui::escalaUi;
@@ -217,7 +217,7 @@ static void screenshot(const char *dir, const char *name) {
 int main(int argc, char **argv) {
   Log::iniciar(ATJ_VERSAO); // logs/atj-<data>.log (ver core/Log.hpp): antes de tudo, para pegar também o log do raylib
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fisica") == 0) { const int r = testeFisica(); Log::encerrar(); return r; }
-  if (argc >= 2 && std::strcmp(argv[1], "--teste-cinema") == 0) { const int r = testeCinema(); Log::encerrar(); return r; }
+  if (argc >= 2 && std::strcmp(argv[1], "--teste-cinema") == 0) { Http::init(); const int r = testeCinema(argc > 2 ? argv[2] : nullptr); Http::shutdown(); Log::encerrar(); return r; }
   if (argc >= 4 && std::strcmp(argv[1], "--filme") == 0) { const int r = projetarFilme(argv[2], argv[3], argc > 4 ? argv[4] : nullptr); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-shopping") == 0) { const int r = testeShopping(); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-peoes") == 0) { const int r = testePeoes(); Log::encerrar(); return r; }
@@ -288,7 +288,7 @@ int main(int argc, char **argv) {
   Guia guia;
   guia.load(arquivo("LugaresJundiai.json", ATJ_DATA));
   Nomes nomes; nomes.carregar(arquivo("fofoca/nomes.json", ATJ_MISSOES)); // placas com nomes fictícios
-  CentroCompras shopping; float tShopping = 0; if (!shopping.carregar(arquivo("shoppings.json", ATJ_MISSOES))) TraceLog(LOG_WARNING, "ATJ: shoppings.json não encontrado: shoppings só por fora");
+  CentroCompras shopping; float tShopping = 0; if (!shopping.carregar(arquivo("shoppings.json", ATJ_MISSOES), arquivo("cinema", ATJ_MISSOES) + "/", !teste)) TraceLog(LOG_WARNING, "ATJ: shoppings.json não encontrado: shoppings só por fora");
   Interiores interiores; // prédios exploráveis perto do Dom (tipos em src/map/interiores.json)
   if (!interiores.carregar(arquivo("interiores.json", ATJ_DATA), qualidade == 0)) TraceLog(LOG_WARNING, "ATJ: interiores.json não encontrado: prédios fechados");
   ParqueVivo parques; // parques vivos perto do Dom (src/map/parques.json): pista, bancos e gente
@@ -739,7 +739,7 @@ int main(int argc, char **argv) {
   }
   Economia economia; economia.carregar(arquivo("economia.json", ATJ_MISSOES)); economia.abrir(casaSalva.economia); // peças e negócios (etapa 3)
   Estilo estilo; estilo.carregar(arquivo("visual.json", ATJ_MISSOES)); estilo.abrir(casaSalva.visual); if (const char *q = teste ? std::getenv("ATJ_ESTILO") : nullptr) estilo.abrir(q); int estiloPintado = -1; player.acessorios = &acessorios;
-  shopping.criar(fog.sh, &multidao, arquivo("radio", ATJ_MISSOES) + "/", arquivo("cinema", ATJ_MISSOES) + "/"); shopping.abrir(casaSalva.shopping);
+  shopping.criar(fog.sh, &multidao, arquivo("radio", ATJ_MISSOES) + "/", arquivo("cinema", ATJ_MISSOES) + "/"); if (!teste) shopping.cine.buscarCartaz(); shopping.abrir(casaSalva.shopping);
   const auto pintarAndre = [&] { // só na troca de roupa e ao abrir o jogo salvo
     if (estiloPintado == estilo.versao || estilo.grupos.empty()) return;
     const bool primeira = estiloPintado < 0; estiloPintado = estilo.versao; player.bone = estilo.qual(Estilo::BONE) > 0; player.corBone = estilo.usando(Estilo::BONE)->cor; player.oculos = estilo.qual(Estilo::OCULOS) > 0;

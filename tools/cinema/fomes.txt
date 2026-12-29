@@ -1,0 +1,119 @@
+# Fomes Vorazes: Amanhecer na Feira · roteiro (tools/cinema/montar.py gera cpp/data/cinema/fomes.json e .bin)
+titulo Fomes Vorazes: Amanhecer na Feira
+genero acao
+duracao 300
+narrador s 0.86
+quem catia | Catarina | multidao_09 | f 1.04 | numero:#f4f4f0
+quem apresenta | Locutor Gilmar | multidao_07 | m 0.96
+quem touro | Tonhão Duas Bandejas | multidao_24 | s 0.84 | numero:#e8b040
+quem fina | Magrela | tipo_corredora | f 1.16 | numero:#7ac0e0
+quem dalva | Dona Dalva | marta | f 0.90 | avental:#e8e0d0
+quem seuze | Seu Zequinha | multidao_15 | s 1.12
+
+cena O sorteio | 52 | feira | #ffd8b0 | tensa
+letreiro FOMES VORAZES|Amanhecer na Feira
+poe apresenta 0 -0.6 0
+poe catia -2.4 0.2 40
+poe touro 2.4 0.2 -40
+poe fina 4 0 -45
+narra Todo ano, antes do sol, a feira escolhe três nomes. Três bocas. Uma barraca. E um pastel que nunca acaba.
+apresenta: Bom dia, feira! Começa agora a quinquagésima Fomes Vorazes! O prêmio: pastel de graça por um ano!
+apresenta: Da rua de cima, ele comeu uma melancia por educação: Tonhão Duas Bandejas!
+touro: Eu tomei café. Dois. Cafés da manhã.
+riso
+apresenta: Da rua de baixo, ninguém sabe onde ela guarda: Magrela!
+fina: Eu corro até em casa. Depois eu volto e janto.
+apresenta: E, no lugar do pai, que travou as costas ontem: Catarina!
+catia: Eu me ofereço. Mas eu nem gosto tanto assim de pastel.
+som trovao
+narra E a feira inteira ficou em silêncio. Até o homem do abacaxi.
+
+cena O conselho de Dalva | 50 | feira | #c8b8e8 | calma
+poe catia -1 0 20
+poe dalva 0.8 -0.2 -20
+poe seuze 2.8 0 -40
+catia: Dona Dalva, eu trabalho a semana inteira nesta feira. Por que eu nunca vi a senhora comer?
+dalva: Quem frita não come, filha. Quem frita cheira.
+riso
+seuze: Eu estou na fila desde as cinco. Tem de queijo?
+dalva: Hoje é tudo da competição, seu Zequinha. Duzentos pastéis. Três pessoas.
+seuze: Três pessoas vão comer duzentos? E nós aqui, olhando?
+catia: Isso é justo?
+dalva: É a tradição.
+catia: Quem inventou a tradição?
+dalva: Um homem que já tinha almoçado.
+riso
+seuze: Eu aceito nem que seja o cantinho. Aquele que é só massa.
+
+cena A arena do óleo quente | 66 | feira | #ffe0a0 | heroi
+poe apresenta -3.6 -0.4 40
+poe catia -1.2 0.2 10
+poe touro 0.6 0.2 -10
+poe fina 2.4 0.2 -25
+poe dalva 0.6 -1.6 0
+som sino
+apresenta: Mastigando!
+touro: Um! Dois! Três! Esse era de vento!
+riso
+fina: Quatro, cinco, seis. Eu nem estou sentindo.
+apresenta: Tonhão usa a técnica do dobrado! Dois pastéis por mordida! E a Magrela come em zigue-zague!
+som batida
+touro: O oitavo está quente! Está muito quente!
+apresenta: Queimou o céu da boca! Cartão amarelo para o recheio!
+riso
+apresenta: E a Catarina? A Catarina não saiu do primeiro!
+catia: É que está gostoso. Eu quis sentir o gosto.
+apresenta: Sentir o gosto! Vinte anos de locução e eu nunca vi isso!
+riso
+touro: Vinte e um! Eu preciso de caldo de cana.
+fina: Vinte e dois. Eu estou vendo a minha avó. E ela está me oferecendo sobremesa.
+
+cena A fila | 66 | feira | #ffd090 | calma
+poe catia -1.2 0.2 10
+poe touro 0.6 0.2 -10 sentar
+poe fina 2.4 0.2 -25 sentar
+poe caixotes 0 0 0
+poe dalva 0.6 -1.6 0
+poe seuze -5 0.4 50
+poe apresenta 4.4 -0.4 -45
+narra Foi então que ela olhou para trás. E viu a fila. O gari. A moça do ônibus. Seu Zequinha, com a moeda na mão, desde as cinco.
+catia: Seu Zequinha. De queijo?
+seuze: Mas isso é da competição, minha filha.
+catia: É. E eu estou competindo.
+vai seuze -2.8 0.4
+apresenta: O que é isso? Ela está dando o pastel! Ela está dando a pontuação inteira!
+catia: Quem aí está com fome de verdade levanta a mão!
+treme 1
+narra Todas as mãos subiram. Até a do homem do abacaxi.
+touro: Moça. Se eu der os meus, eu perco?
+catia: Perde.
+touro: Graças a Deus.
+riso
+fina: Pega os meus também. Aquele de palmito está me olhando.
+riso
+
+cena A vencedora | 62 | feira | #fff0c8 | festa
+poe catia -0.6 0.2 5
+poe touro 1.2 0.2 -15
+poe fina 2.8 0.2 -30
+poe dalva 0.4 -1.6 0
+poe seuze -2.4 0.4 30 comemorar
+poe apresenta 4.4 -0.4 -45
+apresenta: Atenção, resultado! Tonhão: vinte e um. Magrela: vinte e dois. Catarina: um!
+espera 1
+dalva: Um comido. E cento e cinquenta e seis servidos. Na minha barraca, conta quem alimenta.
+apresenta: Isso está no regulamento?
+dalva: O óleo é meu. O regulamento é meu.
+riso
+apresenta: Então a vencedora da quinquagésima Fomes Vorazes é a Catarina!
+catia: Eu quero trocar o prêmio. Em vez de um ano para mim, um dia para a feira inteira.
+seuze: Tem de queijo?
+riso
+dalva: Para o senhor, seu Zequinha, tem dois.
+faz catia comemorar
+faz fina comemorar
+narra E o sol nasceu em cima da feira, amarelo, redondo e um pouco gorduroso.
+touro: Alguém vai comer aquele cantinho?
+riso
+
+creditos Uma história de Jundiaí · Vozes sintéticas · Assopre antes de morder

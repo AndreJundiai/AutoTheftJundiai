@@ -26,9 +26,17 @@ void iluminar(MeshData &m) { for (std::size_t i = 0; i < m.verts(); ++i) if (m.i
 }
 
 // ---------------------------------------------------------------- roteiro
-bool Cinema::ler(const std::string &pasta, const std::string &id, Filme &f, std::string *erro) {
+std::string Cinema::endereco() {
+#ifdef __EMSCRIPTEN__
+  return "cinema/";
+#else
+  const char *e = std::getenv("ATJ_CARTAZ"); return e ? e : "https://andrejundiai.github.io/AutoTheftJundiai/cpp/cinema/";
+#endif
+}
+bool Cinema::nomeValido(const std::string &id) { return !id.empty() && id.size() < 40 && std::all_of(id.begin(), id.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'; }); }
+bool Cinema::ler(const std::string &pasta, const std::string &id, Filme &f, std::string *erro, const std::string &cenas) {
   const auto falha = [&](const std::string &m) { if (erro) *erro = id + ": " + m; TraceLog(LOG_WARNING, "ATJ: cinema: %s: %s", id.c_str(), m.c_str()); return false; };
-  const json j = abrir(pasta + id + ".json"), c = abrir(pasta + "cenarios.json"); if (j.is_discarded() || c.is_discarded()) return falha("roteiro ou cenários ausentes");
+  const json j = abrir(pasta + id + ".json"), c = abrir((cenas.empty() ? pasta : cenas) + "cenarios.json"); if (j.is_discarded() || c.is_discarded()) return falha("roteiro ou cenários ausentes");
   try {
     f = {}; f.id = id; f.titulo = j.at("titulo"); f.genero = j.value("genero", ""); f.creditos = j.value("creditos", ""); f.duracao = j.at("duracao");
     if (j.contains("narrador") && j["narrador"].is_object()) { f.vozNarra = j["narrador"].value("voz", "s")[0]; f.tomNarra = j["narrador"].value("tom", 1.f); }
@@ -48,7 +56,7 @@ bool Cinema::ler(const std::string &pasta, const std::string &id, Filme &f, std:
       for (const auto &x : q.at("atos")) {
         Ato a; const std::string tp = x.at("ato"); int k = 0; while (k < 11 && tp != ATOS[k]) ++k; if (k == 11) return falha("ato desconhecido: " + tp); a.tipo = Ato::Tipo(k); a.em = x.at("em"); if (a.em < antes - 0.01f || a.em > e.dura) return falha("ato fora de hora em " + e.nome); antes = a.em;
         const std::string w = x.value("quem", std::string()); if (!w.empty() && (a.quem = figura(w)) < 0) return falha("quem é " + w + "?");
-        a.s = x.value("s", 0.f); a.x = x.value("x", 0.f); a.z = x.value("z", 0.f); a.yaw = x.value("yaw", 0.f) * DEG2RAD; a.texto = x.value("texto", std::string()); if (a.tipo == Ato::TREME) a.s = x.at("forca");
+        a.s = x.value("s", 0.f); a.x = x.value("x", 0.f); a.y = x.value("y", SEM_Y); a.z = x.value("z", 0.f); a.yaw = x.value("yaw", 0.f) * DEG2RAD; a.texto = x.value("texto", std::string()); if (a.tipo == Ato::TREME) a.s = x.at("forca");
         if (const std::string cl = x.value("clipe", std::string()); !cl.empty()) { a.corre = cl == "correr"; const auto id2 = Multidao::clipePorNome(cl.c_str()); if (id2 == Multidao::PARADO && cl != "parado") return falha("gesto desconhecido: " + cl); a.clipe = int(id2); }
         if (a.tipo == Ato::SOM) { const std::string n = x.at("nome"); for (int i = 0; i < int(std::size(SONS)); ++i) if (n == SONS[i]) a.som = i; if (a.som < 0) return falha("som desconhecido: " + n); }
         if (a.tipo == Ato::CAMERA) { a.de = x.at("de").get<std::array<float, 6>>(); a.move = x.contains("ate") && x["ate"].is_array(); a.ate = a.move ? x["ate"].get<std::array<float, 6>>() : a.de; }
@@ -67,7 +75,9 @@ struct Cinema::Carga {
   Filme f; std::vector<Cenario> cenarios; std::vector<MeshData> malhas, objetos; std::vector<std::vector<MeshData>> vestes; std::vector<std::vector<int>> ossos; std::vector<std::uint8_t> vozes; std::array<Wave, N_EFEITOS> som{};
   std::atomic<int> estado{0}; // 0 lendo · 1 pronto · 2 falhou
   void ler(const std::string pasta, const std::string id, bool comSom) {
-    if (!Cinema::ler(pasta, id, f)) { estado = 2; return; }
+    std::string de = pasta; // filme que entrou em cartaz depois deste jogo: baixa uma vez e guarda no cache
+    if (!std::ifstream(pasta + id + ".json") && nomeValido(id)) { de = Http::cacheDir() + "/cinema/"; if (!std::ifstream(de + id + ".json")) { std::vector<std::uint8_t> t, z; const long a = Http::get(endereco() + id + ".json", t), b = a == 200 ? Http::get(endereco() + id + ".bin", z) : 0; if (a == 200 && b == 200) { Http::writeFile(de + id + ".bin", z); Http::writeFile(de + id + ".json", t); } } }
+    if (!Cinema::ler(de, id, f, nullptr, pasta)) { estado = 2; return; }
     try {
       const json c = abrir(pasta + "cenarios.json"); const Moldura m{0, 0, 1, 0, 0, 1}; std::vector<float> cv; std::vector<std::uint32_t> ci;
       const auto pecas = [&](const json &l, MeshData &d) { d.param = -1; Obra o{d, cv, ci, m, 0}; for (const auto &x : l) { const bool r = x.is_object(); const auto &p = r ? x.at("p") : x; Color k; if (!cor(p.at(6), k)) continue; d.mat = p.size() > 7 && p[7] == 1 ? Mat::LUZ_INTERIOR : Mat::INTERIOR; const int n = r ? x.at("r").get<int>() : 1; for (int i = 0; i < n; ++i) { const float a = float(i), dx = r ? x["d"][0].get<float>() * a : 0, dy = r ? x["d"][1].get<float>() * a : 0, dz = r ? x["d"][2].get<float>() * a : 0; o.caixa(p[0].get<float>() + dx, p[1].get<float>() + dz, p[2], p[3], p[4].get<float>() + dy, p[5].get<float>() + dy, k); } } iluminar(d); d.indexar(); };
@@ -76,8 +86,8 @@ struct Cinema::Carga {
       std::vector<const json *> A; for (const auto &[k, v] : c.at("adereco").items()) if (k[0] != '_') A.push_back(&v);
       for (const Figura &g : f.figuras) { auto &vs = vestes.emplace_back(); auto &os = ossos.emplace_back(); for (const auto &[a, k] : g.aderecos) for (const auto &x : *A[std::size_t(a)]) { const int q = osso(x[0]); if (q < 0) continue; std::size_t w = 0; while (w < os.size() && os[w] != q) ++w; if (w == os.size()) { os.push_back(q); vs.emplace_back(); vs[w].param = -1; vs[w].mat = Mat::INTERIOR; } Obra o{vs[w], cv, ci, m, 0}; const float hy = x[5]; o.caixa(x[1], x[3], x[4], x[6], x[2].get<float>() - hy, x[2].get<float>() + hy, k); } for (MeshData &d : vs) d.indexar(); }
     } catch (const std::exception &e) { TraceLog(LOG_WARNING, "ATJ: cinema: cenários: %s", e.what()); estado = 2; return; }
-    if (std::ifstream a(pasta + id + ".bin", std::ios::binary); a) vozes.assign(std::istreambuf_iterator<char>(a), {});
-    else Http::get("cinema/" + id + ".bin", vozes); // navegador: as vozes ficam ao lado da página e só descem para quem comprou ingresso
+    if (std::ifstream a(de + id + ".bin", std::ios::binary); a) vozes.assign(std::istreambuf_iterator<char>(a), {});
+    else Http::get(endereco() + id + ".bin", vozes); // navegador: as vozes ficam ao lado da página e só descem para quem comprou ingresso
     if (comSom) for (int i = 0; i < N_EFEITOS; ++i) som[std::size_t(i)] = LoadWave((pasta + SONS[i] + ".ogg").c_str());
     estado = 1;
   }
@@ -126,8 +136,8 @@ void Cinema::entrarNaCena(int n, bool calado) {
 void Cinema::fazer(const Ato &a, int i, bool calado) {
   Boneco *k = a.quem >= 0 && a.quem < MAX_F ? &b[std::size_t(a.quem)] : nullptr; const Cena &c = f.cenas[std::size_t(nCena)];
   switch (a.tipo) {
-  case Ato::POE: if (k) { *k = {}; k->ha = true; k->x = k->ax = a.x; k->z = k->az = a.z; k->yaw = k->base = a.yaw; k->clipe = a.clipe; k->fase = float(a.quem) * 0.37f; k->nasceu = t; } break;
-  case Ato::VAI: if (k && k->ha) { k->ax = a.x; k->az = a.z; k->corre = a.corre; k->anda = true; k->clipe = Multidao::PARADO; } break;
+  case Ato::POE: if (k) { *k = {}; k->ha = true; k->x = k->ax = a.x; k->z = k->az = a.z; k->y = k->ay = a.y > SEM_Y ? a.y : 0.f; k->yaw = k->base = a.yaw; k->clipe = a.clipe; k->fase = float(a.quem) * 0.37f; k->nasceu = t; } break;
+  case Ato::VAI: if (k && k->ha) { k->ax = a.x; k->az = a.z; k->corre = a.corre; k->anda = true; if (a.y > SEM_Y) k->ay = a.y; k->clipe = a.clipe == Multidao::SENTAR ? a.clipe : int(Multidao::PARADO); /* sentado: vai montado */ } break;
   case Ato::FAZ: if (k) { k->clipe = a.clipe; k->fase = 0; } break;
   case Ato::VIRA: if (k) k->base = a.yaw; break;
   case Ato::SOME: if (k) k->ha = false; break;
@@ -145,7 +155,7 @@ void Cinema::fazer(const Ato &a, int i, bool calado) {
 void Cinema::enquadrar(int q) {
   const Cena &c = f.cenas[std::size_t(nCena)]; const auto &g = cenarios[std::size_t(c.cenario)].geral; ++plano; const unsigned h = hashU(unsigned(plano) * 131u + 7u);
   const Vector3 G{g[0], g[1], g[2]}, A{g[3], g[4], g[5]}; if (q < 0 || !b[std::size_t(q)].ha || h % 6u == 0) { const float e = h & 8u ? 1.f : -1.f; lente = {{G.x + e * 0.8f, G.y, G.z * 1.04f}, A, {G.x - e * 0.5f, G.y - 0.1f, G.z * 0.92f}, A, 0, 0}; lente.dura = 0; lente.t = 0; return; }
-  const Boneco &k = b[std::size_t(q)]; const bool senta = k.clipe == Multidao::SENTAR; const float alto = senta ? 1.16f : 1.56f, d = h % 6u < 3u ? 1.75f : 2.9f, vira = std::clamp(volta(k.base), -0.9f, 0.9f) * 0.6f; float melhor = 1e9f; Vector3 P{};
+  const Boneco &k = b[std::size_t(q)]; const bool senta = k.clipe == Multidao::SENTAR; const float alto = (senta ? 1.16f : 1.56f) + k.y, d = h % 6u < 3u ? 1.75f : 2.9f, vira = std::clamp(volta(k.base), -0.9f, 0.9f) * 0.6f; float melhor = 1e9f; Vector3 P{};
   for (const float a0 : {0.38f, -0.38f, 0.75f, -0.75f, 0.05f, 1.1f, -1.1f}) { const float a = vira + (h & 16u ? a0 : -a0); const Vector3 o{k.x + std::sin(a) * d, alto - 0.08f, k.z + std::cos(a) * d}; float nota = std::fabs(a - vira) * 0.4f;
     for (int i = 0; i < MAX_F; ++i) if (const Boneco &u = b[std::size_t(i)]; i != q && u.ha) { const float vx = o.x - k.x, vz = o.z - k.z, s = std::clamp(((u.x - k.x) * vx + (u.z - k.z) * vz) / (d * d), 0.f, 1.2f), e = std::hypot(k.x + vx * s - u.x, k.z + vz * s - u.z); if (s > 0.12f && e < 0.62f) nota += (0.62f - e) * 9.f; }
     if (nota < melhor) { melhor = nota; P = o; } }
@@ -154,8 +164,8 @@ void Cinema::enquadrar(int q) {
 
 void Cinema::mover(float dt) {
   const float fx = quem >= 0 && tFala > 0 ? b[std::size_t(quem)].x : 1e9f, fz = quem >= 0 ? b[std::size_t(quem)].z : 0;
-  for (int i = 0; i < int(f.figuras.size()); ++i) { Boneco &k = b[std::size_t(i)]; if (!k.ha) continue; const Figura &g = f.figuras[std::size_t(i)]; const float dx = k.ax - k.x, dz = k.az - k.z, d = std::hypot(dx, dz), v = k.corre ? CORRE : ANDA; float alvo = k.base;
-    if (k.anda && d > 0.03f) { const float p = std::min(d, v * dt); k.x += dx / d * p; k.z += dz / d * p; alvo = std::atan2(dx, dz); if (g.objeto < 0) k.fase += p / std::max(0.4f, md->passada(g.tipo, k.corre ? Multidao::CORRER : Multidao::ANDAR)); else k.fase += dt; if (p >= d - 1e-4f) { k.anda = false; k.base = std::clamp(volta(alvo), -1.f, 1.f) * 0.5f; } }
+  for (int i = 0; i < int(f.figuras.size()); ++i) { Boneco &k = b[std::size_t(i)]; if (!k.ha) continue; k.y += std::clamp(k.ay - k.y, -0.9f * dt, 0.9f * dt); const Figura &g = f.figuras[std::size_t(i)]; const float dx = k.ax - k.x, dz = k.az - k.z, d = std::hypot(dx, dz), v = k.corre ? CORRE : ANDA; const bool monta = k.clipe == Multidao::SENTAR; float alvo = k.base;
+    if (k.anda && d > 0.03f) { const float p = std::min(d, v * dt); k.x += dx / d * p; k.z += dz / d * p; alvo = std::atan2(dx, dz); if (g.objeto < 0 && !monta) k.fase += p / std::max(0.4f, md->passada(g.tipo, k.corre ? Multidao::CORRER : Multidao::ANDAR)); else k.fase += dt; if (p >= d - 1e-4f) { k.anda = false; k.base = monta || g.objeto >= 0 ? alvo : std::clamp(volta(alvo), -1.f, 1.f) * 0.5f; } }
     else { k.fase += dt; if (g.objeto < 0 && k.clipe != Multidao::SENTAR && i != quem && fx < 1e8f) alvo = std::clamp(volta(std::atan2(fx - k.x, fz - k.z)), -1.45f, 1.45f); } // quem escuta olha para quem fala, sem dar as costas à plateia
     k.yaw += volta(alvo - k.yaw) * std::min(1.f, dt * 5.f); }
 }
@@ -203,11 +213,11 @@ bool Cinema::quadro(float dt, const Fog::State &fog, const Hud::Fontes &F) {
   const auto chao = md->chao; const Vector3 at = md->atencao, ol = md->olho; const float ch = md->chuva; md->chao = nullptr; md->atencao = {0, -1e6f, 0}; md->olho = cam.position; md->chuva = 0; md->quadro(passo);
   static std::array<std::pair<const Mesh *, Matrix>, 48> veste; int nv = 0; md->comecar();
   for (int i = 0; i < int(f.figuras.size()); ++i) { const Boneco &k = b[std::size_t(i)]; const Figura &g = f.figuras[std::size_t(i)]; if (!k.ha || g.objeto >= 0) continue;
-    Multidao::Clipe q = Multidao::Clipe(k.clipe); float fa = k.fase / Multidao::duracao(q); if (k.anda) { q = k.corre ? Multidao::CORRER : Multidao::ANDAR; fa = k.fase; } else if (q == Multidao::SENTAR) fa = 0.5f; else if (i == quem && tFala > 0) { q = Multidao::CONVERSAR; fa = k.fase / Multidao::duracao(q); }
-    md->desenhar(g.tipo, q, fa, k.x, 0, k.z, k.yaw, ID_ATOR + i); const auto &v = vestes[std::size_t(i)]; for (std::size_t w = 0; w < v.size() && nv < int(veste.size()); ++w) veste[std::size_t(nv++)] = {&v[w], md->naJunta(ossos[std::size_t(i)][w])}; }
+    Multidao::Clipe q = Multidao::Clipe(k.clipe); float fa = k.fase / Multidao::duracao(q); if (k.anda && q != Multidao::SENTAR) { q = k.corre ? Multidao::CORRER : Multidao::ANDAR; fa = k.fase; } else if (q == Multidao::SENTAR) fa = 0.5f; else if (i == quem && tFala > 0) { q = Multidao::CONVERSAR; fa = k.fase / Multidao::duracao(q); }
+    md->desenhar(g.tipo, q, fa, k.x, k.y, k.z, k.yaw, ID_ATOR + i); const auto &v = vestes[std::size_t(i)]; for (std::size_t w = 0; w < v.size() && nv < int(veste.size()); ++w) veste[std::size_t(nv++)] = {&v[w], md->naJunta(ossos[std::size_t(i)][w])}; }
   md->fim(); md->chao = chao; md->atencao = at; md->olho = ol; md->chuva = ch;
   rlDisableBackfaceCulling(); for (int i = 0; i < nv; ++i) DrawMesh(*veste[std::size_t(i)].first, mat, veste[std::size_t(i)].second); rlEnableBackfaceCulling();
-  for (int i = 0; i < int(f.figuras.size()); ++i) if (const Boneco &k = b[std::size_t(i)]; k.ha && f.figuras[std::size_t(i)].objeto >= 0) DrawMesh(objetos[std::size_t(f.figuras[std::size_t(i)].objeto)], mat, MatrixMultiply(MatrixRotateY(k.yaw), MatrixTranslate(k.x, 0, k.z)));
+  for (int i = 0; i < int(f.figuras.size()); ++i) if (const Boneco &k = b[std::size_t(i)]; k.ha && f.figuras[std::size_t(i)].objeto >= 0) DrawMesh(objetos[std::size_t(f.figuras[std::size_t(i)].objeto)], mat, MatrixMultiply(MatrixRotateY(k.yaw), MatrixTranslate(k.x, k.y, k.z)));
   rlDrawRenderBatchActive(); rlDisableBackfaceCulling(); for (const Texto &q : ce.textos) { const float tm = 40.f, e = q.tam / tm; const Vector2 m = MeasureTextEx(F.bold, q.t.c_str(), tm, 0); rlPushMatrix(); rlTranslatef(q.x, q.y, q.z); rlScalef(e, -e, e); DrawTextEx(F.bold, q.t.c_str(), {-m.x * 0.5f, -m.y * 0.5f}, tm, 0, q.cor); rlPopMatrix(); } rlDrawRenderBatchActive(); rlEnableBackfaceCulling();
   EndMode3D();
   const float e = H / 360.f; const auto centro = [&](const Font &q, const char *txt, float y, float tam, Color k, float a) { k.a = (unsigned char)(255.f * std::clamp(a, 0.f, 1.f)); float g = tam * e; const float l = Hud::largura(q, txt, g); if (l > W * 0.92f) g *= W * 0.92f / l; Hud::texto(q, txt, (W - Hud::largura(q, txt, g)) * 0.5f, y * H, g, k); };

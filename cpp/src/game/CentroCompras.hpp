@@ -26,7 +26,7 @@ public:
   bool naGaragem(const Vector3 &p, float *y = nullptr) const; /** Onde o carro ficou (nulo = em nenhum shopping). */ const char *vagaDoCarro(int carro) const { for (const Estacionamento &e : patios) if (e.ok() && e.carro >= 0 && e.carro == carro && *e.nomeDaVaga()) return e.nomeDaVaga(); return nullptr; }
   float movimento(int q, const Vivo &v) const /* 0..1 */; float almoco(int dia) const { return dia == diaAlmoco ? gastoAlmoco : 0.f; } // R$ em comida hoje, de segunda a sexta, das 12h às 14h
   DadosShopping dados; Salas gente; // só as pessoas: a planta é do mapa
-  bool carregar(const std::string &arquivo); void criar(const Shader &mundo, Multidao *md, const std::string &pastaSom, const std::string &pastaCinema); void descarregar(Physics &phys);
+  bool carregar(const std::string &arquivo, const std::string &pastaCinema, bool cache); void criar(const Shader &mundo, Multidao *md, const std::string &pastaSom, const std::string &pastaCinema); void descarregar(Physics &phys);
   /** Uma vez por segundo: os shoppings que o mapa já montou. */
   void achar(const Streamer &mapa, Physics &phys);
   /** `estrelas`: nível de procurado; `limite`: pessoas ao mesmo tempo (aparelho fraco). Pode zerar o andar de `in` (sentado). */
