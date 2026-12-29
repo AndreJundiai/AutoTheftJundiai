@@ -1218,3 +1218,44 @@ Defeitos achados nas fotos e corrigidos:
 - **Fotos:** `coletados/rodada-53-oficina-roupas-e-casas.jpg`.
 - **Não avaliado:** FPS e toque em aparelho de verdade; se os preços ficam equilibrados jogando a história inteira.
 - **Testes:** `cpp/testes.sh tudo`: 100% tests passed, 0 tests failed out of 51 (529.84 sec), depois de uma rodada com 3 falhas (tabela acima); `npm test` 28 de 28; `npm run build` sem erro; smoke 40 de 40.
+
+## Rodada 54: objetos físicos, barril explosivo, pedreira destrutível e número do mundo
+
+- **Pedido do dono:** sete etapas na versão C++, sem trocar de motor (raylib, Jolt e Recast), com medição a cada uma.
+
+| Etapa | Como ficou | Onde |
+|---|---|---|
+| Modelos e materiais | meshoptimizer na preparação dos modelos, versões de longe e texturas novas feitas por script | `tools/`, `cpp/data/` |
+| Objetos físicos | caixas, barris, cones e lixeiras batem, caem e quebram; 96 corpos e 24 pedaços fixos | `world/Objetos` |
+| Barril explosivo | fogo, fumaça, faíscas, som e onda que empurra objetos, carros e pessoas; pessoas fogem e a polícia reage | `world/Objetos`, Effekseer |
+| Pedreira | buracos e túneis; só o pedaço alterado é refeito, fora do laço principal, com colisão no Jolt | `world/Pedreira`, `world/Rocha` |
+| Pessoas e motoristas | desviam do que caiu e dos buracos; motorista sem espaço empurra a peça leve devagar | `ai/Peoes`, `ai/Peds`, `ai/Traffic` |
+| Número do mundo | de 1 a 99, na tela de título; muda pedreira, vegetação e detalhes; ruas e relevo iguais | `map/Semente.hpp` |
+
+**Download do navegador (dados + programa, gzip -6), em bytes:**
+
+| Etapa | Total | Diferença |
+|---|---|---|
+| v87 (antes) | 50.610.707 | |
+| 2. Modelos e materiais | 43.174.848 | −7.435.859 |
+| 3. Objetos | 43.199.665 | +24.817 |
+| 4. Barril | 43.561.866 | +362.201 |
+| 5 e 6. Pedreira e pessoas (medidas juntas) | 43.614.266 | +52.400 |
+| 7. Número do mundo | 43.619.470 | +5.204 |
+
+- **Navegador (Chromium em modo celular, 800×360, sem placa de vídeo, só para comparar):** v87 com média de 14,2 e 13,6 FPS; agora 13,1, 13,1 e 12,2. Memória: até 368,75 MB nas duas.
+- **PC (sem placa de vídeo, 800×360, passeio de 20 s, só para comparar):** Baixo 29,9 e 32,2 ms antes, 27,5 e 28,0 agora. Médio, cena: 46,1 e 48,8 antes, 47,5 e 46,2 agora. Alto, cena: 78,0 e 70,0 antes, 69,9 e 74,8 agora.
+- **No navegador (WebGL 2), do começo ao fim:** roteiro dos objetos com três explosões e roteiro da pedreira no mundo 7, os dois aprovados e com 0 alocações no laço.
+
+| Defeito achado | Causa | Correção |
+|---|---|---|
+| Effekseer não desenhava em WebGL 2 pelo caminho ES 3 | "glMapBufferRange access does not support MAP_READ or MAP_UNSYNCHRONIZED" | caminho ES 2 da própria biblioteca |
+| Simulação do Android no PC não compilava com o Effekseer | EGL e dois nomes do OpenGL só vêm prontos no aparelho | definidos em `CMakeLists.txt` só nessa simulação |
+| Dica da pedreira ficava debaixo dos botões do celular | texto comprido | "[E] Colocar explosivo" |
+| "0 FPS" na medição do navegador | o botão novo mudou o menu de lugar e o toque do teste caiu entre dois botões | ponto do toque em `medir.cjs` |
+| Roteiro dos objetos reprovava em alguns cenários | sobras de um caso atrapalhavam o outro: jogador preso no carro, carro largado na rua, fila na frente | cada caso começa limpo; os limites continuam os mesmos |
+
+- **Limitações:** numa rua cheia de destroços os carros passam em anda e para (até 19 s parados num teste com 11 carros). No cenário 101 o motorista passou sem tocar no caixote, mas esperou 6,6 s e o limite é 6. Os buracos não são salvos. A ambulância não entra na pedreira. A pedreira fica no mesmo lugar em todos os mundos.
+- **De fora:** Material Maker não roda aqui (texturas por script). Wicked Engine, Terrain3D, Voxel Tools e ozz-animation não entraram, como pedido.
+- **Fotos:** `coletados/rodada-54-objetos.jpg`, `-explosao.jpg`, `-pedreira.jpg`, `-mundos.jpg` e `-navegador.jpg`.
+- **Não avaliado:** FPS e memória em PC com placa de vídeo e em celular de verdade; as metas de 60 e 30 FPS não foram conferidas.
