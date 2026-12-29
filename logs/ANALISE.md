@@ -1408,5 +1408,6 @@ Defeitos achados nas fotos e corrigidos:
 - **Economia:** três negócios novos no fim da lista (o jogo salvo antigo abre normal): garagem extra (R$ 1.500; o celular traz o carro), contrato de frete (R$ 1.000) e sítio (R$ 5.200). A vindima muda o preço da vinícola e do sítio: cheque ×1,25; rasgar ×0,8.
 - **Testes novos:** `missoes_26-28` a `missoes_37-38`, `missoes_sem_defesa_36-36`; voo, troca de carro, rival que freia, tratores, trilha e `veiculo` em `dados_mapa_real`; garagem em `bairro_celular`.
 - **O roteiro automático encurta caminhos:** ele se teleporta entre os lugares e pula os trajetos longos. Dirigir cada trecho no tempo dado, a distância certa para seguir e a dificuldade da fuga não foram jogados por uma pessoa.
+- **Bateria:** `testes.sh tudo`, 76 de 76 em 748 s (a primeira volta, sem o limite do Detour, deu 75 de 76).
 - **Não avaliado:** aparelho de verdade. As falas das missões são só com legenda.
 - **Foto:** `coletados/rodada-62-missoes-26-a-38.jpg`.
