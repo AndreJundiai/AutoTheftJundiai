@@ -20,6 +20,7 @@ public:
   bool ativo() const { return falas != nullptr; }
   const Fala &atual() const { return (*falas)[std::size_t(i)]; }
   int linha() const { return i; }
+  bool ultima() const { return falas && i + 1 >= int(falas->size()); }
   float tempo() const { return t; }
   bool completo() const { return auto_ || t * LETRAS_S >= float(atual().texto.size()); }
   /** Bytes do texto já revelados (nunca corta um caractere UTF-8 no meio). */

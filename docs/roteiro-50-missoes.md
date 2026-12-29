@@ -1,6 +1,18 @@
 # Roteiro das 50 missões
 
-**Situação: aprovado.** As missões 1 a 38 estão no jogo. Faltam as 12 seguintes (39 a 50).
+**Situação: aprovado e completo.** As 50 missões estão no jogo.
+
+Mudanças ao programar as missões 39 a 50:
+
+- **39 e 40:** a chuva é da missão: o tempo fecha quando ela começa e volta ao normal no fim. As lonas primeiro são juntadas na rua, onde o vento as espalhou. O jogo não tem pedra de granizo, só chuva forte.
+- **40, Descida da Serra:** a perseguição é nas ruas ao pé da Serra, perto do ponto do mapa, e não chega à Anhanguera.
+- **41, Terno e Gravata:** os cinco convidados estão na porta do Polytheama (2) e do Solar (3). Conversar com eles libera o terno grafite, a calça social de festa e o cabelo preto de gala.
+- **43, O Preço do Bento:** da casa à Ponte Torta há a opção de ir de carro; o encontro é a pé.
+- **44, Mercadão Lotado:** os pedaços ficam na calçada em volta do Mercadão, porque o interior dele não tem bancas para mexer.
+- **47, Cidade Acordada:** a fila que anda com o André tem de 4 a 10 veículos, conforme as decisões. Os "mais de trinta" ficam na fala: esse número na rua pesaria no celular. Perdoar na 46 reduz de 4 para 2 os carros que atacam.
+- **49, Acima da Serra:** o avião pousa num terreno plano e vazio perto do ponto da Serra. As viaturas, os tratores e a placa são só citados na fala da Inês; não aparecem em volta do avião.
+- **50, Dono da Cidade:** cooperativa deixa os negócios 40% mais baratos; ficar com a empresa dá R$ 10.000 e os deixa 25% mais caros. Os dois se somam ao efeito da 38. Com a empresa, ninguém acompanha o André no modo livre. O Zé também não, se foi mandado embora na 46.
+- **"Libera":** as corridas na serra (40) entram na etapa 5.
 
 Mudanças ao programar as missões 26 a 38:
 

@@ -18,7 +18,8 @@
     { "id": "frete", "nome": "Contrato fixo de frete", "preco": 1000, "renda": 260, "missao": "racha_da_anhanguera" },
     { "id": "sitio", "nome": "Sítio na Rota da Uva", "preco": 5200, "renda": 1150, "missao": "vindima" }
   ],
-  "escolhas": [ { "missao": "vindima", "negocios": ["vinicola", "sitio"], "fator": [1.25, 0.8] } ],
+  "escolhas": [ { "missao": "vindima", "negocios": ["vinicola", "sitio"], "fator": [1.25, 0.8] },
+    { "missao": "dono_da_cidade", "negocios": ["lanchonete", "padaria", "oficina", "mercado", "vinicola", "garagem", "frete", "sitio"], "fator": [0.6, 1.25] } ],
   "casaCentro": { "preco": 4200, "missao": "folha_do_prado", "perto": "polytheama", "afastado": 60 },
   "diasGuardados": 3
 }

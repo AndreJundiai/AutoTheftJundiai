@@ -13,12 +13,13 @@ class Physics;
  *  - personagens esperando na calçada: olham para o jogador, acenam quando ele chega e gesticulam enquanto falam;
  *  - acompanhante: anda atrás do jogador a pé (pela trilha dele, então não atravessa parede), entra e sai do carro junto;
  *  - objetos da história: maleta, sacola, caixa de uva e envelope, na mão do André ou no chão para pegar;
+ *  - o avião em fuga e a mesa do café, quando a etapa pede;
  *  - câmera de cinema durante as conversas (plano e contraplano, sempre do mesmo lado do eixo).
  * A missão não sabe nada daqui: esta classe só LÊ o estado dela. Vetores fixos, nada aloca no laço.
  */
 class Elenco {
 public:
-  static constexpr int N = 6, TRILHA = 96;
+  static constexpr int N = 10, TRILHA = 96, NA_CENA = 7; // pessoas ao mesmo tempo · pontos da trilha · presentes num encontro
   /** `altura`: piso (relevo + calçada) em (x,z). */
   using Altura = float (*)(void *ud, float x, float z);
   /** Tronco ou poste entre dois pontos (o mapa responde): a câmera das conversas foge deles. */
@@ -48,7 +49,9 @@ private:
   // trilha do jogador (o acompanhante pisa onde ele pisou)
   std::array<Vector2, TRILHA> trilha{};
   int nTrilha = 0, iniTrilha = 0;
-  bool focoOk = false;
+  bool focoOk = false, focoSentado = false;
   float focoX = 0, focoZ = 0, rua = 0, t = 0;
-  Mesh objetos[Missions::N_OBJETOS]{}, anel{};
+  Mesh objetos[Missions::N_OBJETOS]{}, anel{}, mesa{}, cadeira{};
+  std::array<bool, N> sentado{}; float mX = 0, mZ = 0, mR = 0; bool posta = false; // a mesa do café e quem está sentado nela
+  float avY = 0; bool avVisto = false;                                          // altura suavizada do avião em fuga
 };

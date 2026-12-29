@@ -15,13 +15,15 @@
       { "nome": "Sarja caqui", "preco": 80, "cor": "#a88b5e" },
       { "nome": "Jeans claro", "preco": 75, "cor": "#8fa9c6" },
       { "nome": "Verde-oliva", "preco": 80, "cor": "#59603c" },
-      { "nome": "Cinza social", "preco": 180, "cor": "#5c5f66", "missao": "noite_no_polytheama" } ] },
+      { "nome": "Cinza social", "preco": 180, "cor": "#5c5f66", "missao": "noite_no_polytheama" },
+      { "nome": "Terno grafite", "preco": 220, "cor": "#1f2126", "missao": "convite" } ] },
     { "id": "tenis", "nome": "Tênis", "onde": "roupas", "itens": [
       { "nome": "Preto", "preco": 0 },
       { "nome": "Vermelho", "preco": 90, "cor": "#b02a2a" },
       { "nome": "Azul", "preco": 90, "cor": "#2b56a4" },
       { "nome": "Cinza", "preco": 85, "cor": "#8c9096" },
-      { "nome": "Marrom", "preco": 120, "cor": "#6e4527" } ] },
+      { "nome": "Marrom", "preco": 120, "cor": "#6e4527" },
+      { "nome": "Social de festa", "preco": 160, "cor": "#141416", "missao": "convite" } ] },
     { "id": "bone", "nome": "Bonés", "onde": "roupas", "itens": [
       { "nome": "Sem boné", "preco": 0 },
       { "nome": "Preto", "preco": 35, "cor": "#2a2b2f" },
@@ -38,7 +40,8 @@
       { "nome": "Loiro", "preco": 60, "cor": "#b98d4a" },
       { "nome": "Grisalho", "preco": 45, "cor": "#8e8f92" },
       { "nome": "Ruivo", "preco": 60, "cor": "#8a3d1c" },
-      { "nome": "Máquina zero", "preco": 25, "padrao": "raspado" } ] },
+      { "nome": "Máquina zero", "preco": 25, "padrao": "raspado" },
+      { "nome": "Preto de gala", "preco": 70, "cor": "#0c0d14", "missao": "convite" } ] },
     { "id": "barba", "nome": "Barba", "onde": "barbearia", "itens": [
       { "nome": "Por fazer", "preco": 0 },
       { "nome": "Bem feita", "preco": 20, "padrao": "feita" },

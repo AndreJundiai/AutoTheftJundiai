@@ -26,7 +26,7 @@ public:
   /** Preço do próximo nível; negativo = já está no máximo. */
   float precoPeca(int veiculo, Peca p) const { const int n = nivel(veiculo, p); return n < NIVEIS && std::size_t(p) < pecas.size() ? pecas[std::size_t(p)].preco[std::size_t(n)] : -1.f; }
 
-  /** Refaz os preços conforme as decisões da história: `decisao(quem, id da missão)` devolve 0, 1 ou 2. */
+  /** Refaz os preços (os fatores se multiplicam) conforme as decisões da história: `decisao(quem, id da missão)` devolve 0, 1 ou 2. */
   void aplicarEscolhas(int (*decisao)(void *, const char *), void *quem);
   int indice(const char *id) const { for (std::size_t i = 0; i < negocios.size(); ++i) if (negocios[i].id == id) return int(i); return -1; }
   Compra comprar(int negocio, float &dinheiro, int dia, bool liberado);

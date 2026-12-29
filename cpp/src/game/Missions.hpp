@@ -24,7 +24,7 @@ struct MissionCtx {
   bool voando = false; float altura = 0; // pilotando avião ou helicóptero · m acima do chão
   const void *carro = nullptr;           // qual veículo ele dirige (fuga com troca de carro)
   bool visto = false;                    // a polícia está vendo o jogador agora
-  static constexpr int FROTA = 8; // carros da missão ao mesmo tempo
+  static constexpr int FROTA = 12; // carros da missão ao mesmo tempo (carreata de até 10 e dois que atacam)
   std::array<bool, FROTA> carroOk{}, carroChegou{}; // está na rua · chegou ao destino
   std::array<float, FROTA> carroX{}, carroZ{};
   bool trazido = false; float trazX = 0, trazZ = 0; // o veículo pedido por `traz` já está estacionado ali
@@ -90,15 +90,22 @@ public:
   /** Quem acompanha o jogador (a pé, atrás dele; de carro, dentro), ou -1. */
   int acompanhante() const { return passageiro >= 0 ? passageiro : fim ? parceiro : -1; }
   /** Objetos 3D da história. */
-  enum Objeto : int { NENHUM, MALETA, SACOLA, CAIXA_UVA, ENVELOPE, MARMITA, NOTA, AGUA, AMOSTRA, VITRAL, MAPA, N_OBJETOS };
+  enum Objeto : int { NENHUM, MALETA, SACOLA, CAIXA_UVA, ENVELOPE, MARMITA, NOTA, AGUA, AMOSTRA, VITRAL, MAPA, LONA, CONTRATO, GRAVADOR, CHAVE, N_OBJETOS };
   Objeto naMao() const { return item; }
   static constexpr int MAX_ITENS = 8;
   /** Objetos no chão da etapa `coletar`. */
   int itens(Objeto &tipo) const { tipo = cur.objeto; return iniciada && pausa <= 0 && cur.tipo == COLETAR && cur.fixo ? cur.n : 0; }
   bool itemNoChao(int k, float &x, float &z) const { x = itX[std::size_t(k)]; z = itZ[std::size_t(k)]; return !pego[std::size_t(k)]; }
   /** Etapa `voo`: pontos no céu, em volta do lugar (x, z e quanto acima do chão). `atual` = o próximo. */
-  int pontosCeu(int &atual) const { atual = ponto; return iniciada && pausa <= 0 && cur.tipo == VOO && cur.fixo ? cur.n : 0; }
+  int pontosCeu(int &atual) const { atual = ponto; return iniciada && pausa <= 0 && cur.tipo == VOO && cur.fixo && ponto < cur.n ? cur.n : 0; }
   void pontoCeu(int k, float &x, float &z, float &alto) const { x = itX[std::size_t(k)]; z = itZ[std::size_t(k)]; alto = cur.alto; }
+  /** Avião em fuga (etapa `voo` com `presa`): voa em volta do lugar e, passados os anéis, pousa e fica lá até a missão acabar. `alto`: m acima do chão. */
+  struct Aviao { bool ha = false, noChao = false; float x = 0, z = 0, alto = 0, yaw = 0, tombo = 0; };
+  const Aviao &aviao() const { return av; }
+  /** Chuva que a missão pede (0..1), ou -1 (o tempo de sempre). */
+  float chuva() const { return iniciada ? chuvaMissao : -1.f; }
+  /** Mesa posta no encontro atual: quem está presente senta em volta (o anfitrião fica de pé). */
+  bool mesa() const { return iniciada && pausa <= 0 && cur.tipo == FALAR && cur.mesa && cur.fixo; }
   /** A missão empresta o avião da escola de voo? */
   bool emprestaAviao() const { return iniciada && pausa <= 0 && cur.tipo == VOO; }
   /** A fuga atual pede outro carro (e ele ainda não trocou). */
@@ -112,6 +119,8 @@ public:
   bool (*pontoNaCalcada)(void *ud, float x, float z, float maxDist, float &ox, float &oz, float &rumo) = nullptr;
   /** Ponto a pé mais perto de (x,z) onde não há calçada (trilha da serra): na beira do caminho ou, sem caminho, o próprio chão. false = o mapa dali ainda não chegou. */
   bool (*pontoNaTrilha)(void *ud, float x, float z, float maxDist, float &ox, float &oz, float &rumo) = nullptr;
+  /** Terreno plano e vazio perto de (x, z): onde o avião em fuga desce. */
+  bool (*terrenoLivre)(void *, float x, float z, float &ox, float &oz, float &rumo) = nullptr; void *terrenoUd = nullptr;
   /** Decisão guardada da missão `idm` (1, 2...) ou 0. */
   int decisao(const char *idm) const;
   /** Id da missão m no roteiro ("" se não existe) e o índice de um id (-1 se não existe): é o que vai no jogo salvo. */
@@ -136,6 +145,8 @@ public:
   float ligacaoT = 0;              // segundos restantes da caixa de ligação
   bool marcador(float &x, float &z) const; // destino atual (GPS)
   bool terminou() const { return fim; }
+  static constexpr float TELA_FINAL_S = 40.f;
+  bool telaFinal() const { return fim && telaFinalT > 0; } // os números da partida, por um tempo; depois a tela fica livre
   /** Opções da etapa de escolha (vazio se a etapa atual não for escolha). */
   const std::vector<std::string> &opcoes() const { static const std::vector<std::string> vazio; return iniciada && pausa <= 0 && cur.tipo == ESCOLHA ? cur.opcoes : vazio; }
   bool emPausa() const { return pausa > 0; }
@@ -170,6 +181,8 @@ private:
     int rivais = 0, agressores = 0;                     // corrida · escoltar e despistar
     bool freia = false, troca = false, trilha = false;  // corrida: o rival para antes da chegada · fugir: só trocando de carro · falar e coletar: sem calçada
     float alto = 0;                                     // voo: m acima do chão
+    bool presa = false, mesa = false;                   // voo: atrás de um avião em fuga · falar: mesa do café no lugar
+    std::vector<int> fila;                              // escoltar: CarType de cada veículo (senão, todos `carro`)
   };
   void startMissao(MissionCmd &cmd, EventBus<> &bus);
   void startEtapa(MissionCmd &cmd, EventBus<> &bus);
@@ -188,7 +201,11 @@ private:
   bool naRua() const { return !cur.trilha && cur.tipo != COLETAR && cur.tipo != VOO && !(cur.tipo == FALAR && cur.distancia <= PERTO_M); }
   void localizarEncontro(const MissionCtx &c);
   void localizarNaTrilha(const MissionCtx &c);
-  void atualizarVoo(const MissionCtx &c, MissionCmd &cmd, EventBus<> &bus, const char *tempo);
+  void atualizarVoo(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus, const char *tempo);
+  void moverAviao(const MissionCtx &c, float dt);
+  void campo(const char *nome); // deixa na pilha o campo da etapa; função no roteiro = o valor que ela devolve
+  Aviao av; float avA = 0, avCx = 0, avCz = 0, chuvaMissao = -1;     // ângulo e centro da volta
+  float pousoT = -1, pousoS = 0, pX0 = 0, pZ0 = 0, pA0 = 0, pX = 0, pZ = 0, pYaw = 0; // pouso: relógio e duração (s) · de onde vem · onde toca e o rumo da pista
   void atualizarTroca(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus, const char *tempo); // fugir trocando de carro
   // ---- carros da missão (MissoesCarros.cpp) ----
   enum class Carro { VIVO, PEDIR, ESPERA, SUMIU };
@@ -232,7 +249,7 @@ private:
   char objBuf[192] = "";
   float t = 0, hold = 0, dano = 0, pausa = 0;
   int ponto = 0, corridas0 = 0;
-  bool fim = false, iniciada = false, falhou = false, concluir = false;
+  float telaFinalT = 0; bool fim = false, iniciada = false, falhou = false, concluir = false;
   float dinheiroPendente = 0; int procuradoPendente = -1; // pedidos feitos de dentro do Lua
   static Missions *self; // as funções do Lua chegam aqui (uma instância por jogo)
 };

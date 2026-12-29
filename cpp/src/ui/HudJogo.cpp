@@ -144,7 +144,7 @@ void desenhar(const Ctx &c) {
   if (taxi.linha()[0]) { const float lw = Hud::largura(FR, taxi.linha(), 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, taxi.linha(), 28, yEsq + 6, 16, Color{255, 240, 120, 255}, false); yEsq += 38; }
   if (temMarc) { const char *d = TextFormat("Destino: %.0f m", std::hypot(marcX - pp.x, marcZ - pp.z)); const float lw = Hud::largura(FR, d, 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, d, 28, yEsq + 6, 16, Color{255, 200, 120, 255}, false); }
   // missão: título + objetivo (topo, centro, abaixo do relógio)
-  if (temMissoes && (!cel || missoes.terminou())) {
+  if (temMissoes && (missoes.terminou() ? missoes.telaFinal() : !cel)) {
     const char *ti = missoes.terminou() ? "FIM — Auto Theft Jundiaí" : TextFormat("Missão %d/%d · %s", std::min(missoes.missao() + 1, missoes.total()), missoes.total(), missoes.titulo());
     const float lw = std::fmax(Hud::largura(FB, ti, 20), Hud::largura(FR, missoes.objetivo(), 16)) + 40;
     if (!cel) {
@@ -152,15 +152,16 @@ void desenhar(const Ctx &c) {
       Hud::textoCentro(FB, ti, W / 2.f, 57 + desceRadio, 20, Color{255, 212, 0, 255});
       Hud::textoCentro(FR, missoes.objetivo(), W / 2.f, 84 + desceRadio, 16, RAYWHITE);
     }
-    const auto &op = missoes.opcoes();
-    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - 300, 122 + desceRadio + k * 40.f, 600, 34, 190); opcao(W / 2.f - 300, 122 + desceRadio + k * 40.f, 600, 34); Hud::texto(FR, op[k].c_str(), W / 2.f - 286, 129 + desceRadio + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
+    const auto &op = missoes.opcoes(); float lo = 600; if (!cel) for (const auto &o : op) lo = std::fmin(W - 40.f, std::fmax(lo, Hud::largura(FR, o.c_str(), 18) + 28));
+    for (std::size_t k = 0; !cel && k < op.size(); ++k) { Hud::cartao(W / 2.f - lo / 2, 122 + desceRadio + k * 40.f, lo, 34, 190); opcao(W / 2.f - lo / 2, 122 + desceRadio + k * 40.f, lo, 34); Hud::texto(FR, op[k].c_str(), W / 2.f - lo / 2 + 14, 129 + desceRadio + k * 40.f, 18, Color{255, 230, 160, 255}, false); }
     if (missoes.terminou()) { // tela final
+      const int final = missoes.decisao("dono_da_cidade");
       Hud::cartao(W / 2.f - 290, 130, 580, 220, 215);
       Hud::textoCentro(FB, "Você zerou Auto Theft Jundiaí!", W / 2.f, 148, 28, Color{255, 212, 0, 255});
       Hud::textoCentro(FR, TextFormat("Tempo: %d min  ·  Ganhou: %s", int(missoes.tempoTotal / 60), Hud::reais(missoes.ganho)), W / 2.f, 200, 18, RAYWHITE);
       Hud::textoCentro(FR, TextFormat("Batidas: %d  ·  Atropelamentos: %d  ·  Prisões: %d", missoes.batidas, missoes.atropelamentos, missoes.prisoes), W / 2.f, 230, 18, RAYWHITE);
       Hud::textoCentro(FR, TextFormat("Lugares do Guia visitados: %d/%d  ·  Corridas de táxi: %d", nVisitados, int(guia.lugares.size()), taxi.corridas), W / 2.f, 260, 18, RAYWHITE);
-      Hud::textoCentro(FR, "Modo livre: continue explorando Jundiaí", W / 2.f, 306, 16, LIGHTGRAY);
+      Hud::textoCentro(FR, final == 1 ? "A cidade é de todo mundo. Modo livre: continue explorando Jundiaí" : final == 2 ? "A empresa é sua. Modo livre: continue explorando Jundiaí" : "Modo livre: continue explorando Jundiaí", W / 2.f, 306, 16, LIGHTGRAY);
     }
   }
   // cartão da direita: ligação da missão ou curiosidade do Guia

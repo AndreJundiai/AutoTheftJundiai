@@ -32,7 +32,7 @@ bool Economia::carregar(const std::string &arquivo) {
 
 void Economia::aplicarEscolhas(int (*decisao)(void *, const char *), void *quem) {
   for (Negocio &g : negocios) g.preco = g.base;
-  for (const Escolha &e : escolhas) if (const int d = decisao(quem, e.missao.c_str()); d == 1 || d == 2) for (const int k : e.itens) negocios[std::size_t(k)].preco = std::round(negocios[std::size_t(k)].base * e.fator[std::size_t(d - 1)] / 50.f) * 50.f;
+  for (const Escolha &e : escolhas) if (const int d = decisao(quem, e.missao.c_str()); d == 1 || d == 2) for (const int k : e.itens) negocios[std::size_t(k)].preco = std::round(negocios[std::size_t(k)].preco * e.fator[std::size_t(d - 1)] / 50.f) * 50.f;
 }
 
 Economia::Compra Economia::melhorar(int veiculo, Peca p, float &dinheiro, bool liberado) {

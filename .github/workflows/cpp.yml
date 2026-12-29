@@ -43,6 +43,8 @@ jobs:
           - { parte: missoes-d, filtro: '^missoes_(23-|sem_defesa_)' }
           - { parte: missoes-e, filtro: '^missoes_(26|29|37)-' }
           - { parte: missoes-f, filtro: '^missoes_(32|35)-' }
+          - { parte: missoes-g, filtro: '^missoes_(39|42)-' }
+          - { parte: missoes-h, filtro: '^missoes_(45|48)-' }
     steps:
       - uses: actions/checkout@v4
       - name: Dependências (X11/OpenGL, curl, zlib, tela virtual)

@@ -607,6 +607,8 @@ int main(int argc, char **argv) {
     };
     missoes.pontoNaCalcada = [](void *ud, float x, float z, float maxDist, float &ox, float &oz, float &r) { return static_cast<const RoadGraph *>(ud)->naCalcada(x, z, maxDist, ox, oz, r); };
     static const Streamer *chaoDaTrilha = nullptr; chaoDaTrilha = mapa.get();
+    static const Physics *fisicaDaObra = nullptr; fisicaDaObra = &phys;
+    missoes.terrenoLivre = [](void *, float x, float z, float &ox, float &oz, float &r) { const double t0 = GetTime(); const bool ok = chaoDaTrilha && Campo::faixaLivre(*chaoDaTrilha, *fisicaDaObra, x, z, ox, oz, r); TraceLog(LOG_INFO, "ATJ: terreno para pouso: %s em %.1f ms", ok ? "achou" : "nao ha", (GetTime() - t0) * 1000.0); return ok; };
     missoes.pontoNaTrilha = [](void *ud, float x, float z, float maxDist, float &ox, float &oz, float &r) { if (chaoDaTrilha && !chaoDaTrilha->ready(x, z)) return false; if (!static_cast<const RoadGraph *>(ud)->naBeira(x, z, maxDist, ox, oz, r)) { ox = x; oz = z; r = 0; } return true; };
   }
   Peds pedestres; pedestres.init();
@@ -1382,7 +1384,7 @@ int main(int argc, char **argv) {
       else if (te == 12 && ee.estado == Estado::APE) { float mx, mz; if (missoes.marcador(mx, mz)) { player.teleport(RVec3(mx, mapa->height(mx, mz) + 0.4f, mz)); segurarT = 0.25f; } }
       else if (te == 12 && meu) in.pressE = true;
       else if (te == 13 && missaoCarro(0) >= 0 && (fugaT += dt) > 3.f) { missoes.pularEtapa(); fugaT = 0; } // o trajeto inteiro levaria minutos no teste
-      else if (te == 7) tecla = 2; // escolhe ficar com a maleta (cobre a fuga + esconderijo)
+      else if (te == 7) { static const char *op = std::getenv("ATJ_ESCOLHA"); tecla = op ? std::atoi(op) : 2; } // escolhe ficar com a maleta (cobre a fuga + esconderijo)
     }
 
     // ---- --fotos-lugares: leva o carro até cada lugar do Guia, espera o bloco carregar e fotografa do alto ----
@@ -1899,7 +1901,7 @@ int main(int argc, char **argv) {
       }
     }
     // teste: perseguição — câmera do alto mostrando a viatura mais perto e o jogador
-    bool fotoPolicia = false;
+    bool fotoPolicia = false; static int fotoAviao = 0;
     if (testeMapa && !semDesenho && tPerseg > 0 && !shotPolicia && transito.police() > 0 && transito.nearestPolice(foco.x, foco.z) < 45.f) {
       int k = -1; float bd = 1e9f;
       for (int i = 0; i < Traffic::N; ++i) if (transito.act[i] && transito.cop[i]) { const float d = std::hypot(transito.x[i] - foco.x, transito.z[i] - foco.z); if (d < bd) { bd = d; k = i; } }
@@ -1908,6 +1910,11 @@ int main(int argc, char **argv) {
         const Vector3 mid{(transito.x[k] + foco.x) * 0.5f, transito.y[k], (transito.z[k] + foco.z) * 0.5f};
         cam.target = mid; cam.position = {mid.x + 14, mid.y + 11, mid.z + 14};
       }
+    }
+    if (testeMissoes && temMissoes && missoes.aviao().ha) if (const char *e = std::getenv("ATJ_OLHO"); e && std::strcmp(e, "aviao") == 0) { // teste: de perto, o avião em fuga
+      const auto &a = missoes.aviao(); const float ay = alturaPiso(&piso, a.x, a.z) + a.alto;
+      cam.target = {a.x, ay + 1.5f, a.z}; cam.position = {a.x + std::sin(a.yaw + 0.7f) * 24.f, std::max(ay + 5.f, alturaPiso(&piso, a.x + std::sin(a.yaw + 0.7f) * 24.f, a.z + std::cos(a.yaw + 0.7f) * 24.f) + 2.f), a.z + std::cos(a.yaw + 0.7f) * 24.f};
+      static int feitas = 0; static float desde = simT; const int quer = a.noChao ? 2 : 1; if (feitas < quer && (a.noChao || simT > desde + 3.f) && std::hypot(a.x - foco.x, a.z - foco.z) < 1500.f) { feitas = quer; fotoAviao = quer; }
     }
     { // teste: câmera parada em ATJ_OLHO=x,z,altura,giro,inclinação (metros e graus) — comparar o mesmo lugar antes e depois
       static float v[5]; static int nv = -1;
@@ -2005,6 +2012,7 @@ int main(int argc, char **argv) {
     // ---- hora do dia → cores do céu, do sol e da luz ambiente (Timecyc, sem alocar) ----
     if (!teste && !horaFixa) { hora += dt / 120.f * shopping.cine.relogio(); if (hora >= 24.f) { hora -= 24.f; ++dia; } }
     clima.atualizar(float(dia) * 24.f + hora, teste || horaFixa ? 0.f : dt / 120.f);
+    clima.pedir(temMissoes && !cidade ? missoes.chuva() : -1.f, dt);
     const float trovao = clima.tempestade(dt, efeitosReduzidos);
     Timecyc::Amostra tc = Timecyc::sample(hora); clima.colorir(tc);
     const bool naCabine = rig.modo == CameraRig::DENTRO && ee.estado == Estado::DIRIGINDO, abrigado = salas.ativa() || shopping.abriga(cam.position) || interiores.dentroDe() != nullptr || (dom.pronto() && domPose.noPredio(cam.position.x, cam.position.z));
@@ -2341,9 +2349,10 @@ int main(int argc, char **argv) {
     if (roteiroCaso.ligado && roteiroCaso.pronta) { screenshot(saida, roteiroCaso.foto); roteiroCaso.pronta = false; fotoNoQuadro = true; }
     if (lugares.pronta) { screenshot(saida, lugares.foto); lugares.pronta = false; fotoNoQuadro = true; }
     if (fotoEtapa) { screenshot(saida, TextFormat("etapa-%02d-%d.png", missoes.missao() + 1, missoes.etapa())); fotoNoQuadro = true; }
+    if (fotoAviao) { screenshot(saida, TextFormat("aviao-%d.png", fotoAviao)); fotoAviao = 0; fotoNoQuadro = true; }
     if (testeMissoes && missoes.cena()) { // uma foto por fala de cada conversa da história
       static int fm = -1, fe = -1, fl = -1; const Dialogo &d = *missoes.cena();
-      if (d.tempo() > 1.2f && (fm != missoes.missao() || fe != missoes.etapa() || fl != d.linha()) && d.linha() < 2) { fm = missoes.missao(); fe = missoes.etapa(); fl = d.linha(); screenshot(saida, TextFormat("cena-%02d-%d-%d.png", fm + 1, fe, fl)); fotoNoQuadro = true; }
+      if (d.tempo() > 1.2f && (fm != missoes.missao() || fe != missoes.etapa() || fl != d.linha()) && (d.linha() < 2 || missoes.mesa())) { fm = missoes.missao(); fe = missoes.etapa(); fl = d.linha(); screenshot(saida, TextFormat("cena-%02d-%d-%d.png", fm + 1, fe, fl)); fotoNoQuadro = true; }
     }
     if (fotoPessoaAgora) { screenshot(saida, TextFormat("pessoas-%d.png", fotoPessoa++)); fotoNoQuadro = true; }
     if (fotoIntAgora) { screenshot(saida, TextFormat("interior-%d.png", fotoInt++)); fotoNoQuadro = true; }

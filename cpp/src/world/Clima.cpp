@@ -67,12 +67,18 @@ void Clima::descarregar() {
 void Clima::fixar(float c) { fixo = c; if (c >= 0) { chuva_ = std::min(c, 1.f); molhado_ = c > 0 ? std::min(1.f, 0.45f + c) : 0.f; } }
 
 void Clima::atualizar(float horas, float dtHoras) {
-  if (fixo >= 0) return;
+  if (fixo >= 0 || pediu) return;
   const float alvo = doBloco(int(std::floor(horas / 3.f)));
   const float passo = dtHoras * 2.5f; // ~25 min de jogo para fechar o tempo
   chuva_ += std::clamp(alvo - chuva_, -passo, passo);
   const float m = chuva_ > 0.02f ? std::min(1.f, 0.45f + chuva_) : 0.f;
   molhado_ += std::clamp(m - molhado_, -dtHoras * 0.7f, dtHoras * 4.f); // molha rápido, seca em ~1 h 30
+}
+
+void Clima::pedir(float c, float dt) {
+  if (c < 0) { if (pediu) { pediu = false; if (fixo >= 0) fixar(fixo); } return; }
+  pediu = true; const float passo = dt / 12.f, m = c > 0 ? std::min(1.f, 0.45f + c) : 0.f;
+  chuva_ += std::clamp(c - chuva_, -passo, passo); molhado_ += std::clamp(m - molhado_, -passo, passo);
 }
 
 float Clima::tempestade(float dt, bool semClarao) {

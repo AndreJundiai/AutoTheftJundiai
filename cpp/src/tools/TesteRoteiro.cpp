@@ -19,7 +19,7 @@
 namespace {
 constexpr float DT = 1.f / 30.f;
 const char *ROTEIRO = R"(
-personagens = { ana = { nome = "Ana", modelo = "lu" } }
+personagens = { ana = { nome = "Ana", modelo = "lu" }, rui = { nome = "Rui", modelo = "rafa" } }
 missoes = {
   { id = "a", titulo = "A", etapas = {
     { tipo = "falar", com = "ana", lugar = "casa", da = "maleta", falas = { { "ana", "Oi." } } },
@@ -38,6 +38,10 @@ missoes = {
   { id = "h", titulo = "H", etapas = { { tipo = "escoltar", lugar = "longe", carro = "trator", n = 6, agressores = 1, texto = "h" } } },
   { id = "i", titulo = "I", etapas = { { tipo = "seguir", lugar = "longe", veiculo = "moto", texto = "i" } } },
   { id = "j", titulo = "J", etapas = { { tipo = "coletar", objeto = "amostra", n = 3, distancia = 80, trilha = true, texto = "j" } } },
+  { id = "k", titulo = "K", chuva = 0.7, etapas = { { tipo = "falar", com = function() return "ana" end, lugar = "casa", mesa = true, juntos = function() if decisoes.a == 1 then return { "rui" } end return {} end,
+      falas = function() return { { "ana", "a" .. tostring(decisoes.a) } } end, texto = "k" } } },
+  { id = "l", titulo = "L", etapas = { { tipo = "escoltar", lugar = "longe", frota = function() return decisoes.a == 1 and { "trator", "moto", "taxi", "caminhao", "hatch", "picape", "sedan", "trator", "trator", "trator" } or { "caminhao" } end, agressores = 1, texto = "l" } } },
+  { id = "m", titulo = "M", etapas = { { tipo = "voo", presa = true, lugar = "longe", n = 1, distancia = 400, raio = 60, alto = 90, texto = "m" } } },
 }
 function __escolher(m, si, k) end
 )";
@@ -113,20 +117,41 @@ int testeRoteiro(const char *roteiroReal) {
     conf("roteiro: o rival que freia nunca chega", !passo(300, [&](const MissionCmd &) { return m.falhas > f3; }) && m.missao() == 6, m.falhas - f3);
     c.px = 900; c.pz = 0; passo(0.2f, [](const MissionCmd &) { return false; }); c.px = 0; conf("roteiro: passou por ele e ganhou", passo(5, [&](const MissionCmd &) { return m.missao() == 7; }), m.missao());
     c = {}; c.dirigindo = true; c.px = 100; int tratores = 0; bool ataca = false; m.comecarEm(7);
-    passo(12, [&](const MissionCmd &q) { for (int k = 0; k < MissionCtx::FROTA; ++k) { const auto &w = q.novo[std::size_t(k)]; if (w.papel == PapelCarro::COMBOIO && w.tipo == int(CarType::TRATOR)) { ++tratores; c.carroOk[std::size_t(k)] = true; c.carroX[std::size_t(k)] = 120.f + 13.f * float(k); } ataca |= k >= 6 && w.papel == PapelCarro::AGRESSOR; } return false; });
+    passo(12, [&](const MissionCmd &q) { for (int k = 0; k < MissionCtx::FROTA; ++k) { const auto &w = q.novo[std::size_t(k)]; if (w.papel == PapelCarro::COMBOIO && w.tipo == int(CarType::TRATOR)) { ++tratores; c.carroOk[std::size_t(k)] = true; c.carroX[std::size_t(k)] = 120.f + 13.f * float(k); } ataca |= k >= MissionCtx::FROTA - 2 && w.papel == PapelCarro::AGRESSOR; } return false; });
     conf("roteiro: fila de seis tratores e quem fura", tratores == 6 && ataca, tratores);
     c = {}; c.dirigindo = true; m.comecarEm(8); int moto = -1; passo(4, [&](const MissionCmd &q) { if (q.novo[0].papel != PapelCarro::NENHUM) moto = q.novo[0].tipo; return moto >= 0; });
     conf("roteiro: seguir usa o veiculo pedido", moto == int(CarType::MOTO), moto);
     m.pontoNaTrilha = [](void *, float x, float z, float, float &ox, float &oz, float &r) { ox = x + 1; oz = z; r = 0; return true; }; c = {}; m.pontoNaCalcada = [](void *, float, float, float, float &, float &, float &) { return false; };
     m.comecarEm(9); passo(3, [](const MissionCmd &) { return false; }); Missions::Objeto tipo; conf("roteiro: coleta na trilha, sem calcada", m.itens(tipo) == 3 && tipo == Missions::AMOSTRA, m.itens(tipo));
     m.definirDecisoes("x:1,a:1,b:-3"); conf("roteiro: decisoes do salvo (id estranho cai)", m.decisoes() == "a:1", long(m.decisoes().size()));
+    // ---- campos por decisão, chuva, mesa, carreata e avião em fuga (missões 39 a 50) ----
+    m.pontoNaCalcada = [](void *, float x, float z, float, float &ox, float &oz, float &r) { ox = x; oz = z; r = 0; return true; };
+    const auto nada = [](const MissionCmd &) { return false; };
+    c = {}; c.px = 30; m.comecarEm(10); passo(2, nada); conf("roteiro: juntos por funcao, com a mesa posta", m.presentes().size() == 2 && m.mesa(), long(m.presentes().size()));
+    conf("roteiro: a missao pede chuva", m.chuva() > 0.69f && m.chuva() < 0.71f, long(m.chuva() * 100));
+    c.px = 0; passo(1, nada); conf("roteiro: a fala muda com a decisao", m.cena() && m.cena()->atual().texto == "a1", m.cena() ? 1 : 0);
+    m.definirDecisoes("a:2"); m.comecarEm(10); c.px = 30; passo(2, nada); conf("roteiro: outra decisao, outros presentes", m.presentes().size() == 1, long(m.presentes().size()));
+    m.definirDecisoes("a:1"); c = {}; c.dirigindo = true; c.px = 100; m.comecarEm(11); int fila = 0, motos = 0, taxis = 0; conf("roteiro: sem chuva na missao seguinte", m.chuva() < 0, 1);
+    passo(20, [&](const MissionCmd &q) { for (std::size_t k = 0; k < std::size_t(MissionCtx::FROTA); ++k) if (const auto &w = q.novo[k]; w.papel == PapelCarro::COMBOIO) { ++fila; motos += w.tipo == int(CarType::MOTO); taxis += w.tipo == int(CarType::TAXI); c.carroOk[k] = true; c.carroX[k] = 120.f + 13.f * float(k); } return false; });
+    conf("roteiro: carreata de dez veiculos diferentes", fila == 10 && motos == 1 && taxis == 1, fila);
+    m.pontoNaTrilha = [](void *, float x, float z, float, float &ox, float &oz, float &r) { ox = x + 20; oz = z; r = 0; return true; };
+    c = {}; c.voando = true; c.altura = 90; c.px = 100; m.comecarEm(12); passo(5, nada); const float x0 = m.aviao().x, z0 = m.aviao().z; passo(2, nada);
+    const float andou = std::hypot(m.aviao().x - x0, m.aviao().z - z0); conf("roteiro: o aviao em fuga voa sem parar", m.aviao().ha && !m.aviao().noChao && andou > 50 && andou < 140, long(andou));
+    m.pontoCeu(0, ax, az, alto); c.px = ax; c.pz = az; passo(0.2f, nada); conf("roteiro: passou o ultimo anel, ele desce", m.missao() == 12 && m.pontosCeu(at) == 0, m.missao());
+    conf("roteiro: pousou, no chao e parado", passo(16, [&](const MissionCmd &) { return m.aviao().noChao; }) && m.aviao().alto < 0.1f, long(m.aviao().alto));
+    conf("roteiro: fim da perseguicao aerea", passo(8, [&](const MissionCmd &) { return m.terminou(); }), m.missao());
+    conf("roteiro: tela final aparece e depois libera a tela", m.telaFinal() && !passo(Missions::TELA_FINAL_S + 1, nada) && !m.telaFinal(), 1);
   }
   Missions m(guia, lugares); conf("historia: carrega", m.load(roteiroReal), m.total());
-  for (const char *dec : {"", "na_cola:1,segunda_lista:1,vindima:1", "na_cola:2,segunda_lista:2,vindima:2"}) {
+  for (const char *dec : {"", "na_cola:1,segunda_lista:1,vindima:1", "na_cola:2,segunda_lista:2,vindima:2",
+                          "na_cola:1,segunda_lista:1,vindima:1,perdoar:1,dono_da_cidade:1", "na_cola:1,segunda_lista:2,vindima:2,perdoar:2,dono_da_cidade:2"}) {
     m.definirDecisoes(dec); int faltam = 0;
     for (int k = 0; k < m.total(); ++k) { std::string t, d; m.diario(k, t, d); if (t.empty() || d.size() < 20) { ++faltam; std::printf("  sem diario: %s\n", m.id(k)); } }
     conf("historia: diario de todas as missoes", faltam == 0 && m.decisoes() == dec, faltam);
   }
-  m.comecarEm(m.total()); conf("historia: Ze acompanha no modo livre", m.terminou() && m.acompanhante() >= 0 && m.missao() == m.total(), m.acompanhante());
+  m.definirDecisoes("segunda_lista:1,perdoar:2,dono_da_cidade:1"); m.comecarEm(m.total()); conf("historia: Ze mandado embora nao acompanha", m.acompanhante() < 0, m.acompanhante());
+  m.definirDecisoes("segunda_lista:1,perdoar:1,dono_da_cidade:1"); m.comecarEm(m.total()); conf("historia: Ze perdoado acompanha", m.acompanhante() >= 0, m.acompanhante());
+  m.definirDecisoes("segunda_lista:2,perdoar:1,dono_da_cidade:2"); m.comecarEm(m.total()); conf("historia: com a empresa, anda sozinho", m.acompanhante() < 0, m.acompanhante());
+  m.definirDecisoes("na_cola:2,segunda_lista:2,vindima:2"); m.comecarEm(m.total()); conf("historia: Ze acompanha no modo livre", m.terminou() && m.acompanhante() >= 0 && m.missao() == m.total(), m.acompanhante());
   return falhas;
 }

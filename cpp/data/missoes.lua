@@ -16,11 +16,12 @@
 --                                                     freia = o rival para de propósito antes da chegada
 --   perseguir   { ate = lugar | distancia, prazo }    um carro foge até o lugar: encoste nele e segure 2,5 s
 --                                                     (perseguir e seguir: veiculo = "moto"..., nome = "a moto", vel = m/s)
---   escoltar    { lugar | distancia, n, agressores }  de 1 a 6 veículos (caminhões ou `carro`) vão até o lugar: feche quem tentar encostar
+--   escoltar    { lugar | distancia, n, agressores }  de 1 a 10 veículos (caminhões, `carro` ou a lista `frota`) vão até o lugar: feche quem tentar encostar
 --   despistar   { agressores, max }                   carros (não a polícia) perseguem: abra `max` metros por 4 s
 --   fugir       { estrelas, prazo }                   a polícia chega com N estrelas: despiste todas; troca = ela procura o
 --                                                     CARRO: só acaba trocando de carro sem ninguém ver (`carro` = o que deixam perto)
---   voo         { lugar, n, distancia, raio, alto }   pilotar (a missão empresta o avião) por N anéis no céu, em volta do lugar
+--   voo         { lugar, n, distancia, raio, alto }   pilotar (a missão empresta o avião) por N anéis no céu, em volta do lugar;
+--                                                     presa = atrás de um avião em fuga, que no fim pousa num terreno dali
 --   taxi        { corridas }                          completar corridas de táxi (T dentro do táxi)
 --   escolha     { opcoes = { {texto, etapas}, ... } } o jogador escolhe (tecla 1 ou 2): as etapas da opção entram em seguida
 --   falar       { com, lugar | distancia, falas, da, tira, embarca, prazo }
@@ -28,6 +29,7 @@
 --                                                     falas = { {"quem", "texto", "gesto"}, ... }, quem = id ou "andre";
 --                                                     gesto = parado, acenar, apontar, comemorar, empurrar, pular, torcer;
 --                                                     da = objeto que o André recebe · tira = entrega o que tem na mão ·
+--                                                     juntos = {ids} de quem só está ali · mesa = mesa do café: os presentes sentam em volta ·
 --                                                     embarca = quem conversou passa a acompanhar o André
 --   coletar     { objeto, n, distancia, prazo }       pegar N objetos 3D espalhados pelas calçadas em volta
 --                                                     (falar e coletar: trilha = true onde não há calçada, como na Serra)
@@ -38,11 +40,13 @@
 -- mão e o acompanhante que havia ali. Nenhuma falha recomeça a missão.
 -- `se = função` numa etapa: ela só existe se a função devolver verdadeiro. `ligacao` e `diario` podem ser função também.
 -- As escolhas ficam em `decisoes[<id da missão>] = 1 ou 2` e vão para o jogo salvo.
--- Objetos: maleta, sacola, caixa_uva, envelope, marmita, nota, agua, amostra, vitral, mapa.
+-- Objetos: maleta, sacola, caixa_uva, envelope, marmita, nota, agua, amostra, vitral, mapa, lona, contrato, gravador, chave.
+-- Qualquer texto, número ou lista de falas pode ser uma função, chamada quando a etapa começa (muda conforme as decisões).
+-- `chuva = 0..1` na missão fecha o tempo enquanto ela durar.
 -- Lugares: os ids do Guia (src/map/LugaresJundiai.json) ou os pontos de jogo "caixa" (caixa do Bela Vinha),
 -- "dom" (porta do Dom), "casa" (onde o André começa) e "aeroporto" (porta do terminal). A POSIÇÃO vem dos dados do mapa em tempo de execução.
 --
--- A história nasceu das 8 missões do jogo web e cresceu: 38 missões (roteiro das 50 em docs/roteiro-50-missoes.md) com personagens em 3D. O jogo salvo guarda o `id`
+-- A história nasceu das 8 missões do jogo web e cresceu: 50 missões (docs/roteiro-50-missoes.md) com personagens em 3D. O jogo salvo guarda o `id`
 -- da missão; `ordem_antiga` converte os salvos de antes (que só tinham o número).
 --
 -- Funções que o jogo oferece ao Lua (tabela `jogo`):
@@ -73,6 +77,10 @@ personagens = {
   angelo = { nome = "Seu Ângelo",      modelo = "angelo" },
   bia    = { nome = "Bia da vinícola", modelo = "multidao_36" },
   otavio = { nome = "Seu Otávio",      modelo = "multidao_33" },
+  capataz = { nome = "Encarregado da obra", modelo = "multidao_31" },
+  assessor = { nome = "Assessor do Prado", modelo = "multidao_35" },
+  amelia = { nome = "Dona Amélia, do cartório", modelo = "multidao_34" },
+  delegada = { nome = "Sargento Lívia", modelo = "tipo_policial_f" },
 }
 
 -- Jogos salvos antigos: missão de número N (a partir de 0) → id.
@@ -82,7 +90,26 @@ ordem_antiga = { "compras_no_dom", "recado", "entrega", "interceptacao", "corrid
 function vendeu_envelope() return decisoes.na_cola == 2 end
 function entregou_envelope() return not vendeu_envelope() end
 -- Quem anda com o André depois que a história acaba (id do personagem ou nil).
-function parceiro() if decisoes.segunda_lista == 2 then return "ze" end end
+function parceiro()
+  if decisoes.dono_da_cidade == 2 then return nil end -- ficou com a empresa: anda sozinho
+  if decisoes.segunda_lista == 2 or (decisoes.segunda_lista == 1 and decisoes.perdoar == 1) then return "ze" end
+end
+-- Quem entregava os passos do André ao Prado: o Zé, magoado, se o nome dele foi para o jornal; senão, o Rafa, endividado.
+function traidor() return decisoes.segunda_lista == 1 and "ze" or "rafa" end
+function foi_o_ze() return traidor() == "ze" end
+function perdoou() return decisoes.perdoar == 1 end
+function rasgou_cheque() return decisoes.vindima ~= 1 end
+-- Quem voa com o André na 49: o Rafa, se ainda estiver por perto; senão, a Nina.
+function copiloto() return (foi_o_ze() or perdoou()) and "rafa" or "nina" end
+-- Carreata da 47: cada pessoa ajudada no caminho põe o seu veículo na fila (de 4 a 10).
+function carreata()
+  local f = { "caminhao", "moto", "caminhao", "caminhao" }                                     -- Nivaldo, Nina e os motoristas
+  if rasgou_cheque() then for _, v in ipairs({ "trator", "picape", "trator" }) do f[#f + 1] = v end end -- a Lu e os produtores
+  if perdoou() then f[#f + 1] = "hatch" end                                                      -- quem traiu e foi perdoado
+  if decisoes.segunda_lista ~= 1 then f[#f + 1] = "sedan" end                                   -- o Zé, que nunca saiu do lado
+  if entregou_envelope() then f[#f + 1] = "taxi" end                                             -- a Marta e a imprensa
+  return f
+end
 
 -- Carga frágil: cada batida forte conta. Quem falha a missão é a etapa (`carga` = quantas ela aguenta).
 function carga_fragil(ev, forca, o_que, aguenta)
@@ -1238,6 +1265,461 @@ missoes = {
       { tipo = "esperar", segundos = 6, texto = "Mensagem da Marta: 'Achei o nome. Está no contrato da sua casa. Não conta para ninguém ainda.'" },
     },
     ao_concluir = function() if decisoes.vindima == 1 then jogo.dinheiro(1500) end end,
+  },
+  {
+    id = "chuva_de_granizo", titulo = "Chuva Forte", recompensa = 420, chuva = 1,
+    diario = "Levei lonas a quatro parreirais antes da tempestade acabar com a safra. No último, quem segurava a lona era o Nivaldo, com metade dos motoristas do Prado.",
+    ligacao = { de = "Lu da Uva", texto = "André, olha para o céu! Vem tempestade com granizo e as uvas estão no pé. As lonas ficaram espalhadas na rua com o vento. Me ajuda a cobrir tudo?" },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir à Rota da Uva" },
+      { tipo = "falar", com = "lu", lugar = "rota-vinho", texto = "Encontre a Lu na Rota da Uva",
+        falas = {
+          { "lu", "O vento levou as lonas! Quatro parreirais e nenhuma cobertura.", "apontar" },
+          { "andre", "Quanto tempo a gente tem?" },
+          { "lu", "Até a primeira pedra de gelo cair. Corre, que a pista está um sabão!", "empurrar" },
+        } },
+      { tipo = "coletar", objeto = "lona", n = 4, distancia = 55, prazo = 260, da = "lona", texto = "Junte as lonas que o vento levou" },
+      { tipo = "falar", com = "angelo", distancia = 170, prazo = 300, da = "lona", texto = "1º parreiral: leve a lona ao seu Ângelo",
+        falas = {
+          { "angelo", "Segura essa ponta, moço! Não, a outra. A outra ponta!", "apontar" },
+          { "andre", "Lona tem quatro pontas, seu Ângelo." },
+          { "angelo", "Na minha idade eu só enxergo duas.", "torcer" },
+        } },
+      { tipo = "falar", com = "bia", distancia = 190, prazo = 260, da = "lona", texto = "2º parreiral: leve a lona à Bia",
+        falas = {
+          { "bia", "Prende ali! Se voar, eu voo junto!", "pular" },
+          { "andre", "Pronto. Faltam dois." },
+          { "bia", "Vai, vai! O seu Otávio está cobrindo uva com guarda-chuva!", "apontar" },
+        } },
+      { tipo = "falar", com = "otavio", distancia = 190, prazo = 260, da = "lona", texto = "3º parreiral: leve a lona ao seu Otávio",
+        falas = {
+          { "otavio", "Trinta e dois guarda-chuvas. Cobri três cachos.", "torcer" },
+          { "andre", "Agora cobre o resto com isto." },
+          { "otavio", "O último parreiral é o da Lu. Já tem gente lá, mas eu não conheço ninguém.", "apontar" },
+        } },
+      { tipo = "falar", com = "nivaldo", distancia = 200, prazo = 280, tira = true, juntos = { "cida", "vitor" }, texto = "4º parreiral: descubra quem está no da Lu",
+        falas = {
+          { "nivaldo", "Chegou a última! Estica, pessoal! No três!", "comemorar" },
+          { "andre", "Nivaldo? O que vocês estão fazendo aqui?" },
+          { "nivaldo", "O Prado mandou a gente buscar máquina na Serra. A gente errou o caminho. De propósito.", "parado" },
+          { "cida", "Metade da firma está aqui. A outra metade está sem sinal.", "apontar" },
+          { "andre", "Isso vale mais que a safra." },
+        } },
+    },
+  },
+  {
+    id = "descida_da_serra", titulo = "Descida da Serra", recompensa = 440, chuva = 0.8,
+    diario = "O encarregado da obra fugiu com os documentos e eu fechei o carro dele na descida, debaixo de chuva. A inauguração é em uma semana, e eu estou na lista de convidados.",
+    ligacao = { de = "Inês, guarda-parque", texto = "André, a chuva parou as máquinas e a obra ficou vazia! Só sobrou o encarregado, pondo caixas no carro. Se ele descer com os papéis, acabou a prova. Vem!" },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir à Serra do Japi" },
+      { tipo = "falar", com = "ines", lugar = "serra-japi", trilha = true, texto = "Encontre a Inês na Serra",
+        falas = {
+          { "ines", "Ele acabou de sair! Caixa no banco de trás, nem fechou a porta direito.", "apontar" },
+          { "andre", "E o carro dele?" },
+          { "ines", "Uma picape. A pista está molhada: freia antes da curva, não dentro dela.", "parado" },
+        } },
+      { tipo = "entrar_carro", texto = "Volte para o carro" },
+      { tipo = "perseguir", distancia = 900, veiculo = "picape", nome = "a picape", vel = 13, prazo = 280, texto = "Feche a picape do encarregado na descida",
+        conversa = {
+          { "ines", "Cuidado com quati na pista!" },
+          { "andre", "Tem quati na pista?" },
+          { "ines", "Agora não. Mas eles sabem que você está vindo." },
+        } },
+      { tipo = "falar", com = "capataz", distancia = 40, da = "envelope", texto = "Fale com o encarregado",
+        falas = {
+          { "capataz", "Eu só cumpro ordem! Leva tudo, leva! Só não conta que eu chorei.", "torcer" },
+          { "andre", "Licença, planta, nota... e um convite?" },
+          { "capataz", "A inauguração é sábado. Festa de gala. O senhor está na lista.", "apontar" },
+          { "andre", "Eu? Na lista do Prado?" },
+          { "capataz", "É o primeiro nome. Em letra dourada.", "parado" },
+        } },
+      { tipo = "esperar", segundos = 6, texto = "Mensagem da Marta: 'Vai nessa festa, André. E compra um terno.'" },
+    },
+  },
+  -- ================= CAPÍTULO 5: DONO DA CIDADE (41 a 50) =================
+  {
+    id = "convite", titulo = "Terno e Gravata", recompensa = 440,
+    diario = "Fui à festa do Prado e conversei com cinco convidados. Quem assina os contratos é \"A. do Retiro\". Ele montou tudo no meu nome.",
+    ligacao = { de = "Marta, repórter", texto = "Hoje é a festa. Metade no Polytheama, metade no Solar do Barão. Eu não posso entrar, meu crachá era falso. Descobre quem assina os contratos. E sorri, André." },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao Centro" },
+      { tipo = "falar", com = "zelia", lugar = "polytheama", texto = "1º convidado: comece pela porta do Polytheama",
+        falas = {
+          { "zelia", "André! Que elegância. Parece até que vai casar ou ser preso.", "comemorar" },
+          { "andre", "Dona Zélia? A senhora foi convidada?" },
+          { "zelia", "Eu nunca sou convidada. Eu simplesmente como. Fala com aquele de óculos, ele sabe de tudo.", "apontar" },
+        } },
+      { tipo = "falar", com = "assessor", distancia = 45, texto = "2º convidado: fale com o assessor",
+        falas = {
+          { "assessor", "Senhor André! O homem dos contratos! Que honra.", "acenar" },
+          { "andre", "Que contratos?" },
+          { "assessor", "Ha! Discreto. O chefe disse que o senhor era assim. Os papéis estão no Solar.", "apontar" },
+        } },
+      { tipo = "falar", com = "otavio", lugar = "solar", texto = "3º convidado: vá ao Solar do Barão",
+        falas = {
+          { "otavio", "Vim avaliar o vinho da festa. É suco.", "torcer" },
+          { "andre", "Seu Otávio, quem cuida dos papéis aqui?" },
+          { "otavio", "Aquela senhora de pasta. É do cartório. Não ri desde a troca da moeda.", "apontar" },
+        } },
+      { tipo = "falar", com = "amelia", distancia = 45, da = "contrato", texto = "4ª convidada: fale com a senhora do cartório",
+        falas = {
+          { "amelia", "Reconheço firma há trinta anos. Esta eu reconheci duzentas vezes.", "parado" },
+          { "andre", "Posso ver? ...\"A. do Retiro\"." },
+          { "amelia", "O senhor André do Retiro. Dono da obra, das terras e das dívidas. Conhece?", "apontar" },
+          { "andre", "Todo dia no espelho. Mas essa letra não é minha." },
+          { "amelia", "Eu sei. A sua tem pressa. Esta aqui tem dinheiro.", "parado" },
+        } },
+      { tipo = "falar", com = "prado", distancia = 45, texto = "5º convidado: o dono da festa",
+        falas = {
+          { "prado", "Gostou da festa? Está no seu nome. Tudo está no seu nome.", "acenar" },
+          { "andre", "Você me escolheu desde a marmita." },
+          { "prado", "Escolhi antes. Sua casa era do meu antigo sócio, você nunca se perguntou por que o aluguel era tão barato?", "apontar" },
+          { "prado", "Amanhã sai a denúncia. Aproveite o suco.", "parado" },
+        } },
+    },
+  },
+  {
+    id = "procurado", titulo = "O Homem Mais Procurado", recompensa = 480,
+    diario = "A denúncia saiu com o meu nome e a cidade inteira me reconheceu. Escapei de quatro estrelas. Quem abriu o portão para eu me esconder foi o Bento, solto e arrependido.",
+    ligacao = { de = "Marta, repórter", texto = "André, saiu! Seu nome, sua foto, tudo. A foto é a da carteira, sinto muito. Me encontra no Paço antes que alguém te reconheça." },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao Paço Municipal" },
+      { tipo = "falar", com = "marta", lugar = "paco", texto = "Encontre a Marta no Paço",
+        falas = {
+          { "marta", "Eu tentei entregar o contrato. Sem o original, para eles o culpado é você.", "parado" },
+          { "andre", "Aquele guarda está olhando para mim." },
+          { "marta", "Todos os guardas estão olhando para você. CORRE!", "empurrar" },
+        } },
+      { tipo = "entrar_carro", texto = "Entre num carro, rápido!" },
+      { tipo = "fugir", estrelas = 4, prazo = 480, texto = "Toda a polícia da cidade! Despiste",
+        conversa = {
+          { "mae", "Filho, você está na televisão! Por que não penteou o cabelo?" },
+          { "andre", "Mãe, eu não fiz nada!" },
+          { "mae", "Eu sei. Se tivesse feito, tinha feito malfeito. Corre!" },
+        } },
+      { tipo = "falar", com = "bento", distancia = 160, texto = "Alguém abriu um portão. Esconda-se",
+        falas = {
+          { "bento", "Entra, entra! Rápido! Não me bate!", "acenar" },
+          { "andre", "Bento? Você me vendeu para o Cardim!" },
+          { "bento", "Vendi. Fui preso, saí e pensei bastante. Lá dentro não tem mais nada para fazer.", "torcer" },
+          { "bento", "Eu sei onde estão os papéis de verdade. Mas só conto para a sua mãe.", "parado" },
+          { "andre", "...Para a minha MÃE?" },
+        } },
+    },
+  },
+  {
+    id = "bento_volta", titulo = "O Preço do Bento", recompensa = 380,
+    diario = "O Bento só falava com a minha mãe. Foi ela quem ensinou ele a ler. Agora a gente sabe: o contrato original foi rasgado em seis e está escondido nas bancas do Mercadão.",
+    ligacao = { de = "Mãe", texto = "André, que história é essa de o Bentinho querer falar comigo? Passa em casa e me leva. Eu fiz bolo. Ele sempre gostou de bolo." },
+    etapas = {
+      { tipo = "falar", com = "mae", lugar = "casa", embarca = true, da = "marmita", texto = "Busque a sua mãe em casa",
+        falas = {
+          { "andre", "Bentinho, mãe? A senhora conhece o Bento?" },
+          { "mae", "Conheço desde que ele escrevia o próprio nome com três erros.", "comemorar" },
+          { "andre", "Bento só tem cinco letras." },
+          { "mae", "Pois é. Vamos.", "apontar" },
+        } },
+      { tipo = "entrar_carro", texto = "Leve a sua mãe de carro",
+        conversa = {
+          { "mae", "Eu dava aula de noite, na igreja do bairro. Ele sentava no fundo." },
+          { "andre", "A senhora nunca me contou isso." },
+          { "mae", "Você nunca perguntou de quem era a caligrafia bonita na geladeira." },
+        } },
+      { tipo = "falar", com = "bento", lugar = "ponte-torta", tira = true, desce = true, texto = "Encontre o Bento na Ponte Torta",
+        falas = {
+          { "mae", "Bentinho! Você emagreceu. Come.", "acenar" },
+          { "bento", "Dona Rosa... Eu li todos os livros que a senhora deixou. Até o de receita.", "torcer" },
+          { "mae", "Então agora lê para o meu filho onde está esse contrato.", "apontar" },
+          { "bento", "O Prado mandou queimar. Eu rasguei em seis e escondi no Mercadão, nas bancas. Papel velho lá ninguém olha.", "parado" },
+          { "andre", "Por que você não queimou?" },
+          { "bento", "A professora dizia que papel escrito não se joga fora.", "acenar" },
+        } },
+    },
+  },
+  {
+    id = "mercadao_lotado", titulo = "Mercadão Lotado", recompensa = 400,
+    diario = "Juntei cinco pedaços do contrato no Mercadão. O sexto estava com a Nina. Ela já tinha achado e estava esperando para ver em quem confiar.",
+    ligacao = { de = "Bento", texto = "André, corre! O Mercadão fecha mais cedo hoje e amanhã eles lavam tudo. São seis pedaços. Eu lembro de cinco bancas. A sexta... mudou de dono." },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao Mercadão" },
+      { tipo = "falar", com = "bento", lugar = "mercadao", texto = "Encontre o Bento no Mercadão",
+        falas = {
+          { "bento", "Banca do queijo, do peixe, da vassoura, da pimenta e do chapéu.", "apontar" },
+          { "andre", "Você escondeu contrato no peixe?" },
+          { "bento", "Ninguém procura duas vezes no peixe.", "parado" },
+        } },
+      { tipo = "coletar", objeto = "contrato", n = 5, distancia = 62, prazo = 300, texto = "Pegue os pedaços antes que as bancas fechem",
+        conversa = {
+          { "andre", "Este aqui está com cheiro de peixe." },
+          { "bento", "Eu avisei." },
+        } },
+      { tipo = "falar", com = "nina", distancia = 60, da = "contrato", texto = "Falta um. A última banca é da Nina?",
+        falas = {
+          { "nina", "Procurando isto? Achei faz uma semana, dentro de um capacete usado.", "apontar" },
+          { "andre", "Uma semana? E não me contou?" },
+          { "nina", "Alguém conta para o Prado tudo o que a gente faz. Eu quis ver quem vinha buscar.", "parado" },
+          { "andre", "E agora?" },
+          { "nina", "Agora eu sei que não é você. Só falta saber quem é.", "acenar" },
+        } },
+    },
+  },
+  {
+    id = "quem_entregou", titulo = "Quem Entregou", recompensa = 420,
+    diario = function()
+      if foi_o_ze() then return "Segui o carro que saiu da nossa reunião. Quem avisava o Prado era o Zé. Ele nunca me perdoou por ter entregado a folha com o nome dele." end
+      return "Segui o carro que saiu da nossa reunião. Quem avisava o Prado era o Rafa. Ele deve dinheiro de aposta e o Prado comprou a dívida."
+    end,
+    ligacao = { de = "Marta, repórter", texto = "Reunião no Jardim Botânico, todos juntos. Vou falar um plano falso em voz alta. Depois é só ver de quem é o carro que sai com pressa." },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao Jardim Botânico" },
+      { tipo = "falar", com = "marta", lugar = "jardim-botanico", juntos = { "nina", "lu", "nivaldo" }, texto = "Vá à reunião no Jardim Botânico",
+        falas = {
+          { "marta", "Então está combinado! Amanhã, ao meio-dia, no Terminal Central, com o contrato!", "apontar" },
+          { "lu", "No Terminal? Mas a gente não ia... ai! Quem pisou no meu pé?", "torcer" },
+          { "marta", "(baixinho) Saiu alguém. Carro prata. Vai atrás e não deixa ver você.", "parado" },
+        } },
+      { tipo = "entrar_carro", texto = "Entre no carro" },
+      { tipo = "seguir", lugar = "sao-vicente", min = 14, max = 118, veiculo = "sedan", nome = "o carro prata", prazo = 340, texto = "Siga o carro que saiu da reunião",
+        conversa = function()
+          if foi_o_ze() then return { { "andre", "Esse carro... tem o adesivo do time do bairro." }, { "marta", "Você sabe de quem é?" }, { "andre", "Sei. Eu ajudei a colar." } } end
+          return { { "andre", "Ele deu seta para o lado errado. Três vezes." }, { "marta", "Quem dirige assim?" }, { "andre", "Só uma pessoa. E é meu amigo." } }
+        end },
+      { tipo = "falar", com = traidor, distancia = 45, texto = "Veja quem desceu do carro",
+        falas = function()
+          if foi_o_ze() then return {
+            { "ze", "...Oi, André.", "parado" },
+            { "andre", "Zé. Era você." },
+            { "ze", "Minha mãe leu meu nome no jornal, na padaria, em voz alta. Você podia ter me avisado.", "apontar" },
+            { "andre", "Eu devia." },
+            { "ze", "Amanhã, na Ponte Torta. Aqui não. Aqui tem gente doente.", "torcer" },
+          } end
+          return {
+            { "rafa", "Não é o que parece! É... bom, é exatamente o que parece.", "torcer" },
+            { "andre", "Rafa. Você voou comigo." },
+            { "rafa", "Eu devia nove mil de aposta. O Prado comprou a dívida. Ele liga e eu falo. É isso.", "parado" },
+            { "andre", "A gente era amigo de graça." },
+            { "rafa", "Amanhã, na Ponte Torta. Eu explico tudo. Aqui não, aqui é hospital.", "apontar" },
+          }
+        end },
+    },
+  },
+  {
+    id = "perdoar", titulo = "Conversa na Ponte", recompensa = 420,
+    diario = function()
+      local quem = foi_o_ze() and "o Zé" or "o Rafa"
+      if decisoes.perdoar == 1 then return "Encarei " .. quem .. " na Ponte Torta e perdoei. Agora ele passa ao Prado só o que a gente quer. E entregou um gravador com tudo o que ouviu." end
+      if decisoes.perdoar == 2 then return "Encarei " .. quem .. " na Ponte Torta e mandei embora. Antes de ir, ele deixou um gravador com tudo o que ouviu do Prado." end
+      return "Marquei com " .. quem .. " na Ponte Torta. Preciso decidir o que fazer com quem me entregou."
+    end,
+    ligacao = function() return { de = foi_o_ze() and "Zé" or "Rafa", texto = "Estou na Ponte Torta. Vim sozinho. Se você não vier, eu entendo." } end,
+    etapas = {
+      { tipo = "falar", com = traidor, lugar = "ponte-torta", da = "gravador", texto = "Vá à Ponte Torta",
+        falas = function()
+          if foi_o_ze() then return {
+            { "ze", "Quando a gente era moleque, você caiu daqui. Eu fui buscar ajuda correndo.", "apontar" },
+            { "andre", "Você foi buscar pastel." },
+            { "ze", "Eu fui buscar ajuda E pastel.", "torcer" },
+            { "ze", "Toma. Gravei todas as conversas com o Prado. Todas. Acho que eu queria que você descobrisse.", "parado" },
+          } end
+          return {
+            { "rafa", "Eu aposto em tudo, André. Apostei que você não vinha.", "parado" },
+            { "andre", "Perdeu." },
+            { "rafa", "É a primeira vez que eu gosto de perder.", "torcer" },
+            { "rafa", "Toma. Gravei todas as conversas com o Prado. Acho que eu queria ser descoberto.", "apontar" },
+          }
+        end },
+      { tipo = "escolha", texto = "O que você faz com quem te entregou?", opcoes = {
+        { texto = "1 · Perdoar: ele volta para o grupo e engana o Prado por você", etapas = {
+          { tipo = "falar", com = traidor, distancia = 0, aqui = true, texto = "Diga que ele fica",
+            falas = function() local q = traidor() return {
+              { "andre", "Você vai ligar para ele hoje. E vai contar tudo errado." },
+              { q, "Errado como?", "parado" },
+              { "andre", "Errado do jeito que você faz tudo. Só que de propósito." },
+              { q, "Eu não mereço isso. Mas aceito!", "comemorar" },
+            } end } } },
+        { texto = "2 · Mandar embora: sem ele, mais carros do Prado vão atrás de você", etapas = {
+          { tipo = "falar", com = traidor, distancia = 0, aqui = true, texto = "Diga que acabou",
+            falas = function() local q = traidor() return {
+              { "andre", "Obrigado pela gravação. Agora vai." },
+              { q, "Pra sempre?", "torcer" },
+              { "andre", "Por hoje. Amanhã eu não sei." },
+              { q, "É justo. Cuida da sua mãe.", "acenar" },
+            } end } } },
+      } },
+    },
+  },
+  {
+    id = "cidade_acordada", titulo = "Cidade Acordada", recompensa = 520,
+    diario = function()
+      if rasgou_cheque() then return "Levamos as provas ao Paço numa carreata. Caminhão, trator, moto e até táxi. Passou de trinta veículos." end
+      return "Levamos as provas ao Paço numa carreata. Os motoristas foram. O pessoal da Rota da Uva não esqueceu o cheque e ficou em casa."
+    end,
+    ligacao = { de = "Marta, repórter", texto = "Contrato colado, gravação copiada. Agora é entregar no Paço, na frente de todo mundo. Sozinho você não chega. Então não vai sozinho: Parque da Cidade, agora." },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao Parque da Cidade" },
+      { tipo = "falar", com = "marta", lugar = "parque-cidade", da = "maleta", texto = "Encontre a carreata no Parque da Cidade",
+        juntos = function() local j = { "nina" } if perdoou() then j[#j + 1] = traidor() end if rasgou_cheque() then j[#j + 1] = "angelo" end return j end,
+        falas = function()
+          if rasgou_cheque() then return {
+            { "marta", "Provas na maleta. Olha para trás, André.", "apontar" },
+            { "andre", "Isso tudo veio por minha causa?" },
+            { "lu", "Trinta e dois veículos! E o Ângelo trouxe buzina!", "comemorar" },
+            { "nivaldo", "Os primeiros saem com você. O resto fecha a rua atrás. Ninguém passa.", "apontar" },
+          } end
+          return {
+            { "marta", "Provas na maleta. São poucos, mas vieram.", "parado" },
+            { "andre", "E a Lu?" },
+            { "nivaldo", "O pessoal da uva não esqueceu aquele cheque, André. Mas motorista não esquece quem levou almoço.", "acenar" },
+            { "marta", "Então vamos com quem tem.", "apontar" },
+          }
+        end },
+      { tipo = "entrar_carro", texto = "Entre no carro com as provas" },
+      { tipo = "escoltar", lugar = "paco", frota = carreata, vel = 9, nome = "a carreata", agressores = function() return perdoou() and 2 or 4 end, texto = "Leve a carreata até o Paço",
+        conversa = function()
+          local f = { { "nina", "A cidade está acordando! Tem gente na janela batendo panela!" } }
+          if perdoou() then f[#f + 1] = { traidor(), "Contei ao Prado que era pela outra avenida. Metade dos carros dele está lá, procurando." }
+          else f[#f + 1] = { "nina", "Carro preto na esquina. E outro. Ele sabe o caminho inteiro." } end
+          f[#f + 1] = { "andre", "Ninguém para. Quem encostar, eu fecho." }
+          return f
+        end },
+      { tipo = "falar", com = "delegada", lugar = "paco", tira = true, texto = "Entregue as provas no Paço",
+        juntos = function() if rasgou_cheque() then return { "nivaldo", "lu", "nina", "cida" } end return { "nivaldo", "nina", "cida" } end,
+        falas = {
+          { "delegada", "O senhor é o homem mais procurado da cidade.", "parado" },
+          { "andre", "Era. Contrato original, gravação e um mapa. Está tudo aí." },
+          { "delegada", "...A letra não é a sua. E a voz é a dele.", "apontar" },
+          { "marta", "Está ao vivo. Pode dizer isso de novo, mais alto?", "comemorar" },
+          { "delegada", "Retirem a denúncia contra o André. E achem o Silas Prado!", "apontar" },
+        } },
+    },
+  },
+  {
+    id = "pista_livre", titulo = "Pista Livre", recompensa = 500,
+    diario = "Fechei o carro do Prado no caminho do aeroporto. Quem dirigia era o assessor. O Prado já estava dentro do avião.",
+    ligacao = { de = "Nina", texto = "Carro preto, vidro escuro, saindo com pressa para o aeroporto! É ele, André! Se chegar ao portão, some para sempre!" },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue o carro mais rápido que achar" },
+      { tipo = "perseguir", lugar = "aeroporto", veiculo = "suv", nome = "o carro do Prado", vel = function() return perdoou() and 13.5 or 15 end, prazo = 420, texto = "Feche o carro do Prado antes do aeroporto",
+        conversa = function()
+          if perdoou() then return { { traidor(), "Eu disse a ele que a pista estava em obras. Ele está indo devagar!" }, { "andre", "Você é o melhor mentiroso que eu conheço." }, { traidor(), "Obrigado. Eu acho." } } end
+          return { { "nina", "Ele não está nem freando nas lombadas!" }, { "andre", "Nem eu." }, { "nina", "Percebi. O seu para-choque ficou na Vila Arens." } }
+        end },
+      { tipo = "falar", com = "assessor", distancia = 40, texto = "Tire o Prado do carro",
+        falas = {
+          { "andre", "Acabou, Prado! Desce!" },
+          { "assessor", "Boa tarde. Ele me pediu para dirigir bem devagar e parecer importante.", "acenar" },
+          { "andre", "Cadê ele?" },
+          { "assessor", "Olha para cima daqui a uns cinco minutos. Posso ir? Ele também não me paga.", "apontar" },
+        } },
+    },
+  },
+  {
+    id = "acima_das_nuvens", titulo = "Acima da Serra", recompensa = 600,
+    diario = function() return "Decolei atrás do avião do Prado, com " .. (copiloto() == "nina" and "a Nina" or "o Rafa") .. " do lado. Ele acabou pousando no terreno da própria obra ilegal, ao lado da prova." end,
+    ligacao = { de = "Inês, guarda-parque", texto = "André, tem um avião dando voltas em cima da Serra! Baixo, procurando onde descer. A escola de voo já ligou o seu motor. Não deixa ele ir embora!" },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao aeroporto" },
+      { tipo = "falar", com = copiloto, lugar = "aeroporto", embarca = true, texto = "Chegue à porta do aeroporto",
+        falas = function()
+          if copiloto() == "nina" then return {
+            { "nina", "Eu vou com você. Se cair, eu quero ver de perto.", "comemorar" },
+            { "andre", "Você já voou?" },
+            { "nina", "De moto, várias vezes. Sem querer.", "torcer" },
+          } end
+          return {
+            { "rafa", "Eu vou junto. Não discute.", "apontar" },
+            { "andre", "Rafa, você tem pavor de altura." },
+            { "rafa", "Tenho mais medo de ele escapar. Mas se eu gritar, continua voando.", "torcer" },
+          }
+        end },
+      { tipo = "voo", presa = true, lugar = "serra-japi", n = 5, distancia = 520, raio = 80, alto = 100, texto = "Vá ao avião do hangar, decole e alcance o Prado sobre a Serra",
+        conversa = function()
+          local c = copiloto()
+          return {
+            { "prado", "André! No rádio! Você não desiste? Eu te dou metade!" },
+            { "andre", "Metade de quê? Está tudo no meu nome." },
+            { c, c == "nina" and "Boa! Essa eu vou contar para os netos dos outros." or "AAAAAH! Boa resposta! AAAAAH!" },
+            { "prado", "Eu estou sem combustível... Ninguém abasteceu. Ninguém recebeu para abastecer!" },
+          }
+        end },
+      { tipo = "falar", com = "ines", lugar = "aeroporto", desce = true, juntos = { "delegada" }, texto = "Volte ao aeroporto e fale com a Inês",
+        falas = {
+          { "ines", "Ele pousou no terreno da obra. Do lado da placa, dos tratores e de duas viaturas.", "comemorar" },
+          { "delegada", "Foi a prisão mais fácil da minha carreira. Ele mesmo trouxe a prova.", "apontar" },
+          { "andre", "E a Serra?" },
+          { "ines", "Embargada. As máquinas saem amanhã. Os quatis agradecem.", "acenar" },
+          { "delegada", "Ele pediu para falar com o senhor antes de depor. Disse que é sobre uma chave.", "parado" },
+        } },
+    },
+  },
+  {
+    id = "dono_da_cidade", titulo = "Dono da Cidade", recompensa = 800,
+    diario = function()
+      if decisoes.dono_da_cidade == 1 then return "Entreguei a chave aos motoristas e produtores. A Prado Cargas virou cooperativa. Continuo no Retiro, e a mesa do café da minha mãe está cheia." end
+      if decisoes.dono_da_cidade == 2 then return "Fiquei com a chave. A empresa é minha e o dinheiro também. A cidade me cumprimenta de longe, e sobrou lugar na mesa do café." end
+      return "O Prado quer me entregar a chave de tudo. No papel, a empresa sempre foi minha."
+    end,
+    ligacao = { de = "Sargento Lívia", texto = "Senhor André, o Silas Prado aceitou depor, mas só depois de falar com o senhor. Estamos no Parque da Uva. Dez minutos, nem um a mais." },
+    etapas = {
+      { tipo = "entrar_carro", texto = "Pegue um carro para ir ao Parque da Uva" },
+      { tipo = "falar", com = "prado", lugar = "parque-uva", da = "chave", juntos = { "delegada" }, texto = "Fale com o Prado pela última vez",
+        falas = {
+          { "prado", "Pus tudo no seu nome para você afundar. Só esqueci um detalhe: agora é seu de verdade.", "parado" },
+          { "andre", "A empresa?" },
+          { "prado", "Os caminhões, os galpões, os contratos. Esta é a chave. Você vai fazer igual a mim. Todo mundo faz.", "apontar" },
+          { "andre", "Você elogiou o tempero da minha mãe. Foi a única coisa verdadeira que disse." },
+          { "prado", "Estava mesmo muito bom.", "acenar" },
+        } },
+      { tipo = "escolha", texto = "O que você faz com a chave da Prado Cargas?", opcoes = {
+        { texto = "1 · Entregar aos motoristas e produtores: vira cooperativa, e tudo fica mais barato para você", etapas = {
+          { tipo = "falar", com = "nivaldo", distancia = 45, tira = true, juntos = { "cida", "vitor", "lu", "angelo" }, texto = "Entregue a chave ao pessoal",
+            falas = {
+              { "andre", "Nivaldo. Pega. É de vocês." },
+              { "nivaldo", "De nós quem?", "parado" },
+              { "andre", "De quem dirige, de quem planta e de quem ficou três meses sem receber." },
+              { "cida", "Primeira decisão da cooperativa: salário em dia. Segunda: almoço!", "comemorar" },
+              { "nivaldo", "Aprovado. Por unanimidade e por fome.", "comemorar" },
+            } } } },
+        { texto = "2 · Ficar com ela: R$ 10.000 agora, a empresa é sua, e a cidade se afasta", etapas = {
+          { tipo = "falar", com = "assessor", distancia = 45, tira = true, texto = "Assuma a empresa",
+            falas = {
+              { "assessor", "Bom dia, chefe! Sua sala fica no último andar. Os motoristas estão lá embaixo, querendo falar.", "acenar" },
+              { "andre", "Falar do quê?" },
+              { "assessor", "De salário. Quer que eu diga que o senhor saiu?", "parado" },
+              { "andre", "...Amanhã eu falo com eles." },
+              { "assessor", "O senhor Prado dizia igualzinho.", "apontar" },
+            } } } },
+      } },
+      { tipo = "falar", com = "mae", lugar = "casa", mesa = true, texto = "Vá para casa: a sua mãe pôs a mesa do café",
+        juntos = function()
+          if decisoes.dono_da_cidade == 2 then return {} end
+          local j = { "marta", "nina", "nivaldo" }
+          if rasgou_cheque() then j[#j + 1] = "lu" end
+          if decisoes.segunda_lista ~= 1 or perdoou() then j[#j + 1] = "ze" end
+          if copiloto() == "rafa" then j[#j + 1] = "rafa" end
+          return j
+        end,
+        falas = function()
+          if decisoes.dono_da_cidade == 2 then return {
+            { "mae", "Pus seis lugares, filho. O café já esfriou duas vezes.", "parado" },
+            { "andre", "Cadê todo mundo?" },
+            { "mae", "Mandaram um abraço. De longe. Falaram que você deve estar muito ocupado.", "torcer" },
+            { "andre", "Eu comprei uma casa maior para a senhora, mãe." },
+            { "mae", "Eu gosto desta. Senta. Sobrou bastante pão.", "apontar" },
+          } end
+          return {
+            { "mae", "Até que enfim! O pão está quente, o café está forte e o bolo é de fubá.", "comemorar" },
+            { "marta", "A manchete de amanhã: \"A cidade é de todo mundo\". Pode ser?", "apontar" },
+            { "nina", "Põe aí que eu ganhei a corrida." },
+            { "andre", "Que corrida?" },
+            { "mae", "Senta, André. Você passou a história inteira correndo.", "acenar" },
+            { "andre", "Mãe... tem lugar?" },
+            { "mae", "Nesta mesa? Sempre.", "comemorar" },
+          }
+        end },
+    },
+    ao_concluir = function() if decisoes.dono_da_cidade == 2 then jogo.dinheiro(10000) end end,
   },
 }
 

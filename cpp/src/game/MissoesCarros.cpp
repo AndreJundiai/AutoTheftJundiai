@@ -106,7 +106,7 @@ void Missions::atualizarCorrida(const MissionCtx &c, MissionCmd &cmd, float dt, 
   if (d < cur.raio) { ++ponto; bus.push({Ev::Chegou, float(ponto)}); }
 }
 
-/** Comboio nas primeiras vagas (até 6); quem ataca, nas duas últimas. O jogador salva a carga fechando os agressores. */
+/** Comboio nas primeiras vagas (até 10); quem ataca, nas duas últimas. O jogador salva a carga fechando os agressores. */
 void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus, const char *tempo) {
   float x, z;
   if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "Localizando o destino do comboio..."); t -= dt; return; }
@@ -118,7 +118,7 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
     if (s == Carro::PEDIR) {
       const float f = n > 2 ? 18.f + 13.f * float(n - 1 - k) : 36.f - 17.f * float(k); // o primeiro mais à frente; fila comprida, toda à frente
       const bool jaAndou = fecha[q] > 0;       // sumiu com um bloco do mapa: volta de onde estava
-      cmd.novo[q] = {PapelCarro::COMBOIO, cur.veiculo >= 0 ? cur.veiculo : int(CarType::CAMINHAO), 1 + k, MissionCmd::FIXO, cur.v > 0 ? cur.v : V_CAMINHAO, jaAndou ? cX[q] : c.px + c.fx * f, jaAndou ? cZ[q] : c.pz + c.fz * f, x, z};
+      cmd.novo[q] = {PapelCarro::COMBOIO, !cur.fila.empty() ? cur.fila[q] : cur.veiculo >= 0 ? cur.veiculo : int(CarType::CAMINHAO), 1 + k, MissionCmd::FIXO, cur.v > 0 ? cur.v : V_CAMINHAO, jaAndou ? cX[q] : c.px + c.fx * f, jaAndou ? cZ[q] : c.pz + c.fz * f, x, z};
     }
     if (s == Carro::SUMIU) { visto[q] = false; continue; }
     if (s != Carro::VIVO) continue;
@@ -152,11 +152,12 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
       cmd.novo[q] = {PapelCarro::AGRESSOR, int(q == ATAQUE ? CarType::SUV : CarType::PICAPE), PRETO, ultimo, V_AGRESSOR, cX[std::size_t(ultimo)] - rx / r * 70.f, cZ[std::size_t(ultimo)] - rz / r * 70.f, x, z};
     }
   }
+  const char *o_que = cur.fila.empty() ? "carga" : "ânimo"; // carreata não leva carga
   longe = perto > SOLTO_M && perto < 1e8f ? longe + dt : std::max(0.f, longe - dt);
-  if (ameaca < 1e8f) std::snprintf(objBuf, sizeof objBuf, "Feche o carro preto! · %.0f m · carga %d%%%s", double(ameaca), int(std::max(0.f, vida)), tempo);
+  if (ameaca < 1e8f) std::snprintf(objBuf, sizeof objBuf, "Feche o carro preto! · %.0f m · %s %d%%%s", double(ameaca), o_que, int(std::max(0.f, vida)), tempo);
   else if (longe > 0) std::snprintf(objBuf, sizeof objBuf, "Volte para perto do comboio! · %.0f m%s", double(perto), tempo);
   else if (ultimo < 0) std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str());
-  else std::snprintf(objBuf, sizeof objBuf, "%s · faltam %.0f m · carga %d%%%s", cur.texto.c_str(), double(falta), int(std::max(0.f, vida)), tempo);
+  else std::snprintf(objBuf, sizeof objBuf, "%s · faltam %.0f m · %s %d%%%s", cur.texto.c_str(), double(falta), o_que, int(std::max(0.f, vida)), tempo);
   if (vida <= 0) falhar("Pararam o comboio", bus);
   else if (longe > SOLTO_S) falhar("Você deixou o comboio sozinho", bus);
 }

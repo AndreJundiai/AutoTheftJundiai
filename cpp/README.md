@@ -125,12 +125,12 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **A história em 38 missões** (roteiro das 50 em `docs/roteiro-50-missoes.md`; as 13 primeiras vêm da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
+- **A história em 50 missões, com dois finais** (roteiro em `docs/roteiro-50-missoes.md`; as 13 primeiras vêm da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
   Interceptação, Corrida, Dona Zélia, Blitz, O Carro do Chefe, Na Cola (com escolha), Véspera de Festa e o final.
   Falhou: volta ao último ponto de retorno (o começo da etapa). As decisões mudam falas e etapas e vão para o jogo salvo. O jogo salvo guarda o **id** da missão (`id=`), então missões novas não bagunçam saves antigos
   (`Missions::deSaveAntigo` converte os de 8 missões).
 - **Etapas do motor**: além de ir, comprar, fechar carro, perseguir, despistar, táxi e escolha, há `falar` (encontro com
-  um personagem em 3D e conversa), `coletar` (objetos na rua) `seguir` (de longe, sem ser visto), `voo` (anéis no céu, com o avião emprestado) e `fugir` com `troca` (a polícia procura o carro: só acaba trocando sem ninguém ver). Em `missoes.lua`,
+  um personagem em 3D e conversa), `coletar` (objetos na rua) `seguir` (de longe, sem ser visto), `voo` (anéis no céu, com o avião emprestado) e `fugir` com `troca` (a polícia procura o carro: só acaba trocando sem ninguém ver). Qualquer campo da etapa pode ser uma função (falas, pessoas e carros mudam com as decisões), `chuva` fecha o tempo durante a missão, `frota` monta uma carreata de até 10 veículos, `presa` é um avião em fuga e `mesa` é a mesa do café. Em `missoes.lua`,
   `personagens` define nome e modelo; as falas são dados (`quem`, `texto`, `clipe` = gesto) e um personagem pode
   acompanhar o jogador, a pé e no carro (`embarca`/`desce`).
 - **Personagens da história em cena** (`game/Elenco`): corpo, gestos, acompanhante, objeto na mão e câmera de diálogo

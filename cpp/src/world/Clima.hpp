@@ -17,6 +17,8 @@ public:
   void atualizar(float horas, float dtHoras);
   /** Fixa a chuva (0..1) e o chão já molhado: testes e capturas (ATJ_CHUVA). Negativo volta ao sorteio. */
   void fixar(float c);
+  /** Chuva pedida por uma missão (0..1), a cada quadro: fecha o tempo em ~12 s. Negativo devolve o tempo de sempre. */
+  void pedir(float c, float dt);
   /** Escurece céu, sol e ambiente conforme a chuva. */
   void colorir(Timecyc::Amostra &a) const;
   /** Pingos em volta da câmera; `perto` = distância mínima (dentro do carro os pingos ficam fora da cabine). */
@@ -35,7 +37,7 @@ public:
 private:
   float tRaio = 6.f, tTrovao = -1.f, forca = 0, tClarao = 9.f, clarao = 0; unsigned rngRaio = 77; // s até o próximo raio · até o som chegar (distância / 340 m/s)
   static constexpr int PINGOS = 2600;
-  float chuva_ = 0, molhado_ = 0, fixo = -1;
+  float chuva_ = 0, molhado_ = 0, fixo = -1; bool pediu = false;
   Mesh malha{}; Material mat{};
   int locTempo = -1, locCor = -1, locForca = -1, locPerto = -1, locOlho = -1;
 };

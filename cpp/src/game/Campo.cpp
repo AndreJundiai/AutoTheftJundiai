@@ -1,4 +1,5 @@
 #include "game/Campo.hpp"
+#include "core/CameraRig.hpp"
 #include "game/Parede.hpp"
 #include "map/Triangulate.hpp"
 #include "raymath.h"
@@ -86,6 +87,27 @@ void Campo::montar(const Aerodromo &a, const Streamer &mapa, Physics &phys) {
   q.indexar(); malha = q.upload(); H = somaChao(mapa); soma = H;
   JPH::VertexList V; JPH::IndexedTriangleList I; for (std::size_t i = 0; i + 2 < cv.size(); i += 3) V.push_back(JPH::Float3(cv[i], cv[i + 1], cv[i + 2])); for (std::size_t i = 0; i + 2 < ci.size(); i += 3) I.push_back(JPH::IndexedTriangle(ci[i], ci[i + 1], ci[i + 2], 0));
   if (auto r = JPH::MeshShapeSettings(V, I).Create(); r.IsValid()) corpo = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+}
+
+bool Campo::faixaLivre(const Streamer &mapa, const Physics &phys, float x, float z, float &ox, float &oz, float &rumo) {
+  constexpr float MEIA = 36.f, BORDA = 11.f, ALTO = 1.8f, DESNIVEL = 3.f; // m
+  for (int k = 0; k < 11; ++k) for (int a = 0; a < 12; ++a) for (int g = 0; g < 4; ++g) { // do centro para fora; quatro direções por ponto
+    const float ang = 0.5236f * float(a) + 0.2f * float(k), r = 40.f + 60.f * float(k), cx = x + std::cos(ang) * r, cz = z + std::sin(ang) * r, y = 0.7854f * float(g), s = std::sin(y), c = std::cos(y);
+    if (!mapa.ready(cx, cz) || mapa.naMata(cx, cz)) break;
+    const float h = mapa.height(cx, cz); bool ok = true;
+    for (int q = -2; ok && q <= 2; ++q) for (const float l : {-BORDA, 0.f, BORDA}) { // plano, e com o mapa já lá
+      const float px = cx + s * MEIA * 0.5f * float(q) + c * l, pz = cz + c * MEIA * 0.5f * float(q) - s * l; Vector3 tronco;
+      ok = ok && mapa.ready(px, pz) && std::fabs(mapa.height(px, pz) - h) < DESNIVEL && !mapa.naMata(px, pz) && !mapa.troncoPerto(px, pz, 9.f, tronco);
+    }
+    for (const float l : {-BORDA, -BORDA * 0.5f, 0.f, BORDA * 0.5f, BORDA}) { // nada no caminho das asas
+      if (!ok) break;
+      const Vector3 p{cx - s * MEIA + c * l, 0, cz - c * MEIA - s * l}, q{cx + s * MEIA + c * l, 0, cz + c * MEIA - s * l};
+      const Vector3 A1{p.x, mapa.height(p.x, p.z) + ALTO, p.z}, B1{q.x, mapa.height(q.x, q.z) + ALTO, q.z};
+      ok = CameraRig::livre(phys, A1, B1) > 0.97f && !mapa.tapado(A1, B1);
+    }
+    if (ok) { ox = cx; oz = cz; rumo = y; return true; }
+  }
+  return false;
 }
 
 void Campo::procurar(float px, float pz, const Aerodromo *a, float tx, float tz, const Streamer &mapa, Physics &phys) {

@@ -21,6 +21,8 @@ public:
   /** O jogador foi para outra cidade: esquece esta pista; a de lá é procurada do zero. */
   void esquecer(Physics &phys) { soltar(phys); L = 0; sent = 1; conferir = soma = 0; }
   /** Uma vez por segundo: monta quando chega perto, solta quando vai longe. (tx, tz): o terminal, para escolher as vagas perto dele. */
+  /** Terreno plano e vazio (72 x 24 m, sem prédio, mata, tronco nem poste) o mais perto possível de (x, z), até 640 m, nos blocos já carregados. */
+  static bool faixaLivre(const Streamer &mapa, const Physics &phys, float x, float z, float &ox, float &oz, float &rumo);
   void procurar(float px, float pz, const Aerodromo *a, float tx, float tz, const Streamer &mapa, Physics &phys);
   bool carregou = false; // este quadro procurou vaga ou montou o pátio (carregamento: aloca); quem mede o laço apaga
   bool pronto() const { return L > 0 && malha.vertexCount > 0; }
