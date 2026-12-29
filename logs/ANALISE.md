@@ -1411,3 +1411,23 @@ Defeitos achados nas fotos e corrigidos:
 - **Bateria:** `testes.sh tudo`, 76 de 76 em 748 s (a primeira volta, sem o limite do Detour, deu 75 de 76).
 - **Não avaliado:** aparelho de verdade. As falas das missões são só com legenda.
 - **Foto:** `coletados/rodada-62-missoes-26-a-38.jpg`.
+
+## Rodada 63 — 29/12/2026 · missões 39 a 50, fim da história
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| A história parava na 38 | faltava o capítulo 5 | 12 missões novas em `missoes.lua`, com dois finais e as decisões da ponte (46) e da chave (50) |
+| Falas, pessoas e carros precisavam mudar com as decisões | os campos da etapa eram fixos | qualquer campo pode ser uma função do roteiro, chamada quando a etapa começa |
+| Não havia chuva de missão, carreata, avião em fuga nem mesa do café | faltavam no motor | `chuva`, `frota` (até 10 veículos; `FROTA` de 8 para 12), `presa` (voo) e `mesa` |
+| Na mesa do café as pessoas sentavam fora das cadeiras e a mãe sumia do quadro | o ponto "casa" voltava à posição crua depois de a mesa ser posta; a câmera só enquadrava duas pessoas em pé | a mesa fica onde foi posta; plano aberto na primeira e na última fala |
+| O avião do Prado pousava em rua com casas e postes | descia no caminho mais perto | `Campo::faixaLivre`: procura 72 x 24 m planos, sem prédio, mata, tronco nem poste (0,7 ms, uma vez) |
+| O texto da escolha saía do cartão no computador | cartão de 600 px fixos | o cartão acompanha o texto |
+| O prêmio da última missão se perdia | o motor parava antes de pagar o que o Lua pediu | o pagamento vem antes da parada |
+| Abrir outro jogo salvo mantinha uma decisão da partida anterior | `definirDecisoes` só somava | limpa as decisões antes; achado pelo teste novo |
+| A tela "Você zerou" ficava para sempre em cima do modo livre | não tinha prazo | some depois de 40 s |
+
+- **Testes novos:** `missoes_39-41`, `42-44`, `45-47`, `48-50` e `missoes_sem_defesa_47-47`; em `dados_mapa_real`: campos por função, chuva, mesa, carreata de dez, avião em fuga, tela final, quem acompanha em cada final e preços por decisão.
+- **O roteiro automático encurta caminhos**, como na rodada 62: dirigir cada trecho no prazo e alcançar os alvos não foi jogado por uma pessoa.
+- **Bateria:** `testes.sh tudo`, 81 de 81 em 991 s.
+- **Não avaliado:** aparelho de verdade. As falas das missões são só com legenda.
+- **Foto:** `coletados/rodada-63-missoes-39-a-50.jpg`.
