@@ -45,7 +45,7 @@ bool CatalogoInteriores::carregar(const std::string &caminho, bool fraco) {
     if (t.contains("acao")) {
       const auto &a = t["acao"];
       ti.acaoTexto = a.value("texto", ""); ti.acaoMsg = a.value("msg", ""); ti.acaoEspera = a.value("msg_espera", "");
-      ti.preco = a.value("preco", 0.f); ti.valor = a.value("valor", 0.f); ti.espera = a.value("espera_s", 0.f);
+      ti.preco = a.value("preco", 0.f); ti.valor = a.value("valor", 0.f); ti.espera = a.value("espera_s", 0.f); ti.alimenta = a.value("alimenta", 0.f);
       const std::string ef = a.value("efeito", "vida");
       ti.efeito = ef == "dinheiro" ? TipoInterior::DINHEIRO : ef == "conserto" ? TipoInterior::CONSERTO : ef == "descanso" ? TipoInterior::DESCANSO : ef == "garagem" ? TipoInterior::GARAGEM : ef == "estilo" ? TipoInterior::ESTILO : ef == "nada" ? TipoInterior::NADA : TipoInterior::VIDA;
     }

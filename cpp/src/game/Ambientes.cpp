@@ -90,9 +90,9 @@ void Ambientes::acao(int a, Vivo &v) {
     if (!tv.ligada) { tv.ligada = true; tv.canal = 0; tv.recomecar(); } else if (++tv.canal >= Tv::CANAIS) { tv.canal = 0; tv.ligada = false; }
     break;
   case AcaoSala::GELADEIRA:
-    if (v.vida >= 99.5f) v.avisar("Você está sem fome", 3.f);
+    if (v.vida >= 99.5f && v.fome.nivel > 80.f) v.avisar("Você está sem fome", 3.f);
     else if (v.relogio() - comeu < ajuste.horasGeladeira) v.avisar("Você acabou de comer. Espere um pouco.", 3.f);
-    else { comeu = v.relogio(); v.vida = std::min(100.f, v.vida + ajuste.vidaGeladeira); v.avisar("Pão com queijo e suco de uva: vida recuperada", 4.f); }
+    else { comeu = v.relogio(); v.comer(60.f, ajuste.vidaGeladeira); v.avisar("Pão com queijo e suco de uva: a fome passou", 4.f); }
     break;
   case AcaoSala::CAMA:
     if (casa && !daqui) { v.avisar(!comMorador(v.salas.tipo()) ? "Compre a casa para dormir aqui" : "Essa cama não é sua!", 3.f); break; }

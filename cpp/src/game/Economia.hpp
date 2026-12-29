@@ -1,4 +1,5 @@
 #pragma once
+#include "game/Fome.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -41,6 +42,7 @@ public:
   void abrir(const std::string &texto);
 
   std::vector<DadosPeca> pecas; std::vector<Negocio> negocios;
+  Fome::Ajuste fome; // game/Fome
   float conserto = 0, pintura = 0; int diasGuardados = 0;
   struct Casa { float preco = 0; std::string missao, perto; float afastado = 0; } casaCentro; // apartamento à venda: a tantos metros do lugar do Guia, para a porta não cair na parede dele
 

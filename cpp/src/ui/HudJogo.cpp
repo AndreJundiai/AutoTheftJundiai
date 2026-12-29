@@ -91,13 +91,18 @@ void desenhar(const Ctx &c) {
     Hud::estrela(sx, sy, er, on ? (pisca ? Color{120, 112, 80, 255} : Color{255, 212, 0, 255}) : Color{40, 42, 46, 200});
   }
   { const char *rs = Hud::reais(dinheiro); const float tm = cel ? 22.f : 30.f; Hud::texto(FB, rs, W - (cel ? 18 : 22) - Hud::largura(FB, rs, tm), cel ? 44.f : 52.f, tm, Color{120, 214, 96, 255}); }
+  const bool comFome = c.fome < 50.f;
   { // vida: barra embaixo do dinheiro (vermelha quando baixa)
     const float bw = cel ? 110.f : 150.f, bh = cel ? 7.f : 9.f, bx = W - (cel ? 18 : 22) - bw, by = cel ? 90.f : 112.f; // abaixo da linha do FPS/F3
     const float v = std::fmax(0.f, std::fmin(1.f, c.vida / 100.f));
     DrawRectangleRounded({bx - 2, by - 2, bw + 4, bh + 4}, 0.5f, 6, Color{0, 0, 0, 150});
     DrawRectangleRounded({bx, by, bw * v, bh}, 0.5f, 6, v < 0.3f ? Color{226, 64, 52, 255} : Color{232, 88, 96, 255});
+    if (comFome) { // barriga: só aparece quando está na hora de comer
+      const float fy = by + bh + (cel ? 4.f : 7.f), f = std::fmax(0.f, c.fome / 100.f), tm = cel ? 11.f : 13.f; DrawRectangleRounded({bx - 2, fy - 2, bw + 4, bh}, 0.5f, 6, Color{0, 0, 0, 150});
+      DrawRectangleRounded({bx, fy, bw * f, bh - 4}, 0.5f, 6, c.fome <= 0.5f && int(simT * 2) % 2 ? Color{120, 70, 20, 255} : Color{240, 160, 60, 255}); Hud::texto(FB, "fome", bx - 8 - Hud::largura(FB, "fome", tm), fy - tm * 0.4f, tm, Color{255, 196, 120, 255});
+    }
   }
-  if (c.divida > 0.5f) { const char *q = TextFormat("dívida %s", Hud::reais(c.divida)); const float tm = cel ? 11.f : 13.f; Hud::texto(FB, q, W - (cel ? 18 : 22) - Hud::largura(FB, q, tm), cel ? 72.f : 126.f, tm, Color{255, 140, 110, 255}); }
+  if (c.divida > 0.5f) { const char *q = TextFormat("dívida %s", Hud::reais(c.divida)); const float tm = cel ? 11.f : 13.f; Hud::texto(FB, q, W - (cel ? 18 : 22) - Hud::largura(FB, q, tm), cel ? 72.f : comFome ? 142.f : 126.f, tm, Color{255, 140, 110, 255}); }
   // PC: abaixo do quadro da missão (62 de altura) e das opções; senão o aviso da polícia e o nome do lugar ficam atrás dele
   const float desceMissao = desceRadio + (!cel && temMissoes ? 68.f + 40.f * float(missoes.opcoes().size()) : 0.f);
   if (c.avisoPolicia) { // o que a polícia está fazendo (topo, centro)

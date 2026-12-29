@@ -772,10 +772,11 @@ int main(int argc, char **argv) {
   struct EmCasa { bool tem = false, comprada = false; float x = 0, z = 0; int ultimo = -1; Vector3 p[N_CARROS]{}; float giro[N_CARROS]{}; Color cor[N_CARROS]{}; std::array<std::array<float, 4>, N_CARROS> dano{}; bool semLugar = false; float aeroX = 0, aeroZ = 0; } emCasa;
   const auto guardarCarros = [&] { emCasa.tem = true; emCasa.ultimo = ultimoCarro ? int(ultimoCarro - carros) : -1; for (int i = 0; i < N_CARROS; ++i) { const Vector3 f = carros[i].forward(phys); emCasa.p[i] = carros[i].position(phys); emCasa.giro[i] = std::atan2(f.x, f.z); emCasa.cor[i] = carros[i].cor; std::copy_n(carros[i].dano, 4, emCasa.dano[std::size_t(i)].begin()); } };
   if (cidade) { guardarCarros(); emCasa.semLugar = true; emCasa.comprada = casaSalva.casa; emCasa.x = casaSalva.casaX; emCasa.z = casaSalva.casaZ; }
+  Fome fome; fome.aj = economia.fome; fome.comecar(float(dia) * 24.f + hora, casaSalva.fome); if (const char *q = teste ? std::getenv("ATJ_FOME") : nullptr) fome.nivel = float(std::atof(q)); // fotos do aviso de fome
   const auto salvarJogo = [&] {
     if (teste || !missoesProntas) return;
     Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro + viagem.pagoNoVoo(); d.viagem = viagem.salvo(); d.economia = economia.salvo(); d.shopping = shopping.salvo(); d.visual = estilo.salvo(); d.divida = divida; d.dia = dia; d.hora = hora; d.estacao = radio.atual; d.voo = aero.liberado; d.passagem = aero.passagem; d.volume = int(radio.vol * 10.f + 0.5f); d.radio = radio.ligada; d.casa = cidade ? emCasa.comprada : amb.comprada; d.casaCentro = amb.centro.comprado; if (d.casa) { d.casaX = cidade ? emCasa.x : amb.ancoraX(); d.casaZ = cidade ? emCasa.z : amb.ancoraZ(); } d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
-    d.decisoes = missoes.decisoes(); d.hospital = std::min(divHosp, divida);
+    d.decisoes = missoes.decisoes(); d.hospital = std::min(divHosp, divida); d.fome = std::round(fome.nivel);
     { char v[256]; int n = std::snprintf(v, sizeof v, "%d", emCasa.tem ? emCasa.ultimo : ultimoCarro ? int(ultimoCarro - carros) : -1); for (int i = 0; i < N_CARROS; ++i) { const Color c = emCasa.tem ? emCasa.cor[i] : carros[i].cor; const float *a = emCasa.tem ? emCasa.dano[std::size_t(i)].data() : carros[i].dano; n += std::snprintf(v + n, sizeof v - std::size_t(n), ";%02x%02x%02x:%d:%d:%d:%d", c.r, c.g, c.b, int(a[0] * 100.f), int(a[1] * 100.f), int(a[2] * 100.f), int(a[3] * 100.f)); } d.veiculos = v; }
     for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) d.visitados |= 1ull << i;
     if (!(d == ultimoSalvo) && Salvo::gravar(arquivoSave(), d)) ultimoSalvo = d;
@@ -783,7 +784,7 @@ int main(int argc, char **argv) {
   const auto pagar = [&](float valor, bool doHospital = false) { const float p = std::min(std::max(0.f, dinheiro), valor); dinheiro -= p; divida += valor - p; if (doHospital) divHosp += valor - p; return valor - p; }; // o que faltar vira dívida
   bool pedeRoupa = false;
   int pedeCarro = -1;
-  Vivo vivo{vida, dinheiro, hora, dia, player, painel, salas, portas, trans, phys, jornal, toast, sizeof toast, toastT, pedeSalvar, rig.yaw, pedeRoupa, pedeCarro};
+  Vivo vivo{vida, dinheiro, hora, dia, player, painel, salas, portas, trans, phys, jornal, toast, sizeof toast, toastT, pedeSalvar, rig.yaw, pedeRoupa, pedeCarro, fome};
   Aeroporto::Mundo mundoAero{procurado, ee, guia, lugaresIdx, hosp, mapa.get()};
   const auto entrarNaSala = [&](Planta::Tipo t, float x, float y, float z, float yw) { // tela preta: monta o ambiente embaixo da porta
     fora0 = {x + std::sin(yw) * 0.8f, z + std::cos(yw) * 0.8f, yw}; tombo.cancelar(player, corpos); if (salas.noLugar()) { culto.desmontou(vivo); salas.fechar(phys); } salas.abrir(t, x, y, z, phys, qualidade == 0 ? 26 : Salas::N, amb.comMorador(t)); multidao.chao = nullptr;
@@ -805,8 +806,9 @@ int main(int argc, char **argv) {
   };
   const auto vagaDe = [](int k) { return k == 0 ? int(Culto::PORTA) : k == 1 ? int(ProntoSocorro::PORTA) : k == 2 ? int(Aeroporto::PORTA) : Ambientes::vaga(k - PUBLICAS); };
   const auto ehPublica = [&](int porta) { return porta == vagaDe(0) || porta == vagaDe(1) || porta == vagaDe(2); }; // abre sozinha para quem chega
+  bool salaCarregou = false; // montou ou fechou uma sala neste quadro
   const auto montarNoLugar = [&](int k) {
-    Planta::Tipo t; Moldura f; float y = 0; lugarDaSala(k, t, f, y); const double t0 = GetTime(); salas.abrirNoLugar(t, f, y, phys, qualidade == 0 ? 26 : Salas::N, vagaDe(k), amb.comMorador(t)); culto.montou(vivo); aero.montou(vivo); if (mapa) mapa->busy = true;
+    Planta::Tipo t; Moldura f; float y = 0; lugarDaSala(k, t, f, y); const double t0 = GetTime(); salas.abrirNoLugar(t, f, y, phys, qualidade == 0 ? 26 : Salas::N, vagaDe(k), amb.comMorador(t)); culto.montou(vivo); aero.montou(vivo); salaCarregou = true; if (mapa) mapa->busy = true;
     Log::info("RJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
   };
   const auto cuidarDaSalaNoLugar = [&] {
@@ -815,7 +817,7 @@ int main(int argc, char **argv) {
     if (salas.noLugar() && !salas.ativa()) { // longe, ou com outra porta mais perto: sai da memória
       const float d = std::hypot(p.x - salas.vao.f.ox, p.z - salas.vao.f.oz); bool outra = false;
       if (d > 14.f) for (int k = 0; k < VAGAS; ++k) outra = outra || (vagaDe(k) != salas.porta && lugarDaSala(k, t, f, y) && std::hypot(p.x - f.ox, p.z - f.oz) < (k >= PUBLICAS ? 9.f : 13.f));
-      if (outra || d > (ehPublica(salas.porta) ? 45.f : 24.f)) { culto.desmontou(vivo); if (!ehPublica(salas.porta)) portas.p[std::size_t(salas.porta)].livre = false; salas.fechar(phys); if (mapa) mapa->busy = true; }
+      if (outra || d > (ehPublica(salas.porta) ? 45.f : 24.f)) { culto.desmontou(vivo); if (!ehPublica(salas.porta)) portas.p[std::size_t(salas.porta)].livre = false; salas.fechar(phys); salaCarregou = true; if (mapa) mapa->busy = true; }
     }
     if (!salas.montada() && !trans.ativa() && !hosp.ocupado() && (aPe || (ee.carro && std::fabs(ee.carro->speed(phys)) < 6.f))) {
       int b = -1; float bd = 1e9f; for (int k = 0; k < VAGAS; ++k) if (lugarDaSala(k, t, f, y)) if (const float d = std::hypot(p.x - f.ox, p.z - f.oz); d < (k >= PUBLICAS ? 12.f : 26.f) && d < bd) { bd = d; b = k; }
@@ -992,7 +994,7 @@ int main(int argc, char **argv) {
     const double t0 = GetTime(); tempo.quadro(simT);
     Alloc::quadroNovo();
     Perfil::inicio();
-    const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits(); aero.campo.carregou = false;
+    const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits(); aero.campo.carregou = salaCarregou = false;
     const float dtReal = teste ? STEP : comparar.aberto ? 1e-6f : std::min(GetFrameTime(), 0.1f), dt = dtReal * hosp.ritmo(); // até 10 quadros/s o jogo anda na velocidade certa (com 0,05 virava câmera lenta abaixo de 20)
     if (!teste) Log::quadro(GetFrameTime(), t0, ee.estado == Estado::APE ? "a pe" : "dirigindo");
     { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("RJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("RJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
@@ -1035,7 +1037,7 @@ int main(int argc, char **argv) {
       rotRadio.quadro(dt, simT, in, ee, radio, mapa->pending());
     } else if (testeMapa && rotPas.ligado) {
       int perto = 0; for (const Vehicle &q : carros) { const Vector3 c = q.position(phys), eu = player.position(); perto += std::hypot(c.x - eu.x, c.z - eu.z) < 150.f; }
-      rotPas.quadro(dt, simT, in, dinheiro, player, salas, painel, trans, portas, aero, viagem, listaCid, lugaresIdx, procurado, *mapa, {temMissoes || !missoesProntas && !cidade, perto, cidade != nullptr}, vivo);
+      rotPas.quadro(dt, simT, in, rig.yaw, dinheiro, player, salas, painel, trans, portas, aero, viagem, listaCid, lugaresIdx, procurado, *mapa, {temMissoes || !missoesProntas && !cidade, perto, cidade != nullptr}, vivo);
     } else if (testeMapa && rotViagem.ligado) {
       if (rotViagem.noCarro && ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
       rotViagem.quadro(dt, simT, in, yaw, player, ee, aero, transito, pedestres, lugaresIdx, interiores.catalogo().id("hospital"), interiores.catalogo().id("delegacia"), *cidade, *mapa, ee.estado == Estado::DIRIGINDO ? std::fabs(ee.carro->speed(phys)) * 3.6f : 0.f);
@@ -1292,7 +1294,7 @@ int main(int argc, char **argv) {
     if (in.pressE && ee.estado == Estado::APE) {
       const Vector3 pp = player.position(); const float antes = dinheiro;
       if (interiores.usar(pp.x, pp.z, dinheiro, vida, dialogo, sizeof dialogo)) {
-        dialogoT = 5; in.pressE = false;
+        dialogoT = 5; in.pressE = false; if (interiores.serviu > 0) fome.comer(interiores.serviu);
         if (interiores.pedido == TipoInterior::ESTILO) { comercio.estilo(vivo, interiores.catalogo().tipos[std::size_t(interiores.onde->tipo)].id == "barbearia" ? Comercio::BARBEARIA : Comercio::ROUPAS); if (!teste && !toque.on) EnableCursor(); }
         if (interiores.pedido == TipoInterior::DESCANSO) { if (hora >= 7.f) ++dia; hora = 7.f; salvarJogo(); }
         else if (interiores.pedido == TipoInterior::CONSERTO) { // o carro amassado mais perto da porta
@@ -1506,7 +1508,7 @@ int main(int argc, char **argv) {
     Perfil::marca(Perfil::FISICA);
     // ---- mapa: pede/solta blocos em volta de quem está jogando (threads fazem o trabalho pesado) ----
     const Vector3 foco = ee.estado == Estado::DIRIGINDO && ee.carro ? ee.carro->position(phys) : player.position(); // o carro que está sendo dirigido (não só o primeiro)
-    if (mapa) mapa->update(foco.x, foco.z);
+    if (mapa) { mapa->update(foco.x, foco.z); if (salaCarregou) mapa->busy = true; } // o update zera a marca de carregamento: a sala montada (ou fechada) neste quadro também conta
     if (mapa) { // pedreira: escavação que chegou da thread, rocha que caiu e a primeira visita
       pedreira.update(phys, *mapa, foco.x, foco.z);
       Vector3 q; float vol = 0; if (pedreira.tirarQueda(q, vol)) { explosoes.rocha(q); objetos.lascar(phys, q, std::min(8, 2 + int(vol * 0.05f)), 3.f); const float d = Vector3Distance(q, foco); Som::batida(std::clamp(1.f - d / 60.f, 0.f, 1.f)); rig.bater(std::max(0.f, 10.f * (1.f - d / 30.f))); }
@@ -2058,6 +2060,8 @@ int main(int argc, char **argv) {
     Fog::frame(fog, cam.position);
     // ---- hora do dia → cores do céu, do sol e da luz ambiente (Timecyc, sem alocar) ----
     if (!teste && !horaFixa) { hora += dt / 120.f * shopping.cine.relogio(); if (hora >= 24.f) { hora -= 24.f; ++dia; } }
+    if (hosp.ocupado()) fome.comecar(vivo.relogio(), hosp.estado == Hospital::INTERNADO ? 100.f : std::max(fome.nivel, 40.f)); // no hospital servem comida
+    else if (const Fome::Aviso q = fome.passar(vivo.relogio(), vida); q != Fome::NADA && toastT <= 0.5f) vivo.avisar(q == Fome::VAZIO ? "Você está passando mal de fome. Coma alguma coisa logo!" : "Bateu a fome. Procure uma padaria, um restaurante ou a geladeira de casa.", 6.f);
     clima.atualizar(float(dia) * 24.f + hora, teste || horaFixa ? 0.f : dt / 120.f);
     clima.pedir(temMissoes && !cidade ? missoes.chuva() : -1.f, dt);
     const float trovao = clima.tempestade(dt, efeitosReduzidos);
@@ -2331,7 +2335,7 @@ int main(int argc, char **argv) {
                             gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, pts, nPts,
                             vida, dicaPerto,
                             vendoTv ? nullptr : salas.ativa() ? salas.de().nome : shopping.nome() ? shopping.nome() : interiores.dentroDe() ? interiores.dentroDe() : parques.dentroDe(), salas.ativa() ? salas.de().classe : shopping.nome() ? shopping.nomeAndar() : interiores.dentroDe() ? interiores.tipoDentro() : "Parque",
-                            salas.ativa() ? nullptr : policia.aviso(), procurado.level > 0 && !policia.vendo(), &buscaMapa, divida, clima.chuva()};
+                            salas.ativa() ? nullptr : policia.aviso(), procurado.level > 0 && !policia.vendo(), &buscaMapa, divida, clima.chuva(), fome.nivel};
       const bool falaPorCima = cardT > 0; // com o nome do lugar na tela, a fala fica por cima dele
       if (mapa && !salas.ativa() && !naCena) depura.tela(fontes.bold, pedestres, transito, policia, procurado, cam, gUi, uiW(), uiH());
       if (salas.ativa()) salas.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());

@@ -224,7 +224,7 @@ void CentroCompras::acabarDeFazer(Vivo &v, bool ateOFim) {
   if (!ateOFim) { v.avisar("Você parou no meio.", 2.5f); return; } ++feitas; pronto(v, faz.item); v.salvar = true; if (!faz.item.mimo.empty()) v.avisar(faz.item.mimo.c_str(), 5.f);
 }
 /** O que o item faz com o jogador. */
-void CentroCompras::pronto(Vivo &v, const DadosShopping::Item &i) { v.vida = std::min(100.f, v.vida + i.vida - vidaComida); vidaComida = 0; if (i.rapido > 0) rapido = std::max(rapido, i.rapido); if (i.perfume > 0) perfume = std::max(perfume, i.perfume); presentes = std::min(20, presentes + i.presente); if (i.coroa) coroa = true; if (i.presente || i.coroa) v.salvar = true; }
+void CentroCompras::pronto(Vivo &v, const DadosShopping::Item &i) { v.comer(i.perfume > 0 ? 0.f : 2.f * (i.vida - vidaComida), i.vida - vidaComida); vidaComida = 0; if (i.rapido > 0) rapido = std::max(rapido, i.rapido); if (i.perfume > 0) perfume = std::max(perfume, i.perfume); presentes = std::min(20, presentes + i.presente); if (i.coroa) coroa = true; if (i.presente || i.coroa) v.salvar = true; }
 
 void CentroCompras::refeicao(float dt, Vivo &v) {
   char b[160]; Salas &s = gente;
@@ -235,7 +235,7 @@ void CentroCompras::refeicao(float dt, Vivo &v) {
   } else if (pedido == BANDEJA && sentado) { pedido = COMENDO; comeu = vidaComida = 0; }
   else if (pedido == COMENDO) {
     if (!sentado) { pedido = garcom ? COMENDO : BANDEJA; if (garcom) { pronto(v, prato); pedido = SEM; } return; } // levantou no meio: leva a bandeja
-    const float antes = vidaComida; comeu += dt; vidaComida = prato.vida * std::min(1.f, comeu / dados.regras.comer); v.vida = std::min(100.f, v.vida + vidaComida - antes);
+    const float antes = vidaComida; comeu += dt; vidaComida = prato.vida * std::min(1.f, comeu / dados.regras.comer); v.comer(2.f * (vidaComida - antes), vidaComida - antes);
     if (comeu >= dados.regras.comer) { const bool c = prato.coroa && !coroa; pronto(v, prato); pedido = SEM; if (prato.divide) if (const int i = alguemPerto(v.player.position(), 9.f); i >= 0) dizer(i, "Sobrou? Então deixa que eu ajudo!", 4.f);
       if (!c && !prato.mimo.empty()) std::snprintf(b, sizeof b, "%s", prato.mimo.c_str()); else std::snprintf(b, sizeof b, c ? "Que delícia! A coroa de papel é sua, majestade." : prato.presente ? "Que delícia! O brinde ficou para dar de presente." : "Que delícia!"); v.avisar(b, 4.f); }
   }

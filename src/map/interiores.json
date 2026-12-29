@@ -74,42 +74,42 @@
       "palavras": ["bakery", "padaria", "panificadora", "panifica", "confeitaria"],
       "piso": "#c9b49a", "parede": "#f3e6d0", "destaque": "#8a4b20", "balcao": "#e8dcc6", "detalhe": "#d79b45",
       "produtos": ["#c98a3e", "#e0b26a", "#8a5226", "#f2dfb4", "#b5652a"],
-      "acao": {"texto": "pedir pão na chapa e pingado", "preco": 12, "efeito": "vida", "valor": 35, "msg": "Pão na chapa com pingado: recuperou um pouco da vida."}
+      "acao": {"texto": "pedir pão na chapa e pingado", "preco": 12, "efeito": "vida", "valor": 35, "alimenta": 55, "msg": "Pão na chapa com pingado: recuperou um pouco da vida."}
     },
     {
       "id": "restaurante", "nome": "Restaurante", "layout": "mesas", "clientes": 12,
       "palavras": ["restaurant", "restaurante", "pizz", "cantina", "churrasc", "steakhouse", "sushi", "japanese", "italian", "brazilian_restaurant", "buffet", "self service"],
       "piso": "#8e6a4c", "parede": "#efe2cf", "destaque": "#9c2f2a", "balcao": "#6b4a32", "detalhe": "#f1d48a",
       "produtos": ["#ffffff", "#c0392b", "#f1c40f", "#27ae60"],
-      "acao": {"texto": "almoçar o prato feito", "preco": 32, "efeito": "vida", "valor": 70, "msg": "PF caprichado: arroz, feijão, bife e salada. Vida recuperada."}
+      "acao": {"texto": "almoçar o prato feito", "preco": 32, "efeito": "vida", "valor": 70, "alimenta": 100, "msg": "PF caprichado: arroz, feijão, bife e salada. Vida recuperada."}
     },
     {
       "id": "lanchonete", "nome": "Lanchonete", "layout": "mesas", "clientes": 10,
       "palavras": ["fast_food", "lanchonete", "lanches", "burger", "hamburg", "pastel", "cafe", "coffee", "cafeteria", "acai", "sorvete", "ice_cream", "sandwich", "food"],
       "piso": "#d8d2c4", "parede": "#fff4dc", "destaque": "#e5672a", "balcao": "#e0d6c0", "detalhe": "#2e8b57",
       "produtos": ["#e5672a", "#f4c430", "#ffffff", "#7a3b1e"],
-      "acao": {"texto": "comer um lanche com suco", "preco": 22, "efeito": "vida", "valor": 50, "msg": "X-salada e suco de laranja: bem melhor agora."}
+      "acao": {"texto": "comer um lanche com suco", "preco": 22, "efeito": "vida", "valor": 50, "alimenta": 75, "msg": "X-salada e suco de laranja: bem melhor agora."}
     },
     {
       "id": "bar", "nome": "Bar", "layout": "mesas", "clientes": 12,
       "palavras": ["bar", "pub", "boteco", "choperia", "cervejaria", "brewery", "nightclub", "adega"],
       "piso": "#6e6258", "parede": "#d9c7a6", "destaque": "#b5341f", "balcao": "#5a3b26", "detalhe": "#e3b23c",
       "produtos": ["#e3b23c", "#2c5f2d", "#7a2e1f", "#ffffff"],
-      "acao": {"texto": "pedir porção de mandioca e guaraná", "preco": 28, "efeito": "vida", "valor": 45, "msg": "Mandioca frita e guaraná gelado. Recuperou a vida."}
+      "acao": {"texto": "pedir porção de mandioca e guaraná", "preco": 28, "efeito": "vida", "valor": 45, "alimenta": 70, "msg": "Mandioca frita e guaraná gelado. Recuperou a vida."}
     },
     {
       "id": "posto", "nome": "Loja do Posto", "layout": "prateleiras", "clientes": 4,
       "palavras": ["gas_station", "posto", "convenience", "conveniencia"],
       "piso": "#d6dadd", "parede": "#f4f5f2", "destaque": "#1e804e", "balcao": "#e8ebe6", "detalhe": "#f0c030",
       "produtos": ["#e0533a", "#3a7bd5", "#f0c030", "#5cb85c", "#ffffff", "#8a4b2a"],
-      "acao": {"texto": "tomar um café e comer um salgado", "preco": 14, "efeito": "vida", "valor": 35, "msg": "Café passado na hora e um salgado: +35 de vida."}
+      "acao": {"texto": "tomar um café e comer um salgado", "preco": 14, "efeito": "vida", "valor": 35, "alimenta": 50, "msg": "Café passado na hora e um salgado: +35 de vida."}
     },
     {
       "id": "mercado", "nome": "Mercado", "layout": "prateleiras", "clientes": 7,
       "palavras": ["supermarket", "grocery", "mercado", "mercearia", "atacad", "hortifruti", "emporio", "wholesale"],
       "piso": "#e2e0d8", "parede": "#f4f3ee", "destaque": "#c62828", "balcao": "#efefef", "detalhe": "#2e7d32",
       "produtos": ["#c62828", "#f9a825", "#2e7d32", "#1565c0", "#ffffff", "#6d4c41"],
-      "acao": {"texto": "comprar uma fruta e água", "preco": 8, "efeito": "vida", "valor": 25, "msg": "Banana e água gelada: um fôlego a mais."}
+      "acao": {"texto": "comprar uma fruta e água", "preco": 8, "efeito": "vida", "valor": 25, "alimenta": 30, "msg": "Banana e água gelada: um fôlego a mais."}
     },
     {
       "id": "loja", "nome": "Loja", "layout": "prateleiras", "clientes": 4,

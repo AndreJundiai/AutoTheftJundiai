@@ -1474,3 +1474,11 @@ Defeitos achados nas fotos e corrigidos:
 - Achados nas fotos e corrigidos: pacientes e jogador deitados ao contrário (pés no travesseiro); letreiro do aeroporto escondido dentro do painel.
 - Montagem da sala atrás da porta neste computador: hospital 1,7 a 2,5 ms; terminal 2,0 a 3,0 ms.
 - Fotos: `coletados/2026-12-29-hospital-e-aeroporto-na-cidade.jpg`.
+- Bateria completa: 80 de 83. `viagem_passagem` ainda apertava o botão antigo do terminal (o roteiro agora entra andando). `missoes_9-12` e `missoes_35-36` acusaram 259 e 277 alocações: era a sala do hospital sendo montada ao passar por perto. Esse quadro já era marcado como carregamento, igual à chegada de um bloco do mapa, mas `Streamer::update` apagava a marca no mesmo quadro. Corrigido no jogo (`salaCarregou`), sem mexer no critério do teste.
+
+## Rodada 68 — fome e dívida (2026-12-29)
+
+- `game/Fome`: a barriga vai de cheia a vazia em 36 horas de jogo (72 minutos jogando). Abaixo de 30% vem um aviso; vazia, a vida cai devagar até 30 e para: a fome sozinha não derruba ninguém. Dormir ou viajar dá fome, mas não faz mal; no hospital servem comida. Números em `data/economia.json`.
+- Mata a fome: padaria, restaurante, lanchonete, bar, café, banca de frutas, praça de alimentação, pipoca, lanche do aeroporto e geladeira de casa. Vai no jogo salvo; arquivo antigo começa de barriga cheia.
+- A barra só aparece abaixo da metade. A dívida do hospital, que já existia, continua embaixo do dinheiro e se paga no celular do personagem.
+- Fotos: `coletados/2026-12-29-fome.jpg` (computador e celular).

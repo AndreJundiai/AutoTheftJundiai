@@ -1,7 +1,9 @@
 #pragma once
+#include <algorithm>
 #include "ai/RoadGraph.hpp"
 #include "audio/Tocador.hpp"
 #include "core/Entrada.hpp"
+#include "game/Fome.hpp"
 #include "game/Noticiario.hpp"
 #include "game/Player.hpp"
 #include "game/Portas.hpp"
@@ -21,8 +23,9 @@ struct AjusteCasas { float preco = 1800.f, precoCentro = 4200.f, vidaGeladeira =
 /** O que os ambientes podem mexer no jogo. */
 struct Vivo {
   float &vida, &dinheiro, &hora; int &dia; Player &player; Painel &painel; Salas &salas; Portas &portas; Transicao &trans; Physics &phys; Noticiario &noticias;
-  char *aviso; std::size_t nAviso; float &avisoT; bool &salvar; float &camYaw; bool &guardaRoupa; int &pedeCarro; // pedeCarro: veículo escolhido na garagem (-1 = nenhum)
+  char *aviso; std::size_t nAviso; float &avisoT; bool &salvar; float &camYaw; bool &guardaRoupa; int &pedeCarro; Fome &fome; // pedeCarro: veículo escolhido na garagem (-1 = nenhum)
   void avisar(const char *t, float s = 5.f) const { std::snprintf(aviso, nAviso, "%s", t); avisoT = s; }
+  /** Comida: enche a barriga e devolve um pouco da vida. */ void comer(float barriga, float mais) const { fome.comer(barriga); vida = std::min(100.f, vida + mais); }
   float relogio() const { return float(dia) * 24.f + hora; }
 };
 class Ambientes {

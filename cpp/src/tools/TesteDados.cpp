@@ -115,7 +115,7 @@ int testeDados() {
     const std::string arq = (std::filesystem::temp_directory_path() / "atj-teste-salvo.txt").string(); // a pasta do jogo pode ser só leitura (CI)
     Salvo::apagar(arq);
     Salvo::Dados a, b; conf("salvo: sem arquivo", !Salvo::ler(arq, b), 0);
-    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.visual = "1;21000010;0402000000020000"; a.economia = "1;00000000300000000000000000000000;5,0,0,0,0"; a.divida = 320.5f; a.dia = 7; a.hora = 21.25f; a.casa = true; a.estacao = 3; a.volume = 4; a.radio = false; a.casaX = -120.5f; a.casaZ = 88.f;
+    a.decisoes = "na_cola:2,segunda_lista:1"; a.missao = 5; a.dinheiro = 1234.56f; a.visitados = 0x8000000000000001ull; a.id = "corrida"; a.visual = "1;21000010;0402000000020000"; a.economia = "1;00000000300000000000000000000000;5,0,0,0,0"; a.divida = 320.5f; a.fome = 42; a.dia = 7; a.hora = 21.25f; a.casa = true; a.estacao = 3; a.volume = 4; a.radio = false; a.casaX = -120.5f; a.casaZ = 88.f;
     a.casaCentro = true; conf("salvo: grava", Salvo::gravar(arq, a), 0);
     conf("salvo: volta igual", Salvo::ler(arq, b) && a == b, b.missao);
     conf("salvo: sem sobra", !FileExists((arq + ".novo").c_str()), 0);
@@ -140,6 +140,10 @@ int testeDados() {
   }
   { // economia (etapa 3): peças, negócios e jogo salvo
     using C = Economia::Compra; Economia e; conf("economia: arquivo lido", e.carregar(ATJ_MISSOES "/economia.json"), long(e.negocios.size()));
+    { Fome f; f.aj = e.fome; f.comecar(24.f, 100.f); float vida = 100.f, r = 24.f; int avisos = 0; const float fim = 24.f + e.fome.horas; // fome: avisa uma vez por etapa, enfraquece até o mínimo e passa comendo
+      while (r < fim - 0.5f) avisos += f.passar(r += 0.05f, vida) != Fome::NADA; conf("fome: avisa antes de fazer mal", avisos == 1 && vida == 100.f && f.nivel > 0, avisos);
+      while (r < fim + 48.f) avisos += f.passar(r += 0.05f, vida) != Fome::NADA; conf("fome: enfraquece, mas não derruba", avisos == 2 && f.nivel == 0 && std::fabs(vida - e.fome.vidaMinima) < 0.01f, long(vida));
+      f.comer(70.f); f.passar(r += 0.05f, vida); conf("fome: comer resolve", f.nivel > 69.f && std::fabs(vida - e.fome.vidaMinima) < 0.01f, long(f.nivel)); f.passar(r += 200.f, vida); conf("fome: dormir dá fome, mas não faz mal", std::fabs(f.nivel - e.fome.restoDoSono) < 0.01f && vida >= e.fome.vidaMinima, long(f.nivel)); }
     const float p0 = e.precoPeca(2, Economia::MOTOR), justo = p0; float din = p0 - 1.f;
     conf("economia: sem dinheiro não compra", e.melhorar(2, Economia::MOTOR, din, true) == C::SEM_DINHEIRO && din == p0 - 1.f && e.nivel(2, Economia::MOTOR) == 0, 0);
     din = justo; conf("economia: antes da missão, bloqueado", e.melhorar(2, Economia::MOTOR, din, false) == C::BLOQUEADO && din == justo, 0);

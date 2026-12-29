@@ -12,7 +12,7 @@
 struct RoteiroPassagem {
   struct Olha { bool missoes; int carrosPerto; bool naCidade; }; // o que só o jogo sabe
   bool ligado = false, fim = false, pronta = false; int escolha = 0; char foto[48] = "";
-  void quadro(float dt, float simT, FrameInput &in, float &dinheiro, Player &pl, Salas &s, Painel &pn, Transicao &tz, const Portas &po, Aeroporto &a, TravelManager &tm, ListaCidades &lista, const PlacesIndex &idx, Wanted &w, Streamer &m, const Olha &o, Vivo &v) {
+  void quadro(float dt, float simT, FrameInput &in, float &camYaw, float &dinheiro, Player &pl, Salas &s, Painel &pn, Transicao &tz, const Portas &po, Aeroporto &a, TravelManager &tm, ListaCidades &lista, const PlacesIndex &idx, Wanted &w, Streamer &m, const Olha &o, Vivo &v) {
     if (simT < 3.f || fim) return; t += dt; total += dt; w.level = 0;
     const auto ok = [&](bool q, const char *n) { std::printf("passagem: %-60s %s\n", n, q ? "ok" : "FALHOU"); std::fflush(stdout); falhas += !q; }; const auto vai = [&](int n) { passo = n; t = 0; feito = false; };
     const auto fotoDe = [&](const char *n) { std::snprintf(foto, sizeof foto, "passagem-%s.png", n); pronta = true; }; const bool inicio = t < 2.f * dt;
@@ -22,7 +22,8 @@ struct RoteiroPassagem {
     switch (passo) {
     case 0: if (idx.aeroporto(x, z)) { ok(true, volta ? "o aeroporto desta cidade esta no mapa" : "o aeroporto esta no mapa sem ter passado la"); ax = x; az = z; vai(1); } break;
     case 1: if (!p.ok) { if (int(t * 2) != int((t - dt) * 2)) pl.teleport(JPH::RVec3(ax, m.height(ax, az) + 0.4f, az)); } else { ok(std::hypot(p.x - ax, p.z - az) < 200.f, "a porta do terminal fica onde o mapa mostra"); vai(2); } break;
-    case 2: if (inicio || (m.pending() > 0 && t < 40.f && !s.ativa())) { pl.teleport(JPH::RVec3(p.x + std::sin(p.yaw) * 1.2f, m.height(p.x, p.z) + 0.4f, p.z + std::cos(p.yaw) * 1.2f)); if (t > 1.f && m.pending() > 0) t = 1.f; } if (t > 3.f && !viu) { viu = true; if (!volta) fotoDe("mapa"); } E(3.5f); if (s.tipo() == Planta::TERMINAL && !tz.ativa()) { viu = false; vai(3); } break;
+    case 2: if (inicio || (m.pending() > 0 && t < 40.f && !s.ativa())) { pl.teleport(JPH::RVec3(p.x + std::sin(p.yaw) * 1.2f, m.height(p.x, p.z) + 0.4f, p.z + std::cos(p.yaw) * 1.2f)); if (t > 1.f && m.pending() > 0) t = 1.f; } if (t > 3.f && !viu) { viu = true; if (!volta) fotoDe("mapa"); } if (t > 3.5f && s.montada()) { const Vector3 q = pl.position(); const float du = -s.vao.u(q), dv = 2.4f - s.vao.v(q); if (std::hypot(du, dv) > 0.4f) { camYaw = s.vao.f.yaw(du, dv) + PI; in.fwd = 1; break; } } // entra andando pela porta
+      if (t > 3.5f && s.ativa() && s.tipo() == Planta::TERMINAL && !tz.ativa()) { viu = false; vai(3); } break;
     case 3: if (inicio) { leva(AcaoSala::CHECKIN, 1); antes = dinheiro; } E(0.4f);
       if (t > 1.f && !viu) { viu = true; ok(pn.aberto() && pn.dono == Aeroporto::P_PASSAGEM, "balcao de passagens"); fotoDe(volta ? "balcao-la" : "balcao"); if (volta) { escolha = 91; vai(5); } else { escolha = 90; vai(4); } } break;
     case 4: if (t > 0.5f && !feito) { feito = true; ok(lista.aberta, "o balcao abre a lista de cidades"); fotoDe("lista"); return; } if (t > 1.f && lista.aberta) { lista.fechar(); a.confirmar(destino = tm.acharId(id), v); fotoDe("confirmar"); return; } if (t > 1.5f && pn.dono == Aeroporto::P_VIAGEM) { escolha = 1; vai(5); } break;

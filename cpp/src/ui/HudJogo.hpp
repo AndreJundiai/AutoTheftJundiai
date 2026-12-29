@@ -40,6 +40,7 @@ struct Ctx {
   const char *lugarDentro = nullptr, *tipoDentro = nullptr; // nome e tipo do lugar em que o jogador está (sem tipo: a casa e a garagem dele)
   const char *avisoPolicia = nullptr; bool procurando = false; const Minimapa::Busca *busca = nullptr; float divida = 0; // polícia (game/Policia) e dívida
   float chuva = 0; // 0..1: troca o sol do relógio por nuvem
+  float fome = 100; // barriga (game/Fome): a barra aparece abaixo de 50
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */
 void desenhar(const Ctx &c);

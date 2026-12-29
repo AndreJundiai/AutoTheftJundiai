@@ -20,6 +20,7 @@ static bool lerDe(const std::string &arquivo, Dados &d) {
   if (const char *q = std::strstr(txt, " radio=")) { int r = 1; if (std::sscanf(q + 7, "%d,%d,%d", &n.estacao, &n.volume, &r) == 3) n.radio = r != 0; }
   if (const char *q = std::strstr(txt, " voo=")) std::sscanf(q + 5, "%d,%d", &n.voo, &n.passagem);
   if (const char *q = std::strstr(txt, " hosp=")) n.hospital = float(std::atof(q + 6));
+  if (const char *q = std::strstr(txt, " fome=")) n.fome = float(std::atof(q + 6));
   if (char v[260] = ""; const char *q = std::strstr(txt, " veiculos=")) if (std::sscanf(q + 10, "%259s", v) == 1) n.veiculos = v;
   if (char v[160] = ""; const char *q = std::strstr(txt, " viagem=")) if (std::sscanf(q + 8, "%159s", v) == 1) n.viagem = v;
   if (char v[48] = ""; const char *q = std::strstr(txt, " visual=")) if (std::sscanf(q + 8, "%47s", v) == 1) n.visual = v;
@@ -36,7 +37,7 @@ bool ler(const std::string &arquivo, Dados &d) { return lerDe(arquivo, d) || ler
 bool gravar(const std::string &arquivo, const Dados &d) {
   const std::string novo = arquivo + ".novo";
   char linha[1600];
-  std::snprintf(linha, sizeof linha, "missao=%d dinheiro=%.2f visitados=%llu id=%s%s%s divida=%.2f dia=%d hora=%.2f casa=%d,%.1f,%.1f radio=%d,%d,%d voo=%d,%d hosp=%.2f%s%s%s%s%s%s%s%s%s%s%s\n", d.missao, double(d.dinheiro), d.visitados, d.id.c_str(), d.decisoes.empty() ? "" : " decisoes=", d.decisoes.c_str(), double(d.divida), d.dia, double(d.hora), int(d.casa), double(d.casaX), double(d.casaZ), d.estacao, d.volume, int(d.radio), d.voo, d.passagem, double(d.hospital), d.casaCentro ? " casa2=1" : "", d.veiculos.empty() ? "" : " veiculos=", d.veiculos.c_str(), d.viagem.empty() ? "" : " viagem=", d.viagem.c_str(), d.economia.empty() ? "" : " economia=", d.economia.c_str(), d.visual.empty() ? "" : " visual=", d.visual.c_str(), d.shopping.empty() ? "" : " shopping=", d.shopping.c_str());
+  std::snprintf(linha, sizeof linha, "missao=%d dinheiro=%.2f visitados=%llu id=%s%s%s divida=%.2f dia=%d hora=%.2f casa=%d,%.1f,%.1f radio=%d,%d,%d voo=%d,%d hosp=%.2f fome=%.0f%s%s%s%s%s%s%s%s%s%s%s\n", d.missao, double(d.dinheiro), d.visitados, d.id.c_str(), d.decisoes.empty() ? "" : " decisoes=", d.decisoes.c_str(), double(d.divida), d.dia, double(d.hora), int(d.casa), double(d.casaX), double(d.casaZ), d.estacao, d.volume, int(d.radio), d.voo, d.passagem, double(d.hospital), double(d.fome), d.casaCentro ? " casa2=1" : "", d.veiculos.empty() ? "" : " veiculos=", d.veiculos.c_str(), d.viagem.empty() ? "" : " viagem=", d.viagem.c_str(), d.economia.empty() ? "" : " economia=", d.economia.c_str(), d.visual.empty() ? "" : " visual=", d.visual.c_str(), d.shopping.empty() ? "" : " shopping=", d.shopping.c_str());
   if (!SaveFileText(novo.c_str(), linha)) return false;
   Dados volta; // confere antes de trocar: disco cheio pode gravar só um pedaço
   if (!lerDe(novo, volta) || !(volta == d)) return false;

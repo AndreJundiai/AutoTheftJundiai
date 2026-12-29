@@ -92,7 +92,7 @@ bool Interiores::usar(float px, float pz, float &dinheiro, float &vida, char *ms
   if (a < 0) return false;
   const InteriorInfo &in = *ativo[a];
   const TipoInterior &tp = cat.tipos[std::size_t(in.tipo)];
-  if (tp.acaoTexto.empty()) return false;
+  serviu = 0; if (tp.acaoTexto.empty()) return false;
   onde = &in;
   if (tp.espera > 0) { // saque: uma vez a cada `espera` segundos por lugar
     Espera *e = nullptr;
@@ -102,7 +102,7 @@ bool Interiores::usar(float px, float pz, float &dinheiro, float &vida, char *ms
     e->sem = in.semente; e->ate = t + tp.espera;
   }
   if (tp.preco > dinheiro) { std::snprintf(msg, cap, "Dinheiro insuficiente: custa R$ %.2f.", double(tp.preco)); return true; }
-  dinheiro -= tp.preco;
+  dinheiro -= tp.preco; serviu = tp.alimenta;
   if (tp.efeito == TipoInterior::CONSERTO || tp.efeito == TipoInterior::DESCANSO || tp.efeito == TipoInterior::GARAGEM || tp.efeito == TipoInterior::ESTILO) { pedido = tp.efeito; pago = tp.preco; }
   if (tp.efeito == TipoInterior::DINHEIRO) dinheiro += tp.valor;
   else if (tp.efeito != TipoInterior::NADA) vida = std::min(100.f, vida + tp.valor);

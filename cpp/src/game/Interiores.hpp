@@ -37,7 +37,7 @@ public:
   static int quemAtende(const InteriorInfo &in, const NamedNpcs &npcs);
   static int varianteAtende(const InteriorInfo &in) { return int(in.semente % 24u); }
   /** Efeito da última ação que o jogo precisa cumprir (conserto, descanso, garagem) e o lugar da última ação; quem lê, limpa com `pedidoFeito`. */
-  TipoInterior::Efeito pedido = TipoInterior::NADA; const InteriorInfo *onde = nullptr; float pago = 0;
+  TipoInterior::Efeito pedido = TipoInterior::NADA; const InteriorInfo *onde = nullptr; float pago = 0, serviu = 0; // serviu: comida da última ação (game/Fome)
   void pedidoFeito() { pedido = TipoInterior::NADA; onde = nullptr; }
   /** Nome do lugar em que o jogador está (ou nullptr). */
   const char *dentroDe() const { return dentro ? dentro->nome.c_str() : nullptr; }

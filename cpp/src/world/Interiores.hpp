@@ -28,7 +28,7 @@ struct TipoInterior {
   Layout layout = PRATELEIRAS;
   Color piso{}, parede{}, destaque{}, balcao{}, detalhe{};
   std::vector<Color> produtos;
-  std::string acaoTexto, acaoMsg, acaoEspera;
+  std::string acaoTexto, acaoMsg, acaoEspera; float alimenta = 0; // alimenta: quanto a comida daqui enche (game/Fome)
   float preco = 0, valor = 0, espera = 0; // espera: segundos até poder repetir a ação (saque)
   Efeito efeito = VIDA;
   int clientes = 3;
