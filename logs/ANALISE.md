@@ -1313,3 +1313,5 @@ Defeitos achados nas fotos e corrigidos:
 - **Medido** (Baixo, 960×540, sem placa de vídeo, 2 vezes cada, olhando para o pátio): 18,7 e 18,8 ms sem o pátio; 21,7 e 20,9 com ele.
 - **Testes novos:** `bairro_shopping-estaciona` e `bairro_shopping-fura`; preços do pátio em `dados_shopping`.
 - **Foto:** `coletados/rodada-57-patio-do-mini.jpg`.
+- **Bateria:** `testes.sh tudo` 63 de 63 (534 s), `npm test` 30 de 30 e `npm run build`. O `smoke` não rodou: o jogo JavaScript não mudou.
+- **Sem teste próprio:** lava-rápido e ponto de táxi. **Não avaliado:** aparelho de verdade.
