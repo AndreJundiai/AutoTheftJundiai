@@ -1431,3 +1431,20 @@ Defeitos achados nas fotos e corrigidos:
 - **Bateria:** `testes.sh tudo`, 81 de 81 em 991 s.
 - **Não avaliado:** aparelho de verdade. As falas das missões são só com legenda.
 - **Foto:** `coletados/rodada-63-missoes-39-a-50.jpg`.
+
+## Rodada 64 — 29/12/2026 · shoppings do tamanho certo e com mais o que fazer
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| Os shoppings eram pequenos por dentro perto do prédio de verdade | uma ala só, com 12 lojas por andar | ala nova nos dois, dentro do contorno real do prédio: 24 lojas por andar; o JundiAQUI ganhou o 3º andar (Piso Mirante), terraço com vista e galeria ligando as alas |
+| No JundiAQUI só se notava a entrada da garagem | a porta da rua não tinha letreiro nem caminho | letreiro "ENTRADA DE PEDESTRES", marquise e calçada da rua até a porta |
+| Pouca coisa para fazer lá dentro | as lojas só vendiam | karaokê, sinuca, dança, barbearia, massagem, foto, esteira, livraria e galeria de arte, com gente fazendo junto |
+| Quase ninguém na ala nova quando o jogador chegava | o público da outra ala ocupava as vagas até 44 m | quem está em outra ala, a mais de 24 m, dá lugar a quem está perto |
+| O jogo achava que a ala nova era a sala de cinema | a sala era "tudo atrás das lojas" | a sala vale só dentro das paredes dela |
+| O carro batia numa árvore na rampa da garagem | a ala nova apagava a rua de serviço inteira do mapa, e ali nascia árvore | só o trecho que passa por dentro do prédio é cortado; o resto da rua continua |
+
+- **Tamanho (JundiAQUI):** de 71 para 218 nós de caminho, de 184 para 481 lugares para pessoas, de 34 para 83 mil triângulos montados.
+- **Desempenho, mesma máquina sem placa de vídeo, duas voltas alternadas, 640 x 360:** cena de 5,8 e 5,9 para 6,1 e 6,7 ms por quadro. Triângulos do mapa na tela: de 18 e 22 para 26 mil. FPS em aparelho de verdade: não avaliado.
+- **Testes novos:** `bairro_shopping-andares` e `bairro_shopping-atividades`.
+- **Bateria:** em andamento (número entra antes de publicar).
+- **Foto:** `coletados/rodada-64-shoppings-tamanho.jpg`.
