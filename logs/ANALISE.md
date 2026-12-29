@@ -1295,5 +1295,6 @@ Defeitos achados nas fotos e corrigidos:
 - **Medido** (Baixo, 960×540, sem placa de vídeo, 1 vez cada): em frente à porta 14,1 ms fechado e 20,4 aberto; lá dentro 23,8 ms. Sem alocação no sistema durante o jogo.
 - **Testes novos:** `bairro_shopping-entra`, `-compra`, `-guardas`, `dados_shopping` e `tests/unit/shoppings.test.mjs` (nenhuma marca real nem menor de idade nos textos).
 - **Foto:** `coletados/rodada-56-mini-por-dentro.jpg`.
+- **Bateria:** `testes.sh tudo` 61 de 61 (543 s), `npm test` 30 de 30 e `npm run build`.
 - **Falta:** cinema, boliche e quatro lojas ainda só com vitrine; pátio com tíquete; JundiAQUI por dentro.
 - **Não avaliado:** aparelho de verdade.
