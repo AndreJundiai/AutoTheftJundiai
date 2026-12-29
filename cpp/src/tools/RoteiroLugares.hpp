@@ -81,7 +81,7 @@ public:
 private:
   enum Fase { PROCURAR, DIRIGIR, ENTRAR, AGIR, CONVERSAR, SAIR };
   static constexpr int CARRO = 3; // qual da fila é "o último usado"
-  static constexpr int FOTO = 9;  // última etapa da ação
+  static constexpr int FOTO = 20; // última etapa da ação (fora dos números das outras)
   static constexpr double CARREGA = 150; // s de relógio para os blocos de um lugar distante chegarem
 
   void falhar(const char *q) { ++erros; std::printf("ERRO em %s: %s\n", aqui.nome.c_str(), q); std::fflush(stdout); }
@@ -210,7 +210,7 @@ private:
     t = 0; confere(j.painel.dono == Comercio::P_ITENS, "a lista de itens não ficou aberta");
     if (etapa == 13) { escolha = 3; }
     else if (etapa == 14) { confere(j.estilo.qual(g) == 2 && std::fabs(j.dinheiro - 500.f + preco) < 0.5f, "não vestiu ou cobrou errado"); escolha = 1; }
-    else if (etapa == 15) { confere(j.estilo.original(), "não voltou ao original"); escolha = 3; }
+    else if (etapa == 15) { confere(j.estilo.qual(g) == 0 && std::fabs(j.dinheiro - 500.f + preco) < 0.5f, "não voltou ao original"); escolha = 3; }
     else { confere(j.estilo.qual(g) == 2 && std::fabs(j.dinheiro - 500.f + preco) < 0.5f, "cobrou de novo o que já era dele"); std::snprintf(foto, sizeof foto, "lugar-%s-lista.png", tp.id.c_str()); pronta = true; fechar = true; }
     ++etapa;
   }
@@ -220,7 +220,8 @@ private:
   void fotografar(const TipoInterior &tp, const Jogo &j) {
     std::snprintf(foto, sizeof foto, "lugar-%s.png", tp.id.c_str()); pronta = true;
     std::reverse(caminho.begin(), caminho.end()); caminho.push_back({aqui.foraX, aqui.foraZ}); caminho.erase(caminho.begin());
-    fase = !conversou && j.caso && Interiores::quemAtende(aqui, j.npcs) >= 0 ? CONVERSAR : SAIR; fofocas0 = j.fofocas; etapa = 0; k = 0; t = 0;
+    const bool longe = std::hypot(aqui.atX + std::cos(aqui.atYaw) * 1.5f - aqui.acX, aqui.atZ - std::sin(aqui.atYaw) * 1.5f - aqui.acZ) > Interiores::RAIO_ACAO; // perto da ação o E é o balcão: conversa no próximo lugar
+    fase = !conversou && longe && j.caso && Interiores::quemAtende(aqui, j.npcs) >= 0 ? CONVERSAR : SAIR; fofocas0 = j.fofocas; etapa = 0; k = 0; t = 0;
   }
   /** Ao lado do funcionário com nome (longe do ponto da ação, para o E não ser compra): primeiro a fala dele, depois a fofoca. */
   void conversar(FrameInput &in, Player &pl, const Jogo &j) {

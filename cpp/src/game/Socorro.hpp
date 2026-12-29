@@ -38,7 +38,7 @@ private:
   std::array<int, FILA> fila{-1, -1, -1, -1};
   int carro = -1, vit = -1, dono = 2000;
   int tentativa = 0; // ambulâncias que ficaram presas no caminho desta vítima
-  float t = 0, total = 0, maisPerto = 1e9f;
+  float t = 0, total = 0, maisPerto = 1e9f, parada = 0;
   float sx[2]{}, sy[2]{}, sz[2]{}, syaw[2]{}, passo[2]{}; // os dois socorristas
   bool andando = false;
   int proxima(const Peds &p, float x, float z, float raio);

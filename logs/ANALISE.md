@@ -1208,6 +1208,8 @@ Defeitos achados nas fotos e corrigidos:
 | Boné sempre branco e pelo dos cachorros sempre claro | o gerador marcava toda peça lisa como "sem pintura" | `carros.py`: peça lisa pode receber cor |
 | Barba com borda dura; pele raspada em outro tom | máscara sem transição e cor escolhida no olho | peso de borda no mapa; tom medido no rosto |
 | Porta do apartamento na parede da Catedral | a busca parte do próprio lugar do Guia | outro ponto de partida e 60 m de distância |
+| Ambulância presa no trânsito demorava mais de 107 s | só era trocada depois de 50 s, mesmo parada | troca após 8 s parada longe da vítima (`NpcConfig`, `presa`): 33 s no mesmo teste |
+| A pintura constava como testada sem ter sido | duas etapas do teste com o mesmo número | `RoteiroLugares`: número próprio; pintura conferida |
 | Compra antes da missão só era barrada pelo botão | a regra não conferia | `Ambientes::escolha` confere |
 
 - **Mudança no que já existia:** na loja de roupas, o E abre a lista em vez de vender só o boné (o boné continua a R$ 35 e com +10 de vida). Na casa comprada, o E pergunta entre entrar e garagem.

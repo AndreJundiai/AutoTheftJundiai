@@ -20,6 +20,7 @@ class NamedNpcs;
  */
 class Interiores {
 public:
+  static constexpr float RAIO_ACAO = 1.6f; // distância do ponto da ação em que o E vale
   /** Lê os tipos de interiores.json (fora do laço). */
   bool carregar(const std::string &caminho, bool fraco) { return cat.carregar(caminho, fraco); }
   const CatalogoInteriores &catalogo() const { return cat; }

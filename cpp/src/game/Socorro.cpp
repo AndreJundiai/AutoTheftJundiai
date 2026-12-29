@@ -87,14 +87,14 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
       const float nx = foco.x + std::sin(a) * r, nz = foco.z + std::cos(a) * r;
       carro = tr.spawnFuga(phys, g, ter, nx, nz, g.nearestNode(vx, vz), CarType::AMBULANCIA);
     }
-    if (carro >= 0) { fase = VINDO; t = 0; maisPerto = 1e9f; }
+    if (carro >= 0) { fase = VINDO; t = parada = 0; maisPerto = 1e9f; }
     return;
   }
   case VINDO: {
     if (carro < 0) { fase = LIGANDO; t = ajuste.ligacao; return; }
     tr.dest[c] = g.nearestNode(vx, vz);
     const float d = std::hypot(tr.x[c] - vx, tr.z[c] - vz), dj = std::hypot(tr.x[c] - foco.x, tr.z[c] - foco.z);
-    maisPerto = std::min(maisPerto, d);
+    maisPerto = std::min(maisPerto, d); parada = tr.speed[c] < 1.f ? parada + dt : std::max(0.f, parada - dt);
     const bool chegou = d < ajuste.paraA || (d < 45.f && d > maisPerto + 1.5f) || (d < 45.f && dj < 9.f) || (d < 45.f && tr.speed[c] < 0.5f && t > 4.f) || (tentativa > 1 && d < 80.f && t > 12.f); // na terceira, descem onde ela parar
     if (chegou) {
       tr.parado[c] = true; tr.speed[c] = 0; tr.freando[c] = true; fase = INDO; t = 0;
@@ -104,7 +104,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
       bus.push({Ev::SocorroChegou});
       return;
     }
-    if (total > ajuste.desiste) { tr.liberar(phys, carro); carro = -1; fase = LIGANDO; t = ajuste.ligacao; total = 0; ++tentativa; } // presa no trânsito: outra vem de mais perto
+    if (total > ajuste.desiste || (parada > ajuste.presa && tentativa < 2)) { tr.liberar(phys, carro); carro = -1; fase = LIGANDO; t = ajuste.ligacao; total = 0; ++tentativa; } // presa no trânsito: outra vem de mais perto
     return;
   }
   case INDO: { // um para a cabeça, outro para os pés

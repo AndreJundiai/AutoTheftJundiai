@@ -8,7 +8,6 @@
 #include <cstdio>
 
 namespace {
-constexpr float RAIO_ACAO = 1.6f;
 }
 
 void Interiores::update(float dt, float px, float pz, const Streamer &mapa) {

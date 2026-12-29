@@ -93,6 +93,7 @@ struct AjusteSocorro {
   float ligacao = 4.f;       // s entre a queda e a chamada
   float nasceDe = 90.f, nasceAte = 170.f; // m do jogador: onde a ambulância aparece
   float paraA = 13.f;        // m da vítima: distância de parar
+  float presa = 8.f;         // s parada na fila, longe da vítima, até outra ambulância sair de mais perto
   float desiste = 50.f;      // s: se a rua não deixa chegar, a ambulância aparece na esquina mais perto fora da vista
   float vPasso = 1.7f, vMaca = 1.15f; // m/s dos socorristas sem e com a maca
   float atende = 4.f;        // s agachados junto da vítima
