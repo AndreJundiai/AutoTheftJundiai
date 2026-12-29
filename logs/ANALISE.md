@@ -1274,5 +1274,7 @@ Defeitos achados nas fotos e corrigidos:
 - **Nomes novos** (ids e buscas não mudaram): JundiAQUI Shopping e Míni Shopping, em `LugaresJundiai.json`, `Landmarks.js` e nas missões 26 e 27 do roteiro.
 - **Medido** (Baixo, 640×360, sem placa de vídeo, mesma câmera, 2 vezes): cena 27,3 e 27,1 ms antes, 27,4 e 28,0 depois; 118 → 110 mil triângulos.
 - **Teste novo de câmera:** `ATJ_OLHO=shopping,frente,lado,altura`; `ATJ_VER_PREDIOS=1` lista os prédios grandes.
+- **GitHub C++ #88 falhou na rodada 54** (Windows, abertura no Debian 11 e `bairro_pedreira`), corrigido: `windows.h` antes do raylib em `Explosoes.cpp`; imagem reserva do Debian 11 com libGL; o teste da pedreira espera o mapa baixar. O Windows só se confirma no próprio GitHub.
+- **Testes:** `testes.sh tudo` 57 de 57 (514 s), `npm test`, `npm run build` e `npm run smoke` 40 de 40.
 - **Foto:** `coletados/rodada-55-shoppings-fachadas.jpg`.
 - **Não avaliado:** aparelho de verdade.
