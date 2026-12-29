@@ -26,14 +26,14 @@ public:
   int falas = 0, broncas = 0; // total dito e reclamações de correria (testes)
 private:
   using Lista = std::vector<std::string>;
-  struct Lugar { Lista atende, clientes; bool templo = false; };
+  struct Lugar { Lista atende, clientes; bool templo = false; Lista presos; };
   enum Caso : int { CORRER, BRIGA, LIGANDO, VINDO, FERIDO, PROCURADO, FOME, TEMPLO, N_CASOS };
-  std::vector<Lugar> lugares; Lugar hospital; std::array<Lista, N_CASOS> casos; Lista hospitalCorrer;
+  std::vector<Lugar> lugares; Lugar hospital, prisao; std::array<Lista, N_CASOS> casos; Lista hospitalCorrer, prisaoCorrer;
   bool denuncia = false, ligou = false; std::uint32_t onde = 0; unsigned disse = 0; float tFala = 0, tCorre = 0, correndo = 0, tLiga = 0; unsigned rng = 77, vez = 0;
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
   const char *uma(const Lista &l) { return l.empty() ? nullptr : l[std::size_t(vez++) % l.size()].c_str(); }
   void entrou(std::uint32_t lugar) { onde = lugar; disse = 0; tFala = 1.2f; tCorre = correndo = tLiga = 0; ligou = false; }
   void atendente(const InteriorInfo &in, const char *t, float seg = 3.6f); void cliente(const Interiores &i, const InteriorInfo &in, const Lista &l, const Olha &j);
-  void noHospital(float dt, const Salas &s, Baloes &b, const Olha &j);
+  void naSala(float dt, const Salas &s, Baloes &b, const Olha &j); // hospital e penitenciária
   bool correu(float dt, const Olha &j);
 };

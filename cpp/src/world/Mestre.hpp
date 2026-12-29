@@ -71,4 +71,4 @@ struct Mestre {
     o.caixa(u, v, 0.05f, meia + 0.06f, 0.95f, 2.2f, BRANCO); p.m.mat = Mat::LUZ_INTERIOR; o.faceU(u + lado * 0.056f, lado, v - meia, v - 0.03f, 1.0f, 2.15f, Color{198, 222, 236, 255}); o.faceU(u + lado * 0.056f, lado, v + 0.03f, v + meia, 1.0f, 2.15f, Color{198, 222, 236, 255}); p.m.mat = Mat::INTERIOR;
   }
 };
-namespace Plantas { void casa(Mestre &q, int i); void igreja(Mestre &q); void terminal(Mestre &q); } // cada família de plantas no seu arquivo
+namespace Plantas { void casa(Mestre &q, int i); void igreja(Mestre &q); void terminal(Mestre &q); void prisao(Mestre &q); } // cada família de plantas no seu arquivo

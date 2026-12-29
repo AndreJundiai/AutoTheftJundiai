@@ -1489,3 +1489,13 @@ Defeitos achados nas fotos e corrigidos:
 - Defeito antigo achado nas fotos: com um shopping carregado no mapa, os balões das pessoas da rua não eram desenhados (só os do pátio). Corrigido.
 - Teste novo: `bairro_convivio`. Numa loja grande do Centro o teste da conversa não vale, porque a porta fica longe dos clientes; ali ninguém grita de longe de propósito.
 - Fotos: `coletados/2026-12-29-pessoas-no-lugar.jpg`.
+
+## Rodada 70 — delegacia com presos e penitenciária (2026-12-29)
+
+- **Delegacia:** ganhou uma cela com grade e presos, fora do caminho da porta até o balcão (some se o salão for estreito demais). Presos comuns continuam como antes: multa, 3 horas e rua.
+- **Penitenciária** (`game/Pena`, `world/PlantaPrisao`): só para quem é preso com 5 estrelas. Fica numa parede de verdade a cerca de um quarteirão da delegacia, com portaria, oito celas, presos, guardas e visitas. A pena é de 10 dias, ou 6 para quem se entrega. Advogado: R$ 1.500 e 30% da pena (o que faltar vira dívida). Defensoria pública: de graça e 70% da pena. Os dias passam no relógio; no fim o jogador é solto na portaria e sai andando.
+- A fachada do hospital e a da penitenciária usam o mesmo código (`game/PredioRua`, antes `ProntoSocorro`).
+- **Defeito achado e corrigido:** os dois presos da delegacia saíam iguais, porque o número do sorteio passava do limite de `Multidao::tipo`.
+- **Teste novo:** `bairro_prisao` (delegacia, advogado com dívida, defensoria, dias no relógio, saída a pé). Fotos em `logs/coletados/2026-12-29-delegacia-e-penitenciaria.jpg`.
+- **Casas entráveis:** nada acrescentado. Já são cinco nos bairros e o apartamento do Centro, no lugar real e sem tela preta.
+- **Não testado:** celular de verdade; as outras cidades de viagem.

@@ -21,9 +21,15 @@
       "clientes": ["Será que demora muito?", "Estou com o número quarenta e dois.", "Vim acompanhar minha irmã.", "Já me sinto melhor, graças a Deus."],
       "correr": ["Não corra no corredor, por favor!", "Silêncio, tem gente descansando."]
     },
+    "penitenciaria": {
+      "atende": ["Visita é um de cada vez.", "Deixe o celular no armário, por favor.", "Banho de sol é às dez.", "Tudo calmo no corredor."],
+      "clientes": ["Vim visitar meu irmão.", "Trouxe bolo, será que deixam entrar?", "Faltam dois meses para ele sair."],
+      "presos": ["Se arrependimento matasse...", "Quando eu sair, vou trabalhar direito.", "Que saudade da comida de casa.", "Meu advogado falou que hoje sai.", "Aqui o dia demora a passar."],
+      "correr": ["Sem correr na portaria!"]
+    },
     "lugares": {
       "hospital": {"atende": ["Está sentindo alguma coisa?"], "clientes": ["Será que demora muito?", "Vim pegar um resultado de exame.", "A pressão da minha mãe subiu ontem."]},
-      "delegacia": {"atende": ["Veio registrar ocorrência?"], "clientes": ["Vim fazer um boletim, perdi meus documentos.", "Levaram minha bicicleta ontem.", "Tô esperando faz uma hora."]},
+      "delegacia": {"atende": ["Veio registrar ocorrência?"], "clientes": ["Vim fazer um boletim, perdi meus documentos.", "Levaram minha bicicleta ontem.", "Tô esperando faz uma hora."], "presos": ["Eu só queria ligar para casa.", "Foi um mal-entendido, seu guarda!", "Que horas o delegado chega?"]},
       "teatro": {"atende": ["O ensaio já começou, entre em silêncio."], "clientes": ["Shhh! Está começando.", "Esse ator é muito bom.", "Vim ver minha sobrinha ensaiar, ela é a diretora."]},
       "catedral": {"templo": true, "atende": ["Seja bem-vindo. Fique à vontade."], "clientes": ["Vim agradecer.", "Que paz que dá aqui dentro.", "Gosto de sentar aqui em silêncio."]},
       "oficina": {"atende": ["Qual o problema do carro?"], "clientes": ["Tá fazendo um barulho na roda...", "Será que fica pronto hoje?"]},

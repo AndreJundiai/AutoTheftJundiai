@@ -36,7 +36,7 @@ void hospital(Mestre &q) {
   q.parede(-L, V1, L, V1, par, verde, {L}, ALT, 2.4f);
   q.parede(-C, V1, -C, V2, par, verde, {3.f, 9.f, 15.f}); q.parede(C, V1, C, V2, par, verde, {5.f, 14.f}, ALT, 1.6f);
   q.parede(-L, 14, -C, 14, par, verde); q.parede(-L, 20, -C, 20, par, verde); q.parede(C, 18, L, 18, par, verde);
-  p.vao = {1.0f, PORTA_H, L, V2, ALT}; // a porta de vidro que corre é da fachada (game/ProntoSocorro)
+  p.vao = {1.0f, PORTA_H, L, V2, ALT}; // a porta de vidro que corre é da fachada (game/PredioRua)
   o.caixa(L, 13, 0.05f, 1.0f, 0, PORTA_H, Color{196, 206, 208, 255}, true); o.caixa(L - 0.06f, 13, 0.01f, 1.0f, 1.2f, 1.45f, Color{200, 60, 50, 255});
   q.lampadas(-L, L, 0, V1, 3.4f); q.lampadas(-C, C, V1, V2, 3.6f); for (const float v : {8.f, 14.f, 20.f}) q.lampadas(-L, -C, v, v + 6, 4.f); q.lampadas(C, L, 8, 18, 4.f); q.lampadas(C, L, 18, 26, 4.f);
   // ---- caminhos ----
@@ -99,6 +99,7 @@ void Plantas::montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p, bo
   case Planta::CASA6: Plantas::casa(q, 5); break;
   case Planta::IGREJA: Plantas::igreja(q); break;
   case Planta::TERMINAL: Plantas::terminal(q); break;
+  case Planta::PRISAO: Plantas::prisao(q); break;
   default: break;
   }
   if (fechada && p.vao.largo > 0) { const auto &v = p.vao; q.o.caixa(v.u, 0, v.meia, 0.05f, 0, v.alto, Color{120, 176, 190, 255}, true); q.o.caixa(v.u, 0.06f, 0.015f, 0.02f, 0, v.alto, Mestre::BRANCO); q.acao(AcaoSala::SAIR, v.u, 0.9f, 1.4f, "[E] sair"); } // sem rua atrás do vão: porta fechada e botão

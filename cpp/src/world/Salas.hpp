@@ -10,13 +10,13 @@
  * pessoas, caminhos entre eles, ações, placas e telas. Chamada com a tela preta (não é código de quadro). Quem dá vida é game/Salas.
  */
 namespace Papel { // quem fica em cada lugar (o que a pessoa faz está em game/Salas)
-enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, ANDARILHO, VISITA /* parada de médicos: ninguém nasce aqui */, PORTA_EMERGENCIA, LEITO_LIVRE, JOGADOR, ASSENTO /* do jogador */, MORADOR, TELEFONE,
+enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, ANDARILHO, VISITA /* parada de médicos: ninguém nasce aqui */, PORTA_EMERGENCIA, LEITO_LIVRE, JOGADOR, ASSENTO /* do jogador */, MORADOR, TELEFONE, PRESO, CARCEREIRO /* ronda */,
   PORTA_IGREJA /* daqui até ALTAR ninguém nasce sozinho: game/Culto chama */, FIEL, CANTOR, VIOLAO, TECLADO, BATERIA, PREGADOR, RECEPCAO, ALTAR,
   PORTA_TERMINAL /* daqui em diante quem chama é game/Aeroporto */, GUICHE, FILA, VIGIA, LOJISTA, EMBARQUE, PORTAO, MALA, FREGUES, TRIPULANTE, DESEMBARQUE,
   PORTA_LOJAS /* daqui em diante, os shoppings: quem chama é game/CentroCompras */, VENDEDOR, GUARDA, FAXINA, VITRINE, BANCO, MESA, PEDIDO /* fila da comida */, GARCOM, PLATEIA /* no cinema */, POLTRONA /* do jogador no cinema */, FILA_FESTA /* fila do Papai Noel e das festas */, CARROSSEL, ARTISTA /* show ao vivo */, ATIVIDADE /* do jogador: cadeira do barbeiro, palco do karaokê, esteira */, N };
 }
 struct Planta {
-  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, CASA6 /* apartamento do Centro */, SHOPPING /* no mapa, não em sala: world/PlantaShopping */, N_TIPOS };
+  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, CASA6 /* apartamento do Centro */, SHOPPING /* no mapa, não em sala: world/PlantaShopping */, PRISAO, N_TIPOS };
   static constexpr bool ehCasa(int t) { return (t >= CASA1 && t <= CASA5) || t == CASA6; }
   enum Pose : std::uint8_t { EM_PE, SENTADO, DEITADO };
   struct Posto { float x, z, y, yaw; Pose pose; std::uint8_t papel; int no; };

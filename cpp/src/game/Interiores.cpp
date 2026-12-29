@@ -45,6 +45,12 @@ void Interiores::draw(const Peds &peds, const Material &mat, const NamedNpcs &np
       Multidao &md = *peds.multidao; md.comecar(); md.desenhar(md.tipo(varianteAtende(in)), Multidao::LIGACAO, t / Multidao::duracao(Multidao::LIGACAO), in.atX, in.chaoY, in.atZ, in.atYaw); md.fim();
     } else if (!tp.propria && quemAtende(in, npcs) < 0) peds.drawStatic(mat, in.atX, in.chaoY, in.atZ, in.atYaw, varianteAtende(in), 0.f, true);
     // clientes: animados pela hora (sem estado por pessoa)
+    if (in.nPresos && peds.multidao && peds.multidao->pronto()) { // atrás da grade da delegacia
+      Multidao &md = *peds.multidao; md.comecar();
+      for (int i = 0, quem = -1, v = int(in.semente % 997u); i < in.nPresos; ++i) { const auto &g = in.presos[i]; const int antes = quem; for (int k = 0; k < 8 && quem == antes; ++k) quem = md.tipo(++v, 0); // vizinhos de cela não são gêmeos
+        const bool senta = g.pose == InteriorInfo::SENTADO; const auto c = senta ? Multidao::SENTAR : Multidao::OLHAR; if (senta) md.cabisbaixo = 0.5f; md.desenhar(quem, c, senta ? 0.5f : t / Multidao::duracao(c) + float(i) * 0.4f, g.x, in.chaoY, g.z, g.yaw); }
+      md.fim();
+    }
     const int n = presentes(in); const bool medo = susto > 0 && in.semente == assustado, comPack = peds.multidao && peds.multidao->pronto();
     for (int i = 0; i < n; ++i) {
       const InteriorInfo::Vaga &g = in.vagas[i];

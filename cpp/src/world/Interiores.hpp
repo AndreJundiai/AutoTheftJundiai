@@ -67,6 +67,7 @@ struct InteriorInfo {
   float acX = 0, acZ = 0;           // onde o jogador faz a ação (frente do balcão ou caixa eletrônico)
   Vaga vagas[MAX_VAGAS];
   int nVagas = 0;
+  static constexpr int MAX_PRESOS = 3; Vaga presos[MAX_PRESOS]; int nPresos = 0; // atrás da grade da delegacia (não são clientes: estão lá a qualquer hora)
   /** Caminho livre de móveis da porta até o balcão, e os lugares na frente dele: quem entra da rua anda por aqui (ai/Peds::visitar). */
   static constexpr int MAX_BALCAO = 2;
   Vector2 rota[3]{}; int nRota = 0; // 0 = não há caminho reto (a pessoa entra e some da vista)

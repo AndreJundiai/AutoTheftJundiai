@@ -170,6 +170,22 @@ void vaga(InteriorInfo &info, const Moldura &f, float u, float v, float yaw, std
   g.x = a.x; g.z = a.z; g.yaw = yaw; g.pose = pose; g.x2 = pose == InteriorInfo::ANDANDO ? b.x : a.x; g.z2 = pose == InteriorInfo::ANDANDO ? b.z : a.z;
 }
 
+/** Cela da delegacia, encostada na parede do lado (`up`, para dentro = `s`), de v0 a v1 e `fundo` metros de largura. */
+void celaDelegacia(Obra &o, float up, float s, float v0, float v1, float fundo, float alto, InteriorInfo &info) {
+  const Color ferro{52, 56, 62, 255}, cimento{150, 150, 146, 255}; const float ug = up + s * fundo, h = std::min(2.4f, alto - 0.1f);
+  const auto grade = [&](float ua, float va, float ub, float vb) {
+    const float L = std::hypot(ub - ua, vb - va); const int n = std::max(2, int(L / 0.15f)); const float um = (ua + ub) * 0.5f, vm = (va + vb) * 0.5f, hu = std::max(0.022f, std::fabs(ub - ua) * 0.5f), hv = std::max(0.022f, std::fabs(vb - va) * 0.5f);
+    for (int k = 0; k <= n; ++k) { const float q = float(k) / float(n); o.caixa(ua + (ub - ua) * q, va + (vb - va) * q, 0.014f, 0.014f, 0, h, ferro); }
+    o.caixa(um, vm, hu, hv, 0.02f, 0.08f, ferro); o.caixa(um, vm, hu, hv, 1.05f, 1.1f, ferro); o.caixa(um, vm, hu, hv, h - 0.06f, h, ferro, true);
+    const Moldura &f = o.f; const Vector3 a = f.p(ua, va, o.y0), b = f.p(ub, vb, o.y0), c{b.x, b.y + h, b.z}, d{a.x, a.y + h, a.z}; o.colTri(a, b, c); o.colTri(a, c, d); o.colTri(a, c, b); o.colTri(a, d, c);
+  };
+  grade(ug, v0, ug, v1); grade(up + s * 0.05f, v0, ug, v0); grade(up + s * 0.05f, v1, ug, v1);
+  o.caixa(up + s * 0.28f, (v0 + v1) * 0.5f, 0.22f, (v1 - v0) * 0.5f - 0.15f, 0, 0.44f, cimento, true); // banco de cimento na parede
+  const auto preso = [&](float u, float v, float du, float dv, std::uint8_t pose) { const Vector3 q = o.f.p(u, v, 0); InteriorInfo::Vaga &g = info.presos[info.nPresos++]; g.x = g.x2 = q.x; g.z = g.z2 = q.z; g.yaw = o.f.yaw(du, dv); g.pose = pose; };
+  if (fundo > 1.8f) preso(up + s * 0.32f, v0 + 0.6f, s, 0, InteriorInfo::SENTADO); else preso(ug - s * 0.45f, v0 + 0.55f, s, 0, InteriorInfo::PARADO); // cela estreita: os dois de pé
+  preso(ug - s * 0.4f, v1 - 0.6f, s, 0, InteriorInfo::PARADO); if (v1 - v0 > 2.6f) preso(up + s * 0.32f, v1 - 0.8f, s, 0, InteriorInfo::SENTADO);
+}
+
 /** Balcão de atendimento no fundo (com prateleira atrás e caixa registradora). */
 /** Caminho de quem entra: da porta (u = 0) pelo corredor livre (`uc`: onde ele fica no fundo) até a faixa na frente do balcão. */
 void caminho(InteriorInfo &info, const Moldura &f, float uCor, float u0, float u1, float v0, float v1, float b0, float b1) {
@@ -387,7 +403,7 @@ void casaJogador(Obra &o, const TipoInterior &t, float u0, float u1, float v0, f
   info.acX = ac.x; info.acZ = ac.z; info.atX = ac.x; info.atZ = ac.z;
 }
 
-void atendimento(Obra &o, const TipoInterior &t, float u0, float u1, float v0, float v1, InteriorInfo &info) {
+void atendimento(Obra &o, const TipoInterior &t, float u0, float u1, float v0, float v1, float alto, InteriorInfo &info) {
   const bool banco = t.layout == TipoInterior::ATENDIMENTO; // a delegacia tem bancos de espera no lugar dos caixas eletrônicos
   const Moldura &f = o.f;
   const float uc = (u0 + u1) * 0.5f, L = u1 - u0 - 1.0f, vb = v1 - 1.3f;
@@ -398,7 +414,10 @@ void atendimento(Obra &o, const TipoInterior &t, float u0, float u1, float v0, f
   for (float u = uc - L * 0.5f + 0.9f; u < uc + L * 0.5f; u += 1.8f) o.caixa(u, vb + 0.1f, 0.22f, 0.15f, 1.14f, 1.45f, Color{40, 44, 52, 255}); // monitores
   // caixas eletrônicos na parede do lado (u0), virados para +u
   int nA = 0;
-  if (!banco) lados(u0, u1, 1.0f, [&](float up, float s) { for (float v = v0 + 0.8f; v < vb - 1.6f; v += 0.62f) cadeira(o, t.balcao, up + s * 0.45f, v, s, 0, info, hashU(std::uint32_t(v * 10) + (s > 0 ? 5u : 0u)) % 3 == 0); });
+  // a cela fica no lado mais largo, fora do caminho da porta até o balcão
+  const float dir = u1 - std::max(uc, 0.f) - 1.2f, esq = std::min(uc, 0.f) - u0 - 1.2f, larg = std::min(2.6f, std::max(dir, esq)), cv0 = v0 + 0.5f, cv1 = std::min(cv0 + 4.2f, vb - 1.7f); const bool cela = !banco && larg > 1.15f && cv1 - cv0 > 1.7f; const float ladoCela = dir > esq ? -1.f : 1.f;
+  if (cela) celaDelegacia(o, ladoCela < 0 ? u1 : u0, ladoCela, cv0, cv1, larg, alto, info);
+  if (!banco) lados(u0, u1, 1.0f, [&](float up, float s) { if (cela && s == ladoCela) return; for (float v = v0 + 0.8f; v < vb - 1.6f; v += 0.62f) cadeira(o, t.balcao, up + s * 0.45f, v, s, 0, info, hashU(std::uint32_t(v * 10) + (s > 0 ? 5u : 0u)) % 3 == 0); });
   for (float v = v0 + 0.9f; banco && v < vb - 1.6f && nA < 3; v += 1.0f, ++nA) {
     o.caixa(u0 + 0.3f, v, 0.3f, 0.38f, 0, 1.6f, Color{70, 78, 88, 255}, true);
     o.faceU(u0 + 0.605f, 1, v - 0.25f, v + 0.25f, 1.05f, 1.4f, Color{40, 110, 190, 255}); // tela
@@ -509,7 +528,7 @@ bool montar(const CatalogoInteriores &cat, int tipo, const std::vector<Vector3> 
   m.mat = Mat::INTERIOR;
   // ---- móveis ----
   switch (t.layout) {
-    case TipoInterior::ATENDIMENTO: case TipoInterior::DELEGACIA: atendimento(o, t, u0, u1, v0, v1, info); break;
+    case TipoInterior::ATENDIMENTO: case TipoInterior::DELEGACIA: atendimento(o, t, u0, u1, v0, v1, tetoY - chaoY, info); break;
     case TipoInterior::OFICINA: balcaoFundo(o, t, u0, u1, v0, v1, false, info, sem); oficina(o, t, u0, u1, v0, v1, info, sem); break;
     case TipoInterior::ARARAS: balcaoFundo(o, t, u0, u1, v0, v1, false, info, sem); araras(o, t, u0, u1, v0, v1, info, sem); break;
     case TipoInterior::HOSPITAL: balcaoFundo(o, t, u0, u1, v0, v1, false, info, sem); hospital(o, t, u0, u1, v0, v1, info, sem); break;

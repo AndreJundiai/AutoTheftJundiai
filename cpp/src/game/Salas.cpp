@@ -39,11 +39,11 @@ void Salas::montar(Planta::Tipo t, const Moldura &f, float y0, JPH::ObjectLayer 
   if (auto r = JPH::MeshShapeSettings(V, I).Create(); r.IsValid()) corpo = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, camada), JPH::EActivation::DontActivate);
   planta.cv = {}; planta.ci = {}; id0 = 0;
   // gente: primeiro quem trabalha, depois o público até o limite do aparelho
-  cabem = std::min(limite, int(N)); ocupado.fill(false); act.fill(false); gesto.fill(0); const int medico = md ? md->indice("tipo_medico") : -1, enfermeira = md ? md->indice("tipo_enfermeira") : -1; int q = 0;
+  cabem = std::min(limite, int(N)); ocupado.fill(false); act.fill(false); gesto.fill(0); const int medico = md ? md->indice("tipo_medico") : -1, enfermeira = md ? md->indice("tipo_enfermeira") : -1, policial = md ? md->indice("tipo_policial_m") : -1; int q = 0;
   for (int volta = 0; volta < 2; ++volta) for (int i = 0; i < int(planta.postos.size()); ++i) {
-    const std::uint8_t p = planta.postos[std::size_t(i)].papel; const bool equipe = p == Papel::ATENDENTE || p == Papel::MEDICO || p == Papel::ENFERMEIRA;
+    const std::uint8_t p = planta.postos[std::size_t(i)].papel; const bool equipe = p == Papel::ATENDENTE || p == Papel::MEDICO || p == Papel::ENFERMEIRA || p == Papel::CARCEREIRO;
     if (p == Papel::NINGUEM || p == Papel::VISITA || p == Papel::PORTA_EMERGENCIA || p == Papel::LEITO_LIVRE || p == Papel::JOGADOR || p == Papel::ASSENTO || p == Papel::TELEFONE || (p >= Papel::PORTA_IGREJA && p < Papel::N) || (p == Papel::MORADOR && !comMorador) || equipe != (volta == 0) || q >= limite) continue;
-    const int k = nascer(i, p, p == Papel::MEDICO ? medico : equipe ? enfermeira : -1, p == Papel::ANDARILHO && t == Planta::HOSPITAL && i % 2 == 0); if (k >= 0) ++q;
+    const int k = nascer(i, p, p == Papel::MEDICO ? medico : equipe ? (t == Planta::PRISAO ? policial : enfermeira) : p == Papel::PRESO && md ? md->tipo(int(sorte() % 997u), 0) : -1, p == Papel::ANDARILHO && t == Planta::HOSPITAL && i % 2 == 0); if (k >= 0) ++q;
   }
   susto = 0; tSusto = 0; tAmb = 14; amb = 0; ambP = ambE = -1; tempo = 0; baloes.limpar(); if (md) md->esquecer();
 }
@@ -125,7 +125,7 @@ void Salas::update(float dt, float px, float pz) {
     if (papel[k] == Papel::MORADOR && ativa() && morador(i, dt, px, pz)) continue;
     if (estado[k] == FICA) {
       if ((espera[k] -= dt) > 0) continue;
-      if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA || papel[k] == Papel::ANDARILHO) { const int p = sortearVisita(i); if (p >= 0) mandar(i, p); espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
+      if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA || papel[k] == Papel::CARCEREIRO || papel[k] == Papel::ANDARILHO) { const int p = sortearVisita(i); if (p >= 0) mandar(i, p); espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
       else { espera[k] = 7.f + float(sorte() % 160u) * 0.1f;
         if (hosp && (papel[k] == Papel::ESPERA || papel[k] == Papel::ACAMADO) && tosseEm <= 0 && std::hypot(px - x[k], pz - z[k]) < 11.f) { ++tosses; tosseEm = 2.5f; baloes.falar(i, sorte() % 3u ? "cof, cof…" : "Atchim!", x[k], y[k] - (papel[k] == Papel::ACAMADO ? 0.9f : 0.45f), z[k], 1.6f); } }
     } else if (andar(i, dt, pressa[k] ? 3.6f : manca[k] ? 0.62f : papel[k] == Papel::ANDARILHO ? 1.0f : 1.35f, px, pz)) { estado[k] = FICA; espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }
@@ -196,7 +196,7 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *te
     else if (gesto[k]) { c = pose(gesto[k], *md, i, tempo + fase[k] * 9.f, f, ay); if (g.pose == Planta::SENTADO && c != Multidao::SENTAR) { ax += std::sin(yaw[k]) * 0.46f; az += std::cos(yaw[k]) * 0.46f; } } // de pé na frente da cadeira
     else if (g.pose == Planta::DEITADO) { c = Multidao::DEITAR; f = 0.999f; ax = g.x + std::sin(g.yaw) * 1.95f; az = g.z + std::cos(g.yaw) * 1.95f; }
     else if (g.pose == Planta::SENTADO) { c = Multidao::SENTAR; f = 0.5f; }
-    else if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA) { c = i % 2 ? Multidao::CONVERSAR : Multidao::OLHAR; f = tempo / Multidao::duracao(c) + fase[k]; }
+    else if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA || papel[k] == Papel::CARCEREIRO || papel[k] == Papel::PRESO) { c = i % 2 ? Multidao::CONVERSAR : Multidao::OLHAR; f = tempo / Multidao::duracao(c) + fase[k]; }
     else if (papel[k] == Papel::ATENDENTE) { c = i % 2 ? Multidao::TELEFONE : Multidao::PARADO; f = tempo / Multidao::duracao(c) + fase[k]; }
     const int id = id0 ? id0 + i : i < Multidao::ID_JOGADOR ? i : i + 1;
     const bool varre = acessorios && papel[k] == Papel::FAXINA; if (varre) { md->pega = Acessorios::pega(Acessorios::VASSOURA); md->trabalhando = estado[k] == FICA; }
