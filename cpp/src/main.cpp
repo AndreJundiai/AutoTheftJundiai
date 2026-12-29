@@ -196,16 +196,16 @@ static std::string arquivoOpcoes() { return Plataforma::pastaGravavel() + "atj-o
 static std::string arquivoFofoca() { return Plataforma::pastaGravavel() + "atj-fofoca.txt"; }
 static bool verMarcador = true; // coluna de luz e distância do destino da missão (opção do diário)
 static bool efeitosReduzidos = false; // opção do menu: menos tremor de câmera e clarão de dano
-static int mundoN = 1; // número do mundo (map/Semente), escolhido no título
+static int mundoN = 1; // número do mundo (map/Semente): sempre o 1; ATJ_MUNDO troca nos testes
 static void lerOpcoes(int &escolha, bool &som) {
   if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
-    int q = escolha, s = som ? 1 : 0, m = 1, e = 0, n = 1;
-    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d mundo=%d", &q, &s, &m, &e, &n) >= 1) { mundoN = std::clamp(n, 1, Semente::MAX); efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
+    int q = escolha, s = som ? 1 : 0, m = 1, e = 0;
+    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d", &q, &s, &m, &e) >= 1) { efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
     std::fclose(f);
   }
 }
 static void gravarOpcoes(int escolha, bool som) {
-  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d mundo=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0, mundoN); std::fclose(f); }
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0); std::fclose(f); }
 }
 
 static void screenshot(const char *dir, const char *name) {
@@ -335,17 +335,14 @@ int main(int argc, char **argv) {
     return escolha < 0 ? A[qualidade] : N[qualidade];
   };
   const auto trocarQualidade = [&] { escolha = escolha == 3 ? -1 : escolha + 1; qualidade = escolha < 0 ? autoQ : escolha; gravarOpcoes(escolha, somLigado); };
-  double trocaMundo = 0;
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
-                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", mundoN);
+                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO");
     EndMode2D(); EndDrawing();
     if (a == Titulo::Acao::QUALIDADE) trocarQualidade();
     if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
-    if (a == Titulo::Acao::MUNDO) { mundoN = mundoN % Semente::MAX + 1; gravarOpcoes(escolha, somLigado); trocaMundo = GetTime() + 0.7; } // espera parar de apertar: refazer o mapa a cada toque seria à toa
-    if (trocaMundo > 0 && GetTime() > trocaMundo) { trocaMundo = 0; if (mapa) mapa->setMundo(std::uint32_t(mundoN)); pedreira.setMundo(std::uint32_t(mundoN)); return Titulo::Acao::NADA; }
-    return trocaMundo > 0 && (a == Titulo::Acao::JOGAR || a == Titulo::Acao::NOVO) ? Titulo::Acao::NADA : a;
+    return a;
   };
   if (usaMapa) {
     // tela de carregamento: relevo da origem (altura 0 = ponto inicial) e o 1º bloco, sem travar a janela
@@ -826,12 +823,12 @@ int main(int argc, char **argv) {
     dc.nDestinos = 0; const auto vai = [&](const char *n, float x, float z) { if (dc.nDestinos < Celular::DESTINOS) dc.destino[std::size_t(dc.nDestinos++)] = {n, x, z}; };
     if (float x, z; aeroNoMapa(x, z)) vai("Aeroporto (viagens)", x, z);
     if (portas.p[1 + Ambientes::A_VENDA].ok) { casaX = portas.p[1 + Ambientes::A_VENDA].x; casaZ = portas.p[1 + Ambientes::A_VENDA].z; }
-    if (!cidade && pedreira.achou()) vai("Pedreira (lugar fictício)", pedreira.onde().x + pedreira.onde().ex * (Cava::MEIO + 6.f), pedreira.onde().z + pedreira.onde().ez * (Cava::MEIO + 6.f));
     if (casaX != 0) vai(amb.comprada ? "Minha casa" : "Casa à venda", casaX, casaZ);
     if (float x, z; amb.ondeCentro(x, z)) vai(amb.centro.comprado ? "Meu apartamento" : "Apartamento à venda", x, z);
     if (culto.achou() && !culto.fora) vai("Igreja", culto.onde().x, culto.onde().z);
     static const struct { const char *id, *nome; } PUB[] = {{"hospital", "Hospital mais perto"}, {"delegacia", "Delegacia mais perto"}};
     for (const auto &q : PUB) if (float x = player.position().x, z = player.position().z; lugaresIdx.publico(interiores.catalogo().id(q.id), x, z)) vai(q.nome, x, z);
+    if (!cidade && pedreira.achou()) vai("Pedreira (lugar fictício)", pedreira.onde().x + pedreira.onde().ex * (Cava::MEIO + 6.f), pedreira.onde().z + pedreira.onde().ez * (Cava::MEIO + 6.f));
     if (ultimoCarro) { const Vector3 q = ultimoCarro->position(phys); const char *onde = nullptr; for (int k = 0; k < N_CARROS; ++k) if (cars[k] == ultimoCarro) onde = shopping.vagaDoCarro(k); const bool noPatio = onde != nullptr; if (noPatio) std::snprintf(vagaTxt, sizeof vagaTxt, "Meu carro: %s", onde); vai(noPatio ? vagaTxt : "Meu último veículo", q.x, q.z); }
     dc.gps = gpsCel || gpsLugar >= 0; dc.gpsNome = gpsCel ? gpsNome : gpsLugar >= 0 ? guia.lugares[std::size_t(gpsLugar)].nome.c_str() : "";
     dc.ruas = &grafo; dc.transito = &transito; const Vector3 p = player.position(); dc.x = p.x; dc.z = p.z; dc.camera = rig.yaw; dc.rumo = player.heading; dc.temMarca = temMarc; dc.mx = marcX; dc.mz = marcZ; dc.t = simT;

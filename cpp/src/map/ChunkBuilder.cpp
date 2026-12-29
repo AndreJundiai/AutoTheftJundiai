@@ -1820,7 +1820,7 @@ DomPose ChunkBuilder::acharDom(float sx, float sz) {
 }
 
 bool ChunkBuilder::acharPedreira(Cava &sai) {
-  constexpr int R0 = 2, R1 = 8; constexpr float S = ChunkData::SIZE, LONGE_CASA = 110.f, LONGE_RUA = 76.f, PERTO_RUA = 190.f, DESNIVEL = 13.f;
+  constexpr int R0 = 11, R1 = 16; /* blocos: de 9 a 13 km do início, longe da cidade e do aeroporto (pedido do dono) */ constexpr float S = ChunkData::SIZE, LONGE_CASA = 110.f, LONGE_RUA = 76.f, PERTO_RUA = 190.f, DESNIVEL = 13.f;
   struct B { int cx, cz; float d; }; std::vector<B> ordem;
   for (int a = -R1; a <= R1; ++a) for (int b = -R1; b <= R1; ++b) if (const float d = std::hypot(float(a) + 0.5f, float(b) + 0.5f); d >= float(R0) && d <= float(R1)) ordem.push_back({a, b, d});
   std::sort(ordem.begin(), ordem.end(), [](const B &p, const B &q) { return p.d < q.d; });

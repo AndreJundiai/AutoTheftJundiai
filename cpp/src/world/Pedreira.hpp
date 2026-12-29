@@ -20,7 +20,6 @@ public:
   /** Antes do primeiro bloco do mapa: lê do cache onde é a pedreira, ou manda a thread procurar. */
   void iniciar(Streamer &m, std::uint32_t semente);
   /** Troca a semente enquanto a rocha ainda não foi montada (tela de título). */
-  void setMundo(std::uint32_t n) { semente = n; }
   void parar();
   /** Pedidos, chegada de lotes, aparecer e sumir. Todo quadro. */
   void update(Physics &p, Streamer &m, float x, float z);

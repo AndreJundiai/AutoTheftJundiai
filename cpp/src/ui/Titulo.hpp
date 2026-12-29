@@ -14,7 +14,7 @@
  */
 namespace Titulo {
 
-enum class Acao { NADA, JOGAR, NOVO, QUALIDADE, SOM, MUNDO };
+enum class Acao { NADA, JOGAR, NOVO, QUALIDADE, SOM };
 
 inline const char *INTRO[4] = {"Jundiaí, interior de São Paulo.", "Rua do Retiro. Sete da manhã.", "André só queria comprar pão no Bela Vinha...",
                                "...mas a cidade tinha outros planos."};
@@ -64,7 +64,7 @@ struct Menu { Rectangle r[7]; int n; };
 inline Menu menu(float W, float H, bool temSave) {
   Menu m{}; const float w = std::fmax(220.f, std::fmin(300.f, 0.38f * W)), gap = 12.f;
   const float hPlay = lim(0.028f * W, 18, 28) + 26, hB = lim(0.02f * W, 14, 20) + 22;
-  m.n = temSave ? 6 : 5;
+  m.n = temSave ? 5 : 4;
   const float total = hPlay + (m.n - 1) * (hB + gap);
   float y = H * 0.5f - total * 0.55f; const float x = W - 0.06f * W - w;
   for (int i = 0; i < m.n; ++i) { const float h = i == 0 ? hPlay : hB; m.r[i] = {x, y, w, h}; y += h + gap; }
@@ -76,7 +76,7 @@ inline Menu menu(float W, float H, bool temSave) {
  * missaoSave < 0 = sem jogo salvo. Devolve a ação escolhida (JOGAR só quando pronto).
  */
 inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, float dt, float progresso, const char *texto, bool pronto,
-                   int missaoSave, const char *rotQual, const char *rotSom, int mundo) {
+                   int missaoSave, const char *rotQual, const char *rotSom) {
   e.t += dt; e.pronto = pronto;
   const float t = e.t;
   const Font &FB = f.bold, &FR = f.reg;
@@ -153,7 +153,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) { e.apertado = -1; for (int i = 0; i < m.n; ++i) if (CheckCollisionPointRec(mp, m.r[i])) e.apertado = i; }
     if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) { if (e.apertado >= 0 && CheckCollisionPointRec(mp, m.r[e.apertado])) clicado = e.apertado; e.apertado = -1; }
     for (int i = 0; i < m.n; ++i) {
-      // ordem: JOGAR/CONTINUAR, [NOVO JOGO], GRÁFICOS, SOM, MUNDO, CRÉDITOS
+      // ordem: JOGAR/CONTINUAR, [NOVO JOGO], GRÁFICOS, SOM, CRÉDITOS
       const int tipo = missaoSave >= 0 ? i : (i == 0 ? 0 : i + 1);
       const Rectangle r = m.r[i];
       const bool sobre = CheckCollisionPointRec(mp, r) || e.foco == i || e.apertado == i;
@@ -170,7 +170,6 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
         case 1: std::snprintf(rot, sizeof rot, "★ NOVO JOGO"); break;
         case 2: std::snprintf(rot, sizeof rot, "GRÁFICOS: %s", rotQual); break;
         case 3: std::snprintf(rot, sizeof rot, "SOM: %s", rotSom); break;
-        case 4: std::snprintf(rot, sizeof rot, "MUNDO: Nº %d", mundo); break;
         default: std::snprintf(rot, sizeof rot, "CRÉDITOS"); break;
       }
       const float tam = play ? lim(0.028f * W, 18, 28) : lim(0.02f * W, 14, 20);
@@ -180,8 +179,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
         else if (tipo == 1 && pronto) acao = Acao::NOVO;
         else if (tipo == 2) acao = Acao::QUALIDADE;
         else if (tipo == 3) acao = Acao::SOM;
-        else if (tipo == 4) acao = Acao::MUNDO;
-        else if (tipo == 5) e.creditos = true;
+        else if (tipo == 4) e.creditos = true;
       }
     }
     // ---- barra de carregamento (some quando pronto) ----

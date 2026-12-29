@@ -23,7 +23,7 @@ void Pedreira::parar() {
 }
 
 void Pedreira::iniciar(Streamer &s, std::uint32_t sem) {
-  mapa = &s; semente = sem; arquivo = Http::cacheDir() + "/pedreira-1.txt"; alturas.assign(std::size_t(Rocha::NX) * Rocha::NZ, 0.f); alturasNovas = alturas;
+  mapa = &s; semente = sem; arquivo = Http::cacheDir() + "/pedreira-2.txt"; alturas.assign(std::size_t(Rocha::NX) * Rocha::NZ, 0.f); alturasNovas = alturas;
   std::vector<std::uint8_t> b; Cava c;
   if (Http::readFile(arquivo, b)) { b.push_back(0); c.ok = std::sscanf(reinterpret_cast<const char *>(b.data()), "%f %f %f %f %f", &c.x, &c.z, &c.piso, &c.ex, &c.ez) == 5; }
   if (c.ok) { cava = c; afundada = s.abrirCava(c); } else procurar = true; // já conhecida: o relevo afunda antes do primeiro bloco
