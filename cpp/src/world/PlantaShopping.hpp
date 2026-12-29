@@ -21,6 +21,17 @@ namespace Sala {
 constexpr float U0 = 10.1f, U1 = 23.1f, V0 = 30.25f, V1 = 45.7f, ALTO = 7.f, PORTA_U = 10.95f, PORTA_L = 1.3f, CORREDOR = 11.9f;
 constexpr float TELA_U = 17.4f, TELA_W = 9.6f, TELA_H = 5.4f, TELA_Y = 1.2f; constexpr int FILEIRAS = 6, POLTRONAS = 14; constexpr float FILA0 = 37.f, PASSO = 1.5f, SOBE_FILA = 0.32f, ASSENTO0 = 12.55f, ASSENTO = 0.72f;
 }
+/** Brincadeiras na loja do canto do Piso 2 (vaga 5, u de 20 a 30): a planta e game/Brincadeiras usam as mesmas medidas. */
+namespace Jogos {
+constexpr float LINHA = 21.9f, PISTA = 7.4f, PISTA_V[3] = {25.75f, 27.25f, 28.75f}, MEIA_PISTA = 0.5f, CALHA = 0.16f, PINO1 = 6.0f /* da linha ao primeiro pino */, FILA_PINO = 0.23f, ENTRE_PINOS = 0.27f; // boliche: as pistas correm para +u
+constexpr float PINO_R[7] = {0.03f, 0.057f, 0.05f, 0.024f, 0.026f, 0.034f, 0.f}, PINO_Y[7] = {0, 0.11f, 0.17f, 0.25f, 0.28f, 0.34f, 0.38f}; // perfil do pino
+constexpr float CESTA_U = 21.7f, CESTA_V = 28.7f, CESTA_Y = 2.15f, LANCE_V = 25.7f, ARO = 0.23f, CAGE = 0.85f; // basquete: joga-se para +v
+constexpr float GARRA_U = 25.2f, GARRA_V = 28.7f, GARRA_L = 0.72f, GARRA_PISO = 0.85f, GARRA_ALTO = 1.95f, CALHA_G = 0.24f; // máquina de pelúcia: meia largura, chão das pelúcias e altura do trilho; a saída é o canto da frente à direita de quem joga
+}
+/** Paçoca Park, no Piso 1 do Míni: o carrossel gira em game/Festas. */
+namespace Parque { constexpr float U = 22.4f, V = 14.5f, RAIO = 1.65f, BASE = 0.22f; }
+/** Lugar da decoração da época, no vão central: enfeite no meio e quem atende na frente dele. */
+namespace Festa { constexpr float U = 10.6f, V = 14.6f, CADEIRA_V = 12.3f; }
 /** Número de uma loja no shopping inteiro (AcaoSala::BALCAO + ele). */
 constexpr int numero(int andar, int vaga) { return andar * DadosShopping::VAGAS + vaga; }
 extern char senha[24];                                // o painel dos pedidos (a planta só guarda o endereço)

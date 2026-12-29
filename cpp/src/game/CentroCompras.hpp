@@ -2,6 +2,8 @@
 #include "audio/Tocador.hpp"
 #include "game/Ambientes.hpp"
 #include "game/Estacionamento.hpp"
+#include "game/Brincadeiras.hpp"
+#include "game/Festas.hpp"
 #include "game/SalaCinema.hpp"
 #include "world/PlantaShopping.hpp"
 #include <array>
@@ -19,7 +21,7 @@ public:
   static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= Estacionamento::P_MANOBRISTA; }
   enum Pedido : int { SEM, FAZENDO, PRONTO, BANDEJA, COMENDO, MESA /* esperando o bip tocar */ };
   static constexpr float PRAZO = 14.f; // s para sair andando depois de expulso
-  SalaCinema cine; std::array<Estacionamento, 2> patios; /* um por shopping */ Estacionamento &patio() { return patios[std::size_t(qPatio)]; } const Estacionamento &patio() const { return patios[std::size_t(qPatio)]; } // o mais perto do jogador
+  SalaCinema cine; Brincadeiras brinca; Festas festa; std::array<Estacionamento, 2> patios; /* um por shopping */ Estacionamento &patio() { return patios[std::size_t(qPatio)]; } const Estacionamento &patio() const { return patios[std::size_t(qPatio)]; } // o mais perto do jogador
   /** Os dois estacionamentos, e o que eles pedem: polícia, táxi, elevador. */
   void estacionar(float dt, Vivo &v, Vehicle *const *cars, int n, int dirige, const Vector3 &olho, bool fraco); bool pedeTaxi = false;
   /** Este ponto está na garagem embaixo de um shopping? `y`: altura do piso dela ali. */
@@ -33,6 +35,9 @@ public:
   void update(float dt, FrameInput &in, Vivo &v, bool aPe, int estrelas, int limite, bool celular = false, int linhasFilme = 360);
   /** E lá dentro. true = tratou aqui. */
   bool acao(Vivo &v); void escolha(int op, Vivo &v);
+  /** Câmera e tela próprias: na poltrona do cinema ou numa brincadeira. */
+  bool telaPropria() const { return cine.assistindo || brinca.jogando(); } void camera(Camera3D &cam) const { if (cine.assistindo) cine.camera(cam); else brinca.camera(cam); }
+  void hud(const Hud::Fontes &f, float W, float H, bool toque) const { if (cine.assistindo) cine.hud(f, W, H, toque); else brinca.hud(f, W, H, toque); } bool escondeJogador() const { return cine.assistindo || brinca.primeiraPessoa(); }
   /** Com o mundo já desenhado: portas, escada rolante, gente e placas. Quem chama acende a luz de dentro. */
   void desenhar(const Camera3D &cam, const Font &fonte, const Player &pl);
   const char *dica(const Vector3 &jogador) const; float luz(const Vector3 &camera, int dia, float hora) const; // da câmera lá dentro: 1 = acesa
@@ -56,10 +61,11 @@ private:
   std::array<std::uint8_t, Salas::N> rumo{}; std::array<float, Salas::N> fica{};
   float correndo = 0, calmo = 0, tPedido = 0, tFala = 4, tSom = 25, tChega = 0, tProvoca = 9, tGuarda = 0, tempo = 0, comeu = 0, vidaComida = 0, fechou = 0; int senha = 41, escolhas[3]{}, passo = 0, diaRaspou = -1, diaVisto = -1; unsigned rng = 9176; int vez = 0;
   Mesh degraus{}, bandeja{}, folha{}, grade{}, cortina{}; Material mat{}; Tocador musica, voz; std::string pasta; Vector3 destinoP{}; float destinoYaw = 0;
+  Brincadeiras::Lugar canto(int q) const { const Lugar &l = lugar[std::size_t(q)]; return {l.ok, l.f, l.y}; } Festas::Lugar vao(int q) const { const Lugar &l = lugar[std::size_t(q)]; return {l.ok, l.f, l.y}; } bool temJogo(int q, int tipo) const;
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; } float acaso() { return float(sorte() % 1000u) * 0.001f; }
   bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void encher(Vivo &v, int limite); void sentarEm(const Planta::Posto &g, Vivo &v); bool naSala(int q, const Local &c) const; void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);
   const DadosShopping::Loja *naVaga(int n) const; int postoLivre(std::uint8_t papel, float y); int destino(float y); int alvoDePublico(const Vivo &v) const; void falar(int i, int tipo, float seg); void dizer(int i, const char *t, float seg);
   void publico(float dt, Vivo &v); void vigiar(float dt, const FrameInput &in, Vivo &v); void ofensa(int peso, Vivo &v); int guardaPerto(const Vector3 &p) const; int pessoaPerto(const Vector3 &p) const; void refeicao(float dt, Vivo &v);
   void elevador(int q, Vivo &v); void irDeElevador(int q, int para, Vivo &v); const Planta::Posto *garcomDa(int n) const; void balcao(int n, Vivo &v); void montar(Vivo &v); void comprar(const DadosShopping::Loja &l, int i, Vivo &v); void pronto(Vivo &v, const DadosShopping::Item &i); int donoDaVaga(int n) const;
-  float gastoAlmoco = 0, tMesa = 0; int alguemPerto(const Vector3 &p, float raio); int diaAlmoco = -1; int comprada = -1; DadosShopping::Item prato; bool garcom = false; int vagaPedido = -1;
+  std::string diaFesta; float gastoAlmoco = 0, tMesa = 0; int alguemPerto(const Vector3 &p, float raio); int diaAlmoco = -1; int comprada = -1; DadosShopping::Item prato; bool garcom = false; int vagaPedido = -1;
 };

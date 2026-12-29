@@ -1,5 +1,5 @@
 {
- "_leia": "Lojas, preços e falas dos dois shoppings. Tudo inventado. 'vaga': 0 a 5 no fundo do corredor (da esquerda para a direita), 6 a 8 na frente à esquerda da entrada, 9 a 11 à direita. 'aberta': dá para ser atendido; as outras são só vitrine. Efeitos de um item: vida, presente, rapido (segundos correndo mais), perfume (minutos do jogo), roupa, mimo (recado), alarme (a vitrine apita), divide (a mesa ao lado agradece). 'bip': restaurante com fila, avisa quando a mesa vaga. 'escada': loja que é a escada da garagem.",
+ "_leia": "Lojas, preços e falas dos dois shoppings. Tudo inventado. 'vaga': 0 a 5 no fundo do corredor (da esquerda para a direita), 6 a 8 na frente à esquerda da entrada, 9 a 11 à direita. 'aberta': dá para ser atendido; as outras são só vitrine. Efeitos de um item: vida, presente, rapido (segundos correndo mais), perfume (minutos do jogo), roupa, mimo (recado), alarme (a vitrine apita), divide (a mesa ao lado agradece). 'bip': restaurante com fila, avisa quando a mesa vaga. 'escada': loja que é a escada da garagem. 'fichas' e 'partidas': o que o item dá nas brincadeiras. 'brincadeiras': pontos do brinde e recados. 'festas': decoração pela data de verdade (MM-DD), com quem atende e o que se ganha uma vez por dia.",
  "horario": {"abre": 10, "fecha": 22, "abre_domingo": 14, "fecha_domingo": 20, "comida_abre": 11, "comida_fecha": 22},
  "regras": {"correr_segundos": 4, "aviso_some": 40, "expulso_horas": 24, "estrelas_barram": 2, "raspadinha_por_dia": 1, "comer_segundos": 5, "espera_min": 5, "espera_max": 9},
  "publico": {"minimo": 8, "maximo": 30, "horas": [0.2, 0.3, 0.45, 0.7, 1.0, 0.9, 0.55, 0.5, 0.6, 0.85, 1.0, 0.8, 0.5, 0.3], "sabado": 1.25},
@@ -18,7 +18,20 @@
   "lava": ["Lavador: \"Tirei até barro da Serra do Japi daí.\"", "Lavador: \"Ficou tão limpo que o vizinho vai achar que é zero.\"", "Lavador: \"Agora não estaciona debaixo de árvore, pelo amor de Deus.\""],
   "som": ["Atenção: senhor proprietário do besourinho azul, o farol ficou aceso. De novo.", "Atenção: foi encontrado um pé de chinelo na escada rolante. O outro pé procura por ele.", "Atenção: a praça de alimentação informa que guardar mesa com guarda-chuva não vale.", "Atenção, clientes: o elevador não é cabine de selfie. Tem gente esperando.", "Atenção: a uva da decoração é de plástico. Agradecemos a compreensão."]
  },
- "shoppings": [
+ "brincadeiras": {
+    "boliche_brinde": 70, "basquete_brinde": 20, "basquete_segundos": 30, "garra_segundos": 20, "garra_firme": 0.45,
+    "pelucias": ["Capivara de pelúcia", "Uva de pelúcia", "Jundiá de pelúcia"],
+    "strike": ["STRIKE! Não sobrou nem o pino da vergonha.", "STRIKE! O Canaleta chorou de emoção.", "STRIKE! Chama a serra pra ver isso."],
+    "spare": ["SPARE! Na segunda vai.", "SPARE! Limpou a mesa."],
+    "canaleta": ["CANALETA! O dono agradece a homenagem.", "CANALETA! Ela também tem sentimentos.", "CANALETA! Pelo menos a bola chegou."],
+    "cesta": ["CESTA!", "SÓ REDE!", "CAIU!"]
+  },
+  "festas": [
+    {"id": "natal", "de": "12-01", "ate": "12-31", "titulo": "FELIZ NATAL", "dica": "falar com o Papai Noel", "quem": "Papai Noel", "modelo": "noel", "vida": 10, "presente": 1, "ganha": "Ho, ho, ho! Um presente e um pedaço de panetone. Sem trocar a uva-passa.", "falas": ["Você se comportou? E as estrelas de procurado, eram de Natal?", "O trenó está no pátio. Vinte minutos grátis, já passou faz tempo.", "A barba é de verdade. O calor também."]},
+    {"id": "uva", "de": "01-01", "ate": "02-29", "titulo": "FESTA DA UVA", "dica": "provar a uva", "quem": "Dona Niágara", "modelo": "zelia", "vida": 12, "ganha": "Prova essa, colhida hoje cedo! Rosada, doce e sem pressa.", "falas": ["Uma prova por dia, que a safra é grande mas a fila é maior.", "Uva boa não se escolhe, ela é que escolhe a gente.", "Aqui a parreira é de enfeite. A uva não."]},
+    {"id": "junina", "de": "06-01", "ate": "07-31", "titulo": "ARRAIÁ DO SHOPPING", "dica": "pegar uma paçoca", "quem": "Seu Quentão", "modelo": "tiao", "vida": 8, "ganha": "Toma uma paçoca! A fogueira é de mentira, a paçoca é de verdade.", "falas": ["Olha a chuva! É mentira. Aqui dentro nem tem como.", "Uma paçoca por dia. O dentista agradece.", "Balão, só esse de enfeite, que não voa."]}
+  ],
+  "shoppings": [
   {
    "id": "maxi-shopping", "nome": "Míni Shopping", "frase": "Pequeno só no nome.", "patio": {"carro": {"valor": 18, "gratis_minutos": 20}, "moto": {"valor": 11, "gratis_minutos": 20}, "tiquete_perdido": 50, "saida_minutos": 15, "saida_segundos_reais": 90, "almoco_gratis": 60, "lava_rapido": "Baleia Limpa", "lavagem": 25},
    "andares": [
@@ -46,7 +59,7 @@
      {"id": "sandubaway", "nome": "Sanduba Way", "tipo": "lanche", "vaga": 2, "cor": "#2f8f3a", "cor2": "#ffe14d", "aberta": true, "fala": "Qual pão? Qual queijo? Qual salada? Não pode dizer 'tanto faz'.", "montar": [["Pão francês", "Pão de milho", "Pão de uva"], ["Queijo branco", "Queijo derretido", "Sem queijo"], ["Alface", "Tudo dentro", "Só amor"]], "itens": [{"nome": "Montar o sanduíche (3 escolhas)", "preco": 24, "vida": 34, "montar": true}, {"nome": "Biscoito gigante", "preco": 8, "vida": 9}]},
      {"id": "bobeiras", "nome": "Bobeira's", "tipo": "lanche", "vaga": 3, "cor": "#d8262e", "cor2": "#ffffff", "aberta": true, "fala": "Milk-shake grande ou exagerado?", "itens": [{"nome": "Milk-shake de caldo de uva", "preco": 21, "vida": 26}, {"nome": "Batata com queijo", "preco": 23, "vida": 28}]},
      {"id": "movicomigo", "nome": "Movicomigo", "tipo": "cinema", "vaga": 4, "cor": "#20242e", "cor2": "#ffb52e", "aberta": true},
-     {"id": "canaleta", "nome": "Boliche do Canaleta", "tipo": "boliche", "vaga": 5, "cor": "#15506e", "cor2": "#7fe0d2", "aberta": false},
+     {"id": "canaleta", "nome": "Boliche do Canaleta", "tipo": "boliche", "vaga": 5, "cor": "#15506e", "cor2": "#7fe0d2", "aberta": true, "fala": "Pista curta porque o shopping é míni. A canaleta é tamanho normal.", "itens": [{"nome": "Partida de 5 rodadas", "preco": 20, "partidas": 1, "mimo": "Partida paga! A pista do meio é sua: chegue na linha e aperte E."}, {"nome": "Pacote de 3 partidas", "preco": 50, "partidas": 3, "mimo": "Três partidas pagas! A pista do meio é sua."}]},
      {"id": "zedonaldo", "nome": "Zé Donaldo", "tipo": "lanche", "vaga": 6, "cor": "#1d7a3c", "cor2": "#ff8c1a", "simbolo": "chapeu", "aberta": true, "fala": "Quer dobrar a batata por mais dois reais?", "provoca": "Ô majestade! Aqui ninguém precisa de coroa pra comer bem!", "itens": [
       {"nome": "Zé Feliz: lanche, batata e brinde", "preco": 32, "vida": 42, "presente": 1}, {"nome": "Zé Feliz com batata dobrada", "preco": 34, "vida": 50, "presente": 1}, {"nome": "Torta de queijo com goiabada", "preco": 11, "vida": 14}]},
      {"id": "chicao", "nome": "Chicão Sorvetes", "tipo": "lanche", "vaga": 7, "cor": "#e8648c", "cor2": "#ffffff", "aberta": true, "fala": "Casquinha derrete, freguês. Corre!", "itens": [{"nome": "Casquinha", "preco": 4, "vida": 6}, {"nome": "Casquinha dupla de uva", "preco": 7, "vida": 11}]},
@@ -93,7 +106,7 @@
      {"id": "simsenhora", "nome": "Sim Senhora", "tipo": "restaurante", "vaga": 3, "cor": "#b8432a", "cor2": "#ffe08a", "aberta": true, "fala": "Mesa para quantos? Sim, senhora. Para um? Também.", "itens": [
       {"nome": "Fajita que chega fazendo barulho", "preco": 68, "vida": 72}, {"nome": "Nacho com tudo, até com vergonha", "preco": 49, "vida": 52}]},
      {"id": "cinepipocas", "nome": "CinePipocas", "tipo": "cinema", "vaga": 4, "cor": "#1a2350", "cor2": "#ffcf5a", "aberta": true},
-     {"id": "quentura", "nome": "Quentura Park", "tipo": "boliche", "vaga": 5, "cor": "#d2571e", "cor2": "#ffe27a", "aberta": false},
+     {"id": "quentura", "nome": "Quentura Park", "tipo": "fliperama", "vaga": 5, "cor": "#d2571e", "cor2": "#ffe27a", "aberta": true, "fala": "Ficha não vira dinheiro, vira pelúcia. Às vezes.", "itens": [{"nome": "1 ficha", "preco": 5, "fichas": 1, "mimo": "Uma ficha na mão: basquete ou máquina de pelúcia."}, {"nome": "5 fichas", "preco": 20, "fichas": 5, "mimo": "Cinco fichas! O bolso até fez barulho."}]},
      {"id": "zedonaldo2", "nome": "Zé Donaldo", "tipo": "lanche", "vaga": 6, "cor": "#c4581c", "cor2": "#ffdf6b", "aberta": true, "fala": "Vai um Zé Feliz? Vem com batata e com opinião.", "simbolo": "chapeu", "provoca": "Coroa de papel molha na chuva, majestade! Chapéu não!", "itens": [
       {"nome": "Zé Feliz: lanche, batata e brinde", "preco": 34, "vida": 42, "presente": 1}, {"nome": "Zé Duplo com queijo da roça", "preco": 38, "vida": 52}, {"nome": "Torta de queijo com goiabada", "preco": 12, "vida": 14}]},
      {"id": "outbeco", "nome": "Outbeco", "tipo": "restaurante", "vaga": 7, "cor": "#5c1f1a", "cor2": "#e9c79a", "aberta": true, "fala": "Fila de quarenta minutos. Passa voando, igual ao preço.", "bip": true, "itens": [

@@ -35,6 +35,15 @@ struct Obra {
       if (col) { colTri(q[k[0]], q[k[1]], q[k[2]]); colTri(q[k[0]], q[k[2]], q[k[3]]); }
     }
   }
+  /** Peça torneada (bola, pino, cone): `n` anéis {raio, altura, cor} de baixo para cima, em `seg` gomos. */
+  struct Anel { float r, y; Color c; };
+  void torno(float u, float v, const Anel *a, int n, int seg) {
+    for (int i = 0; i + 1 < n; ++i) for (int k = 0; k < seg; ++k) {
+      const float t0 = 6.2831853f * float(k) / float(seg), t1 = 6.2831853f * float(k + 1) / float(seg); const auto q = [&](const Anel &x, float t) { const float r = x.r > 1e-3f ? x.r : 1e-3f; return f.p(u + r * std::cos(t), v + r * std::sin(t), y0 + x.y); };
+      m.quadOut(q(a[i], t0), q(a[i], t1), q(a[i + 1], t1), q(a[i + 1], t0), a[i].c, f.p(u, v, y0 + (a[i].y + a[i + 1].y) * 0.5f), false);
+    }
+  }
+  void esfera(float u, float v, float y, float r, Color c, int seg = 10) { Anel a[7]; for (int i = 0; i < 7; ++i) { const float t = 3.1415927f * float(i) / 6.f; a[i] = {r * std::sin(t), y - r * std::cos(t), c}; } torno(u, v, a, 7, seg); }
   /** Retângulo vertical virado para +u (lado = +1) ou −u (−1), no plano u = u0: produtos nas prateleiras. */
   void faceU(float u0, float lado, float va, float vb, float ya, float yb, Color c) {
     const Vector3 a = f.p(u0, va, y0 + ya), b = f.p(u0, vb, y0 + ya), cc = f.p(u0, vb, y0 + yb), d = f.p(u0, va, y0 + yb);

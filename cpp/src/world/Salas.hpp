@@ -12,7 +12,7 @@ namespace Papel { // quem fica em cada lugar (o que a pessoa faz está em game/S
 enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, ANDARILHO, VISITA /* parada de médicos: ninguém nasce aqui */, PORTA_EMERGENCIA, LEITO_LIVRE, JOGADOR, ASSENTO /* do jogador */, MORADOR, TELEFONE,
   PORTA_IGREJA /* daqui até ALTAR ninguém nasce sozinho: game/Culto chama */, FIEL, CANTOR, VIOLAO, TECLADO, BATERIA, PREGADOR, RECEPCAO, ALTAR,
   PORTA_TERMINAL /* daqui em diante quem chama é game/Aeroporto */, GUICHE, FILA, VIGIA, LOJISTA, EMBARQUE, PORTAO, MALA, FREGUES, TRIPULANTE, DESEMBARQUE,
-  PORTA_LOJAS /* daqui em diante, os shoppings: quem chama é game/CentroCompras */, VENDEDOR, GUARDA, FAXINA, VITRINE, BANCO, MESA, PEDIDO /* fila da comida */, GARCOM, PLATEIA /* no cinema */, POLTRONA /* do jogador no cinema */, N };
+  PORTA_LOJAS /* daqui em diante, os shoppings: quem chama é game/CentroCompras */, VENDEDOR, GUARDA, FAXINA, VITRINE, BANCO, MESA, PEDIDO /* fila da comida */, GARCOM, PLATEIA /* no cinema */, POLTRONA /* do jogador no cinema */, FILA_FESTA /* fila do Papai Noel e das festas */, CARROSSEL, N };
 }
 struct Planta {
   enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, CASA6 /* apartamento do Centro */, SHOPPING /* no mapa, não em sala: world/PlantaShopping */, N_TIPOS };
@@ -33,7 +33,7 @@ struct Planta {
 /** O que uma pessoa está fazendo com o corpo, mandado de fora (culto, aeroporto). NADA = o jeito normal do papel dela. */
 namespace Gesto { enum : std::uint8_t { NADA, SENTA, DUAS_MAOS, UMA_MAO, ORA, ORA_SENTADO, AJOELHA, CANTA, CANTA_PALMA, VIOLAO, TECLA, BATE, FALA, ACENA, CONVERSA, N }; }
 /** Ações que uma planta pode oferecer (o jogo resolve pelo número). */
-namespace AcaoSala { enum : int { SAIR = 1, CONSULTA, CAMA, TV, GELADEIRA, SENTAR, OFERTAR, ORAR, LOUVAR, CHECKIN, RAIOX, PORTAO, LANCHE, LOJA, EMPREGO, PEGAR, ESCADA, ELEVADOR, MAPA, BEBEDOURO, CAIXA, POLTRONA, PIPOCA, BALCAO /* + a vaga da loja; sempre o último */ = 100 }; }
+namespace AcaoSala { enum : int { SAIR = 1, CONSULTA, CAMA, TV, GELADEIRA, SENTAR, OFERTAR, ORAR, LOUVAR, CHECKIN, RAIOX, PORTAO, LANCHE, LOJA, EMPREGO, PEGAR, ESCADA, ELEVADOR, MAPA, BEBEDOURO, CAIXA, POLTRONA, PIPOCA, BOLICHE, BASQUETE, GARRA, FESTA, BALCAO /* + a vaga da loja; sempre o último */ = 100 }; }
 namespace Plantas {
 void montar(Planta::Tipo tipo, float x, float y, float z, Planta &p);
 /** Preenche `prox`: o caminho de qualquer pessoa vira uma leitura de tabela. */

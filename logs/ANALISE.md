@@ -1371,3 +1371,22 @@ Defeitos achados nas fotos e corrigidos:
 - **Bateria:** `testes.sh tudo`, 67 de 67 em 569 s.
 - **Foto:** `coletados/rodada-60-filmes.jpg`.
 - **Não avaliado:** aparelho de verdade, e ninguém ouviu a mixagem das vozes com a música.
+
+## Rodada 61 — 29/12/2026 · shoppings, fase 8: boliche, Quentura Park, datas especiais e polimento
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| Boliche do Canaleta e Quentura Park eram só vitrine | faltava a fase 8 | três brincadeiras (`game/Brincadeiras`): boliche de 5 rodadas com pinos e bola simulados e a conta oficial de strike e spare; basquete de 30 s com cesta que anda na segunda metade; máquina de pelúcia. Preços e tempos em `shoppings.json` |
+| O shopping era igual o ano todo | não havia calendário | `festas` em `shoppings.json`: Natal em dezembro (árvore gigante, trono e fila), Festa da Uva em janeiro e fevereiro, arraiá em junho e julho. Vale a data do aparelho; `ATJ_DIA=MM-DD` força uma data. Um brinde por dia do jogo |
+| O Paçoca Park do pedido era parque infantil | o jogo não mostra crianças | carrossel de capivaras só para maiores de idade, com adultos andando nele |
+| Papai Noel de camisa xadrez | usava um pedestre comum | modelo próprio `noel`, gerado no Blender (ficha em `blender/characters/noel.json`), com gorro, barba e cinto |
+| Em janela pequena o minimapa cobria o começo das falas | o cartão ficava sempre no centro | o cartão começa depois do minimapa |
+| Setas apareciam como "?" nas instruções | a fonte do jogo não tem esses sinais | instruções por extenso |
+
+- **Jogo salvo:** fichas, partidas, recordes, pelúcias e o dia do último brinde. Jogo salvo antigo abre normal.
+- **Boliche na simulação:** 75 lances perto do meio derrubam 8,7 pinos em média, com 16 strikes.
+- **Custo** (mesmo ponto do Míni, qualidade baixa, processador sem placa de vídeo, duas medidas de cada): sem festa 24,0 e 23,8 ms de cena; Natal 29,6 e 29,2 ms; junina 27,9 e 28,5 ms. O aumento de 4 a 6 ms inclui a decoração, quem atende e as 2 pessoas da fila. É comparação entre versões, não FPS de aparelho.
+- **Testes novos:** `bairro_shopping-boliche`, `-fichas` e `-festa` (Natal); contas, física, datas e jogo salvo em `dados_shopping`. Festa da Uva e junina foram vistas só em foto.
+- **Bateria:** `testes.sh tudo`, 70 de 70 em 616 s.
+- **Foto:** `coletados/rodada-61-brincadeiras.jpg`.
+- **Não avaliado:** aparelho de verdade e controle físico nas brincadeiras.

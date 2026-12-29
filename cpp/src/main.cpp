@@ -1973,7 +1973,7 @@ int main(int argc, char **argv) {
     if (batidas.ligado && simT > 3.1f) { cam.target = batidas.camAlvo; cam.position = batidas.camOlho; }
     if (lojas.ligado && lojas.pronta) { cam.target = lojas.alvo; cam.position = lojas.olho; }
     const bool vendoTv = salas.ativa() && amb.camera(cam, salas);
-    static float fovAntes = 0; if (shopping.cine.assistindo) { if (fovAntes <= 0) fovAntes = cam.fovy; shopping.cine.camera(cam); } else if (fovAntes > 0) { cam.fovy = fovAntes; fovAntes = 0; } // da poltrona
+    static float fovAntes = 0; if (shopping.telaPropria()) { if (fovAntes <= 0) fovAntes = cam.fovy; shopping.camera(cam); } else if (fovAntes > 0) { cam.fovy = fovAntes; fovAntes = 0; } // da poltrona
     vidaRua.chuva = clima.chuva();
     voz.update(cam.position, Vector3Subtract(cam.target, cam.position)); // quem ouve é a câmera
     Fog::frame(fog, cam.position);
@@ -2144,7 +2144,7 @@ int main(int argc, char **argv) {
     shopping.patio().desenhar(cam, fontes.bold);
     if (shopping.ativo || shopping.lugar[0].ok || shopping.lugar[1].ok) { // o shopping: luz de lâmpada só para o que está lá dentro
       const float lz = shopping.luz(cam.position, dia, hora); const auto luzDentro = [&](bool liga) { rlDrawRenderBatchActive(); if (liga) { Fog::vec3u(fog.sh, fog.locSunCol, {0, 0, 0}); Fog::floatu(fog.sh, fog.locNight, 0); Fog::luzSimples(fog, {0.62f * lz, 0.61f * lz, 0.58f * lz}, {0.48f * lz, 0.46f * lz, 0.43f * lz}); } else { Fog::vec3u(fog.sh, fog.locSunCol, Vector3Scale(tc.sun, tc.sunI * 0.40f)); Fog::floatu(fog.sh, fog.locNight, tc.night); SetShaderValueV(fog.sh, fog.locSH, ambiente.sh.data(), SHADER_UNIFORM_VEC3, 4); } };
-      const auto chao = multidao.chao; luzDentro(true); multidao.chao = nullptr; shopping.desenhar(cam, fontes.bold, player); if (shopping.dentro && !shopping.cine.assistindo) player.draw(dt);
+      const auto chao = multidao.chao; luzDentro(true); multidao.chao = nullptr; shopping.desenhar(cam, fontes.bold, player); if (shopping.dentro && !shopping.escondeJogador()) player.draw(dt);
       multidao.chao = chao; luzDentro(false);
     }
     if (!shopping.dentro) player.draw(dt);
@@ -2237,8 +2237,8 @@ int main(int argc, char **argv) {
       else if (!naCena && !falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       if (temCaso && !naCena && !caderno.aberto() && !salas.ativa()) caderno.nomes(moradores, fontes, cam, gUi, uiW(), uiH());
       if (!naCena) reacao.desenhar(fontes, uiW(), uiH(), Plataforma::celular(), efeitosReduzidos);
-      if (shopping.cine.assistindo) shopping.cine.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
-      if (!aero.voo.auto_ && !shopping.cine.assistindo) HudJogo::desenhar(hc); // na poltrona, só o filme e a legenda
+      if (shopping.telaPropria()) shopping.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
+      if (!aero.voo.auto_ && !shopping.telaPropria()) HudJogo::desenhar(hc); // na poltrona, só o filme e a legenda
       if (!naCena || aero.voo.auto_) aero.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
       if (!naCena && !guiaAberto && ee.estado == Estado::DIRIGINDO) radio.desenhar(fontes, uiW(), toque.tRadio, toque.on || Plataforma::celular());
       if (!naCena && falaPorCima && !salas.ativa()) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());

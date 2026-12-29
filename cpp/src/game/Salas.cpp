@@ -153,6 +153,10 @@ Multidao::Clipe Salas::pose(int q, Multidao &md, int i, float t, float &f, float
   }
 }
 
+void Salas::escrever(const Font &fonte, const Planta::Placa &p) {
+  const float t = 40.f, e = p.tam / t; const Vector2 m = MeasureTextEx(fonte, p.texto, t, 0);
+  rlPushMatrix(); rlTranslatef(p.x, p.y, p.z); rlRotatef(p.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, p.texto, {-m.x * 0.5f, -m.y * 0.5f}, t, 0, p.cor); rlPopMatrix();
+}
 void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *tela) const {
   if (!ativa()) return;
   if (malha.vertexCount) DrawMesh(malha, mat, MatrixIdentity());
@@ -191,8 +195,7 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *te
   rlDisableBackfaceCulling();
   for (const Planta::Placa &p : pl->placas) {
     const float dx = p.x - cam.position.x, dz = p.z - cam.position.z; if (dx * dx + dz * dz > 20.f * 20.f || dx * std::sin(p.yaw) + dz * std::cos(p.yaw) > -0.05f || dx * fr.x + dz * fr.z < 0) continue;
-    const float t = 40.f, e = p.tam / t; const Vector2 m = MeasureTextEx(fonte, p.texto, t, 0);
-    rlPushMatrix(); rlTranslatef(p.x, p.y, p.z); rlRotatef(p.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, p.texto, {-m.x * 0.5f, -m.y * 0.5f}, t, 0, p.cor); rlPopMatrix();
+    escrever(fonte, p);
   }
   rlDrawRenderBatchActive(); rlEnableBackfaceCulling();
 }

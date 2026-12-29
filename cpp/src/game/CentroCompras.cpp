@@ -14,10 +14,11 @@ using PlantaShopping::RECUO; using PlantaShopping::SOBE;
 constexpr float ESC_POCO = 24.2f, PERTO = 75.f, LONGE = 95.f /* m da porta em que há gente */, CORTINA = 56.f /* daqui para longe o interior não é desenhado */, ESC_L = 0.78f /* meia largura da porta da escada, na garagem */, ESCONDE = 60.f /* m para baixo: onde fica a grade recolhida */;
 }
 
-bool CentroCompras::carregar(const std::string &arquivo, const std::string &pastaCinema, bool cache) { if (!dados.carregar(arquivo)) return false; cine.lerCartaz(pastaCinema, cache); for (std::size_t k = 0; k < 2; ++k) dados.centro[k].filmes = cine.naParede(int(k)); return true; }
+bool CentroCompras::carregar(const std::string &arquivo, const std::string &pastaCinema, bool cache) { if (!dados.carregar(arquivo)) return false; cine.lerCartaz(pastaCinema, cache); for (std::size_t k = 0; k < 2; ++k) dados.centro[k].filmes = cine.naParede(int(k));
+  if (const char *d = std::getenv("ATJ_DIA")) diaFesta = d; else if (cache) diaFesta = Festas::hoje(); return true; } // nos testes, sem festa: o resultado não depende do dia
 
 void CentroCompras::criar(const Shader &mundo, Multidao *md, const std::string &pastaSom, const std::string &pastaCinema) {
-  gente.criar(md, mundo); for (Estacionamento &e : patios) e.criar(mundo, md); cine.criar(mundo, md, pastaCinema); using namespace PlantaShopping; pasta = pastaSom; mat = LoadMaterialDefault(); mat.shader = mundo; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
+  gente.criar(md, mundo); for (Estacionamento &e : patios) e.criar(mundo, md); cine.criar(mundo, md, pastaCinema); brinca.criar(mundo); festa.criar(mundo, md, dados, diaFesta); using namespace PlantaShopping; pasta = pastaSom; mat = LoadMaterialDefault(); mat.shader = mundo; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; const int n = int((U1 - U0) / DEGRAU + 0.5f); const float alt = SOBE * DEGRAU / (U1 - U0);
     for (int i = -1; i < n; ++i) { const float u = U0 + DEGRAU * (float(i) + 0.5f), y = alt * float(i); o.caixa(u, 0, DEGRAU * 0.5f, MEIA, y - alt - 0.05f, y, Color{118, 124, 130, 255}); o.caixa(u - DEGRAU * 0.46f, 0, 0.03f, MEIA, y, y + 0.006f, Color{232, 196, 60, 255}); } q.indexar(); degraus = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, 0.21f, 0.15f, 0, 0.018f, Color{150, 74, 46, 255}); o.caixa(-0.07f, 0, 0.065f, 0.065f, 0.018f, 0.045f, Color{214, 160, 84, 255}); o.caixa(-0.07f, 0, 0.07f, 0.07f, 0.045f, 0.06f, Color{96, 150, 70, 255}); o.caixa(-0.07f, 0, 0.062f, 0.062f, 0.06f, 0.1f, Color{214, 160, 84, 255}); o.caixa(0.1f, 0.05f, 0.036f, 0.036f, 0.018f, 0.16f, Color{236, 238, 240, 255}); o.caixa(0.1f, -0.06f, 0.05f, 0.03f, 0.018f, 0.075f, Color{196, 52, 44, 255}); for (int k = 0; k < 4; ++k) o.caixa(0.065f + 0.022f * float(k), -0.06f, 0.007f, 0.007f, 0.075f, 0.11f + 0.012f * float(k % 2), Color{244, 206, 96, 255}); q.indexar(); bandeja = q.upload(); }
@@ -26,7 +27,7 @@ void CentroCompras::criar(const Shader &mundo, Multidao *md, const std::string &
   { MeshData q; q.param = -1; q.mat = Mat::LUZ_INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, PORTA, 0.02f, 0, PORTA_ALTO, Color{232, 212, 170, 255}); for (int k = -2; k <= 2; ++k) { q.mat = Mat::INTERIOR; o.caixa(FOLHA * float(k), -0.03f, 0.04f, 0.02f, 0, PORTA_ALTO, Color{96, 100, 108, 255}); } q.indexar(); cortina = q.upload(); }
 }
 void CentroCompras::descarregar(Physics &phys) { for (auto *bs : {&barreira, &descida}) for (Barreira &b : *bs) if (!b.corpo.IsInvalid()) { phys.bodies().RemoveBody(b.corpo); phys.bodies().DestroyBody(b.corpo); b = {}; }
-  for (Estacionamento &e : patios) e.descarregar(phys); cine.descarregar(phys); gente.esvaziar(); for (Mesh *m : {&degraus, &bandeja, &folha, &grade, &cortina}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } musica.fechar(); voz.fechar(); }
+  for (Estacionamento &e : patios) e.descarregar(phys); cine.descarregar(phys); brinca.descarregar(); festa.descarregar(phys); gente.esvaziar(); for (Mesh *m : {&degraus, &bandeja, &folha, &grade, &cortina}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } musica.fechar(); voz.fechar(); }
 
 // ---------------------------------------------------------------- o lugar no mapa
 void CentroCompras::achar(const Streamer &mapa, Physics &phys) {
@@ -98,6 +99,7 @@ void CentroCompras::dizer(int i, const char *t, float seg) { if (i < 0) return; 
 void CentroCompras::falar(int i, int tipo, float seg) { const auto &F = dados.falas[std::size_t(tipo)]; dizer(i, F[std::size_t(vez++) % F.size()].c_str(), seg); }
 int CentroCompras::guardaPerto(const Vector3 &p) const { int b = -1; float bd = 1e9f; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && gente.papel[k] == Papel::GUARDA) if (const float d = std::hypot(gente.x[k] - p.x, gente.z[k] - p.z) + 5.f * std::fabs(gente.y[k] - p.y); d < bd) { bd = d; b = i; } return b; }
 int CentroCompras::pessoaPerto(const Vector3 &p) const { int b = -1; float bd = 1.7f; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && !gente.rola[k] && std::fabs(gente.y[k] - p.y) < 1.5f && (gente.papel[k] == Papel::VITRINE || gente.papel[k] == Papel::GUARDA || gente.papel[k] == Papel::FAXINA)) if (const float d = std::hypot(gente.x[k] - p.x, gente.z[k] - p.z); d < bd) { bd = d; b = i; } return b; }
+bool CentroCompras::temJogo(int q, int tipo) const { for (const auto &a : dados.centro[std::size_t(q)].andares) for (const auto &l : a.lojas) if (l.tipo == tipo && l.aberta) return true; return false; }
 const DadosShopping::Loja *CentroCompras::naVaga(int n) const { const auto &c = dados.centro[std::size_t(centro)]; const auto a = std::size_t(n / DadosShopping::VAGAS); if (n < 0 || a >= c.andares.size()) return nullptr; for (const auto &l : c.andares[a].lojas) if (l.vaga == n % DadosShopping::VAGAS) return &l; return nullptr; }
 /** Quem atende na loja: a pessoa do balcão mais perto da ação dela. */
 int CentroCompras::donoDaVaga(int n) const { for (const Planta::Acao &a : gente.de().acoes) if (a.id == AcaoSala::BALCAO + n) { int b = -1; float bd = 4.f; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && gente.papel[k] == Papel::VENDEDOR && std::fabs(gente.y[k] - a.y) < 1.5f) if (const float d = std::hypot(gente.x[k] - a.x, gente.z[k] - a.z); d < bd) { bd = d; b = i; } return b; } return -1; }
@@ -109,6 +111,8 @@ void CentroCompras::povoar(int q, Vivo &v, int limite) {
   for (int i = 0; i < int(g.size()); ++i) if (const auto p = g[std::size_t(i)].papel; p == Papel::VENDEDOR || p == Papel::GARCOM) { const int k = gente.nascer(i, p, -1); if (k >= 0) gente.gesto[std::size_t(k)] = i % 3 == 0 ? Gesto::FALA : Gesto::NADA; }
   const float base = lugar[std::size_t(q)].y; for (int k = 0; k < (fraco ? 2 : 3); ++k) if (const int p = postoLivre(Papel::GUARDA, base + SOBE * float(k % 2)); p >= 0) gente.nascer(p, Papel::GUARDA, k % 2 ? pf : pm);
   if (const int f = postoLivre(Papel::FAXINA, base); f >= 0) gente.nascer(f, Papel::FAXINA, gari);
+  if (festa.ativa()) { festa.ocupar(vao(q), v.phys); int n = fraco ? 2 : 4; for (int i = 0; i < int(g.size()) && n > 0; ++i) if (g[std::size_t(i)].papel == Papel::FILA_FESTA) { if (const int k = gente.nascer(i, Papel::FILA_FESTA, -1); k >= 0) gente.gesto[std::size_t(k)] = n % 2 ? Gesto::CONVERSA : Gesto::NADA; --n; } }
+  { int n = fraco ? 1 : 3; for (int i = 0; i < int(g.size()) && n > 0; ++i) if (g[std::size_t(i)].papel == Papel::CARROSSEL) { gente.nascer(i, Papel::CARROSSEL, -1); --n; } }
   encher(v, limite);
 }
 /** Público da hora, já espalhado. */
@@ -119,7 +123,7 @@ void CentroCompras::despovoar() { if (dentro) return; ativo = false; gente.esvaz
 
 void CentroCompras::entrou(Vivo &v) { dentro = true; ++visitas; nivel = 0; calmo = correndo = fechou = 0; if (!pasta.empty() && !musica.aberto()) musica.abrir(pasta.c_str(), "shopping.ogg", 0, true); v.avisar(dados.centro[std::size_t(centro)].frase.c_str(), 3.5f); }
 void CentroCompras::saiu(Vivo &v) {
-  cine.saiu(v);   dentro = false; levantar(v); v.player.esteira = {}; musica.fechar(); voz.fechar(); fechou = 0; PlantaShopping::senha[0] = 0;
+  cine.saiu(v); brinca.parar(v); brinca.nLances = 0; dentro = false; levantar(v); v.player.esteira = {}; musica.fechar(); voz.fechar(); fechou = 0; PlantaShopping::senha[0] = 0;
   if (pedido == FAZENDO || pedido == PRONTO || pedido == MESA) { v.dinheiro += prato.preco; v.avisar("Você saiu sem o pedido: a loja devolveu o dinheiro.", 4.f); } else if (pedido != SEM) { pronto(v, prato); v.avisar("Você terminou de comer no caminho.", 3.f); } pedido = SEM; garcom = false;
 }
 
@@ -173,6 +177,7 @@ void CentroCompras::comprar(const DadosShopping::Loja &l, int i, Vivo &v) {
   if (q.raspadinha) { if (diaRaspou == v.dia) { v.avisar("Atendente: \"Uma por dia! Volte amanhã.\"", 3.f); return; } diaRaspou = v.dia; v.dinheiro -= q.preco; ++vendas; const bool ganhou = sorte() % 3u == 0; if (ganhou) v.vida = std::min(100.f, v.vida + 6.f); v.avisar(ganhou ? "Três uvas iguais! Você ganhou um bombom." : "Uva, uva… cebola. Não foi desta vez.", 4.f); v.salvar = true; return; }
   if (q.alarme) { Som::apito(); const auto &F = dados.falas[DadosShopping::F_ALARME]; dizer(donoDaVaga(vagaPedido), F[std::size_t(vez++) % F.size()].c_str(), 4.f); ofensa(1, v); return; }
   if (q.roupa) { pedeRoupa = true; return; } if (q.preco > 0) { v.dinheiro -= q.preco; Som::dinheiro(false); ++vendas; v.salvar = true; }
+  brinca.fichas = std::min(99, brinca.fichas + q.fichas); brinca.partidas = std::min(99, brinca.partidas + q.partidas);
   if (l.comida() && v.hora >= 12.f && v.hora < 14.f && !sabado(v.dia) && !domingo(v.dia)) { if (diaAlmoco != v.dia) { diaAlmoco = v.dia; gastoAlmoco = 0; } gastoAlmoco += q.preco; }
   if (l.comida()) { // senha, bandeja e mesa (no restaurante, o garçom leva)
     prato = q; pedido = FAZENDO; garcom = l.tipo == DadosShopping::RESTAURANTE; tMesa = l.bip ? 9.f + acaso() * 8.f : 0.f; int fila = 0; for (int k = 0; k < Salas::N; ++k) if (const auto n = std::size_t(k); gente.act[n] && gente.estado[n] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[n])].papel == Papel::PEDIDO && std::fabs(gente.y[n] - v.player.position().y) < 2.f && std::hypot(gente.x[n] - v.player.position().x, gente.z[n] - v.player.position().z) < 5.f) ++fila;
@@ -208,14 +213,16 @@ void CentroCompras::sentarEm(const Planta::Posto &onde, Vivo &v) {
 void CentroCompras::levantar(Vivo &v) { if (sentado) { sentado = false; v.player.clipeForcado = -1; v.player.recuo = 0; } }
 
 bool CentroCompras::acao(Vivo &v) {
-  if (!dentro || !ativo) return false; const Vector3 p = v.player.position(); char b[400]; const auto &c = dados.centro[std::size_t(centro)]; if (cine.assistindo) { cine.opcoes(v); return true; } if (sentado) { levantar(v); return true; }
-  const int a = gente.acao(p.x, p.z, nullptr, p.y);
+  if (!dentro || !ativo) return false; const Vector3 p = v.player.position(); char b[400]; const auto &c = dados.centro[std::size_t(centro)]; if (cine.assistindo) { cine.opcoes(v); return true; } if (brinca.jogando()) { brinca.aperta(); return true; } if (sentado) { levantar(v); return true; }
+  int a = gente.acao(p.x, p.z, nullptr, p.y); if (a == AcaoSala::FESTA && !festa.ativa()) a = 0;
   if (a == 0) { const int i = pessoaPerto(p); if (i < 0) return false; const auto k = std::size_t(i); if (gente.estado[k] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[k])].pose == Planta::EM_PE) gente.yaw[k] = std::atan2(p.x - gente.x[k], p.z - gente.z[k]);
     if (gente.papel[k] == Papel::VITRINE && presentes > 0) { --presentes; dizer(i, "Pra mim? Que gentileza! Muito obrigado!", 4.f); if (nivel > 0 && nivel < 3) --nivel; v.salvar = true; return true; }
     falar(i, gente.papel[k] == Papel::GUARDA ? DadosShopping::F_GUARDA : gente.papel[k] == Papel::FAXINA ? DadosShopping::F_LIMPEZA : DadosShopping::F_PUBLICO, 4.f); return true; }
   if (a >= AcaoSala::BALCAO) { balcao(a - AcaoSala::BALCAO, v); return true; }
   switch (a) {
   case AcaoSala::SENTAR: sentar(v); return true;
+  case AcaoSala::BOLICHE: case AcaoSala::BASQUETE: case AcaoSala::GARRA: brinca.comecar(a == AcaoSala::BOLICHE ? Brincadeiras::BOLICHE : a == AcaoSala::BASQUETE ? Brincadeiras::BASQUETE : Brincadeiras::GARRA, canto(centro), dados, v); return true;
+  case AcaoSala::FESTA: festa.acao(v, presentes); return true;
   case AcaoSala::PIPOCA: cine.pipoca(v); return true;
   case AcaoSala::POLTRONA: if (cine.sentar(v, gente)) { if (const Planta::Posto *g = gente.lugarPerto(Papel::POLTRONA, p.x, p.z, p.y)) sentarEm(*g, v); for (int i = 0; i < Salas::N; ++i) if (gente.act[std::size_t(i)] && gente.papel[std::size_t(i)] == Papel::VITRINE) gente.tirar(i); musica.fechar(); voz.fechar(); } return true; // o público dos corredores ninguém vê daqui
   case AcaoSala::ELEVADOR: elevador(centro, v); return true;
@@ -260,6 +267,8 @@ void CentroCompras::update(float dt, FrameInput &in, Vivo &v, bool aPe, int estr
   { const Lugar &l = lugar[std::size_t(centro)]; cine.update(dt, in, v, gente, {l.ok && l.planta && l.planta->cinema, l.f, l.y}, dentro, limite, celular, linhasFilme); }
   if (cine.levantou) { cine.levantou = false; levantar(v); encher(v, limite); if (!pasta.empty() && dentro) musica.abrir(pasta.c_str(), "shopping.ogg", 0, true); } if (cine.ganhou) { cine.ganhou = false; presentes = std::min(20, presentes + 2); }
   if (cine.assistindo) { gente.update(dt, p.x, p.z); v.player.esteira = {}; in.fwd = in.side = 0; in.pular = in.golpe = in.chutar = in.empurrar = false; return; } // na poltrona o shopping espera lá fora, mesmo depois das dez
+  if (brinca.jogando()) { if (fechou > 0 || !dentro) brinca.parar(v); else { brinca.update(dt, in, v); in.fwd = in.side = in.lookYaw = in.lookPitch = 0; in.run = in.pular = in.golpe = in.chutar = in.empurrar = in.agachar = false; } if (brinca.presentes) { presentes = std::min(20, presentes + brinca.presentes); brinca.presentes = 0; } }
+  festa.update(dt); { int n = 0; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && gente.papel[k] == Papel::CARROSSEL) festa.passageiro(vao(centro), n++, gente.x[k], gente.y[k], gente.z[k], gente.yaw[k]); }
   publico(dt, v); gente.update(dt, p.x, p.z); v.player.esteira = {}; if (!dentro) return;
   const Local c = local(centro, p); andar = std::clamp(int((c.y + 0.6f) / SOBE), 0, int(dados.centro[std::size_t(centro)].andares.size()) - 1);
   { using namespace PlantaShopping; const float sobe = (c.u - U0) / (U1 - U0) * SOBE; // no degrau: a escada leva
@@ -272,8 +281,8 @@ void CentroCompras::update(float dt, FrameInput &in, Vivo &v, bool aPe, int estr
 }
 
 const char *CentroCompras::dica(const Vector3 &p) const {
-  if (!dentro || !ativo) return nullptr; if (cine.assistindo) return nullptr; if (sentado) return "ande para levantar"; const char *t = nullptr; const int a = gente.acao(p.x, p.z, &t, p.y);
-  if (a) return pedido == PRONTO && a == AcaoSala::BALCAO + vagaPedido ? "[E] pegar a bandeja" : t; const int i = pessoaPerto(p); if (i < 0) return nullptr; return presentes > 0 && gente.papel[std::size_t(i)] == Papel::VITRINE ? "[E] dar o presente" : "[E] conversar";
+  if (!dentro || !ativo) return nullptr; if (telaPropria()) return nullptr; if (sentado) return "ande para levantar"; const char *t = nullptr; const int a = gente.acao(p.x, p.z, &t, p.y);
+  if (a == AcaoSala::FESTA && festa.ativa()) return festa.dica(); if (a && a != AcaoSala::FESTA) return pedido == PRONTO && a == AcaoSala::BALCAO + vagaPedido ? "[E] pegar a bandeja" : t; const int i = pessoaPerto(p); if (i < 0) return nullptr; return presentes > 0 && gente.papel[std::size_t(i)] == Papel::VITRINE ? "[E] dar o presente" : "[E] conversar";
 }
 
 void CentroCompras::desenhar(const Camera3D &cam, const Font &fonte, const Player &pl) {
@@ -290,17 +299,19 @@ void CentroCompras::desenhar(const Camera3D &cam, const Font &fonte, const Playe
   }
   if (!ativo) return; if (const Lugar &l = lugar[std::size_t(centro)]; std::hypot(cam.position.x - l.x, cam.position.z - l.z) > CORTINA + 4.f && !contem(centro, cam.position)) return;
   { const Lugar &l = lugar[std::size_t(centro)]; gente.fresta = {!contem(centro, cam.position), l.f, -RECUO, PORTA, l.y, l.y + PORTA_ALTO}; }
-  gente.desenhar(cam, fonte, cine.imagem()); cine.desenhar();
+  gente.desenhar(cam, fonte, cine.imagem()); cine.desenhar(); if (!cine.naSala()) { festa.desenhar(vao(centro), cam, fonte, centro == 1);
+    const Local c = local(centro, cam.position); if (c.y > SOBE - 0.5f && std::hypot(c.u - 25.f, c.v - 26.f) < 24.f) for (const int t : {int(DadosShopping::BOLICHE), int(DadosShopping::FLIPERAMA)}) if (temJogo(centro, t)) brinca.desenhar(canto(centro), t == DadosShopping::BOLICHE); }
   if (pedido == BANDEJA || pedido == COMENDO) { const Vector3 p = pl.position(); const float a = pl.heading; Vector3 q{p.x + std::sin(a) * 0.42f, p.y + 1.08f, p.z + std::cos(a) * 0.42f}; if (pedido == COMENDO) if (const auto *m = gente.lugarPerto(Papel::ASSENTO, p.x, p.z, p.y)) q = {m->x + std::sin(m->yaw) * 0.68f, m->y + 0.765f, m->z + std::cos(m->yaw) * 0.68f}; DrawMesh(bandeja, mat, MatrixMultiply(MatrixRotateY(a), MatrixTranslate(q.x, q.y, q.z))); }
 }
 
 // ---------------------------------------------------------------- salvo
-std::string CentroCompras::salvo() const { // "loja|pátio do Míni|cinema|garagem do JundiAQUI"
+std::string CentroCompras::salvo() const { // "loja|pátio do Míni|cinema|garagem do JundiAQUI|brincadeiras"
   char b[128] = ""; if (expulsoAte[0] > 0 || expulsoAte[1] > 0 || presentes || coroa || diaRaspou >= 0 || diaAlmoco >= 0 || perfume > 0) std::snprintf(b, sizeof b, "%.1f,%.1f,%d,%d,%d,%d,%.0f,%.0f", double(expulsoAte[0]), double(expulsoAte[1]), presentes, int(coroa), diaRaspou, diaAlmoco, double(gastoAlmoco), double(std::max(0.f, perfume)));
-  const std::string p = patios[1].salvo(), f = cine.salvo(), g = patios[0].salvo(); std::string r = b; if (!p.empty() || !f.empty() || !g.empty()) r += "|" + p; if (!f.empty() || !g.empty()) r += "|" + f; if (!g.empty()) r += "|" + g; return r;
+  std::string j = brinca.salvo(); if (festa.diaGanhou >= 0) { if (j.empty()) j = "0,0,0,0,0"; j += "," + std::to_string(festa.diaGanhou); } const std::array<std::string, 4> parte{patios[1].salvo(), cine.salvo(), patios[0].salvo(), j};
+  std::size_t n = parte.size(); while (n && parte[n - 1].empty()) --n; std::string r = b; for (std::size_t i = 0; i < n; ++i) r += "|" + parte[i]; return r;
 }
 void CentroCompras::abrir(const std::string &t) {
   float a, b, g = 0, h = 0; int p, c, d, e = -1; if (std::sscanf(t.c_str(), "%f,%f,%d,%d,%d,%d,%f,%f", &a, &b, &p, &c, &d, &e, &g, &h) >= 5) { expulsoAte = {a, b}; presentes = std::clamp(p, 0, 20); coroa = c != 0; diaRaspou = d; diaAlmoco = e; gastoAlmoco = g; perfume = std::clamp(h, 0.f, 1440.f); }
-  std::array<std::string, 4> parte; std::size_t de = 0; for (std::string &q : parte) { const auto k = t.find('|', de); q = t.substr(de, k == std::string::npos ? k : k - de); if (k == std::string::npos) break; de = k + 1; }
-  if (!parte[1].empty()) patios[1].abrir(parte[1]); if (!parte[2].empty()) cine.abrir(parte[2]); if (!parte[3].empty()) patios[0].abrir(parte[3]);
+  std::array<std::string, 5> parte; std::size_t de = 0; for (std::string &q : parte) { const auto k = t.find('|', de); q = t.substr(de, k == std::string::npos ? k : k - de); if (k == std::string::npos) break; de = k + 1; }
+  if (!parte[1].empty()) patios[1].abrir(parte[1]); if (!parte[2].empty()) cine.abrir(parte[2]); if (!parte[3].empty()) patios[0].abrir(parte[3]); if (!parte[4].empty()) { brinca.abrir(parte[4]); int dia = -1; if (std::sscanf(parte[4].c_str(), "%*d,%*d,%*d,%*d,%*d,%d", &dia) == 1) festa.diaGanhou = dia; }
 }

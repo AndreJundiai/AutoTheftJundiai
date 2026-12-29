@@ -31,6 +31,7 @@ public:
   void habitar(const Planta *p, int limite); void esvaziar();
   void update(float dt, float px, float pz);
   void desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *tela = nullptr) const;
+  /** Uma placa no mundo (dentro de BeginMode3D, sem recorte de costas). */ static void escrever(const Font &fonte, const Planta::Placa &p);
   /** Ação ao alcance do jogador (AcaoSala) ou 0; `texto`: a dica. */
   void renomear(const char *n) { planta.nome = n; }
   int acao(float px, float pz, const char **texto = nullptr, float py = SEM_Y) const; static constexpr float SEM_Y = -1e9f; // py: só o andar desta altura

@@ -8,12 +8,12 @@
 #include <cstdio>
 #include <cstring>
 /**
- * TESTE DO SHOPPING (ATJ_TESTE_SHOPPING=entra | compra | guardas | estaciona | fura | cinema no Míni; aqui | garagem no JundiAQUI; com --teste-mapa): o jogador anda de verdade, pela porta da rua, escada rolante,
+ * TESTE DO SHOPPING (ATJ_TESTE_SHOPPING=entra | compra | guardas | estaciona | fura | cinema no Míni; boliche | festa no Míni; aqui | garagem | fichas no JundiAQUI; com --teste-mapa): o jogador anda de verdade, pela porta da rua, escada rolante,
  * elevador, balcão e mesa; os guardas avisam, põem para fora e a porta fica fechada. Fotos: shopping-*.png.
  */
 struct RoteiroShopping {
   bool ligado = false, fim = false, pronta = false, celular = false /* faz de conta que o celular está aceso */; int escolha = 0; char foto[40] = ""; const char *qual = "";
-  void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; Q = !std::strcmp(qual, "aqui") || !std::strcmp(qual, "garagem") ? 0 : 1; }
+  void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; Q = !std::strcmp(qual, "aqui") || !std::strcmp(qual, "garagem") || !std::strcmp(qual, "fichas") ? 0 : 1; }
   struct Garagem { Vehicle *const *cars; EnterExit &ee; EventBus<> &bus; };
   void quadro(float dt, float simT, FrameInput &in, Vivo &v, CentroCompras &c, const Streamer &m, int estrelas, const Garagem &g) {
     if (simT < 3.f || fim) return; t += dt; total += dt; tela = tela || (v.trans.ativa() && !esperaTela);
@@ -57,6 +57,9 @@ struct RoteiroShopping {
     } else if (!std::strcmp(qual, "estaciona") || !std::strcmp(qual, "fura")) patio(dt, in, v, c, estrelas, g);
     else if (!std::strcmp(qual, "garagem")) garagem(dt, in, v, c, l, estrelas, g, anda, ate);
     else if (!std::strcmp(qual, "aqui")) aqui(in, v, c, l, E, anda, leva, ate, loja);
+    else if (!std::strcmp(qual, "boliche")) boliche(in, v, c, E, leva, ate, loja);
+    else if (!std::strcmp(qual, "fichas")) brincaFichas(in, v, c, E, leva, ate, loja);
+    else if (!std::strcmp(qual, "festa")) epoca(v, c, l, E, leva, ate);
     else if (!std::strcmp(qual, "cinema")) { esperaTela = true; cinema(in, v, c, l, E, anda, leva, ate, loja); }
     else switch (passo) { // guardas
       case 1: if (anda(0, 6)) vai(); break;
@@ -121,6 +124,53 @@ private:
       case 20: if (anda(0, -RECUO - 6.f, 1.f)) { ok(!c.dentro, "sai andando para a rua"); fim = true; } break;
     }
   }
+  /** Boliche do Canaleta: sem pagar não joga; paga, joga a partida inteira e recebe o total. */
+  template <class A, class B, class D, class F> void boliche(FrameInput &in, Vivo &v, CentroCompras &c, A &&E, B &&leva, D &&ate, F &&loja) {
+    Brincadeiras &j = c.brinca; using J = Brincadeiras; const bool comeco = visto != passo; visto = passo;
+    switch (passo) {
+      case 1: if (comeco) leva(0, 5, 0); if (t > 2.f) { v.dinheiro = 200; alvo = loja("Boliche do Canaleta", num); leva(25.f, 19.6f, alvo); v.player.heading = v.camYaw = 0; vai(); } break;
+      case 2: if (comeco) v.camYaw = c.lugar[Q].f.yaw(0, 1) + PI; if (t > 1.6f && !medido) { medido = true; fotoDe("boliche-loja"); } if (t > 2.f) { ok(ate(AcaoSala::BOLICHE, alvo), "a pista do meio tem ação"); vai(); } break;
+      case 3: E(0.4f); if (t > 0.8f) { ok(!j.jogando() && !tela, "sem pagar, não joga"); ate(AcaoSala::BALCAO + num, alvo); vai(); } break;
+      case 4: E(0.4f); if (t > 0.9f) { ok(v.painel.aberto(), "o balcão abre"); escolha = 1; antes = v.dinheiro; vai(); } break;
+      case 5: if (t > 0.5f) { ok(j.partidas == 1 && std::fabs(antes - v.dinheiro - 20.f) < 0.1f, "paga a partida: R$ 20"); ate(AcaoSala::BOLICHE, alvo); vai(); } break;
+      case 6: E(0.4f); if (t > 1.2f) { ok(j.jogo == J::BOLICHE && j.partidas == 0 && !tela, "começa a jogar, sem tela preta"); fotoDe("boliche-mira"); num = 0; vai(); } break;
+      case 7: t = std::min(t, 5.f); // mira perto do meio e solta com a barra no verde
+        if (j.fase == J::MIRA && j.lado < 0.05f) in.side = 1; else if (j.fase == J::MIRA) { if (alvo != 100) { alvo = 100; in.pressE = true; } } else if (j.fase == J::DIRECAO) { if (std::fabs(j.seta + 0.25f) < 0.12f) in.pressE = true; } else if (j.fase == J::FORCA) { if (j.barra > 0.62f && j.barra < 0.84f) in.pressE = true; }
+        else if (j.fase == J::ROLA) { alvo = 0; if (!medido && j.bola.a > 6.1f && j.emPe() < 9) { medido = true; fotoDe("boliche-pinos"); } } else if (j.fase == J::FIM) { ok(j.nLances >= J::RODADAS + 1 && j.total() > 15 && j.recordeBoliche == j.total(), "joga as cinco rodadas e marca o recorde"); std::printf("  %d lances, %d pontos\n", j.nLances, j.total()); fotoDe("boliche-fim"); vai(); } break;
+      case 8: E(1.f); if (t > 1.6f) { ok(!j.jogando(), "E fecha o placar"); const std::string s = c.salvo(); const int r = j.recordeBoliche; j.recordeBoliche = 0; c.abrir(s); ok(j.recordeBoliche == r, "o recorde fica no jogo salvo"); fim = true; } break;
+    }
+  }
+  /** Quentura Park: fichas, basquete e máquina de pelúcia. */
+  template <class A, class B, class D, class F> void brincaFichas(FrameInput &in, Vivo &v, CentroCompras &c, A &&E, B &&leva, D &&ate, F &&loja) {
+    Brincadeiras &j = c.brinca; using J = Brincadeiras; const bool comeco = visto != passo; visto = passo;
+    switch (passo) {
+      case 1: if (comeco) leva(0, 5, 0); if (t > 2.f) { v.dinheiro = 200; andarQ = loja("Quentura Park", num); leva(25.f, 19.6f, andarQ); vai(); } break;
+      case 2: if (comeco) v.camYaw = c.lugar[Q].f.yaw(0, 1) + PI; if (t > 1.6f && !medido) { medido = true; fotoDe("quentura-loja"); } if (t > 2.f) { ate(AcaoSala::BASQUETE, andarQ); vai(); } break;
+      case 3: E(0.4f); if (t > 0.8f) { ok(!j.jogando(), "sem ficha, não joga"); ate(AcaoSala::BALCAO + num, andarQ); vai(); } break;
+      case 4: E(0.4f); if (t > 0.9f) { ok(v.painel.aberto(), "o balcão vende fichas"); escolha = 2; vai(); } break;
+      case 5: if (t > 0.5f) { ok(j.fichas == 5, "cinco fichas por R$ 20"); ate(AcaoSala::BASQUETE, andarQ); vai(); } break;
+      case 6: E(0.4f); if (t > 0.8f) { ok(j.jogo == J::BASQUETE && j.fichas == 4, "a ficha entra no basquete"); vai(); } break;
+      case 7: { const float bom = 0.62f; if (j.fase == J::MIRA && j.resta > 16.f && std::fabs(j.barra - bom) < 0.03f) in.pressE = true; if (j.cestas > 1 && !medido && j.voando[0] && j.bp[0].y > 0.1f) { medido = true; fotoDe("basquete"); } t = std::min(t, 5.f); if (j.fase == J::FIM) { ok(j.cestas >= 4 && j.recordeBasquete == j.placar, "faz cestas e marca o recorde"); std::printf("  %d cestas, %d pontos\n", j.cestas, j.placar); fotoDe("basquete-fim"); vai(); } break; }
+      case 8: E(1.f); if (t > 1.5f) { ok(!j.jogando(), "fecha o basquete"); antes = float(c.presentes); alvo = 0; ate(AcaoSala::GARRA, andarQ); vai(); } break;
+      case 9: E(0.4f); if (t > 0.8f) { ok(j.jogo == J::GARRA, "a ficha entra na máquina de pelúcia"); fotoDe("garra"); vai(); } break;
+      case 10: { t = std::min(t, 5.f); if (j.fase == J::MIRA) { int b = -1; float bd = 9; for (int i = 0; i < J::PELUCIAS; ++i) if (const auto k = std::size_t(i); j.gha[k] && std::fabs(j.gx[k]) < 0.55f && std::fabs(j.gz[k]) < 0.55f) if (const float d = std::hypot(j.gx[k] - j.cx, j.gz[k] - j.cz); d < bd) { bd = d; b = i; } if (b >= 0) { const float dx = j.gx[std::size_t(b)] - j.cx, dz = j.gz[std::size_t(b)] - j.cz; if (std::hypot(dx, dz) < 0.04f) in.pressE = true; else { in.side = std::clamp(-dx * 12.f, -1.f, 1.f); in.fwd = std::clamp(dz * 12.f, -1.f, 1.f); } } }
+        if (j.fase == J::LEVA && !medido) { medido = true; fotoDe("garra-leva"); } if (j.fase == J::FIM) { ++alvo; if (j.ganhou || j.fichas == 0) { ok(j.ganhou && j.pelucias == 1, "a garra entrega a pelúcia"); std::printf("  %d tentativas\n", alvo); fotoDe("garra-fim"); vai(); } else { in.pressE = true; if (!j.jogando()) ate(AcaoSala::GARRA, andarQ); } } if (!j.jogando()) in.pressE = true; break; }
+      case 11: E(1.f); if (t > 1.6f) { ok(!j.jogando() && c.presentes > int(antes), "a pelúcia vira presente"); const std::string s = c.salvo(); const int f = j.fichas, p = j.pelucias; j.fichas = j.pelucias = 0; c.abrir(s); ok(j.fichas == f && j.pelucias == p, "fichas e pelúcias ficam no jogo salvo"); fim = true; } break;
+    }
+  }
+  /** Época do ano (ATJ_DIA=MM-DD): decoração, quem atende, fila, brinde uma vez por dia, e o carrossel do Paçoca Park. */
+  template <class A, class B, class D> void epoca(Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, A &&E, B &&leva, D &&ate) {
+    const bool comeco = visto != passo; visto = passo; const auto olha = [&](float u, float w, float du, float dw) { if (comeco) { leva(u, w, andarQ); } v.player.heading = l.f.yaw(du, dw); v.camYaw = v.player.heading + PI; };
+    switch (passo) {
+      case 1: if (comeco) { v.hora = 15.f; leva(0, 5, 0); } if (t > 2.f) { ok(c.festa.ativa(), "a festa do dia está montada"); int n = 0; for (int i = 0; i < Salas::N; ++i) n += c.gente.act[std::size_t(i)] && c.gente.papel[std::size_t(i)] == Papel::FILA_FESTA; ok(n >= 2, "tem fila"); andarQ = 0; vai(); } break;
+      case 2: olha(5.2f, 8.2f, 0.62f, 0.6f); if (t > 1.5f) { fotoDe("festa"); vai(); } break;
+      case 3: if (comeco) { ok(ate(AcaoSala::FESTA, 0), "dá para falar com quem atende"); v.vida = 50; antes = float(c.presentes); } v.player.heading = l.f.yaw(0, 1); v.camYaw = v.player.heading + PI; E(0.8f); if (t > 1.3f && !medido) { medido = true; ok(v.vida > 57.f, "ganha o brinde do dia"); fotoDe("festa-perto"); } if (t > 1.8f) vai(); break;
+      case 4: if (comeco) v.vida = 50; E(0.4f); if (t > 1.f) { ok(v.vida < 51.f, "só uma vez por dia"); const std::string s = c.salvo(); c.festa.diaGanhou = -1; c.abrir(s); ok(c.festa.diaGanhou == v.dia, "o jogo salvo lembra o dia"); andarQ = 1; vai(); } break;
+      case 5: olha(3.6f, 9.9f, 0.7f, 0.5f); if (t > 1.5f) { fotoDe("festa-cima"); andarQ = 0; vai(); } break;
+      case 6: olha(18.4f, 11.2f, 0.75f, 0.6f); if (t > 0.6f && !feito) { feito = true; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); c.gente.act[k] && c.gente.papel[k] == Papel::CARROSSEL) { u0 = c.gente.x[k]; num = i; } } if (t > 2.6f) { ok(num >= 0 && std::fabs(c.gente.x[std::size_t(num)] - u0) > 0.05f, "o carrossel do Paçoca Park gira com gente"); fotoDe("pacoca"); vai(); } break;
+      case 7: if (comeco) leva(PlantaShopping::Festa::U, 10.6f, 0); if (t > 0.3f) { fim = true; } break;
+    }
+  }
   /** Garagem do JundiAQUI: desce a rampa dirigindo, estaciona, sobe a escada a pé, paga, chama o manobrista e sai. */
   template <class B, class D> void garagem(float dt, FrameInput &in, Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, int estrelas, const Garagem &g, B &&anda, D &&ate) {
     Estacionamento &e = c.patios[Q]; const Patio *p = e.mapa(); if (!p || !p->coberto) { if (t > 20.f) { ok(false, "o shopping tem garagem"); fim = true; } return; }
@@ -173,7 +223,7 @@ private:
     }
   }
   void ok2(bool q, const char *n) { if (!medido) { medido = true; ok(q, n); } }
-  std::size_t Q = 1; /* 0 JundiAQUI, 1 Míni */ int visto = -1, passo = 0, falhas = 0, num = -1, alvo = 0, rodada = 0; float t = 0, total = 0, u0 = 0, y0 = 0, antes = 0; bool feito = false, medido = false, tela = false, esperaTela = false;
+  std::size_t Q = 1; /* 0 JundiAQUI, 1 Míni */ int visto = -1, passo = 0, andarQ = 0, falhas = 0, num = -1, alvo = 0, rodada = 0; float t = 0, total = 0, u0 = 0, y0 = 0, antes = 0; bool feito = false, medido = false, tela = false, esperaTela = false;
   void vai() { ++passo; t = 0; feito = medido = false; }
   void ok(bool c, const char *n) { std::printf("shopping: %-52s %s\n", n, c ? "ok" : "FALHOU"); std::fflush(stdout); falhas += !c; }
   void fotoDe(const char *n) { std::snprintf(foto, sizeof foto, "shopping-%s.png", n); pronta = true; }
