@@ -168,7 +168,7 @@ set(ATJ_SRC
   src/world/Interiores.cpp
   src/world/Serra.cpp
   src/world/Bichos.cpp
-  src/world/Pets.cpp src/ai/Percepcao.cpp src/ui/Celular.cpp src/game/Policia.cpp src/game/Salas.cpp src/world/Salas.cpp src/world/PlantaCasas.cpp src/world/PlantaShopping.cpp src/world/PatioShopping.cpp src/world/GaragemShopping.cpp src/game/Estacionamento.cpp src/world/DadosShopping.cpp src/game/CentroCompras.cpp src/game/Brincadeiras.cpp src/game/Festas.cpp src/game/SalaCinema.cpp src/game/Ambientes.cpp src/game/Radio.cpp src/game/Parede.cpp src/game/Culto.cpp src/game/Aeroporto.cpp src/game/Campo.cpp src/game/Voo.cpp src/render/Aeronaves.cpp src/map/Aerodromo.cpp src/world/PlantaTerminal.cpp src/world/PlantaIgreja.cpp src/audio/Tocador.cpp
+  src/world/Pets.cpp src/ai/Percepcao.cpp src/ui/Celular.cpp src/game/Policia.cpp src/game/Salas.cpp src/world/Salas.cpp src/world/PlantaCasas.cpp src/world/PlantaShopping.cpp src/world/PatioShopping.cpp src/world/GaragemShopping.cpp src/game/Estacionamento.cpp src/world/DadosShopping.cpp src/game/CentroCompras.cpp src/game/Brincadeiras.cpp src/game/Festas.cpp src/game/SalaCinema.cpp src/game/Ambientes.cpp src/game/Radio.cpp src/game/Parede.cpp src/game/Culto.cpp src/game/ProntoSocorro.cpp src/game/Aeroporto.cpp src/game/Campo.cpp src/game/Voo.cpp src/render/Aeronaves.cpp src/map/Aerodromo.cpp src/world/PlantaTerminal.cpp src/world/PlantaIgreja.cpp src/audio/Tocador.cpp
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp

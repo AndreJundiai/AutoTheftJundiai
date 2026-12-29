@@ -33,6 +33,7 @@ public:
   static Moldura moldura(float x, float z, float yaw) { const float s = std::sin(yaw), c = std::cos(yaw); return {x, z, -c, s, -s, -c}; }
   /** Todo quadro: em que parte da passagem o jogador está. */
   void passar(const Vector3 &p);
+  /** Já do lado de dentro, sem passar pela porta (acordar na cama do hospital). */ void porDentro() { onde(FiltroSala::DENTRO); aberta = 1; }
   /** Ponto da sala (moldura) no mundo. */ Vector3 ponto(float u, float v, float y = 0) const { return vao.f.p(u, v, vao.y0 + y); }
   Planta::Tipo tipo() const { return de().tipo; }
   const Planta &de() const { return *pl; }
@@ -68,7 +69,7 @@ public:
   /** Uma pessoa com o gesto pedido (o jogador usa a mesma tabela). `y`: sobe ou desce o corpo (joelhos). */
   static Multidao::Clipe pose(int gesto, Multidao &md, int i, float t, float &fase, float &y);
 private:
-  bool noLugar_ = false; void montar(Planta::Tipo t, const Moldura &f, float y, JPH::ObjectLayer camada, Physics &phys, int limite, bool comMorador); void onde(FiltroSala::Onde o) { filtro.onde = filtroCam.onde = o; }
+  bool noLugar_ = false; void montar(Planta::Tipo t, const Moldura &f, float y, JPH::ObjectLayer camada, Physics &phys, int limite, bool comMorador, bool fechada = false); void onde(FiltroSala::Onde o) { filtro.onde = filtroCam.onde = o; }
   int cabem = N; bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt); bool morador(int i, float dt, float px, float pz);
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
   Planta planta; Mesh malha{}; JPH::BodyID corpo; Material mat{}; Multidao *md = nullptr; const Planta *pl = &planta; int id0 = 0;

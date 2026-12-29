@@ -92,6 +92,7 @@
 #include "game/Salas.hpp"
 #include "game/Aeroporto.hpp"
 #include "game/Culto.hpp"
+#include "game/ProntoSocorro.hpp"
 #include "game/Radio.hpp"
 #include "tools/RoteiroCasas.hpp"
 #include "tools/RoteiroShopping.hpp"
@@ -690,7 +691,7 @@ int main(int argc, char **argv) {
   Memoria::etapa("entrando na rua");
   Wanted procurado; Percepcao percepcao; vidaRua.percepcao = &percepcao; float tSirene = 0; Policia policia; policia.criar(&multidao, fog.sh); policia.percepcao = &percepcao; Policia::Jogador jogPol; Transicao trans; float divida = 0, divHosp = 0; // polícia (game/Policia), troca de lugar com a tela preta e o que o jogador deve
   Ambientes amb; amb.criar(fog.sh); amb.chuva = &Clima::previsao; amb.comprada = !cidade && casaSalva.casa; amb.semVenda = cidade != nullptr; amb.ancorar(amb.comprada ? casaSalva.casaX : inicioX, amb.comprada ? casaSalva.casaZ : inicioZ); Noticiario jornal; jornal.carregar(arquivo("radio", ATJ_MISSOES)); amb.pastaSom = arquivo("radio", ATJ_MISSOES) + "/"; RoteiroRadio rotRadio; rotRadio.ligado = teste && std::getenv("ATJ_RADIO"); rotRadio.comecar(); Vehicle *carroDoRadio = nullptr; Radio radio; radio.carregar(arquivo("radio", ATJ_MISSOES)); radio.atual = std::clamp(casaSalva.estacao, 0, std::max(0, radio.estacoes() - 1)); radio.vol = float(casaSalva.volume) * 0.1f; radio.ligada = casaSalva.radio; aero.liberado = casaSalva.voo; aero.passagem = casaSalva.passagem; bool pedeSalvar = false;
-  Salas salas; salas.criar(&multidao, fog.sh); salas.acessorios = pedestres.acessorios; shopping.gente.acessorios = pedestres.acessorios; culto.criar(fog.sh, &multidao); aero.criar(fog.sh); Portas portas; Hospital hosp; Painel painel; ListaCidades listaCid; float portasT = 0, vidaAntes = 100.f; struct { float x = 0, z = 0, yaw = 0; } fora0; int portaAlvo = -1; // ambientes fechados, morte e hospital, painel de escolha
+  Salas salas; salas.criar(&multidao, fog.sh); salas.acessorios = pedestres.acessorios; shopping.gente.acessorios = pedestres.acessorios; culto.criar(fog.sh, &multidao); aero.criar(fog.sh); ProntoSocorro socorroRua; socorroRua.criar(fog.sh); Portas portas; Hospital hosp; Painel painel; ListaCidades listaCid; float portasT = 0, vidaAntes = 100.f; struct { float x = 0, z = 0, yaw = 0; } fora0; int portaAlvo = -1; // ambientes fechados, morte e hospital, painel de escolha
   enum : int { P_HOSPITAL = 1 }; // donos do painel
   int falhasAero = 0; RoteiroAeroporto rotAero; rotAero.ligado = teste && std::getenv("ATJ_AEROPORTO"); RoteiroIgreja rotIgreja; rotIgreja.ligado = teste && std::getenv("ATJ_IGREJA"); bool rotRadioEntrou = false; RoteiroCasas rotCasas; rotCasas.ligado = teste && std::getenv("ATJ_CASAS"); RoteiroShopping rotShop; rotShop.comecar(teste ? std::getenv("ATJ_TESTE_SHOPPING") : nullptr);
   RoteiroHospital rotHosp; rotHosp.ligado = teste && std::getenv("ATJ_HOSPITAL");
@@ -786,46 +787,51 @@ int main(int argc, char **argv) {
   Aeroporto::Mundo mundoAero{procurado, ee, guia, lugaresIdx, hosp, mapa.get()};
   const auto entrarNaSala = [&](Planta::Tipo t, float x, float y, float z, float yw) { // tela preta: monta o ambiente embaixo da porta
     fora0 = {x + std::sin(yw) * 0.8f, z + std::cos(yw) * 0.8f, yw}; tombo.cancelar(player, corpos); if (salas.noLugar()) { culto.desmontou(vivo); salas.fechar(phys); } salas.abrir(t, x, y, z, phys, qualidade == 0 ? 26 : Salas::N, amb.comMorador(t)); multidao.chao = nullptr;
-    const Vector3 e = salas.de().entrada; player.teleport(RVec3(e.x, e.y, e.z)); player.speed = 0; player.piso = 0; player.heading = salas.de().entradaYaw; rig.yaw = player.heading + PI; rig.pitch = 0.2f; if (mapa) mapa->busy = true; amb.entrou(vivo); culto.entrou(vivo); aero.entrou(vivo);
+    const Vector3 e = salas.de().entrada; player.teleport(RVec3(e.x, e.y, e.z)); player.speed = 0; player.piso = 0; player.heading = salas.de().entradaYaw; rig.yaw = player.heading + PI; rig.pitch = 0.2f; if (mapa) mapa->busy = true; amb.entrou(vivo); culto.entrou(vivo); aero.montou(vivo); aero.entrou(vivo);
   };
   const auto sairDaSala = [&] {
     amb.saiu(vivo); culto.saiu(vivo); aero.saiu(vivo); salas.fechar(phys); if (amb.tirarDenuncia()) { procurado.impor(std::max(procurado.level, 1)); procurado.ux = fora0.x; procurado.uz = fora0.z; std::snprintf(toast, sizeof toast, "O morador chamou a polícia!"); toastT = 5; } if (mapa) { multidao.chao = +[](void *u, float x, float z) { return static_cast<Streamer *>(u)->height(x, z); }; mapa->busy = true; }
     player.teleport(RVec3(fora0.x, (mapa ? mapa->height(fora0.x, fora0.z) : 0.f) + 0.3f, fora0.z)); player.speed = 0; player.heading = fora0.yaw; rig.yaw = fora0.yaw + PI; player.clipeForcado = -1;
   };
   // SALAS NO LUGAR REAL: montadas atrás da própria porta quando o jogador chega perto; ele entra e sai andando, sem tela preta
-  player.sala = &salas.filtro; rig.sala = &salas.filtroCam; bool estavaNaSala = false;
+  player.sala = &salas.filtro; rig.sala = &salas.filtroCam; bool estavaNaSala = false; float esperaPorta = 0;
   float dtSala = 0;
-  const auto lugarDaSala = [&](int k, Planta::Tipo &t, Moldura &f, float &y) { // k: 0 a igreja, depois as casas
+  constexpr int PUBLICAS = 3;
+  const auto lugarDaSala = [&](int k, Planta::Tipo &t, Moldura &f, float &y) { // k: 0 a igreja, 1 o hospital, 2 o terminal, depois as casas
     if (k == 0) { t = Planta::IGREJA; f = culto.moldura(); y = culto.piso(); return culto.achou() && !culto.fora && !cidade; }
-    t = Ambientes::tipo(k - 1); return amb.ondeAbre(k - 1, f, y);
+    if (k == 1) { t = Planta::HOSPITAL; f = socorroRua.moldura(); y = socorroRua.piso(); return socorroRua.achou(); }
+    if (k == 2) { t = Planta::TERMINAL; f = aero.moldura(); y = aero.piso(); return aero.achou(); }
+    t = Ambientes::tipo(k - PUBLICAS); return amb.ondeAbre(k - PUBLICAS, f, y);
+  };
+  const auto vagaDe = [](int k) { return k == 0 ? int(Culto::PORTA) : k == 1 ? int(ProntoSocorro::PORTA) : k == 2 ? int(Aeroporto::PORTA) : Ambientes::vaga(k - PUBLICAS); };
+  const auto ehPublica = [&](int porta) { return porta == vagaDe(0) || porta == vagaDe(1) || porta == vagaDe(2); }; // abre sozinha para quem chega
+  const auto montarNoLugar = [&](int k) {
+    Planta::Tipo t; Moldura f; float y = 0; lugarDaSala(k, t, f, y); const double t0 = GetTime(); salas.abrirNoLugar(t, f, y, phys, qualidade == 0 ? 26 : Salas::N, vagaDe(k), amb.comMorador(t)); culto.montou(vivo); aero.montou(vivo); if (mapa) mapa->busy = true;
+    Log::info("RJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
   };
   const auto cuidarDaSalaNoLugar = [&] {
     if (salas.montada() && !salas.noLugar()) { estavaNaSala = false; return; }
-    const Vector3 p = player.position(); const bool aPe = ee.estado == Estado::APE; Planta::Tipo t; Moldura f; float y = 0; constexpr int VAGAS = 1 + Ambientes::TODAS;
-    const auto vagaDe = [](int k) { return k == 0 ? int(Culto::PORTA) : Ambientes::vaga(k - 1); };
+    const Vector3 p = player.position(); const bool aPe = ee.estado == Estado::APE; Planta::Tipo t; Moldura f; float y = 0; constexpr int VAGAS = PUBLICAS + Ambientes::TODAS;
     if (salas.noLugar() && !salas.ativa()) { // longe, ou com outra porta mais perto: sai da memória
       const float d = std::hypot(p.x - salas.vao.f.ox, p.z - salas.vao.f.oz); bool outra = false;
-      if (d > 14.f) for (int k = 0; k < VAGAS; ++k) outra = outra || (vagaDe(k) != salas.porta && lugarDaSala(k, t, f, y) && std::hypot(p.x - f.ox, p.z - f.oz) < (k ? 9.f : 13.f));
-      if (outra || d > (salas.porta == Culto::PORTA ? 45.f : 24.f)) { culto.desmontou(vivo); if (salas.porta != Culto::PORTA) portas.p[std::size_t(salas.porta)].livre = false; salas.fechar(phys); if (mapa) mapa->busy = true; }
+      if (d > 14.f) for (int k = 0; k < VAGAS; ++k) outra = outra || (vagaDe(k) != salas.porta && lugarDaSala(k, t, f, y) && std::hypot(p.x - f.ox, p.z - f.oz) < (k >= PUBLICAS ? 9.f : 13.f));
+      if (outra || d > (ehPublica(salas.porta) ? 45.f : 24.f)) { culto.desmontou(vivo); if (!ehPublica(salas.porta)) portas.p[std::size_t(salas.porta)].livre = false; salas.fechar(phys); if (mapa) mapa->busy = true; }
     }
     if (!salas.montada() && !trans.ativa() && !hosp.ocupado() && (aPe || (ee.carro && std::fabs(ee.carro->speed(phys)) < 6.f))) {
-      int b = -1; float bd = 1e9f; for (int k = 0; k < VAGAS; ++k) if (lugarDaSala(k, t, f, y)) if (const float d = std::hypot(p.x - f.ox, p.z - f.oz); d < (k ? 12.f : 26.f) && d < bd) { bd = d; b = k; }
-      if (b >= 0) {
-        lugarDaSala(b, t, f, y); const double t0 = GetTime(); salas.abrirNoLugar(t, f, y, phys, qualidade == 0 ? 26 : Salas::N, vagaDe(b), amb.comMorador(t)); culto.montou(vivo); if (mapa) mapa->busy = true;
-        Log::info("RJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
-      }
+      int b = -1; float bd = 1e9f; for (int k = 0; k < VAGAS; ++k) if (lugarDaSala(k, t, f, y)) if (const float d = std::hypot(p.x - f.ox, p.z - f.oz); d < (k >= PUBLICAS ? 12.f : 26.f) && d < bd) { bd = d; b = k; }
+      if (b >= 0) montarNoLugar(b);
     }
     if (salas.noLugar()) {
-      const float d = std::hypot(p.x - salas.vao.f.ox, p.z - salas.vao.f.oz); const bool igreja = salas.porta == Culto::PORTA;
+      const float d = std::hypot(p.x - salas.vao.f.ox, p.z - salas.vao.f.oz); const bool publica = ehPublica(salas.porta);
       if (salas.pedeAbrir && !salas.ativa() && d > 7.f) salas.pedeAbrir = false; // foi embora: a porta da casa bate
-      salas.aberta += ((salas.ativa() || (igreja ? d < 14.f : salas.pedeAbrir) ? 1.f : 0.f) - salas.aberta) * std::min(1.f, dtSala * 5.f);
-      if (!igreja) portas.p[std::size_t(salas.porta)].livre = salas.pedeAbrir || salas.ativa();
+      salas.aberta += ((salas.ativa() || (publica ? d < 14.f : salas.pedeAbrir) ? 1.f : 0.f) - salas.aberta) * std::min(1.f, dtSala * 5.f);
+      if (!publica) portas.p[std::size_t(salas.porta)].livre = salas.pedeAbrir || salas.ativa();
       if (aPe) salas.passar(p); else if (salas.ativa()) salas.passar({p.x, p.y, p.z + 1e4f});
     }
-    culto.aberta = salas.noLugar() && salas.porta == Culto::PORTA ? salas.aberta : 0.f;
+    { const auto da = [&](int porta) { return salas.noLugar() && salas.porta == porta ? salas.aberta : 0.f; }; culto.aberta = da(Culto::PORTA); socorroRua.aberta = da(ProntoSocorro::PORTA); aero.aberta = da(Aeroporto::PORTA); }
     const bool la = salas.noLugar() && salas.ativa();
     if (la != estavaNaSala) {
-      estavaNaSala = la; if (la) { amb.entrou(vivo); culto.entrou(vivo); } else { amb.saiu(vivo); culto.saiu(vivo); }
+      estavaNaSala = la; if (la) { amb.entrou(vivo); culto.entrou(vivo); aero.entrou(vivo); } else { amb.saiu(vivo); culto.saiu(vivo); aero.saiu(vivo); }
       if (!la && amb.tirarDenuncia()) { procurado.impor(std::max(procurado.level, 1)); procurado.ux = p.x; procurado.uz = p.z; vivo.avisar("O morador chamou a polícia!", 5.f); }
     }
   };
@@ -1034,7 +1040,7 @@ int main(int argc, char **argv) {
       if (rotViagem.noCarro && ee.estado != Estado::DIRIGINDO) ee.forcar(player, &carros[0], bus);
       rotViagem.quadro(dt, simT, in, yaw, player, ee, aero, transito, pedestres, lugaresIdx, interiores.catalogo().id("hospital"), interiores.catalogo().id("delegacia"), *cidade, *mapa, ee.estado == Estado::DIRIGINDO ? std::fabs(ee.carro->speed(phys)) * 3.6f : 0.f);
     } else if (testeMapa && rotAero.ligado) {
-      rotAero.quadro(dt, simT, in, dinheiro, vida, hora, player, salas, painel, trans, portas, aero, ee, procurado, hosp, *mapa);
+      rotAero.quadro(dt, simT, in, rig.yaw, dinheiro, vida, hora, player, salas, painel, trans, portas, aero, ee, procurado, hosp, *mapa);
       if (rotAero.falhas != falhasAero) { falhasAero = rotAero.falhas; // onde estavam o táxi e o trânsito na hora da falha
       const Vector3 pj = player.position(); for (Vehicle *q : cars) if (q->type == CarType::TAXI) std::printf("  taxi a %.1f m da porta dele, painel %d, transicao %d, sala %d, transito perto %d\n", double(EnterExit::distPorta(phys, *q, pj)), painel.aberto(), trans.ativa(), salas.ativa(), transito.civilPerto(pj.x, pj.z, 6.f)); }
     } else if (testeMapa && rotIgreja.ligado) {
@@ -1044,7 +1050,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotCasas.ligado) {
       rotCasas.quadro(dt, simT, in, rig.yaw, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa, [&](int i) { const Vector3 a = cars[i]->position(phys), b = player.position(); return std::hypot(a.x - b.x, a.z - b.z); });
     } else if (testeMapa && rotHosp.ligado) {
-      rotHosp.quadro(dt, simT, in, vida, dinheiro, divida, hora, dia, player, ee, carros, hosp, salas, painel, trans, portas, phys, *mapa);
+      rotHosp.quadro(dt, simT, in, rig.yaw, vida, dinheiro, divida, hora, dia, player, ee, carros, hosp, salas, painel, trans, portas, phys, *mapa);
     } else if (testeMapa && rotCel.ligado) {
       rotCel.quadro(dt, simT, cel, vida, dinheiro, divida, gpsCel, transito, phys, policia, economia, comercio, dia, ultimoCarro ? *ultimoCarro : carros[0], player.position(), std::string(saida) + "/");
     } else if (testeMapa && medida.ligado) {
@@ -1631,7 +1637,7 @@ int main(int argc, char **argv) {
         amb.acordar(vivo); if (temMissoes) missoes.diasPassaram(bus); trans.posto = true;
        } else if (trans.motivo == Transicao::HOSPITAL) {
         if (dirigindo) { ee.ejetar(phys, player, bus); dirigindo = false; }
-        tombo.cancelar(player, corpos); salas.fechar(phys); policia.encerrar(procurado, transito, phys); player.clipeForcado = -1;
+        tombo.cancelar(player, corpos); culto.desmontou(vivo); salas.fechar(phys); esperaPorta = 0; policia.encerrar(procurado, transito, phys); player.clipeForcado = -1;
         trans.tipo = interiores.catalogo().id("hospital"); trans.x = aqui.x; trans.z = aqui.z; if (!mapa || !lugaresIdx.publico(trans.tipo, trans.x, trans.z)) trans.tipo = -1;
         std::snprintf(trans.texto, sizeof trans.texto, "%s\nA ambulância levou você para o hospital.", hosp.motivo());
        } else if (trans.motivo == Transicao::DELEGACIA) {
@@ -1650,10 +1656,14 @@ int main(int argc, char **argv) {
         Vector3 rp{trans.x, 0, trans.z}; float rh = 0; if (pronto && mapa && !la && trans.tipo != -1) { float cx, cz, cr; if (trans.tipo == -2 && grafo.naCalcada(trans.x, trans.z, 250.f, cx, cz, cr)) rp = {cx, 0, cz}; else mapa->nearestRoad(trans.x, trans.z, rp, rh); }
         const float lx = la ? la->acX : rp.x, lz = la ? la->acZ : rp.z; player.teleport(RVec3(lx, la ? la->chaoY + 0.15f : (mapa ? mapa->height(lx, lz) : 0.f) + (pronto ? 0.4f : 3.f), lz)); player.speed = 0;
         if (la) player.heading = std::atan2(la->atX - la->acX, la->atZ - la->acZ);
-        if (pronto && trans.motivo == Transicao::HOSPITAL) { // acorda na cama
-          const Vector3 r = player.position(); float px = r.x, pz = r.z, py = mapa ? mapa->height(r.x, r.z) : 0.f, pyaw = 0; if (la) { px = la->foraX; pz = la->foraZ; py = la->chaoY; pyaw = std::atan2(-la->nx, -la->nz); }
-          entrarNaSala(Planta::HOSPITAL, px, py, pz, pyaw);
-          if (const Planta::Posto *l = salas.lugar(Papel::JOGADOR)) { player.teleport(RVec3(l->x + std::sin(l->yaw) * 1.92f, l->y + 0.02f, l->z + std::cos(l->yaw) * 1.92f)); player.heading = l->yaw + PI; rig.yaw = l->yaw + 0.6f; rig.pitch = 0.42f; }
+        bool chegou = pronto;
+        if (pronto && trans.motivo == Transicao::HOSPITAL && mapa) { // a porta do hospital na rua: a sala fica atrás dela. Espera as calçadas do bloco novo
+          esperaPorta += dtReal; chegou = esperaPorta > 0.4f && (socorroRua.procurar(trans.x, trans.z, 4, *mapa, grafo, phys, portas) || socorroRua.desistiu());
+        }
+        if (chegou && trans.motivo == Transicao::HOSPITAL) { // acorda na cama
+          if (socorroRua.achou()) { montarNoLugar(1); salas.porDentro(); player.speed = 0; player.piso = 0; }
+          else { const Vector3 r = player.position(); entrarNaSala(Planta::HOSPITAL, r.x, mapa ? mapa->height(r.x, r.z) : 0.f, r.z, 0); } // sem calçada por perto: a sala fica embaixo, com botão para sair
+          if (const Planta::Posto *l = salas.lugar(Papel::JOGADOR)) { player.teleport(RVec3(l->x + std::sin(l->yaw) * 1.92f, l->y + 0.02f, l->z + std::cos(l->yaw) * 1.92f)); player.heading = l->yaw; rig.yaw = l->yaw + 0.6f; rig.pitch = 0.42f; }
           player.clipeForcado = Multidao::DEITAR; player.faseForcada = 0.999f; hosp.acordou();
           char txt[300];
           if (hosp.grave) std::snprintf(txt, sizeof txt, "%s. O caso é sério: os médicos recomendam %d dia(s) de internação.\nFicando, você sai com a vida cheia. Saindo agora, com 60%%. O que faltar em dinheiro vira dívida.", hosp.motivo(), hosp.dias);
@@ -1663,7 +1673,7 @@ int main(int argc, char **argv) {
           else { std::snprintf(b, sizeof b, "Levantar · conta de R$ %.0f", double(hosp.aj.contaLeve)); painel.botao(1, b); }
           if (!teste && !toque.on) EnableCursor();
         }
-        trans.posto = pronto;
+        trans.posto = chegou;
         if (pronto && trans.motivo == Transicao::VIAGEM) { player.heading = rig.yaw + PI; aero.clareou(vivo); if (faltaCarros) trazerCarros(); mapa->busy = true; }
       }
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
@@ -1748,9 +1758,7 @@ int main(int argc, char **argv) {
       if (cidade) if (const char *b = cidade->bairro(foco.x, foco.z); b && b != bairroAntes && simT > 2.f && toastT <= 0) { std::snprintf(toast, sizeof toast, bairroAntes ? "%s" : "Bem-vindo a %s", bairroAntes ? b : cidade->receita().nome.c_str()); toastT = 4.f; bairroAntes = b; }
       if (float ax, az; !cidade && aeroNoMapa(ax, az)) { if (aero.achou()) { const auto &q = aero.onde(); const float s1 = std::sin(q.yaw), c1 = std::cos(q.yaw); ax += s1 * 3.f - c1 * 5.f; az += c1 * 3.f + s1 * 5.f; } missoes.definirPonto("aeroporto", ax, az); } // ao lado da porta do terminal
       portasT = 1.f; if (!cidade) { if (!amb.centro.tem) amb.centro.tem = lugarDoGuia(economia.casaCentro.perto.c_str(), amb.centro.x, amb.centro.z), amb.centro.x += amb.centro.tem ? economia.casaCentro.afastado : 0.f; amb.centro.livre = rotCasas.liberaCentro || comercio.liberado(economia.casaCentro.missao); }
-      amb.procurar(foco.x, foco.z, *mapa, grafo, phys, portas); culto.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); aero.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); Portas::Porta &h = portas.p[0]; h.ok = false; const int th = interiores.catalogo().id("hospital"); float bd = 160.f;
-      mapa->forEachInterior([&](const InteriorInfo &q) { if (q.tipo != th) return; if (const float d = std::hypot(q.portaX - foco.x, q.portaZ - foco.z); d < bd) { bd = d; h = {Planta::HOSPITAL, q.foraX, q.chaoY, q.foraZ, std::atan2(-q.nx, -q.nz), "[E] entrar no hospital", 0, true}; } });
-      if (float hx = foco.x, hz = foco.z, rh = 0; !h.ok && lugaresIdx.publico(th, hx, hz) && std::hypot(hx - foco.x, hz - foco.z) < 160.f && mapa->ready(hx, hz)) if (float cx, cz, cr; grafo.naCalcada(hx, hz, 90.f, cx, cz, cr)) h = {Planta::HOSPITAL, cx, mapa->height(cx, cz), cz, std::atan2(cx - hx, cz - hz), "[E] entrar no hospital", 0, true}; // prédio que não abre no mapa: a porta fica na calçada em frente
+      amb.procurar(foco.x, foco.z, *mapa, grafo, phys, portas); culto.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); aero.achar(foco.x, foco.z, amb.ancoraX(), amb.ancoraZ(), lugaresIdx, *mapa, grafo, phys, portas); socorroRua.achar(foco.x, foco.z, interiores.catalogo().id("hospital"), lugaresIdx, *mapa, grafo, phys, portas, salas.noLugar() && salas.porta == ProntoSocorro::PORTA);
     }
     Perfil::marca(Perfil::IA);
     if (vida <= 0 && teste && !rotHosp.ligado && !rotAero.ligado) vida = 60.f; // os outros testes não viajam para o hospital
@@ -2142,9 +2150,10 @@ int main(int argc, char **argv) {
     const Passagem &vaoSala = salas.vao; int corte[4]{}; const float vJog = salas.noLugar() ? vaoSala.v(player.position()) : -99.f; const Matrix projCheia = rlGetMatrixProjection(); float dtJog = dt;
     const bool camNaSala = salas.noLugar() && salas.filtro.onde != FiltroSala::RUA && vaoSala.v(cam.position) > Passagem::PLANO, porOnde = salas.noLugar() && salas.aberta > 0.02f && (camNaSala || vaoSala.v(cam.position) < Passagem::PLANO) && vaoSala.recorte(posOn ? int(float(post.w) * post.parte) : GetRenderWidth(), posOn ? int(float(post.h) * post.parte) : GetRenderHeight(), corte);
     const auto quadroDaGente = [&] { multidao.olho = cam.position; multidao.quadro(dt); const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; };
+    const auto telaDaSala = [&] { return salas.tipo() == Planta::IGREJA ? culto.imagem() : salas.tipo() == Planta::TERMINAL ? aero.imagem() : amb.imagem(); };
     const auto desenharSala = [&] {
       const auto chao = multidao.chao; multidao.chao = nullptr; luzDentro(true, 1.f); salas.fresta = {!camNaSala, vaoSala.f, 0, vaoSala.meia, vaoSala.y0, vaoSala.y1};
-      { const bool igreja = salas.porta == Culto::PORTA; if (!igreja) amb.desenharFolha(salas.tipo() == Planta::CASA6 ? int(Ambientes::CENTRO) : int(salas.tipo()) - Planta::CASA1, salas.aberta); salas.desenhar(cam, fontes.bold, igreja ? culto.imagem() : amb.imagem()); } const Vector3 cb = player.position();
+      { if (Planta::ehCasa(salas.tipo())) amb.desenharFolha(salas.tipo() == Planta::CASA6 ? int(Ambientes::CENTRO) : int(salas.tipo()) - Planta::CASA1, salas.aberta); salas.desenhar(cam, fontes.bold, telaDaSala()); aero.desenharDentro(salas, &multidao); } const Vector3 cb = player.position();
       if (ee.estado == Estado::APE && vJog > -0.7f && !vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) { player.draw(dtJog); dtJog = 0; }
       luzDentro(false, 1.f); multidao.chao = chao;
     };
@@ -2152,11 +2161,11 @@ int main(int argc, char **argv) {
     if (salas.noLugar() && !soSala) quadroDaGente();
     if (porOnde && !camNaSala) { Passagem::cortar(corte); desenharSala(); Passagem::limparFundo(); Passagem::inteiro(); vaoSala.lacrar(); }
     if (porOnde && camNaSala) { Passagem::cortar(corte); rlSetMatrixProjection(vaoSala.obliqua()); }
-    const bool dentroSala = soSala; if (dentroSala) { multidao.olho = cam.position; multidao.quadro(dt); salas.desenhar(cam, fontes.bold, salas.tipo() == Planta::IGREJA ? culto.imagem() : salas.tipo() == Planta::TERMINAL ? aero.imagem() : amb.imagem()); aero.desenharDentro(salas, &multidao); const Vector3 cb = player.position(); if (!vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) player.draw(dt); } // encostada na parede, a câmera entraria na cabeça
+    const bool dentroSala = soSala; if (dentroSala) { multidao.olho = cam.position; multidao.quadro(dt); salas.desenhar(cam, fontes.bold, telaDaSala()); aero.desenharDentro(salas, &multidao); const Vector3 cb = player.position(); if (!vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) player.draw(dt); } // encostada na parede, a câmera entraria na cabeça
     else if (!camNaSala || porOnde) {
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     amb.desenharPortas(cam, salas.noLugar() && salas.aberta > 0.02f ? salas.porta : -1);
-    { culto.desenharRua(cam, fontes.bold, carMat); aero.desenharRua(cam, fontes.bold, carMat, tc.night, simT); }
+    { culto.desenharRua(cam, fontes.bold, carMat); socorroRua.desenharRua(cam, fontes.bold); aero.desenharRua(cam, fontes.bold, carMat, tc.night, simT); }
     if (mapa && Cenario::comRamos && !semRua) {
       Ramos::quadro(ramos, {cam.position, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), ambiente.sh.data(), nevoaAtual, tc.night, simT, clarao * (1.f - 0.9f * clima.chuva()), comSombra ? &sombra.vp : nullptr, luzes.v, luzes.nv});
       mapa->drawRamos(cam, ramos.sh);
@@ -2517,7 +2526,7 @@ int main(int argc, char **argv) {
   Ceu::unload(ceu); Luzes::unload(luzes);
   serra.descarregar(); bichos.descarregar(); pets.descarregar(); policia.descarregar();
   UnloadShader(fog.sh); UnloadShader(fog.depth); UnloadShader(ramos.sh); Materiais::soltar(); Post::unload(post); Ambiente::soltar(ambiente); Shadow::unload(sombra); Manchas::unload(manchas); pneus.soltar(); Hud::unload(fontes);
-  salas.descarregar(phys); shopping.descarregar(phys); cel.descarregar(); amb.descarregar(); culto.descarregar(); aero.descarregar(phys); radio.descarregar();
+  salas.descarregar(phys); shopping.descarregar(phys); cel.descarregar(); amb.descarregar(); culto.descarregar(); socorroRua.descarregar(); aero.descarregar(phys); radio.descarregar();
   voz.descarregar(); Som::shutdown();
   noticias.parar(); // antes do Http::shutdown (a thread pode estar baixando)
   Http::shutdown();

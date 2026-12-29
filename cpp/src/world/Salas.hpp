@@ -38,7 +38,7 @@ namespace Gesto { enum : std::uint8_t { NADA, SENTA, DUAS_MAOS, UMA_MAO, ORA, OR
 namespace AcaoSala { enum : int { SAIR = 1, CONSULTA, CAMA, TV, GELADEIRA, SENTAR, OFERTAR, ORAR, LOUVAR, CHECKIN, RAIOX, PORTAO, LANCHE, LOJA, EMPREGO, PEGAR, ESCADA, ELEVADOR, MAPA, BEBEDOURO, CAIXA, POLTRONA, PIPOCA, BOLICHE, BASQUETE, GARRA, FESTA, QUADRO /* galeria de arte */, BALCAO /* + a vaga da loja; sempre o último */ = 100 }; }
 namespace Plantas {
 /** `f`: onde fica a porta (u = 0, v = 0) e para que lado é o fundo (v cresce para dentro). */
-void montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p);
+void montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p, bool fechada = false);
 /** Preenche `prox`: o caminho de qualquer pessoa vira uma leitura de tabela. */
 void caminhos(Planta &p);
 }

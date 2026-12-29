@@ -11,7 +11,7 @@ namespace { constexpr std::uint8_t SEM = 255; constexpr float ROLANTE = 0.87f; /
 void Salas::criar(Multidao *m, const Shader &mundo) { md = m; mat = LoadMaterialDefault(); mat.shader = mundo; }
 
 void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, int limite, bool comMorador) {
-  montar(t, Moldura{px, pz, 1, 0, 0, 1}, py - FUNDO, Layer::STATIC, phys, limite, comMorador);
+  montar(t, Moldura{px, pz, 1, 0, 0, 1}, py - FUNDO, Layer::STATIC, phys, limite, comMorador, true);
 }
 
 void Salas::abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite, int porta_, bool comMorador) {
@@ -30,8 +30,8 @@ void Salas::passar(const Vector3 &p) {
   else onde(altura && std::fabs(u) < LADO && v > -FRENTE && v < 0.3f ? FiltroSala::PORTA : FiltroSala::RUA);
 }
 
-void Salas::montar(Planta::Tipo t, const Moldura &f, float y0, JPH::ObjectLayer camada, Physics &phys, int limite, bool comMorador) {
-  fechar(phys); Plantas::montar(t, f, y0, planta); vao.f = f;
+void Salas::montar(Planta::Tipo t, const Moldura &f, float y0, JPH::ObjectLayer camada, Physics &phys, int limite, bool comMorador, bool fechada) {
+  fechar(phys); Plantas::montar(t, f, y0, planta, fechada); vao = Passagem{f, planta.vao.meia, y0, y0 + planta.vao.alto};
   planta.m.indexar(); malha = planta.m.upload(); planta.m = MeshData{};
   JPH::VertexList V; JPH::IndexedTriangleList I; V.reserve(planta.cv.size() / 3); I.reserve(planta.ci.size() / 3);
   for (std::size_t i = 0; i + 2 < planta.cv.size(); i += 3) V.push_back(JPH::Float3(planta.cv[i], planta.cv[i + 1], planta.cv[i + 2]));
@@ -200,10 +200,10 @@ void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *te
     else if (papel[k] == Papel::ATENDENTE) { c = i % 2 ? Multidao::TELEFONE : Multidao::PARADO; f = tempo / Multidao::duracao(c) + fase[k]; }
     const int id = id0 ? id0 + i : i < Multidao::ID_JOGADOR ? i : i + 1;
     const bool varre = acessorios && papel[k] == Papel::FAXINA; if (varre) { md->pega = Acessorios::pega(Acessorios::VASSOURA); md->trabalhando = estado[k] == FICA; }
-    md->desenhar(modelo[k], c, f, ax, ay, az, c == Multidao::DEITAR ? yaw[k] + PI : yaw[k], id, inc);
+    md->desenhar(modelo[k], c, f, ax, ay, az, yaw[k], id, inc); // deitado: os pés ficam na ponta de fora e a cabeça no travesseiro
     if (acessorios && mala[k]) acessorios->vestir(*md, Acessorios::MALETA, i % Acessorios::MAX, ax, ay, az, yaw[k], g.pose != Planta::SENTADO || estado[k] != FICA, false);
     if (varre) acessorios->vestir(*md, Acessorios::VASSOURA, i % Acessorios::MAX, ax, ay, az, yaw[k], true, false);
-    if (acessorios && gesto[k] == Gesto::VIOLAO) acessorios->vestir(*md, Acessorios::VIOLAO, i % Acessorios::MAX, ax, ay, az, yaw[k], true, false); // deitado: os pés ficam na ponta de fora e a cabeça no travesseiro
+    if (acessorios && gesto[k] == Gesto::VIOLAO) acessorios->vestir(*md, Acessorios::VIOLAO, i % Acessorios::MAX, ax, ay, az, yaw[k], true, false);
   }
   md->fim(); if (acessorios) acessorios->desenhar();
   if (tela && tela->id) for (const Planta::Tela &q : pl->telas) { // imagem da TV: brilha sozinha

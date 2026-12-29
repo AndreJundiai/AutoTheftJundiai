@@ -21,7 +21,7 @@ struct Parado { CarType t; Color c; float u; };
 constexpr std::array<Parado, 6> PARADOS{{{CarType::TAXI, {238, 238, 232, 255}, -8.5f}, {CarType::TAXI, {238, 238, 232, 255}, -14.5f}, {CarType::ONIBUS, {226, 230, 234, 255}, 11.f}, {CarType::SEDAN, {120, 32, 38, 255}, 20.5f}, {CarType::HATCH, {196, 200, 206, 255}, 26.f}, {CarType::SUV, {40, 52, 70, 255}, -20.8f}}};
 enum Botao : int { B_CIDADES = 90, B_VOLTAR }; // no painel do balcão, além dos voos daqui (1..)
 constexpr float ESTEIRA_U = -8.6f, ESTEIRA_V = 18.f, MEIO_V = 3.3f, RAIO = 0.8f; // a mesma de world/PlantaTerminal
-Vector3 daSala(const Salas &s, float u, float y, float v) { const Vector3 e = s.de().entrada; return {e.x + u, e.y - 0.1f + y, e.z - 1.3f + v}; }
+Vector3 daSala(const Salas &s, float u, float y, float v) { return s.ponto(u, v, y); }
 }
 
 bool Aeroporto::carregar(const std::string &json) {
@@ -38,11 +38,12 @@ void Aeroporto::criar(const Shader &mundo) {
   mat = LoadMaterialDefault(); mat.shader = mundo; tela = LoadRenderTexture(512, 224); SetTextureFilter(tela.texture, TEXTURE_FILTER_BILINEAR); campo.criar(mundo);
   std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
   { MeshData q; q.param = -1; Obra o{q, cv, ci, f, 0}; const Color claro{226, 230, 233, 255}, azul{36, 84, 138, 255}, vidro{120, 168, 188, 255}, metal{150, 156, 162, 255};
-    o.caixa(0, 0.10f, 4.6f, 0.12f, -0.4f, 5.4f, claro); o.caixa(0, 0.22f, 4.6f, 0.06f, 3.5f, 5.0f, azul); for (const float s : {-1.f, 1.f}) { o.caixa(s * 0.72f, 0.22f, 0.68f, 0.05f, 0, 2.4f, vidro); o.caixa(s * 3.0f, 0.22f, 1.35f, 0.05f, 0.5f, 2.9f, vidro); o.caixa(s * 1.5f, 0.26f, 0.06f, 0.06f, 0, 3.f, metal); }
-    o.caixa(0, 1.2f, 4.8f, 1.1f, 3.05f, 3.25f, metal); for (const float s : {-4.2f, 4.2f}) o.caixa(s, 2.0f, 0.09f, 0.09f, -0.4f, 3.05f, metal); q.param = -2; for (const float s : {-2.6f, 0.f, 2.6f}) o.caixa(s, 1.2f, 0.5f, 0.12f, 3.0f, 3.05f, Color{255, 250, 232, 255}); q.indexar(); fachada = q.upload(); }
+    for (const float s : {-3.f, 3.f}) o.caixa(s, 0.10f, 1.6f, 0.12f, -0.4f, 5.4f, claro); o.caixa(0, 0.10f, 1.4f, 0.12f, 2.15f, 5.4f, claro); o.caixa(0, 0.10f, 1.4f, 0.12f, -0.4f, 0.05f, claro); /* o vão de 2,8 × 2,15 m é vazado */ o.caixa(0, 0.22f, 4.6f, 0.06f, 3.5f, 5.0f, azul); for (const float s : {-1.f, 1.f}) { o.caixa(s * 3.0f, 0.22f, 1.35f, 0.05f, 0.5f, 2.9f, vidro); o.caixa(s * 1.5f, 0.26f, 0.06f, 0.06f, 0, 3.f, metal); }
+    o.caixa(0, 1.2f, 4.8f, 1.1f, 3.05f, 3.25f, metal); for (const float s : {-4.2f, 4.2f}) o.caixa(s, 2.0f, 0.09f, 0.09f, -0.4f, 3.05f, metal); q.param = -2; for (const float s : {-2.6f, 0.f, 2.6f}) o.caixa(s, 1.2f, 0.5f, 0.12f, 3.0f, 3.05f, Color{255, 250, 232, 255}); q.indexar(); fachada = q.upload();
+    MeshData w; w.param = -1; Obra b{w, cv, ci, f, 0}; b.caixa(0, 0.38f, 0.69f, 0.02f, 0.05f, 2.2f, vidro); for (const float s : {-0.67f, 0.67f}) b.caixa(s, 0.38f, 0.03f, 0.03f, 0.05f, 2.2f, metal); w.indexar(); folha = w.upload(); }
   for (int k = 0; k < 3; ++k) { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, 0.22f, 0.13f, 0.04f, 0.58f, MALAS[k]); o.caixa(0, 0, 0.225f, 0.02f, 0.05f, 0.57f, escurecer(MALAS[k], 0.6f)); for (const float s : {-0.12f, 0.12f}) o.caixa(s, -0.1f, 0.012f, 0.012f, 0.58f, 0.86f, Color{120, 124, 130, 255}); o.caixa(0, -0.1f, 0.13f, 0.016f, 0.85f, 0.88f, Color{40, 40, 44, 255}); for (const float s : {-0.17f, 0.17f}) o.caixa(s, 0, 0.03f, 0.1f, 0, 0.05f, Color{30, 30, 32, 255}); malinha[k] = q.upload(); }
 }
-void Aeroporto::descarregar(Physics &phys) { campo.descarregar(phys); if (fachada.vertexCount) UnloadMesh(fachada); fachada = Mesh{}; for (Mesh &m : malinha) { if (m.vertexCount) UnloadMesh(m); m = Mesh{}; } if (tela.id) UnloadRenderTexture(tela); tela = {}; }
+void Aeroporto::descarregar(Physics &phys) { campo.descarregar(phys); if (fachada.vertexCount) UnloadMesh(fachada); fachada = Mesh{}; if (folha.vertexCount) UnloadMesh(folha); folha = Mesh{}; for (Mesh &m : malinha) { if (m.vertexCount) UnloadMesh(m); m = Mesh{}; } if (tela.id) UnloadRenderTexture(tela); tela = {}; }
 
 // ---------------------------------------------------------------- na rua
 void Aeroporto::achar(float px, float pz, float ancX, float ancZ, const PlacesIndex &idx, const Streamer &mapa, const RoadGraph &g, Physics &phys, Portas &portas) {
@@ -58,7 +59,7 @@ void Aeroporto::achar(float px, float pz, float ancX, float ancZ, const PlacesIn
     JPH::StaticCompoundShapeSettings c; int nC = 0; for (std::size_t k = 0; k < PARADOS.size(); ++k) if (!semVaga[k]) { const Parado &p = PARADOS[k]; const CarSpec &s = carSpec(p.t); ++nC; c.AddShape(JPH::Vec3(p.u, 1.0f, l.calcada + 1.5f + s.halfW), JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(s.halfL, 0.9f, s.halfW))); }
     if (auto r = c.Create(); nC && r.IsValid()) corpos = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3(l.x, l.y, l.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), l.yaw), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   }
-  portas.p[PORTA] = {Planta::TERMINAL, l.x + std::sin(l.yaw) * 0.9f, l.y, l.z + std::cos(l.yaw) * 0.9f, l.yaw, "[E] entrar no aeroporto", PORTA, true};
+  portas.p[PORTA] = {Planta::TERMINAL, l.x + std::sin(l.yaw) * 0.9f, l.y, l.z + std::cos(l.yaw) * 0.9f, l.yaw, "", PORTA, true, true};
 }
 
 void Aeroporto::desenharRua(const Camera3D &cam, const Font &fonte, const Material &carro, float noite, float t) const {
@@ -66,8 +67,8 @@ void Aeroporto::desenharRua(const Camera3D &cam, const Font &fonte, const Materi
   if (campo.pronto()) for (int k = 0; k < 2; ++k) { if (voo.ativo && !voo.auto_ && voo.tipo == (k ? Aeronaves::HELICOPTERO : Aeronaves::MONOMOTOR)) continue; float yw; const Vector3 p = lugarDa(k, yw); if (Vector3Distance(cam.position, p) < 900.f) Aeronaves::desenhar(k ? Aeronaves::HELICOPTERO : Aeronaves::MONOMOTOR, k ? 0 : 1, MatrixMultiply(MatrixRotateY(yw), MatrixTranslate(p.x, p.y, p.z)), 0.6f, 0, t); }
   voo.desenhar(std::max(noite, 0.15f), t);
   if (!l.ok) return; const float dist = Vector3Distance(cam.position, {l.x, l.y, l.z}); if (dist > 220.f) return;
-  DrawMesh(fachada, mat, MatrixMultiply(MatrixRotateY(l.yaw), MatrixTranslate(l.x, l.y, l.z))); const float s = std::sin(l.yaw), c = std::cos(l.yaw);
-  if ((cam.position.x - l.x) * s + (cam.position.z - l.z) * c > 0) { const char *tx = "AEROPORTO"; const Vector2 m = MeasureTextEx(fonte, tx, 40, 0); const float e = 1.05f / 40.f; rlDisableBackfaceCulling(); rlPushMatrix(); rlTranslatef(l.x + s * 0.3f, l.y + 4.25f, l.z + c * 0.3f); rlRotatef(l.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, tx, {-m.x * 0.5f, -m.y * 0.5f}, 40, 0, WHITE); rlPopMatrix(); rlDrawRenderBatchActive(); rlEnableBackfaceCulling(); }
+  const Matrix M = MatrixMultiply(MatrixRotateY(l.yaw), MatrixTranslate(l.x, l.y, l.z)); DrawMesh(fachada, mat, M); for (const float q : {-1.f, 1.f}) DrawMesh(folha, mat, MatrixMultiply(MatrixTranslate(q * (0.7f + 1.36f * aberta), 0, 0), M)); const float s = std::sin(l.yaw), c = std::cos(l.yaw);
+  if ((cam.position.x - l.x) * s + (cam.position.z - l.z) * c > 0) { const char *tx = "AEROPORTO"; const Vector2 m = MeasureTextEx(fonte, tx, 40, 0); const float e = 1.05f / 40.f; rlDisableBackfaceCulling(); rlPushMatrix(); rlTranslatef(l.x + s * 0.38f, l.y + 4.25f, l.z + c * 0.38f); rlRotatef(l.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, tx, {-m.x * 0.5f, -m.y * 0.5f}, 40, 0, WHITE); rlPopMatrix(); rlDrawRenderBatchActive(); rlEnableBackfaceCulling(); }
   for (std::size_t k = 0; k < PARADOS.size(); ++k) if (!semVaga[k]) { const Parado &p = PARADOS[k]; const float z = l.calcada + 1.5f + carSpec(p.t).halfW; ModelosCarro::desenharParado(p.t, p.c, carro, l.x + c * p.u + s * z, l.y - 0.1f, l.z - s * p.u + c * z, l.yaw + PI * 0.5f, dist > 30.f); }
 }
 
@@ -96,12 +97,12 @@ int Aeroporto::postoLivre(const Salas &s, std::uint8_t p) const { const auto &g 
 int Aeroporto::chamar(Salas &s, std::uint8_t onde, std::uint8_t p, int mod, bool mala) { if (s.vivos() >= s.limite() - (p == Papel::PORTAO ? 0 : 1)) return -1; /* o atrasado sempre tem vaga */ const auto &g = s.de().postos; for (int i = 0; i < int(g.size()); ++i) if (g[std::size_t(i)].papel == onde) { const int k = s.nascer(i, p, mod); if (k >= 0) s.mala[std::size_t(k)] = mala; return k; } return -1; }
 void Aeroporto::falar(Salas &s, int i, int tipo, float seg) { const auto &F = falas[std::size_t(tipo)]; if (i < 0 || F.empty()) return; const auto k = std::size_t(i); s.baloes.falar(i, F[std::size_t(vez++) % F.size()].c_str(), s.x[k], s.y[k], s.z[k], seg); }
 
-void Aeroporto::entrou(Vivo &v) {
+void Aeroporto::entrou(Vivo &v) { if (v.salas.tipo() != Planta::TERMINAL) return; revistado = carregando = false; alvo = -1; v.avisar("Armas não entram no terminal: a segurança guarda tudo no balcão.", 5.f); }
+void Aeroporto::montou(Vivo &v) {
   if (v.salas.tipo() != Planta::TERMINAL) return; Salas &s = v.salas; s.renomear(nm.c_str()); tTela = tFila = 0; tAtrasado = 9; tFala = 2; carregando = false; alvo = -1; revistado = false; ultimoVoo = -1; const Multidao *md = v.player.modelos();
   const auto mod = [&](const char *n) { return md ? md->indice(n) : -1; }; const int com = mod("tipo_comissaria"), pil = mod("tipo_piloto"), pm = mod("tipo_policial_m"), pf = mod("tipo_policial_f"); const auto &g = s.de().postos; int eq = 0;
   for (int i = 0; i < int(g.size()); ++i) { const auto p = g[std::size_t(i)].papel; const bool pouca = s.limite() < 30; if (p == Papel::GUICHE || p == Papel::VIGIA || p == Papel::LOJISTA || p == Papel::TRIPULANTE) { if (pouca && p == Papel::TRIPULANTE && eq % 2) { ++eq; continue; } if (const int k = s.nascer(i, p, p == Papel::VIGIA ? (eq % 2 ? pf : pm) : p == Papel::TRIPULANTE ? (eq % 2 ? com : pil) : p == Papel::GUICHE ? com : -1); k >= 0) { s.gesto[std::size_t(k)] = p == Papel::TRIPULANTE ? Gesto::CONVERSA : Gesto::NADA; s.mala[std::size_t(k)] = p == Papel::TRIPULANTE; } ++eq; } }
   constexpr std::uint8_t ORDEM[6] = {Papel::FILA, Papel::EMBARQUE, Papel::EMBARQUE, Papel::FREGUES, Papel::MALA, Papel::FILA}; for (int n = 0, falha = 0; s.vivos() < s.limite() - 3 && falha < 6; ++n) { const auto p = ORDEM[n % 6]; int alvoP = -1; if (p == Papel::FILA) { for (int i = 0; i < int(g.size()) && alvoP < 0; ++i) if (g[std::size_t(i)].papel == p && s.livre(i)) { if (n % 2 || i % 4 != 3) alvoP = i; } } else alvoP = postoLivre(s, p); if (alvoP < 0) { ++falha; continue; } falha = 0; if (const int k = s.nascer(alvoP, p, -1); k >= 0) s.mala[std::size_t(k)] = p != Papel::MALA && p != Papel::FREGUES; }
-  v.avisar("Armas não entram no terminal: a segurança guarda tudo no balcão.", 5.f);
 }
 void Aeroporto::saiu(Vivo &) { if (carregando) { carregando = false; alvo = -1; } }
 
@@ -117,7 +118,7 @@ void Aeroporto::gente(float dt, Vivo &v) {
       if (s.livre(fila[3])) if (const int k = chamar(s, Papel::PORTA_TERMINAL, Papel::FILA, -1, true); k >= 0) { int p = 3; while (p > 0 && s.livre(fila[std::size_t(p - 1)])) --p; s.mandar(k, fila[std::size_t(p)]); } } }
   if ((tAtrasado -= dt) < 0) { tAtrasado = 22.f; if (const int k = chamar(s, Papel::PORTA_TERMINAL, Papel::PORTAO, -1, true); k >= 0) { int p = -1; for (int i = 0; i < int(g.size()); ++i) if (g[std::size_t(i)].papel == Papel::PORTAO && s.livre(i)) p = i; if (p < 0) s.tirar(k); else { s.mandar(k, p); s.pressa[std::size_t(k)] = true; falar(s, k, ATRASADO, 3.5f); } } }
   for (int i = 0; i < Salas::N; ++i) if (s.act[std::size_t(i)] && s.pressa[std::size_t(i)]) s.baloes.mover(i, s.x[std::size_t(i)], s.y[std::size_t(i)], s.z[std::size_t(i)]);
-  const int voo_ = int((float(v.dia) * 24.f + v.hora) * 60.f) / cada; if (ultimoVoo < 0) ultimoVoo = voo_; if (voo_ != ultimoVoo) { ultimoVoo = voo_; int n = 0; if (!falas[ANUNCIO].empty()) v.avisar(falas[ANUNCIO][std::size_t(vez++) % falas[ANUNCIO].size()].c_str(), 5.f); // hora do voo: quem espera embarca e chega gente
+  const int voo_ = int((float(v.dia) * 24.f + v.hora) * 60.f) / cada; if (ultimoVoo < 0) ultimoVoo = voo_; if (voo_ != ultimoVoo) { ultimoVoo = voo_; int n = 0; if (v.salas.ativa() && !falas[ANUNCIO].empty()) v.avisar(falas[ANUNCIO][std::size_t(vez++) % falas[ANUNCIO].size()].c_str(), 5.f); // hora do voo: quem espera embarca e chega gente
     for (int i = 0; i < Salas::N && n < 4; ++i) if (const auto k = std::size_t(i); s.act[k] && s.papel[k] == Papel::EMBARQUE && fica(i)) if (const int p = postoLivre(s, Papel::PORTAO); p >= 0) { s.mandar(i, p); s.papel[k] = Papel::PORTAO; ++n; } }
   if ((tFala -= dt) < 0) { tFala = 6.5f; const auto pap = vez % 2 ? Papel::GUICHE : Papel::VIGIA; int e = -1; float bd = 9.f; const Vector3 p = v.player.position(); for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); s.act[k] && s.papel[k] == pap) if (const float d = std::hypot(s.x[k] - p.x, s.z[k] - p.z); d < bd) { bd = d; e = i; } falar(s, e, pap == Papel::GUICHE ? GUICHE : VIGIA, 3.6f);
     int naEsteira = 0, sai = -1; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); s.act[k] && s.papel[k] == Papel::MALA) { ++naEsteira; if (fica(i) && i != alvo && !s.mala[k]) sai = i; } // achou a mala e vai embora; outra pessoa desembarca
@@ -129,7 +130,7 @@ bool Aeroporto::acao(int a, Vivo &v, Mundo &m) {
   if (carregando && alvo >= 0) { const auto k = std::size_t(alvo); if (!s.act[k]) { alvo = -1; } else if (std::hypot(s.x[k] - p.x, s.z[k] - p.z) < 1.8f) { carregando = false; falar(s, alvo, FALA_MALA, 3.f); s.mala[k] = true; if (const int po = postoLivre(s, Papel::PORTA_TERMINAL); po >= 0) s.mandar(alvo, po); alvo = -1; ++entregues; v.dinheiro += gMala; Som::dinheiro(true); const bool bonus = entregues % 5 == 0; if (bonus) v.dinheiro += gBonus; std::snprintf(b, sizeof b, bonus ? "Mala entregue: R$ %.0f, mais R$ %.0f de bônus!" : "Mala entregue: R$ %.0f. Pegue outra na esteira.", double(gMala), double(gBonus)); v.avisar(b, 4.f); return true; } }
   switch (a) {
   case AcaoSala::CHECKIN: balcao(v, m); return true;
-  case AcaoSala::RAIOX: if (!temPassagem()) v.avisar("Segurança: \"Só passageiros com passagem.\" O balcão fica no saguão.", 4.f); else { revistado = true; Som::apito(); v.player.teleport(JPH::RVec3(daSala(s, 0.6f, 0.1f, 13.2f).x, s.de().entrada.y, daSala(s, 0, 0, 13.2f).z)); v.avisar("Tudo certo na revista. Boa viagem!", 3.5f); } return true;
+  case AcaoSala::RAIOX: if (!temPassagem()) v.avisar("Segurança: \"Só passageiros com passagem.\" O balcão fica no saguão.", 4.f); else { revistado = true; Som::apito(); { const Vector3 q = daSala(s, 0.6f, 0.1f, 13.2f); v.player.teleport(JPH::RVec3(q.x, q.y, q.z)); } v.avisar("Tudo certo na revista. Boa viagem!", 3.5f); } return true;
   case AcaoSala::PORTAO: if (!temPassagem()) v.avisar("Você precisa de uma passagem para embarcar.", 3.5f); else embarcar(v, m); return true;
   case AcaoSala::LANCHE: if (tira(v, pLanche)) { v.vida = std::min(100.f, v.vida + 25.f); v.avisar("Pão de queijo e café: energia renovada!", 3.5f); } else v.avisar("Dinheiro insuficiente para o lanche.", 3.f); return true;
   case AcaoSala::LOJA: v.painel.abrir(P_LOJA, foraDeCasa ? "Loja de lembranças" : "Loja da Terra da Uva", "Lembranças da cidade. Camiseta nova também ajuda quem não quer ser reconhecido."); std::snprintf(b, sizeof b, "Suco de uva · R$ %.0f", double(pSuco)); v.painel.botao(1, b, v.dinheiro >= pSuco); std::snprintf(b, sizeof b, "Camiseta nova · R$ %.0f", double(pCamiseta)); v.painel.botao(2, b, v.dinheiro >= pCamiseta); return true;
@@ -214,12 +215,11 @@ void Aeroporto::clareou(Vivo &) { if (viagem == V_CHEGADA) viagem = V_NADA; }
 void Aeroporto::update(float dt, FrameInput &in, Vivo &v, Mundo &m) {
   tempo += dt; Som::aviao(0, 0); const Vector3 pj = m.ee.estado == Estado::DIRIGINDO && m.ee.carro ? m.ee.carro->position(v.phys) : v.player.position(); ondeEsta = pj; const bool dentro = v.salas.ativa();
   if (v.salas.tipo() == Planta::TERMINAL) {
-    gente(dt, v); if (!v.trans.ativa() && m.ee.estado == Estado::APE) { const Vector3 o = daSala(v.salas, 0, 0, 0); const float pu = pj.x - o.x, pv = pj.z - o.z; if (pu > -3.f && pv > 11.9f && !revistado) { if (temPassagem()) { revistado = true; Som::apito(); v.avisar("Tudo certo na revista. Boa viagem!", 3.5f); } else { v.player.teleport(JPH::RVec3(o.x + 0.6f, v.salas.de().entrada.y, o.z + 10.9f)); v.avisar("Segurança: \"Só passageiros com passagem.\"", 3.5f); } } }
+    gente(dt, v); if (dentro && !v.trans.ativa() && m.ee.estado == Estado::APE) { const float pu = v.salas.vao.u(pj), pv = v.salas.vao.v(pj); if (pu > -3.f && pv > 11.9f && !revistado) { if (temPassagem()) { revistado = true; Som::apito(); v.avisar("Tudo certo na revista. Boa viagem!", 3.5f); } else { const Vector3 q = daSala(v.salas, 0.6f, 0.1f, 10.9f); v.player.teleport(JPH::RVec3(q.x, q.y, q.z)); v.avisar("Segurança: \"Só passageiros com passagem.\"", 3.5f); } } }
     if (carregando && (tAlvo -= dt) < 0) { tAlvo = 3.f; if (alvo < 0 || !v.salas.act[std::size_t(alvo)]) { carregando = false; alvo = -1; v.avisar("O dono foi embora. Pegue outra mala.", 3.f); } else { const auto k = std::size_t(alvo); char t[64]; std::snprintf(t, sizeof t, "Aqui! A mala %s é minha!", COR_MALA[malaCor]); v.salas.baloes.falar(alvo, t, v.salas.x[k], v.salas.y[k], v.salas.z[k], 2.8f); } }
-    return;
   }
-  if (dentro || !m.mapa) return;
-  const bool voando = m.ee.estado == Estado::VOANDO; campo.update(dt, pj.x, pj.y, pj.z, voando, *m.mapa); if (!voando) Som::aviao(campo.som, campo.somGiro);
+  if (!v.salas.cidadeVive() || !m.mapa) return;
+  const bool voando = m.ee.estado == Estado::VOANDO; campo.update(dt, pj.x, pj.y, pj.z, voando, *m.mapa); if (!voando) Som::aviao(campo.som * (dentro ? 0.4f : 1.f), campo.somGiro); if (dentro) return; // no terminal os aviões seguem lá fora
   if (!voando) for (int k = 0; k < 2; ++k) if (Nave &n = naves[std::size_t(k)]; n.fora && std::hypot(n.p.x - pj.x, n.p.z - pj.z) > 250.f) n.fora = false; // longe dela: o pessoal do hangar traz de volta
   if (!voando && campo.pronto()) {
     if (campo.batida > 0 && !v.trans.ativa()) { v.vida -= std::clamp((campo.batida - 2.f) * 5.f, 10.f, 95.f); m.hosp.machucou(Hospital::ATROPELADO, campo.batida); Som::batida(0.8f); }
@@ -250,8 +250,9 @@ void Aeroporto::update(float dt, FrameInput &in, Vivo &v, Mundo &m) {
 
 void Aeroporto::desenharDentro(const Salas &s, Multidao *) const {
   if (s.tipo() != Planta::TERMINAL) return; const float reta = 2.f * MEIO_V, volta = PI * RAIO, P = 2.f * (reta + volta);
+  const float giro = s.vao.f.yaw(0, 1);
   for (int k = 0; k < 9; ++k) { float a = std::fmod(tempo * 0.45f + P * float(k) / 9.f, P), u, w, yw; if (a < reta) { u = RAIO; w = -MEIO_V + a; yw = 0; } else if ((a -= reta) < volta) { const float g = a / RAIO; u = RAIO * std::cos(g); w = MEIO_V + RAIO * std::sin(g); yw = -g; } else if ((a -= volta) < reta) { u = -RAIO; w = MEIO_V - a; yw = PI; } else { const float g = (a - reta) / RAIO; u = -RAIO * std::cos(g); w = -MEIO_V - RAIO * std::sin(g); yw = PI - g; }
-    if (k == malaCor && carregando) continue; const Vector3 p = daSala(s, ESTEIRA_U + u, 0.44f, ESTEIRA_V + w); DrawMesh(malinha[k % 3], mat, MatrixMultiply(MatrixMultiply(MatrixRotateX(-PI * 0.5f), MatrixRotateY(yw)), MatrixTranslate(p.x, p.y + 0.13f, p.z))); }
+    if (k == malaCor && carregando) continue; const Vector3 p = daSala(s, ESTEIRA_U + u, 0.44f, ESTEIRA_V + w); DrawMesh(malinha[k % 3], mat, MatrixMultiply(MatrixMultiply(MatrixRotateX(-PI * 0.5f), MatrixRotateY(yw + giro)), MatrixTranslate(p.x, p.y + 0.13f, p.z))); }
 }
 
 void Aeroporto::painelVoos(float dt, const Hud::Fontes &f, const Vivo &v) {

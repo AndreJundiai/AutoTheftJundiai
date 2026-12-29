@@ -32,11 +32,11 @@ void hospital(Mestre &q) {
   p.nome = "Hospital"; p.classe = "Recepção, quartos e emergência";
   q.chao(-L, L, 0, V2, piso, teto); q.juntas(-L, L, 0, V1, 1.f, junta); q.juntas(-C, C, V1, V2, 1.f, junta);
   // cascas
-  q.parede(-L, 0, L, 0, par, verde, {L}, ALT, 1.8f); q.parede(-L, V2, L, V2, par, verde); q.parede(-L, 0, -L, V2, par, verde); q.parede(L, 0, L, V2, par, verde, {13.f}, ALT, 2.0f);
+  q.parede(-L, 0, L, 0, par, verde, {L}, ALT, 2.0f); q.parede(-L, V2, L, V2, par, verde); q.parede(-L, 0, -L, V2, par, verde); q.parede(L, 0, L, V2, par, verde, {13.f}, ALT, 2.0f);
   q.parede(-L, V1, L, V1, par, verde, {L}, ALT, 2.4f);
   q.parede(-C, V1, -C, V2, par, verde, {3.f, 9.f, 15.f}); q.parede(C, V1, C, V2, par, verde, {5.f, 14.f}, ALT, 1.6f);
   q.parede(-L, 14, -C, 14, par, verde); q.parede(-L, 20, -C, 20, par, verde); q.parede(C, 18, L, 18, par, verde);
-  o.caixa(0, 0, 0.9f, 0.05f, 0, PORTA_H, Color{120, 176, 190, 255}, true); o.caixa(0, 0.06f, 0.015f, 0.02f, 0, PORTA_H, BRANCO); // porta de vidro (fechada: sai pelo botão)
+  p.vao = {1.0f, PORTA_H, L, V2, ALT}; // a porta de vidro que corre é da fachada (game/ProntoSocorro)
   o.caixa(L, 13, 0.05f, 1.0f, 0, PORTA_H, Color{196, 206, 208, 255}, true); o.caixa(L - 0.06f, 13, 0.01f, 1.0f, 1.2f, 1.45f, Color{200, 60, 50, 255});
   q.lampadas(-L, L, 0, V1, 3.4f); q.lampadas(-C, C, V1, V2, 3.6f); for (const float v : {8.f, 14.f, 20.f}) q.lampadas(-L, -C, v, v + 6, 4.f); q.lampadas(C, L, 8, 18, 4.f); q.lampadas(C, L, 18, 26, 4.f);
   // ---- caminhos ----
@@ -53,7 +53,7 @@ void hospital(Mestre &q) {
   for (const float u : {2.6f, 3.4f, 4.2f, 5.0f}) { q.cadeira(u, 3.9f, 0, 1, Color{88, 150, 168, 255}); q.cadeira(u, 3.3f, 0, -1, Color{88, 150, 168, 255}); if (k++ % 2) q.posto(Papel::ESPERA, Planta::SENTADO, u, 3.9f, 0, 1, -1); else q.posto(Papel::ESPERA, Planta::SENTADO, u, 3.3f, 0, -1, -1); }
   q.placa(L - 0.1f, 4.2f, 2.45f, -1, 0, 0.26f, verde, "SALA DE ESPERA"); q.vaso(L - 0.5f, 0.6f); q.vaso(-L + 0.5f, 0.6f); q.vaso(L - 0.5f, 7.4f);
   o.caixa(5.2f, V1 - 0.12f, 0.8f, 0.05f, 1.5f, 2.3f, PRETO); p.m.mat = Mat::LUZ_INTERIOR; o.faceV(V1 - 0.175f, -1, 4.45f, 5.95f, 1.55f, 2.25f, Color{34, 96, 120, 255}); p.m.mat = Mat::INTERIOR; q.placa(5.2f, V1 - 0.19f, 1.95f, 0, -1, 0.2f, WHITE, "SENHA 042"); q.placa(5.2f, V1 - 0.19f, 1.7f, 0, -1, 0.12f, WHITE, "guichê 1");
-  q.placa(0, V1 - 0.09f, 2.5f, 0, -1, 0.24f, verde, "QUARTOS  ·  EMERGÊNCIA"); q.acao(AcaoSala::SAIR, 0, 0.9f, 1.4f, "[E] sair do hospital");
+  q.placa(0, V1 - 0.09f, 2.5f, 0, -1, 0.24f, verde, "QUARTOS  ·  EMERGÊNCIA");
   // ---- quartos 1 a 3 ----
   static const char *const QUARTO[4] = {"QUARTO 1", "QUARTO 2", "QUARTO 3", "QUARTO 4"};
   for (int r = 0; r < 3; ++r) {
@@ -91,7 +91,7 @@ void hospital(Mestre &q) {
 }
 }
 
-void Plantas::montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p) {
+void Plantas::montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p, bool fechada) {
   p = Planta{}; p.tipo = tipo; Mestre q(p, f, y);
   switch (tipo) {
   case Planta::HOSPITAL: hospital(q); break;
@@ -101,6 +101,7 @@ void Plantas::montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p) {
   case Planta::TERMINAL: Plantas::terminal(q); break;
   default: break;
   }
+  if (fechada && p.vao.largo > 0) { const auto &v = p.vao; q.o.caixa(v.u, 0, v.meia, 0.05f, 0, v.alto, Color{120, 176, 190, 255}, true); q.o.caixa(v.u, 0.06f, 0.015f, 0.02f, 0, v.alto, Mestre::BRANCO); q.acao(AcaoSala::SAIR, v.u, 0.9f, 1.4f, "[E] sair"); } // sem rua atrás do vão: porta fechada e botão
   q.luz(); Plantas::caminhos(p);
 }
 

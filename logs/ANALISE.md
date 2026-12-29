@@ -1466,3 +1466,11 @@ Defeitos achados nas fotos e corrigidos:
 - Fotos: `coletados/2026-12-29-creditos-licencas-privacidade.jpg`, `coletados/2026-12-29-emporio-da-resenha.jpg`.
 - Conferência do que foi publicado (`cpp-v99`): textos, imagens e sons do site, APK, Windows e Linux sem nome antigo. Dentro do programa sobravam a lista de nomes proibidos do teste do cinema (foi para `tests/unit/publicacao.test.mjs`), os códigos antigos dos filmes (servem para abrir jogos salvos) e o nome do repositório nos caminhos.
 - Em tela quase quadrada o botão cobria a uva do logo: o logo agora para antes do menu (1024x730, 1280x720 e 800x1200 conferidos).
+
+## Rodada 67 — hospital e terminal dentro da cidade (2026-12-29)
+
+- Hospital e terminal do aeroporto ficam atrás da própria porta, como a igreja e as casas: entra-se e sai-se andando, sem tela preta, e a rua continua viva. A porta do hospital é posta numa parede de verdade perto do hospital do mapa (`game/ProntoSocorro`).
+- A tela preta só existe quando a ambulância leva o jogador; ele acorda na cama da mesma sala. Sem calçada por perto (serra, rodovia), a sala antiga, embaixo do chão, continua de reserva.
+- Achados nas fotos e corrigidos: pacientes e jogador deitados ao contrário (pés no travesseiro); letreiro do aeroporto escondido dentro do painel.
+- Montagem da sala atrás da porta neste computador: hospital 1,7 a 2,5 ms; terminal 2,0 a 3,0 ms.
+- Fotos: `coletados/2026-12-29-hospital-e-aeroporto-na-cidade.jpg`.

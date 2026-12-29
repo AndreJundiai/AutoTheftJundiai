@@ -31,11 +31,12 @@ public:
   // na rua, uma vez por segundo
   void achar(float px, float pz, float ancX, float ancZ, const PlacesIndex &idx, const Streamer &mapa, const RoadGraph &g, Physics &phys, Portas &portas);
   bool achou() const { return l.ok; } const Parede::Lugar &onde() const { return l; }
+  Moldura moldura() const { return Salas::moldura(l.x, l.z, l.yaw); } float piso() const { return l.y + 0.05f; } float aberta = 0; // portas de vidro que correm: 0 fechadas, 1 abertas
   /** Todo quadro, dentro ou fora. */
   void update(float dt, FrameInput &in, Vivo &v, Mundo &m);
   void desenharRua(const Camera3D &cam, const Font &f, const Material &carro, float noite, float tempo) const; void desenharDentro(const Salas &s, Multidao *md) const;
   // dentro
-  void entrou(Vivo &v); void saiu(Vivo &v); bool acao(int a, Vivo &v, Mundo &m); void painelVoos(float dt, const Hud::Fontes &f, const Vivo &v); const Texture2D *imagem() const { return &tela.texture; }
+  /** A sala foi montada atrás da porta: chega a gente. */ void montou(Vivo &v); void entrou(Vivo &v); void saiu(Vivo &v); bool acao(int a, Vivo &v, Mundo &m); void painelVoos(float dt, const Hud::Fontes &f, const Vivo &v); const Texture2D *imagem() const { return &tela.texture; }
   void escolha(int op, Vivo &v, Mundo &m);
   const char *dica(const Vivo &v, const Mundo &m) const;
   /** Tela preta da viagem: true = foi com ela. */
@@ -70,7 +71,7 @@ private:
   TravelManager *tm = nullptr; int querIr = -1, falou = 0; void balcao(Vivo &v, Mundo &m);
   std::string nm = "Aeroporto", nmDaqui, missaoAviao; std::vector<std::string> busca, outros, cargaLugares; std::vector<Destino> destinos; std::array<std::vector<std::string>, 5> falas; int cada = 30;
   float pAviao = 2500, pHeli = 3800, pAula = 180, pLanche = 14, pSuco = 9, pCamiseta = 45, gMala = 14, gBonus = 40, gCarga = 260;
-  Parede::Lugar l; int tentativas = 0; float esperou = 0, ax = 0, az = 0; bool procurou = false, trazTaxi = false; JPH::BodyID corpos; Mesh fachada{}, malinha[3]{}; Material mat{}; RenderTexture2D tela{}; float tTela = 0;
+  Parede::Lugar l; int tentativas = 0; float esperou = 0, ax = 0, az = 0; bool procurou = false, trazTaxi = false; JPH::BodyID corpos; Mesh fachada{}, folha{}, malinha[3]{}; Material mat{}; RenderTexture2D tela{}; float tTela = 0;
   std::array<Nave, 2> naves{}; int noHangar = 0; // em qual aeronave o painel foi aberto
   int viagem = V_NADA, destino = -1; float tCena = 0, tFila = 0, tAtrasado = 12, tFala = 3, tempo = 0, tAlvo = 0, cargaX = 0, cargaZ = 0; int malaCor = 0, ultimoVoo = -1, vez = 0; Vector3 ondeEsta{}; const char *cargaNome = "";
   Vector3 lugarDa(int k, float &yaw) const; int navePerto(const Vivo &v) const; void decolar(int k, Vivo &v, Mundo &m); void largar(Vivo &v, Mundo &m); void gente(float dt, Vivo &v); int postoLivre(const Salas &s, std::uint8_t papel) const; int chamar(Salas &s, std::uint8_t onde, std::uint8_t papel, int modelo, bool mala); void falar(Salas &s, int i, int tipo, float seg); void embarcar(Vivo &v, Mundo &m);

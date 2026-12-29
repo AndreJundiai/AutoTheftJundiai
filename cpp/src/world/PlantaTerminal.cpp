@@ -16,10 +16,10 @@ void Plantas::terminal(Mestre &q) {
   constexpr float L = 14.f, V1 = 10.f, V2 = 14.f, V3 = 27.f, ALTO = 4.4f;
   p.nome = "Aeroporto"; p.classe = "Terminal de passageiros"; p.luz = 1;
   q.chao(-L, L, 0, V1, piso, teto, ALTO); q.chao(-L, L, V1, V3, piso, teto, ALTO); q.juntas(-L, L, 0, V1, 2.f, Color{176, 181, 186, 255}); q.juntas(-L, L, V1, V3, 2.f, Color{176, 181, 186, 255});
-  q.parede(-L, 0, L, 0, par, faixa, {L}, ALTO, 3.f); q.parede(-L, 0, -L, V3, par, faixa, {}, ALTO); q.parede(L, 0, L, V3, par, faixa, {}, ALTO);
+  q.parede(-L, 0, L, 0, par, faixa, {L}, ALTO, 2.8f); q.parede(-L, 0, -L, V3, par, faixa, {}, ALTO); q.parede(L, 0, L, V3, par, faixa, {}, ALTO);
   q.parede(-L, V1, L, V1, par, faixa, {1.6f, L}, ALTO, 2.6f); q.parede(-3.f, V1, -3.f, V3, par, faixa, {}, ALTO); q.parede(5.f, V1, 5.f, V2, par, faixa, {}, ALTO); q.parede(5.f, V2, L, V2, par, faixa, {}, ALTO);
   q.lampadas(-L, L, 0, V1, 4.0f, ALTO); q.lampadas(-L, L, V1, V3, 4.4f, ALTO);
-  o.caixa(0, 0, 1.4f, 0.05f, 0, Mestre::PORTA_H, Color{140, 176, 190, 255}, true); o.caixa(0, 0.06f, 0.015f, 0.02f, 0, Mestre::PORTA_H, Mestre::BRANCO);
+  p.vao = {1.4f, Mestre::PORTA_H, L, V3, ALTO}; // a porta de vidro que corre é da fachada (game/Aeroporto)
   // janelão da sala de embarque: céu claro e a pista lá fora
   o.caixa(0, V3, L, 0.08f, 0, 0.5f, par, true); o.caixa(0, V3, L, 0.08f, 3.6f, ALTO, par, true); p.m.mat = Mat::LUZ_INTERIOR; o.faceV(V3 - 0.02f, -1, -L, L, 1.5f, 3.6f, Color{176, 212, 238, 255}); o.faceV(V3 - 0.03f, -1, -L, L, 0.95f, 1.5f, Color{128, 164, 112, 255}); o.faceV(V3 - 0.04f, -1, -L, L, 0.5f, 0.95f, Color{116, 120, 126, 255}); p.m.mat = Mat::INTERIOR;
   o.caixa(0, V3 + 0.1f, L, 0.05f, 0.4f, 3.7f, par, true); for (float u = -L + 1.4f; u < L; u += 2.8f) o.caixa(u, V3 - 0.06f, 0.05f, 0.06f, 0.5f, 3.6f, metal);
@@ -61,7 +61,7 @@ void Plantas::terminal(Mestre &q) {
   for (int k = 0; k < 3; ++k) { const float u = 6.6f + float(k % 2) * 2.9f, v = 1.9f + float(k) * 1.6f; q.posto(Papel::FREGUES, Planta::SENTADO, u - 0.75f, v, 1, 0, nA); q.posto(Papel::FREGUES, Planta::SENTADO, u + 0.75f, v, -1, 0, nAl); } q.posto(Papel::FREGUES, Planta::EM_PE, 11.5f, 4.2f, 1, 0, nAl); q.posto(Papel::FREGUES, Planta::EM_PE, 8.0f, 7.2f, 0, 1, nLo);
   for (const auto &t : {std::pair{-1.6f, 3.4f}, std::pair{2.0f, 7.6f}, std::pair{4.4f, 3.0f}}) q.posto(Papel::TRIPULANTE, Planta::EM_PE, t.first, t.second, 0, -1, nS); q.posto(Papel::TRIPULANTE, Planta::EM_PE, 8.f, 24.6f, 0, 1, nE1); q.posto(Papel::TRIPULANTE, Planta::EM_PE, -4.4f, 24.f, -1, 0, nB5);
   // ações
-  q.acao(AcaoSala::SAIR, 0, 0.9f, 1.5f, "[E] sair do aeroporto"); q.acao(AcaoSala::CHECKIN, -7.6f, 7.1f, 1.3f, "[E] comprar passagem"); q.acao(AcaoSala::CHECKIN, -4.6f, 7.1f, 1.3f, "[E] comprar passagem"); q.acao(AcaoSala::CHECKIN, -10.6f, 7.1f, 1.3f, "[E] comprar passagem");
+  q.acao(AcaoSala::CHECKIN, -7.6f, 7.1f, 1.3f, "[E] comprar passagem"); q.acao(AcaoSala::CHECKIN, -4.6f, 7.1f, 1.3f, "[E] comprar passagem"); q.acao(AcaoSala::CHECKIN, -10.6f, 7.1f, 1.3f, "[E] comprar passagem");
   q.acao(AcaoSala::RAIOX, 0.6f, 10.9f, 0.95f, "[E] passar pelo raio-X"); q.acao(AcaoSala::PORTAO, 1.0f, V3 - 1.4f, 1.7f, "[E] embarcar"); q.acao(AcaoSala::PORTAO, 10.6f, V3 - 1.4f, 1.7f, "[E] embarcar"); q.acao(AcaoSala::LANCHE, 11.5f, 3.f, 1.3f, "[E] pedir um lanche"); q.acao(AcaoSala::LANCHE, 12.1f, 20.f, 1.3f, "[E] pedir um café"); q.acao(AcaoSala::LOJA, 9.4f, 7.1f, 1.2f, "[E] ver a loja");
   q.acao(AcaoSala::EMPREGO, -11.9f, 12.4f, 1.3f, "[E] ver os trabalhos do aeroporto"); q.acao(AcaoSala::PEGAR, -8.6f, 13.2f, 1.3f, "[E] pegar uma mala"); q.acao(AcaoSala::PEGAR, -8.6f, 22.9f, 1.3f, "[E] pegar uma mala");
   p.entrada = q.f.p(0, 1.3f, o.y0 + 0.1f); p.entradaYaw = q.f.yaw(0, 1);
