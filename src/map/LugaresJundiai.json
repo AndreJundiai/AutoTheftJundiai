@@ -238,32 +238,32 @@
   },
   {
    "id": "jundiai-shopping",
-   "nome": "Shopping da Colônia",
+   "nome": "JundiAQUI Shopping",
    "categoria": "Shopping",
    "busca": "^(pra[çc]a )?jundia[ií] ?shopping( - jundia[ií])?$",
    "consultas": [
     "Jundiaí Shopping"
    ],
    "placa": [
-    "SHOPPING",
-    "DA COLÔNIA"
+    "JUNDIAQUI",
+    "SHOPPING"
    ],
-   "texto": "Um dos grandes shoppings da cidade, com lojas, cinema e praça de alimentação.",
+   "texto": "\"Se não é aqui, é lá no outro.\" O shopping chique: lojas caras, terraço, garagem coberta e cinema.",
    "raio_km": 6
   },
   {
    "id": "maxi-shopping",
-   "nome": "Shopping Vale Verde",
+   "nome": "Míni Shopping",
    "categoria": "Shopping",
    "busca": "^maxi shopping( jundia[ií])?$",
    "consultas": [
     "Maxi Shopping Jundiaí"
    ],
    "placa": [
-    "SHOPPING",
-    "VALE VERDE"
+    "MÍNI",
+    "SHOPPING"
    ],
-   "texto": "Shopping tradicional de Jundiaí, com lojas, serviços e praça de alimentação."
+   "texto": "\"Pequeno só no nome.\" O shopping popular: lojas, serviços, praça de alimentação e cinema."
   },
   {
    "id": "jayme-cintra",

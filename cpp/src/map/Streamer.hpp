@@ -129,6 +129,7 @@ public:
   template <class F> void forEachMacico(F &&f) const { for (const Live &l : live) for (const auto &m : l.macicos) f(m); }
   template <class F> void forEachRua(F &&f) const { for (const Live &l : live) for (const RoadPiece &r : l.pieces) f(r); }
   template <class F> void forEachLuz(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.luzes) f(p); }
+  template <class F> void forEachShopping(F &&f) const { for (const Live &l : live) for (const ShoppingInfo &p : l.shoppings) f(p); }
   template <class F> void forEachPontoOnibus(F &&f) const { for (const Live &l : live) for (const PontoOnibus &p : l.pontosOnibus) f(p); }
   /** Parques vivos carregados (world/Parques). */
   template <class F> void forEachParque(F &&f) const { for (const Live &l : live) for (const ParqueInfo &p : l.parques) f(p); }
@@ -161,6 +162,7 @@ private:
     std::vector<LetreiroInfo> letreiros;
     std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<Solto> soltos; std::vector<std::array<float, 6>> macicos; std::vector<Horizonte::Parede> paredes;
     std::vector<PontoOnibus> pontosOnibus;
+    std::vector<ShoppingInfo> shoppings;
     std::vector<std::uint8_t> mata; // ChunkData::mata
     JPH::BodyID ground, build;
     std::vector<RoadPiece> pieces;

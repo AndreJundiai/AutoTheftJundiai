@@ -379,6 +379,7 @@ void main() {
     if (zn < 3.5) c *= 1.0 - 0.22 * step(hTop - 0.45, uv.y); // platibanda no topo
     c *= 0.66 + 0.34 * smoothstep(-0.3, 2.6, uv.y);          // pé da parede mais escuro (oclusão)
     vec3 room = mix(vec3(1.0, 0.74, 0.42), vec3(0.72, 0.84, 1.0), step(0.75, hh(id + 7.7))) * step(hh(id + 2.3), 0.45) * (0.6 + 0.4 * hh(id + 1.9));
+    if (hTop < -2.5) { room = vec3(1.0, 0.80, 0.52) * (0.42 + 0.30 * smoothstep(0.0, 2.9, q.y) + 0.10 * hh(id + 1.9)); curtain = 1.0 - max(1.0 - faixa(mod(uv.x, 1.6), 0.05, 1.55, w.x), 1.0 - faixa(q.y, 0.0, 2.75, w.y)); } // vidro de shopping (param -3): aceso por inteiro
     emis = (room * (win + curtain * 0.8) + (vec3(1.0, 0.82, 0.55) * 0.35 * (1.0 - fundo * 0.9) + c * (0.9 - 0.25 * fundo)) * shop * step(0.3, hh(vec2(id.x, 6.0))) + vec3(1.0, 0.75, 0.45) * holy * 0.5) * night * 0.95; emis += aceso * (1.0 - night);
   } else if (m < 8.5) { // CASCA de árvore
     c = vc * tx;
@@ -484,17 +485,18 @@ void main() {
   } else if (m < 26.5) { // VIDRO transparente (carros de perto): escuro de frente, espelha o céu de lado
     c = vc * 0.5; refl = 0.75; brilho = 1.0; alfa = 0.34 + 0.56 * pow(1.0 - abs(dot(V, N)), 2.5);
   } else if (m < 27.5) { // PAINEL de concreto: placas de 1,5 m, junta funda e as diagonais em "V" da fachada
-    vec2 q = mod(uv, 1.5); vec2 e = min(q, 1.5 - q); float w = max(wuv.x, wuv.y);
+    vec2 q = mod(uv, 1.5); vec2 e = min(q, 1.5 - q); float w = max(wuv.x, wuv.y), lisa = step(0.5, fragInf.y); // param > 0: placa lisa e clara dos shoppings, sem o "V"
     float junta = 1.0 - faixa(q.x, 0.012, 1.488, wuv.x) * faixa(q.y, 0.012, 1.488, wuv.y);
     vec2 g = mod(uv, vec2(12.0, 6.0)); float dv = (g.y - abs(g.x - 6.0)) * 0.7071, diag = faixa(dv, -0.03, 0.03, w);
     vec2 id = floor(uv / 1.5);
     c = vc * tx * (0.93 + 0.07 * hh(id + 3.0)) * (0.94 + 0.08 * vnoise(uv * 0.33));
     c *= 1.0 - 0.13 * smoothstep(0.45, 0.9, vnoise(vec2(uv.x * 2.1, uv.y * 0.16))) * smoothstep(0.0, 1.3, e.y + 0.4); // escorrido de chuva
-    c *= (1.0 - 0.55 * junta) * (1.0 - 0.42 * diag);
+    c *= (1.0 - (0.55 - 0.33 * lisa) * junta) * (1.0 - 0.42 * diag * (1.0 - lisa));
+    c = mix(c, vc * (0.95 + 0.05 * hh(id + 3.0)) * (0.90 + 0.10 * smoothstep(0.0, 2.5, uv.y)), 0.72 * lisa * (1.0 - junta * 0.4));
     float perto = 1.0 - smoothstep(18.0, 45.0, dist);
     if (perto > 0.0) { // chanfro: a luz pega na quina de cada placa e do sulco
       vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N)); vec2 b = smoothstep(vec2(0.05), vec2(0.012), e) * sign(q - 0.75);
-      float bd = smoothstep(0.09, 0.03, abs(dv)) * sign(dv);
+      float bd = smoothstep(0.09, 0.03, abs(dv)) * sign(dv) * (1.0 - lisa);
       N = normalize(N + (T * (b.x - bd * 0.5 * sign(6.0 - g.x)) + vec3(0.0, 1.0, 0.0) * (b.y - bd * 0.5)) * 0.45 * perto);
     }
     refl = 0.05;

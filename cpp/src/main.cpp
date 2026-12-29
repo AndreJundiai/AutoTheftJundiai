@@ -1867,6 +1867,11 @@ int main(int argc, char **argv) {
         mapa->forEachPontoOnibus([&](const PontoOnibus &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d < bd) { bd = d; v[0] = q.x + std::sin(q.yaw) * 5.5f + std::cos(q.yaw) * 2.5f; v[1] = q.z + std::cos(q.yaw) * 5.5f - std::sin(q.yaw) * 2.5f; v[2] = 1.8f; v[3] = q.yaw * RAD2DEG + 180.f + 22.f; v[4] = -5.f; nv = 5; } });
         if (nv == 5) { Log::info("ATJ: ponto de onibus a %.0f m", double(bd)); for (int k = 0; k < 90; ++k) vidaRua.update(0.05f, pedestres, mapa.get(), grafo, procurado, hora, v[0], v[1], 0, true, 0, false); }
       }
+      if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "shopping", 8) == 0 && mapa) { // "shopping,frente,lado,altura[,inclinação]": metros a partir da entrada do shopping mais perto, olhando para ela
+        float fr = 45.f, la = 12.f, al = 8.f, inc = 0.f, bd = 1e9f; std::sscanf(e, "shopping,%f,%f,%f,%f", &fr, &la, &al, &inc);
+        mapa->forEachShopping([&](const ShoppingInfo &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d > bd) return; bd = d;
+          const float nx = std::sin(q.yaw), nz = std::cos(q.yaw); cam.position = {q.x + nx * fr + nz * la, q.y + al, q.z + nz * fr - nx * la}; cam.target = {q.x, q.y + 6.f + inc, q.z}; });
+      }
       if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "carro", 5) == 0) { // "carro0".."carro4": de perto, a frente do carro estacionado
         const Vehicle &c = *cars[std::clamp(e[5] - '0', 0, 4)];
         const Vector3 p = c.position(phys), f = c.forward(phys), d = c.right(phys);

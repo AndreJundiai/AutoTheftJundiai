@@ -25,8 +25,8 @@ export const BRANDS = [
   { re: /millen+ium/i, text: 'MILLENNIUM', sub: 'SUPERMERCADO', bg: '#5b2d8e', accent: '#ffd400' },
   { re: /tarum[ãa]/i, kind: /super|merc/i, text: 'TARUMÃ', sub: 'SUPERMERCADO', bg: '#00796b', accent: '#ffeb3b' },
   { re: /mercad[ãa]o/i, text: 'MERCADÃO', sub: 'VILA ARENS', bg: '#6d4c41', accent: '#ffc107' },
-  { re: /jundia[ií] ?shopping/i, text: 'JUNDIAÍSHOPPING', sub: '', bg: '#20252b', accent: '#e53935', glow: 1.3, tall: 1.5 },
-  { re: /maxi shopping/i, text: 'MAXI SHOPPING', sub: 'JUNDIAÍ', bg: '#0d47a1', accent: '#ffca28', glow: 1.3, tall: 1.5 },
+  { re: /jundia[ií] ?shopping/i, text: 'JUNDIAQUI', sub: 'SHOPPING', bg: '#164a48', accent: '#ffe9c4', glow: 1.3, tall: 1.5 },
+  { re: /maxi shopping/i, text: 'MÍNI SHOPPING', sub: 'PEQUENO SÓ NO NOME', bg: '#c42c70', accent: '#26a4aa', glow: 1.3, tall: 1.5 },
 ];
 
 // Pontos turísticos e prédios públicos: placa marrom de turismo (padrão brasileiro).

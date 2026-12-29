@@ -8,6 +8,7 @@
 #include "map/Cenario.hpp"
 #include "map/Marcos.hpp"
 #include "map/Fachada.hpp"
+#include "map/Shopping.hpp"
 #include "map/Mobiliario.hpp"
 #include "map/MapConfig.hpp"
 #include "map/Triangulate.hpp"
@@ -733,11 +734,19 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       if (tem(tudo, {"fepasa", "ferrovi", "estacao", "oficinas", "armazem", "train_station"})) zona = TIJOLO;
       if (tem(tudo, {"paco municipal", "prefeitura"}) || gid == "paco") { zona = VIDRO; H = std::max(H, 26.f); }
       if (tem(tudo, {"shopping"})) { zona = COMERCIO; H = std::max(H, 14.f); }
+      static const bool verPredios = std::getenv("ATJ_VER_PREDIOS"); // teste: lista os prédios grandes com o que o mapa diz deles
+      if (verPredios && area > 800.f) TraceLog(LOG_INFO, "ATJ: predio de %.0f m2 em %.0f, %.0f: '%s' [%s] %s", double(area), double(mx), double(mz), nome.c_str(), cats.substr(0, 90).c_str(), gid.c_str());
+      int shopping = viagem || area < Shopping::AREA_MIN ? Shopping::NENHUM : Shopping::qual(gid); // os dois grandes têm fachada própria
+      if (shopping < 0 && !viagem && guia && area >= Shopping::AREA_MIN && !nome.empty()) if (const int k = guia->match(nome); k >= 0) shopping = Shopping::qual(guia->lugares[std::size_t(k)].id); // o nome está no próprio prédio
+      bool alaDoShopping = shopping >= 0; // o mapa pode ter mais de um bloco com o mesmo nome: entrada e letreiro só no que tem o ponto do Guia
+      if (shopping >= 0) for (const PlaceInfo &pl : c.places)
+        if (pl.lugar >= 0 && Shopping::qual(guia->lugares[std::size_t(pl.lugar)].id) == shopping && (bp.dentro(pl.x, pl.z) || std::hypot(pl.x - mx, pl.z - mz) < 60.f)) alaDoShopping = false;
+      if (shopping >= 0) { zona = MURO; H = Shopping::ALTURA[shopping]; }
       if (viagem && tem(tudo, {"terminal", "(vidro)"})) zona = VIDRO; // saguão do aeroporto
       const bool estadio = viagem && tem(tudo, {"(estadio)", "(monumento)"}), chamine = viagem && tem(tudo, {"(chamine)"}), ferro = viagem && tem(tudo, {"(ferro)"}); if (estadio || chamine || ferro) zona = MURO; // parede cega
       if (igreja) { zona = IGREJA; H = std::max(H, catedral ? 18.f : 11.f); }
       // ---- cor ----
-      const Color wall = estadio ? hex(0xe4e2dc) /* uma cor só: o acabamento da parede sai da cor */ : chamine ? hex(0xa8674a) : ferro ? hex(0x6e6258) : zona == IGREJA ? hex(0xf3ead2) : zona == CASA && area < 300 ? viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(HOUSE[hashU(seed + 1) % 10]) : viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(PALETTE[hashU(seed + 1) % 10]);
+      const Color wall = shopping >= 0 ? Shopping::PAREDE[shopping] : estadio ? hex(0xe4e2dc) /* uma cor só: o acabamento da parede sai da cor */ : chamine ? hex(0xa8674a) : ferro ? hex(0x6e6258) : zona == IGREJA ? hex(0xf3ead2) : zona == CASA && area < 300 ? viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(HOUSE[hashU(seed + 1) % 10]) : viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(PALETTE[hashU(seed + 1) % 10]);
       float gmin = 1e9f, gmax = -1e9f;
       for (Vector3 &p : pts) { p.y = ter.height(p.x, p.z); gmin = std::min(gmin, p.y); gmax = std::max(gmax, p.y); }
       const float base = gmin - 2.f, top = gmax + H;
@@ -818,7 +827,8 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           if (d2 < 484.f && (ex * nx + ez * nz) > 0.5f * std::sqrt(d2)) { trechos[i].rua = true; break; }
         }
       }
-      M.mat = float(1 + int(zona));
+      M.mat = shopping >= 0 ? Mat::PAINEL : float(1 + int(zona));
+      if (shopping >= 0) for (Fachada::Trecho &t : trechos) { t.n = 0; t.u0 = 0; t.escala = 1.f; } // painel: o desenho é em metros
       for (std::size_t i = 0; i < n; ++i) {
         const Vector3 &a = pts[i], &b = pts[(i + 1) % n];
         // parede (visual + colisão) de a→b entre y0 e y1, com o u da fachada continuando ao longo do contorno
@@ -842,7 +852,8 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         } else parede(a, b, base, top, 0);
       }
       // ---- letreiro com o nome real de cada loja, na fachada virada para a rua ----
-      if (!igreja) letreiros(c, {bp.x0, bp.z0, bp.x1, bp.z1}, pts, trechos, portaAresta, portaU, chaoY);
+      if (shopping >= 0) Shopping::fachada(dupla(c), o.cv, o.ci, pts, trechos, shopping, [&](float qx, float qz, float &rx, float &rz) { return ruaPerto(qx, qz, rx, rz); }, ter, top, alaDoShopping, c);
+      else if (!igreja) letreiros(c, {bp.x0, bp.z0, bp.x1, bp.z1}, pts, trechos, portaAresta, portaU, chaoY);
       // ---- telhado ----
       const bool pitched = zona == CASA && floors <= 2 && !real && area > 25 && area < 320 && n <= 6 && convexo(pts);
       const float kr = 0.8f + rnd(seed, 2) * 0.25f;

@@ -126,7 +126,7 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
-    novo.letreiros = std::move(c.letreiros); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.paredes = std::move(c.paredes); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.letreiros = std::move(c.letreiros); novo.shoppings = std::move(c.shoppings); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.paredes = std::move(c.paredes); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.mata = std::move(c.mata);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);

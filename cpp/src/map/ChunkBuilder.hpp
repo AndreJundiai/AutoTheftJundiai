@@ -28,13 +28,15 @@ struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; float piso = 0.15f; }
 struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; std::string real; bool naPorta = false; }; // naPorta: placa do Guia levada para a porta do prédio aberto; // nome: o da placa (fictício, map/Nomes); real: o do mapa, sem acento, só para saber o que é o lugar · interior: o prédio dele é explorável (world/Interiores)
 class Guia;
 /** Nome de uma loja na fachada (render/Letreiros desenha os mais perto): centro, normal da parede e meia largura. */
-struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
+struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; float alto = 0.46f; /* m da letra: acima de 1, é letreiro de shopping e se lê de longe */ };
 /** Peça da rua que pode ser arrancada (world/Objetos): onde está e que índices ocupa nas malhas do bloco (perto e longe, até 2 pedaços cada). */
 struct Solto {
   float x, y, z, fx, fz; std::uint8_t peca; bool arrancado = false; float alto = 0; // alto: m acima do piso (caixa em cima de outra)
   std::uint32_t v0[2]{}, v1[2]{}; // vértices em props e propsLonge (só na montagem)
   struct Faixa { int peca = -1; std::uint32_t ini = 0, n = 0; } faixa[4];
 };
+/** Entrada principal de um shopping (map/Shopping): `yaw` aponta para a rua. */
+struct ShoppingInfo { float x, y, z, yaw; int qual; float larg, topo; };
 /** Ponto de ônibus: gente espera nele (ai/VidaRua). */
 struct PontoOnibus { float x, z, yaw; bool banco = false; }; // banco: só um banco de rua (até duas pessoas sentadas)
 
@@ -77,6 +79,7 @@ struct ChunkData {
   std::vector<Solto> soltos;            // placas, lixeiras, bancos...: o que um carro arranca
   std::vector<Vector3> luzes;           // lâmpadas dos postes (render/Luzes acende as mais perto)
   std::vector<PontoOnibus> pontosOnibus;
+  std::vector<ShoppingInfo> shoppings;
   std::vector<ParqueInfo> parques;      // parques vivos do bloco (pista, bancos, praça)
   std::vector<InteriorInfo> interiores; // prédios abertos do bloco (pontos de jogo; a malha vai em `pecas`)
   JPH::RefConst<JPH::Shape> groundShape, buildShape;

@@ -144,6 +144,7 @@ set(ATJ_SRC
   src/map/Cenario.cpp
   src/map/Marcos.cpp
   src/map/Fachada.cpp
+  src/map/Shopping.cpp
   src/map/Mobiliario.cpp
   src/world/Clima.cpp
   src/map/Streamer.cpp

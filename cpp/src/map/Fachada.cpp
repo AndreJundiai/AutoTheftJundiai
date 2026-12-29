@@ -5,20 +5,6 @@
 namespace Fachada {
 namespace {
 inline float fr(float x) { return x - std::floor(x); }
-inline Color vezes(Color c, float k) { const auto f = [&](unsigned char v) { return (unsigned char)std::clamp(float(v) * k, 0.f, 255.f); }; return {f(c.r), f(c.g), f(c.b), 255}; }
-/** Uma parede com eixos: u ao longo (metros), w para fora, y para cima. */
-struct Face {
-  Vector3 a; float ex, ez, nx, nz;
-  Vector3 p(float u, float w, float y) const { return {a.x + ex * u + nx * w, y, a.z + ez * u + nz * w}; }
-  /** Barra saliente de u0 a u1, de y0 a y1, saindo `w`: frente, tampo e fundo (as pontas só com `pontas`). */
-  void barra(MeshData &m, float u0, float u1, float y0, float y1, float w, Color c, bool fundo = true, bool pontas = false) const {
-    m.quad(p(u0, w, y0), p(u1, w, y0), p(u1, w, y1), p(u0, w, y1), c);
-    m.quad(p(u0, w, y1), p(u1, w, y1), p(u1, 0, y1), p(u0, 0, y1), c);
-    if (fundo) m.quad(p(u0, 0, y0), p(u1, 0, y0), p(u1, w, y0), p(u0, w, y0), vezes(c, 0.62f));
-    if (pontas) { m.quad(p(u0, 0, y0), p(u0, w, y0), p(u0, w, y1), p(u0, 0, y1), vezes(c, 0.9f)); m.quad(p(u1, w, y0), p(u1, 0, y0), p(u1, 0, y1), p(u1, w, y1), vezes(c, 0.9f)); }
-  }
-};
-Face face(const Vector3 &a, const Vector3 &b, float L) { const float ex = (b.x - a.x) / L, ez = (b.z - a.z) / L; return {a, ex, ez, -ez, ex}; }
 constexpr Color TOLDO[5] = {{172, 32, 26, 255}, {28, 82, 158, 255}, {32, 114, 62, 255}, {222, 152, 28, 255}, {60, 60, 66, 255}};
 }
 

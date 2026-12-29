@@ -61,7 +61,7 @@ void main() {
     if (zn > 5.5) { if (est < 0.30) c = tx * 0.75; c *= est > 0.72 ? 0.80 : est < 0.30 ? 0.70 : 1.0 - 0.34 * step(uv.y, 0.75); c *= 1.0 - 0.35 * step(hTop - 0.1, uv.y); } // muro
     else if (zn > 3.5 && zn < 4.5) { // pele de vidro
       vidro = faixa(mod(uv.x, 1.6), 0.05, 1.55, w.x) * faixa(q.y, 0.0, 2.75, w.y) * step(0.0, uv.x); float h = hh(id + 5.3);
-      c = mix(vec3(0.24, 0.26, 0.28), mix(vec3(0.08, 0.17, 0.21), vec3(0.30, 0.46, 0.54), h * 0.5 + q.y * 0.12), vidro); luzAcesa = vidro * step(h, 0.4); espelho = vidro * 0.35;
+      c = mix(vec3(0.24, 0.26, 0.28), mix(vec3(0.08, 0.17, 0.21), vec3(0.30, 0.46, 0.54), h * 0.5 + q.y * 0.12), vidro); luzAcesa = vidro * (hTop < -2.5 ? 0.62 : step(h, 0.4)); espelho = vidro * 0.35; // param -3: vidro de shopping, aceso por inteiro
     } else if (zn > 4.5) { // igreja
       float cx = mod(uv.x, 4.5); vidro = faixa(cx, 1.6, 2.9, w.x) * faixa(uv.y, 2.4, 7.7, w.y);
       c = mix(c, mix(vec3(0.15, 0.2, 0.55), vec3(0.6, 0.12, 0.12), step(0.5, fract(uv.y * 1.3 + cx))), vidro); luzAcesa = vidro * 0.5;
@@ -187,7 +187,8 @@ void main() {
   } else if (m < 25.5) { emis = vec3(0.9, 0.06, 0.05) * (night * 0.7 + uLuzes.x * 1.3);             // lanterna
   } else if (m < 26.5) { c *= 0.5; espelho = 0.6; alfa = 0.45;                                      // vidro transparente
   } else if (m < 27.5) { vec2 q = mod(uv, 1.5), g = mod(uv, vec2(12.0, 6.0)); // painel de concreto com as diagonais
-    c *= (1.0 - 0.45 * (1.0 - faixa(q.x, 0.02, 1.48, w.x) * faixa(q.y, 0.02, 1.48, w.y))) * (1.0 - 0.42 * faixa((g.y - abs(g.x - 6.0)) * 0.7071, -0.03, 0.03, max(w.x, w.y))) * 0.92 * tx;
+    float lisa = step(0.5, fragInf.y); // param > 0: placa lisa e clara dos shoppings
+    c *= (1.0 - (0.45 - 0.27 * lisa) * (1.0 - faixa(q.x, 0.02, 1.48, w.x) * faixa(q.y, 0.02, 1.48, w.y))) * (1.0 - 0.42 * (1.0 - lisa) * faixa((g.y - abs(g.x - 6.0)) * 0.7071, -0.03, 0.03, max(w.x, w.y))) * mix(vec3(0.92 * tx), vec3(0.97), 0.72 * lisa);
   } else if (m < 28.5) { c *= tx * vec3(0.36, 0.38, 0.30); // jardim vertical
   } else if (m < 29.5) { c = tx * 0.52;                                                             // pedra
   } else if (m < 30.5) { vec2 q = fract(uv); c *= 1.0 - 0.2 * (1.0 - faixa(q.x, 0.006, 0.994, w.x) * faixa(q.y, 0.006, 0.994, w.y)); emis = vec3(0.10); // piso polido

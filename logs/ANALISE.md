@@ -1260,3 +1260,19 @@ Defeitos achados nas fotos e corrigidos:
 - **Testes antes do envio:** `cpp/testes.sh tudo` 57 de 57 (513 s); `npm test` 28 de 28; `npm run build` ok; `npm run smoke` 40 de 40.
 - **Fotos:** `coletados/rodada-54-objetos.jpg`, `-explosao.jpg`, `-pedreira.jpg`, `-mundos.jpg` e `-navegador.jpg`.
 - **Não avaliado:** FPS e memória em PC com placa de vídeo e em celular de verdade; as metas de 60 e 30 FPS não foram conferidas.
+
+## Rodada 55: os dois shoppings, fase 1 · nomes, letreiros e fachadas
+
+**Pedido:** transformar os dois shoppings (blocos fechados) em lugares para entrar, estacionar, comprar, comer e ver filme.
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| Janelas de apartamento nos dois shoppings | `ChunkBuilder` usava a fachada de comércio com altura mínima de 14 m | `map/Shopping.*`: painel claro, pano de vidro, pórtico, garagem com rasgos (JundiAQUI) e painéis coloridos (Míni) |
+| JundiAQUI não era reconhecido | o ponto do Guia cai fora do contorno; o nome está no próprio prédio, que o mapa divide em dois blocos | reconhece pelo nome do prédio; entrada e letreiro só no bloco com o ponto do Guia |
+| Letreiro pequeno e tremido de longe | letras de 46 cm a 2,5 cm da placa, alcance de 75 m | tamanho por letreiro, alcance de 320 m e 12 cm de folga nos grandes |
+
+- **Nomes novos** (ids e buscas não mudaram): JundiAQUI Shopping e Míni Shopping, em `LugaresJundiai.json`, `Landmarks.js` e nas missões 26 e 27 do roteiro.
+- **Medido** (Baixo, 640×360, sem placa de vídeo, mesma câmera, 2 vezes): cena 27,3 e 27,1 ms antes, 27,4 e 28,0 depois; 118 → 110 mil triângulos.
+- **Teste novo de câmera:** `ATJ_OLHO=shopping,frente,lado,altura`; `ATJ_VER_PREDIOS=1` lista os prédios grandes.
+- **Foto:** `coletados/rodada-55-shoppings-fachadas.jpg`.
+- **Não avaliado:** aparelho de verdade.
