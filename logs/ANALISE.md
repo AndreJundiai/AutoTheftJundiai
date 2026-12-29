@@ -1332,4 +1332,5 @@ Defeitos achados nas fotos e corrigidos:
 - **Medido** (Baixo, 960×540, sem placa de vídeo, 2 vezes cada): corredor 19,6 e 19,1 ms; sala 29,7 e 29,2 antes do corte, 20,7 e 20,2 depois. A imagem do filme custa 7,6 ms em 360 linhas e 7,9 em 720, no máximo 30 vezes por segundo.
 - **Testes novos:** `bairro_shopping-cinema` (compra, assiste acelerado até o fim, pausa, salva e volta) e `dados_cinema` (roteiro, vozes, soma das cenas).
 - **Foto:** `coletados/rodada-58-cinema.jpg`.
+- **Bateria:** `testes.sh tudo` 65 de 65 (563 s), `npm test` e `npm run build`. O `smoke` não rodou: o jogo JavaScript não mudou.
 - **Não avaliado:** aparelho de verdade; a mistura de voz, música e efeitos não foi ouvida, só gerada e tocada nos testes sem caixa de som.
