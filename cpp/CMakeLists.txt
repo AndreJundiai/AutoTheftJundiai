@@ -81,6 +81,9 @@ FetchContent_Declare(effekseer URL https://codeload.github.com/effekseer/Effekse
 # FastNoise Lite 1.1.1 (MIT, um cabeçalho só): formato da pedreira, pedras e vegetação pela semente — world/Rocha, map/ChunkBuilder
 FetchContent_Declare(fastnoiselite URL https://codeload.github.com/Auburn/FastNoiseLite/tar.gz/refs/tags/v1.1.1 URL_HASH SHA256=8b1d439af1ae88eaf8d3d0838540796dfc92ddd216230b2816f0c5bcbb3c9824 SOURCE_SUBDIR sem-cmake)
 FetchContent_MakeAvailable(fastnoiselite raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer effekseer)
+# aqui, e não em PATCH_COMMAND: assim vale também para o código já baixado (FETCHCONTENT_SOURCE_DIR_*)
+set(PASTA ${recastnavigation_SOURCE_DIR})
+include(cmake/patch-recast.cmake)
 set(EFK ${effekseer_SOURCE_DIR}/Dev/Cpp)
 file(GLOB_RECURSE EFK_SRC ${EFK}/Effekseer/Effekseer/*.cpp ${EFK}/EffekseerRendererCommon/EffekseerRendererCommon/*.cpp ${EFK}/EffekseerRendererGL/EffekseerRendererGL/*.cpp)
 add_library(effekseer_gl STATIC ${EFK_SRC})

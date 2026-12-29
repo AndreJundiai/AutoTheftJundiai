@@ -1402,6 +1402,7 @@ Defeitos achados nas fotos e corrigidos:
 | Na Serra não há calçada para a conversa nem para os objetos | o motor só procurava calçada | `trilha = true`: beira do caminho mais perto, e só depois que o bloco do mapa chega |
 | O avião do hangar às vezes ficava num lugar em que não dava para entrar | com o mapa ainda chegando, a vaga era escolhida sem ver os prédios | `Campo::procurar` espera os blocos do mapa (até 40 tentativas) antes de aceitar qualquer vaga |
 | "Alocação no laço" perto do aeroporto, uma vez sim, outra não | montar o pátio é carregamento, mas o teste só reconhecia os blocos do mapa | o quadro que monta o pátio conta como carregamento (`Campo::carregou`), como já era com o mapa |
+| O jogo congelou uma vez na bateria (`missoes_29-31`) | `raycast` do Detour, na busca de atalho dos pedestres, ficou pulando sem fim entre polígonos da calçada (a pilha gravada mostra o laço); defeito antigo e raro | `cmake/patch-recast.cmake`: no máximo 512 passos e, passando disso, o pedestre segue o caminho que já tinha. O caso não foi reproduzido isolado (5,4 milhões de raios em malha de teste) |
 | Rafa dizia "aqui em cima" ainda no chão | a conversa começava com a etapa | no voo, a conversa espera passar de 30 m |
 
 - **Economia:** três negócios novos no fim da lista (o jogo salvo antigo abre normal): garagem extra (R$ 1.500; o celular traz o carro), contrato de frete (R$ 1.000) e sítio (R$ 5.200). A vindima muda o preço da vinícola e do sítio: cheque ×1,25; rasgar ×0,8.
