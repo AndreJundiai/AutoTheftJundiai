@@ -17,7 +17,7 @@ public:
     float contaLeve = 60.f, diaria = 90.f, sairFixo = 250.f, sairDia = 170.f; // R$: ficar = diária × dias; sair = fixo + por dia (sempre mais caro)
     float vidaLeve = 85.f, vidaSair = 60.f, vidaFicar = 100.f, horasPorSegundo = 30.f;
   } aj;
-  enum Causa : int { NENHUMA, ATROPELADO, QUEDA, BATIDA, TIRO, BRIGA };
+  enum Causa : int { NENHUMA, ATROPELADO, QUEDA, BATIDA, TIRO, BRIGA, EXPLOSAO };
   enum Estado : int { FORA, CAINDO, LEVANDO, ESCOLHA, INTERNADO };
   Estado estado = FORA; bool grave = false; int dias = 0; Causa causa = NENHUMA;
   bool ocupado() const { return estado != FORA; }
@@ -25,8 +25,8 @@ public:
   void machucou(Causa c, float forca) {
     if (ocupado()) return;
     if (c == TIRO) { tiros += forca; tTiro = 0; forca = tiros; }
-    const float lim = c == ATROPELADO ? aj.atropelo : c == QUEDA ? aj.altura : c == BATIDA ? aj.batida : c == TIRO ? float(aj.tiros) : 1e9f;
-    const float passo = c == ATROPELADO ? 3.f : c == QUEDA ? 1.6f : c == BATIDA ? 4.f : 2.f; // quanto a mais por dia de cama
+    const float lim = c == ATROPELADO ? aj.atropelo : c == QUEDA ? aj.altura : c == BATIDA || c == EXPLOSAO ? aj.batida : c == TIRO ? float(aj.tiros) : 1e9f;
+    const float passo = c == ATROPELADO ? 3.f : c == QUEDA ? 1.6f : c == BATIDA || c == EXPLOSAO ? 4.f : 2.f; // quanto a mais por dia de cama
     const int d = forca < lim ? 0 : std::clamp(1 + int((forca - lim) / passo), 1, 5);
     if (d >= pior || t > aj.memoria) { pior = d; ultima = c; t = 0; }
   }
@@ -47,7 +47,7 @@ public:
   float passar(float dtReal) { const float h = std::min(faltam, aj.horasPorSegundo * dtReal); faltam -= h; passaram += h; return h; }
   float faltam = 0, passaram = 0;
   void alta() { estado = FORA; pior = 0; tiros = 0; t = 1e9f; ultima = NENHUMA; }
-  const char *motivo() const { static const char *const M[] = {"Você passou mal", "Atropelamento", "Queda de altura", "Batida de carro", "Ferimentos de tiro", "Briga na rua"}; return M[causa]; }
+  const char *motivo() const { static const char *const M[] = {"Você passou mal", "Atropelamento", "Queda de altura", "Batida de carro", "Ferimentos de tiro", "Briga na rua", "Explosão"}; return M[causa]; }
 private:
   float t = 1e9f, tq = 0, tiros = 0, tTiro = 0; int pior = 0; Causa ultima = NENHUMA;
 };

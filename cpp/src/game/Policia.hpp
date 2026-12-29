@@ -35,6 +35,8 @@ public:
   bool atendeu = false; bool vindo() const { return tCham > 0; } int quemLiga() const { return testemunha; }
   /** Golpe do jogador (Player::Golpe): acerta um policial? */
   bool golpear(float px, float pz, float rumo, int golpe, Wanted &w, EventBus<> &bus);
+  /** Explosão perto: o policial cai; se a culpa é do jogador, a polícia sabe na hora. */
+  void abalar(Vector3 c, float raio, bool jogador, Wanted &w);
   Fim tirarFim() { const Fim f = fim; fim = NENHUM; return f; }
   int multa() const { return valor; }
   float tirarDano() { const float d = dano; dano = 0; return d; }

@@ -24,7 +24,7 @@ Parede::Lugar Parede::tentar(float x, float z, int n, float meia, const Streamer
 }
 
 Parede::Lugar Parede::insistir(float x, float z, int &n, float meia, const Streamer &mapa, const RoadGraph &g, const Physics &phys) {
-  Lugar q = tentar(x, z, n++, n < 30 ? meia : 1.6f, mapa, g, phys);
+  const int vez = n++; Lugar q = tentar(x, z, vez, vez < 30 ? meia : 1.6f, mapa, g, phys);
   if (!q.ok && n > 60) { float cx, cz, r; if (g.naCalcada(x, z, 90.f, cx, cz, r)) q = {cx, mapa.height(cx, cz), cz, r, 1.f, true}; }
   return q;
 }

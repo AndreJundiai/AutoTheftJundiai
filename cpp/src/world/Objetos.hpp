@@ -38,11 +38,13 @@ public:
   /** Soco, chute ou empurrão (Player::Golpe) na coisa leve logo à frente. true = pegou. */
   bool golpear(Physics &p, Streamer &mapa, Vector3 pe, float rumo, int golpe, EventBus<> &bus);
   /** Onda de choque: solta, empurra e despedaça o que está a menos de `raio` m; tambor vermelho pega fogo. */
-  void abalar(Physics &p, Streamer &mapa, Vector3 c, float raio, float forca, EventBus<> &bus);
-  /** Um tambor acabou de estourar? Devolve onde (um por chamada). */
-  bool tirarEstouro(Physics &p, Vector3 &onde);
-  /** Tambores queimando: f(posição do topo, 0..1 do pavio). */
-  template <class F> void forEachFogo(F &&f) const { for (const Vaga &v : vaga) if (v.uso == CAIDO && v.pavio > 0) f(Vector3Transform({0, 0.9f, 0}, v.pose), 1.f - v.pavio / ajuste.pavio); }
+  void abalar(Physics &p, Streamer &mapa, Vector3 c, float raio, float forca, EventBus<> &bus, bool jogador);
+  /** Um tambor acabou de estourar? Devolve onde e se a culpa é do jogador (um por chamada). */
+  bool tirarEstouro(Physics &p, Vector3 &onde, bool &jogador);
+  /** Tambores queimando: f(número, posição do topo). */
+  template <class F> void forEachFogo(F &&f) const { for (int k = 0; k < N; ++k) if (const Vaga &v = vaga[std::size_t(k)]; v.uso == CAIDO && v.pavio > 0) f(k, Vector3Transform({0, 0.9f, 0}, v.pose)); }
+  /** Teste e missão: acende o pavio do tambor vermelho k. */
+  void acender(int k, bool jogador) { Vaga &v = vaga[std::size_t(k)]; if (v.uso == CAIDO && v.pavio <= 0) { v.pavio = ajuste.pavio; v.doJogador = jogador; } }
   /** O que está caído e parado: f(x, z, raio em m) — quem anda desvia (ai/Peds, ai/Traffic). */
   template <class F> void forEachCaido(F &&f) const { for (const Vaga &v : vaga) if (v.uso == CAIDO) f(v.x, v.z, v.raio); }
   /** Põe uma peça solta em (x, y, z), já caindo (missão, pedreira e testes). −1: sem vaga. */
@@ -54,7 +56,7 @@ public:
   int corpos() const { int n = 0; for (const Vaga &v : vaga) n += v.uso != LIVRE; return n; }
 private:
   enum Uso : std::uint8_t { LIVRE, FIXO, PRESO, CAIDO };
-  struct Vaga { JPH::BodyID id; Uso uso = LIVRE; std::uint8_t peca = 0; bool visto = false; float x = 0, z = 0, y = 0, fx = 0, fz = 1, piso = 0, vida = 100, pavio = 0, raio = 0.4f; bool estoura = false; Vector3 vel{}; Matrix pose{}; };
+  struct Vaga { JPH::BodyID id; Uso uso = LIVRE; std::uint8_t peca = 0; bool visto = false; float x = 0, z = 0, y = 0, fx = 0, fz = 1, piso = 0, vida = 100, pavio = 0, raio = 0.4f; bool estoura = false, doJogador = false; Vector3 vel{}; Matrix pose{}; };
   struct Caco { JPH::BodyID id; std::uint8_t peca = 0; float vida = 0, piso = 0; Matrix pose{}; };
   struct Cand { float d2, x, z, y, fx, fz, r; int peca; float alto; };
   std::array<Vaga, N> vaga{};

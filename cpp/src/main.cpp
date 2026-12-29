@@ -129,6 +129,8 @@
 #include "world/Poeira.hpp"
 #include "ui/Reacao.hpp"
 #include "world/Objetos.hpp"
+#include "world/Explosoes.hpp"
+#include "game/Detonacao.hpp"
 #include "tools/RoteiroLojas.hpp"
 #include "tools/RoteiroLugares.hpp"
 #include "game/VidaRua.hpp"
@@ -559,7 +561,7 @@ int main(int argc, char **argv) {
   RoadGraph grafo; std::uint32_t grafoVer = ~0u;
   std::vector<const std::vector<RoadPiece> *> listas; listas.reserve(32);
   Traffic transito; transito.init(phys);
-  Objetos objetos; objetos.init(phys); objetos.malhas(); // placas, lixeiras, postes...: param o carro ou voam
+  Objetos objetos; objetos.init(phys); objetos.malhas(); Explosoes explosoes; explosoes.abrir(arquivo("efeitos", ATJ_MISSOES).c_str(), Plataforma::celular()); Detonacao detonacao; // placas, lixeiras, postes...: param o carro ou voam
   Raspao raspao; phys.sys.SetContactListener(&raspao); Faiscas faiscas; Pneus pneus; pneus.carregar(); Reacao reacao; int esbarroesAntes = 0; float raspando = 0; bool voou = false; Vector3 vAntesBatida{}, velBatida{};
   Semaforos sinais; sinais.carregar(arquivo("models/rua/semaforo.glb", ATJ_MISSOES).c_str()); transito.sinais = &sinais;
   // pontos de jogo do roteiro (caixa do Dom, porta, casa) e pontos sorteados na rua (etapas com `distancia`)
@@ -974,7 +976,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotPol.ligado) {
       rotPol.quadro(dt, simT, in, yaw, vida, dinheiro, procurado, player, ee, carros, policia, transito, pedestres, trans, interiores, grafo, ter, phys, bus, *mapa);
     } else if (testeMapa && rotObj.ligado) {
-      rotObj.quadro(dt, simT, player, ee, carros[0], transito, objetos, bus, phys, *mapa);
+      rotObj.quadro(dt, simT, player, ee, carros[0], carros[1], transito, objetos, detonacao, pedestres, pets, procurado, vida, bus, phys, *mapa);
     } else if (testeMapa && tombos.ligado) {
       tombos.quadro(dt, simT, in, yaw, vida, player, ee, carros[I_MOTO], tombo, transito, pedestres, vidaRua, bus, phys, *mapa);
     } else if (testeMapa && movimento.ligado) {
@@ -1397,6 +1399,17 @@ int main(int argc, char **argv) {
         tombo.derrubar(player, corpos, multidao, {std::sin(transito.yaw[k]) * v * 0.9f, std::min(3.5f, v * 0.25f), std::cos(transito.yaw[k]) * v * 0.9f});
       }
     }
+    if (mapa) { // tambores: o que pega fogo, o que estoura e quem sente
+      float calor = 0; objetos.forEachFogo([&](int k, Vector3 q) { explosoes.fogo(k, q); calor = std::max(calor, 1.f - Vector3Distance(q, foco) / 22.f); }); Som::fogo(calor);
+      const Detonacao::Mundo md{phys, *mapa, ter, objetos, transito, pedestres, policia, pets, percepcao, explosoes, faiscas, procurado, bus, cars, N_CARROS};
+      Vector3 onde; bool culpa; for (int n = 0; n < 3 && objetos.tirarEstouro(phys, onde, culpa); ++n) {
+        const Vector3 peito{foco.x, foco.y + (ee.estado == Estado::APE ? 1.f : 0.f), foco.z}; const float s = detonacao.explodir(md, onde, culpa, peito), d = Vector3Distance(onde, peito); rig.bater(std::max(0.f, 20.f * (1.f - d / 60.f)));
+        if (s <= 0 || salas.ativa() || hosp.ocupado()) continue;
+        vida -= detonacao.ajuste.danoJogador * s * (ee.estado == Estado::DIRIGINDO ? 0.35f : s); hosp.machucou(Hospital::EXPLOSAO, 26.f * s);
+        if (ee.estado == Estado::APE && !tombo.ativo() && s > 0.25f) { const float v = 8.f * s / std::max(0.5f, d); tombo.derrubar(player, corpos, multidao, {(peito.x - onde.x) * v, 2.f + 3.f * s, (peito.z - onde.z) * v}); }
+      }
+    }
+    explosoes.update(dt);
     Som::raspao(raspando); faiscas.update(dt); pneus.update(dt);
     if (ee.carro && ee.estado == Estado::DIRIGINDO) for (unsigned r = 0; r < ee.carro->nRodas(); ++r) { // freada e derrapagem: marca, fumaça e som
       Vector3 pr, vr; float desliza = 0;
@@ -1631,6 +1644,7 @@ int main(int argc, char **argv) {
       switch (e.type) {
       case Ev::Golpe: case Ev::Derrubou: case Ev::AtropeloRua: return;
       case Ev::Quebrou: if (e.a > 0.5f) Som::batida(std::clamp(e.a / 28.f, 0.12f, 0.6f)); return;
+      case Ev::Explosao: return;
       case Ev::Despedacou: Som::batida(std::clamp(e.a / 20.f, 0.25f, 0.55f)); return;
       case Ev::MissaoOk: {
         std::snprintf(toast, sizeof toast, "MISSÃO CONCLUÍDA! + R$ %.0f", e.b);
@@ -2079,7 +2093,7 @@ int main(int argc, char **argv) {
       if (ee.estado == Estado::DIRIGINDO && ee.carro) { const Vector3 f = ee.carro->forward(phys); farois(ee.carro->position(phys), std::atan2(f.x, f.z), ee.carro->type); }
       Luzes::fimHalos();
     }
-    pneus.desenhar(cam, 1.f - 0.8f * tc.night); faiscas.desenhar(); if (post.bloom) Poeira::desenhar(cam, sunDir, simT, (1.f - tc.night) * (1.f - clima.chuva()));
+    pneus.desenhar(cam, 1.f - 0.8f * tc.night); faiscas.desenhar(); explosoes.desenhar(); if (post.bloom) Poeira::desenhar(cam, sunDir, simT, (1.f - tc.night) * (1.f - clima.chuva()));
     }
     if (mapa) depura.mundo(pedestres, transito, grafo, policia, procurado, cam.position, tc.night);
     EndMode3D();
@@ -2298,7 +2312,7 @@ int main(int argc, char **argv) {
     std::printf("%s\n", code == 0 ? "APROVADO" : "REPROVADO");
   }
   calcadas.parar();
-  objetos.descarregar(); transito.unload(); pedestres.unload(); sinais.descarregar(); clima.descarregar();
+  explosoes.fechar(); objetos.descarregar(); transito.unload(); pedestres.unload(); sinais.descarregar(); clima.descarregar();
   for (Texture2D &t : signTex) UnloadTexture(t);
   mapa.reset();
   ModelosCarro::descarregar();

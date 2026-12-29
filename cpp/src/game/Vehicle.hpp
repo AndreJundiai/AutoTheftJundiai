@@ -79,6 +79,7 @@ public:
   void drawVidros(Physics &phys, const Material &mat) const;
   /** O que se vê do carro: portas, volante, freio, setas e amassados. */
   ModelosCarro::Pose pose() const;
+  float massa() const { return carSpec(type).massKg; }
   bool amassado() const { return dano[0] + dano[1] + dano[2] + dano[3] > 0.01f; }
   /** Peças da oficina (game/Economia): multiplicam motor, freios e aderência; `lataria` é quanto do amassado passa. 1 = original. */
   struct Pecas { float motor = 1, freios = 1, pneus = 1, lataria = 1; };

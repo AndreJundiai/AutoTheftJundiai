@@ -18,6 +18,18 @@ void Traffic::soltarDaFaixa(Physics &phys, int k) {
   fis[i] = SOLTO; tFis[i] = tQuieto[i] = 0; freando[i] = true; seta[i] = 0; ++soltos;
 }
 
+int Traffic::abalar(Physics &phys, Vector3 c, float raio, float forca) {
+  int n = 0;
+  for (int k = 0; k < N; ++k) {
+    const auto i = std::size_t(k); if (!act[i] || alvo[i] || fuga[i] || persegue[i] >= 0 || (cena[i] && !parado[i])) continue;
+    const float dx = x[i] - c.x, dz = z[i] - c.z, d = std::hypot(dx, dz); if (d > raio || std::fabs(y[i] - c.y) > 4.f) continue;
+    if (fis[i] != SOLTO) soltarDaFaixa(phys, k);
+    const float m = carSpec(cop[i] ? CarType::VIATURA : type[i]).massKg, dv = forca * (1.f - d / raio) * std::min(1.4f, 1200.f / m), q = dv * m / std::max(d, 0.4f);
+    phys.bodies().AddImpulse(body[i], JPH::Vec3(dx * q, dv * m * 0.45f, dz * q), phys.bodies().GetCenterOfMassPosition(body[i]) + JPH::Vec3(-dx * 0.25f, -0.35f, -dz * 0.25f)); ++n;
+  }
+  return n;
+}
+
 int Traffic::batedores(const Physics &phys, Batedor *b, int cabe) const {
   int n = 0; const auto &bi = phys.sys.GetBodyInterfaceNoLock();
   for (std::size_t i = 0; i < std::size_t(N) && n < cabe; ++i) if (act[i] && fis[i] == SOLTO) { const JPH::Vec3 v = bi.GetLinearVelocity(body[i]); b[n++] = {caixa(int(i)), v.GetX(), v.GetZ(), false}; }

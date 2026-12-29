@@ -16,6 +16,10 @@ void golpe(float forca);
 /** Tiro ao longe ou perto (0..1) e o toque curto de sirene quando a polícia acha o jogador. */
 void tiro(float perto);
 void apito();
+/** Explosão: `perto` 0..1; o som chega depois de `atraso` s. */
+void explosao(float perto, float atraso);
+/** Fogo estalando, 0..1: chamar todo quadro (0 = apagou). */
+void fogo(float forca);
 void algema();
 /** Hélice do helicóptero, 0..1: chamar todo quadro. */
 void helice(float forca);

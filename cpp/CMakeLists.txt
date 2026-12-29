@@ -76,7 +76,19 @@ set(RECASTNAVIGATION_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
 # meshoptimizer (MIT): malhas menores no pacote do navegador e a versão de meia distância dos carros — platform/Malhas, tools/malhas
 FetchContent_Declare(meshoptimizer GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git GIT_TAG v0.22 GIT_SHALLOW TRUE)
-FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer)
+# Effekseer 1.8 (MIT): explosão, fogo e pó — world/Explosoes. Pacote do código por commit (o git baixaria os exemplos por LFS); só o núcleo e o desenho em OpenGL
+FetchContent_Declare(effekseer URL https://codeload.github.com/effekseer/Effekseer/tar.gz/b5700082b49bc5f919610880dafddc90211a9a4e URL_HASH SHA256=fe3d4883389eebf96698f35b303b1672210a9a74cf22b594d81a37fb01aa6a58 DOWNLOAD_NAME effekseer.tar.gz SOURCE_SUBDIR sem-cmake)
+FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer effekseer)
+set(EFK ${effekseer_SOURCE_DIR}/Dev/Cpp)
+file(GLOB_RECURSE EFK_SRC ${EFK}/Effekseer/Effekseer/*.cpp ${EFK}/EffekseerRendererCommon/EffekseerRendererCommon/*.cpp ${EFK}/EffekseerRendererGL/EffekseerRendererGL/*.cpp)
+add_library(effekseer_gl STATIC ${EFK_SRC})
+target_include_directories(effekseer_gl SYSTEM PUBLIC ${EFK}/Effekseer ${EFK}/EffekseerRendererGL ${EFK}/EffekseerRendererCommon ${EFK} PRIVATE ${EFK}/3rdParty/stb_effekseer)
+if(EMSCRIPTEN OR ANDROID OR OPENGL_VERSION STREQUAL "ES 3.0")
+  target_compile_definitions(effekseer_gl PUBLIC __EFFEKSEER_RENDERER_GLES3__)
+else()
+  target_compile_definitions(effekseer_gl PUBLIC __EFFEKSEER_RENDERER_GL3__)
+endif()
+target_compile_options(effekseer_gl PRIVATE -w)
 file(GLOB LUA_SRC ${lua_SOURCE_DIR}/l*.c)
 list(FILTER LUA_SRC EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
 add_library(lua_static STATIC ${LUA_SRC})
@@ -160,6 +172,8 @@ set(ATJ_SRC
   src/live/Acontecimentos.cpp
   src/world/DomOlivio.cpp
   src/game/PlacesIndex.cpp
+  src/game/Detonacao.cpp
+  src/world/Explosoes.cpp
   src/game/Missions.cpp
   src/game/MissoesCarros.cpp
   src/game/Frota.cpp
@@ -212,7 +226,7 @@ if(EMSCRIPTEN)
   add_dependencies(atj modelos_web)
   set_property(TARGET atj APPEND PROPERTY LINK_DEPENDS "${ATJ_MODELOS_OK}")
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades DESTINATION ${ATJ_WEB_DADOS})
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades ${CMAKE_CURRENT_SOURCE_DIR}/data/efeitos DESTINATION ${ATJ_WEB_DADOS})
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
             ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/economia.json ${CMAKE_CURRENT_SOURCE_DIR}/data/visual.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json ${CMAKE_CURRENT_SOURCE_DIR}/data/celular.json ${CMAKE_CURRENT_SOURCE_DIR}/data/viagem.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
@@ -226,7 +240,7 @@ if(EMSCRIPTEN)
     -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
     -sEXPORTED_RUNTIME_METHODS=FS,IDBFS -sENVIRONMENT=web,worker
     --preload-file ${ATJ_WEB_DADOS}@/assets)
-  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer Recast Detour DetourCrowd)
+  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer effekseer_gl Recast Detour DetourCrowd)
   target_compile_definitions(atj PRIVATE ATJ_GLES=1)
   # página e service worker ao lado do atj.js (pasta pronta para publicar)
   add_custom_command(TARGET atj POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
@@ -252,10 +266,10 @@ elseif(ANDROID)
   else()
     message(STATUS "LTO indisponível no Android: ${atj_ipo_msg}")
   endif()
-  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer Recast Detour DetourCrowd android log EGL GLESv3)
+  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer effekseer_gl Recast Detour DetourCrowd android log EGL GLESv3)
 else()
   find_package(CURL REQUIRED)
-  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer Recast Detour DetourCrowd)
+  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer effekseer_gl Recast Detour DetourCrowd)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)

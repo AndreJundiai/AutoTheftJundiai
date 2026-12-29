@@ -556,6 +556,20 @@ bool Peds::contatoTransito(int i, const Terrain &ter, Wanted &w, EventBus<> &bus
   dirX = dx0; dirZ = dz0; return caiu;
 }
 
+int Peds::abalar(const Physics &phys, const Terrain &ter, Vector3 c, float raio, float forca, float dano, bool jogador, Wanted &w, EventBus<> &bus) {
+  int n = 0; bool crime = false, matou = false;
+  for (int i = 0; i < N; ++i) {
+    if (!act[i] || state[i] == NALOJA || state[i] == CAIDO) continue;
+    const float dx = x[i] - c.x, dz = z[i] - c.z, d = std::hypot(dx, dz); if (d > raio * 2.5f || std::fabs(y[i] - c.y) > 5.f) continue;
+    const float k = 1.f - d / raio; if (k < 0.12f || guiado[i] || emPaz(x[i], z[i]) || !Percepcao::livre(phys, {c.x, c.y + 0.4f, c.z}, {x[i], y[i] + 1.1f, z[i]})) { assustar(i, c.x, c.z, 7.f); continue; }
+    ferir(i, dano * k * k); const bool leve = k < 0.45f; cair(i, leve, c.x, c.z); batX[i] = x[i]; batZ[i] = z[i]; distVoo[i] = 0; ++n; crime = true; matou |= morto[i];
+    const float v = forca * (0.3f + 0.7f * k), q = v / std::max(d, 0.4f); lancarCorpo(i, ter, {dx * q, std::min(5.f, 1.4f + v * 0.35f), dz * q}); sairDaMalha(i);
+    bus.push({Ev::AtropeloRua, v, float(i)}); // mesma cena de socorro: alguém ajuda e a ambulância vem
+  }
+  if (jogador && crime) w.add(matou ? 2 : 1);
+  return n;
+}
+
 bool Peds::bater(int i, float v, float frente, float lado, float cx, float cz, float meioL, float meioW, bool jogador, const Terrain &ter, Wanted &w, EventBus<> &bus) {
   const float s = lado >= 0 ? 1.f : -1.f;
   // raspão: a lateral do carro só esfrega na pessoa; a força contra ela é quase nada, por mais rápido que ele passe

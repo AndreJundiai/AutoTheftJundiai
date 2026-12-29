@@ -6,7 +6,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aTrovao{0.f}, aTransito{0.f}, aTransVel{0.f}, aMata{0};
+std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aTrovao{0.f}, aExpl{0.f}, aExplT{0.f}, aFogo{0.f}, aTransito{0.f}, aTransVel{0.f}, aMata{0};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPneu{0}, aMoeda{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -44,6 +44,9 @@ void cbEfeitos(void *buf, unsigned int frames) {
   if (aApito.exchange(0.f) > 0) apT = 0;
   static float tro = 0, troT = 99, tr1 = 0, tr2 = 0, tr3 = 0, ts = 0, tsV = 0, ta1 = 0, ta2 = 0, tsF = 0;
   if (const float g = aTrovao.exchange(0.f); g > 0) { tro = g; troT = 0; }
+  static float ex = 0, exT = 99, ex1 = 0, ex2 = 0, exPh = 0, fg = 0, fg1 = 0, fgE = 0;
+  if (const float g = aExpl.exchange(0.f); g > 0) { ex = g; exT = -aExplT.load(); }
+  const float fogoV = aFogo.load(std::memory_order_relaxed);
   static float tosT = 9, tos1 = 0, tos2 = 0; if (aTosse.exchange(0.f) > 0) tosT = 0;
   if (const float b = aBicho.exchange(0.f); b > 0) { bic = int(b); bicT = 0; }
   float *o = static_cast<float *>(buf);
@@ -77,6 +80,16 @@ void cbEfeitos(void *buf, unsigned int frames) {
     if (golT < 0.25f) { // golpe: baque surdo com um estalo curto no começo
       golT += 1.f / RATE; gl += (noise() - gl) * 0.25f;
       s += (std::sin(6.2832f * (95.f - 160.f * golT) * golT) * std::exp(-golT * 22.f) * 0.7f + gl * std::exp(-golT * 70.f) * 1.1f) * gol;
+    }
+    if (exT < 4.f) { // explosão: estalo, soco grave que desce de tom e o ronco que se afasta (perto: mais agudo e seco)
+      exT += 1.f / RATE;
+      if (exT > 0) {
+        const float n = noise(); ex1 += (n - ex1) * (0.05f + 0.5f * ex * std::exp(-exT * 10.f)); ex2 += (n - ex2) * 0.012f; exPh += (34.f + 70.f * std::exp(-exT * 9.f)) / RATE; if (exPh > 1) exPh -= 1;
+        s += std::tanh(ex1 * std::exp(-exT * 6.f) * 3.2f + std::sin(6.2832f * exPh) * std::exp(-exT * 3.6f) * 1.5f + ex2 * 5.f * std::exp(-exT * 1.1f) * std::fmin(1.f, exT * 6.f)) * (0.25f + 0.75f * ex) * ex;
+      }
+    }
+    if (fogoV > 0.01f || fg > 0.001f) { // fogo: sopro grave e estalos
+      fg += (fogoV - fg) * 0.0005f; const float n = noise(); fg1 += (n - fg1) * 0.03f; if (noise() > 0.9993f) fgE = 0.5f + 0.5f * std::fabs(noise()); s += (fg1 * 0.9f + n * fgE * 0.35f) * fg * 0.5f; fgE *= 0.994f;
     }
     if (tirT < 0.5f) { // tiro: estalo seco e o eco abafado
       tirT += 1.f / RATE; const float n = noise(); tl += (n - tl) * (0.1f + 0.5f * tir);
@@ -186,6 +199,8 @@ void ambiente(float pe, bool noite) {
   aPe = pe; aAmb = noite ? 0.03f : 0.055f; aPassaro = noite || pe < 0 ? 0.f : 1.f;
 }
 void chuva(float forca) { aChuva = forca; }
+void explosao(float perto, float atraso) { if (ok && perto > 0) { aExplT = atraso; aExpl = std::fmin(1.f, perto); } }
+void fogo(float forca) { aFogo = std::fmin(1.f, forca); }
 void trovao(float forca) { aTrovao = forca; }
 void transito(float forca, float vel) { aTransito = forca; aTransVel = vel; }
 void mata(float forca) { aMata = forca; }

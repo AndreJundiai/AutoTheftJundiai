@@ -60,7 +60,7 @@ void Objetos::soltar(Physics &p, Streamer &mapa, int k, float vel, EventBus<> &b
   { JPH::BodyLockWrite l(p.sys.GetBodyLockInterface(), v.id);
     if (l.Succeeded()) { JPH::MassProperties m = l.GetBody().GetShape()->GetMassProperties(); m.ScaleToMass(f.massa); l.GetBody().GetMotionProperties()->SetMassProperties(JPH::EAllowedDOFs::All, m); } }
   p.bodies().SetLinearAndAngularVelocity(v.id, Vec3::sZero(), Vec3::sZero());
-  v.uso = CAIDO; v.vida = 100; v.pavio = 0; v.estoura = false; v.vel = {}; ++quebrados; mapa.arrancar(v.x, v.z);
+  v.uso = CAIDO; v.doJogador = false; v.vida = 100; v.pavio = 0; v.estoura = false; v.vel = {}; ++quebrados; mapa.arrancar(v.x, v.z);
   { float hw = 0.3f, hl = 0.3f, h, d; Mobiliario::colisor(Mobiliario::Peca(v.peca), hw, hl, h, d); v.raio = std::max(hw, hl); }
   bus.push({Ev::Quebrou, vel, float(v.peca)});
   if (f.solta >= 1.f) return;
@@ -128,13 +128,14 @@ bool Objetos::golpear(Physics &p, Streamer &mapa, Vector3 pe, float rumo, int go
   if (melhor < 0) return false;
   Vaga &v = vaga[std::size_t(melhor)]; const float massa = Mobiliario::fixacao(Mobiliario::Peca(v.peca)).massa, dv = std::min(6.5f, IMPULSO[golpe] / massa);
   if (v.uso == PRESO) soltar(p, mapa, melhor, 1.f, bus);
+  v.doJogador = true;
   const RVec3 q = p.bodies().GetPosition(v.id);
   p.bodies().AddImpulse(v.id, Vec3(sx, 0.35f, sz) * (dv * massa), q + Vec3(0, golpe == 3 ? 0.35f : 0.75f, 0)); // o chute pega embaixo; soco e empurrão tombam
   const Vec3 nv = p.bodies().GetLinearVelocity(v.id); v.vel = {nv.GetX(), nv.GetY(), nv.GetZ()}; // golpe não conta como pancada: o dano é o da tabela
   machucar(p, melhor, DANO[golpe], bus); return true;
 }
 
-void Objetos::abalar(Physics &p, Streamer &mapa, Vector3 c, float raio, float forca, EventBus<> &bus) {
+void Objetos::abalar(Physics &p, Streamer &mapa, Vector3 c, float raio, float forca, EventBus<> &bus, bool jogador) {
   for (int k = 0; k < N; ++k) {
     Vaga &v = vaga[std::size_t(k)]; if (v.uso != PRESO && v.uso != CAIDO) continue;
     const RVec3 q = p.bodies().GetPosition(v.id); const float dx = float(q.GetX()) - c.x, dy = float(q.GetY()) + 0.4f - c.y, dz = float(q.GetZ()) - c.z, l = std::sqrt(dx * dx + dy * dy + dz * dz);
@@ -144,6 +145,7 @@ void Objetos::abalar(Physics &p, Streamer &mapa, Vector3 c, float raio, float fo
     const float i = 1.f / std::max(l, 0.3f);
     p.bodies().AddLinearVelocity(v.id, Vec3(dx * i, std::max(0.35f, dy * i), dz * i) * vel); p.bodies().AddAngularImpulse(v.id, Vec3(dz * i, frand() - 0.5f, -dx * i) * (f.massa * 0.12f * vel));
     const Vec3 nv = p.bodies().GetLinearVelocity(v.id); v.vel = {nv.GetX(), nv.GetY(), nv.GetZ()};
+    v.doJogador |= jogador;
     if (v.peca == Mobiliario::BARRIL_FOGO) { if (v.pavio <= 0 || v.pavio > 0.7f) v.pavio = 0.25f + 0.45f * frand(); } // em cadeia, um depois do outro
     else if (f.quebra > 0 && vel > f.quebra) despedacar(p, k, bus);
   }
@@ -153,9 +155,9 @@ void Objetos::abalar(Physics &p, Streamer &mapa, Vector3 c, float raio, float fo
   }
 }
 
-bool Objetos::tirarEstouro(Physics &p, Vector3 &onde) {
+bool Objetos::tirarEstouro(Physics &p, Vector3 &onde, bool &jogador) {
   for (int k = 0; k < N; ++k) if (vaga[std::size_t(k)].uso == CAIDO && vaga[std::size_t(k)].estoura) {
-    const RVec3 q = p.bodies().GetCenterOfMassPosition(vaga[std::size_t(k)].id); onde = {float(q.GetX()), float(q.GetY()), float(q.GetZ())}; guardar(p, k); return true;
+    const RVec3 q = p.bodies().GetCenterOfMassPosition(vaga[std::size_t(k)].id); onde = {float(q.GetX()), float(q.GetY()), float(q.GetZ())}; jogador = vaga[std::size_t(k)].doJogador; guardar(p, k); return true;
   }
   return false;
 }
@@ -223,7 +225,7 @@ void Objetos::antesDoPasso(Physics &p, Streamer &mapa, const Batedor *b, int n, 
       float hw, hl, h, d; Mobiliario::colisor(Mobiliario::Peca(v.peca), hw, hl, h, d);
       const Caixa2D c{v.x + v.fx * d, v.z + v.fz * d, v.fx, v.fz, hw, hl};
       if (Caixa2D::folga(b[q].c, c) > vel * dt * 1.6f + 0.04f) continue;
-      const int k = int(&v - vaga.data()); soltar(p, mapa, k, vel, bus);
+      const int k = int(&v - vaga.data()); soltar(p, mapa, k, vel, bus); v.doJogador = b[q].jogador;
       if (f.quebra > 0 && vel > f.quebra) { p.bodies().SetLinearVelocity(v.id, Vec3(b[q].vx, 0, b[q].vz) * 0.6f); despedacar(p, k, bus); }
     }
   }

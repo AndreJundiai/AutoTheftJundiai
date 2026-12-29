@@ -12,6 +12,8 @@ namespace Alloc {
 void install();                // liga o pool e o contador no Jolt (depois de criar o mundo físico)
 std::uint64_t count();         // alocações no SISTEMA (malloc/new) até agora — no laço deve ficar parado
 std::uint64_t driver();        // alocações do driver de vídeo por software (só contadas à parte depois de vigiarDriver)
+/** Enquanto existir, o `new` desta linha também sai da arena (biblioteca que pede memória a cada uso: world/Explosoes). O delete reconhece de onde veio. */
+struct NoPool { NoPool(); ~NoPool(); };
 void vigiarDriver();           // testes: ligar depois do aquecimento (olha a pilha de cada alocação — caro)
 std::uint64_t poolHits();      // pedidos do Jolt atendidos pela arena (reaproveitamento, sem malloc)
 void threadDeFundo();          // chamar no início de uma thread de carregamento: as alocações dela ficam fora da conta do laço

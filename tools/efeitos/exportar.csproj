@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compila só o núcleo do editor do Effekseer (MIT), sem janela, para gravar os .efk do jogo. Uso no começo do Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks><Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><GenerateAssemblyInfo>false</GenerateAssemblyInfo><NoWarn>CS0168;CS0219;CS0162;CS0414;CS0649;CS0067;CS0108;CS0169;SYSLIB0011;NU1701;NU1903</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="$(EffekseerCore)/**/*.cs" Exclude="$(EffekseerCore)/**/AssemblyInfo.cs;$(EffekseerCore)/obj/**;$(EffekseerCore)/bin/**" />
+    <PackageReference Include="IronPython" Version="2.7.12" />
+    <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

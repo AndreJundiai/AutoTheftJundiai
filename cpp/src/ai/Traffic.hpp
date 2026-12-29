@@ -160,6 +160,10 @@ private:
   bool contornar(int i, float largura, bool forcando, float &lado, bool &espera) const;
   int polE = -1; float polT = 0, polRel = 0; // aresta e ponto dela mais perto do alvo da polícia (refeito a cada 0,4 s)
   void soltarDaFaixa(Physics &phys, int i);
+public:
+  /** Onda de choque: joga os carros de perto (quem é da missão fica no roteiro). Devolve quantos. */
+  int abalar(Physics &phys, Vector3 c, float raio, float forca);
+private:
   /** Um quadro de quem está solto ou avariado. true = não roda a IA neste quadro. */
   bool updateSolto(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt);
   std::array<float, N> tFis{}, tQuieto{}, tocou{}, desvX{}, desvZ{}, desvY{}; // tocou: m/s com que o jogador bateu (0 = não)

@@ -275,6 +275,14 @@ bool Policia::golpear(float px, float pz, float rumo, int golpe, Wanted &w, Even
   bus.push({Ev::Golpe, float(golpe), -1.f}); return true;
 }
 
+void Policia::abalar(Vector3 c, float raio, bool jogador, Wanted &w) {
+  for (std::size_t q = 0; q < std::size_t(N); ++q) if (act[q] && acao[q] != CAIDO) {
+    const float dx = x[q] - c.x, dz = z[q] - c.z, d = std::hypot(dx, dz); if (d > 45.f) continue;
+    if (jogador) { w.flagrante = true; hostil = 25.f; }
+    if (d < raio * 0.75f) { acao[q] = CAIDO; t[q] = 0; vel[q] = 0; yaw[q] = std::atan2(-dx, -dz); }
+  }
+}
+
 void Policia::encerrar(Wanted &w, Traffic &tr, Physics &phys) {
   for (int k = 0; k < N; ++k) if (act[std::size_t(k)]) sair(k, tr);
   for (int &b : bloq) { if (b >= 0 && tr.act[std::size_t(b)]) tr.liberar(phys, b); b = -1; }

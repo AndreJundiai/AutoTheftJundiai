@@ -92,12 +92,14 @@ static void *sysAlloc(std::size_t n, std::size_t align = 16) {
 }
 
 // ---------------- operator new global (contado) ----------------
-void *operator new(std::size_t n) { if (void *p = sysAlloc(n)) return p; throw std::bad_alloc(); }
-void *operator new[](std::size_t n) { if (void *p = sysAlloc(n)) return p; throw std::bad_alloc(); }
-void operator delete(void *p) noexcept { std::free(p); }
-void operator delete[](void *p) noexcept { std::free(p); }
-void operator delete(void *p, std::size_t) noexcept { std::free(p); }
-void operator delete[](void *p, std::size_t) noexcept { std::free(p); }
+static thread_local int tNoPool = 0; // dentro de um Alloc::NoPool: o new também sai da arena
+static void *arenaNew(std::size_t n); static bool arenaFree(void *p);
+void *operator new(std::size_t n) { if (tNoPool) if (void *p = arenaNew(n)) return p; if (void *p = sysAlloc(n)) return p; throw std::bad_alloc(); }
+void *operator new[](std::size_t n) { if (tNoPool) if (void *p = arenaNew(n)) return p; if (void *p = sysAlloc(n)) return p; throw std::bad_alloc(); }
+void operator delete(void *p) noexcept { if (!arenaFree(p)) std::free(p); }
+void operator delete[](void *p) noexcept { if (!arenaFree(p)) std::free(p); }
+void operator delete(void *p, std::size_t) noexcept { if (!arenaFree(p)) std::free(p); }
+void operator delete[](void *p, std::size_t) noexcept { if (!arenaFree(p)) std::free(p); }
 
 // ---------------- pool do Jolt (arena + listas livres por classe de tamanho) ----------------
 namespace {
@@ -114,7 +116,8 @@ struct Pool {
 } gPool;
 inline int classOf(std::size_t n) { int c = MIN_SHIFT; while ((std::size_t(1) << c) < n) ++c; return c - MIN_SHIFT; }
 
-void *poolAlloc(std::size_t n) {
+// um bloco da arena, ou nulo se for grande demais ou ela estiver cheia
+void *daArena(std::size_t n) {
   const int c = classOf(n ? n : 1);
   // threads de carregamento (formas de colisão dos prédios etc.) vão direto ao sistema: não gastam a arena, que fica
   // só para o laço do jogo. Antes o mapa esgotava a arena e, depois, a física no laço caía no malloc (teste intermitente).
@@ -125,6 +128,10 @@ void *poolAlloc(std::size_t n) {
     else { const std::size_t sz = HDR + (std::size_t(1) << (c + MIN_SHIFT)); if (gPool.used + sz <= ARENA) { blk = gPool.arena + gPool.used; gPool.used += sz; } }
     if (blk) { *reinterpret_cast<std::uint32_t *>(blk) = std::uint32_t(c); ++gPoolHits; return blk + HDR; }
   }
+  return nullptr;
+}
+void *poolAlloc(std::size_t n) {
+  if (void *p = daArena(n)) return p;
   // grande demais ou arena cheia: vai ao sistema (contado — não deve acontecer no laço)
   unsigned char *blk = static_cast<unsigned char *>(sysAlloc(HDR + n, HDR));
   *reinterpret_cast<std::uint32_t *>(blk) = BIG;
@@ -155,7 +162,12 @@ void *joltAlignedAlloc(std::size_t n, std::size_t a) { return a <= HDR ? poolAll
 void joltAlignedFree(void *p) { poolFree(p); }
 }
 
+static void *arenaNew(std::size_t n) { return gPool.arena ? daArena(n) : nullptr; }
+static bool arenaFree(void *p) { auto *b = static_cast<unsigned char *>(p); if (!gPool.arena || b < gPool.arena || b >= gPool.arena + ARENA) return false; poolFree(p); return true; }
+
 namespace Alloc {
+NoPool::NoPool() { ++tNoPool; }
+NoPool::~NoPool() { --tNoPool; }
 void install() {
   if (!gPool.arena) gPool.arena = static_cast<unsigned char *>(alignedAlloc(HDR, ARENA)); // a ÚNICA reserva grande
   JPH::Allocate = joltAlloc; JPH::Reallocate = joltRealloc; JPH::Free = joltFree;
