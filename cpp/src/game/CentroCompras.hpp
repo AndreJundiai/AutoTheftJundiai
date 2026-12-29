@@ -15,11 +15,16 @@ class Streamer; class Multidao;
  */
 class CentroCompras {
 public:
-  enum Dono : int { P_BALCAO = 30, P_MONTAR, P_MAPA };
-  static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= SalaCinema::P_OPCOES; }
-  enum Pedido : int { SEM, FAZENDO, PRONTO, BANDEJA, COMENDO };
+  enum Dono : int { P_BALCAO = 30, P_MONTAR, P_MAPA, P_ELEVADOR = 39 };
+  static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= Estacionamento::P_MANOBRISTA; }
+  enum Pedido : int { SEM, FAZENDO, PRONTO, BANDEJA, COMENDO, MESA /* esperando o bip tocar */ };
   static constexpr float PRAZO = 14.f; // s para sair andando depois de expulso
-  SalaCinema cine; Estacionamento patio; float movimento(const Vivo &v) const /* 0..1 */; float almoco(int dia) const { return dia == diaAlmoco ? gastoAlmoco : 0.f; } // R$ em comida hoje, de segunda a sexta, das 12h às 14h
+  SalaCinema cine; std::array<Estacionamento, 2> patios; /* um por shopping */ Estacionamento &patio() { return patios[std::size_t(qPatio)]; } const Estacionamento &patio() const { return patios[std::size_t(qPatio)]; } // o mais perto do jogador
+  /** Os dois estacionamentos, e o que eles pedem: polícia, táxi, elevador. */
+  void estacionar(float dt, Vivo &v, Vehicle *const *cars, int n, int dirige, const Vector3 &olho, bool fraco); bool pedeTaxi = false;
+  /** Este ponto está na garagem embaixo de um shopping? `y`: altura do piso dela ali. */
+  bool naGaragem(const Vector3 &p, float *y = nullptr) const; /** Onde o carro ficou (nulo = em nenhum shopping). */ const char *vagaDoCarro(int carro) const { for (const Estacionamento &e : patios) if (e.ok() && e.carro >= 0 && e.carro == carro && *e.nomeDaVaga()) return e.nomeDaVaga(); return nullptr; }
+  float movimento(int q, const Vivo &v) const /* 0..1 */; float almoco(int dia) const { return dia == diaAlmoco ? gastoAlmoco : 0.f; } // R$ em comida hoje, de segunda a sexta, das 12h às 14h
   DadosShopping dados; Salas gente; // só as pessoas: a planta é do mapa
   bool carregar(const std::string &arquivo); void criar(const Shader &mundo, Multidao *md, const std::string &pastaSom, const std::string &pastaCinema); void descarregar(Physics &phys);
   /** Uma vez por segundo: os shoppings que o mapa já montou. */
@@ -37,7 +42,7 @@ public:
   const char *nome() const { return dentro ? dados.centro[std::size_t(centro)].nome.c_str() : nullptr; } const char *nomeAndar() const { return dados.centro[std::size_t(centro)].andares[std::size_t(andar)].nome.c_str(); }
   // o jogo lê e limpa. pedeLevar: escurece um instante e chama `chegar` (elevador, ou o guarda levando à porta)
   bool pedeLevar = false, pedeRoupa = false; int estrela = 0; void chegar(Vivo &v);
-  bool dentro = false, ativo = false, sentado = false, coroa = false; int centro = 1, andar = 0, presentes = 0; float rapido = 0 /* s correndo mais */;
+  bool dentro = false, ativo = false, sentado = false, coroa = false; int centro = 1, andar = 0, presentes = 0; float rapido = 0 /* s correndo mais */, perfume = 0 /* min do jogo cheirando bem */;
   // para os testes
   int pedido = SEM, nivel = 0 /* 0 tranquilo, 1 avisado, 2 acompanhado, 3 expulso */, vendas = 0, visitas = 0;
   struct Lugar { bool ok = false; float x = 0, y = 0, z = 0, yaw = 0; Moldura f{}; std::shared_ptr<const Planta> planta; }; std::array<Lugar, 2> lugar; // a porta e a moldura da planta
@@ -47,7 +52,7 @@ public:
 private:
   static constexpr float ROLANTE_POR_S = 0.87f / PlantaShopping::DEGRAU; // degraus por segundo
   enum Rumo : std::uint8_t { PASSEIA, SAINDO }; // só o público
-  struct Barreira { JPH::BodyID corpo; bool fechada = false; float x = 0, y = 0, z = 0, abre = 0, desce = 0, disse = 0; }; std::array<Barreira, 2> barreira;
+  struct Barreira { JPH::BodyID corpo; bool fechada = false; float x = 0, y = 0, z = 0, abre = 0, desce = 0, disse = 0; }; std::array<Barreira, 2> barreira, descida; /* grade da porta e a da escada, na garagem */ int qPatio = 1, procura = 0 /* estrelas */;
   std::array<std::uint8_t, Salas::N> rumo{}; std::array<float, Salas::N> fica{};
   float correndo = 0, calmo = 0, tPedido = 0, tFala = 4, tSom = 25, tChega = 0, tProvoca = 9, tGuarda = 0, tempo = 0, comeu = 0, vidaComida = 0, fechou = 0; int senha = 41, escolhas[3]{}, passo = 0, diaRaspou = -1, diaVisto = -1; unsigned rng = 9176; int vez = 0;
   Mesh degraus{}, bandeja{}, folha{}, grade{}, cortina{}; Material mat{}; Tocador musica, voz; std::string pasta; Vector3 destinoP{}; float destinoYaw = 0;
@@ -55,6 +60,6 @@ private:
   bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void encher(Vivo &v, int limite); void sentarEm(const Planta::Posto &g, Vivo &v); bool naSala(int q, const Local &c) const; void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);
   const DadosShopping::Loja *naVaga(int n) const; int postoLivre(std::uint8_t papel, float y); int destino(float y); int alvoDePublico(const Vivo &v) const; void falar(int i, int tipo, float seg); void dizer(int i, const char *t, float seg);
   void publico(float dt, Vivo &v); void vigiar(float dt, const FrameInput &in, Vivo &v); void ofensa(int peso, Vivo &v); int guardaPerto(const Vector3 &p) const; int pessoaPerto(const Vector3 &p) const; void refeicao(float dt, Vivo &v);
-  void balcao(int n, Vivo &v); void montar(Vivo &v); void comprar(const DadosShopping::Loja &l, int i, Vivo &v); void pronto(Vivo &v, const DadosShopping::Item &i); int donoDaVaga(int n) const;
-  float gastoAlmoco = 0; int diaAlmoco = -1; int comprada = -1; DadosShopping::Item prato; bool garcom = false; int vagaPedido = -1;
+  void elevador(int q, Vivo &v); void irDeElevador(int q, int para, Vivo &v); const Planta::Posto *garcomDa(int n) const; void balcao(int n, Vivo &v); void montar(Vivo &v); void comprar(const DadosShopping::Loja &l, int i, Vivo &v); void pronto(Vivo &v, const DadosShopping::Item &i); int donoDaVaga(int n) const;
+  float gastoAlmoco = 0, tMesa = 0; int alguemPerto(const Vector3 &p, float raio); int diaAlmoco = -1; int comprada = -1; DadosShopping::Item prato; bool garcom = false; int vagaPedido = -1;
 };

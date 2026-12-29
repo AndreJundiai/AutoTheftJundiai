@@ -35,8 +35,10 @@ public:
   /** Piso plano dentro de um prédio aberto do mapa (shopping): retângulo com origem (x, z), `e` ao longo da fachada e `i` para dentro. */
   struct Plato { float x = 0, z = 0, ex = 1, ez = 0, ix = 0, iz = 1, u0 = 0, u1 = 0, v0 = 0, v1 = 0, y = 0;
     bool dentro(float px, float pz, float folga = 0) const { const float dx = px - x, dz = pz - z, u = dx * ex + dz * ez, v = dx * ix + dz * iz; return u > u0 - folga && u < u1 + folga && v > v0 - folga && v < v1 + folga; } };
-  /** Registra o piso `k` (0 ou 1; sempre o mesmo lugar para o mesmo prédio, então pode repetir quando o bloco volta). */
+  /** Registra o piso `k` (0 e 1: os dois shoppings; 2 e 3: a sala de cinema deles; sempre o mesmo lugar para o mesmo prédio, então pode repetir quando o bloco volta). */
   void aplainar(int k, const Plato &p) { if (!(platos.load(std::memory_order_acquire) & (1 << k))) { plato[std::size_t(k)] = p; platos.fetch_or(1 << k, std::memory_order_release); } }
+  /** Piso de prédio aberto já registrado (nulo = ainda não). */
+  const Plato *piso(int k) const { return platos.load(std::memory_order_acquire) >> k & 1 ? &plato[std::size_t(k)] : nullptr; }
   /** Piso em rampa suave (pátio do shopping): grade de alturas sobre um retângulo; `v` do Plato cresce para dentro do prédio. */
   struct Rampa { Plato area; int nu = 0, nv = 0; std::vector<float> h;
     /** Altura em s, t = 0..1 ao longo de u e de v, pelos mesmos dois triângulos do desenho. */
@@ -64,7 +66,7 @@ private:
   DomPose plano;
   std::atomic<bool> planoOn{false};
   Cava cava; std::atomic<bool> cavaOn{false};
-  std::array<std::shared_ptr<const Rampa>, 2> rampaDona; std::array<std::atomic<const Rampa *>, 2> rampa{}; std::array<Plato, 2> plato{}; std::atomic<int> platos{0};
+  std::array<std::shared_ptr<const Rampa>, 2> rampaDona; std::array<std::atomic<const Rampa *>, 2> rampa{}; std::array<Plato, 4> plato{}; std::atomic<int> platos{0};
   std::atomic<const CityGenerator *> cidade{nullptr};
   bool loadTile(int x, int y);
 };

@@ -1,3 +1,4 @@
+#include "world/GaragemShopping.hpp"
 #include "game/Estacionamento.hpp"
 #include "audio/Som.hpp"
 #include "render/Multidao.hpp"
@@ -25,10 +26,10 @@ void cubo(MeshData &m, Vector3 a, Vector3 b, Color c, float mt = Mat::LISO) {
 
 void Estacionamento::criar(const Shader &mundo, const Multidao *m) {
   md = m; mat = LoadMaterialDefault(); mat.shader = mundo;
-  MeshData b; constexpr float comp = 2 * Patio::VAO - 0.25f; for (int k = 0; k < 6; ++k) cubo(b, {comp * float(k) / 6.f, -0.05f, -0.03f}, {comp * float(k + 1) / 6.f, 0.05f, 0.03f}, k % 2 ? Color{206, 40, 36, 255} : Color{238, 238, 234, 255}); barra = b.upload();
-  guarda = md ? md->indice("tipo_policial_m") : -1;
+  MeshData b; constexpr float comp = 2 * Patio::VAO - 0.25f; for (int k = 0; k < 6; ++k) cubo(b, {comp * float(k) / 6.f, -0.05f, -0.03f}, {comp * float(k + 1) / 6.f, 0.05f, 0.03f}, k % 2 ? Color{206, 40, 36, 255} : Color{238, 238, 234, 255}); barra = b.upload(); { MeshData q; cubo(q, {-2.6f, -1.68f, -0.04f}, {2.6f, 1.68f, 0.04f}, Color{44, 46, 50, 255}); portao = q.upload(); }
+  guarda = md ? md->indice("tipo_policial_m") : -1; manob = md ? md->indice("tiao") : -1;
 }
-void Estacionamento::descarregar(Physics &phys) { for (Braco &b : braco) tirar(phys, b.corpo); for (Parado &p : parado) tirar(phys, p.corpo); tirar(phys, fila.corpo); if (barra.vertexCount) UnloadMesh(barra); barra = {}; if (mat.maps) MemFree(mat.maps); mat = {}; patio.reset(); }
+void Estacionamento::descarregar(Physics &phys) { for (Braco &b : braco) tirar(phys, b.corpo); for (Parado &p : parado) tirar(phys, p.corpo); tirar(phys, fila.corpo); if (barra.vertexCount) UnloadMesh(barra); barra = {}; if (portao.vertexCount) UnloadMesh(portao); portao = {}; if (mat.maps) MemFree(mat.maps); mat = {}; patio.reset(); }
 
 void Estacionamento::lugar(std::shared_ptr<const Patio> p, const DadosShopping::PatioDados *dd, Physics &phys) {
   if (p == patio) return; esvaziar(phys); patio = std::move(p); d = dd; noPortao = -1; fila.fase = 0; tTroca = 0; repor = patio && carro >= 0 && vaga >= 0; if (!patio) { for (Braco &b : braco) if (!b.corpo.IsInvalid()) por(phys, b.corpo, 0, -200, 0, 0); return; }
@@ -36,7 +37,7 @@ void Estacionamento::lugar(std::shared_ptr<const Patio> p, const DadosShopping::
 }
 void Estacionamento::corpoDaBarra(int k, Physics &phys) {
   Braco &b = braco[std::size_t(k)]; const bool fora = b.ang > 0.45f || b.quebradaAte > 0; if (fora == b.corpoFora || !patio) return; b.corpoFora = fora;
-  const float a = patio->centroCancela(k), w = Patio::CANCELA; const Vector3 q = patio->p(a, w, patio->alto(a, w) + (fora ? -ESCONDE : 0.65f)); por(phys, b.corpo, q.x, q.y, q.z, patio->rumo(0, 1));
+  const float a = patio->centroCancela(k), w = patio->cancela; const Vector3 q = patio->p(a, w, patio->alto(a, w) + (fora ? -ESCONDE : 0.65f)); por(phys, b.corpo, q.x, q.y, q.z, patio->rumo(0, 1));
 }
 bool Estacionamento::vagaCheia(int i, Vehicle *const *cars, int n, Physics &phys) const {
   const Patio::Vaga &g = patio->vagas[std::size_t(i)]; for (const Parado &p : parado) if (p.vaga == i) return true;
@@ -62,7 +63,7 @@ bool Estacionamento::liberado(float r) const { return tiquete.ativo && (tarifa(r
 void Estacionamento::update(float dt, Vivo &v, Vehicle *const *cars, int n, int dirige, const Vector3 &olho, float movimento, float almoco, const DadosShopping &dados, bool fraco) {
   relogio = v.relogio(); almocou = almoco; if (tiquete.pagoEm >= 0) tiquete.real += dt; buzina = std::max(0.f, buzina - dt); tAviso = std::max(0.f, tAviso - dt); fase += dt; baloes.update(dt); if (!patio || !d) return;
   if (repor && dirige != carro) { repor = false; if (carro < n && vaga < int(patio->vagas.size())) { const Patio::Vaga &g = patio->vagas[std::size_t(vaga)]; cars[carro]->teleport(v.phys, g.x, g.y + 0.8f, g.z, g.yaw); } } // jogo salvo: o carro continua na vaga
-  const Vector3 pj = dirige >= 0 ? cars[dirige]->position(v.phys) : v.player.position(); float a, w; patio->local(olho.x, olho.z, a, w); const float longe = std::max({-a, a - patio->L, -w, w - Patio::FUNDO, 0.f});
+  const Vector3 pj = dirige >= 0 ? cars[dirige]->position(v.phys) : v.player.position(); float a, w; patio->local(olho.x, olho.z, a, w); const float longe = std::max({-a, a - patio->L, -w, w - patio->fundo, 0.f});
   if (longe > VE) { if (parado[0].vaga >= 0 || fila.fase) esvaziar(v.phys); tTroca = 0; } else if ((tTroca -= dt) <= 0) { // chega e sai carro longe dos olhos
     const bool cheio = tTroca > -1.f && parado[0].vaga >= 0; tTroca = 12.f; const int N = int(patio->vagas.size()), quer = std::clamp(int(movimento * float(fraco ? 8 : PARADOS)), 2, fraco ? 8 : PARADOS);
     for (int i = 0; i < PARADOS; ++i) { Parado &p = parado[std::size_t(i)]; const auto perto = [&](int g) { const Patio::Vaga &q = patio->vagas[std::size_t(g)]; return std::hypot(q.x - pj.x, q.z - pj.z) < 34.f; };
@@ -74,12 +75,13 @@ void Estacionamento::update(float dt, Vivo &v, Vehicle *const *cars, int n, int 
   if (dirigia >= 0 && dirige < 0 && !cars[dirigia]->tombada) { const Vector3 c = cars[dirigia]->position(v.phys); if (patio->dentro(c.x, c.z)) { carro = dirigia; vaga = -1; float bd = 1.9f; for (int i = 0; i < int(patio->vagas.size()); ++i) { const Patio::Vaga &g = patio->vagas[std::size_t(i)]; if (const float q = std::hypot(c.x - g.x, c.z - g.z); q < bd) { bd = q; vaga = i; } }
       char b[150]; if (vaga >= 0) { const auto t = patio->vagas[std::size_t(vaga)].tipo; const bool errada = t == Patio::PCD || t == Patio::IDOSO; std::snprintf(b, sizeof b, errada ? "Guarda: \"Essa vaga é reservada, hein? Estou de olho.\" (Meu carro: %s)" : "Meu carro: %s. Está anotado no celular.", nomeDaVaga()); v.avisar(b, 5.f); } else v.avisar("Guarda: \"Aí não é vaga, não!\"", 4.f); v.salvar = true; } }
   dirigia = dirige;
+  if (buscar >= 0 && buscar < n) { const Patio::Ponto &g = patio->entrega; cars[buscar]->teleport(v.phys, g.x, g.y + 0.8f, g.z, patio->rumo(0, -1)); vaga = -1; buscar = -1; }
   // lava-rápido
   if (tLava >= 0 && (tLava += dt) > 4.f) { tLava = -1; ++lavagens; const auto &F = dados.falas[DadosShopping::F_LAVA]; v.avisar(F[std::size_t(dita++) % F.size()].c_str(), 5.f); }
 }
 
 void Estacionamento::cancelas(float dt, Vivo &v, Vehicle *const *cars, int n, int dirige, const DadosShopping &dados) {
-  (void)n; noPortao = -1; naLava = 0; bool preso = false; const float A = Patio::CANCELA; float vel = 0, meio = 0, rumoW = 0;
+  (void)n; noPortao = -1; naLava = 0; bool preso = false; const float A = patio->cancela; float vel = 0, meio = 0, rumoW = 0;
   if (dirige >= 0) { Vehicle &c = *cars[dirige]; tipoAtual = c.type; const Vector3 p = c.position(v.phys), f = c.forward(v.phys); patio->local(p.x, p.z, ja, jaw); vel = c.speed(v.phys); meio = carSpec(c.type).halfL; rumoW = -(f.x * patio->f.ix + f.z * patio->f.iz) * (vel < 0 ? -1.f : 1.f); // rumoW > 0: vai para dentro do pátio
     { float la, lw; patio->local(patio->lava.x, patio->lava.z, la, lw); naLava = std::fabs(ja - la) < 1.6f && std::fabs(jaw - lw) < 1.9f && std::fabs(vel) < 1.f && !duasRodas(c.type); } }
   for (int k = 0; k < 2; ++k) {
@@ -93,7 +95,7 @@ void Estacionamento::cancelas(float dt, Vivo &v, Vehicle *const *cars, int n, in
     }
     if (k == 1 && noPortao == 1) { if (liberado(relogio) || b.quebradaAte > 0) b.abre = true; else { preso = !b.abre; if (tAviso <= 0 && !b.abre) { tAviso = 9.f; char t[150]; std::snprintf(t, sizeof t, tiquete.ativo ? "Tíquete não pago: R$ %.0f. Pague no totem PAGUE AQUI." : "Sem tíquete: R$ %.0f. Pague no totem PAGUE AQUI.", double(devido(relogio))); v.avisar(t, 5.f); } } }
     const bool passou = naFaixa && ate < -(meio + 0.5f), sumiu = !naFaixa || ate > meio + 9.f; const bool vaiFila = k == 1 && fila.fase == 3;
-    if (b.abre && (passou || sumiu) && !vaiFila) { b.abre = false; if (k == 1 && passou) { ++saidas; tiquete = {}; carro = vaga = -1; v.avisar("Boa viagem! Volte sempre ao Míni Shopping.", 3.5f); v.salvar = true; } }
+    if (b.abre && (passou || sumiu) && !vaiFila) { b.abre = false; if (k == 1 && passou) { ++saidas; tiquete = {}; carro = vaga = -1; { char t[96]; std::snprintf(t, sizeof t, "Boa viagem! Volte sempre ao %s.", dados.centro[&dados.centro[0].patio == d ? 0 : 1].nome.c_str()); v.avisar(t, 3.5f); } v.salvar = true; } }
     b.ang += std::clamp((b.abre || vaiFila ? 1.f : 0.f) - b.ang, -dt * 1.1f, dt * 1.6f); corpoDaBarra(k, v.phys);
   }
   atras(dt, v, preso, dados);
@@ -104,9 +106,9 @@ void Estacionamento::atras(float dt, Vivo &v, bool preso, const DadosShopping &d
   Fila &f = fila; tEspera = preso ? tEspera + dt : 0; const float L = patio->L, a1 = L - 3.f, curva = 2.6f, w1 = 19.f;
   if (!f.fase) { if (tEspera < 4.f) return; f = {1, 0, 0, 0, 0, 0, 0, TIPOS[sorte() % 5u], CORES[sorte() % 8u], f.corpo}; if (f.corpo.IsInvalid()) f.corpo = caixa(v.phys, 0.92f, 0.7f, 2.15f); }
   // caminho: pela faixa de trás até a ponta, curva e fila da saída
-  const float reta = 13.f - curva, arco = curva * PI * 0.5f; const auto onde = [&](float s, float &a, float &w, float &da, float &dw) { if (s < reta) { a = a1 - 13.f + s; w = w1; da = 1; dw = 0; } else if (s < reta + arco) { const float g = (s - reta) / curva; a = a1 - curva + curva * std::sin(g); w = w1 - curva + curva * std::cos(g); da = std::cos(g); dw = -std::sin(g); } else { a = a1; w = w1 - curva - (s - reta - arco); da = 0; dw = -1; } };
+  const bool cob = patio->coberto; const float reta = 13.f - curva, arco = curva * PI * 0.5f, vai = reta + arco + (w1 - curva); const auto onde = [&](float s, float &a, float &w, float &da, float &dw) { if (cob) { a = patio->meio[1]; w = patio->cancela + 26.f - s; da = 0; dw = -1; } /* garagem: a pista da saída é reta */ else if (s < reta) { a = a1 - 13.f + s; w = w1; da = 1; dw = 0; } else if (s < reta + arco) { const float g = (s - reta) / curva; a = a1 - curva + curva * std::sin(g); w = w1 - curva + curva * std::cos(g); da = std::cos(g); dw = -std::sin(g); } else { a = a1; w = w1 - curva - (s - reta - arco); da = 0; dw = -1; } };
   const Vector3 pj = v.player.position(); float pa, pw; patio->local(pj.x, pj.z, pa, pw); const bool noCarro = dirigia >= 0 && noPortao >= 0;
-  const float para = noCarro || preso ? reta + arco + (w1 - curva) - (jaw + 5.6f) : reta + arco + (w1 - curva) - (Patio::CANCELA + 2.9f); float alvo = para;
+  const float zero = cob ? patio->cancela + 26.f : vai /* s em que w = 0 */, para = zero - (noCarro || preso ? jaw + 5.6f : patio->cancela + 2.9f); float alvo = para;
   if (f.fase == 3) alvo = 1e9f; else if (f.fase == 2 && !preso) { if ((f.t += dt) > 3.f) { f.fase = 3; f.t = 0; } } else if (f.fase == 2) f.t = 0;
   float a, w, da, dw; onde(f.s, a, w, da, dw); { const float x = pa - a, y = pw - w, fr = x * da + y * dw, la = std::fabs(x * dw - y * da); if (dirigia < 0 && fr > 0 && fr < 5.5f && la < 1.6f) alvo = f.s; } // alguém a pé na frente: espera
   { const float x = ja - a, y = jaw - w, fr = x * da + y * dw, la = std::fabs(x * dw - y * da); if (dirigia >= 0 && fr > 0 && fr < 6.f && la < 2.f) alvo = std::min(alvo, f.s); }
@@ -128,40 +130,48 @@ bool Estacionamento::acaoNoCarro(Vivo &v) {
 }
 bool Estacionamento::acao(Vivo &v) {
   if (!patio || !d) return false; const Vector3 p = v.player.position(); if (std::hypot(p.x - patio->taxi.x, p.z - patio->taxi.z) < 1.8f) { pedeTaxi = true; return true; }
-  if (std::hypot(p.x - patio->totem.x, p.z - patio->totem.z) > 1.7f) return false; char b[400]; const float r = v.relogio(), deve = devido(r);
+  if (patio->elevador.x < Patio::LONGE && std::fabs(p.y - patio->elevador.y) < 1.5f && std::hypot(p.x - patio->elevador.x, p.z - patio->elevador.z) < 1.5f) { pedeElevador = true; return true; }
+  if (const Patio::Ponto &m = patio->manobrista; std::fabs(p.y - m.y) < 1.5f && std::hypot(p.x - m.x, p.z - m.z) < 1.9f) { if (carro < 0 || vaga < 0) { v.avisar("Manobrista: \"Não tem carro do senhor aqui embaixo. Eu lembraria.\"", 4.f); return true; } char t[120]; std::snprintf(t, sizeof t, "Seu carro está na %s. Quer que eu traga até a saída?", nomeDaVaga()); v.painel.abrir(P_MANOBRISTA, "Manobrista", t); std::snprintf(t, sizeof t, "Buscar o carro · R$ %.0f", double(d->manobrista)); v.painel.botao(1, t, v.dinheiro >= d->manobrista); return true; }
+  if (!noTotem(p)) return false; char b[400]; const float r = v.relogio(), deve = devido(r);
   if (!tiquete.ativo) { v.painel.abrir(P_TOTEM, "Totem de pagamento", "Você não tem tíquete. Se perdeu, ou entrou sem pegar, dá para resolver aqui."); std::snprintf(b, sizeof b, "Tíquete perdido · R$ %.0f", double(deve)); v.painel.botao(2, b, v.dinheiro >= deve); return true; }
   const int min = int((r - tiquete.entrou) * 60.f + 0.5f); const bool almoco = d->almoco > 0 && almocou >= d->almoco;
   std::snprintf(b, sizeof b, "Entrada: %02d:%02d. Tempo: %d h %02d min. %s", int(std::fmod(tiquete.entrou, 24.f)), int(tiquete.entrou * 60.f) % 60, min / 60, min % 60, almoco ? "Almoço no shopping: estacionamento grátis hoje!" : deve <= 0 && tiquete.pagoEm < 0 ? "Ainda está no tempo grátis." : deve <= 0 ? "Já está pago." : tiquete.moto ? "Tarifa de moto." : "Tarifa de carro.");
   v.painel.abrir(P_TOTEM, "Totem de pagamento", b); if (deve > 0) { std::snprintf(b, sizeof b, "Pagar · R$ %.0f", double(deve)); v.painel.botao(1, b, v.dinheiro >= deve); } else v.painel.botao(3, tiquete.pagoEm >= 0 && !liberado(r) ? "Renovar o tempo de saída" : "Está certo"); return true;
 }
 void Estacionamento::escolha(int op, Vivo &v, const DadosShopping &dados) {
-  const int quem = v.painel.dono; v.painel.fechar(); if (!d) return; char b[150]; const float r = v.relogio(); (void)dados;
+  const int quem = v.painel.dono; v.painel.fechar(); if (!d) return; char b[150]; const float r = v.relogio(); if (quem == P_MANOBRISTA) { if (op == 1 && carro >= 0 && v.dinheiro >= d->manobrista) { v.dinheiro -= d->manobrista; Som::dinheiro(false); buscar = carro; const auto &F = dados.falas[DadosShopping::F_MANOBRISTA]; std::snprintf(b, sizeof b, "Manobrista: \"%s\"", F[std::size_t(dita++) % F.size()].c_str()); v.avisar(b, 5.f); v.salvar = true; } return; }
   if (quem == P_LAVA) { if (op == 1 && v.dinheiro >= d->lavagem) { v.dinheiro -= d->lavagem; Som::dinheiro(false); tLava = 0; v.salvar = true; } return; }
   const float deve = devido(r); if (op == 3) { if (tiquete.pagoEm >= 0) { tiquete.pagoEm = r; tiquete.real = 0; } return; } if (v.dinheiro < deve) return;
   if (op == 2) tiquete = {true, false, r, -1, 0, 0}; v.dinheiro -= deve; tiquete.pago += deve; tiquete.pagoEm = r; tiquete.real = 0; Som::dinheiro(false); v.salvar = true;
   std::snprintf(b, sizeof b, "Pago! Você tem %.0f minutos para sair.%s%s", double(d->saida), vaga >= 0 ? " Meu carro: " : "", nomeDaVaga()); v.avisar(b, 5.f);
 }
+bool Estacionamento::noTotem(const Vector3 &p) const { for (const Patio::Ponto *t : {&patio->totem, &patio->totem2}) if (std::fabs(p.y - t->y) < 2.f && std::hypot(p.x - t->x, p.z - t->z) < 1.7f) return true; return false; }
 const char *Estacionamento::dica(const Vector3 &p, bool dirigindo) const {
   if (!patio) return nullptr;
   if (dirigindo) return noPortao == 0 && !braco[0].abre && !braco[0].quebradaAte ? "[E] Pegar o tíquete" : noPortao == 1 && !braco[1].abre && !braco[1].quebradaAte ? "Pague no totem para a cancela abrir" : naLava && tLava < 0 ? "[E] Lavar o carro" : nullptr;
-  return std::hypot(p.x - patio->totem.x, p.z - patio->totem.z) < 1.7f ? "[E] Pagar o estacionamento" : std::hypot(p.x - patio->taxi.x, p.z - patio->taxi.z) < 1.8f ? "[E] Chamar um táxi" : nullptr;
+  if (patio->coberto && std::fabs(p.y - patio->elevador.y) < 1.5f) { if (std::hypot(p.x - patio->elevador.x, p.z - patio->elevador.z) < 1.5f) return "[E] subir de elevador"; if (std::hypot(p.x - patio->manobrista.x, p.z - patio->manobrista.z) < 1.9f) return "[E] falar com o manobrista"; }
+  return noTotem(p) ? "[E] Pagar o estacionamento" : std::hypot(p.x - patio->taxi.x, p.z - patio->taxi.z) < 1.8f ? "[E] Chamar um táxi" : nullptr;
 }
 
 // ---------------------------------------------------------------- desenho
 void Estacionamento::desenhar(const Camera3D &cam, const Font &fonte) {
-  (void)fonte; if (!patio) return; float ca = 0, cw = 0; patio->local(cam.position.x, cam.position.z, ca, cw); if (std::max({-ca, ca - patio->L, -cw, cw - Patio::FUNDO}) > VE) return;
+  (void)fonte; if (!patio) return; float ca = 0, cw = 0; patio->local(cam.position.x, cam.position.z, ca, cw); if (std::max({-ca, ca - patio->L, -cw, cw - patio->fundo}) > VE) return;
+  if (patio->coberto && patio->dentro(cam.position.x, cam.position.z) && cam.position.y > patio->alto(ca, cw) + GaragemShopping::ALTO + 0.4f) return; // a câmera está nos andares de cima: a laje tapa tudo
   const Vector3 olha = Vector3Normalize(Vector3Subtract(cam.target, cam.position)); const auto ve = [&](float x, float y, float z, float r) { const Vector3 q = Vector3Subtract({x, y, z}, cam.position); return Vector3DotProduct(q, olha) > -r; }; // atrás da câmera não se desenha
-  for (int k = 0; k < 2; ++k) { const Braco &b = braco[std::size_t(k)]; const float a = patio->centroCancela(k) - Patio::VAO, w = Patio::CANCELA; const Vector3 q = patio->p(a, w, patio->alto(a, w) + (b.quebradaAte > 0 ? 0.08f : 0.95f)); if (!ve(q.x, q.y, q.z, 4.f)) continue;
+  for (int k = 0; k < 2; ++k) { const Braco &b = braco[std::size_t(k)]; const float a = patio->centroCancela(k) - Patio::VAO, w = patio->cancela; const Vector3 q = patio->p(a, w, patio->alto(a, w) + (b.quebradaAte > 0 ? 0.08f : 0.95f)); if (!ve(q.x, q.y, q.z, 4.f)) continue;
     const float y = patio->rumo(1, 0) - PI * 0.5f, c = b.ang * b.ang * (3.f - 2.f * b.ang); // o eixo x da barra vai para +a
     DrawMesh(barra, mat, MatrixMultiply(MatrixMultiply(MatrixRotateZ(b.quebradaAte > 0 ? 0.02f : c * 1.45f), MatrixRotateY(y + (b.quebradaAte > 0 ? 0.6f : 0.f))), MatrixTranslate(q.x, q.y, q.z))); }
   rlDrawRenderBatchActive(); // as luzes vão todas num desenho só, com o shader simples do raylib
   for (std::size_t i = 0; i < patio->vagas.size(); ++i) { const Patio::Vaga &g = patio->vagas[i]; const float dx = g.x - cam.position.x, dz = g.z - cam.position.z; if (dx * dx + dz * dz > 45.f * 45.f || !ve(g.x, g.y, g.z, 3.f)) continue; bool cheia = int(i) == vaga && carro >= 0; for (const Parado &p : parado) cheia = cheia || p.vaga == int(i); // luz da vaga: verde livre, vermelha ocupada
-    const float s = 2.35f; DrawCube({g.x + std::sin(g.yaw) * s, g.y + 0.06f, g.z + std::cos(g.yaw) * s}, 0.2f, 0.09f, 0.2f, cheia ? Color{255, 62, 48, 255} : Color{64, 230, 104, 255}); }
+    const float s = patio->coberto ? -2.3f : 2.35f; DrawCube({g.x + std::sin(g.yaw) * s, g.y + (patio->coberto ? 2.95f : 0.06f), g.z + std::cos(g.yaw) * s}, 0.2f, 0.09f, 0.2f, cheia ? Color{255, 62, 48, 255} : Color{64, 230, 104, 255}); }
   rlDrawRenderBatchActive();
   const auto carroEm = [&](CarType t, Color c, float x, float y, float z, float yaw) { if (!ve(x, y, z, 5.f)) return; const float d2 = (x - cam.position.x) * (x - cam.position.x) + (z - cam.position.z) * (z - cam.position.z); ModelosCarro::desenharParado(t, c, mat, x, y, z, yaw, d2 > 22.f * 22.f); };
   for (const Parado &p : parado) if (p.vaga >= 0) { const Patio::Vaga &g = patio->vagas[std::size_t(p.vaga)]; carroEm(p.tipo, p.cor, g.x, g.y, g.z, g.yaw); }
   if (fila.fase) { const Vector3 q = patio->p(fila.a, fila.w, patio->alto(fila.a, std::max(0.f, fila.w))); carroEm(fila.tipo, fila.cor, q.x, q.y, q.z, fila.yaw); }
   if (md && guarda >= 0) { const Patio::Ponto &g = patio->guarda; const float dx = cam.position.x - g.x, dz = cam.position.z - g.z; if (dx * dx + dz * dz < 70.f * 70.f && ve(g.x, g.y, g.z, 1.f)) { auto *m = const_cast<Multidao *>(md); m->comecar(); m->desenhar(guarda, Multidao::PARADO, std::fmod(fase * 0.25f, 1.f), g.x, g.y, g.z, patio->rumo(-0.7f, -0.7f), 7301); m->fim(); } }
+  if (patio->coberto) { // de longe a garagem não é desenhada: as portas ficam escuras; e o manobrista no balcão dele
+    if (cw < patio->porta - 40.f || cw > patio->fundo + 5.f) for (const float a : patio->meio) { const Vector3 q = patio->p(a, patio->porta + 0.2f, patio->alto(a, patio->porta + 1.f) + 1.65f); DrawMesh(portao, mat, MatrixMultiply(MatrixRotateY(patio->rumo(0, 1)), MatrixTranslate(q.x, q.y, q.z))); }
+    if (const Patio::Ponto &g = patio->manobrista; md && manob >= 0 && std::hypot(cam.position.x - g.x, cam.position.z - g.z) < 40.f && ve(g.x, g.y, g.z, 1.f)) { auto *m = const_cast<Multidao *>(md); const float y = patio->rumo(0, -1); m->comecar(); m->desenhar(manob, Multidao::PARADO, std::fmod(fase * 0.21f + 0.4f, 1.f), g.x + std::sin(y) * 2.3f, g.y, g.z + std::cos(y) * 2.3f, y + PI, 7302); m->fim(); } }
   if (tLava >= 0) { // espuma
     const Patio::Ponto &l = patio->lava; rlDrawRenderBatchActive(); for (int k = 0; k < 26; ++k) { const float r = float(k * 37 % 100) * 0.01f, s = float(k * 61 % 100) * 0.01f, t = std::fmod(tLava * 0.7f + r, 1.f); DrawSphereEx({l.x + (r - 0.5f) * 3.8f, l.y + 2.3f - t * 2.2f, l.z + (s - 0.5f) * 3.8f}, 0.10f + 0.12f * s, 5, 6, Color{236, 246, 252, (unsigned char)(210.f * (1.f - t))}); } rlDrawRenderBatchActive(); }
 }

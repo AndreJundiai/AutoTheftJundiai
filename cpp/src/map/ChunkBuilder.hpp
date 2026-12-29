@@ -12,6 +12,7 @@
 #include "world/DomOlivio.hpp"
 #include "world/Interiores.hpp"
 #include "world/Parques.hpp"
+#include "world/GaragemShopping.hpp"
 #include "world/PatioShopping.hpp"
 #include "world/PlantaShopping.hpp"
 #include <array>
@@ -55,13 +56,16 @@ struct PecaMalha { std::uint8_t tipo = Peca::SOLO; BoundingBox caixa{}; MeshData
  * malhas na memória (com a luz do sol já nas cores) e formas de colisão do Jolt. A thread principal
  * só envia as malhas à GPU e cria os corpos (barato) — ver map/Streamer.
  */
+/** O que um shopping aberto tira do mapa em volta: o bloco ao lado usa os mesmos cortes. */
+struct CorteDeBloco { std::vector<Terrain::Plato> platos; std::vector<Vector3> vazios; std::vector<Vector4> entradas; };
 struct ChunkData {
   static constexpr float SIZE = 800.f;
   static constexpr int GRID = 128; // amostras do terreno por lado (malha e colisão iguais)
   static constexpr int CELULAS = 4; // células de desenho por lado (4×4 de 200 m): recorte fino sem muitos desenhos
   static constexpr int CELULAS_PROPS = 8; // árvores, postes e detalhes: células de 100 m (a versão de perto é ~15× mais pesada)
   static constexpr int MAX_VERTS = 65535; // vértices por pedaço (múltiplo de 3; cabe no índice de 16 bits de MeshData::indexar)
-  int cx = 0, cz = 0;
+  int cx = 0, cz = 0; bool soPlano = false; std::shared_ptr<const CorteDeBloco> cortes; // soPlano: só ruas e prédios, para saber os cortes
+ 
   float x0 = 0, z0 = 0;
   MeshData terrain, roads, areas, buildings;
   MeshData ramos; // folhas recortadas das árvores de perto (render/Ramos)
@@ -153,7 +157,8 @@ private:
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void buildTerrain(ChunkData &c, Obra &o);
-  void patioDoShopping(ChunkData &c, Obra &o); // estacionamento na frente do shopping que abre
+  void cortesDoVizinho(ChunkData &c, Obra &o); std::mutex cortesM; std::vector<std::pair<std::array<int, 2>, std::shared_ptr<const CorteDeBloco>>> cortes;
+  void patioDoShopping(ChunkData &c, Obra &o);  void instalarPatio(ChunkData &c, Obra &o, Patio &p, int qual, MeshData &dentro); // estacionamento na frente do shopping que abre
   void buildSidewalksAndTrees(ChunkData &c, Obra &o);
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);

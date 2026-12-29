@@ -27,7 +27,7 @@ struct Planta {
   MeshData m; std::vector<float> cv; std::vector<std::uint32_t> ci;
   std::vector<Posto> postos; std::vector<Acao> acoes; std::vector<Placa> placas; std::vector<Tela> telas; std::vector<No> nos; std::vector<std::uint16_t> arestas /* pares de nós */, idas /* pares de mão única: escada rolante */;
   static constexpr int MAX_NOS = 112; std::vector<std::uint8_t> prox; // próximo nó entre cada par (Plantas::caminhos), MAX_NOS por linha; 255 = sem caminho
-  bool cinema = false; // tem sala de projeção (PlantaShopping::Sala)
+  float garagem = 0; Vector3 portaBaixo{}; /* m até o piso da garagem e a porta da escada lá embaixo */ bool cinema = false; // tem sala de projeção (PlantaShopping::Sala)
   Vector3 entrada{}; float entradaYaw = 0, luz = 1; // onde o jogador aparece ao entrar; luz das pessoas (1 = claro)
 };
 /** O que uma pessoa está fazendo com o corpo, mandado de fora (culto, aeroporto). NADA = o jeito normal do papel dela. */

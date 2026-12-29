@@ -1,9 +1,12 @@
 {
- "_leia": "Lojas, preços e falas dos dois shoppings. Tudo inventado. 'vaga': 0 a 5 no fundo do corredor (da esquerda para a direita), 6 a 8 na frente à esquerda da entrada, 9 a 11 à direita. 'aberta': dá para ser atendido; as outras são só vitrine. Efeitos de um item: vida, presente, rapido (segundos correndo mais), perfume (minutos do jogo), roupa, mimo (recado).",
+ "_leia": "Lojas, preços e falas dos dois shoppings. Tudo inventado. 'vaga': 0 a 5 no fundo do corredor (da esquerda para a direita), 6 a 8 na frente à esquerda da entrada, 9 a 11 à direita. 'aberta': dá para ser atendido; as outras são só vitrine. Efeitos de um item: vida, presente, rapido (segundos correndo mais), perfume (minutos do jogo), roupa, mimo (recado), alarme (a vitrine apita), divide (a mesa ao lado agradece). 'bip': restaurante com fila, avisa quando a mesa vaga. 'escada': loja que é a escada da garagem.",
  "horario": {"abre": 10, "fecha": 22, "abre_domingo": 14, "fecha_domingo": 20, "comida_abre": 11, "comida_fecha": 22},
  "regras": {"correr_segundos": 4, "aviso_some": 40, "expulso_horas": 24, "estrelas_barram": 2, "raspadinha_por_dia": 1, "comer_segundos": 5, "espera_min": 5, "espera_max": 9},
  "publico": {"minimo": 8, "maximo": 30, "horas": [0.2, 0.3, 0.45, 0.7, 1.0, 0.9, 0.55, 0.5, 0.6, 0.85, 1.0, 0.8, 0.5, 0.3], "sabado": 1.25},
  "falas": {
+  "perfume": ["Nossa, que cheiro bom! É de loja ou é de gente?", "Alguém passou por aqui e deixou o perfume no lugar.", "Atchim! É chique, mas é forte.", "Esse aí é o Brisa do Japi. Minha tia tem um igual."],
+  "alarme": ["Afaste-se da vitrine, por favor. Bem devagar.", "Foi só o alarme. Ele é mais nervoso que eu."],
+  "manobrista": ["O carro já está na saída. Não mexi no rádio. Quase.", "Trouxe! Ajustei o banco, o espelho e a sua vida."],
   "publico": ["Só vim olhar… e já gastei cem reais.", "A Nove de Julho está parada de novo.", "Será que chove? A serra está encoberta.", "Essa fila é da pizza ou do banco?", "O preço da pipoca é maior que o do filme!", "Vamos dar uma voltinha e ir embora. Mentira.", "Semana que vem tem uva docinha na feira.", "Onde foi que a gente deixou o carro?", "Aqui dentro nem parece que está calor.", "Achei caro. Vou levar dois.", "Lá no outro shopping é mais chique, mas aqui tem vaga.", "Eu só queria usar o banheiro."],
   "guarda": ["Boa tarde. Qualquer coisa, é só chamar.", "Tudo tranquilo no corredor, câmbio.", "Banheiro? No fim do corredor, do lado do bebedouro.", "Elevador é ali, escada rolante é aqui."],
   "aviso": ["Por favor, sem correr no corredor.", "Amigo, sem confusão aqui dentro, combinado?"],
@@ -51,6 +54,56 @@
      {"id": "sortegrande", "nome": "Sorte Grande", "tipo": "servico", "vaga": 9, "cor": "#0f7d55", "cor2": "#ffe46b", "aberta": true, "fala": "Raspadinha de brincadeira: uma por dia e o prêmio é um bombom.", "itens": [{"nome": "Raspadinha do bombom", "preco": 2, "raspadinha": true}]},
      {"id": "sac", "nome": "SAC", "tipo": "servico", "vaga": 10, "cor": "#3a4a63", "cor2": "#ffffff", "aberta": true, "fala": "Achados e perdidos: 14 guarda-chuvas e uma dentadura.", "itens": [{"nome": "Perguntar o que tem no shopping", "preco": 0, "mimo": "SAC: \"Lojas no Piso 1. Comida no Piso 2. Paciência a gente não vende.\""}]},
      {"id": "espertofit", "nome": "Esperto Fit", "tipo": "academia", "vaga": 11, "cor": "#f0b400", "cor2": "#20242e", "aberta": true, "fala": "Plano anual! Ninguém vem depois de fevereiro, tem espaço.", "itens": [{"nome": "Aula avulsa (corre mais por 1 minuto)", "preco": 25, "rapido": 60}, {"nome": "Só pesar na balança", "preco": 0, "mimo": "Balança: \"Um de cada vez, por favor.\""}]}
+    ]}
+   ]
+  },
+  {
+   "id": "jundiai-shopping", "nome": "JundiAQUI Shopping", "frase": "Se não é aqui, é lá no outro.", "patio": {"carro": {"valor": 19, "ate_horas": 3, "hora_a_mais": 4.5, "gratis_minutos": 15}, "moto": {"valor": 12, "ate_horas": 4, "hora_a_mais": 3, "gratis_minutos": 5}, "tiquete_perdido": 50, "saida_minutos": 15, "saida_segundos_reais": 90, "almoco_gratis": 0, "coberto": true, "manobrista": 15, "andar": "G1"},
+   "andares": [
+    {"nome": "Piso Nove", "entrada": "JundiAQUI · Piso Nove", "lojas": [
+     {"id": "zarpa", "nome": "Zarpa", "tipo": "roupa", "vaga": 0, "cor": "#1d1d20", "cor2": "#f2efe8", "aberta": true, "fala": "Essa peça é atemporal. O boleto também.", "itens": [
+      {"nome": "Ver roupas, tênis, boné e óculos", "preco": 0, "roupa": true}, {"nome": "Camisa de linho que já vem amassada (presente)", "preco": 389, "presente": 1}, {"nome": "Só passar a mão no tecido", "preco": 0, "mimo": "Vendedor: \"Sentiu? É o caimento. O preço também cai mal.\""}]},
+     {"id": "cefora", "nome": "Cê Fora!", "tipo": "doce", "vaga": 1, "cor": "#15151a", "cor2": "#f3c6d4", "aberta": true, "fala": "Uma borrifada e o corredor inteiro sabe que você chegou.", "itens": [
+      {"nome": "Borrifar a amostra grátis", "preco": 0, "perfume": 60, "mimo": "Você borrifou nos dois pulsos, no pescoço e no segurança."}, {"nome": "Perfume Brisa do Japi", "preco": 249, "perfume": 720, "mimo": "Cheiro de mato, chuva e condomínio fechado."}, {"nome": "Sabonete chique (presente)", "preco": 59, "presente": 1}]},
+     {"id": "vidrovski", "nome": "Vidrovski", "tipo": "joia", "vaga": 2, "cor": "#8a1f34", "cor2": "#f6e6c0", "aberta": true, "fala": "Pode olhar. Com os olhos, por favor.", "itens": [
+      {"nome": "Anel de brilho modesto (presente)", "preco": 480, "presente": 2}, {"nome": "Brinco de vidro honesto (presente)", "preco": 95, "presente": 1}, {"nome": "Encostar na vitrine", "preco": 0, "alarme": true}]},
+     {"id": "rene2", "nome": "Renê", "tipo": "roupa", "vaga": 3, "cor": "#b3202a", "cor2": "#ffffff", "aberta": true, "fala": "Parcelo em dez vezes e finjo que não vi.", "itens": [
+      {"nome": "Ver roupas, tênis, boné e óculos", "preco": 0, "roupa": true}, {"nome": "Cachecol de presente", "preco": 55, "presente": 1}]},
+     {"id": "minotauro2", "nome": "Minotauro", "tipo": "esporte", "vaga": 4, "cor": "#1b3a63", "cor2": "#ff8a2a", "aberta": true, "fala": "Esse tênis corre sozinho. Você só acompanha.", "itens": [
+      {"nome": "Palmilha turbo (corre mais por um tempo)", "preco": 79, "rapido": 60}, {"nome": "Bola oficial da várzea (presente)", "preco": 99, "presente": 1}, {"nome": "Barrinha de uva passa", "preco": 12, "vida": 14}]},
+     {"id": "garagem", "nome": "Garagem G1", "tipo": "escada", "vaga": 5, "cor": "#3b4a56", "cor2": "#ffd24a", "aberta": true},
+     {"id": "varanda", "nome": "Varanda Café", "tipo": "restaurante", "vaga": 6, "cor": "#5a3a26", "cor2": "#f1dfc2", "aberta": true, "fala": "O café é forte. A conta também.", "itens": [
+      {"nome": "Café coado e alfajor de uva", "preco": 28, "vida": 30}, {"nome": "Expresso curto, xícara menor ainda", "preco": 12, "vida": 10}, {"nome": "Bolo de fubá com vista para o corredor", "preco": 22, "vida": 26}]},
+     {"id": "abraco", "nome": "Abraço de Leite", "tipo": "doce", "vaga": 7, "cor": "#2f6fa8", "cor2": "#fff4dc", "aberta": true, "fala": "Uma bola custa duas. Duas custam um abraço.", "itens": [
+      {"nome": "Copinho de doce de leite", "preco": 26, "vida": 24}, {"nome": "Casquinha de uva com queijo", "preco": 32, "vida": 30}, {"nome": "Provar todos os sabores", "preco": 0, "mimo": "Atendente: \"Esse é o décimo quarto. O senhor vai querer algum?\""}]},
+     {"id": "info", "nome": "Balcão da Nove", "tipo": "servico", "vaga": 8, "cor": "#8c6a3f", "cor2": "#ffffff", "aberta": true, "fala": "Bem-vindo! Procura loja, comida ou o seu carro?", "itens": [
+      {"nome": "Onde fica o cinema?", "preco": 0, "mimo": "Atendente: \"Piso Serra, no fundo, à direita. Siga o cheiro de pipoca cara.\""}, {"nome": "Onde fica a garagem?", "preco": 0, "mimo": "Atendente: \"Escada no fundo, à direita, ou elevador. Anote a vaga: todo mundo esquece.\""}, {"nome": "Tem wi-fi?", "preco": 0, "mimo": "Atendente: \"Tem. A senha é longa e muda enquanto a gente fala.\""}]},
+     {"id": "letradaserra", "nome": "Letra da Serra", "tipo": "servico", "vaga": 9, "cor": "#2e5b46", "cor2": "#f4ead2", "aberta": false},
+     {"id": "domoliviomini", "nome": "Empório Dom Olívio", "tipo": "mercado", "vaga": 10, "cor": "#4c5a2a", "cor2": "#f3e7c4", "aberta": true, "fala": "Pequeno aqui, enorme lá. Já conhece a nossa loja da cidade?", "itens": [
+      {"nome": "Antepasto da casa (presente)", "preco": 44, "presente": 1}, {"nome": "Pão com azeite e uma história", "preco": 18, "vida": 22}, {"nome": "Cacho de uva escolhido a dedo", "preco": 15, "vida": 20}]},
+     {"id": "relogiao", "nome": "Hora Extra Relógios", "tipo": "joia", "vaga": 11, "cor": "#22303c", "cor2": "#d9b26a", "aberta": false}
+    ]},
+    {"nome": "Piso Serra", "praca": "Mesa da Serra", "lojas": [
+     {"id": "reizinho2", "nome": "Reizinho do Burgão", "tipo": "lanche", "vaga": 0, "cor": "#5b2c83", "cor2": "#ffc928", "aberta": true, "fala": "Majestade, aqui no JundiAQUI a coroa é a mesma. O preço é que subiu de trono.", "simbolo": "galo", "provoca": "Chapéu a gente respeita. Hambúrguer, nem tanto!", "itens": [
+      {"nome": "Burgão na Brasa, com coroa", "preco": 36, "vida": 45, "coroa": true}, {"nome": "Balde de batata real", "preco": 21, "vida": 26}, {"nome": "Refresco da corte", "preco": 10, "vida": 8}]},
+     {"id": "tacosino", "nome": "Taco Sino", "tipo": "lanche", "vaga": 1, "cor": "#6a2470", "cor2": "#ffb02e", "aberta": true, "fala": "Pimenta fraca, média ou arrependimento?", "itens": [
+      {"nome": "Taco Badalada (arde e faz correr)", "preco": 27, "vida": 26, "rapido": 30, "mimo": "Ardeu! Por 30 segundos você corre atrás de água."}, {"nome": "Burrito do meio-dia", "preco": 33, "vida": 40}, {"nome": "Limonada para apagar", "preco": 11, "vida": 12}]},
+     {"id": "maremorro", "nome": "Mar e Morro", "tipo": "lanche", "vaga": 2, "cor": "#1f5f7a", "cor2": "#fff0d8", "aberta": true, "fala": "Massa do mar ou pizza do morro?", "itens": [
+      {"nome": "Nhoque da serra", "preco": 39, "vida": 48}, {"nome": "Pizza Subida da Serra", "preco": 35, "vida": 44}, {"nome": "Macarrão com frutos do mercado", "preco": 46, "vida": 56}]},
+     {"id": "simsenhora", "nome": "Sim Senhora", "tipo": "restaurante", "vaga": 3, "cor": "#b8432a", "cor2": "#ffe08a", "aberta": true, "fala": "Mesa para quantos? Sim, senhora. Para um? Também.", "itens": [
+      {"nome": "Fajita que chega fazendo barulho", "preco": 68, "vida": 72}, {"nome": "Nacho com tudo, até com vergonha", "preco": 49, "vida": 52}]},
+     {"id": "cinepipocas", "nome": "CinePipocas", "tipo": "cinema", "vaga": 4, "cor": "#1a2350", "cor2": "#ffcf5a", "aberta": true},
+     {"id": "quentura", "nome": "Quentura Park", "tipo": "boliche", "vaga": 5, "cor": "#d2571e", "cor2": "#ffe27a", "aberta": false},
+     {"id": "zedonaldo2", "nome": "Zé Donaldo", "tipo": "lanche", "vaga": 6, "cor": "#c4581c", "cor2": "#ffdf6b", "aberta": true, "fala": "Vai um Zé Feliz? Vem com batata e com opinião.", "simbolo": "chapeu", "provoca": "Coroa de papel molha na chuva, majestade! Chapéu não!", "itens": [
+      {"nome": "Zé Feliz: lanche, batata e brinde", "preco": 34, "vida": 42, "presente": 1}, {"nome": "Zé Duplo com queijo da roça", "preco": 38, "vida": 52}, {"nome": "Torta de queijo com goiabada", "preco": 12, "vida": 14}]},
+     {"id": "outbeco", "nome": "Outbeco", "tipo": "restaurante", "vaga": 7, "cor": "#5c1f1a", "cor2": "#e9c79a", "aberta": true, "fala": "Fila de quarenta minutos. Passa voando, igual ao preço.", "bip": true, "itens": [
+      {"nome": "Cebola do beco, inteira", "preco": 59, "vida": 60}, {"nome": "Costela que solta do osso e do bolso", "preco": 98, "vida": 95}]},
+     {"id": "cajutaquara", "nome": "Caju Taquara", "tipo": "restaurante", "vaga": 8, "cor": "#d17a1c", "cor2": "#fff3d2", "aberta": true, "fala": "O prato é para dois. Dois times.", "itens": [
+      {"nome": "Travessa gigante para dividir", "preco": 89, "vida": 100, "divide": true, "mimo": "Sobrou metade. O pessoal da mesa do lado agradeceu."}, {"nome": "Porção de mandioca do tamanho de uma mala", "preco": 42, "vida": 46}]},
+     {"id": "sacserra", "nome": "SAC da Serra", "tipo": "servico", "vaga": 9, "cor": "#5c6b75", "cor2": "#ffffff", "aberta": true, "fala": "Reclamação, elogio ou só quer sentar?", "itens": [
+      {"nome": "Perguntar o que tem neste piso", "preco": 0, "mimo": "SAC: \"Comida à esquerda, cinema no fundo. O arrependimento fica no caixa.\""}, {"nome": "Achados e perdidos", "preco": 0, "mimo": "SAC: \"Temos onze guarda-chuvas e nenhum dono.\""}]},
+     {"id": "fotoja", "nome": "Foto Já Era", "tipo": "servico", "vaga": 10, "cor": "#7b3f8c", "cor2": "#ffffff", "aberta": false},
+     {"id": "malaspronta", "nome": "Mala Meia Pronta", "tipo": "moveis", "vaga": 11, "cor": "#24616b", "cor2": "#ffd890", "aberta": false}
     ]}
    ]
   }

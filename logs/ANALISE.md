@@ -1334,3 +1334,22 @@ Defeitos achados nas fotos e corrigidos:
 - **Foto:** `coletados/rodada-58-cinema.jpg`.
 - **Bateria:** `testes.sh tudo` 65 de 65 (563 s), `npm test` e `npm run build`. O `smoke` não rodou: o jogo JavaScript não mudou.
 - **Não avaliado:** aparelho de verdade; a mistura de voz, música e efeitos não foi ouvida, só gerada e tocada nos testes sem caixa de som.
+
+## Rodada 59: JundiAQUI Shopping por dentro, com garagem coberta (fase 6)
+
+**Pedido:** o shopping chique também tem de ser entrável dentro da cidade, a pé e de carro, sem mandar o jogador para outro lugar.
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| O shopping ficava só na fachada | a parede esquerda do prédio é torta e a planta não cabia por um metro | a porta, e a planta com ela, anda até 2,5 m para o lado |
+| Morro dentro do corredor | o prédio fica na divisa de dois blocos do mapa e o vizinho não cortava o terreno | o bloco vizinho conhece os cortes do shopping antes de montar o chão dele |
+| Asfalto inclinado dentro da loja da escada | o mapa passa uma rua de serviço por dentro do prédio | no miolo aberto saem o asfalto, a calçada, o trânsito e as placas daquele trecho |
+| Na garagem a câmera ia parar dentro do teto | ela subia para a altura do terreno, que ali é a do andar de cima | embaixo do shopping a câmera só respeita paredes e laje |
+| Vendedora do guia falando no meio do corredor | o ponto do mapa fica no centro do prédio | a placa e a pessoa ficam ao lado da porta |
+
+- **Dá para fazer:** entrar a pé pela frente ou descer a rampa dirigindo, pegar o tíquete, estacionar ("Meu carro: G1-A3"), subir pela escada ou pelo elevador (G1, Piso Nove, Piso Serra), pagar (carro R$ 19 até 3 h e R$ 4,50 por hora; moto R$ 12 até 4 h e R$ 3 por hora) e sair; o manobrista busca o carro por R$ 15. No Outbeco paga-se, leva-se o bip e o garçom serve quando ele toca. Perfume da Cê Fora! rende comentários; a vitrine da Vidrovski apita. O CinePipocas tem poltrona VIP de R$ 60. Quem está barrado encontra grade também na escada.
+- **Medido** (Baixo, 960×540, sem placa de vídeo, 1 vez cada, olhando da porta para dentro): 26,8 ms só com a fachada; 33,9 com o interior (78 e 132 mil triângulos).
+- **Testes novos:** `bairro_shopping-aqui` e `bairro_shopping-garagem`; o `dados_shopping` confere a planta e os preços dos dois shoppings.
+- **Bateria:** `testes.sh tudo` 67 de 67 (739 s, com a gravação das vozes da fase 7 rodando junto), `npm test` 30 de 30 e `npm run build`. O `smoke` não rodou: o jogo JavaScript não mudou.
+- **Foto:** `coletados/rodada-59-jundiaqui.jpg`.
+- **Ainda não abre:** Quentura Park (fase 8). **Não avaliado:** aparelho de verdade.

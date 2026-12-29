@@ -25,7 +25,7 @@ public:
   enum Dono : int { P_FILME = 35, P_LUGAR, P_PIPOCA, P_OPCOES };
   static constexpr int PLATEIA = 14; static constexpr float RELOGIO = 0.25f;
   struct Lugar { bool ok = false; Moldura f{}; float y = 0; }; // onde está a sala no mundo (y: piso de baixo do shopping)
-  DadosCinema dados; Cinema projetor; struct Bilhete { bool ativo = false; std::string roteiro; float inicio = 0 /* relógio do jogo, h */, pos = 0 /* s de filme já vistos */; int lugar = 1; } bilhete;
+  DadosCinema dados; Cinema projetor; struct Bilhete { bool ativo = false; std::string roteiro; float inicio = 0 /* relógio do jogo, h */, pos = 0 /* s de filme já vistos */; int lugar = 1; bool vip = false; } bilhete;
   bool assistindo = false, telaCheia = false, legendas = true; int vistos = 0 /* filmes vistos até o fim (bits, na ordem do cartaz) */, reclamacoes = 0; bool levantou = false, ganhou = false; // o shopping lê e limpa: saiu da poltrona; ganhou o brinde
   void criar(const Shader &mundo, Multidao *md, const std::string &pasta); void descarregar(Physics &phys);
   void bilheteria(int centro, Vivo &v); void pipoca(Vivo &v); void escolha(int op, int centro, Vivo &v); void opcoes(Vivo &v);

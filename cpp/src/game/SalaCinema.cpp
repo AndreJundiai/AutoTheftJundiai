@@ -54,13 +54,13 @@ void SalaCinema::opcoes(Vivo &v) { v.painel.abrir(P_OPCOES, projetor.filme().tit
 
 void SalaCinema::escolha(int op, int c, Vivo &v) {
   const int q = v.painel.dono; v.painel.fechar(); char b[200];
-  if (q == P_FILME && op <= int(horas.size())) { filme = op - 1; v.painel.abrir(P_LUGAR, "Escolha a poltrona", "Todas veem bem. Umas ouvem mais comentário."); v.painel.botao(1, "A7 · na frente"); v.painel.botao(2, "C7 · no meio"); v.painel.botao(3, "F7 · no fundo"); }
-  else if (q == P_LUGAR && filme < int(horas.size())) { const float h = horas[std::size_t(filme)], p = preco(c, h); if (v.dinheiro < p) { v.avisar("Dinheiro insuficiente.", 3.f); return; } v.dinheiro -= p; pago = p; Som::dinheiro(false); perdeu = avisou = false;
-    passe = float(v.dia) * 24.f + h + 4.f; bilhete = {true, dados.cartaz[std::size_t(quais[std::size_t(filme)])].roteiro, float(v.dia) * 24.f + h, 0, op - 1}; std::snprintf(b, sizeof b, "Ingresso na mão: %02d:%02d, poltrona %s. A sala é no fundo, à esquerda.", int(h), int(h * 60.f) % 60, poltrona()); v.avisar(b, 6.f); v.salvar = true; }
+  if (q == P_FILME && op <= int(horas.size())) { filme = op - 1; v.painel.abrir(P_LUGAR, "Escolha a poltrona", "Todas veem bem. Umas ouvem mais comentário."); v.painel.botao(1, "A7 · na frente"); v.painel.botao(2, "C7 · no meio"); v.painel.botao(3, "F7 · no fundo"); if (const float p = dados.sala[std::size_t(c)].vip; p > 0) { std::snprintf(b, sizeof b, "C7 VIP · reclina e traz pipoca · R$ %.0f", double(p)); v.painel.botao(4, b, v.dinheiro >= p); } }
+  else if (q == P_LUGAR && filme < int(horas.size())) { const float h = horas[std::size_t(filme)], p = op == 4 ? dados.sala[std::size_t(c)].vip : preco(c, h); if (v.dinheiro < p) { v.avisar("Dinheiro insuficiente.", 3.f); return; } v.dinheiro -= p; pago = p; Som::dinheiro(false); perdeu = avisou = false;
+    passe = float(v.dia) * 24.f + h + 4.f; bilhete = {true, dados.cartaz[std::size_t(quais[std::size_t(filme)])].roteiro, float(v.dia) * 24.f + h, 0, op == 4 ? 1 : op - 1, op == 4}; if (op == 4) temPipoca = true; std::snprintf(b, sizeof b, "Ingresso na mão: %02d:%02d, poltrona %s. A sala é no fundo, à esquerda.", int(h), int(h * 60.f) % 60, poltrona()); v.avisar(b, 6.f); v.salvar = true; }
   else if (q == P_PIPOCA && op <= int(dados.pipoca.size())) { const auto &i = dados.pipoca[std::size_t(op - 1)]; if (v.dinheiro < i.preco) return; v.dinheiro -= i.preco; Som::dinheiro(false); v.vida = std::min(100.f, v.vida + i.vida); temPipoca = temPipoca || i.preco > 20; v.avisar(i.mimo.c_str(), 5.f); v.salvar = true; }
   else if (q == P_OPCOES) { if (op == 1) telaCheia = !telaCheia; else if (op == 2) legendas = !legendas; else if (op == 4) { guardar(v, true); levantou = true; } }
 }
-const char *SalaCinema::poltrona() const { constexpr const char *N[3] = {"A7", "C7", "F7"}; return N[std::clamp(bilhete.lugar, 0, 2)]; }
+const char *SalaCinema::poltrona() const { constexpr const char *N[3] = {"A7", "C7", "F7"}; return bilhete.vip ? "C7 VIP" : N[std::clamp(bilhete.lugar, 0, 2)]; }
 
 // ---------------------------------------------------------------- a sessão
 bool SalaCinema::sentar(Vivo &v, Salas &gente) {
@@ -103,7 +103,7 @@ void SalaCinema::update(float dt, const FrameInput &in, Vivo &v, Salas &g, const
 }
 
 void SalaCinema::camera(Camera3D &cam) const {
-  const Vector3 o{assento.x, assento.y + 1.24f, assento.z}, m = telaMeio(); const float d = std::max(1.f, Vector3Distance(o, m)), a = std::atan2(m.x - o.x, m.z - o.z) + oy, i = std::asin((m.y - o.y) / d) - op;
+  const Vector3 o{assento.x, assento.y + (bilhete.vip ? 1.08f : 1.24f) /* a VIP reclina */, assento.z}, m = telaMeio(); const float d = std::max(1.f, Vector3Distance(o, m)), a = std::atan2(m.x - o.x, m.z - o.z) + oy, i = std::asin((m.y - o.y) / d) - op;
   cam.position = o; cam.target = {o.x + std::sin(a) * std::cos(i), o.y + std::sin(i), o.z + std::cos(a) * std::cos(i)}; cam.up = {0, 1, 0}; cam.fovy = std::clamp(2.f * std::atan((S::TELA_H * 0.5f + 1.15f) / d) * RAD2DEG, 40.f, 72.f);
 }
 void SalaCinema::desenhar() const {
@@ -121,5 +121,5 @@ void SalaCinema::hud(const Hud::Fontes &f, float W, float H, bool toque) const {
 }
 
 // ---------------------------------------------------------------- salvo
-std::string SalaCinema::salvo() const { if (!bilhete.ativo && !vistos) return {}; char b[128]; std::snprintf(b, sizeof b, "%d,%.2f,%d,%.1f,%d,%s", int(bilhete.ativo), double(bilhete.inicio), bilhete.lugar, double(assistindo ? projetor.voltaPara() : bilhete.pos), vistos, bilhete.ativo ? bilhete.roteiro.c_str() : "-"); return b; }
-void SalaCinema::abrir(const std::string &t) { int a = 0, l = 0, w = 0; float i = 0, p = 0; char r[48] = ""; if (std::sscanf(t.c_str(), "%d,%f,%d,%f,%d,%47s", &a, &i, &l, &p, &w, r) < 6) return; vistos = w; passe = i + 4.f; bool ha = false; for (const auto &f : dados.cartaz) ha = ha || f.roteiro == r; if (a && ha) bilhete = {true, r, i, std::max(0.f, p), std::clamp(l, 0, 2)}; else if (a) bilhete = {}; }
+std::string SalaCinema::salvo() const { if (!bilhete.ativo && !vistos) return {}; char b[128]; std::snprintf(b, sizeof b, "%d,%.2f,%d,%.1f,%d,%s", int(bilhete.ativo), double(bilhete.inicio), bilhete.lugar + (bilhete.vip ? 3 : 0), double(assistindo ? projetor.voltaPara() : bilhete.pos), vistos, bilhete.ativo ? bilhete.roteiro.c_str() : "-"); return b; }
+void SalaCinema::abrir(const std::string &t) { int a = 0, l = 0, w = 0; float i = 0, p = 0; char r[48] = ""; if (std::sscanf(t.c_str(), "%d,%f,%d,%f,%d,%47s", &a, &i, &l, &p, &w, r) < 6) return; vistos = w; passe = i + 4.f; bool ha = false; for (const auto &f : dados.cartaz) ha = ha || f.roteiro == r; if (a && ha) bilhete = {true, r, i, std::max(0.f, p), std::clamp(l, 0, 5) % 3, l >= 3 && l <= 5}; else if (a) bilhete = {}; }

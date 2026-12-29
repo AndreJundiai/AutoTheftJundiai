@@ -25,5 +25,5 @@ constexpr float TELA_U = 17.4f, TELA_W = 9.6f, TELA_H = 5.4f, TELA_Y = 1.2f; con
 constexpr int numero(int andar, int vaga) { return andar * DadosShopping::VAGAS + vaga; }
 extern char senha[24];                                // o painel dos pedidos (a planta só guarda o endereço)
 /** Monta os andares do shopping `centro` (ordem de Shopping::Qual). `y`: altura do piso de baixo. false = sem dados. */
-bool montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p, bool comSala = true); // comSala: o prédio tem fundo para a sala de cinema
+bool montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p, bool comSala = true, float garagem = 0); // comSala: o prédio tem fundo para a sala de cinema; garagem: m do piso até a garagem embaixo (0 = não há)
 }
