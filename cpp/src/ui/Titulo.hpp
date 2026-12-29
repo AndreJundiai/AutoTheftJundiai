@@ -142,7 +142,7 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
   const float t = e.t;
   const Font &FB = f.bold, &FR = f.reg;
   fundo(e, W, H);
-  { const float w = std::fmin(W * 0.46f, H * 0.95f); logo(f, 0.05f * W, 0.09f * H, w); Hud::texto(FR, "MUNDO ABERTO · RUAS REAIS DA CIDADE", 0.055f * W, 0.09f * H + w * 0.52f, lim(0.016f * W, 11, 17), Color{255, 255, 255, 225}); }
+  { const float w = std::fmin(std::fmin(W * 0.46f, H * 0.95f), (menu(W, H, missaoSave >= 0).r[0].x - 0.07f * W) / 1.24f); logo(f, 0.05f * W, 0.09f * H, w); Hud::texto(FR, "MUNDO ABERTO · RUAS REAIS DA CIDADE", 0.055f * W, 0.09f * H + w * 0.52f, lim(0.016f * W, 11, 17), Color{255, 255, 255, 225}); }
   // ---- menu ----
   const Menu m = menu(W, H, missaoSave >= 0);
   const Vector2 mp{GetMousePosition().x / esc, GetMousePosition().y / esc};

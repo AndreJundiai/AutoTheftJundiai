@@ -19,6 +19,12 @@ test('nenhuma marca real nos textos', () => {
   for (const f of lista('cpp/data/').filter((x) => /\.(json|lua)$/.test(x) && !x.endsWith('nomes.json'))) assert.doesNotMatch(ler(f), MARCAS, f);
 });
 
+test('filmes do cinema sem título, estúdio ou rede reais', () => {
+  const reais = /Vingadores|Duna|Farofeiros|Encantadas|Jogos Vorazes|Noite Infeliz|Marvel|Disney|Arrakis|Cin[ée]polis|Moviecom|Multiplan|Vizinhadores|Marmiteiros|Enfarinhadas|Vorazes/;
+  const f = lista('cpp/data/cinema/').filter((x) => x.endsWith('.json')); assert.ok(f.length >= 9);
+  for (const x of f) assert.doesNotMatch(ler(x), reais, x);
+});
+
 test('modelos sem o nome antigo por dentro', () => {
   for (const f of lista('public/models/').concat(lista('cpp/data/models/')).filter((x) => x.endsWith('.glb'))) {
     const b = readFileSync(new URL(f, raiz)); assert.doesNotMatch(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'), ANTIGO, f);

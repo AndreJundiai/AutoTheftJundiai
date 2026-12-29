@@ -1464,3 +1464,5 @@ Defeitos achados nas fotos e corrigidos:
 - Versão JavaScript fora do site e das versões publicadas. `tests/unit/publicacao.test.mjs` impede que nomes antigos e marcas voltem.
 - Testes: bateria completa 83/83 (960 s) antes dos três últimos retoques (botão, licenças, tênis); depois deles, só os grupos ligados a eles.
 - Fotos: `coletados/2026-12-29-creditos-licencas-privacidade.jpg`, `coletados/2026-12-29-emporio-da-resenha.jpg`.
+- Conferência do que foi publicado (`cpp-v99`): textos, imagens e sons do site, APK, Windows e Linux sem nome antigo. Dentro do programa sobravam a lista de nomes proibidos do teste do cinema (foi para `tests/unit/publicacao.test.mjs`), os códigos antigos dos filmes (servem para abrir jogos salvos) e o nome do repositório nos caminhos.
+- Em tela quase quadrada o botão cobria a uva do logo: o logo agora para antes do menu (1024x730, 1280x720 e 800x1200 conferidos).
