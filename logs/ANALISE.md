@@ -1482,3 +1482,10 @@ Defeitos achados nas fotos e corrigidos:
 - Mata a fome: padaria, restaurante, lanchonete, bar, café, banca de frutas, praça de alimentação, pipoca, lanche do aeroporto e geladeira de casa. Vai no jogo salvo; arquivo antigo começa de barriga cheia.
 - A barra só aparece abaixo da metade. A dívida do hospital, que já existia, continua embaixo do dinheiro e se paga no celular do personagem.
 - Fotos: `coletados/2026-12-29-fome.jpg` (computador e celular).
+
+## Rodada 69 — pessoas que sabem onde estão (2026-12-29)
+
+- `game/Convivio`: nas lojas, bancos, restaurantes, oficinas, delegacia, teatro, catedral e hospital, as pessoas falam do que se faz ali, cumprimentam conforme a hora e viram para quem para ao lado. Reparam se o jogador corre, está ferido, com fome ou procurado. Se ele bate em alguém, os clientes abaixam e o balcão liga para a polícia: em 6 s vem uma estrela; quem sai antes escapa. Na catedral o golpe não sai. Falas em `src/map/interiores.json` ("convivio").
+- Defeito antigo achado nas fotos: com um shopping carregado no mapa, os balões das pessoas da rua não eram desenhados (só os do pátio). Corrigido.
+- Teste novo: `bairro_convivio`. Numa loja grande do Centro o teste da conversa não vale, porque a porta fica longe dos clientes; ali ninguém grita de longe de propósito.
+- Fotos: `coletados/2026-12-29-pessoas-no-lugar.jpg`.

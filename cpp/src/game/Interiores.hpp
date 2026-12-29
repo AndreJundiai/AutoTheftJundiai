@@ -1,6 +1,7 @@
 #pragma once
 #include "world/Interiores.hpp"
 #include "raylib.h"
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -39,6 +40,10 @@ public:
   /** Efeito da última ação que o jogo precisa cumprir (conserto, descanso, garagem) e o lugar da última ação; quem lê, limpa com `pedidoFeito`. */
   TipoInterior::Efeito pedido = TipoInterior::NADA; const InteriorInfo *onde = nullptr; float pago = 0, serviu = 0; // serviu: comida da última ação (game/Fome)
   void pedidoFeito() { pedido = TipoInterior::NADA; onde = nullptr; }
+  /** O lugar em que o jogador está (vale só neste quadro). */ const InteriorInfo *atual() const { return dentro; }
+  /** Quantos clientes há agora, e como está cada um (posição pela hora do jogo). `ciclo`: passos do andar. */
+  int presentes(const InteriorInfo &in) const; struct Cliente { float x = 0, z = 0, yaw = 0, ciclo = 0; bool anda = false; }; Cliente cliente(const InteriorInfo &in, int i) const;
+  /** Quem está no lugar do jogador abaixa e o balcão liga para a polícia (game/Convivio). */ void assustar(float seg) { if (dentro) { if (assustado != dentro->semente) atraso = 0; assustado = dentro->semente; susto = seg; } } float susto = 0;
   /** Nome do lugar em que o jogador está (ou nullptr). */
   const char *dentroDe() const { return dentro ? dentro->nome.c_str() : nullptr; }
   /** Tipo (nome genérico: "Farmácia") do lugar em que o jogador está; nullptr se nenhum ou se é a casa ou a garagem dele (o nome já diz tudo). */
@@ -54,7 +59,8 @@ private:
   const InteriorInfo *ativo[K]{};
   int nAtivos = 0, nCarregados = 0;
   const InteriorInfo *dentro = nullptr;
-  float t = 0;
+  float t = 0, atraso = 0; std::uint32_t assustado = 0, lugarDele = 0; // atraso: quanto o relógio dos clientes assustados parou
+  std::array<float, InteriorInfo::MAX_VAGAS> olha{}; float jx = 0, jz = 0; // quanto cada cliente deste lugar já virou para o jogador
   // tempo de espera por lugar (saque): semente do interior → hora em que libera
   struct Espera { std::uint32_t sem = 0; float ate = 0; };
   Espera espera[16]{};

@@ -5,6 +5,41 @@
   "area_min_m2": 35,
   "area_max_m2": 3500,
   "excluir": ["aplicativo", "delivery_service", "software", "clinic", "clinica", "medical", "medico", "doctor", "dentist", "odonto", "hospital", "health", "saude", "gym", "fitness", "academia", "crossfit", "fight", "luta", "consult", "corretora", "insurance", "seguros", "lawyer", "advoc", "contab", "accountant", "real_estate", "imobili", "school", "escola", "colegio", "church", "igreja", "office", "escritorio", "veterin", "beauty", "salao", "barber", "nail", "estetica", "spa", "hotel", "motel", "dra", "dr"],
+  "convivio": {
+    "casos": {
+      "correr": ["Ei, devagar! Aqui dentro não se corre.", "Calma aí, vai derrubar tudo!", "Correndo assim você machuca alguém."],
+      "briga": ["Para com isso! Vou chamar a polícia!", "Que é isso?! Todo mundo abaixado!"],
+      "ligando": ["Alô, polícia? Tem uma pessoa agredindo todo mundo aqui!"],
+      "vindo": ["A viatura já está vindo."],
+      "ferido": ["Nossa, você está machucado! Vai num hospital.", "Tá tudo bem? Você precisa de um curativo."],
+      "procurado": ["Não quero confusão aqui dentro, tá?", "A polícia passou aqui perguntando por alguém parecido..."],
+      "fome": ["Que cara de fome! Senta que já sai.", "Quer comer alguma coisa? Tá fresquinho."],
+      "templo": ["Aqui é lugar de paz. Por favor."]
+    },
+    "pronto_socorro": {
+      "atende": ["O próximo já vai ser chamado.", "Leito três precisa de soro.", "Já medi a pressão, está melhorando.", "A visita é até as oito da noite."],
+      "clientes": ["Será que demora muito?", "Estou com o número quarenta e dois.", "Vim acompanhar minha irmã.", "Já me sinto melhor, graças a Deus."],
+      "correr": ["Não corra no corredor, por favor!", "Silêncio, tem gente descansando."]
+    },
+    "lugares": {
+      "hospital": {"atende": ["Está sentindo alguma coisa?"], "clientes": ["Será que demora muito?", "Vim pegar um resultado de exame.", "A pressão da minha mãe subiu ontem."]},
+      "delegacia": {"atende": ["Veio registrar ocorrência?"], "clientes": ["Vim fazer um boletim, perdi meus documentos.", "Levaram minha bicicleta ontem.", "Tô esperando faz uma hora."]},
+      "teatro": {"atende": ["O ensaio já começou, entre em silêncio."], "clientes": ["Shhh! Está começando.", "Esse ator é muito bom.", "Vim ver minha sobrinha ensaiar, ela é a diretora."]},
+      "catedral": {"templo": true, "atende": ["Seja bem-vindo. Fique à vontade."], "clientes": ["Vim agradecer.", "Que paz que dá aqui dentro.", "Gosto de sentar aqui em silêncio."]},
+      "oficina": {"atende": ["Qual o problema do carro?"], "clientes": ["Tá fazendo um barulho na roda...", "Será que fica pronto hoje?"]},
+      "roupas": {"atende": ["Se precisar de outro tamanho, me chama."], "clientes": ["Será que essa cor combina comigo?", "Tem dessa no G?", "Vou provar essa aqui."]},
+      "barbearia": {"atende": ["Senta que já te atendo."], "clientes": ["Só aparar as pontas hoje.", "Ele corta bem, pode confiar.", "Tô criando coragem pra tatuagem."]},
+      "banco": {"atende": ["Pegue a senha, por favor."], "clientes": ["Essa fila não anda...", "Vim pagar uma conta que vence hoje.", "Só tem um caixa funcionando?"]},
+      "farmacia": {"atende": ["Está com a receita aí?"], "clientes": ["Tem genérico desse aqui?", "Preciso de um remédio pra dor de cabeça.", "Tudo tão caro, né?"]},
+      "padaria": {"atende": ["O pão acabou de sair!"], "clientes": ["Me vê seis pãezinhos bem moreninhos.", "Hmm, que cheiro bom.", "O pingado daqui é o melhor."]},
+      "restaurante": {"atende": ["Mesa pra quantos?"], "clientes": ["Hoje tem feijoada?", "Capricha no feijão, por favor!", "A conta, por favor!"]},
+      "lanchonete": {"atende": ["Já escolheu o lanche?"], "clientes": ["Sem cebola o meu, por favor.", "Esse suco é natural?", "Pedi faz tempo, será que esqueceram?"]},
+      "bar": {"atende": ["Puxa uma cadeira!"], "clientes": ["Você viu o jogo ontem?", "Essa mandioca tá no ponto!", "Só mais uma história e eu vou embora."]},
+      "posto": {"atende": ["Abasteceu na bomba dois?"], "clientes": ["Só vim pegar uma água.", "A estrada estava cheia hoje."]},
+      "mercado": {"atende": ["Tem banana em promoção hoje."], "clientes": ["O tomate subiu de novo...", "Esqueci a lista em casa.", "Falta só o arroz."]},
+      "loja": {"atende": ["Pode olhar sem compromisso."], "clientes": ["Tô só dando uma olhadinha.", "Procurando um presente de aniversário.", "Aceita cartão?"]}
+    }
+  },
   "tipos": [
     {
       "id": "hospital", "nome": "Hospital", "layout": "hospital", "raio_m": 2600, "area_max_m2": 30000, "clientes": 10,

@@ -25,6 +25,9 @@ void Interiores::update(float dt, float px, float pz, const Streamer &mapa) {
     while (k > 0 && d2[k - 1] > d) { d2[k] = d2[k - 1]; ativo[k] = ativo[k - 1]; --k; }
     d2[k] = d; ativo[k] = &in;
   });
+  if (susto > 0) { susto -= dt; atraso += dt; }
+  const std::uint32_t antes = lugarDele; lugarDele = dentro ? dentro->semente : 0; if (lugarDele != antes) olha.fill(0); jx = px; jz = pz;
+  if (dentro) for (int i = 0; i < dentro->nVagas; ++i) { const auto &g = dentro->vagas[i]; const bool perto = g.pose == InteriorInfo::PARADO && std::hypot(g.x - px, g.z - pz) < 1.8f; float &o = olha[std::size_t(i)]; o += ((perto ? 1.f : 0.f) - o) * std::min(1.f, dt * 4.f); }
 }
 
 int Interiores::quemAtende(const InteriorInfo &in, const NamedNpcs &npcs) {
@@ -38,35 +41,37 @@ void Interiores::draw(const Peds &peds, const Material &mat, const NamedNpcs &np
     if ((in.cx - cam.x) * (in.cx - cam.x) + (in.cz - cam.z) * (in.cz - cam.z) > (in.raio + 35.f) * (in.raio + 35.f)) continue;
     const TipoInterior &tp = cat.tipos[std::size_t(in.tipo)];
     // atendente genérico se o NPC com nome não estiver no balcão
-    if (!tp.propria && quemAtende(in, npcs) < 0) peds.drawStatic(mat, in.atX, in.chaoY, in.atZ, in.atYaw, varianteAtende(in), 0.f, true);
+    if (const bool liga = susto > 0 && in.semente == assustado && peds.multidao && peds.multidao->pronto(); liga && !tp.propria && quemAtende(in, npcs) < 0) { // no telefone com a polícia
+      Multidao &md = *peds.multidao; md.comecar(); md.desenhar(md.tipo(varianteAtende(in)), Multidao::LIGACAO, t / Multidao::duracao(Multidao::LIGACAO), in.atX, in.chaoY, in.atZ, in.atYaw); md.fim();
+    } else if (!tp.propria && quemAtende(in, npcs) < 0) peds.drawStatic(mat, in.atX, in.chaoY, in.atZ, in.atYaw, varianteAtende(in), 0.f, true);
     // clientes: animados pela hora (sem estado por pessoa)
-    const int n = int(float(std::min(in.nVagas, tp.clientes)) * movimentoLoja(hora, in.comida) + 0.5f); // cheio no almoço, vazio de madrugada
+    const int n = presentes(in); const bool medo = susto > 0 && in.semente == assustado, comPack = peds.multidao && peds.multidao->pronto();
     for (int i = 0; i < n; ++i) {
       const InteriorInfo::Vaga &g = in.vagas[i];
-      const int var = int((in.semente >> 3) + std::uint32_t(i) * 7u);
-      if (g.pose == InteriorInfo::ANDANDO && peds.multidao && peds.multidao->pronto()) {
-        const float L = std::hypot(g.x2 - g.x, g.z2 - g.z) + 1e-3f, v = 0.9f, per = 2.f * L / v + 3.f; // ida, volta e paradinhas
-        float s = std::fmod(t + float(i) * 1.7f + float(in.semente % 97u), per);
-        float u, yaw; bool anda = true;
-        if (s < L / v) { u = s * v / L; yaw = std::atan2(g.x2 - g.x, g.z2 - g.z); }
-        else if (s < L / v + 1.5f) { u = 1; yaw = std::atan2(g.x2 - g.x, g.z2 - g.z); anda = false; }
-        else if (s < 2.f * L / v + 1.5f) { u = 1 - (s - L / v - 1.5f) * v / L; yaw = std::atan2(g.x - g.x2, g.z - g.z2); }
-        else { u = 0; yaw = std::atan2(g.x - g.x2, g.z - g.z2); anda = false; }
-        Multidao &md = *peds.multidao;
-        md.comecar();
-        const int tipo = md.tipo(var);
-        md.desenhar(tipo, anda ? Multidao::ANDAR : Multidao::PARADO, anda ? s * v / md.passada(tipo, Multidao::ANDAR) : t / 3.2f, g.x + (g.x2 - g.x) * u, in.chaoY, g.z + (g.z2 - g.z) * u, yaw);
-        md.fim();
-      } else if (g.pose == InteriorInfo::SENTADO && peds.multidao && peds.multidao->pronto()) {
-        Multidao &md = *peds.multidao;
-        md.comecar();
-        md.desenhar(md.tipo(var), Multidao::SENTAR, 0.5f, g.x, in.chaoY, g.z, g.yaw);
-        md.fim();
-      } else {
-        peds.drawStatic(mat, g.x, in.chaoY, g.z, g.yaw, var, 0.f, true);
-      }
+      const int var = int((in.semente >> 3) + std::uint32_t(i) * 7u); const Cliente c = cliente(in, i);
+      if (!comPack) { peds.drawStatic(mat, c.x, in.chaoY, c.z, c.yaw, var, 0.f, true); continue; }
+      Multidao &md = *peds.multidao; const int tipo = md.tipo(var); md.comecar();
+      if (medo && g.pose == InteriorInfo::SENTADO) { md.pega = Multidao::MAOS_JUNTAS; md.cabisbaixo = 0.6f; } // encolhido na cadeira
+      if (g.pose == InteriorInfo::SENTADO) md.desenhar(tipo, Multidao::SENTAR, 0.5f, c.x, in.chaoY, c.z, c.yaw);
+      else if (medo) md.desenhar(tipo, Multidao::AGACHAR, 0.6f, c.x, in.chaoY, c.z, c.yaw); // abaixa até passar
+      else md.desenhar(tipo, c.anda ? Multidao::ANDAR : Multidao::PARADO, c.anda ? c.ciclo / md.passada(tipo, Multidao::ANDAR) : t / 3.2f + float(var & 7) * 0.13f, c.x, in.chaoY, c.z, c.yaw);
+      md.fim();
     }
   }
+}
+
+int Interiores::presentes(const InteriorInfo &in) const { return int(float(std::min(in.nVagas, cat.tipos[std::size_t(in.tipo)].clientes)) * movimentoLoja(hora, in.comida) + 0.5f); } // cheio no almoço, vazio de madrugada
+
+Interiores::Cliente Interiores::cliente(const InteriorInfo &in, int i) const {
+  const InteriorInfo::Vaga &g = in.vagas[i]; const float vira = &in == dentro ? olha[std::size_t(i)] : 0.f;
+  if (g.pose != InteriorInfo::ANDANDO) { float d = std::remainder(std::atan2(jx - g.x, jz - g.z) - g.yaw, 2.f * PI); if (g.pose == InteriorInfo::SENTADO) d = 0; return {g.x, g.z, g.yaw + d * vira, 0, false}; }
+  const float L = std::hypot(g.x2 - g.x, g.z2 - g.z) + 1e-3f, v = 0.9f, per = 2.f * L / v + 3.f, ida = std::atan2(g.x2 - g.x, g.z2 - g.z); // ida, volta e paradinhas
+  const float s = std::fmod(t - (in.semente == assustado ? atraso : 0.f) + float(i) * 1.7f + float(in.semente % 97u), per);
+  float u = 0, yaw = ida + PI; bool anda = false;
+  if (s < L / v) { u = s * v / L; yaw = ida; anda = true; }
+  else if (s < L / v + 1.5f) { u = 1; yaw = ida; }
+  else if (s < 2.f * L / v + 1.5f) { u = 1 - (s - L / v - 1.5f) * v / L; anda = true; }
+  return {g.x + (g.x2 - g.x) * u, g.z + (g.z2 - g.z) * u, yaw, s * v, anda};
 }
 
 int Interiores::acaoDe(float px, float pz) const {
