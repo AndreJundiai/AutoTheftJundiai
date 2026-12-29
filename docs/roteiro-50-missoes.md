@@ -12,7 +12,7 @@ Mudanças ao programar as missões 39 a 50:
 - **47, Cidade Acordada:** a fila que anda com o André tem de 4 a 10 veículos, conforme as decisões. Os "mais de trinta" ficam na fala: esse número na rua pesaria no celular. Perdoar na 46 reduz de 4 para 2 os carros que atacam.
 - **49, Acima da Serra:** o avião pousa num terreno plano e vazio perto do ponto da Serra. As viaturas, os tratores e a placa são só citados na fala da Inês; não aparecem em volta do avião.
 - **50, Dono da Cidade:** cooperativa deixa os negócios 40% mais baratos; ficar com a empresa dá R$ 10.000 e os deixa 25% mais caros. Os dois se somam ao efeito da 38. Com a empresa, ninguém acompanha o André no modo livre. O Zé também não, se foi mandado embora na 46.
-- **"Libera":** as corridas na serra (40) entram na etapa 5.
+- **"Libera":** as corridas na serra (40) já funcionam: celular, Trabalhos (`cpp/data/trabalhos.json`).
 
 Mudanças ao programar as missões 26 a 38:
 
@@ -22,7 +22,7 @@ Mudanças ao programar as missões 26 a 38:
 - **36, Pé no Trator:** a fila na rua tem 6 tratores; os outros 6 dos 12 já foram na frente, como diz o seu Ângelo.
 - **37, Cadê a Marta?:** o começo é no Polytheama, porque os dados do mapa não têm a posição da Galeria Fernanda Milani (igual à 20).
 - **38, Noite da Vindima:** aceitar o cheque dá R$ 1.500 e aumenta em 25% o preço da vinícola e do sítio; rasgar dá 20% de desconto. O efeito na 47 entra com ela.
-- **"Libera":** garagem extra, contrato de frete e sítio são negócios comprados no celular (preços em `cpp/data/economia.json`). Com a garagem, o celular traz o carro. Guincho (26) e trilhas (33) entram na etapa 5.
+- **"Libera":** garagem extra, contrato de frete e sítio são negócios comprados no celular (preços em `cpp/data/economia.json`). Com a garagem, o celular traz o carro. Guincho (26) e trilhas (33) já funcionam no aplicativo Trabalhos do celular.
 
 Mudanças ao programar as missões 14 a 25:
 

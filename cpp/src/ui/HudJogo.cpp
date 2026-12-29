@@ -146,6 +146,7 @@ void desenhar(const Ctx &c) {
   }
   // táxi e destino (esquerda, topo)
   if (taxi.linha()[0]) { const float lw = Hud::largura(FR, taxi.linha(), 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, taxi.linha(), 28, yEsq + 6, 16, Color{255, 240, 120, 255}, false); yEsq += 38; }
+  if (c.trabalho[0]) { const float tw = std::min(W * 0.42f, Hud::largura(FR, c.trabalho, 15) + 2), th = Hud::quebrar(FR, c.trabalho, 0, 0, tw, 15, WHITE, false) + 12; Hud::cartao(14, yEsq, tw + 28, th, 180); Hud::quebrar(FR, c.trabalho, 28, yEsq + 6, tw, 15, Color{160, 235, 190, 255}); yEsq += th + 8; }
   if (temMarc) { const char *d = TextFormat("Destino: %.0f m", std::hypot(marcX - pp.x, marcZ - pp.z)); const float lw = Hud::largura(FR, d, 16) + 28; Hud::cartao(14, yEsq, lw, 30, 180); Hud::texto(FR, d, 28, yEsq + 6, 16, Color{255, 200, 120, 255}, false); }
   // missão: título + objetivo (topo, centro, abaixo do relógio)
   if (temMissoes && (missoes.terminou() ? missoes.telaFinal() : !cel)) {

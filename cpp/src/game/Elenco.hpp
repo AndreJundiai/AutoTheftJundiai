@@ -30,6 +30,8 @@ public:
   void ligar(const Missions &m, Multidao *md);
   void update(float dt, const Missions &m, Vector3 jogador, float yawJog, bool dirigindo, float vel, const Physics &phys, Altura altura, void *ud);
   void draw(const Missions &m, const Material &mat, Vector3 jogador, float yawJog, bool aPe, Altura altura, void *ud) const;
+  /** Um objeto da história largado no chão, fora das missões (o lixo da ronda na trilha). */
+  void largado(Missions::Objeto o, const Material &mat, float x, float y, float z, float giro) const;
   /** Enquadra a conversa (chamar depois de CameraRig::update). Devolve false se não há cena. */
   bool camera(const Missions &m, CameraRig &rig, const Physics &phys, Vector3 jogador, Altura altura, void *ud) const;
   /** Rumo do jogador na conversa: de frente para quem está falando com ele. */

@@ -1,0 +1,10 @@
+{
+  "_nota": "Trabalhos do celular (game/Trabalhos). 'missao' = missão que libera; vazio = liberado desde o começo. A ordem é a do jogo salvo: trabalho novo entra no fim. Dinheiro em reais, distâncias em metros, vel em m/s (serve só para calcular o prazo).",
+  "trabalhos": [
+    { "id": "entrega", "nome": "Entregador", "tipo": "entrega", "missao": "", "texto": "Busque o pacote e leve antes do prazo. Vale qualquer veículo.", "base": 14, "porKm": 12, "bonus": 0.5, "vel": 9, "folga": 40 },
+    { "id": "guincho", "nome": "Guincho", "tipo": "guincho", "missao": "vidro", "texto": "De picape, busque o carro quebrado e leve sem bater.", "base": 45, "porKm": 22, "bonus": 0.3, "vel": 7, "folga": 60 },
+    { "id": "corrida_serra", "nome": "Corrida na Serra", "tipo": "corrida", "missao": "descida_da_serra", "texto": "Contra o relógio, na estrada da Serra. Vale carro ou moto.", "lugar": "serra-japi", "ateLargada": 700, "passo": 90, "raio": 13, "kmh": [30, 42, 54], "premio": [60, 110, 180], "repete": 0.3 },
+    { "id": "ronda", "nome": "Ronda da Trilha", "tipo": "trilha", "missao": "tres_dias_na_trilha", "texto": "A pé com a Inês: recolha o lixo que largaram na Serra.", "lugar": "serra-japi", "pontos": 6, "passo": 95, "raio": 3.5, "base": 70, "bonus": 0.6, "vel": 2.6, "folga": 30 },
+    { "id": "corrida_rua", "nome": "Corrida de Rua", "tipo": "corrida", "missao": "cinco_curvas", "texto": "Contra o relógio, com o trânsito aberto. A largada é no Parque da Cidade.", "lugar": "parque-cidade", "ateLargada": 700, "passo": 90, "raio": 13, "kmh": [28, 40, 52], "premio": [50, 95, 160], "repete": 0.3 }
+  ]
+}

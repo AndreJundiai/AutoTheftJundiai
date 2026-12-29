@@ -11,8 +11,8 @@ namespace {
 constexpr Color FUNDO{18, 22, 30, 255}, VERDE{34, 116, 82, 255}, AZUL{44, 88, 150, 255}, VERM{168, 46, 46, 255}, CINZA{52, 60, 76, 255}, AMARELO{255, 212, 0, 255}, CLARO{226, 230, 236, 255}, FRACO{160, 168, 180, 255};
 struct App { const char *nome; int tela; Color c; };
 constexpr App APPS[] = {{"Mapa e GPS", Celular::MAPA, {40, 128, 96, 255}}, {"Contatos", Celular::CONTATOS, {60, 100, 176, 255}}, {"Banco", Celular::BANCO, {120, 84, 170, 255}}, {"Câmera", Celular::CAMERA, {86, 92, 104, 255}},
-                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}, {"Imóveis", Celular::IMOVEIS, {64, 122, 60, 255}}};
-constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios", "Imóveis"};
+                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}, {"Imóveis", Celular::IMOVEIS, {64, 122, 60, 255}}, {"Trabalhos", Celular::TRABALHOS, {176, 98, 34, 255}}};
+constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios", "Imóveis", "Trabalhos"};
 /** Desenho de cada aplicativo, só com formas simples. */
 void icone(int t, float x, float y, float s) {
   const Color w = WHITE;
@@ -25,6 +25,7 @@ void icone(int t, float x, float y, float s) {
   case Celular::EMERGENCIA: DrawRectangleRec({x - s * 0.1f, y - s * 0.34f, s * 0.2f, s * 0.68f}, w); DrawRectangleRec({x - s * 0.34f, y - s * 0.1f, s * 0.68f, s * 0.2f}, w); break;
   case Celular::NEGOCIOS: DrawRectangleRec({x - s * 0.32f, y - s * 0.04f, s * 0.64f, s * 0.38f}, w); for (int k = 0; k < 4; ++k) DrawRectangleRounded({x - s * 0.38f + float(k) * s * 0.19f, y - s * 0.3f, s * 0.17f, s * 0.28f}, 0.5f, 6, k % 2 ? Color{255, 196, 210, 255} : w); DrawRectangleRec({x - s * 0.08f, y + s * 0.08f, s * 0.16f, s * 0.26f}, APPS[7].c); break; // toldo e porta
   case Celular::IMOVEIS: Hud::tri({x - s * 0.4f, y}, {x + s * 0.4f, y}, {x, y - s * 0.38f}, w); DrawRectangleRec({x - s * 0.27f, y - s * 0.02f, s * 0.54f, s * 0.36f}, w); DrawRectangleRec({x - s * 0.07f, y + s * 0.1f, s * 0.14f, s * 0.24f}, APPS[8].c); break; // casa
+  case Celular::TRABALHOS: DrawRectangleRounded({x - s * 0.36f, y - s * 0.14f, s * 0.72f, s * 0.46f}, 0.24f, 6, w); DrawRectangleRoundedLinesEx({x - s * 0.14f, y - s * 0.27f, s * 0.28f, s * 0.14f}, 0.4f, 6, s * 0.06f, w); DrawRectangleRec({x - s * 0.36f, y + s * 0.04f, s * 0.72f, s * 0.05f}, APPS[9].c); DrawRectangleRec({x - s * 0.06f, y, s * 0.12f, s * 0.13f}, APPS[9].c); break; // maleta
   default: DrawRectangleRounded({x - s * 0.32f, y - s * 0.28f, s * 0.64f, s * 0.6f}, 0.2f, 6, w); DrawRectangleRec({x - s * 0.32f, y - s * 0.14f, s * 0.64f, s * 0.05f}, APPS[6].c); for (int k = 0; k < 3; ++k) DrawRectangleRec({x - s * 0.22f + float(k) * s * 0.17f, y + s * 0.02f, s * 0.1f, s * 0.1f}, APPS[6].c); break;
   }
 }
@@ -111,6 +112,12 @@ void Celular::montar(const Dados &d) {
       if (*c.situacao) std::snprintf(b, sizeof b, "%s · %s", c.bairro, c.situacao); else std::snprintf(b, sizeof b, "%s · %d m², %d quarto%s%s%s%s%s%s", c.bairro, c.m2, c.quartos, c.quartos == 1 ? "" : "s", *c.venda ? " · venda " : "", c.venda, *c.aluguel ? " · aluguel " : "", c.aluguel, *c.aluguel ? "/mês" : "");
       linha(GPS_CASA, k, c.rua, b, q, *c.situacao ? VERDE : AZUL);
     } break;
+  case TRABALHOS: // bicos: tocar começa; com um em andamento, o primeiro botão encerra
+    if (d.trabalhando >= 0) linha(TRABALHO, -1, "Encerrar o trabalho", d.linhaTrabalho, "", VERM); else linha(NADA, 0, "Escolha um trabalho", "O caminho aparece no mapa e na coluna de luz.");
+    for (int k = 0; k < d.nTrabalhos; ++k) {
+      const Trabalho &g = d.trabalho[std::size_t(k)]; if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "%s", g.texto);
+      linha(TRABALHO, k, g.nome, b, g.marca, k == d.trabalhando ? VERDE : AZUL, !*g.falta && k != d.trabalhando);
+    } break;
   case AGENDA:
     linha(NADA, 0, *d.missao ? d.missao : "Sem missão agora", d.objetivo, "Missão");
     linha(NADA, 0, d.proximoCulto, "Próximo culto", "Igreja"); for (const char *c : d.culto) if (*c) linha(NADA, 0, c, "Todos os dias");
@@ -161,7 +168,7 @@ void Celular::desenhar(const Dados &d, const Hud::Fontes &f, float W, float H, b
   for (int k = 0; k < n; ++k) {
     Linha &l = lin[std::size_t(k)];
     if (grade) {
-      const float lw = (area.width - 2 * vao) / 3.f, lh = std::min(92.f * e, (area.height - 2 * vao) / 3.f); l.r = {area.x + float(k % 3) * (lw + vao), topo + float(k / 3) * (lh + vao), lw, lh};
+      const float lw = (area.width - 2 * vao) / 3.f, lh = std::min(92.f * e, (area.height - 3 * vao) / 4.f); l.r = {area.x + float(k % 3) * (lw + vao), topo + float(k / 3) * (lh + vao), lw, lh};
       const float s = std::min(lh * 0.6f, 50.f * e), cx = l.r.x + lw * 0.5f; DrawRectangleRounded({cx - s * 0.5f, l.r.y + 3 * e, s, s}, 0.32f, 8, l.c); icone(l.valor, cx, l.r.y + 3 * e + s * 0.5f, s);
       Hud::texto(f.bold, l.a, cx - Hud::largura(f.bold, l.a, 12 * e) * 0.5f, l.r.y + s + 7 * e, 12 * e, CLARO, false);
       if (l.valor == MENSAGENS && naoLidas > 0) { DrawCircleV({cx + s * 0.5f - 2, l.r.y + 6 * e}, 9 * e, VERM); const char *q = TextFormat("%d", naoLidas); Hud::texto(f.bold, q, cx + s * 0.5f - 2 - Hud::largura(f.bold, q, 12 * e) * 0.5f, l.r.y - 1 * e, 12 * e, WHITE, false); }

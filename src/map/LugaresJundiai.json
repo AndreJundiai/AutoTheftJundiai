@@ -163,7 +163,8 @@
    ],
    "texto": "Grande área de Mata Atlântica preservada que abraça a cidade, um dos maiores símbolos naturais de Jundiaí.",
    "raio_km": 14,
-   "raio_min_km": 4
+   "raio_min_km": 4,
+   "osmWay": 847032233
   },
   {
    "id": "jardim-botanico",

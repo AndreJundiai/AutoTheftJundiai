@@ -1508,3 +1508,13 @@ Defeitos achados nas fotos e corrigidos:
 - **Jogo:** aplicativo Imóveis no celular (as mais perto, com GPS), placa na porta, visitar, alugar por 30 dias, renovar e comprar. O aluguel vencido avisa no celular. A casa à venda do bairro e o apartamento do Centro ficaram com o preço de antes.
 - **Teste novo:** `bairro_imoveis` (12 checagens). Foto: `coletados/2026-12-29-imoveis.jpg`.
 - **Teste corrigido:** `bairro_prisao` reprovou nas duas baterias (e passou em 13 rodadas diretas). Causa vista no diagnóstico: com 5 estrelas, os seis policiais atiravam de cobertura a 23–31 m, e só dá para se render a menos de 14 m; o teste deixava o jogador parado e com vida cheia. Agora ele anda até o policial mais perto. As checagens e o comportamento da polícia são os mesmos.
+
+## Rodada 72 — 2026-12-29: trabalhos no celular (etapa 5, primeira parte)
+
+- **Trabalhos** (`game/Trabalhos`, dados em `cpp/data/trabalhos.json`), no aplicativo novo do celular, com toque: entregador (desde o começo), guincho (missão 26), ronda da trilha (33), corrida de rua (19) e corrida na Serra (40). Um por vez, com prazo, pagamento e desconto por batida ou atraso. As corridas são contra o relógio, com bronze, prata, ouro e recorde salvo; repetir medalha paga 30%.
+- **Guincho:** a picape vem até o jogador; o carro quebrado engata e segue como um reboque. Ele é só desenhado: não bate em nada.
+- **Defeito antigo corrigido:** o ponto "Serra do Japi" do mapa caía num bairro a uns 4 km do Centro, e as missões 32, 33 e 40 aconteciam lá. Agora vem de uma via do OpenStreetMap dentro da mata, a 942 m de altitude (`osmWay`, sem coordenada gravada). O caminho até lá ficou mais longo: uns 11 km em linha reta da partida.
+- **Defeito corrigido:** a viatura chamada pelo celular podia ficar presa no trânsito a uma quadra até o chamado vencer. Presa há 5 s a menos de 55 m, atende dali (o caso que falhava passou de 120 s para 51 s).
+- **Teste corrigido:** `bairro_celular` tinha deixado de conferir "GPS marcado" quando a tela de imóveis entrou; voltou a conferir.
+- **Teste novo:** `bairro_trabalhos`. Foto: `coletados/2026-12-29-trabalhos.jpg`.
+- **Não testado:** celular de verdade; se prazos e medalhas são justos para quem dirige (o teste viaja aos saltos); as outras cidades de viagem.

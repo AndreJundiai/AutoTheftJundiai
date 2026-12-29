@@ -289,6 +289,8 @@ void Elenco::draw(const Missions &m, const Material &mat, Vector3 jog, float yaw
   }
 }
 
+void Elenco::largado(Missions::Objeto o, const Material &mat, float x, float y, float z, float giro) const { DrawMesh(objetos[o], mat, MatrixMultiply(MatrixMultiply(MatrixScale(1.5f, 1.5f, 1.5f), MatrixRotateY(giro)), MatrixTranslate(x, y + 0.12f, z))); }
+
 bool Elenco::camera(const Missions &m, CameraRig &rig, const Physics &phys, Vector3 jog, Altura altura, void *ud) const {
   const Dialogo *d = m.cena();
   if (!d || !focoOk) return false;
