@@ -62,7 +62,10 @@ public:
   const Texture2D *imagem() const { return tv.ligada ? &tv.textura() : nullptr; }
   /** Dica do botão E lá dentro (muda com a TV e o sofá). */
   const char *dica(const Salas &s, float px, float pz) const;
-  void desenharPortas(const Camera3D &cam) const;
+  /** `semFolha`: porta aberta agora (quem desenha a folha é a sala: `desenharFolha`). */
+  void desenharPortas(const Camera3D &cam, int semFolha) const;
+  /** Folha da casa `i`, girada para dentro. */ void desenharFolha(int i, float aberta) const;
+  /** Meio da porta da casa `i` na parede e a altura do piso. */ bool ondeAbre(int i, Moldura &f, float &y) const { const Casa &c = casas[std::size_t(i)]; if (!c.ok || (semVenda && (i == A_VENDA || i == CENTRO))) return false; f = Salas::moldura(c.x, c.z, c.yaw); y = c.y + 0.06f; return true; }
   /** Sentado com a TV ligada, a câmera chega perto da tela. */
   bool camera(Camera3D &cam, const Salas &s) const;
   bool sentado() const { return sentou; }
@@ -72,7 +75,7 @@ public:
   float (*chuva)(const void *, float) = nullptr;
 private:
   struct Casa { float x = 0, y = 0, z = 0, yaw = 0; bool ok = false; int tentativas = 0; };
-  std::array<Casa, TODAS> casas{}; std::array<Mesh, TODAS> folha{}; int vendo = A_VENDA; Material mat{}; float ax = 0, az = 0;
+  std::array<Casa, TODAS> casas{}; std::array<Mesh, TODAS> batente{}, folha{}; int vendo = A_VENDA; Material mat{}; float ax = 0, az = 0;
   Tocador som; int noAr = -1;
   bool sentou = false, denuncia = false; float comeu = -99.f, horasSono = 0; mutable char texto[96] = "";
   void levantar(Vivo &v);

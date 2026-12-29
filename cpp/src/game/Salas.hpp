@@ -8,6 +8,7 @@
 #include "world/Salas.hpp"
 #include "raylib.h"
 #include <array>
+#include <cmath>
 #include <cstdint>
 /**
  * AMBIENTES FECHADOS: um de cada vez, montado ao entrar (tela preta) e liberado ao sair: malha, colisão e gente. Fica embaixo do lugar da porta,
@@ -25,7 +26,11 @@ public:
   /** A sala fica atrás da própria porta, no nível da rua: entra-se andando e a cidade continua. */
   bool noLugar() const { return noLugar_; } bool cidadeVive() const { return noLugar_ || !montada(); }
   FiltroSala filtro, filtroCam; Passagem vao;
-  void abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite);
+  /** `f`: no meio da porta, v para dentro. `porta_`: a vaga em Portas. */
+  void abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite, int porta_, bool comMorador = true);
+  int porta = -1; float aberta = 0; bool pedeAbrir = false; // folha da porta: 0 fechada, 1 aberta; fechada, ninguém passa
+  /** Moldura de uma porta em (x, z) virada para `yaw` (para fora). */
+  static Moldura moldura(float x, float z, float yaw) { const float s = std::sin(yaw), c = std::cos(yaw); return {x, z, -c, s, -s, -c}; }
   /** Todo quadro: em que parte da passagem o jogador está. */
   void passar(const Vector3 &p);
   /** Ponto da sala (moldura) no mundo. */ Vector3 ponto(float u, float v, float y = 0) const { return vao.f.p(u, v, vao.y0 + y); }

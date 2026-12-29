@@ -14,15 +14,17 @@ void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, i
   montar(t, Moldura{px, pz, 1, 0, 0, 1}, py - FUNDO, Layer::STATIC, phys, limite, comMorador);
 }
 
-void Salas::abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite) {
-  montar(t, f, y, Layer::SALA, phys, limite, true); noLugar_ = true; onde(FiltroSala::RUA); filtroCam.soFixo = true;
+void Salas::abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite, int porta_, bool comMorador) {
+  Planta so; Plantas::montar(t, f, y, so); const float du = so.vao.u; // a planta tem a porta fora do meio: anda de lado até as duas portas baterem
+  montar(t, Moldura{f.ox - f.ex * du, f.oz - f.ez * du, f.ex, f.ez, f.ix, f.iz}, y, Layer::SALA, phys, limite, comMorador); noLugar_ = true; porta = porta_; aberta = 0; pedeAbrir = false; onde(FiltroSala::RUA); filtroCam.soFixo = true;
   const Planta::Vao &q = planta.vao; vao = Passagem{f, q.meia, y, y + q.alto};
 }
 
 void Salas::passar(const Vector3 &p) {
   if (!noLugar_) return;
   const Planta::Vao &q = planta.vao; const float u = vao.u(p), v = vao.v(p); constexpr float LADO = 2.5f, FRENTE = 5.f, FOLGA = 0.05f;
-  if (filtro.onde == FiltroSala::DENTRO) { if (v < -FOLGA || v > q.fundo + 1.f || std::fabs(u) > q.largo + 1.f) onde(FiltroSala::RUA); else return; }
+  if (filtro.onde == FiltroSala::DENTRO) { if (v < -FOLGA || v > q.fundo + 1.f || std::fabs(u) > q.largo + std::fabs(q.u) + 1.f) onde(FiltroSala::RUA); else return; }
+  if (aberta < 0.6f) { onde(FiltroSala::RUA); return; }
   const bool altura = std::fabs(p.y - vao.y0) < 2.5f;
   if (filtro.onde == FiltroSala::PORTA && altura && v > 0 && v < 1.5f && std::fabs(u) < q.meia) onde(FiltroSala::DENTRO);
   else onde(altura && std::fabs(u) < LADO && v > -FRENTE && v < 0.3f ? FiltroSala::PORTA : FiltroSala::RUA);
@@ -50,7 +52,7 @@ void Salas::fechar(Physics &phys) {
   if (!montada()) return;
   if (malha.vertexCount) UnloadMesh(malha); malha = Mesh{};
   if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); }
-  noLugar_ = false; onde(FiltroSala::RUA); planta = Planta{}; act.fill(false); baloes.limpar(); if (md) md->esquecer();
+  noLugar_ = false; porta = -1; aberta = 0; onde(FiltroSala::RUA); planta = Planta{}; act.fill(false); baloes.limpar(); if (md) md->esquecer();
 }
 
 void Salas::habitar(const Planta *p, int limite) {
@@ -120,7 +122,7 @@ void Salas::update(float dt, float px, float pz) {
   const bool hosp = pl->tipo == Planta::HOSPITAL;
   for (int i = 0; i < N; ++i) {
     const auto k = std::size_t(i); if (!act[k]) continue;
-    if (papel[k] == Papel::MORADOR && morador(i, dt, px, pz)) continue;
+    if (papel[k] == Papel::MORADOR && ativa() && morador(i, dt, px, pz)) continue;
     if (estado[k] == FICA) {
       if ((espera[k] -= dt) > 0) continue;
       if (papel[k] == Papel::MEDICO || papel[k] == Papel::ENFERMEIRA || papel[k] == Papel::ANDARILHO) { const int p = sortearVisita(i); if (p >= 0) mandar(i, p); espera[k] = 3.f + float(sorte() % 50u) * 0.1f; }

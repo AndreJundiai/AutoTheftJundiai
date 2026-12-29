@@ -41,6 +41,7 @@ struct RoteiroPedreira {
       char s[120]; std::snprintf(s, sizeof s, "carro subiu %.1f m e saiu em %.0f s", double(v.y - y0), double(t)); diz(u >= Cava::MEIO + 4.f && v.y - y0 > 5.f, s); ee.carro = nullptr; ee.estado = Estado::APE; pl.visible = true; tem = false; return;
     }
     if (fase == TUNEL) { // anda contra o paredão do fundo batendo: soco abre, corpo passa
+      if (pe.ocupada()) std::this_thread::sleep_for(std::chrono::milliseconds(4)); // a rocha é refeita noutra thread, no relógio de verdade: o teste acelerado não pode correr à frente dela
       if (em(0.6f)) { poe(-8.f, 0, 0.3f); in.fwd = 0; b0 = pe.buracos; }
       yaw = std::atan2(-c.ex, -c.ez) + PI; if (t > 1.2f) { in.fwd = 0.5f; if (std::fmod(t, 0.6f) < dt) { in.golpe = true; } }
       const float u = (q.x - c.x) * c.ex + (q.z - c.z) * c.ez; const bool teto = pe.topo(q.x, q.z) > q.y + 2.f; if (teto && !tem) { tem = true; uTeto = u; }

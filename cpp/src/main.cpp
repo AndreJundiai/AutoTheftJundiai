@@ -791,18 +791,40 @@ int main(int argc, char **argv) {
   };
   // SALAS NO LUGAR REAL: montadas atrás da própria porta quando o jogador chega perto; ele entra e sai andando, sem tela preta
   player.sala = &salas.filtro; rig.sala = &salas.filtroCam; bool estavaNaSala = false;
-  float dtSala = 0; const auto cuidarDaSalaNoLugar = [&] {
+  float dtSala = 0;
+  const auto lugarDaSala = [&](int k, Planta::Tipo &t, Moldura &f, float &y) { // k: 0 a igreja, depois as casas
+    if (k == 0) { t = Planta::IGREJA; f = culto.moldura(); y = culto.piso(); return culto.achou() && !culto.fora && !cidade; }
+    t = Ambientes::tipo(k - 1); return amb.ondeAbre(k - 1, f, y);
+  };
+  const auto cuidarDaSalaNoLugar = [&] {
     if (salas.montada() && !salas.noLugar()) { estavaNaSala = false; return; }
-    const Vector3 p = player.position(), g = {culto.onde().x, culto.onde().y, culto.onde().z}; const bool aPe = ee.estado == Estado::APE, tem = culto.achou() && !culto.fora && !cidade;
-    const float d = tem ? std::hypot(p.x - g.x, p.z - g.z) : 1e9f; constexpr float MONTA = 26.f, DESMONTA = 45.f;
-    if (!salas.montada() && d < MONTA && !trans.ativa() && !hosp.ocupado() && (aPe || (ee.carro && std::fabs(ee.carro->speed(phys)) < 6.f))) {
-      const double t0 = GetTime(); salas.abrirNoLugar(Planta::IGREJA, culto.moldura(), culto.piso(), phys, qualidade == 0 ? 26 : Salas::N); culto.montou(vivo); if (mapa) mapa->busy = true;
-      Log::info("ATJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
-    } else if (salas.noLugar() && !salas.ativa() && d > DESMONTA) { culto.desmontou(vivo); salas.fechar(phys); if (mapa) mapa->busy = true; }
-    if (salas.noLugar()) { if (aPe) salas.passar(p); else if (salas.ativa()) salas.passar({p.x, p.y + 99.f, p.z}); }
+    const Vector3 p = player.position(); const bool aPe = ee.estado == Estado::APE; Planta::Tipo t; Moldura f; float y = 0; constexpr int VAGAS = 1 + Ambientes::TODAS;
+    const auto vagaDe = [](int k) { return k == 0 ? int(Culto::PORTA) : Ambientes::vaga(k - 1); };
+    if (salas.noLugar() && !salas.ativa()) { // longe, ou com outra porta mais perto: sai da memória
+      const float d = std::hypot(p.x - salas.vao.f.ox, p.z - salas.vao.f.oz); bool outra = false;
+      if (d > 14.f) for (int k = 0; k < VAGAS; ++k) outra = outra || (vagaDe(k) != salas.porta && lugarDaSala(k, t, f, y) && std::hypot(p.x - f.ox, p.z - f.oz) < (k ? 9.f : 13.f));
+      if (outra || d > (salas.porta == Culto::PORTA ? 45.f : 24.f)) { culto.desmontou(vivo); if (salas.porta != Culto::PORTA) portas.p[std::size_t(salas.porta)].livre = false; salas.fechar(phys); if (mapa) mapa->busy = true; }
+    }
+    if (!salas.montada() && !trans.ativa() && !hosp.ocupado() && (aPe || (ee.carro && std::fabs(ee.carro->speed(phys)) < 6.f))) {
+      int b = -1; float bd = 1e9f; for (int k = 0; k < VAGAS; ++k) if (lugarDaSala(k, t, f, y)) if (const float d = std::hypot(p.x - f.ox, p.z - f.oz); d < (k ? 12.f : 26.f) && d < bd) { bd = d; b = k; }
+      if (b >= 0) {
+        lugarDaSala(b, t, f, y); const double t0 = GetTime(); salas.abrirNoLugar(t, f, y, phys, qualidade == 0 ? 26 : Salas::N, vagaDe(b), amb.comMorador(t)); culto.montou(vivo); if (mapa) mapa->busy = true;
+        Log::info("ATJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
+      }
+    }
+    if (salas.noLugar()) {
+      const float d = std::hypot(p.x - salas.vao.f.ox, p.z - salas.vao.f.oz); const bool igreja = salas.porta == Culto::PORTA;
+      if (salas.pedeAbrir && !salas.ativa() && d > 7.f) salas.pedeAbrir = false; // foi embora: a porta da casa bate
+      salas.aberta += ((salas.ativa() || (igreja ? d < 14.f : salas.pedeAbrir) ? 1.f : 0.f) - salas.aberta) * std::min(1.f, dtSala * 5.f);
+      if (!igreja) portas.p[std::size_t(salas.porta)].livre = salas.pedeAbrir || salas.ativa();
+      if (aPe) salas.passar(p); else if (salas.ativa()) salas.passar({p.x, p.y, p.z + 1e4f});
+    }
+    culto.aberta = salas.noLugar() && salas.porta == Culto::PORTA ? salas.aberta : 0.f;
     const bool la = salas.noLugar() && salas.ativa();
-    if (la != estavaNaSala) { estavaNaSala = la; if (la) { amb.entrou(vivo); culto.entrou(vivo); } else { amb.saiu(vivo); culto.saiu(vivo); } }
-    culto.aberta += ((salas.noLugar() && (la || d < 14.f) ? 1.f : 0.f) - culto.aberta) * std::min(1.f, dtSala * 5.f);
+    if (la != estavaNaSala) {
+      estavaNaSala = la; if (la) { amb.entrou(vivo); culto.entrou(vivo); } else { amb.saiu(vivo); culto.saiu(vivo); }
+      if (!la && amb.tirarDenuncia()) { procurado.impor(std::max(procurado.level, 1)); procurado.ux = p.x; procurado.uz = p.z; vivo.avisar("O morador chamou a polícia!", 5.f); }
+    }
   };
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
   // testes de comportamento: a simulação espera o mapa e as calçadas em vez de correr à frente deles (rodada repetível e sem espera cega)
@@ -1017,7 +1039,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotShop.ligado) {
       rotShop.quadro(dt, simT, in, vivo, shopping, *mapa, procurado.level, {cars, ee, bus});
     } else if (testeMapa && rotCasas.ligado) {
-      rotCasas.quadro(dt, simT, in, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa, [&](int i) { const Vector3 a = cars[i]->position(phys), b = player.position(); return std::hypot(a.x - b.x, a.z - b.z); });
+      rotCasas.quadro(dt, simT, in, rig.yaw, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa, [&](int i) { const Vector3 a = cars[i]->position(phys), b = player.position(); return std::hypot(a.x - b.x, a.z - b.z); });
     } else if (testeMapa && rotHosp.ligado) {
       rotHosp.quadro(dt, simT, in, vida, dinheiro, divida, hora, dia, player, ee, carros, hosp, salas, painel, trans, portas, phys, *mapa);
     } else if (testeMapa && rotCel.ligado) {
@@ -1190,7 +1212,7 @@ int main(int argc, char **argv) {
       else if (op > 0 && painel.dono >= Comercio::P_OFICINA && painel.dono <= Comercio::P_ITENS) comercio.escolha(op, vivo);
       else if (op > 0 && painel.dono == Culto::P_OFERTA) culto.escolha(op, vivo);
       else if (op > 0 && painel.dono >= Aeroporto::P_PASSAGEM && painel.dono <= Aeroporto::P_VIAGEM) aero.escolha(op, vivo, mundoAero);
-      else if (op > 0 && Ambientes::dono(painel.dono)) { int entra = -1; amb.escolha(op, vivo, entra); if (entra >= 0) { portaAlvo = entra; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); } }
+      else if (op > 0 && Ambientes::dono(painel.dono)) { int entra = -1; amb.escolha(op, vivo, entra); if (entra >= 0) salas.pedeAbrir = salas.noLugar() && salas.porta == entra; }
       else if (op > 0 && CentroCompras::dono(painel.dono)) { shopping.escolha(op, vivo); if (shopping.pedeRoupa) { shopping.pedeRoupa = false; comercio.estilo(vivo, Comercio::ROUPAS); } }
       if (pedeCarro >= 0) { Vehicle *v = pedeCarro < N_CARROS ? cars[pedeCarro] : nullptr; if (trazer(v)) { ultimoCarro = v; vivo.avisar("Seu veículo está na porta, desamassado", 4.f); } else vivo.avisar("Não há rua livre aqui perto para deixar o veículo", 4.f); pedeCarro = -1; }
       if (pedeRoupa) { pedeRoupa = false; comercio.estilo(vivo, Comercio::CASA); }
@@ -1215,7 +1237,7 @@ int main(int argc, char **argv) {
       if (in.pressE && !trans.ativa() && shopping.acao(vivo) && painel.aberto() && !teste && !toque.on) EnableCursor();
       in.pressE = false;
     } else if (in.pressE && ee.estado == Estado::APE && !trans.ativa() && shopping.patio().acao(vivo)) { in.pressE = false; if (painel.aberto() && !teste && !toque.on) EnableCursor();
-    } else if (in.pressE && ee.estado == Estado::APE && !trans.ativa()) if (const int k = portas.perto(player.position().x, player.position().z); k >= 0) { if (amb.porta(portas.p[std::size_t(k)], vivo)) { if (!teste && !toque.on) EnableCursor(); } else { portaAlvo = k; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); } in.pressE = false; }
+    } else if (in.pressE && ee.estado == Estado::APE && !trans.ativa()) if (const int k = portas.perto(player.position().x, player.position().z); k >= 0) { if (amb.porta(portas.p[std::size_t(k)], vivo)) { if (!teste && !toque.on) EnableCursor(); } else if (salas.noLugar() && salas.porta == k) { salas.pedeAbrir = true; } else if (!Planta::ehCasa(portas.p[std::size_t(k)].tipo)) { portaAlvo = k; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); } in.pressE = false; }
     { // rádio do carro: teclas e toque; fora do carro o som vem de onde ele ficou
       const bool dirige = ee.estado == Estado::DIRIGINDO && !salas.ativa(); if (dirige) carroDoRadio = ee.carro;
       int b = toque.radio; toque.radio = 0; if (rotRadio.aperta) { b = rotRadio.aperta; rotRadio.aperta = 0; }
@@ -2115,11 +2137,11 @@ int main(int argc, char **argv) {
     const auto luzDentro = [&](bool liga, float lz) { rlDrawRenderBatchActive(); if (liga) { Fog::vec3u(fog.sh, fog.locSunCol, {0, 0, 0}); Fog::floatu(fog.sh, fog.locNight, 0); Fog::luzSimples(fog, {0.62f * lz, 0.61f * lz, 0.58f * lz}, {0.48f * lz, 0.46f * lz, 0.43f * lz}); } else { Fog::vec3u(fog.sh, fog.locSunCol, Vector3Scale(tc.sun, tc.sunI * 0.40f)); Fog::floatu(fog.sh, fog.locNight, tc.night); SetShaderValueV(fog.sh, fog.locSH, ambiente.sh.data(), SHADER_UNIFORM_VEC3, 4); } };
     // passagem da sala no lugar real: quem é desenhado primeiro depende do lado da porta em que a câmera está (render/Passagem)
     const Passagem &vaoSala = salas.vao; int corte[4]{}; const float vJog = salas.noLugar() ? vaoSala.v(player.position()) : -99.f; const Matrix projCheia = rlGetMatrixProjection(); float dtJog = dt;
-    const bool camNaSala = salas.noLugar() && salas.filtro.onde != FiltroSala::RUA && vaoSala.v(cam.position) > Passagem::PLANO, porOnde = salas.noLugar() && culto.aberta > 0.02f && (camNaSala || vaoSala.v(cam.position) < Passagem::PLANO) && vaoSala.recorte(posOn ? int(float(post.w) * post.parte) : GetRenderWidth(), posOn ? int(float(post.h) * post.parte) : GetRenderHeight(), corte);
+    const bool camNaSala = salas.noLugar() && salas.filtro.onde != FiltroSala::RUA && vaoSala.v(cam.position) > Passagem::PLANO, porOnde = salas.noLugar() && salas.aberta > 0.02f && (camNaSala || vaoSala.v(cam.position) < Passagem::PLANO) && vaoSala.recorte(posOn ? int(float(post.w) * post.parte) : GetRenderWidth(), posOn ? int(float(post.h) * post.parte) : GetRenderHeight(), corte);
     const auto quadroDaGente = [&] { multidao.olho = cam.position; multidao.quadro(dt); const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; };
     const auto desenharSala = [&] {
       const auto chao = multidao.chao; multidao.chao = nullptr; luzDentro(true, 1.f); salas.fresta = {!camNaSala, vaoSala.f, 0, vaoSala.meia, vaoSala.y0, vaoSala.y1};
-      salas.desenhar(cam, fontes.bold, culto.imagem()); const Vector3 cb = player.position();
+      { const bool igreja = salas.porta == Culto::PORTA; if (!igreja) amb.desenharFolha(salas.tipo() == Planta::CASA6 ? int(Ambientes::CENTRO) : int(salas.tipo()) - Planta::CASA1, salas.aberta); salas.desenhar(cam, fontes.bold, igreja ? culto.imagem() : amb.imagem()); } const Vector3 cb = player.position();
       if (ee.estado == Estado::APE && vJog > -0.7f && !vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) { player.draw(dtJog); dtJog = 0; }
       luzDentro(false, 1.f); multidao.chao = chao;
     };
@@ -2130,7 +2152,7 @@ int main(int argc, char **argv) {
     const bool dentroSala = soSala; if (dentroSala) { multidao.olho = cam.position; multidao.quadro(dt); salas.desenhar(cam, fontes.bold, salas.tipo() == Planta::IGREJA ? culto.imagem() : salas.tipo() == Planta::TERMINAL ? aero.imagem() : amb.imagem()); aero.desenharDentro(salas, &multidao); const Vector3 cb = player.position(); if (!vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) player.draw(dt); } // encostada na parede, a câmera entraria na cabeça
     else if (!camNaSala || porOnde) {
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
-    amb.desenharPortas(cam);
+    amb.desenharPortas(cam, salas.noLugar() && salas.aberta > 0.02f ? salas.porta : -1);
     { culto.desenharRua(cam, fontes.bold, carMat); aero.desenharRua(cam, fontes.bold, carMat, tc.night, simT); }
     if (mapa && Cenario::comRamos && !semRua) {
       Ramos::quadro(ramos, {cam.position, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), ambiente.sh.data(), nevoaAtual, tc.night, simT, clarao * (1.f - 0.9f * clima.chuva()), comSombra ? &sombra.vp : nullptr, luzes.v, luzes.nv});

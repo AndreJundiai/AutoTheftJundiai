@@ -69,7 +69,7 @@ void estante(Mestre &q, float u, float v, float larg, float dv, const Estilo &e)
   q.o.caixa(u, v + dv * 0.15f, larg * 0.5f, 0.15f, 0, 1.95f, e.movel, true); int k = 0;
   for (const float y : {0.2f, 0.62f, 1.04f, 1.46f}) for (float a = -larg * 0.5f + 0.1f; a < larg * 0.5f - 0.1f; a += 0.085f, ++k) if (k % 7 != 5) q.o.caixa(u + a, v + dv * 0.302f, 0.035f, 0.012f, y, y + 0.2f + 0.02f * float(k % 5), Color{(unsigned char)(90 + k * 47 % 150), (unsigned char)(70 + k * 29 % 120), (unsigned char)(60 + k * 71 % 130), 255});
 }
-void portaDaRua(Mestre &q, float u, const Estilo &e) { q.o.caixa(u, 0, 0.55f, 0.05f, 0, 2.15f, e.movel, true); q.o.caixa(u + 0.42f, 0.07f, 0.03f, 0.03f, 1.0f, 1.08f, Color{214, 178, 90, 255}); q.acao(AcaoSala::SAIR, u, 0.8f, 1.3f, "[E] sair da casa"); q.p.entrada = q.f.p(u, 1.9f, q.o.y0 + 0.1f); q.p.entradaYaw = q.f.yaw(0, 1); }
+void portaDaRua(Mestre &q, float u, float L, float V) { q.p.vao = {0.55f, Mestre::PORTA_H, L, V, 2.8f, u}; q.p.entrada = q.f.p(u, 1.9f, q.o.y0 + 0.1f); q.p.entradaYaw = q.f.yaw(0, 1); } // a folha é da fachada (game/Ambientes)
 
 /** 1: quatro cômodos em cruz (sala e cozinha na frente, quarto e banheiro atrás). */
 void casa1(Mestre &q, const Estilo &e, float s) { // s = −1 espelha
@@ -78,7 +78,7 @@ void casa1(Mestre &q, const Estilo &e, float s) { // s = −1 espelha
   q.parede(-L, 0, L, 0, e.parede, e.faixa, {L + m(-2.f)}, 2.75f, 1.1f); q.parede(-L, V, L, V, e.parede, e.faixa, {}, 2.75f); q.parede(-L, 0, -L, V, e.parede, e.faixa, {}, 2.75f); q.parede(L, 0, L, V, e.parede, e.faixa, {}, 2.75f);
   q.parede(m(0.6f), 0, m(0.6f), 4.6f, e.parede, e.faixa, {3.4f}, 2.75f, 1.6f); q.parede(-L, 4.6f, L, 4.6f, e.parede, e.faixa, {L + m(-0.4f), L + m(2.1f)}, 2.75f, 0.95f); q.parede(m(1.4f), 4.6f, m(1.4f), V, e.parede, e.faixa, {}, 2.75f);
   q.lampadas(std::min(m(-L), m(0.6f)), std::max(m(-L), m(0.6f)), 0, 4.6f, 5.f, 2.75f); q.lampadas(std::min(m(0.6f), m(L)), std::max(m(0.6f), m(L)), 0, 4.6f, 5.f, 2.75f); q.lampadas(std::min(m(-L), m(1.4f)), std::max(m(-L), m(1.4f)), 4.6f, V, 5.f, 2.75f); q.lampadas(std::min(m(1.4f), m(L)), std::max(m(1.4f), m(L)), 4.6f, V, 5.f, 2.75f);
-  portaDaRua(q, m(-2.f), e);
+  portaDaRua(q, m(-2.f), L, V);
   tv(q, m(-L + 0.07f), 2.6f, s, 0, e.movel); sofa(q, m(-1.0f), 2.6f, -s, 0, 3, e.sofa); q.sofa(m(-1.0f), 2.6f, -s, 0); tapete(q, m(-2.6f), 2.6f, 0.8f, 1.1f, e.colcha, escurecer(e.colcha, 0.85f)); q.vaso(m(-L + 0.4f), 0.5f); quadro(q, m(0.53f), 1.3f, -s, 0, Color{96, 136, 74, 255}, Color{150, 194, 220, 255});
   cozinhaU(q, m(L - 0.07f), -s, 0.3f, 3.9f, e); mesaJantar(q, m(2.2f), 1.7f, 2, e.movel, e.detalhe);
   camaCasal(q, m(-L + 0.07f), s, 7.0f, e); guardaRoupa(q, m(-0.2f), V - 0.36f, 0, -1, 1.7f, e); q.janela(m(-L + 0.03f), 5.3f, s, 0.4f);
@@ -90,7 +90,7 @@ void casa2(Mestre &q, const Estilo &e) {
   Obra &o = q.o; const float L = 5.4f, V = 6.6f; q.chao(-L, L, 0, V, e.piso, LOUCA, 2.7f); o.caixa(-3.9f, 5.2f, 1.45f, 1.35f, 0, 0.006f, e.pisoFrio); o.caixa(3.6f, 5.3f, 1.75f, 1.25f, 0, 0.006f, e.pisoFrio);
   q.parede(-L, 0, L, 0, e.parede, e.faixa, {L + 0.4f}, 2.7f, 1.1f); q.parede(-L, V, L, V, e.parede, e.faixa, {}, 2.7f); q.parede(-L, 0, -L, V, e.parede, e.faixa, {}, 2.7f); q.parede(L, 0, L, V, e.parede, e.faixa, {}, 2.7f);
   q.parede(1.8f, 0, 1.8f, V, e.parede, e.faixa, {2.9f, 5.2f}, 2.7f, 0.95f); q.parede(1.8f, 4.0f, L, 4.0f, e.parede, e.faixa, {}, 2.7f);
-  q.lampadas(-L, 1.8f, 0, V, 3.6f, 2.7f); q.lampadas(1.8f, L, 0, 4, 4.f, 2.7f); q.lampadas(1.8f, L, 4, V, 4.f, 2.7f); portaDaRua(q, 0.4f, e);
+  q.lampadas(-L, 1.8f, 0, V, 3.6f, 2.7f); q.lampadas(1.8f, L, 0, 4, 4.f, 2.7f); q.lampadas(1.8f, L, 4, V, 4.f, 2.7f); portaDaRua(q, 0.4f, L, V);
   tv(q, -2.4f, 0.07f, 0, 1, e.movel); sofa(q, -2.4f, 3.0f, 0, -1, 3, e.sofa); q.sofa(-2.4f, 3.0f, 0, -1); tapete(q, -2.4f, 1.7f, 1.2f, 0.7f, e.colcha, e.detalhe); q.vaso(-L + 0.4f, 0.5f); q.vaso(1.4f, 6.2f); q.janela(-L + 0.03f, 1.9f, 1, 1.0f); q.placa(-0.6f, V - 0.09f, 1.7f, 0, -1, 0.3f, e.faixa, "LAR");
   cozinhaU(q, -L + 0.07f, 1, 3.7f, V - 0.1f, e); o.caixa(-2.6f, 5.2f, 0.3f, 0.95f, 0, 1.05f, e.movel, true); o.caixa(-2.55f, 5.2f, 0.4f, 1.0f, 1.05f, 1.1f, Color{84, 86, 92, 255}); for (const float v : {4.7f, 5.6f}) { o.caixa(-1.85f, v, 0.17f, 0.17f, 0.7f, 0.75f, e.detalhe, true); o.caixa(-1.85f, v, 0.03f, 0.03f, 0, 0.7f, INOX); }
   camaCasal(q, L - 0.07f, -1, 1.7f, e); guardaRoupa(q, 3.0f, 3.65f, 0, -1, 1.5f, e); quadro(q, 3.4f, 0.07f, 0, 1, Color{226, 140, 90, 255}, Color{246, 206, 140, 255}); banheiro(q, 1.87f, L - 0.07f, 4.08f, V - 0.07f, -1);
@@ -103,7 +103,7 @@ void casa3(Mestre &q, const Estilo &e, bool grande) {
   q.parede(-L, 0, L, 0, e.parede, e.faixa, {L + 0.6f}, 2.85f, 1.1f); q.parede(-L, V, L, V, e.parede, e.faixa, {}, 2.85f); q.parede(-L, 0, -L, V, e.parede, e.faixa, {}, 2.85f); q.parede(L, 0, L, V, e.parede, e.faixa, {}, 2.85f);
   q.parede(C, S, L, S, e.parede, e.faixa, {}, 2.85f); q.parede(C, K, L, K, e.parede, e.faixa, {}, 2.85f); const float B = K - 2.0f; q.parede(C, B, L, B, e.parede, e.faixa, {}, 2.85f); q.parede(C, S, C, K, e.parede, e.faixa, {(B - S) * 0.5f, (B + K) * 0.5f - S}, 2.85f, 0.95f);
   o.caixa(L - 1.3f, (B + K) * 0.5f, 1.25f, 0.95f, 0, 0.007f, e.pisoFrio);
-  q.lampadas(-L, L, 0, S, 4.4f, 2.85f); q.lampadas(-L, C, S, K, 3.2f, 2.85f); q.lampadas(C, L, S, B, 4.f, 2.85f); q.lampadas(C, L, B, K, 4.f, 2.85f); q.lampadas(-L, L, K, V, 4.4f, 2.85f); portaDaRua(q, 0.6f, e);
+  q.lampadas(-L, L, 0, S, 4.4f, 2.85f); q.lampadas(-L, C, S, K, 3.2f, 2.85f); q.lampadas(C, L, S, B, 4.f, 2.85f); q.lampadas(C, L, B, K, 4.f, 2.85f); q.lampadas(-L, L, K, V, 4.4f, 2.85f); portaDaRua(q, 0.6f, L, V);
   tv(q, L - 0.07f, 2.3f, -1, 0, e.movel); sofa(q, 1.4f + (grande ? 0.6f : 0.f), 2.5f, 1, 0, 3, e.sofa); q.sofa(1.4f + (grande ? 0.6f : 0.f), 2.5f, 1, 0); if (grande) { sofa(q, 3.5f, 3.85f, 0, -1, 2, e.sofa); o.caixa(3.5f, 2.3f, 0.4f, 0.3f, 0.3f, 0.36f, e.movel, true); o.caixa(3.5f, 2.3f, 0.3f, 0.2f, 0, 0.3f, escurecer(e.movel, 0.7f)); }
   estante(q, -L + 1.1f, 0.07f, 1.6f, 1, e); q.vaso(-L + 0.4f, S - 0.6f); quadro(q, 1.6f, S - 0.07f, 0, -1, Color{70, 110, 80, 255}, Color{236, 190, 130, 255}); tapete(q, 2.6f, 2.4f, 0.8f, 1.0f, e.detalhe, e.colcha);
   camaCasal(q, L - 0.07f, -1, (S + B) * 0.5f, e); guardaRoupa(q, C + 1.6f, S + 0.36f, 0, 1, 1.6f, e); q.janela(L - 0.03f, B - 0.55f, -1, 0.35f);

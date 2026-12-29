@@ -39,7 +39,7 @@ public:
   void entrou(Vivo &v); void saiu(Vivo &v);
   /** A sala foi montada atrás da porta (chega a gente) ou desmontada (o som para). */ void montou(Vivo &v); void desmontou(Vivo &v);
   /** Moldura da sala: porta em (0, 0), v para dentro do prédio. */
-  Moldura moldura() const { const float s = std::sin(l.yaw), c = std::cos(l.yaw); return {l.x, l.z, -c, s, -s, -c}; } float piso() const { return l.y + 0.05f; }
+  Moldura moldura() const { return Salas::moldura(l.x, l.z, l.yaw); } float piso() const { return l.y + 0.05f; }
   float aberta = 0; // porta de vidro que corre: 0 fechada, 1 aberta
   bool acao(int a, Vivo &v); void escolha(int op, Vivo &v);
   void update(float dt, FrameInput &in, Vivo &v);

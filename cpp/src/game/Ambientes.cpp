@@ -8,7 +8,7 @@
 #include <cmath>
 
 namespace {
-constexpr const char *TEXTO[Ambientes::TODAS] = {"[E] entrar: casa da Dona Alzira", "[E] entrar: casa do Seu Nivaldo", "[E] entrar: apartamento da Bia", "[E] casa à venda", "[E] entrar: casa da família Prado", "[E] apartamento à venda"};
+constexpr const char *TEXTO[Ambientes::TODAS] = {"[E] abrir a porta: casa da Dona Alzira", "[E] abrir a porta: casa do Seu Nivaldo", "[E] abrir a porta: apartamento da Bia", "[E] casa à venda", "[E] abrir a porta: casa da família Prado", "[E] apartamento à venda"};
 }
 
 void Ambientes::criar(const Shader &mundo) {
@@ -16,15 +16,17 @@ void Ambientes::criar(const Shader &mundo) {
   constexpr Color COR[TODAS] = {{122, 70, 44, 255}, {52, 104, 92, 255}, {112, 84, 146, 255}, {70, 122, 74, 255}, {44, 58, 92, 255}, {96, 38, 62, 255}};
   for (int i = 0; i < TODAS; ++i) { // batente, folha com almofadas, maçaneta, degrau, marquise e número: encostada na parede, frente para +z
     MeshData m; m.mat = Mat::LISO; m.param = -1; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1}; Obra o{m, cv, ci, f, 0}; const Color c = COR[i], b{236, 232, 222, 255};
-    for (const float s : {-1.f, 1.f}) o.caixa(s * 0.58f, 0, 0.08f, 0.09f, 0, 2.3f, b); o.caixa(0, 0, 0.66f, 0.09f, 2.2f, 2.36f, b); o.caixa(0, -0.01f, 0.5f, 0.05f, 0, 2.2f, c);
-    for (const float s : {-0.23f, 0.23f}) for (const float y : {0.25f, 1.25f}) o.caixa(s, 0.045f, 0.17f, 0.012f, y, y + 0.75f, escurecer(c, 0.78f));
-    o.caixa(0.4f, 0.075f, 0.035f, 0.035f, 1.0f, 1.1f, Color{216, 180, 92, 255}); o.caixa(0, 0.3f, 0.8f, 0.36f, -0.3f, 0.06f, Color{170, 166, 158, 255}); o.caixa(0, 0.35f, 0.9f, 0.45f, 2.5f, 2.58f, escurecer(c, 0.9f)); o.caixa(0.86f, 0.0f, 0.12f, 0.03f, 1.5f, 1.72f, Color{34, 52, 104, 255});
+    for (const float s : {-1.f, 1.f}) o.caixa(s * 0.58f, 0, 0.08f, 0.09f, 0, 2.3f, b); o.caixa(0, 0, 0.66f, 0.09f, 2.2f, 2.36f, b);
+    o.caixa(0, 0.3f, 0.8f, 0.36f, -0.3f, 0.06f, Color{170, 166, 158, 255}); o.caixa(0, 0.35f, 0.9f, 0.45f, 2.5f, 2.58f, escurecer(c, 0.9f)); o.caixa(0.86f, 0.0f, 0.12f, 0.03f, 1.5f, 1.72f, Color{34, 52, 104, 255});
     if (i == A_VENDA || i == CENTRO) { o.caixa(-1.15f, 0.12f, 0.03f, 0.03f, -0.3f, 1.9f, Color{120, 90, 60, 255}); o.caixa(-1.15f, 0.16f, 0.42f, 0.02f, 1.2f, 1.8f, Color{214, 60, 50, 255}); o.caixa(-1.15f, 0.185f, 0.34f, 0.006f, 1.42f, 1.58f, Color{250, 250, 246, 255}); } // placa de venda
-    m.indexar(); folha[std::size_t(i)] = m.upload();
+    m.indexar(); batente[std::size_t(i)] = m.upload();
+    MeshData w; w.mat = Mat::LISO; w.param = -1; Obra l{w, cv, ci, f, 0}; l.caixa(0.5f, -0.01f, 0.5f, 0.04f, 0.06f, 2.2f, c); // folha: a dobradiça é a origem
+    for (const float z : {-1.f, 1.f}) { for (const float s : {0.27f, 0.73f}) for (const float y : {0.25f, 1.25f}) l.caixa(s, -0.01f + z * 0.045f, 0.17f, 0.012f, y, y + 0.75f, escurecer(c, 0.78f)); l.caixa(0.9f, -0.01f + z * 0.07f, 0.035f, 0.035f, 1.0f, 1.1f, Color{216, 180, 92, 255}); }
+    w.indexar(); folha[std::size_t(i)] = w.upload();
   }
   tv.carregar();
 }
-void Ambientes::descarregar() { for (Mesh &m : folha) if (m.vertexCount) { UnloadMesh(m); m = Mesh{}; } tv.descarregar(); som.fechar(); }
+void Ambientes::descarregar() { for (auto *v : {&batente, &folha}) for (Mesh &m : *v) if (m.vertexCount) { UnloadMesh(m); m = Mesh{}; } tv.descarregar(); som.fechar(); }
 
 void Ambientes::procurar(float px, float pz, const Streamer &mapa, const RoadGraph &g, const Physics &phys, Portas &portas) {
   bool procurou = false;
@@ -37,15 +39,21 @@ void Ambientes::procurar(float px, float pz, const Streamer &mapa, const RoadGra
       if (float cx, cz, r; !q.ok && c.tentativas > 24 && g.naCalcada(alvoX, alvoZ, 70.f, cx, cz, r)) q = {cx, mapa.height(cx, cz), cz, r, 0, true}; // bairro sem parede de frente para a rua: a porta fica na calçada
       if (q.ok) c = {q.x, q.y, q.z, q.yaw, true, c.tentativas};
     }
-    Portas::Porta &p = portas.p[std::size_t(vaga(i))]; p.ok = c.ok; if (c.ok) p = {tipo(i), c.x + std::sin(c.yaw) * 0.55f, c.y, c.z + std::cos(c.yaw) * 0.55f, c.yaw, minha(tipo(i)) ? "[E] minha casa: entrar ou garagem" : TEXTO[i], i, true};
+    Portas::Porta &p = portas.p[std::size_t(vaga(i))]; p.ok = c.ok; if (c.ok) p = {tipo(i), c.x + std::sin(c.yaw) * 0.55f, c.y, c.z + std::cos(c.yaw) * 0.55f, c.yaw, minha(tipo(i)) ? "[E] minha casa: entrar ou garagem" : TEXTO[i], i, true, p.livre};
   }
 }
 
-void Ambientes::desenharPortas(const Camera3D &cam) const {
+void Ambientes::desenharFolha(int i, float aberta) const {
+  const Casa &c = casas[std::size_t(i)];
+  DrawMesh(folha[std::size_t(i)], mat, MatrixMultiply(MatrixMultiply(MatrixRotateY(aberta * 1.6f), MatrixTranslate(-0.5f, 0, 0.08f)), MatrixMultiply(MatrixRotateY(c.yaw), MatrixTranslate(c.x, c.y, c.z))));
+}
+
+void Ambientes::desenharPortas(const Camera3D &cam, int semFolha) const {
   const Vector3 fr = Vector3Subtract(cam.target, cam.position);
   for (int i = 0; i < TODAS; ++i) if (const Casa &c = casas[std::size_t(i)]; c.ok) {
     const float dx = c.x - cam.position.x, dz = c.z - cam.position.z; if (dx * dx + dz * dz > 80.f * 80.f || dx * fr.x + dz * fr.z < -2.f) continue;
-    DrawMesh(folha[std::size_t(i)], mat, MatrixMultiply(MatrixRotateY(c.yaw), MatrixTranslate(c.x + std::sin(c.yaw) * 0.08f, c.y, c.z + std::cos(c.yaw) * 0.08f)));
+    if (vaga(i) != semFolha) desenharFolha(i, 0);
+    DrawMesh(batente[std::size_t(i)], mat, MatrixMultiply(MatrixRotateY(c.yaw), MatrixTranslate(c.x + std::sin(c.yaw) * 0.08f, c.y, c.z + std::cos(c.yaw) * 0.08f)));
   }
 }
 
