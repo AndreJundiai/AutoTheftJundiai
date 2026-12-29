@@ -260,6 +260,18 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
 - Do Médio para cima, as árvores de perto têm folhas recortadas e capim no pé, em malha e shader próprios.
 - Para trocar ou criar: skill `texturas-e-luz`. Comparação de imagens: `tools/texturas/comparar.sh`.
 
+## Objetos físicos, tambor explosivo, pedreira e número do mundo
+
+- **Objetos** (`world/Objetos`): caixotes, tambores, cones, lixeiras e peças da rua saem do lugar com pancada, tombam e quebram. Reserva fixa, sem alocar no laço.
+- **Tambor vermelho** (`game/Detonacao`, `world/Explosoes`): explode com batida forte, golpes, fogo ou outra explosão. A onda empurra objetos, carros e pessoas; quem está perto foge e a polícia reage. Muro protege, bicho não se fere e na porta da igreja só sai fumaça.
+- **Efeitos** em `data/efeitos/`, feitos por `tools/efeitos/` (Effekseer). No navegador é usado o desenho para OpenGL ES 2, que funciona em WebGL 2; o de ES 3 falha lá.
+- **Pedreira** (`map/Cava`, `world/Rocha`, `world/Pedreira`): lugar inventado, num campo vazio achado na hora pelo próprio mapa. Grade de volume; uma thread refaz só os pedaços tocados, com a colisão. Rocha sem apoio cai. Os buracos valem até fechar o jogo.
+- **Quem trabalha lá** (`ai/Peoes`): 4 pessoas andam por A* na altura do chão, desviam de buracos e objetos e correm do pavio aceso.
+- **Rua:** pedestres e motoristas contornam o que caiu. Sem espaço, o pedestre volta e o motorista empurra devagar.
+- **Número do mundo** (`map/Semente`): FastNoise Lite sorteia bosques, jacarandás, pedras e a forma da pedreira. O mundo 1 é a cidade de sempre.
+- **Malhas** (`tools/malhas/compactar.cpp`, `platform/Malhas`): meshoptimizer compacta os modelos do pacote do navegador e gera o nível do meio dos carros.
+- **Licenças:** `CREDITOS.md`.
+
 ## Logs (pasta `logs/`) e organização do código
 
 - Cada partida grava `logs/atj-<data>.log` (PC: ao lado do executável; celular: `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
@@ -290,6 +302,8 @@ cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
 # E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
+# Na pedreira: X cava à frente · Z (ou X abaixado) cava para baixo · E planta uma carga (pavio de 4 s, 4 por vez) · no toque: BATER, ABAIXA e E
+# No título: MUNDO: Nº 1 a 99 muda a pedreira, a vegetação e os detalhes da calçada; as ruas e o relevo não
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
 
