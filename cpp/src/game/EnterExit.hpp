@@ -4,7 +4,7 @@
 #include "game/Vehicle.hpp"
 
 /**
- * Entrar e sair do carro (estilo GTA) como MÁQUINA DE ESTADOS, separada da física do carro e do HUD:
+ * Entrar e sair do carro como MÁQUINA DE ESTADOS, separada da física do carro e do HUD:
  *   APE ──E perto da porta e carro devagar──▶ ENTRANDO (anda até a porta, abre, senta e fecha) ──▶ DIRIGINDO
  *   DIRIGINDO ──E com o carro devagar──▶ SAINDO (abre, levanta e fecha) ──▶ APE (do lado livre: esquerda, senão direita)
  * Recusas viram eventos (EntradaRecusada / SaidaBloqueada); o HUD e o áudio só escutam o barramento.

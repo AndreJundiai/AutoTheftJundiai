@@ -28,7 +28,7 @@ public:
   JPH::TempAllocator &temp() { return *tempAlloc; }
   /** Caixa estática (prédio, muro). Só na montagem do mundo, nunca no loop. */
   JPH::BodyID addStaticBox(JPH::Vec3 halfExtent, JPH::RVec3 center, bool chao = false);
-  /** Caixa estática girada `yaw` rad em torno de Y (prédio modelado, ex.: Dom Olívio). */
+  /** Caixa estática girada `yaw` rad em torno de Y (prédio modelado, ex.: Empório da Resenha). */
   JPH::BodyID addStaticBox(JPH::Vec3 halfExtent, JPH::RVec3 center, float yaw);
   /** Avança a física dt segundos (com 2 sub-passos de colisão: carro estável a 120 Hz efetivos). */
   void step(float dt);

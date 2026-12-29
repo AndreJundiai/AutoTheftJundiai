@@ -48,9 +48,9 @@ std::size_t poe(char *dst, std::size_t pos, std::size_t cap, const char *src) {
 
 bool NamedNpcs::carregar(const std::string &caminho) {
   std::ifstream f(caminho);
-  if (!f) { TraceLog(LOG_ERROR, "ATJ: NPCs: nao achei %s (NPCs com nome desligados)", caminho.c_str()); return false; }
+  if (!f) { TraceLog(LOG_ERROR, "RJ: NPCs: nao achei %s (NPCs com nome desligados)", caminho.c_str()); return false; }
   const nlohmann::json j = nlohmann::json::parse(f, nullptr, false);
-  if (j.is_discarded() || !j.contains("profissoes") || !j.contains("nomes")) { TraceLog(LOG_ERROR, "ATJ: NPCs: %s invalido", caminho.c_str()); return false; }
+  if (j.is_discarded() || !j.contains("profissoes") || !j.contains("nomes")) { TraceLog(LOG_ERROR, "RJ: NPCs: %s invalido", caminho.c_str()); return false; }
   for (const auto &[id, p] : j["profissoes"].items()) {
     Prof P; P.id = id; P.m = p.value("m", id); P.f = p.value("f", id);
     if (p.contains("falas")) for (const auto &fa : p["falas"]) P.falas.push_back(fa.get<std::string>());
@@ -61,7 +61,7 @@ bool NamedNpcs::carregar(const std::string &caminho) {
   for (const auto &n : j["nomes"].value("f", nlohmann::json::array())) nomesF.push_back(n.get<std::string>());
   for (const auto &n : j["nomes"].value("sobrenomes", nlohmann::json::array())) sobrenomes.push_back(n.get<std::string>());
   const bool ok = !profs.empty() && !nomesM.empty() && !nomesF.empty() && !sobrenomes.empty();
-  TraceLog(ok ? LOG_INFO : LOG_ERROR, "ATJ: NPCs: %d profissoes, %d+%d nomes", int(profs.size()), int(nomesM.size()), int(nomesF.size()));
+  TraceLog(ok ? LOG_INFO : LOG_ERROR, "RJ: NPCs: %d profissoes, %d+%d nomes", int(profs.size()), int(nomesM.size()), int(nomesF.size()));
   if (!ok) profs.clear();
   return ok;
 }
@@ -153,7 +153,7 @@ bool NamedNpcs::update(float dt, float px, float pz, const Streamer &mapa, RoadG
   if (idade >= 50) std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", mulher ? "Dona" : "Seu", pn.c_str(), mulher ? P.f.c_str() : P.m.c_str(), best->nome.c_str());
   else std::snprintf(nome[slot], sizeof nome[slot], "%s %s - %s - %s", pn.c_str(), sob.c_str(), mulher ? P.f.c_str() : P.m.c_str(), best->nome.c_str());
   std::snprintf(chave[slot], sizeof chave[slot], "%s", best->nome.c_str());
-  TraceLog(LOG_INFO, "ATJ: NPC de lugar: %s em %.0f, %.0f", nome[slot], double(nx), double(nz));
+  TraceLog(LOG_INFO, "RJ: NPC de lugar: %s em %.0f, %.0f", nome[slot], double(nx), double(nz));
   act[slot] = true; x[slot] = nx; z[slot] = nz; y[slot] = ny > -1e8f ? ny : ter.height(nx, nz); variante[slot] = int(h % 24); vez[slot] = 0; this->mulher[slot] = mulher;
   return true;
 }

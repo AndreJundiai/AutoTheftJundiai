@@ -59,9 +59,9 @@ void Player::carregarNathan(const char *path, const Shader &sh) {
   const float tall = yUp ? ext.y : ext.z;
   scale = tall > 0 ? H / tall : 1.f;
   feet = -(yUp ? bb.min.y : bb.min.z) * scale;
-  TraceLog(LOG_INFO, "ATJ: Nathan %s, altura do modelo %.2f, escala %.4f, animacoes %d, ossos do modelo %d, malhas %d", yUp ? "Y-up" : "Z-up", tall, scale, animCount, MODEL_BONES(model), model.meshCount);
-  for (int i = 0; i < animCount; ++i) TraceLog(LOG_INFO, "ATJ: animacao %d '%s': %d quadros, %d ossos", i, anims[i].name, ANIM_FRAMES(anims[i]), int(anims[i].boneCount));
-  for (int i = 0; i < model.meshCount; ++i) TraceLog(LOG_INFO, "ATJ: malha %d: %d vertices, pesos %s, animVertices %s", i, model.meshes[i].vertexCount, model.meshes[i].boneWeights ? "sim" : "nao", model.meshes[i].animVertices ? "sim" : "nao");
+  TraceLog(LOG_INFO, "RJ: Nathan %s, altura do modelo %.2f, escala %.4f, animacoes %d, ossos do modelo %d, malhas %d", yUp ? "Y-up" : "Z-up", tall, scale, animCount, MODEL_BONES(model), model.meshCount);
+  for (int i = 0; i < animCount; ++i) TraceLog(LOG_INFO, "RJ: animacao %d '%s': %d quadros, %d ossos", i, anims[i].name, ANIM_FRAMES(anims[i]), int(anims[i].boneCount));
+  for (int i = 0; i < model.meshCount; ++i) TraceLog(LOG_INFO, "RJ: malha %d: %d vertices, pesos %s, animVertices %s", i, model.meshes[i].vertexCount, model.meshes[i].boneWeights ? "sim" : "nao", model.meshes[i].animVertices ? "sim" : "nao");
 }
 
 // por golpe (Player::Golpe): duração em s e fração em que ele chega

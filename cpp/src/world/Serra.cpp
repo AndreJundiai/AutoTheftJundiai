@@ -82,7 +82,7 @@ void Serra::montar(const Projection &p) {
     q.c = {x0 + float(CEL) * passo / 2, (lo + hi) / 2, z0 + float(CEL) * passo / 2}; q.r = std::hypot(float(CEL) * passo * 0.7072f, (hi - lo) / 2);
     pedacos.push_back(q);
   }
-  TraceLog(LOG_INFO, "ATJ: serra: %d pedacos, pico de %.0f m em (%.0f, %.0f)", int(pedacos.size()), double(pico), double(picoX), double(picoZ));
+  TraceLog(LOG_INFO, "RJ: serra: %d pedacos, pico de %.0f m em (%.0f, %.0f)", int(pedacos.size()), double(pico), double(picoX), double(picoZ));
 }
 
 void Serra::quadro() {

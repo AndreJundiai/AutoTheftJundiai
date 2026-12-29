@@ -84,7 +84,7 @@ bool Explosoes::abrir(const char *pasta, bool leve) {
 #else
   const auto tipo = EffekseerRendererGL::OpenGLDeviceType::OpenGL3;
 #endif
-  d->tela = EffekseerRendererGL::Renderer::Create(max, tipo); if (d->tela == nullptr) { Log::aviso("ATJ: efeitos: o desenho do Effekseer nao abriu"); return false; }
+  d->tela = EffekseerRendererGL::Renderer::Create(max, tipo); if (d->tela == nullptr) { Log::aviso("RJ: efeitos: o desenho do Effekseer nao abriu"); return false; }
   d->tela->SetRestorationOfStatesFlag(true); // devolve o OpenGL como estava: o raylib não percebe
   d->m = Effekseer::Manager::Create(max); d->m->SetSpriteRenderer(d->tela->CreateSpriteRenderer());
   const auto arq = Effekseer::MakeRefPtr<Arquivos>();
@@ -92,7 +92,7 @@ bool Explosoes::abrir(const char *pasta, bool leve) {
   d->m->GetSetting()->SetEffectLoader(Effekseer::Effect::CreateEffectLoader(arq));
   const auto abre = [&](const char *nome) { char16_t w[512]; int n = 0; for (const char *c = TextFormat("%s/%s.efk", pasta, nome); *c && n < 511; ++c) w[n++] = char16_t(*c); w[n] = 0; return Effekseer::Effect::Create(d->m, w); };
   d->explosao = abre("explosao"); d->fogo = abre("fogo"); d->rocha = abre("rocha");
-  if (d->explosao == nullptr || d->fogo == nullptr || d->rocha == nullptr) { Log::aviso("ATJ: efeitos: faltam arquivos em %s", pasta); return false; }
+  if (d->explosao == nullptr || d->fogo == nullptr || d->rocha == nullptr) { Log::aviso("RJ: efeitos: faltam arquivos em %s", pasta); return false; }
   // aquecimento: três explosões e dois fogos desenhados uma vez na abertura; as listas internas crescem agora, e não no meio do jogo
   d->tela->SetCameraMatrix(Effekseer::Matrix44().LookAtRH({0, 3, 14}, {0, 1, 0}, {0, 1, 0})); d->tela->SetProjectionMatrix(Effekseer::Matrix44().PerspectiveFovRH_OpenGL(1.2f, 1.7f, 0.5f, 100.f));
   for (int i = 0; i < 3; ++i) d->m->Play(d->explosao, float(i), 0, 0);
@@ -100,7 +100,7 @@ bool Explosoes::abrir(const char *pasta, bool leve) {
   for (int i = 0; i < 3; ++i) d->m->Play(d->rocha, float(i), 0, 0);
   Effekseer::Manager::UpdateParameter u; u.DeltaFrame = 5; for (int i = 0; i < 40; ++i) { d->m->Update(u); if (i % 3 == 0) { d->tela->BeginRendering(); d->m->Draw(); d->tela->EndRendering(); } }
   d->m->StopAllEffects(); d->m->Update(u); d->m->Update(u);
-  dentro = std::move(d); Log::info("ATJ: efeitos: explosao, fogo e rocha prontos (Effekseer, ate %d particulas)", max); return true;
+  dentro = std::move(d); Log::info("RJ: efeitos: explosao, fogo e rocha prontos (Effekseer, ate %d particulas)", max); return true;
 }
 void Explosoes::fechar() { if (!dentro) return; dentro->m->StopAllEffects(); dentro->explosao.Reset(); dentro->fogo.Reset(); dentro->rocha.Reset(); dentro->m.Reset(); dentro->tela.Reset(); dentro.reset(); }
 

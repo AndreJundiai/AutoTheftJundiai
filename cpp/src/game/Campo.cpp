@@ -115,7 +115,7 @@ void Campo::procurar(float px, float pz, const Aerodromo *a, float tx, float tz,
   float u, t; naPista(px, pz, u, t); const float longe = std::hypot(u - std::clamp(u, 0.f, L), t);
   if (pronto()) {
     if (longe > aj.longe) { soltar(phys); return; }
-    if ((conferir -= 1.f) < 0) { conferir = 5; if (const float s = somaChao(mapa); std::fabs(s - soma) > 0.5f) { carregou = true; TraceLog(LOG_INFO, "ATJ: aeroporto: o relevo da pista chegou, refeito"); const auto E = est; const auto X = x, Y = y, Z = z; const int D = dono; UnloadMesh(malha); malha = Mesh{}; if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); } for (Vaga &g : vagas) g.y = mapa.height(g.x, g.z); montar(*a, mapa, phys); est = E; x = X; y = Y; z = Z; dono = D; } }
+    if ((conferir -= 1.f) < 0) { conferir = 5; if (const float s = somaChao(mapa); std::fabs(s - soma) > 0.5f) { carregou = true; TraceLog(LOG_INFO, "RJ: aeroporto: o relevo da pista chegou, refeito"); const auto E = est; const auto X = x, Y = y, Z = z; const int D = dono; UnloadMesh(malha); malha = Mesh{}; if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); } for (Vaga &g : vagas) g.y = mapa.height(g.x, g.z); montar(*a, mapa, phys); est = E; x = X; y = Y; z = Z; dono = D; } }
     return;
   }
   if (longe > aj.perto) return;
@@ -128,7 +128,7 @@ void Campo::procurar(float px, float pz, const Aerodromo *a, float tx, float tz,
   tipo = {Aeronaves::BIMOTOR, Aeronaves::BIMOTOR, Aeronaves::MONOMOTOR}; cor = {0, 2, 1}; if (L < 650.f) tipo[0] = tipo[1] = Aeronaves::MONOMOTOR;
   for (int i = 0; i < MAX; ++i) { const auto k = std::size_t(i); const Vaga &g = vagas[k]; const bool la = i != 1; est[k] = la ? PARADO : FORA; x[k] = g.x; y[k] = g.y; z[k] = g.z; yaw[k] = g.yaw; v[k] = pitch[k] = 0; espera[k] = i == 0 ? 25.f : i == 1 ? 8.f : 70.f; passo[k] = 0; }
   for (int k = 0; k < CARROS; ++k) { ck[std::size_t(k)] = float(k); cdir[std::size_t(k)] = k ? -1 : 1; cesp[std::size_t(k)] = 2.f + 4.f * float(k); }
-  TraceLog(LOG_INFO, "ATJ: aeroporto: patio pronto (pista %.0f m, %d vertices)", double(L), malha.vertexCount);
+  TraceLog(LOG_INFO, "RJ: aeroporto: patio pronto (pista %.0f m, %d vertices)", double(L), malha.vertexCount);
 }
 
 /** Taxiar até `alvo`: vira parado no lugar se for preciso, acelera devagar. true = chegou. */

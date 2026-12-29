@@ -86,7 +86,7 @@ void PlacesIndex::run() {
         const double lon = TileMath::x2lon(tx + double(pts[0][0].x) / L->extent, z), lat = TileMath::y2lat(ty + double(pts[0][0].y) / L->extent, z);
         float x, zz; proj.toXZ(lon, lat, x, zz);
         if (tp >= 0) { std::lock_guard<std::mutex> lk(m); if (nPub < MAX_PUB) pub[nPub++] = {tp, x, zz}; }
-        if (nq >= 0) { std::lock_guard<std::mutex> lk(m); P &p = nom[std::size_t(nq)].p; if (!p.ok || nm->s.size() < p.len) { p = {true, x, zz, nm->s.size(), 0}; TraceLog(LOG_INFO, "ATJ: lugar pelo nome: %s", nm->s.c_str()); } }
+        if (nq >= 0) { std::lock_guard<std::mutex> lk(m); P &p = nom[std::size_t(nq)].p; if (!p.ok || nm->s.size() < p.len) { p = {true, x, zz, nm->s.size(), 0}; TraceLog(LOG_INFO, "RJ: lugar pelo nome: %s", nm->s.c_str()); } }
         if (i < 0) continue;
         const Lugar &Lg = guia.lugares[std::size_t(i)];
         const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;
@@ -102,6 +102,6 @@ void PlacesIndex::run() {
     float x, zz; proj.toXZ(lon, lat, x, zz);
     std::lock_guard<std::mutex> lk(m); pos[i] = {true, x, zz, 0, 0};
   }
-  if (aeroI >= 0 && nom[std::size_t(aeroI)].p.ok && !stop) { const P &p = nom[std::size_t(aeroI)].p; if (aero.procurar(proj, p.x, p.z, 1800.f)) TraceLog(LOG_INFO, "ATJ: aeroporto: pista de %.0f m no mapa, %d faixas de taxi, %d patios", double(aero.comprimento()), int(aero.taxis.size()), int(aero.patios.size())); }
+  if (aeroI >= 0 && nom[std::size_t(aeroI)].p.ok && !stop) { const P &p = nom[std::size_t(aeroI)].p; if (aero.procurar(proj, p.x, p.z, 1800.f)) TraceLog(LOG_INFO, "RJ: aeroporto: pista de %.0f m no mapa, %d faixas de taxi, %d patios", double(aero.comprimento()), int(aero.taxis.size()), int(aero.patios.size())); }
   fin = true;
 }

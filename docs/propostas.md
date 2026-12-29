@@ -46,7 +46,7 @@ Recomendação: agora I2.
 
 | | Nome e lugar | Quem dá e por quê | Mecânica | Virada ou escolha visível | Dificuldade · tempo · prêmio | Falha |
 |---|---|---|---|---|---|---|
-| S1 | **Pão na Madrugada** · Dom Olívio | Padeiro: o entregador faltou | Entregar 6 encomendas na ordem que quiser | Uma casa não pode pagar: dar ou cobrar; o padeiro fica sabendo | Fácil · 5 min · R$ 120 | Pão frio: paga metade |
+| S1 | **Pão na Madrugada** · Empório da Resenha | Padeiro: o entregador faltou | Entregar 6 encomendas na ordem que quiser | Uma casa não pode pagar: dar ou cobrar; o padeiro fica sabendo | Fácil · 5 min · R$ 120 | Pão frio: paga metade |
 | S2 | **Cartas da Uva** · Caxambu | Dona Zélia: conhece as famílias | Achar o endereço por pistas, sem marcador | Uma das cartas é para ela | Fácil · 7 min · R$ 140 | Não falha |
 | S3 | **Som do Rafa** · Polytheama | Rafa: furtaram a caixa de som | Achar o ladrão pelo volume da música | É um menino que quer tocar: devolver ou apresentar os dois | Média · 5 min · R$ 150 | Ele foge; volta à noite |
 | S4 | **Plantão na Farmácia** · Rua do Retiro | Atendente: falta um remédio | Buscar no Centro contra o relógio, sem bater | Atalho pela contramão chama a polícia | Média · 4 min · R$ 160 | Tempo acaba: volta à retirada |

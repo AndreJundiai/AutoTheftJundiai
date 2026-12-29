@@ -1,6 +1,6 @@
 ---
 name: graficos-3d
-description: Cria e corrige os modelos 3D do Auto Theft Jundiaí (carros e pessoas) com o Blender por script. Use quando pedirem carro, NPC, pedestre, personagem, roupa, rosto ou objeto 3D melhor, novo ou com defeito (buraco, roda afundada, pele aparecendo, textura estranha).
+description: Cria e corrige os modelos 3D do Resenha Jundiaí (carros e pessoas) com o Blender por script. Use quando pedirem carro, NPC, pedestre, personagem, roupa, rosto ou objeto 3D melhor, novo ou com defeito (buraco, roda afundada, pele aparecendo, textura estranha).
 ---
 
 # Gráficos 3D: carros e pessoas

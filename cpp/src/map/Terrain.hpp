@@ -1,7 +1,7 @@
 #pragma once
 #include "map/Cava.hpp"
 #include "map/Projection.hpp"
-#include "world/DomOlivio.hpp"
+#include "world/Emporio.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -27,7 +27,7 @@ public:
   /** Altitude (m acima do mar) da origem: altura + origem() = altitude. */
   float origem() const { return h0; }
   void setOrigin() { h0 = 0; h0 = height(0, 0); }
-  /** Terraplenagem do Dom Olívio: a área da loja e dos estacionamentos fica plana em `p.y` e o relevo em volta
+  /** Terraplenagem do Empório da Resenha: a área da loja e dos estacionamentos fica plana em `p.y` e o relevo em volta
    *  volta ao natural em 14 m. Chamar ANTES de montar os blocos de perto (os blocos leem a altura já nivelada). */
   void nivelar(const DomPose &p) { plano = p; planoOn.store(p.ok); }
   /** Pedreira fictícia: o miolo do terreno dela afunda (o volume de rocha de world/Rocha aparece no lugar). Antes de montar o bloco dali. */

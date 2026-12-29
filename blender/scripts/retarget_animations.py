@@ -149,7 +149,7 @@ def converte_lidos(lidos, pasta=None, publicar=False, origem=''):
                 r, q = alinha_fase(r, q, clipes[c][1], fem)
                 r, q = pisada.planta(r, q, H.esqueleto(fem)[0])
             clipes[c] = (np.linspace(0, dur, len(P)), r, q)
-        grava(local, clipes, fem, 'Auto Theft Jundiai: blender/scripts/retarget_animations.py; ' + origem)
+        grava(local, clipes, fem, 'Resenha Jundiai: blender/scripts/retarget_animations.py; ' + origem)
 
 
 def converte(arquivos, pasta=None):

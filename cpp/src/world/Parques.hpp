@@ -10,7 +10,7 @@
 class Terrain;
 
 /**
- * PARQUES VIVOS perto do Empório Dom Olívio (porte de dados: `src/map/parques.json`).
+ * PARQUES VIVOS perto do Empório da Resenha (porte de dados: `src/map/parques.json`).
  *
  * A área verde REAL do mapa (Overture land_use) ganha, na thread de carregamento do bloco: pista de caminhada que
  * contorna o parque por dentro, bancos virados para a pista, postes (acendem à noite), dois quiosques e, nos

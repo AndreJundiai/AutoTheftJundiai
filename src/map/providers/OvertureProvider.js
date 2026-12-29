@@ -57,7 +57,7 @@ const ROAD = { motorway: 'motorway', trunk: 'trunk', primary: 'primary', seconda
   living_street: 'living_street', unclassified: 'unclassified', unknown: 'unclassified', service: 'service', track: 'service',
   pedestrian: 'pedestrian', footway: 'footway', sidewalk: 'footway', steps: 'steps', path: 'path', cycleway: 'cycleway', bridleway: 'path' };
 
-// categoria do Overture → etiquetas no estilo OSM (letreiros, missões e "Dom Olívio" continuam funcionando)
+// categoria do Overture → etiquetas no estilo OSM (letreiros, missões e "Empório da Resenha" continuam funcionando)
 export function placeTags(cat = '', name = '') {
   const c = cat.toLowerCase(), t = { name };
   if (/supermarket|grocery|wholesale/.test(c)) t.shop = 'supermarket';

@@ -440,6 +440,6 @@ bool PlantaShopping::montar(const DadosShopping &d, int centro, const Moldura &f
     const float nu = std::fabs(m.nrm[i * 3] * f.ex + m.nrm[i * 3 + 2] * f.ez), ny = m.nrm[i * 3 + 1], r = std::max(0.f, m.pos[i * 3 + 1] - y), h = std::clamp((r - SOBE * std::floor((r + 0.2f) / SOBE)) / 3.6f, 0.f, 1.f), k = ny > 0.5f ? 0.92f : ny < -0.5f ? 0.98f : (0.94f - 0.14f * nu) * (0.80f + 0.24f * std::sqrt(h));
     for (int q = 0; q < 3; ++q) m.col[i * 4 + std::size_t(q)] = (unsigned char)(std::min(255.f, float(m.col[i * 4 + std::size_t(q)]) * k));
   }
-  if (int(p.nos.size()) > Planta::MAX_NOS) TraceLog(LOG_WARNING, "ATJ: shopping com nós demais: %d", int(p.nos.size()));
+  if (int(p.nos.size()) > Planta::MAX_NOS) TraceLog(LOG_WARNING, "RJ: shopping com nós demais: %d", int(p.nos.size()));
   Plantas::caminhos(p); return true;
 }

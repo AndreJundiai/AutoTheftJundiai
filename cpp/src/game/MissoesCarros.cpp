@@ -124,7 +124,7 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
     if (s != Carro::VIVO) continue;
     fecha[q] = 1;
     const float d = std::hypot(cX[q] - x, cZ[q] - z);
-    if (c.carroChegou[q] || d < 30.f) { TraceLog(LOG_INFO, "ATJ: comboio: veiculo %d chegou (carga %.0f%%)", k + 1, double(vida)); feito[q] = true; cmd.tirar[q] = true; ++chegaram; bus.push({Ev::Chegou}); continue; }
+    if (c.carroChegou[q] || d < 30.f) { TraceLog(LOG_INFO, "RJ: comboio: veiculo %d chegou (carga %.0f%%)", k + 1, double(vida)); feito[q] = true; cmd.tirar[q] = true; ++chegaram; bus.push({Ev::Chegou}); continue; }
     ultimo = k; falta = std::max(falta, d); perto = std::min(perto, std::hypot(cX[q] - c.px, cZ[q] - c.pz));
   }
   if (chegaram >= n) { concluirEtapa(cmd, bus); return; }
@@ -132,14 +132,14 @@ void Missions::atualizarEscolta(const MissionCtx &c, MissionCmd &cmd, float dt, 
   ondaT -= dt; float ameaca = 1e9f;
   for (std::size_t q = ATAQUE; q < FROTA; ++q) {
     if (c.carroOk[q]) {
-      if (!visto[q]) { visto[q] = true; --restam; ondaT = ONDA_S; TraceLog(LOG_INFO, "ATJ: comboio: agressor na rua (faltam %d)", restam); }
+      if (!visto[q]) { visto[q] = true; --restam; ondaT = ONDA_S; TraceLog(LOG_INFO, "RJ: comboio: agressor na rua (faltam %d)", restam); }
       cX[q] = c.carroX[q]; cZ[q] = c.carroZ[q];
       const float d = std::hypot(cX[q] - c.px, cZ[q] - c.pz);
       if (fecha[q] >= FECHA_S) { // fechado: para, e some quando o comboio se afasta
         cmd.freio[q] = true; if ((fecha[q] += dt) > FECHA_S + 5.f || d > 70.f) { cmd.tirar[q] = true; }
         continue;
       }
-      if (d < FECHA_M && c.dirigindo) { fecha[q] += dt; cmd.freio[q] = fecha[q] > 0.5f; if (fecha[q] >= FECHA_S) { ondaT = std::max(ondaT, ONDA_S * 0.5f); bus.push({Ev::Chegou}); TraceLog(LOG_INFO, "ATJ: comboio: agressor %d fechado (carga %.0f%%)", int(q), double(vida)); } }
+      if (d < FECHA_M && c.dirigindo) { fecha[q] += dt; cmd.freio[q] = fecha[q] > 0.5f; if (fecha[q] >= FECHA_S) { ondaT = std::max(ondaT, ONDA_S * 0.5f); bus.push({Ev::Chegou}); TraceLog(LOG_INFO, "RJ: comboio: agressor %d fechado (carga %.0f%%)", int(q), double(vida)); } }
       float aoComboio = 1e9f; for (int k = 0; k < n; ++k) if (c.carroOk[std::size_t(k)]) aoComboio = std::min(aoComboio, std::hypot(cX[q] - cX[std::size_t(k)], cZ[q] - cZ[std::size_t(k)]));
       if (aoComboio < BATE_M) vida -= GASTA * dt;
       if (aoComboio > PERDIDO_M) { cmd.tirar[q] = true; ++restam; } // errou o caminho: outro vem no lugar

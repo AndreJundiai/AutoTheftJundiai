@@ -31,7 +31,7 @@ void icone(int t, float x, float y, float s) {
 
 bool Celular::carregar(const std::string &arq) {
   std::ifstream f(arq); if (!f) return false;
-  const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "ATJ: celular.json com erro"); return false; }
+  const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "RJ: celular.json com erro"); return false; }
   precoAmbulancia = j.value("ambulancia", precoAmbulancia); espera190 = j.value("chamada", espera190);
   if (j.contains("contatos")) for (const auto &c : j["contatos"]) {
     Contato q; q.nome = c.value("nome", ""); q.sub = c.value("sub", ""); q.preco = c.value("preco", 0.f); const std::string z = c.value("faz", "conversa"); q.faz = z == "taxi" ? TAXI : z == "guincho" ? GUINCHO : CONVERSA;

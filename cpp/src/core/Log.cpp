@@ -59,7 +59,7 @@ void gravar(int nivel, const char *msg) {
     if (gNGl < DIAG_GL && (std::strstr(msg, "Vendor") || std::strstr(msg, "Renderer") || std::strstr(msg, "Version") || std::strstr(msg, "GLSL")))
       std::snprintf(gDiagGl[gNGl++], DIAG_COL, "%s", msg + 6);
   } else if (std::strstr(msg, "possible loss of data")) { // aviso inofensivo do raylib (índices u32→u16 do Nathan)
-  } else if (nivel >= LOG_WARNING || std::strncmp(msg, "ATJ:", 4) == 0 || std::strncmp(msg, "DISPLAY:", 8) == 0) {
+  } else if (nivel >= LOG_WARNING || std::strncmp(msg, "RJ:", 3) == 0 || std::strncmp(msg, "DISPLAY:", 8) == 0) {
     const int k = (gIniAnel + gNAnel) % DIAG_ANEL;
     std::snprintf(gDiagAnel[k], DIAG_COL, "%s%s", nivel >= LOG_ERROR ? "ERRO " : nivel == LOG_WARNING ? "AVISO " : "", msg);
     if (gNAnel < DIAG_ANEL) ++gNAnel; else gIniAnel = (gIniAnel + 1) % DIAG_ANEL;
@@ -70,7 +70,7 @@ void gravar(int nivel, const char *msg) {
     if (nivel >= LOG_WARNING) std::fflush(gArq); // avisos/erros vão para o disco na hora (se o jogo cair, ficam)
   }
 #if defined(__ANDROID__)
-  __android_log_print(nivel >= LOG_ERROR ? ANDROID_LOG_ERROR : nivel == LOG_WARNING ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, "ATJ", "%s", msg);
+  __android_log_print(nivel >= LOG_ERROR ? ANDROID_LOG_ERROR : nivel == LOG_WARNING ? ANDROID_LOG_WARN : ANDROID_LOG_INFO, "Resenha", "%s", msg);
 #else
   std::fprintf(stderr, "%s: %s\n", nomeNivel(nivel), msg);
 #endif
@@ -123,7 +123,7 @@ void iniciar(const char *versao) {
   // só os 10 mais novos ficam (o nome tem a data, então a ordem alfabética é a cronológica)
   std::vector<std::string> velhos;
   for (const auto &e : std::filesystem::directory_iterator(pasta, ec))
-    if (e.path().extension() == ".log" && e.path().filename().string().rfind("atj-", 0) == 0) velhos.push_back(e.path().string());
+    if (e.path().extension() == ".log" && e.path().filename().string().rfind("resenha-", 0) == 0) velhos.push_back(e.path().string());
   std::sort(velhos.begin(), velhos.end());
   for (std::size_t i = 0; i + 9 < velhos.size(); ++i) std::filesystem::remove(velhos[i], ec);
 
@@ -135,7 +135,7 @@ void iniciar(const char *versao) {
   localtime_r(&agora, &tm);
 #endif
   char nome[64];
-  std::strftime(nome, sizeof nome, "atj-%Y%m%d-%H%M%S.log", &tm);
+  std::strftime(nome, sizeof nome, "resenha-%Y%m%d-%H%M%S.log", &tm);
   std::snprintf(gCaminho, sizeof gCaminho, "%s%s", pasta.c_str(), nome);
   gArq = std::fopen(gCaminho, "w");
   if (gArq) {
@@ -147,11 +147,11 @@ void iniciar(const char *versao) {
 #endif
     char quando[32];
     std::strftime(quando, sizeof quando, "%Y-%m-%d %H:%M:%S", &tm);
-    std::fprintf(gArq, "Auto Theft Jundiai (C++) %s — %s — %s\n", versao, quando, Plataforma::celular() ? "celular" : "PC");
+    std::fprintf(gArq, "Resenha Jundiai %s — %s — %s\n", versao, quando, Plataforma::celular() ? "celular" : "PC");
   } else gCaminho[0] = 0;
   SetTraceLogCallback(callbackRaylib);
   std::signal(SIGSEGV, pegaFalha); std::signal(SIGABRT, pegaFalha); std::signal(SIGFPE, pegaFalha); std::signal(SIGILL, pegaFalha);
-  if (gArq) TraceLog(LOG_INFO, "ATJ: log em %s", gCaminho);
+  if (gArq) TraceLog(LOG_INFO, "RJ: log em %s", gCaminho);
 }
 
 void encerrar() {
@@ -172,7 +172,7 @@ void quadro(float dt, double agora, const char *onde) {
   ++gQuadros; gSomaDt += dt;
   // resumo de desempenho a cada 60 s (FPS médio e pior quadro): mostra se o aparelho aguenta a qualidade escolhida
   if (agora - gUltResumo >= 60 && gQuadros > 0) {
-    std::snprintf(gLinha, sizeof gLinha, "ATJ: desempenho: %.0f fps medio, pior quadro %.0f ms (%s)", gQuadros / std::max(1e-3, gSomaDt), double(gPiorJanela * 1000), onde ? onde : "");
+    std::snprintf(gLinha, sizeof gLinha, "RJ: desempenho: %.0f fps medio, pior quadro %.0f ms (%s)", gQuadros / std::max(1e-3, gSomaDt), double(gPiorJanela * 1000), onde ? onde : "");
     gravar(LOG_INFO, gLinha);
     gUltResumo = agora; gQuadros = 0; gSomaDt = 0; gPiorJanela = 0;
   }
@@ -183,7 +183,7 @@ void quadro(float dt, double agora, const char *onde) {
   ++gTravadas;
   if (agora - gUltTravada < 5) return; // não inunda o arquivo
   gUltTravada = agora;
-  std::snprintf(gLinha, sizeof gLinha, "ATJ: quadro travou %.0f ms (normal %.0f ms, %s)", double(dt * 1000), double(gMedia * 1000), onde ? onde : "");
+  std::snprintf(gLinha, sizeof gLinha, "RJ: quadro travou %.0f ms (normal %.0f ms, %s)", double(dt * 1000), double(gMedia * 1000), onde ? onde : "");
   gravar(LOG_WARNING, gLinha);
 }
 

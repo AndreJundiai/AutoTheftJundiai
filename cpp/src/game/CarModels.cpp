@@ -47,7 +47,7 @@ int carregarMeio(const char *arq) {
     if (le + c[2] > std::size_t(tam)) break;
     for (int t = 0; t < N_TIPOS_CARRO; ++t) if (!std::strcmp(nome, ARQUIVO[t])) {
       const Mesh &p = corpo[t][0]; Mesh &m = corpo[t][2];
-      if (!p.vboId || unsigned(p.vertexCount) != c[0]) { TraceLog(LOG_WARNING, "ATJ: carros: meio.bin não é deste %s (refaça com compactar --meio)", nome); break; }
+      if (!p.vboId || unsigned(p.vertexCount) != c[0]) { TraceLog(LOG_WARNING, "RJ: carros: meio.bin não é deste %s (refaça com compactar --meio)", nome); break; }
       unsigned short *ix = static_cast<unsigned short *>(MemAlloc(c[1] * 2));
       if (meshopt_decodeIndexBuffer(ix, c[1], 2, d + le, c[2])) { MemFree(ix); break; }
       m = Mesh{}; m.vertexCount = p.vertexCount; m.triangleCount = int(c[1] / 3); m.indices = ix; // DrawMesh só olha se é nulo
@@ -90,7 +90,7 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
       if (Memoria::economia()) { Mesh *const todas[] = {&corpo[t][0], &corpo[t][1], &vidros[t], &roda[t][0], &roda[t][1]}; for (Mesh *k : todas) Memoria::soltarCopia(*k); }
       for (int k = 0; k < 5; ++k) m.meshes[k] = Mesh{}; // as malhas agora são daqui: UnloadModel não pode soltá-las
       ++prontos;
-    } else TraceLog(LOG_ERROR, "ATJ: carros: %s não abriu (esperava 5 malhas, vieram %d)", arq, m.meshCount);
+    } else TraceLog(LOG_ERROR, "RJ: carros: %s não abriu (esperava 5 malhas, vieram %d)", arq, m.meshCount);
     UnloadModel(m);
   }
   char arq[512]; std::snprintf(arq, sizeof arq, "%s/carros.txt", pasta); // juntas de cada modelo (mesma origem do .glb)
@@ -100,9 +100,9 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
       if (std::sscanf(linha, "%31s %f %f %f %f %f %f %f %f %f", nome, &j.dobra.x, &j.dobra.y, &j.dobra.z, &j.volante.x, &j.volante.y, &j.volante.z, &j.quadril.x, &j.quadril.y, &j.quadril.z) == 10)
         for (int t = 0; t < N_TIPOS_CARRO; ++t) if (std::strcmp(nome, ARQUIVO[t]) == 0) juntas[t] = j;
     std::fclose(f);
-  } else TraceLog(LOG_ERROR, "ATJ: carros: sem %s", arq);
+  } else TraceLog(LOG_ERROR, "RJ: carros: sem %s", arq);
   std::snprintf(arq, sizeof arq, "%s/meio.bin", pasta); const int meios = carregarMeio(arq);
-  TraceLog(LOG_INFO, "ATJ: carros: %d de %d modelos (%d de meia distância), sedã com %d, %d e %d triângulos", prontos, N_TIPOS_CARRO, meios, corpo[0][0].triangleCount, corpo[0][2].triangleCount, corpo[0][1].triangleCount);
+  TraceLog(LOG_INFO, "RJ: carros: %d de %d modelos (%d de meia distância), sedã com %d, %d e %d triângulos", prontos, N_TIPOS_CARRO, meios, corpo[0][0].triangleCount, corpo[0][2].triangleCount, corpo[0][1].triangleCount);
   return prontos == N_TIPOS_CARRO;
 }
 

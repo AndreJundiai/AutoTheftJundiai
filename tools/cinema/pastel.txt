@@ -1,5 +1,5 @@
-# Fomes Vorazes: Amanhecer na Feira · roteiro (tools/cinema/montar.py gera cpp/data/cinema/fomes.json e .bin)
-titulo Fomes Vorazes: Amanhecer na Feira
+# O Último Pastel · roteiro (tools/cinema/montar.py gera cpp/data/cinema/pastel.json e .bin)
+titulo O Último Pastel
 genero acao
 duracao 300
 narrador s 0.86
@@ -11,13 +11,13 @@ quem dalva | Dona Dalva | marta | f 0.90 | avental:#e8e0d0
 quem seuze | Seu Zequinha | multidao_15 | s 1.12
 
 cena O sorteio | 52 | feira | #ffd8b0 | tensa
-letreiro FOMES VORAZES|Amanhecer na Feira
+letreiro O ÚLTIMO|Pastel
 poe apresenta 0 -0.6 0
 poe catia -2.4 0.2 40
 poe touro 2.4 0.2 -40
 poe fina 4 0 -45
 narra Todo ano, antes do sol, a feira escolhe três nomes. Três bocas. Uma barraca. E um pastel que nunca acaba.
-apresenta: Bom dia, feira! Começa agora a quinquagésima Fomes Vorazes! O prêmio: pastel de graça por um ano!
+apresenta: Bom dia, feira! Começa agora a quinquagésima Corrida do Pastel! O prêmio: pastel de graça por um ano!
 apresenta: Da rua de cima, ele comeu uma melancia por educação: Tonhão Duas Bandejas!
 touro: Eu tomei café. Dois. Cafés da manhã.
 riso
@@ -105,7 +105,7 @@ dalva: Um comido. E cento e cinquenta e seis servidos. Na minha barraca, conta q
 apresenta: Isso está no regulamento?
 dalva: O óleo é meu. O regulamento é meu.
 riso
-apresenta: Então a vencedora da quinquagésima Fomes Vorazes é a Catarina!
+apresenta: Então a vencedora da quinquagésima Corrida do Pastel é a Catarina!
 catia: Eu quero trocar o prêmio. Em vez de um ano para mim, um dia para a feira inteira.
 seuze: Tem de queijo?
 riso

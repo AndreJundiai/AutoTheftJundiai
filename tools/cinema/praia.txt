@@ -1,5 +1,5 @@
-# Os Marmiteiros 3 · roteiro (tools/cinema/montar.py gera cpp/data/cinema/marmiteiros.json e .bin)
-titulo Os Marmiteiros 3
+# Uma Casa, Três Famílias · roteiro (tools/cinema/montar.py gera cpp/data/cinema/praia.json e .bin)
+titulo Uma Casa, Três Famílias
 genero comedia
 duracao 300
 narrador m 0.94
@@ -11,7 +11,7 @@ quem nando | Nando | multidao_20 | m 1.12
 quem bia | Beatriz | multidao_02 | f 1.10
 
 cena Chegamos | 50 | casapraia | #fff0d0 | comica
-letreiro OS MARMITEIROS 3|Agora sem gás
+letreiro UMA CASA, TRÊS FAMÍLIAS|E nenhum gás
 poe valdir -1.6 0 20
 poe celeste -3 0.2 40
 narra A família de Valdir alugou uma casa na praia. A família de Jorge Paulo também. A família de Beatriz também. Era a mesma casa.

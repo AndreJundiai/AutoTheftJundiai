@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Auto Theft Jundiaí (versão C++) para Android: só código nativo (NativeActivity + libatj.so, raylib), sem Java.
-     Pacote diferente do jogo JS (br.jundiai.autotheft), então os dois podem ficar instalados juntos. -->
+<!-- Resenha Jundiaí para Android: só código nativo (NativeActivity + libatj.so, raylib), sem Java.
+     O nome do pacote não muda: outro nome seria outro aplicativo, e quem já joga perderia o progresso. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="br.jundiai.autotheft.cpp">
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="ATJ C++"
+        android:label="Resenha Jundiaí"
         android:icon="@mipmap/icone"
         android:hasCode="false"
         android:extractNativeLibs="true"

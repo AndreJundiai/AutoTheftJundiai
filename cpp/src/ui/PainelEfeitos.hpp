@@ -7,8 +7,8 @@
 #include <array>
 #include <cstdio>
 /**
- * COMPARAR EFEITOS (menu de pausa): a cena continua sendo desenhada, com o tempo parado, e cada efeito liga e desliga na hora com o FPS
- * na tela. Colunas nos lados para o meio ficar livre. Só desenha e muda a escolha; nada aloca por quadro, nada é salvo.
+ * COMPARAR EFEITOS (menu de pausa): a cena continua sendo desenhada, com o tempo parado, e cada efeito liga e desliga na hora.
+ * Colunas nos lados para o meio ficar livre. Só desenha e muda a escolha; nada aloca por quadro, nada é salvo.
  */
 namespace PainelEfeitos {
 struct Estado { bool aberto = false; int foco = 0, apertado = -1, quadros = 0; float soma = 0, ms = 0; };
@@ -52,7 +52,7 @@ inline bool medir(Medida &m, Efeitos::Estado &ef, float dtQuadro) {
   return true;
 }
 inline void desenhar(const Estado &e, const Efeitos::Estado &ef, const Hud::Fontes &f, float W, float H, const char *qualidade) {
-  char t[96]; std::snprintf(t, sizeof t, "%.0f FPS · %.1f ms · %s", e.ms > 0 ? double(1000.f / e.ms) : 0.0, double(e.ms), qualidade);
+  char t[96]; std::snprintf(t, sizeof t, "GRÁFICOS: %s", qualidade);
   DrawRectangleRounded({W * 0.5f - 130.f, 6.f, 260.f, 32.f}, 0.4f, 8, Color{8, 10, 20, 200}); Hud::textoCentro(f.bold, t, W * 0.5f, 13.f, 17, Color{255, 212, 0, 255});
   const bool tudo = std::all_of(ef.ligado.begin(), ef.ligado.end(), [](bool b) { return b; });
   for (int i = 0; i < TOTAL; ++i) {

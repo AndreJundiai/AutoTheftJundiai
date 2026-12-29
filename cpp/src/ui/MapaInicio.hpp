@@ -9,7 +9,7 @@ class Guia; class PlacesIndex; struct Projection;
  * MAPA DE PARTIDA (antes de jogar): um mapa de Jundiaí "com cara de app de mapa", feito com os dados do próprio
  * jogo (Overture Maps: ruas, prédios, água, parques e endereços). O jogador procura um endereço ("Rua do Retiro,
  * 663"), um lugar do Guia, ou toca no mapa; aparece o alfinete vermelho, o endereço e o botão JOGAR AQUI — o
- * jogo começa nesse ponto. Sem escolher nada, começa no Empório Dom Olívio, como sempre.
+ * jogo começa nesse ponto. Sem escolher nada, começa no Empório da Resenha, como sempre.
  *
  * Controles: arrastar = mover; roda do mouse / pinça / botões + e − = zoom; toque = escolher o ponto; no celular
  * um teclado na tela (o raylib não abre o teclado do sistema). Ladrilhos desenhados numa thread (map/MapaTiles)
@@ -27,7 +27,7 @@ public:
   bool parou() const { return (!tiles || tiles->parou()) && (!busca || busca->parou()); }
   /** Um quadro (entrada + desenho) no espaço lógico da interface: chamar entre BeginMode2D(escala) e EndMode2D. */
   Acao quadro(float W, float H, float escala, float dt);
-  /** Ponto escolhido (lon, lat) e se é o ponto padrão (Dom Olívio). */
+  /** Ponto escolhido (lon, lat) e se é o ponto padrão (Empório da Resenha). */
   double lon() const { return selLon; }
   double lat() const { return selLat; }
   bool padrao() const { return selPadrao; }

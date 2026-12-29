@@ -17,7 +17,7 @@ constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VID
                 CASCA = 8, RAMO = 9 /* cartão de folhas; param 1 = flores */, TELHA = 10, LAJE = 11, ASFALTO = 12, CALCADA = 13, GRAMA = 14, AGUA = 15, TRILHO = 16, POSTE_LUZ = 17, MEIO_FIO = 18,
                 INTERIOR = 19, LUZ_INTERIOR = 20,
                 FOLHA = 21, LATARIA = 22, VIDRO_CARRO = 23, FAROL = 24, LANTERNA = 25, VIDRO_VAZADO = 26,
-                // fachadas modeladas (world/DomOlivio), uv em metros: painel de concreto com juntas, parede de folhas, pedra, piso polido (param = pé-direito), vitrine
+                // fachadas modeladas (world/Emporio), uv em metros: painel de concreto com juntas, parede de folhas, pedra, piso polido (param = pé-direito), vitrine
                 PAINEL = 27, VERDE = 28, PEDRA = 29, POLIDO = 30, VITRINE = 31,
                 PEDREIRA = 32; // world/Pedreira: rocha nas paredes e terra solta no chão, conforme a inclinação
                 // INTERIOR: luz das lâmpadas, sem sol nem sombra do telhado; param 1 = usa a textura do modelo

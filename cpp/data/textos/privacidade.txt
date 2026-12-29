@@ -1,0 +1,29 @@
+# Privacidade
+Atualizado em 29 de dezembro de 2026. Vale para o jogo Resenha Jundiaí no navegador, no Android e no computador.
+
+## Resumo
+O jogo não pede cadastro, não tem anúncios, não usa rastreadores e não vende dados. Ele não lê a sua localização, contatos, fotos, câmera nem microfone.
+
+## O que fica guardado no seu aparelho
+- O progresso: missões, dinheiro, lugar onde parou, casa, ingressos e coisas parecidas do jogo.
+- As opções de som e de gráficos.
+- Partes do mapa já baixadas, para abrir mais rápido.
+- No Android e no computador, um registro de funcionamento, para descobrir a causa de defeitos. Ele não é enviado a ninguém.
+- No navegador, uma anotação da última etapa que abriu, para o jogo entrar no modo leve se fechar sozinho.
+Nada disso é enviado para nós. Para apagar, limpe os dados do aplicativo ou do site, ou apague a pasta do jogo no computador.
+
+## Serviços de fora que o jogo acessa
+Ao baixar algo da internet, o serviço que responde recebe o endereço de internet (IP) do aparelho e o tipo de programa usado, como em qualquer site. O pedido também mostra qual parte do mapa do jogo está sendo baixada; isso não é a sua localização real.
+- Amazon Web Services: mapa da Overture Maps e relevo.
+> https://aws.amazon.com/privacy/ | Privacidade da AWS
+- OpenStreetMap: alguns contornos de lugares e a busca de endereços. O texto que você digita na busca de endereço é enviado para eles. Se não quiser enviar, não use a busca.
+> https://osmfoundation.org/wiki/Privacy_Policy | Privacidade do OpenStreetMap
+- GitHub: hospeda a página do jogo, a programação e as vozes dos filmes do cinema.
+> https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement | Privacidade do GitHub
+Cada serviço tem as próprias regras sobre os registros que guarda.
+
+## Links
+Os links desta tela abrem no navegador, e os sites abertos têm as próprias regras.
+
+## Mudanças
+Se o jogo passar a guardar ou a enviar algo diferente, este texto muda junto e a data do começo também.

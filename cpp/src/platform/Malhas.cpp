@@ -44,7 +44,7 @@ static unsigned char *abrir(const char *arq, int *tam) {
   const std::size_t t = tamanho(d); unsigned char *g = static_cast<unsigned char *>(MemAlloc(unsigned(t)));
   const bool ok = g && expandir(d, std::size_t(n), g, t);
   MemFree(d);
-  if (!ok) { TraceLog(LOG_ERROR, "ATJ: modelo compactado estragado: %s", arq); if (g) MemFree(g); return nullptr; }
+  if (!ok) { TraceLog(LOG_ERROR, "RJ: modelo compactado estragado: %s", arq); if (g) MemFree(g); return nullptr; }
   *tam = int(t); return g;
 }
 void instalar() {

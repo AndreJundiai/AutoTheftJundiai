@@ -1,5 +1,5 @@
-# Noite Ainda Mais Sem Luz · roteiro (tools/cinema/montar.py gera cpp/data/cinema/noite.json e .bin)
-titulo Noite Ainda Mais Sem Luz
+# Apagão de Natal · roteiro (tools/cinema/montar.py gera cpp/data/cinema/apagao.json e .bin)
+titulo Apagão de Natal
 genero terror
 duracao 300
 narrador s 0.82
@@ -11,7 +11,7 @@ quem marreta | Marreta | multidao_33 | s 0.94 | mascara:#20242a
 quem eletrica | Moça da Luz | multidao_34 | f 1.08
 
 cena Apagou | 50 | salanatal | #6878b8 | tensa
-letreiro NOITE|Ainda Mais Sem Luz
+letreiro APAGÃO|de Natal
 poe lurdes 1.4 0 -20
 narra Véspera de Natal. Onze da noite. O bairro inteiro ligou o forno, o chuveiro e o pisca-pisca ao mesmo tempo. E então.
 treme 1

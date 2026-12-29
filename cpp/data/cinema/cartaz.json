@@ -1,6 +1,6 @@
 {
  "_leia": "Cartaz dos cinemas dos shoppings. shopping: maxi-shopping, jundiai-shopping ou ambos. de/ate: datas em que o filme aparece (vazio = sempre). roteiro: arquivo desta pasta, feito por tools/cinema/montar.py.",
- "versao": 2,
+ "versao": 3,
  "semana": "2026-12-28",
  "sessoes": [10.5, 13, 15.5, 18, 20.5, 22.5],
  "matine_ate": 17,
@@ -14,19 +14,19 @@
   {"nome": "Água", "preco": 9, "vida": 5, "mimo": "Água de cinema: mesma água, outra categoria."}
  ],
  "cartaz": [
-  {"filme": "Vizinhadores: Doutor Boleto", "shopping": "ambos", "sala": 1, "genero": "acao", "de": "", "ate": "", "roteiro": "vizinhadores"},
-  {"filme": "Dona: Parte Três", "shopping": "ambos", "sala": 1, "genero": "ficcao", "de": "", "ate": "", "roteiro": "dona"},
-  {"filme": "Os Marmiteiros 3", "shopping": "maxi-shopping", "sala": 1, "genero": "comedia", "de": "", "ate": "", "roteiro": "marmiteiros"},
-  {"filme": "Enfarinhadas: Bem-vindas à Padaria", "shopping": "maxi-shopping", "sala": 1, "genero": "animacao", "de": "", "ate": "", "roteiro": "enfarinhadas"},
-  {"filme": "Verão da Latinha", "shopping": "maxi-shopping", "sala": 1, "genero": "drama", "de": "", "ate": "", "roteiro": "latinha"},
-  {"filme": "Noite Ainda Mais Sem Luz", "shopping": "jundiai-shopping", "sala": 1, "genero": "terror", "de": "", "ate": "", "roteiro": "noite"},
-  {"filme": "Fomes Vorazes: Amanhecer na Feira", "shopping": "jundiai-shopping", "sala": 1, "genero": "acao", "de": "", "ate": "", "roteiro": "fomes"}
+  {"filme": "Plantão no Condomínio", "shopping": "ambos", "sala": 1, "genero": "acao", "de": "", "ate": "", "roteiro": "plantao"},
+  {"filme": "Areia de Obra", "shopping": "ambos", "sala": 1, "genero": "ficcao", "de": "", "ate": "", "roteiro": "areia"},
+  {"filme": "Uma Casa, Três Famílias", "shopping": "maxi-shopping", "sala": 1, "genero": "comedia", "de": "", "ate": "", "roteiro": "praia"},
+  {"filme": "O Segredo da Padaria", "shopping": "maxi-shopping", "sala": 1, "genero": "animacao", "de": "", "ate": "", "roteiro": "padaria"},
+  {"filme": "Figo em Calda", "shopping": "maxi-shopping", "sala": 1, "genero": "drama", "de": "", "ate": "", "roteiro": "figo"},
+  {"filme": "Apagão de Natal", "shopping": "jundiai-shopping", "sala": 1, "genero": "terror", "de": "", "ate": "", "roteiro": "apagao"},
+  {"filme": "O Último Pastel", "shopping": "jundiai-shopping", "sala": 1, "genero": "acao", "de": "", "ate": "", "roteiro": "pastel"}
  ],
  "trailers": [
-  {"titulo": "Dona: Parte Três", "frases": ["Numa terra feita de areia de obra…", "uma mulher sabe andar sem sujar o chinelo.", "E o caminhão vai atrasar."]},
-  {"titulo": "Os Marmiteiros 3", "frases": ["Três famílias. Uma casa na praia.", "Nenhum gás. Uma marmita."]},
-  {"titulo": "Noite Ainda Mais Sem Luz", "frases": ["A luz acabou.", "O mamão ficou."]},
-  {"titulo": "Fomes Vorazes: Amanhecer na Feira", "frases": ["Uma feira. Uma barraca.", "Que o óleo esteja sempre quente."]}
+  {"titulo": "Areia de Obra", "frases": ["Numa terra feita de areia de obra…", "uma mulher sabe andar sem sujar o chinelo.", "E o caminhão vai atrasar."]},
+  {"titulo": "Uma Casa, Três Famílias", "frases": ["Três famílias. Uma casa na praia.", "Nenhum gás. Uma marmita."]},
+  {"titulo": "Apagão de Natal", "frases": ["A luz acabou.", "O mamão ficou."]},
+  {"titulo": "O Último Pastel", "frases": ["Uma feira. Uma barraca.", "Que o óleo esteja sempre quente."]}
  ],
  "falas": {
   "bilheteria": ["Qual filme? Temos um ótimo e o ótimo.", "Boa tarde! Meia só com carteirinha e cara de estudante."],

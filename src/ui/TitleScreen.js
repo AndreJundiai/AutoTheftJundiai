@@ -1,8 +1,8 @@
-// Abertura do Auto Theft Jundiaí: tela de título (o mapa carrega por trás), menu e introdução em cartelas.
+// Abertura do Resenha Jundiaí: tela de título (o mapa carrega por trás), menu e introdução em cartelas.
 const INTRO = [
   'Jundiaí, interior de São Paulo.',
   'Rua do Retiro. Sete da manhã.',
-  'André só queria comprar pão no Dom Olívio...',
+  'André só queria comprar pão no Empório da Resenha...',
   '...mas a cidade tinha outros planos.',
 ];
 
@@ -30,7 +30,7 @@ export class TitleScreen {
       <svg class="tt-serra" viewBox="0 0 1600 300" preserveAspectRatio="none"><path d="M0,300 L0,190 C120,150 220,120 330,140 C420,155 470,95 560,80 C650,66 700,120 790,110 C900,98 960,40 1060,52 C1160,64 1210,130 1320,120 C1420,112 1500,150 1600,140 L1600,300 Z"/></svg>
       <svg class="tt-city" viewBox="0 0 1600 300" preserveAspectRatio="none"><path d="${SKYLINE}"/></svg>
       <div class="tt-road"><span></span><span></span><span></span></div>
-      <div class="tt-logo"><div class="tt-auto">AUTO THEFT</div><div class="tt-city-name">JUNDIAÍ</div><div class="tt-sub">mundo aberto · ruas reais da cidade</div></div>
+      <div class="tt-logo"><div class="tt-nome">RESENHA</div><div class="tt-city-name">JUNDIAÍ</div><div class="tt-sub">mundo aberto · ruas reais da cidade</div></div>
       <div class="tt-menu">
         <button class="tt-play" disabled>CARREGANDO...</button>
         <button class="tt-new" style="display:none">✦ NOVO JOGO</button>
@@ -39,9 +39,9 @@ export class TitleScreen {
         <button class="tt-c">CRÉDITOS</button>
       </div>
       <div class="tt-load"><div class="tt-bar"><div></div></div><span></span></div>
-      <div class="tt-credits"><b>Auto Theft Jundiaí</b> — protótipo de fã, sem ligação com Rockstar Games.<br>
-        Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · OpenFreeMap · Física Rapier · Three.js<br>
-        Modelo humano “Nathan Animated 003” por Renderpeople (CC-BY 4.0)<br><button>VOLTAR</button></div>
+      <div class="tt-credits"><b>Resenha Jundiaí</b>, de Andrezão Games.<br>
+        Mapa © colaboradores do OpenStreetMap · Overture Maps · OpenFreeMap<br>
+        Modelo “Nathan Animated 003”, de Renderpeople (CC BY 4.0), modificado<br><button>VOLTAR</button></div>
       <div class="tt-intro"><p></p><small>toque para pular</small></div>`;
     document.body.appendChild(el);
     const $ = (s) => el.querySelector(s);

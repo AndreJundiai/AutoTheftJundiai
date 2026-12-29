@@ -48,14 +48,14 @@ void Semaforos::refazer(const RoadGraph &g, float (*altura)(void *, float, float
     }
     ++n;
   }
-  TraceLog(LOG_INFO, "ATJ: semaforos: %d cruzamentos, %d postes", n, np);
+  TraceLog(LOG_INFO, "RJ: semaforos: %d cruzamentos, %d postes", n, np);
 }
 
 bool Semaforos::carregar(const char *arquivo) {
   Model m = LoadModel(arquivo);
   const bool ok = m.meshCount == 5; // poste, verde, amarela, vermelha, poste de longe (ordem de mobiliario.py)
   if (ok) { poste = m.meshes[0]; for (int k = 0; k < 3; ++k) lente[k] = m.meshes[k + 1]; posteLonge = m.meshes[4]; for (int k = 0; k < 5; ++k) m.meshes[k] = Mesh{}; }
-  else TraceLog(LOG_ERROR, "ATJ: semaforo: %s nao abriu", arquivo);
+  else TraceLog(LOG_ERROR, "RJ: semaforo: %s nao abriu", arquivo);
   UnloadModel(m);
   return ok;
 }

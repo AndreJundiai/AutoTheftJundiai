@@ -1,10 +1,10 @@
-// Auto Theft Jundiaí — versão C++.
+// Resenha Jundiaí — versão C++.
 // Laço: entrada → máquina entrar/sair → física em passo fixo (Jolt) → mapa em blocos (threads) → câmera →
 // desenho (raylib, shader de névoa) → HUD. Nada aloca dentro do laço nos quadros normais (provado nos testes);
 // só os quadros em que um bloco do mapa entra/sai alocam (é carregamento) — o teste os separa.
 //
 // Modos:
-//   atj                    mapa real de Jundiaí (Overture + relevo), começa no Dom Olívio
+//   atj                    mapa real de Jundiaí (Overture + relevo), começa no Empório da Resenha
 //   atj --cidade-teste     cidade de teste (sem internet)
 //   atj --teste N pasta    roteiro automático na cidade de teste (determinístico, sem internet)
 //   atj --teste-mapa N p.  roteiro automático no MAPA REAL (precisa de internet na 1ª vez; depois usa o cache)
@@ -51,7 +51,7 @@
 #include "core/Entrada.hpp"
 #include "core/CameraRig.hpp"
 #include "ai/Semaforos.hpp"
-#include "world/DomOlivio.hpp"
+#include "world/Emporio.hpp"
 #include "render/Manchas.hpp"
 #include <future>
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -115,6 +115,7 @@
 #include "ui/PainelEfeitos.hpp"
 #include "ui/Diario.hpp"
 #include "ui/Abertura.hpp"
+#include "ui/Creditos.hpp"
 #include "game/Taxi.hpp"
 #include "game/NamedNpcs.hpp"
 #include "game/Interiores.hpp"
@@ -252,10 +253,10 @@ int main(int argc, char **argv) {
   int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
   if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
   Malhas::instalar(); // modelos compactados do pacote do navegador
-  InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
+  InitWindow(telaW, telaH, "Resenha Jundiaí");
   const Aparelho::Ficha aparelho = Aparelho::ler();
   int autoQ = Aparelho::qualidadeInicial(aparelho), qualidade = escolha < 0 ? autoQ : escolha; // qualidade = a que vale agora
-  Log::info("ATJ: aparelho: %.1f GB, %d nucleos, %s; qualidade automatica %d, em uso %d%s", double(aparelho.memoriaGB), aparelho.nucleos, aparelho.placa, autoQ, qualidade, escolha < 0 ? " (automatico)" : "");
+  Log::info("RJ: aparelho: %.1f GB, %d nucleos, %s; qualidade automatica %d, em uso %d%s", double(aparelho.memoriaGB), aparelho.nucleos, aparelho.placa, autoQ, qualidade, escolha < 0 ? " (automatico)" : "");
   SetExitKey(KEY_NULL); // Esc pausa (ui/Pausa); fechar é pelo menu ou pela janela
   ChunkBuilder::semMalhas = teste && std::getenv("ATJ_SEM_MALHAS") != nullptr;
   Http::init();
@@ -288,11 +289,11 @@ int main(int argc, char **argv) {
   Guia guia;
   guia.load(arquivo("LugaresJundiai.json", ATJ_DATA));
   Nomes nomes; nomes.carregar(arquivo("fofoca/nomes.json", ATJ_MISSOES)); // placas com nomes fictícios
-  CentroCompras shopping; float tShopping = 0; if (!shopping.carregar(arquivo("shoppings.json", ATJ_MISSOES), arquivo("cinema", ATJ_MISSOES) + "/", !teste)) TraceLog(LOG_WARNING, "ATJ: shoppings.json não encontrado: shoppings só por fora");
-  Interiores interiores; // prédios exploráveis perto do Dom (tipos em src/map/interiores.json)
-  if (!interiores.carregar(arquivo("interiores.json", ATJ_DATA), qualidade == 0)) TraceLog(LOG_WARNING, "ATJ: interiores.json não encontrado: prédios fechados");
-  ParqueVivo parques; // parques vivos perto do Dom (src/map/parques.json): pista, bancos e gente
-  if (!parques.carregar(arquivo("parques.json", ATJ_DATA))) TraceLog(LOG_WARNING, "ATJ: parques.json não encontrado: parques sem gente");
+  CentroCompras shopping; float tShopping = 0; if (!shopping.carregar(arquivo("shoppings.json", ATJ_MISSOES), arquivo("cinema", ATJ_MISSOES) + "/", !teste)) TraceLog(LOG_WARNING, "RJ: shoppings.json não encontrado: shoppings só por fora");
+  Interiores interiores; // prédios exploráveis perto do Empório (tipos em src/map/interiores.json)
+  if (!interiores.carregar(arquivo("interiores.json", ATJ_DATA), qualidade == 0)) TraceLog(LOG_WARNING, "RJ: interiores.json não encontrado: prédios fechados");
+  ParqueVivo parques; // parques vivos perto do Empório (src/map/parques.json): pista, bancos e gente
+  if (!parques.carregar(arquivo("parques.json", ATJ_DATA))) TraceLog(LOG_WARNING, "RJ: parques.json não encontrado: parques sem gente");
   std::vector<Texture2D> signTex;
   // a fonte padrão do raylib não tem acentos: placa em MAIÚSCULAS sem acento (ex.: ESTACAO JUNDIAI)
   auto placa = [](const std::string &t) { std::string u = Guia::semAcento(t); for (char &ch : u) ch = char(std::toupper((unsigned char)ch)); return u; };
@@ -308,7 +309,7 @@ int main(int argc, char **argv) {
   Aeroporto aero; if (aero.carregar(arquivo("aeroporto.json", ATJ_MISSOES))) { aero.lugarNoIndice = lugaresIdx.nomear(aero.procurarNomes()); lugaresIdx.pistaDe(aero.lugarNoIndice); }
   lugaresIdx.publicos(&interiores.catalogo());
   if (!cidadeTeste) lugaresIdx.start();
-  // ponto de partida: o Dom Olívio (0, 0) ou o endereço escolhido no mapa de partida (ui/MapaInicio)
+  // ponto de partida: o Empório da Resenha (0, 0) ou o endereço escolhido no mapa de partida (ui/MapaInicio)
   bool inicioPadrao = true; float inicioX = 0, inicioZ = 0; char inicioNome[96] = "";
   { float cx, cz; proj.toXZ(MapConfig::CENTRO_LON, MapConfig::CENTRO_LAT, cx, cz); Fog::centro(fog, cx, cz); } // mosaico português no Centro
   // cidade de viagem (viagem/TravelManager): escolhida no balcão do aeroporto; o jogo salvo lá continua lá; ATJ_CIDADE=<id> começa nela (testes). Nulo = Jundiaí
@@ -335,10 +336,12 @@ int main(int argc, char **argv) {
     return escolha < 0 ? A[qualidade] : N[qualidade];
   };
   const auto trocarQualidade = [&] { escolha = escolha == 3 ? -1 : escolha + 1; qualidade = escolha < 0 ? autoQ : escolha; gravarOpcoes(escolha, somLigado); };
+  Creditos creditos; bool vendoCreditos = false;
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
                                           nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO");
+    if (tit.creditos) { if (!vendoCreditos) { creditos.abrir(arquivo("textos/", ATJ_MISSOES)); vendoCreditos = true; } else if (!creditos.quadro(fontes, uiW(), uiH(), gUi)) tit.creditos = vendoCreditos = false; }
     EndMode2D(); EndDrawing();
     if (a == Titulo::Acao::QUALIDADE) trocarQualidade();
     if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
@@ -351,7 +354,7 @@ int main(int argc, char **argv) {
     auto carregando = [&](const char *linha2) {
       BeginDrawing(); ClearBackground(Color{11, 16, 32, 255}); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
       Hud::textoCentro(fontes.bold, cidade ? TextFormat("Carregando %s", cidade->receita().nome.c_str()) : "Carregando Jundiaí", uiW() / 2, uiH() * 0.38f, 26, Color{255, 212, 0, 255});
-      Hud::textoCentro(fontes.reg, cidade ? "cidade inspirada na real, construída pelo jogo" : "ruas, prédios e relevo (Overture Maps + AWS Terrain Tiles)", uiW() / 2, uiH() * 0.38f + 38, 15, RAYWHITE);
+      Hud::textoCentro(fontes.reg, cidade ? "cidade inspirada na real, construída pelo jogo" : "ruas, prédios e relevo", uiW() / 2, uiH() * 0.38f + 38, 15, RAYWHITE);
       if (linha2) Hud::textoCentro(fontes.reg, linha2, uiW() / 2, uiH() * 0.38f + 64, 14, Color{200, 200, 200, 255});
       EndMode2D(); EndDrawing();
     };
@@ -369,24 +372,24 @@ int main(int argc, char **argv) {
     if (!interiores.catalogo().tipos.empty()) mapa->setInteriores(&interiores.catalogo());
     mapa->setParques(&parques.catalogo());
     if (!cidade && !std::getenv("ATJ_SEM_SHOPPING")) mapa->setShoppings(&shopping.dados); // os shoppings abrem por dentro, no lugar deles
-    // Dom Olívio: acha o lugar pelas ruas (baixa o tile de ruas na 1ª vez) ANTES dos blocos de perto, que já saem com
+    // Empório da Resenha: acha o lugar pelas ruas (baixa o tile de ruas na 1ª vez) ANTES dos blocos de perto, que já saem com
     // o relevo nivelado e sem os prédios genéricos ali. Numa thread: o título continua respondendo.
     domFut = std::async(std::launch::async, [&] { Alloc::threadDeFundo(); return mapa->acharDom(0, 0); });
     auto domPronto = [&] {
       if (domFut.valid() && domFut.wait_for(std::chrono::seconds(0)) == std::future_status::ready) domPose = domFut.get();
       return !domFut.valid();
     };
-    // vídeo de abertura (30 s, dá para pular) enquanto o mapa já vai chegando por trás; no navegador, quem toca é a página
-#if !defined(__EMSCRIPTEN__)
+    // abertura feita em código (6,5 s, dá para pular) enquanto o mapa já vai chegando por trás
     if (comTitulo && !(std::getenv("ATJ_ABERTURA") ? std::getenv("ATJ_ABERTURA")[0] == '0' : std::getenv("ATJ_DEMO") != nullptr)) {
-      Abertura video(arquivo("video/abertura.mpg", ATJ_MISSOES).c_str());
-      while (video.tocando() && !WindowShouldClose()) {
+      Abertura ab;
+      for (bool segue = true; segue && !WindowShouldClose();) {
         if (domPronto() && !mapa->ready(0, 0)) mapa->update(0, 0);
-        video.quadro(fontes, uiW(), uiH(), gUi);
-        if (const char *demo = std::getenv("ATJ_DEMO")) { static int q = 0; if (video.tempo() > float(4 + q * 8)) screenshot(demo, TextFormat("abertura-%d.png", q++)); }
+        BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
+        segue = ab.quadro(tit, fontes, uiW(), uiH(), std::min(GetFrameTime(), 0.05f));
+        EndMode2D(); EndDrawing();
+        if (const char *demo = std::getenv("ATJ_DEMO")) { static int q = 0; if (ab.t > 1.2f + float(q) * 2.4f) screenshot(demo, TextFormat("abertura-%d.png", q++)); }
       }
     }
-#endif
     const double t0 = GetTime();
     // liga a cidade de viagem: o jogador começa na frente do aeroporto dela. As missões e as notícias esperam em Jundiaí.
     const auto irParaCidade = [&] {
@@ -402,8 +405,7 @@ int main(int argc, char **argv) {
       if (!pronto && domPronto()) mapa->update(0, 0);
       const float seg = float(GetTime() - t0);
       const float prog = pronto ? 1.f : cv ? cv->progresso() : std::min(0.95f, 0.05f + 0.9f * float(mapa->chunks()) / 9.f);
-      const char *txt = cv ? TextFormat("construindo %s: %s", cv->receita().nome.c_str(), CityGenerator::nomeEtapa(cv->etapa())) : TextFormat("ruas, prédios e relevo de Jundiaí · blocos prontos: %d · baixando: %d · %.0f s%s", mapa->chunks(), mapa->pending(), seg,
-                                   seg > 90 ? " · internet lenta? continue esperando" : "");
+      const char *txt = cv ? TextFormat("Preparando %s: %s", cv->receita().nome.c_str(), CityGenerator::nomeEtapa(cv->etapa())) : seg > 90 ? "Ainda carregando Jundiaí. A internet pode estar lenta." : "Carregando as ruas de Jundiaí";
       Titulo::Acao a = quadroTitulo(prog, txt, pronto);
       // ATJ_DEMO=pasta: capturas do título e da introdução e entra sozinho (conferir sem tocar na tela)
       if (const char *demo = std::getenv("ATJ_DEMO")) {
@@ -422,7 +424,7 @@ int main(int argc, char **argv) {
           telasMapa.push_back(std::make_unique<MapaInicio::Tela>(fontes, guia, lugaresIdx, proj, arquivo("mapa.json", ATJ_MISSOES).c_str()));
           MapaInicio::Tela &tela = *telasMapa.back();
           while (!WindowShouldClose()) {
-            if (domPronto()) mapa->update(0, 0); // o bloco do Dom continua chegando por trás
+            if (domPronto()) mapa->update(0, 0); // o bloco do Empório continua chegando por trás
             BeginDrawing(); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
             const MapaInicio::Acao am = tela.quadro(uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f));
             EndMode2D(); EndDrawing();
@@ -434,7 +436,7 @@ int main(int argc, char **argv) {
                 proj.toXZ(tela.lon(), tela.lat(), inicioX, inicioZ);
                 std::snprintf(inicioNome, sizeof inicioNome, "%s", tela.nome());
                 mapa->prebaixar(inicioX, inicioZ); // a rede já baixa os blocos de lá durante a introdução
-                TraceLog(LOG_INFO, "ATJ: partida em %s (%.5f, %.5f) = %.0f, %.0f m", inicioNome, tela.lat(), tela.lon(), inicioX, inicioZ);
+                TraceLog(LOG_INFO, "RJ: partida em %s (%.5f, %.5f) = %.0f, %.0f m", inicioNome, tela.lat(), tela.lon(), inicioX, inicioZ);
               }
               break;
             }
@@ -462,16 +464,16 @@ int main(int argc, char **argv) {
     if (!comTitulo) irParaCidade();
     while (!comTitulo && !mapa->ready(inicioX, inicioZ) && GetTime() - t0 < 120 && !WindowShouldClose()) {
       mapa->update(inicioX, inicioZ);
-      carregando(TextFormat("blocos prontos: %d · baixando: %d · %.0f s", mapa->chunks(), mapa->pending(), GetTime() - t0));
+      carregando("só um instante");
     }
-    // partida escolhida no mapa: espera o bloco de lá (o do Dom já chegou no título)
+    // partida escolhida no mapa: espera o bloco de lá (o do Empório já chegou no título)
     while (comTitulo && !inicioPadrao && !mapa->ready(inicioX, inicioZ) && !WindowShouldClose()) {
       mapa->update(inicioX, inicioZ);
       const double seg = GetTime() - t0;
-      carregando(TextFormat("indo para %s · blocos prontos: %d · baixando: %d", inicioNome, mapa->chunks(), mapa->pending()));
-      if (seg > 600 && !cidade) { TraceLog(LOG_WARNING, "ATJ: o bloco da partida escolhida não chegou: começa no Dom"); inicioPadrao = true; inicioX = inicioZ = 0; }
+      carregando(TextFormat("indo para %s", inicioNome));
+      if (seg > 600 && !cidade) { TraceLog(LOG_WARNING, "RJ: o bloco da partida escolhida não chegou: começa no Empório"); inicioPadrao = true; inicioX = inicioZ = 0; }
     }
-    if (!mapa->ready(0, 0) && !(!inicioPadrao && mapa->ready(inicioX, inicioZ))) { TraceLog(LOG_WARNING, "ATJ: mapa real nao carregou (sem internet?) — usando a cidade de teste"); mapa.reset(); usaMapa = false; }
+    if (!mapa->ready(0, 0) && !(!inicioPadrao && mapa->ready(inicioX, inicioZ))) { TraceLog(LOG_WARNING, "RJ: mapa real nao carregou (sem internet?) — usando a cidade de teste"); mapa.reset(); usaMapa = false; }
   }
   if (!usaMapa) world.build(phys);
   // ---- fase 4: índice dos lugares do Guia (thread), missões em Lua, táxi, NPCs com nome ----
@@ -515,9 +517,9 @@ int main(int argc, char **argv) {
   if (testeMissoes && temMissoes) if (const char *f = std::getenv("ATJ_MISSOES_DE")) { int de = 1; std::sscanf(f, "%d,%d", &de, &missaoAte); if (const char *q = std::getenv("ATJ_DECISOES")) missoes.definirDecisoes(q); if (de > 1) missoes.comecarEm(de - 1); } // ATJ_DECISOES=segunda_lista:1 = escolhas já feitas
 
   // ---- jogador e carros (na rua mais perto do início, mão direita) ----
-  // Empório Dom Olívio (prédio modelado, como no jogo web): o André começa na frente da loja; os carros ficam
+  // Empório da Resenha (prédio modelado, como no jogo web): o André começa na frente da loja; os carros ficam
   // estacionados na Rua do Retiro, em frente
-  DomOlivio dom;
+  Emporio dom;
   if (usaMapa && domPose.ok) {
     static int cpsDom[256]; int nc = 0;
     for (int ch = 32; ch < 127; ++ch) cpsDom[nc++] = ch;
@@ -535,7 +537,7 @@ int main(int argc, char **argv) {
   const float fx = std::sin(roadH), fz = std::cos(roadH), rx = fz, rz = -fx; // frente e direita do carro
   if (teste) std::printf("rua da partida: %.1f %.1f, giro %.0f graus\n", double(roadPos.x), double(roadPos.z), double(roadH * RAD2DEG));
   Player player;
-  // na frente do Dom: a calçada da esquerda (a da loja); num endereço: a calçada do lado do endereço
+  // na frente do Empório: a calçada da esquerda (a da loja); num endereço: a calçada do lado do endereço
   const float lado = noEndereco ? ((inicioX - roadPos.x) * rx + (inicioZ - roadPos.z) * rz >= 0 ? 1.f : -1.f) : -1.f;
   Vector3 pStart{roadPos.x + rx * 5.5f * lado - fx * 3, 0, roadPos.z + rz * 5.5f * lado - fz * 3};
   if (dom.pronto() && !noEndereco) dom.inicio(pStart.x, pStart.z);
@@ -585,7 +587,7 @@ int main(int argc, char **argv) {
   Objetos objetos; objetos.init(phys); objetos.malhas(); Explosoes explosoes; explosoes.abrir(arquivo("efeitos", ATJ_MISSOES).c_str(), Plataforma::celular()); Detonacao detonacao; // placas, lixeiras, postes...: param o carro ou voam
   Raspao raspao; phys.sys.SetContactListener(&raspao); Faiscas faiscas; Pneus pneus; pneus.carregar(); Reacao reacao; int esbarroesAntes = 0; float raspando = 0; bool voou = false; Vector3 vAntesBatida{}, velBatida{};
   Semaforos sinais; sinais.carregar(arquivo("models/rua/semaforo.glb", ATJ_MISSOES).c_str()); transito.sinais = &sinais;
-  // pontos de jogo do roteiro (caixa do Dom, porta, casa) e pontos sorteados na rua (etapas com `distancia`)
+  // pontos de jogo do roteiro (caixa do Empório, porta, casa) e pontos sorteados na rua (etapas com `distancia`)
   {
     float cx = pStart.x, cz = pStart.z, px2 = pStart.x, pz2 = pStart.z;
     if (dom.pronto()) { dom.caixa(cx, cz); dom.porta(px2, pz2); }
@@ -605,7 +607,7 @@ int main(int argc, char **argv) {
     missoes.pontoNaCalcada = [](void *ud, float x, float z, float maxDist, float &ox, float &oz, float &r) { return static_cast<const RoadGraph *>(ud)->naCalcada(x, z, maxDist, ox, oz, r); };
     static const Streamer *chaoDaTrilha = nullptr; chaoDaTrilha = mapa.get();
     static const Physics *fisicaDaObra = nullptr; fisicaDaObra = &phys;
-    missoes.terrenoLivre = [](void *, float x, float z, float &ox, float &oz, float &r) { const double t0 = GetTime(); const bool ok = chaoDaTrilha && Campo::faixaLivre(*chaoDaTrilha, *fisicaDaObra, x, z, ox, oz, r); TraceLog(LOG_INFO, "ATJ: terreno para pouso: %s em %.1f ms", ok ? "achou" : "nao ha", (GetTime() - t0) * 1000.0); return ok; };
+    missoes.terrenoLivre = [](void *, float x, float z, float &ox, float &oz, float &r) { const double t0 = GetTime(); const bool ok = chaoDaTrilha && Campo::faixaLivre(*chaoDaTrilha, *fisicaDaObra, x, z, ox, oz, r); TraceLog(LOG_INFO, "RJ: terreno para pouso: %s em %.1f ms", ok ? "achou" : "nao ha", (GetTime() - t0) * 1000.0); return ok; };
     missoes.pontoNaTrilha = [](void *ud, float x, float z, float maxDist, float &ox, float &oz, float &r) { if (chaoDaTrilha && !chaoDaTrilha->ready(x, z)) return false; if (!static_cast<const RoadGraph *>(ud)->naBeira(x, z, maxDist, ox, oz, r)) { ox = x; oz = z; r = 0; } return true; };
   }
   Peds pedestres; pedestres.init();
@@ -714,6 +716,7 @@ int main(int argc, char **argv) {
   RoteiroViagem rotViagem; rotViagem.ligado = teste && cidade && std::getenv("ATJ_VIAGEM_TESTE");
   bool debugHud = std::getenv("ATJ_DEBUG") != nullptr; int dia = diaSalvo;
   DepuraNpcs depura; depura.ligado = std::getenv("ATJ_NPC_DEBUG") != nullptr; // estado, rota e campo de visão dos NPCs (F6)
+  const bool depurar = std::getenv("ATJ_DEPURAR") != nullptr; // atalhos F3, F4 e F6 e o contador: só para quem programa, desligados no jogo publicado
   bool diagOn = std::getenv("ATJ_DIAG") != nullptr; // tela de diagnóstico (toque no "fps" no celular, F4 no PC)
 
   const float STEP = 1.f / 60.f;
@@ -809,7 +812,7 @@ int main(int argc, char **argv) {
       int b = -1; float bd = 1e9f; for (int k = 0; k < VAGAS; ++k) if (lugarDaSala(k, t, f, y)) if (const float d = std::hypot(p.x - f.ox, p.z - f.oz); d < (k ? 12.f : 26.f) && d < bd) { bd = d; b = k; }
       if (b >= 0) {
         lugarDaSala(b, t, f, y); const double t0 = GetTime(); salas.abrirNoLugar(t, f, y, phys, qualidade == 0 ? 26 : Salas::N, vagaDe(b), amb.comMorador(t)); culto.montou(vivo); if (mapa) mapa->busy = true;
-        Log::info("ATJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
+        Log::info("RJ: sala montada no lugar em %.1f ms", (GetTime() - t0) * 1000.0);
       }
     }
     if (salas.noLugar()) {
@@ -891,7 +894,7 @@ int main(int argc, char **argv) {
       std::snprintf(rua, sizeof rua, "Jundiaí");
     }
     trans.x = x; trans.z = z; trans.tipo = -2; trans.limite = 90.f; faltaCarros = true; relogioSalvo.ja();
-    Log::info("ATJ: viagem: desembarque em %s", viagem.nomeDe(viagem.aqui()));
+    Log::info("RJ: viagem: desembarque em %s", viagem.nomeDe(viagem.aqui()));
   };
   /** Estaciona o veículo do jogador do tipo `tipo` junto ao meio-fio mais perto dele (missões). nullptr: a rua ainda não chegou. */
   const auto estacionarPerto = [&](CarType tipo, Vector3 p) -> Vehicle * {
@@ -986,12 +989,12 @@ int main(int argc, char **argv) {
     const std::uint64_t a0 = Alloc::count(), p0 = Alloc::poolHits(); aero.campo.carregou = false;
     const float dtReal = teste ? STEP : comparar.aberto ? 1e-6f : std::min(GetFrameTime(), 0.1f), dt = dtReal * hosp.ritmo(); // até 10 quadros/s o jogo anda na velocidade certa (com 0,05 virava câmera lenta abaixo de 20)
     if (!teste) Log::quadro(GetFrameTime(), t0, ee.estado == Estado::APE ? "a pe" : "dirigindo");
-    { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("ATJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("ATJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
+    { static double ultPerfil = 0; if (t0 - ultPerfil >= 60) { if (ultPerfil > 0) { static char pb[512]; Log::info("RJ: %s", Perfil::linha(pb, sizeof pb)); Log::info("RJ: %s", Perfil::piores(pb, sizeof pb)); } Perfil::zerar(); ultPerfil = t0; } }
     simT += dt;
-    if (ritmoOn && !comparar.aberto && ritmo.quadro(GetFrameTime())) Log::info("ATJ: qualidade automatica: nivel %d (quadro medio %.1f ms)", ritmo.nivel(), double(ritmo.media() * 1000.f));
+    if (ritmoOn && !comparar.aberto && ritmo.quadro(GetFrameTime())) Log::info("RJ: qualidade automatica: nivel %d (quadro medio %.1f ms)", ritmo.nivel(), double(ritmo.media() * 1000.f));
     if (ritmoOn && !comparar.aberto && escolha < 0 && qualidade > 0 && ritmo.esgotado()) { // AUTOMÁTICO: nem o nível mais leve bastou, desce a qualidade
       autoQ = --qualidade; aplicarQualidade(); ritmo = Ritmo{};
-      Log::info("ATJ: qualidade automatica: baixou para %d", qualidade);
+      Log::info("RJ: qualidade automatica: baixou para %d", qualidade);
     }
     if (const float alvo = nevoaBase * ritmo.atual().nevoa * (1.f + 0.7f * clima.chuva()) * (1.f + 1.8f * neblina); std::fabs(alvo - nevoaAtual) > 1e-6f) { // a névoa anda devagar: nada some de repente
       nevoaAtual += std::clamp(alvo - nevoaAtual, -nevoaBase * 0.15f * dt, nevoaBase * 0.15f * dt);
@@ -1247,7 +1250,7 @@ int main(int argc, char **argv) {
       radio.update(dtReal, dirige, longe, jornal, Clima::previsao(nullptr, float(dia) * 24.f + hora + 4.f) > 0.1f);
     }
     dtSala = dt; cuidarDaSalaNoLugar();
-    viagem.passo(); if (viagem.naMemoria() && !cidade && viagem.voando() == TravelManager::NENHUMA && !trans.ativa() && mapa && mapa->pending() == 0) { mapa->setCidade(nullptr); if (viagem.liberar()) Log::info("ATJ: viagem: a outra cidade saiu da memoria"); } // nenhum bloco dela em montagem
+    viagem.passo(); if (viagem.naMemoria() && !cidade && viagem.voando() == TravelManager::NENHUMA && !trans.ativa() && mapa && mapa->pending() == 0) { mapa->setCidade(nullptr); if (viagem.liberar()) Log::info("RJ: viagem: a outra cidade saiu da memoria"); } // nenhum bloco dela em montagem
     { // aeroporto: terminal, pátio, viagem e pilotagem (na aeronave, os comandos ficam por lá)
       const bool tinha = painel.aberto(); if (eDoTeste) { in.pressE = true; eDoTeste = false; } aero.update(dt, in, vivo, mundoAero); if (!tinha && painel.aberto() && !teste && !toque.on) EnableCursor();
       if (aero.trocouRoupa) { aero.trocouRoupa = false; if (procurado.level > 0) policia.disfarcar(); }
@@ -1311,7 +1314,7 @@ int main(int argc, char **argv) {
       const int k = in.pressE ? npcs.perto(pp.x, pp.z) : -1;
       bool portaPerto = false;
       for (Vehicle *v : cars) if (EnterExit::distPorta(phys, *v, pp) < ee.tune.raioPorta) portaPerto = true;
-      // roubar um carro do trânsito (estilo GTA): o carro estacionado do mesmo modelo assume o lugar e a cor dele
+      // roubar um carro do trânsito: o carro estacionado do mesmo modelo assume o lugar e a cor dele
       // (pool fixo: nada é criado no laço) e o carro some do trânsito
       const int ti = portaPerto || !mapa ? -1 : transito.civilPerto(pp.x, pp.z, 4.5f);
       if (ti >= 0) {
@@ -1518,7 +1521,7 @@ int main(int argc, char **argv) {
       const Vector3 p = player.position();
       if (const int i = transito.atinge(p.x, p.z, 0.35f, 3.f); i >= 0 && !tombo.protegido() && std::fabs(transito.y[std::size_t(i)] - p.y) < 2.5f) { // a altura conta: as salas ficam embaixo da rua
         const auto k = std::size_t(i); const float v = transito.speed[k];
-        Log::info("ATJ: jogador atropelado a %.0f km/h (carro %d, %s%s%s)", double(v * 3.6f), i, transito.cop[k] ? "viatura " : "", transito.fuga[k] ? "em fuga " : "", transito.fis[k] == Traffic::SOLTO ? "solto pela batida" : "na faixa");
+        Log::info("RJ: jogador atropelado a %.0f km/h (carro %d, %s%s%s)", double(v * 3.6f), i, transito.cop[k] ? "viatura " : "", transito.fuga[k] ? "em fuga " : "", transito.fis[k] == Traffic::SOLTO ? "solto pela batida" : "na faixa");
         vida -= std::clamp((v - 2.f) * 4.f, 4.f, 70.f); hosp.machucou(Hospital::ATROPELADO, v); Som::batida(std::min(1.f, v / 14.f)); rig.bater(v);
         tombo.derrubar(player, corpos, multidao, {std::sin(transito.yaw[k]) * v * 0.9f, std::min(3.5f, v * 0.25f), std::cos(transito.yaw[k]) * v * 0.9f});
       }
@@ -1728,8 +1731,8 @@ int main(int argc, char **argv) {
     { // notícias reais: a thread publicou lista nova? (cópia sem alocar)
       int novas = 0;
       if (noticias.sincronizar(novas)) {
-        Log::info("ATJ: noticias reais: %d na cidade (%d novas)", noticias.n, novas);
-        for (int i = 0; i < noticias.n; ++i) Log::info("ATJ: noticia %s | %s | %s", noticias.eventos[std::size_t(i)].rotulo, noticias.eventos[std::size_t(i)].localExato ? noticias.eventos[std::size_t(i)].lugar : "local aproximado", noticias.eventos[std::size_t(i)].titulo);
+        Log::info("RJ: noticias reais: %d na cidade (%d novas)", noticias.n, novas);
+        for (int i = 0; i < noticias.n; ++i) Log::info("RJ: noticia %s | %s | %s", noticias.eventos[std::size_t(i)].rotulo, noticias.eventos[std::size_t(i)].localExato ? noticias.eventos[std::size_t(i)].lugar : "local aproximado", noticias.eventos[std::size_t(i)].titulo);
         if (novas > 0 && noticias.n > 0) {
           const Live::EventoReal &e = noticias.eventos[0];
           std::snprintf(toast, sizeof toast, "Acontecendo agora na cidade: %s", e.rotulo); // sem a manchete: nada de pessoas reais na tela
@@ -1752,7 +1755,7 @@ int main(int argc, char **argv) {
     Perfil::marca(Perfil::IA);
     if (vida <= 0 && teste && !rotHosp.ligado && !rotAero.ligado) vida = 60.f; // os outros testes não viajam para o hospital
     if (vida <= 0 && !hosp.ocupado() && !trans.ativa()) { // caiu: câmera lenta, tela escura e a cama do hospital
-      vida = 0; hosp.cair(); painel.fechar(); Som::batida(0.4f); Log::info("ATJ: jogador caiu: %s, %d dia(s)", hosp.motivo(), hosp.dias);
+      vida = 0; hosp.cair(); painel.fechar(); Som::batida(0.4f); Log::info("RJ: jogador caiu: %s, %d dia(s)", hosp.motivo(), hosp.dias);
       if (ee.estado == Estado::APE && !tombo.ativo()) tombo.derrubar(player, corpos, multidao, {-std::sin(player.heading) * 1.2f, 0.4f, -std::cos(player.heading) * 1.2f});
     }
     if (hosp.ocupado() && hosp.estado != Hospital::INTERNADO) vida = std::max(vida, 0.f);
@@ -1808,8 +1811,8 @@ int main(int argc, char **argv) {
     });
     toastT -= dt; cardT -= dt;
     if (!teste && relogioSalvo.hora(dt)) salvarJogo();
-    if (IsKeyPressed(KEY_F3)) debugHud = !debugHud;
-    if (IsKeyPressed(KEY_F6)) depura.ligado = !depura.ligado;
+    if (depurar && IsKeyPressed(KEY_F3)) debugHud = !debugHud;
+    if (depurar && IsKeyPressed(KEY_F6)) depura.ligado = !depura.ligado;
 
     // ---- câmera em terceira pessoa (core/CameraRig, porte do CameraRig.js) ----
     {
@@ -1861,7 +1864,7 @@ int main(int argc, char **argv) {
     static int fotoInt = 0; static float fotoIntT = 0; bool fotoIntAgora = false;
     if (testeMapa && mapa && std::getenv("ATJ_FOTO_INTERIORES") && simT >= float(std::atof(std::getenv("ATJ_FOTO_INTERIORES"))) && fotoInt < 8 && simT >= fotoIntT) {
       const InteriorInfo *esc[4]{}; int ne = 0;
-      if (fotoInt == 0) mapa->forEachInterior([&](const InteriorInfo &in) { TraceLog(LOG_INFO, "ATJ: interior: %s (%s) a %.0f m", in.nome.c_str(), interiores.catalogo().tipos[std::size_t(in.tipo)].id.c_str(), double(std::hypot(in.cx - foco.x, in.cz - foco.z))); });
+      if (fotoInt == 0) mapa->forEachInterior([&](const InteriorInfo &in) { TraceLog(LOG_INFO, "RJ: interior: %s (%s) a %.0f m", in.nome.c_str(), interiores.catalogo().tipos[std::size_t(in.tipo)].id.c_str(), double(std::hypot(in.cx - foco.x, in.cz - foco.z))); });
       static const char *so = std::getenv("ATJ_SO_TIPO"); // só este tipo de lugar
       if (so) mapa->forEachInterior([&](const InteriorInfo &in) { if (interiores.catalogo().tipos[std::size_t(in.tipo)].id == so && (ne == 0 || std::hypot(in.cx - player.position().x, in.cz - player.position().z) < std::hypot(esc[0]->cx - player.position().x, esc[0]->cz - player.position().z))) { esc[0] = &in; ne = 1; } });
       else for (const char *qual : {"farmacia", "padaria", "lanchonete", "mercado", "banco", "bar", "restaurante", "loja"}) // um de cada tipo
@@ -1886,7 +1889,7 @@ int main(int argc, char **argv) {
     if (testeMapa && mapa && std::getenv("ATJ_FOTO_PARQUE") && simT >= float(std::atof(std::getenv("ATJ_FOTO_PARQUE"))) && fotoPq < 3 && simT >= fotoPqT) {
       const ParqueInfo *pq = nullptr; float bd = 1e9f;
       mapa->forEachParque([&](const ParqueInfo &p) {
-        if (fotoPq == 0) TraceLog(LOG_INFO, "ATJ: parque: '%s'%s a %.0f m, pista %.0f m, %d bancos", p.nome.c_str(), p.especial ? " (especial)" : "", double(std::hypot(p.cx - foco.x, p.cz - foco.z)), double(p.acum[p.nPista]), p.nBancos);
+        if (fotoPq == 0) TraceLog(LOG_INFO, "RJ: parque: '%s'%s a %.0f m, pista %.0f m, %d bancos", p.nome.c_str(), p.especial ? " (especial)" : "", double(std::hypot(p.cx - foco.x, p.cz - foco.z)), double(p.acum[p.nPista]), p.nBancos);
         const float d = std::hypot(p.cx - foco.x, p.cz - foco.z) - (p.especial ? 1e6f : 0.f); // o especial primeiro
         if (d < bd) { bd = d; pq = &p; }
       });
@@ -1961,7 +1964,7 @@ int main(int argc, char **argv) {
       if (nv == 0 && simT > 1.f) if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strcmp(e, "ponto") == 0 && mapa) { // o ponto de ônibus mais perto, visto da rua
         float bd = 1e9f; nv = -2;
         mapa->forEachPontoOnibus([&](const PontoOnibus &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d < bd) { bd = d; v[0] = q.x + std::sin(q.yaw) * 5.5f + std::cos(q.yaw) * 2.5f; v[1] = q.z + std::cos(q.yaw) * 5.5f - std::sin(q.yaw) * 2.5f; v[2] = 1.8f; v[3] = q.yaw * RAD2DEG + 180.f + 22.f; v[4] = -5.f; nv = 5; } });
-        if (nv == 5) { Log::info("ATJ: ponto de onibus a %.0f m", double(bd)); for (int k = 0; k < 90; ++k) vidaRua.update(0.05f, pedestres, mapa.get(), grafo, procurado, hora, v[0], v[1], 0, true, 0, false); }
+        if (nv == 5) { Log::info("RJ: ponto de onibus a %.0f m", double(bd)); for (int k = 0; k < 90; ++k) vidaRua.update(0.05f, pedestres, mapa.get(), grafo, procurado, hora, v[0], v[1], 0, true, 0, false); }
       }
       if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "shopping", 8) == 0 && mapa) { // "shopping,frente,lado,altura[,inclinação]": metros a partir da entrada do shopping mais perto, olhando para ela
         float fr = 45.f, la = 12.f, al = 8.f, inc = 0.f, bd = 1e9f; std::sscanf(e, "shopping,%f,%f,%f,%f", &fr, &la, &al, &inc);
@@ -2338,8 +2341,8 @@ int main(int argc, char **argv) {
     }
     if (temCaso && caderno.aberto()) caderno.desenhar(moradores, fontes, uiW(), uiH(), Plataforma::celular());
     else if (toque.on && !comparar.aberto) ToqueUi::desenhar(toque, fontes.bold, guiaAberto && Plataforma::celular());
-    if (Plataforma::celular() || std::getenv("ATJ_FPS")) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
-    { // ---- DIAGNÓSTICO: no Android 11+ a pasta do log fica escondida; aqui o jogador vê (e tira print) do essencial ----
+    if (depurar) Hud::texto(fontes.reg, TextFormat("%d fps", GetFPS()), uiW() * 0.5f - 14.f, 4.f, 9, Color{230, 230, 230, 150}, false); // quadros por segundo (celular)
+    if (depurar) { // ---- DIAGNÓSTICO: no Android 11+ a pasta do log fica escondida; aqui o jogador vê (e tira print) do essencial ----
       const Vector2 m = Vector2Scale(GetMousePosition(), 1.f / gUi);
       if (IsKeyPressed(KEY_F4) || (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && m.y < 24.f && std::fabs(m.x - uiW() * 0.5f) < 40.f)) diagOn = !diagOn;
       if (diagOn) {

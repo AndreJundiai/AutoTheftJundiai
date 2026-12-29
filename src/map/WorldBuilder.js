@@ -237,7 +237,7 @@ export function setWaterEnvMap(tex) { const M = shared(); M.water.envMap = tex; 
 // RUNTIME, em Web Worker (sem travar a tela): calcula a geometria de um bloco do mapa só com números.
 // `built` guarda os IDs já construídos (um prédio na divisa não aparece duas vezes).
 // ---------------------------------------------------------------------------------------------
-// exclude: retângulos girados { cx, cz, c, s, hw, hd } onde o jogo põe um prédio modelado à mão (Dom Olívio):
+// exclude: retângulos girados { cx, cz, c, s, hw, hd } onde o jogo põe um prédio modelado à mão (Empório da Resenha):
 // os prédios, árvores, áreas e ruas de serviço genéricos do OSM não são construídos ali.
 export function computeWorld(data, proj, built = new Set(), exclude = []) {
   const excluded = (x, z) => exclude.some((R) => { const dx = x - R.cx, dz = z - R.cz; return Math.abs(dx * R.c - dz * R.s) < R.hw && Math.abs(dx * R.s + dz * R.c) < R.hd; });
@@ -401,7 +401,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
   function building(pts, t, s) {
     pts = pts.slice(0, -1);
     if (pts.length < 3) return;
-    // prédio com o centro OU algum canto dentro do terreno do Dom sai (um vizinho grande não invade a loja)
+    // prédio com o centro OU algum canto dentro do terreno do Empório sai (um vizinho grande não invade a loja)
     if (exclude.length && (excluded(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length) || pts.some((p) => excluded(p[0], p[1])))) return;
     let A = area(pts);
     if (A < 0) { pts.reverse(); A = -A; }
@@ -587,7 +587,7 @@ export function computeWorld(data, proj, built = new Set(), exclude = []) {
     if (t.building && pts.length >= 4) { built.add(uid); ids.push(uid); curUid = uid; building(pts, t, s); curUid = ''; }
     else if (t.highway && ROADW[t.highway]) {
       built.add(uid); ids.push(uid);
-      // caminhos de pedestre e ruas de serviço que passam pelo terreno do Dom (qualquer ponto do trajeto) saem
+      // caminhos de pedestre e ruas de serviço que passam pelo terreno do Empório (qualquer ponto do trajeto) saem
       if (exclude.length && (!DRIVABLE.has(t.highway) || t.highway === 'service')) {
         let hit = false;
         for (let i = 0; i < pts.length - 1 && !hit; i++) for (let k = 0; k <= 8 && !hit; k++) hit = excluded(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k / 8, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k / 8);

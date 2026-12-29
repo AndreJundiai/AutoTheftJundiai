@@ -1,17 +1,17 @@
 ---
-name: open-world-gta-dev
-description: Guide architecture, language choices, and gameplay systems for open-world GTA-style games. Use when the user asks about languages, engines, performance, vehicle physics, NPC traffic or pedestrian AI, world streaming, mission scripting, or code structures for GTA-like or open-world games.
+name: mundo-aberto-dev
+description: Guide architecture, language choices, and gameplay systems for open-world games. Use when the user asks about languages, engines, performance, vehicle physics, NPC traffic or pedestrian AI, world streaming, mission scripting, or code structures for open-world games.
 ---
 
-# open-world-gta-dev
+# mundo-aberto-dev
 
 ## Summary
 
-Help design, architect, and implement systems for open-world games inspired by GTA. Balance performance, scalability, and development speed based on project scope and target engine.
+Help design, architect, and implement systems for open-world games. Balance performance, scalability, and development speed based on project scope and target engine.
 
 ## When to Use
 
-* Choosing programming languages or game engines for an open-world or GTA-like project
+* Choosing programming languages or game engines for an open-world project
 * Designing world streaming, chunk loading, memory budgets, or LOD pipelines
 * Building vehicle physics, driving controls, entering and exiting cars, or traffic AI
 * Structuring pedestrian AI, wanted or law response systems, missions, inventories, or save states
@@ -24,7 +24,7 @@ Help design, architect, and implement systems for open-world games inspired by G
    * Default to C++ when maximum performance, memory control, and large-scale AAA or custom systems are the priority.
    * Default to C# when fast iteration, clean gameplay scripting, and solo or small-team productivity matter most.
    * Use shaders (HLSL or GLSL) for GPU visual effects and lightweight scripting layers for rapid mission logic when helpful.
-3. Break down GTA-style features into modular decoupled systems:
+3. Break down the features into modular decoupled systems:
    * World and streaming: split large maps into spatial cells or sectors with async loading, pooling, and distance-based detail.
    * Vehicles and driving: separate input, suspension or wheel forces, collision response, and enter or exit state transitions.
    * Traffic and pedestrians: use lightweight state machines, navmeshes or road splines, and proximity spawning around the player rather than simulating the whole map at full detail.

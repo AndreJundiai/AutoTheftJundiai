@@ -1,8 +1,8 @@
 {
   "name": "auto-theft-jundiai",
-  "productName": "Auto Theft Jundiai",
+  "productName": "Resenha Jundiai",
   "version": "1.0.0",
-  "description": "Auto Theft Jundiaí — jogo de mundo aberto em Jundiaí-SP (versão PC)",
+  "description": "Resenha Jundiaí — jogo de mundo aberto em Jundiaí-SP (versão PC)",
   "main": "main.cjs",
   "private": true,
   "scripts": {
@@ -16,8 +16,8 @@
   },
   "build": {
     "appId": "br.jundiai.autotheft",
-    "productName": "Auto Theft Jundiai",
-    "artifactName": "AutoTheftJundiai-${os}-${arch}.${ext}",
+    "productName": "Resenha Jundiai",
+    "artifactName": "ResenhaAutoJundiai-${os}-${arch}.${ext}",
     "files": [
       "main.cjs",
       "app/**/*"
@@ -32,12 +32,12 @@
       "icon": "build/icon.png"
     },
     "portable": {
-      "artifactName": "AutoTheftJundiai-Windows-portatil.exe"
+      "artifactName": "ResenhaAutoJundiai-Windows-portatil.exe"
     },
     "linux": {
       "icon": "build/icon.png",
       "category": "Game",
-      "artifactName": "AutoTheftJundiai-Linux.AppImage"
+      "artifactName": "ResenhaAutoJundiai-Linux.AppImage"
     },
     "publish": []
   }

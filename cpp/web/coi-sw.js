@@ -1,4 +1,4 @@
-// Service worker do Auto Theft Jundiaí (versão C++ no navegador).
+// Service worker do Resenha Jundiaí (versão C++ no navegador).
 // O jogo usa threads (Web Workers com memória compartilhada), e o navegador só libera isso numa página
 // "isolada" (cabeçalhos COOP/COEP). O GitHub Pages não deixa configurar cabeçalhos, então este service worker
 // os acrescenta às respostas das páginas desta pasta. Na primeira visita a página recarrega uma vez.

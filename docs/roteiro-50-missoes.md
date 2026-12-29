@@ -51,7 +51,7 @@ História original. Todos os personagens são adultos e fictícios. O jogador n�
 
 André faz bicos pelo Retiro, cai na rede do Cardim e percebe para quem está trabalhando.
 
-Já no jogo: **1** Compras no Bela Vinha (compra) · **2** O Recado na Esquina (encontro a pé) · **3** Entrega Sob Pressão (entrega) · **4** Uva na Rua (coleta) · **5** Fecha Ele! (perseguição) · **6** Corrida na Avenida (corrida) · **7** Corrida Honesta (transporte frágil) · **8** Fuga da Blitz (fuga) · **9** O Carro do Chefe (transporte frágil) · **10** Na Cola (seguir).
+Já no jogo: **1** Compras no Empório da Resenha (compra) · **2** O Recado na Esquina (encontro a pé) · **3** Entrega Sob Pressão (entrega) · **4** Uva na Rua (coleta) · **5** Fecha Ele! (perseguição) · **6** Corrida na Avenida (corrida) · **7** Corrida Honesta (transporte frágil) · **8** Fuga da Blitz (fuga) · **9** O Carro do Chefe (transporte frágil) · **10** Na Cola (seguir).
 
 ## Capítulo 2: Correria
 

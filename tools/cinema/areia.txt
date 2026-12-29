@@ -1,5 +1,5 @@
-# Dona: Parte Três · roteiro (tools/cinema/montar.py gera cpp/data/cinema/dona.json e .bin)
-titulo Dona: Parte Três
+# Areia de Obra · roteiro (tools/cinema/montar.py gera cpp/data/cinema/areia.json e .bin)
+titulo Areia de Obra
 genero ficcao
 duracao 900
 narrador s 0.84
@@ -15,7 +15,7 @@ quem fiscal | Fiscal da Trena | multidao_12 | f 0.98 | prancheta:#f4f4f0
 quem osmar | Seu Osmar | multidao_05 | s 1.08
 
 cena No princípio era a areia | 60 | sonho | #ffd09a | tensa
-letreiro DONA|Parte Três
+letreiro AREIA|de Obra
 cam 0 2.6 12 0 1.6 -4 > 0 1.8 8 0 1.2 -4 : 14
 narra No princípio era a areia. Fina, média e grossa. E a areia estava em toda parte, principalmente dentro do sapato.
 narra Por ela, famílias se ergueram. Por ela, muros subiram, muros caíram e vizinhos deixaram de se falar.
@@ -403,6 +403,6 @@ genivaldo: Boa tarde. Entrega de três metros de areia, para terça-feira.
 zefa: Que terça-feira?
 genivaldo: Eu também estou tentando descobrir.
 riso
-letreiro PARTE QUATRO|entre as oito e as dezoito
+letreiro PRÓXIMA ENTREGA|entre as oito e as dezoito
 
 creditos Uma história de Jundiaí · Vozes sintéticas · Nenhum tatu foi acordado antes das dez

@@ -39,7 +39,7 @@ bool lerPeca(const std::string &arq, int k, MeshData &m) {
   std::uint32_t nj = 0; if (d && tam > 28 && !std::memcmp(d, "glTF", 4)) std::memcpy(&nj, d + 12, 4);
   if (nj > 0 && std::size_t(nj) + 28 <= std::size_t(tam)) {
     const nlohmann::json g = nlohmann::json::parse(d + 20, d + 20 + nj, nullptr, false);
-    try { foi = !g.is_discarded() && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, std::size_t(k), m); } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: %s: %s", arq.c_str(), e.what()); }
+    try { foi = !g.is_discarded() && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, std::size_t(k), m); } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "RJ: %s: %s", arq.c_str(), e.what()); }
   }
   if (d) UnloadFileData(d);
   return foi;
@@ -57,7 +57,7 @@ int carregar(const std::string &pasta, bool simples) {
       const nlohmann::json g = nlohmann::json::parse(d + 20, d + 20 + nj, nullptr, false);
       try {
         if (!g.is_discarded() && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, 0, malhas[i][0]) && lerMalha(g, d + 28 + nj, std::size_t(tam) - 28 - nj, 1, malhas[i][1])) { ++n; if (simples) malhas[i][0] = malhas[i][1]; }
-      } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: mobiliario: %s: %s", arq.c_str(), e.what()); }
+      } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "RJ: mobiliario: %s: %s", arq.c_str(), e.what()); }
     }
     UnloadFileData(d);
   }
@@ -70,7 +70,7 @@ int carregar(const std::string &pasta, bool simples) {
     UnloadFileText(t);
   }
   for (int i : {int(PARE), int(PLACA_40), int(PLACA_60), int(PLACA_PEDESTRE)}) if (caixas[i].hw <= 0) caixas[i] = {0.05f, 0.05f, 2.45f, -0.02f}; // o cano da placa
-  TraceLog(n == N_PECAS ? LOG_INFO : LOG_WARNING, "ATJ: mobiliario urbano: %d de %d pecas", n, int(N_PECAS));
+  TraceLog(n == N_PECAS ? LOG_INFO : LOG_WARNING, "RJ: mobiliario urbano: %d de %d pecas", n, int(N_PECAS));
   return n;
 }
 

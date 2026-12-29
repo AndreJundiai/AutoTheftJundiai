@@ -30,12 +30,12 @@ std::string Cinema::endereco() {
 #ifdef __EMSCRIPTEN__
   return "cinema/";
 #else
-  const char *e = std::getenv("ATJ_CARTAZ"); return e ? e : "https://andrejundiai.github.io/AutoTheftJundiai/cpp/cinema/";
+  const char *e = std::getenv("ATJ_CARTAZ"); return e ? e : "https://andrejundiai.github.io/AutoTheftJundiai/cinema/";
 #endif
 }
 bool Cinema::nomeValido(const std::string &id) { return !id.empty() && id.size() < 40 && std::all_of(id.begin(), id.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'; }); }
 bool Cinema::ler(const std::string &pasta, const std::string &id, Filme &f, std::string *erro, const std::string &cenas) {
-  const auto falha = [&](const std::string &m) { if (erro) *erro = id + ": " + m; TraceLog(LOG_WARNING, "ATJ: cinema: %s: %s", id.c_str(), m.c_str()); return false; };
+  const auto falha = [&](const std::string &m) { if (erro) *erro = id + ": " + m; TraceLog(LOG_WARNING, "RJ: cinema: %s: %s", id.c_str(), m.c_str()); return false; };
   const json j = abrir(pasta + id + ".json"), c = abrir((cenas.empty() ? pasta : cenas) + "cenarios.json"); if (j.is_discarded() || c.is_discarded()) return falha("roteiro ou cenários ausentes");
   try {
     f = {}; f.id = id; f.titulo = j.at("titulo"); f.genero = j.value("genero", ""); f.creditos = j.value("creditos", ""); f.duracao = j.at("duracao");
@@ -85,7 +85,7 @@ struct Cinema::Carga {
       for (const auto &[k, v] : c.at("objetos").items()) pecas(v, objetos.emplace_back());
       std::vector<const json *> A; for (const auto &[k, v] : c.at("adereco").items()) if (k[0] != '_') A.push_back(&v);
       for (const Figura &g : f.figuras) { auto &vs = vestes.emplace_back(); auto &os = ossos.emplace_back(); for (const auto &[a, k] : g.aderecos) for (const auto &x : *A[std::size_t(a)]) { const int q = osso(x[0]); if (q < 0) continue; std::size_t w = 0; while (w < os.size() && os[w] != q) ++w; if (w == os.size()) { os.push_back(q); vs.emplace_back(); vs[w].param = -1; vs[w].mat = Mat::INTERIOR; } Obra o{vs[w], cv, ci, m, 0}; const float hy = x[5]; o.caixa(x[1], x[3], x[4], x[6], x[2].get<float>() - hy, x[2].get<float>() + hy, k); } for (MeshData &d : vs) d.indexar(); }
-    } catch (const std::exception &e) { TraceLog(LOG_WARNING, "ATJ: cinema: cenários: %s", e.what()); estado = 2; return; }
+    } catch (const std::exception &e) { TraceLog(LOG_WARNING, "RJ: cinema: cenários: %s", e.what()); estado = 2; return; }
     if (std::ifstream a(de + id + ".bin", std::ios::binary); a) vozes.assign(std::istreambuf_iterator<char>(a), {});
     else Http::get(endereco() + id + ".bin", vozes); // navegador: as vozes ficam ao lado da página e só descem para quem comprou ingresso
     if (comSom) for (int i = 0; i < N_EFEITOS; ++i) som[std::size_t(i)] = LoadWave((pasta + SONS[i] + ".ogg").c_str());
@@ -103,10 +103,10 @@ void Cinema::preparar(const std::string &id, int l) {
 void Cinema::subir() {
   if (fio.joinable()) fio.join(); Carga &c = *carga; if (c.estado != 1) { carga.reset(); fase = FALHOU; return; }
   f = std::move(c.f); cenarios = std::move(c.cenarios); for (std::size_t i = 0; i < cenarios.size(); ++i) cenarios[i].malha = c.malhas[i].upload(); for (MeshData &d : c.objetos) objetos.push_back(d.upload()); ossos = std::move(c.ossos); for (auto &v : c.vestes) { auto &n = vestes.emplace_back(); for (MeshData &d : v) n.push_back(d.upload()); }
-  for (Figura &g : f.figuras) if (g.objeto < 0 && (g.tipo = md->indice(g.modelo.c_str())) < 0) { TraceLog(LOG_WARNING, "ATJ: cinema: sem o modelo %s", g.modelo.c_str()); g.tipo = md->tipo(int(g.id.size()) * 7); }
+  for (Figura &g : f.figuras) if (g.objeto < 0 && (g.tipo = md->indice(g.modelo.c_str())) < 0) { TraceLog(LOG_WARNING, "RJ: cinema: sem o modelo %s", g.modelo.c_str()); g.tipo = md->tipo(int(g.id.size()) * 7); }
   if (!c.vozes.empty()) voz.carregar(std::move(c.vozes)); for (int i = 0; i < N_EFEITOS; ++i) if (c.som[std::size_t(i)].data) { som[std::size_t(i)] = LoadSoundFromWave(c.som[std::size_t(i)]); temSom = true; }
   tela = LoadRenderTexture(linhas * 16 / 9, linhas); SetTextureFilter(tela.texture, TEXTURE_FILTER_BILINEAR); carga.reset(); fase = PRONTO; nCena = -1;
-  TraceLog(LOG_INFO, "ATJ: cinema: %s pronto: %d cenas, %d vozes, imagem de %d linhas", f.titulo.c_str(), int(f.cenas.size()), voz.gravacoes(), linhas);
+  TraceLog(LOG_INFO, "RJ: cinema: %s pronto: %d cenas, %d vozes, imagem de %d linhas", f.titulo.c_str(), int(f.cenas.size()), voz.gravacoes(), linhas);
 }
 void Cinema::soltar() {
   if (fio.joinable()) fio.join(); carga.reset(); musica.fechar(); tocando = ""; voz.descarregar(); for (Sound &s : som) { if (temSom && s.frameCount) UnloadSound(s); s = {}; } temSom = false;

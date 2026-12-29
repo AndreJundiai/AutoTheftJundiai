@@ -1,5 +1,5 @@
-# Enfarinhadas: Bem-vindas à Padaria · roteiro (tools/cinema/montar.py gera cpp/data/cinema/enfarinhadas.json e .bin)
-titulo Enfarinhadas: Bem-vindas à Padaria
+# O Segredo da Padaria · roteiro (tools/cinema/montar.py gera cpp/data/cinema/padaria.json e .bin)
+titulo O Segredo da Padaria
 genero animacao
 duracao 300
 narrador s 0.90
@@ -11,7 +11,7 @@ quem pao | Pão Francês | multidao_36 | m 1.30 | casca:#d89a4a
 quem sonho | Sonho de Creme | multidao_34 | f 1.28 | casca:#f0c868
 
 cena A herança | 50 | padaria | #ffe8c0 | calma
-letreiro ENFARINHADAS|Bem-vindas à Padaria
+letreiro O SEGREDO|da Padaria
 poe lia -1 0 20
 poe rute 0.8 0 -20
 narra Duas irmãs que não se falavam havia três anos herdaram, da mesma tia, a mesma padaria. A tia era sábia. E teimosa.

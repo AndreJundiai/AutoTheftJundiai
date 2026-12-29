@@ -165,7 +165,7 @@ namespace Som {
 void init() {
   InitAudioDevice();
   ok = IsAudioDeviceReady();
-  if (!ok) { TraceLog(LOG_WARNING, "ATJ: sem placa de som — jogo mudo"); return; }
+  if (!ok) { TraceLog(LOG_WARNING, "RJ: sem placa de som — jogo mudo"); return; }
   SetAudioStreamBufferSizeDefault(1024);
   motor = LoadAudioStream(RATE, 32, 1); SetAudioStreamCallback(motor, cbMotor); PlayAudioStream(motor);
   efeitos = LoadAudioStream(RATE, 32, 1); SetAudioStreamCallback(efeitos, cbEfeitos); PlayAudioStream(efeitos);

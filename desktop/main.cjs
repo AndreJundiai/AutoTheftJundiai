@@ -1,4 +1,4 @@
-// Versão PC do Auto Theft Jundiaí (Electron): o mesmo jogo web, num executável para Windows/Linux.
+// Versão PC do Resenha Jundiaí (Electron): o mesmo jogo web, num executável para Windows/Linux.
 // - O jogo é servido pelo protocolo app:// (seguro, com fetch e Web Worker funcionando como num site).
 // - Os blocos do mapa baixados ficam salvos na pasta do usuário (baixa cada pedaço de Jundiaí uma vez só).
 // - Tela cheia com F11, sem barra de menu, GPU sempre ligada e sem frear o jogo quando a janela perde o foco.
@@ -48,7 +48,7 @@ async function handle(req) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1600, height: 900, minWidth: 960, minHeight: 540,
-    backgroundColor: '#14112b', title: 'Auto Theft Jundiaí', autoHideMenuBar: true, show: false,
+    backgroundColor: '#14112b', title: 'Resenha Jundiaí', autoHideMenuBar: true, show: false,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { backgroundThrottling: false, contextIsolation: true, sandbox: true, spellcheck: false },
   });

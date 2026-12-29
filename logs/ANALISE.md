@@ -7,7 +7,7 @@ Cada rodada: quais logs foram lidos, o que apareceu e o que foi feito. A rodada 
 ## Rodada 1 — 2026-12-05 (primeiros logs, versão C++ depois da cpp-v19)
 
 **Logs lidos** (`coletados/`):
-- `2026-12-05-1-antes-demo-celular.log`: celular emulado (2340×1080), parado na frente do Dom Olívio, 80 s.
+- `2026-12-05-1-antes-demo-celular.log`: celular emulado (2340×1080), parado na frente do Empório da Resenha, 80 s.
 - `2026-12-05-1-antes-teste-missoes.log`: roteiro automático das 8 missões. Resultado: APROVADO, 0 alocações no laço.
 - `2026-12-05-1-antes-teste-mapa.log`: mapa real, dirigir, sair do carro, perseguição. Resultado: APROVADO.
 - `2026-12-05-2-teste-do-pegador-de-travamento.log`: falha forçada (SIGSEGV) para conferir que o log registra o travamento.
@@ -112,12 +112,12 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 
 ## Rodada 6 — bibliotecas sugeridas e pedestres com navegação (2026-12-12)
 
-**Pedido:** "instala todas essas bibliotecas" (Godot, O3DE, raylib, TORSION, VDrift, Jolt, Recast & Detour, simulações de multidão em Unity, San Andreas Unity).
+**Pedido:** "instala todas essas bibliotecas" (Godot, O3DE, raylib, TORSION, VDrift, Jolt, Recast & Detour, simulações de multidão em Unity).
 
 **Avaliação:**
 - raylib e Jolt já são a base da versão C++.
 - Godot e O3DE são motores inteiros: trocar significaria reescrever o jogo.
-- TORSION, as simulações de multidão e San Andreas Unity são projetos Unity (C#): não entram num jogo C++. Servem só de estudo.
+- TORSION e as simulações de multidão são projetos Unity (C#): não entram num jogo C++. Servem só de estudo.
 - VDrift é GPL: copiar código obrigaria o jogo inteiro a virar GPL.
 - **Recast & Detour (zlib) entrou.**
 
@@ -134,7 +134,7 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
 
 ## Rodada 7 — lugares da região explorados e Parque da Uva vivo (2026-12-12)
 
-**Pedido:** "na região do Dom Olívio, cria interiores exploráveis conforme as coisas que existem: o Parque da Uva, o prédio da Caixa, os restaurantes, as farmácias, tudo na região — sensação de cidade viva". Decisões do dono: entrar **dentro do prédio real**; compra/serviço, atendente, clientes e o Parque da Uva vivo.
+**Pedido:** "na região do Empório da Resenha, cria interiores exploráveis conforme as coisas que existem: o Parque da Uva, o prédio da Caixa, os restaurantes, as farmácias, tudo na região — sensação de cidade viva". Decisões do dono: entrar **dentro do prédio real**; compra/serviço, atendente, clientes e o Parque da Uva vivo.
 
 **O que mudou:**
 - `world/Interiores` (thread de carregamento) monta cada prédio aberto:
@@ -176,7 +176,7 @@ Recebido: `logs/recebidos/2026-12-09-celular-npc-branco.jpg` (versão C++ no And
   - Barra de busca, lista de resultados, alfinete vermelho e cartão com o endereço, a distância do Dom e o botão JOGAR AQUI.
   - Arrastar, pinça, roda do mouse e botões + e −; toque duplo aproxima.
   - No celular, teclado na tela (o raylib não abre o do sistema).
-  - Sem escolher nada, começa no Dom Olívio como antes; a seta volta ao título.
+  - Sem escolher nada, começa no Empório da Resenha como antes; a seta volta ao título.
 - `map/MapaTiles` + `render/Pintor`: ladrilhos desenhados por software numa thread, com os mesmos PMTiles e o mesmo cache em disco do mapa 3D (Overture Maps):
   - ruas por categoria, com borda e nome escrito ao longo da rua;
   - prédios, água e parques;
@@ -286,7 +286,7 @@ A primeira versão desta rodada tinha 488 mil triângulos no alto. Baixou com c�
 - Personagem de missão dentro da parede quando um prédio do mapa cobre a calçada (visto com o Cardim na missão 12). Agora ele fica na frente da parede.
 - Bento e Cardim "empurravam o ar" conversando: o gesto dessas falas passou a ser apontar.
 
-**Ainda errado (já era assim):** uma rua do mapa passa por baixo do Dom Olívio; o asfalto aparece dentro da loja e o trânsito pode atravessá-la.
+**Ainda errado (já era assim):** uma rua do mapa passa por baixo do Empório da Resenha; o asfalto aparece dentro da loja e o trânsito pode atravessá-la.
 
 **Desempenho** (servidor, desenho por software, 720p, `ATJ_PASSEIO=20`, versões alternadas, 2 medidas de cada):
 
@@ -330,7 +330,7 @@ Na baixa são cerca de 5 ms a mais (13%). A causa provável é o carro dirigido,
 
 **Testes:** `ctest` 7 de 7 (missões, mapa real, entrar e sair do carro, ladeiras), versão web aberta no Chromium sem erros, `npm test` 26 de 26 e `npm run build`.
 
-**Ainda errado (já era assim):** uma rua do mapa passa por baixo do Dom Olívio; em algumas ruas irregulares as rodas de trás da picape afundam um pouco.
+**Ainda errado (já era assim):** uma rua do mapa passa por baixo do Empório da Resenha; em algumas ruas irregulares as rodas de trás da picape afundam um pouco.
 
 **Falta confirmar:** placa de vídeo e celular de verdade, um arquivo real do Mixamo e o fluxo do CI (só roda na `main`).
 
@@ -436,7 +436,7 @@ Cortar mobiliário distante: são 66 mil de 440 mil triângulos no MÉDIO, quase
 **Testes:** ctest 10/10 no PC, animação 3/3 no modo do celular, `npm test` 26/26, navegador a 779 MB (limite 1024). Controle testado com eventos simulados, sem aparelho.
 Números em `docs/performance.md`.
 
-## Rodada 16 — Frente do Dom Olívio, cena de amostra (2026-12-23)
+## Rodada 16 — Frente do Empório da Resenha, cena de amostra (2026-12-23)
 
 **Pedido:** gráficos semirrealistas, primeiro numa cena só, e Android 10 como aparelho mínimo.
 
@@ -473,7 +473,7 @@ Há lugar livre em (125, 47), do outro lado da Rua do Retiro. Mudar mexe no mapa
 
 | Defeito ou pedido | O que mudou |
 |---|---|
-| Dom Olívio em cima da Avenida Manoela | `DomPose::achar` testa os dois lados da Rua do Retiro com a largura das pistas; a loja foi para (131, 49), sem rua dentro. Interiores e parques continuam contados do centro do bairro |
+| Empório da Resenha em cima da Avenida Manoela | `DomPose::achar` testa os dois lados da Rua do Retiro com a largura das pistas; a loja foi para (131, 49), sem rua dentro. Interiores e parques continuam contados do centro do bairro |
 | Falhar recomeçava a missão inteira | ponto de retorno por etapa, com objeto e acompanhante |
 | A escolha de "Na Cola" não mudava nada | decisões no jogo salvo; mudam ligações, falas do parque e de casa, e a missão 13 |
 | Compra sem dinheiro deixava a conta negativa | o caixa só aceita com o valor na mão; o objetivo diz quanto falta (táxi continua valendo) |
@@ -537,7 +537,7 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 | Moto não podia ser pilotada | excluída de `dirigivel()`, física só de 4 rodas, piloto só com pose de carro | `MotorcycleController` do Jolt, uma moto estacionada na largada, E também pega a do trânsito |
 | Veículo rápido cai do mundo se o mapa atrasa | não havia chão ainda | `Vehicle::resgatar` |
 
-**Medido (mapa real, rua do Dom Olívio, acelerador no fundo por 3,5 s):** carro, máxima de 19 → 68 km/h (o roteiro do teste também mudou nesta rodada, então a comparação é aproximada); moto pega do trânsito, 83 km/h em outra rua. Derrapagem na curva a 108 km/h, pior modelo: 73° → 9°. Ré: 65 → 33 a 36 km/h.
+**Medido (mapa real, rua do Empório da Resenha, acelerador no fundo por 3,5 s):** carro, máxima de 19 → 68 km/h (o roteiro do teste também mudou nesta rodada, então a comparação é aproximada); moto pega do trânsito, 83 km/h em outra rua. Derrapagem na curva a 108 km/h, pior modelo: 73° → 9°. Ré: 65 → 33 a 36 km/h.
 
 **Testes novos:** `--teste-fisica` ganhou curvas, ré, freio de mão, chuva e tombo, e inclui a moto; `roteiro_moto` e `roteiro_pega_moto`. Resultado: ctest 13/13 no PC, animação 3/3 no modo do celular, zero alocação no laço. Celular emulado no navegador: 12,1 → 12,7 quadros/s em média (dentro da variação).
 
@@ -587,7 +587,7 @@ No BAIXO a diferença é do tamanho da variação entre rodadas (até 5 ms).
 
 **Entrou:** hospital, delegacia, teatro, catedral, oficina, loja de roupas, casa e garagem; todo balcão virou ponto de fofoca. Ver `docs/fofoca/plano.md`, seção 8.
 
-O teste antigo olhava só a rua do Dom Olívio. Dois testes novos, no mapa inteiro carregado, acharam defeitos que já estavam publicados:
+O teste antigo olhava só a rua do Empório da Resenha. Dois testes novos, no mapa inteiro carregado, acharam defeitos que já estavam publicados:
 
 | Problema achado | Causa | Correção |
 |---|---|---|
@@ -947,7 +947,7 @@ Da mais grave à mais leve:
 - **O que mudou:** o botão CIDADE saiu do título. No balcão de check-in, "Outras cidades" abre os 40 destinos; a confirmação mostra aeroporto, distância, tempo e preço. Depois, raio-X e portão 1. A cidade é criada durante o voo, com a barra ligada às etapas prontas. A volta se compra no aeroporto de lá. Isso adianta partes das etapas 2, 3 e 4 da viagem.
 - **Mapa:** o aeroporto agora tem um avião em disco azul com a distância no minimapa e no celular, e marcador, botão e busca no mapa de partida.
 - **Defeito achado:** antes de o jogador passar perto do aeroporto, o destino "Aeroporto" do GPS usava o número de outra lista e apontava para o lugar errado. Agora vem direto do índice de lugares, e o teste confere que a porta do terminal está onde o mapa mostra.
-- **Outro defeito achado:** quem começava num endereço mais baixo que o Bela Vinha (como o aeroporto) aparecia caído e quase sem vida: a altura de partida contava como queda. Corrigido em `Player::create`.
+- **Outro defeito achado:** quem começava num endereço mais baixo que o Empório da Resenha (como o aeroporto) aparecia caído e quase sem vida: a altura de partida contava como queda. Corrigido em `Player::create`.
 - **Foto:** `coletados/2026-12-27-viagem-aeroporto.jpg`.
 - **Medido (`viagem_passagem`, Porto Alegre):** cidade criada em cerca de 0,3 s, dentro de um voo de 16 s; ida e volta de graça; a segunda ida é cobrada no portão; a cidade sai da memória na volta. A conta (`--teste-viagem`) confere preço, desistência com devolução e o texto do salvo. O preço é base R$ 60 + R$ 0,08 por km: Porto Alegre R$ 130, Tóquio R$ 1.540.
 - **Não testado:** as outras 39 cidades (a pedido do dono) e celular de verdade.
@@ -1184,7 +1184,7 @@ Defeitos achados nas fotos e corrigidos:
 - **Custo (processador, sem placa de vídeo, 640×360, cena parada, liga e desliga em rodízio, margem de uns 4 ms):** tudo ligado (inclui bloom, oclusão e raios, que já existiam) custa de 13 a 15 ms no Ultra e 11,5 ms no Alto, à noite com chuva; 8 ms no Ultra às 17h58. Sozinhos, só a sombra macia passa da margem (4 a 5 ms no Ultra). Os outros ficam dentro dela.
 - **Médio e Baixo, antes × agora:** Médio 77,7 × 76,8 ms (duas medidas de cada). Baixo, seis pares ao mesmo tempo: mediana 50,0 × 52,2 ms, com variação de uns 10 ms entre medidas; não dá para afirmar ganho nem perda. O filtro final ganhou uma variante enxuta para essas duas.
 - **HDR (16 bits):** cerca de 95 ms contra 85 ms, uns 11% a mais, e o dobro da memória da imagem. O shader do mundo já comprime os claros antes de gravar. Não foi adotado.
-- **Simplificado:** no Alto, reflexo e sombra usam menos leituras, as dobras perdem o detalhe fino e o farol no ar vai só até 45 m; Médio e Baixo só recebem a luz do céu por direção (e o Médio, a água do carro em uso). O reflexo só mostra o que está na tela. O pátio do Dom Olívio reflete só o céu.
+- **Simplificado:** no Alto, reflexo e sombra usam menos leituras, as dobras perdem o detalhe fino e o farol no ar vai só até 45 m; Médio e Baixo só recebem a luz do céu por direção (e o Médio, a água do carro em uso). O reflexo só mostra o que está na tela. O pátio do Empório da Resenha reflete só o céu.
 - **Fotos:** `coletados/rodada-52-luz-do-ceu-e-rua-molhada.jpg` (antes à esquerda, agora à direita).
 - **Não avaliado:** FPS em PC com placa de vídeo e em celular de verdade; as metas de 60 e 30 FPS não foram conferidas.
 - **Testes:** `cpp/testes.sh tudo`: 100% tests passed, 0 tests failed out of 51 (491.19 sec); `npm test` 28 de 28; `npm run build` sem erro.

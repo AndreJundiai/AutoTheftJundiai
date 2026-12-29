@@ -16,18 +16,18 @@ constexpr AudioCallback CB[LUGARES] = {cbVoz<0>, cbVoz<1>};
 
 bool Voz::carregar(const std::string &caminho) {
   std::vector<std::uint8_t> v; if (std::ifstream f(caminho, std::ios::binary); f) v.assign(std::istreambuf_iterator<char>(f), {});
-  if (v.empty()) TraceLog(LOG_WARNING, "ATJ: vozes: nao achei %s (so legendas)", caminho.c_str());
+  if (v.empty()) TraceLog(LOG_WARNING, "RJ: vozes: nao achei %s (so legendas)", caminho.c_str());
   return !v.empty() && carregar(std::move(v));
 }
 
 bool Voz::carregar(std::vector<std::uint8_t> bytes) {
   descarregar(); arq = std::move(bytes); ind.clear(); std::uint32_t cab[3]{};
-  if (arq.size() < 16 || std::memcmp(arq.data(), "ATJV", 4) != 0) { arq.clear(); TraceLog(LOG_WARNING, "ATJ: vozes: arquivo estranho (so legendas)"); return false; }
+  if (arq.size() < 16 || std::memcmp(arq.data(), "ATJV", 4) != 0) { arq.clear(); TraceLog(LOG_WARNING, "RJ: vozes: arquivo estranho (so legendas)"); return false; }
   std::memcpy(cab, arq.data() + 4, 12);
   const std::size_t n = cab[2], ini = 16 + n * 12;
   if (cab[0] != 1 || cab[1] < 8000 || cab[1] > 48000 || n > 100000 || arq.size() < ini) { arq.clear(); return false; }
   taxa = int(cab[1]); ind.resize(n); std::memcpy(ind.data(), arq.data() + 16, n * 12);
-  for (const Item &i : ind) if (ini + i.ini + (std::size_t(i.n) + 1) / 2 > arq.size()) { ind.clear(); arq.clear(); TraceLog(LOG_WARNING, "ATJ: vozes: arquivo cortado"); return false; }
+  for (const Item &i : ind) if (ini + i.ini + (std::size_t(i.n) + 1) / 2 > arq.size()) { ind.clear(); arq.clear(); TraceLog(LOG_WARNING, "RJ: vozes: arquivo cortado"); return false; }
   base = arq.data() + ini;
   for (int k = 0; k < LUGARES && lugar < 0 && IsAudioDeviceReady(); ++k) if (!atual[k]) lugar = k;
   if (lugar >= 0) {
@@ -35,7 +35,7 @@ bool Voz::carregar(std::vector<std::uint8_t> bytes) {
     SetAudioStreamBufferSizeDefault(1024);
     st = LoadAudioStream(SAIDA, 32, 2); SetAudioStreamCallback(st, CB[lugar]); PlayAudioStream(st);
   }
-  TraceLog(LOG_INFO, "ATJ: vozes: %d gravacoes, %.1f MB", int(n), double(arq.size()) / 1e6);
+  TraceLog(LOG_INFO, "RJ: vozes: %d gravacoes, %.1f MB", int(n), double(arq.size()) / 1e6);
   return true;
 }
 

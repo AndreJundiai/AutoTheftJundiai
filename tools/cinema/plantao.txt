@@ -1,5 +1,5 @@
-# Vizinhadores: Doutor Boleto · roteiro (tools/cinema/montar.py gera cpp/data/cinema/vizinhadores.json e .bin)
-titulo Vizinhadores: Doutor Boleto
+# Plantão no Condomínio · roteiro (tools/cinema/montar.py gera cpp/data/cinema/plantao.json e .bin)
+titulo Plantão no Condomínio
 genero acao
 duracao 900
 narrador s 0.86
@@ -15,7 +15,7 @@ quem cleber | Cléber do 32 | multidao_10 | m 1.02
 quem katia | Kátia do 41 | multidao_12 | f 1.05
 
 cena A noite dos boletos | 90 | corredor | #8fa0d8 | tensa
-letreiro VIZINHADORES|Doutor Boleto
+letreiro PLANTÃO|no Condomínio
 cam 0 1.7 9 0 1.3 0 > 0 1.5 5.5 0 1.2 0 : 9
 narra Condomínio Serra Azul. Quatro blocos, cento e vinte famílias e um elevador que só obedece a quem conversa com ele.
 narra Aqui já se brigou por barulho, por cachorro, por varal e por um vaso de samambaia que até hoje ninguém assume.
@@ -211,7 +211,7 @@ via: Eu preciso pensar. Pensar tem taxa?
 portaria: Aqui na guarita, não.
 vai via -8 1
 faz portaria ligacao
-portaria: Atenção, Vizinhadores. Aqui é o Capitão. Terraço, em dez minutos. E tragam cadeira, que lá em cima só tem uma.
+portaria: Atenção, pessoal do plantão. Aqui é o Capitão. Terraço, em dez minutos. E tragam cadeira, que lá em cima só tem uma.
 som sino
 
 cena Reunião no terraço | 66 | terraco | #ffb48a | calma
@@ -249,7 +249,7 @@ trovoada: Esperei a vida inteira para ouvir isso.
 vaga: Capitão, comeram a garagem.
 extensao: Desculpa. Eu penso com a boca cheia.
 riso
-portaria: Vizinhadores: descer! Pela escada, que o elevador cobra.
+portaria: Pessoal do plantão: descer! Pela escada, que o elevador cobra.
 
 cena Batalha na garagem | 60 | garagem | #a8b8f0 | heroi
 poe boleto 3 -0.6 -40
@@ -359,7 +359,7 @@ cena A carta do vizinho | 26 | portaria | #90a0d0 | tensa
 letreiro ALGUNS DIAS DEPOIS
 poe portaria 0.4 -0.6 0
 som sino
-portaria: Uma carta. Do condomínio do lado. "Prezados Vizinhadores. Precisamos de ajuda."
+portaria: Uma carta. Do condomínio do lado. "Prezados vizinhos do plantão. Precisamos de ajuda."
 portaria: "O nosso novo síndico chegou ontem. Ele cobra o silêncio. Assinado: o quinto andar, baixinho."
 som trovao
 portaria: Dona Trovoada! Pegue a capa!

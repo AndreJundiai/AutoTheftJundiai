@@ -5,7 +5,7 @@ Esta pasta guarda os **logs do jogo C++** coletados nos testes (e os que você m
 
 ## Onde o jogo grava os logs
 
-O jogo grava um arquivo por partida, `atj-AAAAMMDD-HHMMSS.log`, e mantém os 10 mais novos:
+O jogo grava um arquivo por partida, `resenha-AAAAMMDD-HHMMSS.log`, e mantém os 10 mais novos:
 
 | Onde | Pasta |
 |---|---|
@@ -17,7 +17,7 @@ O código está em `cpp/src/core/Log.hpp` / `Log.cpp`.
 ## O que vai no log
 
 - Cabeçalho: versão (`cpp-vN`), data e se é celular ou PC.
-- Tudo o que o raylib e o jogo escrevem (`TraceLog`): placa de vídeo, carregamento do mapa, do Dom Olívio, do Nathan…
+- Tudo o que o raylib e o jogo escrevem (`TraceLog`): placa de vídeo, carregamento do mapa, do Empório da Resenha, do Nathan…
 - **AVISO** e **ERRO**: arquivos que faltaram, erro no roteiro Lua das missões, NPCs sem dados etc.
 - Missões: cada troca de estado (`NAO_INICIADA → EM_ANDAMENTO → CONCLUIDA`) e cada falha, com o motivo.
 - Desempenho: a cada 60 s, FPS médio e pior quadro; **travadas** (quadro > 100 ms e 2,5× acima do normal do aparelho).

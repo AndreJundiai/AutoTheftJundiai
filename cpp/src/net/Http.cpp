@@ -68,7 +68,7 @@ long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t s
     e->CallVoidMethod(c, e->GetMethodID(cConn, "setConnectTimeout", "(I)V"), jint(15000));
     e->CallVoidMethod(c, e->GetMethodID(cConn, "setReadTimeout", "(I)V"), jint(60000));
     e->CallVoidMethod(c, e->GetMethodID(cConn, "setInstanceFollowRedirects", "(Z)V"), jboolean(true));
-    e->CallVoidMethod(c, setProp, e->NewStringUTF("User-Agent"), e->NewStringUTF("AutoTheftJundiai-cpp/0.2 (Android)"));
+    e->CallVoidMethod(c, setProp, e->NewStringUTF("User-Agent"), e->NewStringUTF("ResenhaAutoJundiai/0.2 (Android)"));
     // sem gzip automático: a faixa de bytes (PMTiles) tem que vir exatamente como está no servidor
     e->CallVoidMethod(c, setProp, e->NewStringUTF("Accept-Encoding"), e->NewStringUTF("identity"));
     if (len > 0) {
@@ -163,7 +163,7 @@ long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t s
   curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
   curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 15L);
   curl_easy_setopt(c, CURLOPT_TIMEOUT, 60L);
-  curl_easy_setopt(c, CURLOPT_USERAGENT, "AutoTheftJundiai-cpp/0.2");
+  curl_easy_setopt(c, CURLOPT_USERAGENT, "ResenhaAutoJundiai/0.2");
   if (const char *ca = std::getenv("CURL_CA_BUNDLE")) curl_easy_setopt(c, CURLOPT_CAINFO, ca);
   else if (const char *ca2 = std::getenv("SSL_CERT_FILE")) curl_easy_setopt(c, CURLOPT_CAINFO, ca2);
   char range[64];

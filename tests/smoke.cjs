@@ -1,4 +1,4 @@
-// Teste de fumaça do Auto Theft Jundiaí (estilo /smoke-check): o caminho principal do jogo funciona?
+// Teste de fumaça do Resenha Jundiaí (estilo /smoke-check): o caminho principal do jogo funciona?
 // Sem internet de propósito (usa a cidade de teste) para o resultado não depender de servidor externo.
 // Uso: npm run build && npx vite preview --port 4173 & node tests/smoke.cjs [url]
 const { chromium } = require('playwright');
@@ -54,7 +54,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
     await wg(0.4);
     await p.keyboard.press('KeyE'); await wg(0.4);
     const bought = await p.evaluate(() => window.game.player.hasGroceries && window.game.player.money < 150);
-    check('missão 1: comprar no Dom (E na porta)', bought);
+    check('missão 1: comprar no Empório (E na porta)', bought);
     await p.evaluate(() => { const g = window.game, v = g.myCar.pos; g.player.teleport(v.x + 2.5, v.z); });
     await wg(0.5);
     await p.keyboard.press('KeyE'); await wg(0.4);
@@ -178,7 +178,7 @@ const check = (name, ok, info = '') => { results.push({ name, ok, info }); conso
         const v = new window.Vehicle(0xffffff, false, 'sedan');
         const inp = { axis: { active: false }, down: (...k) => k.includes('KeyW') };
         const phys = { carBody: { setNextKinematicRotation() {} }, move: (c, b, col, d) => ({ pos: { x: v.pos.x + d.x, y: 0, z: v.pos.z + d.z }, moved: d }) };
-        v.place(420, 380, heading); // longe do Dom Olívio (o terreno dele é nivelado)
+        v.place(420, 380, heading); // longe do Empório da Resenha (o terreno dele é nivelado)
         for (let i = 0; i < 120; i++) window.Vehicle.drive(v, 1 / 60, inp, phys);
         return v.speed;
       };

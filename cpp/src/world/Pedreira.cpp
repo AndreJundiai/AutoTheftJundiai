@@ -102,7 +102,7 @@ void Pedreira::sumirLote() {
 void Pedreira::update(Physics &p, Streamer &s, float x, float z) {
   if (temAchada) { temAchada = false; cava = achada; }
   if (!cava.ok) return;
-  if (!afundada) { if (!s.abrirCava(cava)) return; afundada = true; Log::info("ATJ: pedreira pronta para abrir, a %.1f km do jogador", double(std::hypot(cava.x - x, cava.z - z)) * 0.001); }
+  if (!afundada) { if (!s.abrirCava(cava)) return; afundada = true; Log::info("RJ: pedreira pronta para abrir, a %.1f km do jogador", double(std::hypot(cava.x - x, cava.z - z)) * 0.001); }
   const float d = std::max(std::fabs(cava.x - x), std::fabs(cava.z - z));
   if (!comGpu && d < ajuste.perto && s.ready(cava.x, cava.z)) {
     s.busy = true; // quadro de carregamento: cria os buffers

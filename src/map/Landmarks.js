@@ -7,23 +7,23 @@ import { LUGARES } from './ImportantPlaces.js';
 /**
  * Supermercados, atacadistas e pontos famosos de Jundiaí.
  * As POSIÇÕES vêm do OpenStreetMap (lojas com nome no mapa real); aqui só reconhecemos o nome e
- * erguemos um totem com o letreiro pintado em Canvas 2D (fillText), nas cores da marca.
- * O letreiro usa a mesma textura como emissiveMap: à noite ele acende sozinho (o Tauste, 24 h, mais forte).
+ * erguemos um totem com letreiro INVENTADO (nome e cores nossos), pintado em Canvas 2D: o nome real, em `re`, só acha o lugar.
+ * O letreiro usa a mesma textura como emissiveMap: à noite ele acende sozinho (o de 24 h, mais forte).
  * Nada é inventado: se uma loja não está no mapa do OSM daquele bloco, o totem dela não aparece.
  */
 export const BRANDS = [
-  { re: /\bboa\b.*(super|merc)|(super|merc).*\bboa\b|^boa$/i, text: 'BOA', sub: 'SUPERMERCADOS', bg: '#1f4fa8', accent: '#d62828' },
-  { re: /tauste/i, text: 'TAUSTE', sub: 'SUPERMERCADO · 24 HORAS', bg: '#1a4fa0', accent: '#f28c1c', glow: 1.7 },
-  { re: /coopercica/i, text: 'COOPERCICA', sub: 'SUPERMERCADO', bg: '#1e8a3c', accent: '#ffd400' },
-  { re: /s[ãa]o vicente/i, kind: /super|merc/i, text: 'SÃO VICENTE', sub: 'SUPERMERCADO', bg: '#1d4f9c', accent: '#d62828' },
-  { re: /monte serrat/i, text: 'MONTE SERRAT', sub: 'SUPERMERCADO', bg: '#8f1d22', accent: '#f4f1ea' },
-  { re: /rold[ãa]o/i, text: 'ROLDÃO', sub: 'ATACADISTA', bg: '#f07c00', accent: '#0b3d91' },
-  { re: /\bassa[ií](?![a-z])/i, text: 'ASSAÍ', sub: 'ATACADISTA', bg: '#0a3d8f', accent: '#f58220' },
-  { re: /atacad[ãa]o/i, text: 'ATACADÃO', sub: 'ATACADO E VAREJO', bg: '#d71920', accent: '#ffd200' },
-  { re: /\bfort\b/i, kind: /atacad/i, text: 'FORT', sub: 'ATACADISTA', bg: '#0b4a8b', accent: '#ffcc00' },
-  { re: /ricoy/i, text: 'RICOY', sub: 'SUPERMERCADOS', bg: '#c8102e', accent: '#ffffff' },
-  { re: /millen+ium/i, text: 'MILLENNIUM', sub: 'SUPERMERCADO', bg: '#5b2d8e', accent: '#ffd400' },
-  { re: /tarum[ãa]/i, kind: /super|merc/i, text: 'TARUMÃ', sub: 'SUPERMERCADO', bg: '#00796b', accent: '#ffeb3b' },
+  { re: /\bboa\b.*(super|merc)|(super|merc).*\bboa\b|^boa$/i, text: 'SACOLA CHEIA', sub: 'SUPERMERCADOS', bg: '#2f6b4f', accent: '#f2b632' },
+  { re: /tauste/i, text: 'BOM CARRINHO', sub: 'ABERTO 24 HORAS', bg: '#5a2f6b', accent: '#7fd1c7', glow: 1.7 },
+  { re: /coopercica/i, text: 'TERRA DA UVA', sub: 'SUPERMERCADO', bg: '#6b2f5a', accent: '#c9e265' },
+  { re: /s[ãa]o vicente/i, kind: /super|merc/i, text: 'CESTA DA SERRA', sub: 'SUPERMERCADO', bg: '#33566b', accent: '#f0a05a' },
+  { re: /monte serrat/i, text: 'PRATELEIRA', sub: 'SUPERMERCADO', bg: '#7a4a1e', accent: '#f4f1ea' },
+  { re: /rold[ãa]o/i, text: 'FARDO GRANDE', sub: 'ATACADO', bg: '#3d5a2a', accent: '#ffd97a' },
+  { re: /\bassa[ií](?![a-z])/i, text: 'PALETE', sub: 'ATACADO', bg: '#7a3340', accent: '#a8d8f0' },
+  { re: /atacad[ãa]o/i, text: 'CAIXA FECHADA', sub: 'ATACADO E VAREJO', bg: '#2a4a4f', accent: '#ff9f80' },
+  { re: /\bfort\b/i, kind: /atacad/i, text: 'PESO PESADO', sub: 'ATACADO', bg: '#4a4238', accent: '#9fe0a0' },
+  { re: /ricoy/i, text: 'COMPRA CERTA', sub: 'SUPERMERCADOS', bg: '#8a5a2b', accent: '#ffffff' },
+  { re: /millen+ium/i, text: 'MIL SABORES', sub: 'SUPERMERCADO', bg: '#40356b', accent: '#ffc9de' },
+  { re: /tarum[ãa]/i, kind: /super|merc/i, text: 'CAJU', sub: 'SUPERMERCADO', bg: '#20606b', accent: '#ffcf5c' },
   { re: /mercad[ãa]o/i, text: 'MERCADÃO', sub: 'VILA ARENS', bg: '#6d4c41', accent: '#ffc107' },
   { re: /jundia[ií] ?shopping/i, text: 'JUNDIAQUI', sub: 'SHOPPING', bg: '#164a48', accent: '#ffe9c4', glow: 1.3, tall: 1.5 },
   { re: /maxi shopping/i, text: 'MÍNI SHOPPING', sub: 'PEQUENO SÓ NO NOME', bg: '#c42c70', accent: '#26a4aa', glow: 1.3, tall: 1.5 },
@@ -46,10 +46,10 @@ for (const l of LUGARES) if (l.placa && !LANDMARKS.some((m) => m.re.source === l
 const SUPER = /supermarket|wholesale|convenience|greengrocer|mall|department_store/;
 
 function match(place) {
-  if (/dom ol[ií]vio/i.test(place.name)) return null; // o Dom Olívio tem prédio modelado (src/map/DomOlivio.js), sem totem
-  for (const b of BRANDS) if (b.re.test(place.name) && (!b.kind || b.kind.test(place.name) || SUPER.test(place.kind))) return { ...b, brand: true, sub: b.kind && !b.sub ? '' : b.sub };
-  for (const l of LANDMARKS) if (l.re.test(place.name)) return { ...l, bg: '#6b3e1f', accent: '#ffffff', fg: '#ffffff', tourist: true };
-  if (SUPER.test(place.kind)) { // outro mercado do mapa: letreiro com o nome dele mesmo
+  if (/dom ol[ií]vio/i.test(place.real)) return null; // o Empório da Resenha tem prédio modelado (src/map/Emporio.js), sem totem
+  for (const b of BRANDS) if (b.re.test(place.real) && (!b.kind || b.kind.test(place.real) || SUPER.test(place.kind))) return { ...b, brand: true, sub: b.kind && !b.sub ? '' : b.sub };
+  for (const l of LANDMARKS) if (l.re.test(place.real)) return { ...l, bg: '#6b3e1f', accent: '#ffffff', fg: '#ffffff', tourist: true };
+  if (SUPER.test(place.kind)) { // outro mercado do mapa: letreiro com o nome inventado dele
     const hue = [...place.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
     return { text: place.name.toUpperCase().slice(0, 22), sub: place.kind === 'wholesale' ? 'ATACADO' : 'SUPERMERCADO', bg: `hsl(${hue},60%,34%)`, accent: '#ffd400', brand: true };
   }

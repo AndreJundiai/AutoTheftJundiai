@@ -6,7 +6,7 @@
 #include <vector>
 
 /**
- * INTERIORES EXPLORÁVEIS dos lugares reais (Overture places) perto do Empório Dom Olívio.
+ * INTERIORES EXPLORÁVEIS dos lugares reais (Overture places) perto do Empório da Resenha.
  *
  * O prédio do próprio mapa é aberto: ganha uma PORTA na fachada virada para a rua mais perto e o térreo é
  * mobiliado conforme o tipo do lugar (farmácia, banco, padaria, restaurante, lanchonete, bar, mercado, loja).

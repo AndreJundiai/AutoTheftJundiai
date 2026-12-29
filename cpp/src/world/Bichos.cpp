@@ -70,7 +70,7 @@ void Bichos::update(float dt, float px, float pz, float velJog, bool dirigindo, 
       if (!mapa.troncoPerto(x[i], z[i], 12.f, a)) { act[i] = false; continue; }
       const float g = frand() * 2 * PI, chao = mapa.height(a.x, a.z); x[i] = a.x + std::sin(g) * 0.3f; z[i] = a.z + std::cos(g) * 0.3f; y[i] = chao + (chao + mapa.altitudeOrigem() > 1075.f ? 2.2f : 6.0f);
     }
-    if (teste) TraceLog(LOG_INFO, "ATJ: bicho %d em %.1f, %.1f, altura %.1f", t, double(x[i]), double(z[i]), double(y[i] - mapa.height(x[i], z[i])));
+    if (teste) TraceLog(LOG_INFO, "RJ: bicho %d em %.1f, %.1f, altura %.1f", t, double(x[i]), double(z[i]), double(y[i] - mapa.height(x[i], z[i])));
     rumo[i] = frand() * 2 * PI; vel[i] = 0; relogio[i] = frand() * 2.f; fase[i] = frand() * 6.f; foge[i] = 0;
   }
 }

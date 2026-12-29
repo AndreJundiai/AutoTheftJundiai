@@ -1,4 +1,4 @@
-#include "world/DomOlivio.hpp"
+#include "world/Emporio.hpp"
 #include "render/Frustum.hpp"
 #include "map/ChunkBuilder.hpp"
 #include "physics/Physics.hpp"
@@ -46,7 +46,7 @@ DomPose DomPose::achar(const std::vector<RoadPiece> &pistas, const std::vector<s
         if (const float v = nota(q); v < melhor) { melhor = v; p = q; }
       }
   }
-  if (p.ok) TraceLog(LOG_INFO, "ATJ: Dom Olivio: lugar (%.0f, %.0f), giro %.2f, nota %.0f", p.x, p.z, p.h, melhor);
+  if (p.ok) TraceLog(LOG_INFO, "RJ: Empório da Resenha: lugar (%.0f, %.0f), giro %.2f, nota %.0f", p.x, p.z, p.h, melhor);
   return p;
 }
 
@@ -73,12 +73,11 @@ void texto(Image &im, const Font &f, const char *t, float x, float y, float tam,
 
 Image gerarAtlas(const Font &f) {
   Image im = GenImageColor(A, A, BLANK);
-  // letreiro: selo vermelho "EMPÓRIO", "BELA" verde grande e "vinha" embaixo (fundo transparente, já na cor: a borda não escurece)
+  // letreiro: faixa vinho "EMPÓRIO DA" e "RESENHA" em verde (fundo transparente, já na cor: a borda não escurece)
   rect(im, LOGO.x, LOGO.y, LOGO.w, LOGO.h, Color{43, 63, 143, 0});
-  rect(im, LOGO.x + 120, LOGO.y + 30, 300, 80, VERMELHO);
-  texto(im, f, "EMPÓRIO", LOGO.x + 132, LOGO.y + 34, 68, WHITE, true, 276);
-  texto(im, f, "BELA", LOGO.x + 40, LOGO.y + 118, 270, AZUL);
-  texto(im, f, "vinha", LOGO.x + 390, LOGO.y + 380, 116, AZUL);
+  rect(im, LOGO.x + 16, LOGO.y + 24, 992, 150, VERMELHO);
+  texto(im, f, "EMPÓRIO DA", LOGO.x + 16, LOGO.y + 40, 122, WHITE, true, 992);
+  texto(im, f, "RESENHA", LOGO.x, LOGO.y + 196, 232, AZUL, true, 1024);
   // prateleiras cheias de embalagens (3 variações)
   const Color pal[3][7] = {{{217, 75, 75, 255}, {240, 180, 41, 255}, {46, 139, 87, 255}, {63, 127, 214, 255}, {255, 255, 255, 255}, {229, 122, 161, 255}, {255, 122, 0, 255}},
                            {{30, 158, 158, 255}, {107, 79, 163, 255}, {255, 255, 255, 255}, {63, 127, 214, 255}, {155, 209, 75, 255}, {242, 242, 242, 255}, {240, 180, 41, 255}},
@@ -107,7 +106,7 @@ Image gerarAtlas(const Font &f) {
   return im;
 }
 
-// ============================================================================ geometria (em coordenadas locais do Dom)
+// ============================================================================ geometria (em coordenadas locais do Empório)
 struct Obra {
   const DomPose &p;
   MeshData *M = nullptr;
@@ -193,7 +192,7 @@ Color hex(unsigned h, unsigned char a = 255) { return Color{(unsigned char)(h >>
 constexpr int TODAS = 0x3f;
 } // namespace
 
-bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const Font &fonte) {
+bool Emporio::build(const DomPose &p, Physics &phys, const Shader &fog, const Font &fonte) {
   if (!p.ok) return false;
   pose = p;
   using namespace DomCfg;
@@ -384,12 +383,12 @@ bool DomOlivio::build(const DomPose &p, Physics &phys, const Shader &fog, const 
     float wx, wz; pose.mundo(col[i], col[i + 1], wx, wz);
     corpos.push_back(phys.addStaticBox(JPH::Vec3(col[i + 2], 2.5f, col[i + 3]), JPH::RVec3(wx, pose.y + 1.5f, wz), pose.h));
   }
-  TraceLog(LOG_INFO, "ATJ: Dom Olivio em (%.0f, %.0f), giro %.2f: %d + %d + %d triangulos, %d colisores", pose.x, pose.z, pose.h,
+  TraceLog(LOG_INFO, "RJ: Empório da Resenha em (%.0f, %.0f), giro %.2f: %d + %d + %d triangulos, %d colisores", pose.x, pose.z, pose.h,
            fora.meshCount ? fora.meshes[0].triangleCount : 0, dentro.meshCount ? dentro.meshes[0].triangleCount : 0, vidro.meshCount ? vidro.meshes[0].triangleCount : 0, int(corpos.size()));
   return fora.meshCount > 0;
 }
 
-void DomOlivio::unload(Physics &phys) {
+void Emporio::unload(Physics &phys) {
   auto &bi = phys.bodies();
   for (JPH::BodyID id : corpos) { bi.RemoveBody(id); bi.DestroyBody(id); }
   corpos.clear();
@@ -400,13 +399,13 @@ void DomOlivio::unload(Physics &phys) {
 }
 
 /** A loja (raio de 45 m) aparece na câmera deste quadro? Colado nela, sempre. */
-bool DomOlivio::naCamera(Vector3, float d) const {
+bool Emporio::naCamera(Vector3, float d) const {
   if (d < 60.f) return true;
   Frustum fr; fr.daCameraAtual();
   return fr.contem(BoundingBox{{pose.x - 45.f, pose.y - 5.f, pose.z - 45.f}, {pose.x + 45.f, pose.y + 25.f, pose.z + 45.f}});
 }
 
-void DomOlivio::draw(Vector3 cam) const {
+void Emporio::draw(Vector3 cam) const {
   if (!pronto()) return;
   const float d = std::hypot(cam.x - pose.x, cam.z - pose.z);
   if (d > alcance || !naCamera(cam, d)) return;
@@ -414,7 +413,7 @@ void DomOlivio::draw(Vector3 cam) const {
   if (d < 160.f && dentro.meshCount) DrawModel(dentro, {0, 0, 0}, 1.f, WHITE);
 }
 
-void DomOlivio::drawVidro(Vector3 cam) const {
+void Emporio::drawVidro(Vector3 cam) const {
   if (!pronto() || std::hypot(cam.x - pose.x, cam.z - pose.z) > std::fmin(alcance, 250.f)) return;
   if (vidro.meshCount) { // transparente, por último e sem gravar profundidade
     rlDrawRenderBatchActive();
@@ -425,7 +424,7 @@ void DomOlivio::drawVidro(Vector3 cam) const {
   }
 }
 
-void DomOlivio::drawCasters(const Shader &depth) const {
+void Emporio::drawCasters(const Shader &depth) const {
   if (!pronto()) return;
   Model m = fora; // cópia rasa: só troca o shader neste desenho
   Material mat = m.materials[0];

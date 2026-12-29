@@ -1,8 +1,8 @@
-# Auto Theft Jundiaí — versão C++ (fase 1: base jogável).
+# Resenha Jundiaí — versão C++ (fase 1: base jogável).
 # Dependências baixadas pelo CMake (FetchContent via git, versões fixas):
 #   raylib 6.2 (janela, desenho, modelo glTF do Nathan com animação interpolada) · Jolt Physics v5.2.0 (carro com rodas, personagem).
 cmake_minimum_required(VERSION 3.24)
-project(AutoTheftJundiaiCpp LANGUAGES C CXX)
+project(ResenhaAutoJundiaiCpp LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
@@ -65,8 +65,6 @@ FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git GI
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 # Lua 5.4 (roteiros das missões): o repositório oficial não tem CMakeLists, então a biblioteca é montada aqui
 FetchContent_Declare(lua GIT_REPOSITORY https://github.com/lua/lua.git GIT_TAG v5.4.7 GIT_SHALLOW TRUE SOURCE_SUBDIR sem-cmake)
-# pl_mpeg (MIT, um arquivo só): vídeo de abertura no PC e no Android — ui/Abertura. Sem versões publicadas: fixo pelo commit
-FetchContent_Declare(pl_mpeg GIT_REPOSITORY https://github.com/phoboslab/pl_mpeg.git GIT_TAG c871f2be022ece7ef4f64230b4fb8e1fb9eb6023 SOURCE_SUBDIR sem-cmake)
 # Recast & Detour (zlib): malha de navegação das calçadas e multidão com desvio (DetourCrowd) — ai/NavCalcadas
 FetchContent_Declare(recastnavigation GIT_REPOSITORY https://github.com/recastnavigation/recastnavigation.git GIT_TAG v1.6.0 GIT_SHALLOW TRUE)
 set(RECASTNAVIGATION_DEMO OFF CACHE BOOL "" FORCE)
@@ -80,7 +78,7 @@ FetchContent_Declare(meshoptimizer GIT_REPOSITORY https://github.com/zeux/meshop
 FetchContent_Declare(effekseer URL https://codeload.github.com/effekseer/Effekseer/tar.gz/b5700082b49bc5f919610880dafddc90211a9a4e URL_HASH SHA256=fe3d4883389eebf96698f35b303b1672210a9a74cf22b594d81a37fb01aa6a58 DOWNLOAD_NAME effekseer.tar.gz SOURCE_SUBDIR sem-cmake)
 # FastNoise Lite 1.1.1 (MIT, um cabeçalho só): formato da pedreira, pedras e vegetação pela semente — world/Rocha, map/ChunkBuilder
 FetchContent_Declare(fastnoiselite URL https://codeload.github.com/Auburn/FastNoiseLite/tar.gz/refs/tags/v1.1.1 URL_HASH SHA256=8b1d439af1ae88eaf8d3d0838540796dfc92ddd216230b2816f0c5bcbb3c9824 SOURCE_SUBDIR sem-cmake)
-FetchContent_MakeAvailable(fastnoiselite raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer effekseer)
+FetchContent_MakeAvailable(fastnoiselite raylib JoltPhysics json lua recastnavigation meshoptimizer effekseer)
 # aqui, e não em PATCH_COMMAND: assim vale também para o código já baixado (FETCHCONTENT_SOURCE_DIR_*)
 set(PASTA ${recastnavigation_SOURCE_DIR})
 include(cmake/patch-recast.cmake)
@@ -128,7 +126,7 @@ set(ATJ_SRC
   src/ui/Toque.cpp
   src/ui/HudJogo.cpp
   src/ui/MapaInicio.cpp
-  src/ui/Abertura.cpp
+  src/ui/Creditos.cpp
   src/physics/Physics.cpp
   src/world/World.cpp
   src/game/Vehicle.cpp
@@ -187,7 +185,7 @@ set(ATJ_SRC
   src/live/Noticias.cpp
   src/live/CenaReal.cpp
   src/live/Acontecimentos.cpp
-  src/world/DomOlivio.cpp
+  src/world/Emporio.cpp
   src/game/PlacesIndex.cpp
   src/game/Detonacao.cpp
   src/world/Explosoes.cpp
@@ -216,7 +214,6 @@ else()
   add_executable(atj ${ATJ_SRC})
 endif()
 target_include_directories(atj PRIVATE src)
-target_include_directories(atj SYSTEM PRIVATE ${pl_mpeg_SOURCE_DIR})
 target_include_directories(atj SYSTEM PRIVATE ${fastnoiselite_SOURCE_DIR}/Cpp)
 if(ANDROID OR OPENGL_VERSION STREQUAL "ES 3.0")
   target_compile_definitions(atj PRIVATE ATJ_GLES=1) # shaders "#version 300 es" (ver render/Glsl.hpp)
@@ -246,7 +243,7 @@ if(EMSCRIPTEN)
   add_dependencies(atj modelos_web)
   set_property(TARGET atj APPEND PROPERTY LINK_DEPENDS "${ATJ_MODELOS_OK}")
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades ${CMAKE_CURRENT_SOURCE_DIR}/data/efeitos DESTINATION ${ATJ_WEB_DADOS})
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades ${CMAKE_CURRENT_SOURCE_DIR}/data/efeitos ${CMAKE_CURRENT_SOURCE_DIR}/data/textos DESTINATION ${ATJ_WEB_DADOS})
   # cinema: roteiros, música e cenários vão junto; as vozes dos filmes ficam ao lado da página e só descem para quem compra ingresso
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/cinema DESTINATION ${ATJ_WEB_DADOS} PATTERN "*.bin" EXCLUDE)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/cinema DESTINATION ${CMAKE_BINARY_DIR} FILES_MATCHING PATTERN "*.bin")
@@ -267,7 +264,7 @@ if(EMSCRIPTEN)
   target_compile_definitions(atj PRIVATE ATJ_GLES=1)
   # página e service worker ao lado do atj.js (pasta pronta para publicar)
   add_custom_command(TARGET atj POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
-    ${CMAKE_CURRENT_SOURCE_DIR}/web/coi-sw.js ${CMAKE_CURRENT_SOURCE_DIR}/web/app.webmanifest ${CMAKE_CURRENT_SOURCE_DIR}/../public/icons/icon-192.png ${CMAKE_CURRENT_SOURCE_DIR}/../public/icons/icon-512.png ${CMAKE_CURRENT_SOURCE_DIR}/data/video/abertura.mp4 ${CMAKE_BINARY_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/web/coi-sw.js ${CMAKE_CURRENT_SOURCE_DIR}/web/app.webmanifest ${CMAKE_CURRENT_SOURCE_DIR}/../public/icons/icon-192.png ${CMAKE_CURRENT_SOURCE_DIR}/../public/icons/icon-512.png ${CMAKE_BINARY_DIR})
 else()
 find_package(ZLIB REQUIRED)
 endif()
@@ -343,7 +340,7 @@ set_tests_properties(roteiro_mapa_real PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-pega)
 add_test(NAME roteiro_pega_moto COMMAND atj --teste-mapa 24 ${CMAKE_BINARY_DIR}/teste-pega)
 set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa;ATJ_VEICULO=7;ATJ_PEGA=1;ATJ_FROTA=11;ATJ_QUALIDADE=0;ATJ_TELA=640x360;ATJ_DESENHA_CADA=8" TIMEOUT 600)
-# bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede (perto do Dom, no Centro, no hospital e no teatro); atropelo em 3 velocidades, esquiva e ambulância; batidas em parede, poste, árvore, trânsito e objetos; tombos do jogador;
+# bairro vivo: gente entra, é atendida e sai das lojas por 10 minutos sem travar nem atravessar parede (perto do Empório, no Centro, no hospital e no teatro); atropelo em 3 velocidades, esquiva e ambulância; batidas em parede, poste, árvore, trânsito e objetos; tombos do jogador;
 # o jogador entra andando num lugar de cada tipo (também os do Centro), usa a ação e sai
 foreach(t "npcs-rapido,100,ATJ_SEM_MALHAS=1|ATJ_NPCS_SEG=40|ATJ_NPCS_MEDE=multidao:20" "npcs-longo-50,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:50" "npcs-longo-20,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:20" "npcs-longo-1,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:1"
     "npcs-multidao,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=multidao:50" "npcs-tiroteio,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=tiroteio:50" "npcs-perseguicao,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=perseguicao:50" "npcs-travado,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=travado:50"

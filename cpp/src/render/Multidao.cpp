@@ -85,7 +85,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
   fog = &f;
   const std::string dir = std::string(pasta) + "/";
   char *lista = LoadFileText((dir + "pessoas.txt").c_str());
-  if (!lista) { TraceLog(LOG_WARNING, "ATJ: pessoas: lista %spessoas.txt não encontrada", dir.c_str()); return false; }
+  if (!lista) { TraceLog(LOG_WARNING, "RJ: pessoas: lista %spessoas.txt não encontrada", dir.c_str()); return false; }
 
   if (char *extra = LoadFileText((dir + "pessoas.local.txt").c_str())) { // corpos do Mixamo instalados neste computador (docs/mixamo.md)
     char *junto = static_cast<char *>(MemAlloc(unsigned(std::strlen(lista) + std::strlen(extra) + 2)));
@@ -121,7 +121,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
         if (std::strncmp(arq, "multidao", 8) == 0) fig[nFig++] = n;
         ++n;
       } else {
-        TraceLog(LOG_WARNING, "ATJ: pessoas: %s não serve (esperava 2 malhas e 19 ossos)", caminho.c_str());
+        TraceLog(LOG_WARNING, "RJ: pessoas: %s não serve (esperava 2 malhas e 19 ossos)", caminho.c_str());
         if (m.meshCount > 0) UnloadModel(m);
       }
     }
@@ -133,7 +133,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
     std::string arq = dir + (g ? "anim_m" : "anim_h");
     arq += FileExists((arq + ".local.glb").c_str()) ? ".local.glb" : ".glb"; // .local: com as animações do Mixamo (fora do Git)
     anims[g] = LoadModelAnimations(arq.c_str(), &animCount[g]);
-    TraceLog(LOG_INFO, "ATJ: animações: %s (%d clipes)", arq.c_str(), animCount[g]);
+    TraceLog(LOG_INFO, "RJ: animações: %s (%d clipes)", arq.c_str(), animCount[g]);
     for (int c = 0; c < N_CLIPES; ++c) {
       clipe[g][c] = 0;
       for (int a = 0; a < animCount[g]; ++a) if (std::strstr(anims[g][a].name, NOME[c])) { clipe[g][c] = a; break; }
@@ -173,7 +173,7 @@ bool Multidao::load(const char *pasta, const Fog::State &f) {
   }
   int nm = 0;
   for (int t = 0; t < n; ++t) nm += mulher[t];
-  TraceLog(LOG_INFO, "ATJ: pessoas da rua: %d modelos (%d mulheres), %d animações, esqueleto na GPU", n, nm, animCount[0]);
+  TraceLog(LOG_INFO, "RJ: pessoas da rua: %d modelos (%d mulheres), %d animações, esqueleto na GPU", n, nm, animCount[0]);
   return true;
 }
 
@@ -267,7 +267,7 @@ void Multidao::medirPassada(int g, Clipe c) {
     if (std::max(a.y, b.y) < baixo + ENCOSTA && b.z < a.z) { soma += (a.z - b.z) * Q; ++amostras; }
   }
   if (amostras > 0) passo[g][c] = std::clamp(soma / float(amostras), 0.5f, 4.f);
-  TraceLog(LOG_INFO, "ATJ: passada %s (%s): %.2f m por ciclo, sola a %.1f cm", NOME[c], g ? "m" : "h", double(passo[g][c]), double(baixo * 100));
+  TraceLog(LOG_INFO, "RJ: passada %s (%s): %.2f m por ciclo, sola a %.1f cm", NOME[c], g ? "m" : "h", double(passo[g][c]), double(baixo * 100));
 }
 
 /** Posição das juntas a partir das rotações: os ossos nunca esticam na mistura entre dois clipes. */

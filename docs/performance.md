@@ -88,7 +88,7 @@ BAIXO 40,5 → 42,7 e 30,6 → 30,2; ALTO 70,1 → 79,5 e 75,7 → 81,3. Tudo é
 
 Pedido do dono: o jogo estava lento e piorava a cada versão. Nada de novo entrou; antes = `c362970` (cpp-v48).
 
-**Navegador num celular emulado** (Chromium sem placa de vídeo, 800×360, toque, qualidade automática, frente do Dom Olívio; oito medidas de 3 s por rodada, duas rodadas):
+**Navegador num celular emulado** (Chromium sem placa de vídeo, 800×360, toque, qualidade automática, frente do Empório da Resenha; oito medidas de 3 s por rodada, duas rodadas):
 
 | | Antes | Depois |
 |---|---|---|
@@ -112,7 +112,7 @@ O que mudou:
   `discard`, que no celular obriga a placa a pintar até o que está escondido.
 - `render/Programa`: troca o shader com o jogo aberto, mantendo o id. Quem guarda local de uniform refaz em `religar()` (Multidao, ModelosCarro).
 - `Streamer::draw`: prédios primeiro, do mais perto ao mais longe, sem mistura de cores.
-- Carros estacionados e o Dom Olívio só são desenhados quando aparecem na câmera.
+- Carros estacionados e o Empório da Resenha só são desenhados quando aparecem na câmera.
 - Névoa mais perto e árvores completas só de perto no BAIXO e no MÉDIO.
 
 **Não medido:** celular de verdade. O ganho de não usar `discard` e de pintar de perto para longe depende da placa do aparelho.
@@ -149,7 +149,7 @@ Qualidade mínima, 800 × 360, sem placa de vídeo, duas medidas de cada versão
 
 | Onde | Quadro médio antes | depois | Memória de pico antes | depois | Montar um bloco antes | depois |
 |---|---|---|---|---|---|---|
-| Dom Olívio | 46,9 ms | 46,8 ms | 1.168 MB | 1.154 MB | 722 ms | 636 ms |
+| Empório da Resenha | 46,9 ms | 46,8 ms | 1.168 MB | 1.154 MB | 722 ms | 636 ms |
 | Catedral | 45,8 ms | 46,2 ms | 1.158 MB | 1.187 MB | 789 ms | 609 ms |
 
 - Quadro e memória: a diferença é menor que a variação entre duas medidas iguais.

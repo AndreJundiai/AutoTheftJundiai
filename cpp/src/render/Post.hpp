@@ -120,7 +120,7 @@ inline RenderTexture2D comProfundidade(int w, int h) {
   rlFramebufferAttach(t.id, t.depth.id, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_TEXTURE2D, 0);
   const bool ok = rlFramebufferComplete(t.id);
   rlDisableFramebuffer();
-  if (!ok) { TraceLog(LOG_WARNING, "ATJ: textura de profundidade recusada; oclusao desligada"); UnloadRenderTexture(t); return LoadRenderTexture(w, h); }
+  if (!ok) { TraceLog(LOG_WARNING, "RJ: textura de profundidade recusada; oclusao desligada"); UnloadRenderTexture(t); return LoadRenderTexture(w, h); }
   return t;
 }
 /** Dá para refletir a cena no chão neste quadro (profundidade em textura e resolução cheia)? O shader do mundo só marca o alfa se der. */

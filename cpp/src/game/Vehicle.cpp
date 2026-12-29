@@ -30,7 +30,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   type = t;
   const CarSpec &s = carSpec(t);
   cor = col;
-  // colisão: carroceria + cabine (duas caixas), centro de massa baixo (não capota fácil, como no GTA)
+  // colisão: carroceria + cabine (duas caixas), centro de massa baixo (não capota fácil)
   JPH::StaticCompoundShapeSettings cs;
   const bool moto = duasRodas(t); const AjusteMoto &am = AJUSTE_MOTO;
   const float hb = (s.belt - s.bottom) * 0.5f, larg = moto ? am.meiaLargura : s.halfW;

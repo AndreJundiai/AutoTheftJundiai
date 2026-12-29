@@ -54,7 +54,7 @@ export class NamedNpcs {
       if (this.defs.has(c.id) && !this.defs.get(c.id).none) continue;
       let x, z;
       if (c.lat != null) [x, z] = g.proj.toXZ(c.lon, c.lat);
-      else { const pl = g.streamer.places.find((p) => p.name?.toLowerCase().includes(c.perto_de.toLowerCase())); if (!pl) continue; x = pl.x; z = pl.z; c.local ||= pl.name; }
+      else { const pl = g.streamer.places.find((p) => p.real?.toLowerCase().includes(c.perto_de.toLowerCase())); if (!pl) continue; x = pl.x; z = pl.z; c.local ||= pl.name; }
       this.defs.set(c.id, { ...c, x, z });
     }
   }

@@ -94,7 +94,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; fon
 #title .tt-road span:nth-child(3) { top: 50%; animation-duration: 7.5s; animation-delay: -5s; animation-direction: reverse; }
 @keyframes ttcar { from { left: -60px; } to { left: 100%; } }
 #title .tt-logo { position: absolute; left: 6vw; top: 9vh; transform: rotate(-4deg); text-shadow: 0 4px 0 #0006; }
-#title .tt-auto { font-size: clamp(34px, 9vw, 110px); font-weight: 900; font-style: italic; letter-spacing: -2px; line-height: .9; -webkit-text-stroke: 2px #1b1640; background: linear-gradient(#fff 40%, #ffd8a0); -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 6px 0 #e0663a); }
+#title .tt-nome { display: inline-block; font-size: clamp(30px, 8vw, 96px); font-weight: 900; line-height: 1; color: #2a1650; background: #ffc83d; border-radius: .35em; padding: .18em .35em; }
 #title .tt-city-name { font-size: clamp(26px, 6.5vw, 82px); font-weight: 900; letter-spacing: .32em; color: #ffd400; margin-top: 6px; filter: drop-shadow(0 4px 0 #8a1a1a); }
 #title .tt-sub { margin-top: 10px; font-size: clamp(12px, 1.8vw, 18px); letter-spacing: .2em; opacity: .85; }
 #title .tt-menu { position: absolute; right: 6vw; top: 50%; transform: translateY(-55%); display: flex; flex-direction: column; gap: 12px; min-width: min(300px, 38vw); }

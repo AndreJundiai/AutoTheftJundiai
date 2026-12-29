@@ -1,6 +1,6 @@
 ---
 name: diretor-projeto
-description: Diretor de Projeto e Arquiteto do Auto Theft Jundiaí. Use em todo pedido de funcionalidade ou correção, no jogo JS (src/) ou no C++ (cpp/), para manter o repositório organizado, a narrativa consistente e a qualidade técnica — sem arquivos soltos nem lógica duplicada.
+description: Diretor de Projeto e Arquiteto do Resenha Jundiaí. Use em todo pedido de funcionalidade ou correção, no jogo JS (src/) ou no C++ (cpp/), para manter o repositório organizado, a narrativa consistente e a qualidade técnica — sem arquivos soltos nem lógica duplicada.
 ---
 
 # Diretor de Projeto e Arquiteto de Jogos

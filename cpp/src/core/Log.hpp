@@ -4,12 +4,12 @@
  *
  *  - PC: `logs/` ao lado do executável. Android: `Android/data/<pacote>/files/logs/` (dá para copiar pelo
  *    gerenciador de arquivos ou pelo cabo USB e mandar para análise).
- *  - Um arquivo por partida (`atj-AAAAMMDD-HHMMSS.log`); ficam os 10 mais novos.
+ *  - Um arquivo por partida (`resenha-AAAAMMDD-HHMMSS.log`); ficam os 10 mais novos.
  *  - Avisos e erros também são contados; quadros travados (> 100 ms) e travamentos (sinal de falha) são registrados.
  *  - Sem alocação depois de `iniciar`: a formatação usa um buffer fixo e o arquivo tem buffer estático.
  *
  * Uso: `Log::iniciar()` logo no começo do main (antes do InitWindow, para pegar o log do raylib);
- * no jogo, `TraceLog(LOG_WARNING, "ATJ: ...")` ou os atalhos `Log::aviso`/`Log::erro`; `Log::encerrar()` no fim.
+ * no jogo, `TraceLog(LOG_WARNING, "RJ: ...")` ou os atalhos `Log::aviso`/`Log::erro`; `Log::encerrar()` no fim.
  */
 namespace Log {
 /** Abre o arquivo da partida, instala o callback do TraceLog e o pegador de falhas. */

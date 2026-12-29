@@ -2,7 +2,7 @@
 #include <string>
 /** Configuração do mapa real (dados em tempo de execução, nada embutido além do ponto de partida). */
 namespace MapConfig {
-// ponto de partida: Dom Olívio, Rua do Retiro (o mesmo do jogo web) e o Centro (Catedral) para os testes
+// ponto de partida: Empório da Resenha, Rua do Retiro (o mesmo do jogo web) e o Centro (Catedral) para os testes
 constexpr double INICIO_LON = -46.89796, INICIO_LAT = -23.18699;
 constexpr double CENTRO_LON = -46.8845, CENTRO_LAT = -23.1866;
 // limites do município (o mesmo retângulo do jogo web) — índice dos lugares do Guia

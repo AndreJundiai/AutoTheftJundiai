@@ -218,7 +218,7 @@ void ChunkBuilder::buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int t
           if (x < c.x0 || x >= x1 || zz < c.z0 || zz >= z1 || ter.height(x, zz) + ter.origem() < ALT_MATA) { ant = false; continue; }
           const float ax = x - dz / l * w, az = zz + dx / l * w, bx = x + dz / l * w, bz = zz - dx / l * w;
           const Vector3 a{ax, ter.height(ax, az) + 0.14f, az}, b{bx, ter.height(bx, bz) + 0.14f, bz};
-          if (ant && c.areas.verts() && !visto) { visto = true; TraceLog(LOG_INFO, "ATJ: corrego no bloco (%d,%d) em %.0f, %.0f", c.cx, c.cz, double(x), double(zz)); }
+          if (ant && c.areas.verts() && !visto) { visto = true; TraceLog(LOG_INFO, "RJ: corrego no bloco (%d,%d) em %.0f, %.0f", c.cx, c.cz, double(x), double(zz)); }
           if (ant) { c.areas.quadOut(ea, eb, b, a, WATER, {x, a.y - 5.f, zz}); }
           ea = a; eb = b; ant = true;
         }
@@ -333,7 +333,7 @@ void ChunkBuilder::instalarPatio(ChunkData &c, Obra &o, Patio &p, int qual, Mesh
   else { auto r = std::make_shared<Terrain::Rampa>(); const Terrain::Plato &q = p.cortes[0]; r->area = q; r->nu = 14; r->nv = 8; for (int j = 0; j <= r->nv; ++j) for (int i = 0; i <= r->nu; ++i) r->h.push_back(p.alto(p.L * float(i) / 14.f, (q.v1 - q.v0) * float(j) / 8.f)); ter.pavimentar(qual, std::move(r)); } // só a rampa de fora: em cima da garagem vale o piso das lojas
   o.platos.insert(o.platos.end(), p.cortes.begin(), p.cortes.end());
   const auto k = std::uint32_t(o.cv.size() / 3); o.cv.insert(o.cv.end(), p.cv.begin(), p.cv.end()); for (const std::uint32_t i : p.ci) o.ci.push_back(i + k);
-  TraceLog(LOG_INFO, "ATJ: %s do shopping: %.0f x %.0f m, %d vagas, %d triângulos", p.coberto ? "garagem" : "pátio", double(p.L), double(p.fundo), int(p.vagas.size()), int((p.solo.verts() + p.obra.verts() + dentro.verts()) / 3));
+  TraceLog(LOG_INFO, "RJ: %s do shopping: %.0f x %.0f m, %d vagas, %d triângulos", p.coberto ? "garagem" : "pátio", double(p.L), double(p.fundo), int(p.vagas.size()), int((p.solo.verts() + p.obra.verts() + dentro.verts()) / 3));
   if (!semMalhas) { anexar(c.roads, p.solo); anexar(c.props, p.obra); anexar(c.propsLonge, p.obra); if (dentro.verts()) pedacosDeDentro(c, dentro, [&](const Vector3 &q) { float a, w; p.local(q.x, q.z, a, w); return std::clamp(int((w - p.porta) / (p.fundo - p.porta) * 3.f), 0, 2); }); }
   const float ate = p.coberto ? p.porta : p.fundo; for (float a = 0; a <= p.L; a += 5.f) for (float w = 0; w <= ate; w += 5.5f) { const Vector3 q = p.p(a, w); o.vazios.push_back({q.x, 5.5f, q.z}); } // sem árvore em cima dos carros
   for (int q = 0; q < 2; ++q) { const Vector3 a = p.p(p.centroCancela(q), 4.f), b = p.p(p.centroCancela(q), -9.f); o.entradas.push_back({a.x, a.z, b.x, b.z}); }
@@ -350,7 +350,7 @@ void ChunkBuilder::patioDoShopping(ChunkData &c, Obra &o) {
       if (x < c.x0 + 1.f || z < c.z0 + 1.f || x > c.x0 + ChunkData::SIZE - 1.f || z > c.z0 + ChunkData::SIZE - 1.f || o.dentroPredio(x, z) || o.naPista(x, z, 0.8f)) return false;
       for (const Obra::Calcada &k : o.calcadas) { const float vx = k.bx - k.ax, vz = k.bz - k.az, t = std::clamp(((x - k.ax) * vx + (z - k.az) * vz) / (vx * vx + vz * vz + 1e-6f), 0.f, 1.f); if (std::hypot(k.ax + vx * t - x, k.az + vz * t - z) < k.w * 0.5f + 2.9f) return false; }
       return true; };
-    auto p = std::make_shared<Patio>(); if (!PatioShopping::montar(s.f, livre, [&](float x, float z) { return o.naPista(x, z, 0.f); }, [&](float x, float z) { return ter.heightRelevo(x, z); }, *p)) { TraceLog(LOG_WARNING, "ATJ: sem lugar para o pátio do shopping"); continue; }
+    auto p = std::make_shared<Patio>(); if (!PatioShopping::montar(s.f, livre, [&](float x, float z) { return o.naPista(x, z, 0.f); }, [&](float x, float z) { return ter.heightRelevo(x, z); }, *p)) { TraceLog(LOG_WARNING, "RJ: sem lugar para o pátio do shopping"); continue; }
     MeshData nada; instalarPatio(c, o, *p, s.qual, nada); s.patio = std::move(p);
   }
 }
@@ -723,7 +723,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       bool dentroDeOutro = false; // pedaço desenhado por cima de um prédio aberto (hospital, catedral…): apareceria no meio do salão
       for (const Obra::Poly &q : o.predios) if (q.aberto && mx > q.x0 && mx < q.x1 && mz > q.z0 && mz < q.z1) dentroDeOutro |= q.dentro(mx, mz);
       if (dentroDeOutro) continue;
-      if (dom.ok && !viagem) { // área do Dom Olívio: o prédio modelado (world/DomOlivio) fica no lugar dos genéricos
+      if (dom.ok && !viagem) { // área do Empório da Resenha: o prédio modelado (world/Emporio) fica no lugar dos genéricos
         bool fora = !dom.naArea(mx, mz, 2.f);
         for (const Vector3 &p : pts) if (dom.naArea(p.x, p.z, -3.f)) fora = false;
         if (!fora) continue;
@@ -774,7 +774,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           for (PlaceInfo &pl : c.places) if (pl.lugar == lugarGuia) { pl.x = std::clamp(mx + (rx - mx) * k, c.x0 + 1.f, x1 - 1.f); pl.z = std::clamp(mz + (rz - mz) * k, c.z0 + 1.f, z1 - 1.f); } // a placa sai de dentro do arco
           float chao = 0; for (const Vector3 &p : pts) chao += ter.height(p.x, p.z) / float(pts.size());
           Marcos::ponteTorta(dupla(c), o.cv, o.ci, poly, chao); o.vazios.push_back({mx, 14.f, mz});
-          TraceLog(LOG_INFO, "ATJ: Ponte Torta erguida em %.0f, %.0f", double(mx), double(mz)); continue;
+          TraceLog(LOG_INFO, "RJ: Ponte Torta erguida em %.0f, %.0f", double(mx), double(mz)); continue;
         }
       }
       const bool igreja = tem(tudo, {"igreja", "paroquia", "capela", "catedral", "santuario", "church", "religious", "place_of_worship", "mosteiro"}) || gid == "catedral";
@@ -806,7 +806,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       if (tem(tudo, {"paco municipal", "prefeitura"}) || gid == "paco") { zona = VIDRO; H = std::max(H, 26.f); }
       if (tem(tudo, {"shopping"})) { zona = COMERCIO; H = std::max(H, 14.f); }
       static const bool verPredios = std::getenv("ATJ_VER_PREDIOS"); // teste: lista os prédios grandes com o que o mapa diz deles
-      if (verPredios && area > 800.f) TraceLog(LOG_INFO, "ATJ: predio de %.0f m2 em %.0f, %.0f: '%s' [%s] %s", double(area), double(mx), double(mz), nome.c_str(), cats.substr(0, 90).c_str(), gid.c_str());
+      if (verPredios && area > 800.f) TraceLog(LOG_INFO, "RJ: predio de %.0f m2 em %.0f, %.0f: '%s' [%s] %s", double(area), double(mx), double(mz), nome.c_str(), cats.substr(0, 90).c_str(), gid.c_str());
       int shopping = viagem || area < Shopping::AREA_MIN ? Shopping::NENHUM : Shopping::qual(gid); // os dois grandes têm fachada própria
       if (shopping < 0 && !viagem && guia && area >= Shopping::AREA_MIN && !nome.empty()) if (const int k = guia->match(nome); k >= 0) shopping = Shopping::qual(guia->lugares[std::size_t(k)].id); // o nome está no próprio prédio
       bool alaDoShopping = shopping >= 0; // o mapa pode ter mais de um bloco com o mesmo nome: entrada e letreiro só no que tem o ponto do Guia
@@ -821,7 +821,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       float gmin = 1e9f, gmax = -1e9f;
       for (Vector3 &p : pts) { p.y = ter.height(p.x, p.z); gmin = std::min(gmin, p.y); gmax = std::max(gmax, p.y); }
       const float base = gmin - 2.f, top = gmax + H;
-      // ---- prédio explorável? (lugar real perto do Dom, de um tipo de interiores.json) ----
+      // ---- prédio explorável? (lugar real perto do Empório, de um tipo de interiores.json) ----
       int portaAresta = -1; float portaU = 0, chaoY = 0, ateRua = 30.f;
       float pisoMin = gmax + 0.12f; bool especial = false; // especial: hospital, delegacia, teatro, catedral
       if (interiores && (dom.ok || viagem) && lugarDentro >= 0 && (!igreja || interiores->tipos[std::size_t(tipoLugar)].layout == TipoInterior::PLATEIA) && area >= interiores->areaMin && area <= interiores->areaDe(tipoLugar) &&
@@ -914,26 +914,26 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         for (float v = PS::FUNDO; v < PS::Sala::V1 + 1.f && sala; v += 3.2f) for (const float u : {PS::Sala::U0 - 0.2f, (PS::Sala::U0 + PS::Sala::U1) * 0.5f, PS::Sala::U1 + 0.2f}) { const Vector3 k = mol.p(u, std::min(v, PS::Sala::V1 + 0.2f), 0); sala = sala && bp.dentro(k.x, k.z) && (morro = morro || ter.heightRelevo(k.x, k.z) > ent.chao + PS::SOBE - 0.2f, true); }
         if (const auto &pd = shoppings->centro[std::size_t(shopping)].patio; cabe && pd.tem && pd.coberto) { // garagem embaixo: a parede de fora é achada andando da planta para a rua
           const auto livre = [&](float x, float z) { return x > c.x0 + 1.f && z > c.z0 + 1.f && x < x1 - 1.f && z < z1 - 1.f && !o.naPista(x, z, 1.6f); }; float fora[2]; for (int k2 = 0; k2 < 2; ++k2) { const float v = gar.porta[std::size_t(k2)]; float u = -PS::L; while (u > -PS::L - 6.f) { const Vector3 k = mol.p(u - 0.05f, v, 0); if (!bp.dentro(k.x, k.z)) break; u -= 0.05f; } fora[k2] = u; }
-          gar = GaragemShopping::planejar(mol, {fora[0], fora[1]}, ent.chao, livre, [&](float x, float z) { return ter.heightRelevo(x, z); }); if (!gar.ok) TraceLog(LOG_WARNING, "ATJ: sem lugar para a garagem do shopping");
+          gar = GaragemShopping::planejar(mol, {fora[0], fora[1]}, ent.chao, livre, [&](float x, float z) { return ter.heightRelevo(x, z); }); if (!gar.ok) TraceLog(LOG_WARNING, "RJ: sem lugar para a garagem do shopping");
         }
         const PS::Ala A = PS::ALA[shopping]; bool ala = cabe; // a ala nova (e a galeria até ela) só onde o prédio de verdade chega até lá
         for (float v = 0.f; v <= PS::FUNDO + 0.2f && ala; v += 1.85f) for (float u = -PS::L - 0.2f; u <= PS::L + 0.3f; u += 5.05f) { const Vector3 k = mol.p(A.u + u, A.v + v - 0.1f, 0); ala = ala && bp.dentro(k.x, k.z); }
         if (shopping == Shopping::AQUI) for (float v = PS::FUNDO; v < PS::GAL_V1 && ala; v += 1.5f) for (const float u : {PS::GAL_U0 - 0.2f, PS::GAL_U1 + 0.2f}) { const Vector3 k = mol.p(u, v, 0); ala = bp.dentro(k.x, k.z); }
-        if (cabe && !ala) TraceLog(LOG_WARNING, "ATJ: a ala nova de %s não cabe no prédio", gid.c_str()); if (PS::temTerraco(int(shoppings->centro[std::size_t(shopping)].andares.size()))) ent.terraco = PS::SOBE * float(shoppings->centro[std::size_t(shopping)].andares.size() - 1);
-        planta = std::make_shared<Planta>(); if (!cabe || !PS::montar(*shoppings, shopping, mol, ent.chao, *planta, sala, gar.ok ? ent.chao - gar.piso : 0.f, ala)) { planta.reset(); TraceLog(LOG_WARNING, "ATJ: a planta de %s não cabe no prédio: fica só a fachada", gid.c_str()); }
+        if (cabe && !ala) TraceLog(LOG_WARNING, "RJ: a ala nova de %s não cabe no prédio", gid.c_str()); if (PS::temTerraco(int(shoppings->centro[std::size_t(shopping)].andares.size()))) ent.terraco = PS::SOBE * float(shoppings->centro[std::size_t(shopping)].andares.size() - 1);
+        planta = std::make_shared<Planta>(); if (!cabe || !PS::montar(*shoppings, shopping, mol, ent.chao, *planta, sala, gar.ok ? ent.chao - gar.piso : 0.f, ala)) { planta.reset(); TraceLog(LOG_WARNING, "RJ: a planta de %s não cabe no prédio: fica só a fachada", gid.c_str()); }
       }
       if (planta) {
         namespace PS = PlantaShopping; ent.dentro = true;
         const Terrain::Plato corpo{mol.ox, mol.oz, mol.ex, mol.ez, mol.ix, mol.iz, -PS::L - 0.1f, PS::L + 0.1f, -PS::RECUO, PS::FUNDO + 0.1f, ent.chao}; o.platos.push_back(corpo); ter.aplainar(shopping, corpo);
         if (planta->cinema && morro) { const Terrain::Plato fundo{mol.ox, mol.oz, mol.ex, mol.ez, mol.ix, mol.iz, PS::Sala::U0 - 0.3f, PS::Sala::U1 + 0.3f, PS::FUNDO, PS::Sala::V1 + 0.3f, ent.chao + PS::SOBE}; o.platos.push_back(fundo); ter.aplainar(shopping + 2, fundo); }
         if (planta->ala) { const Moldura w = PS::naAla(mol, shopping); const Terrain::Plato nova{w.ox, w.oz, w.ex, w.ez, w.ix, w.iz, -PS::L - 0.1f, PS::L + 0.1f, -0.1f, PS::FUNDO + 0.1f, ent.chao}; o.platos.push_back(nova); ter.aplainar(shopping + 4, nova);
-          if (shopping == Shopping::AQUI) { const Terrain::Plato gal{mol.ox, mol.oz, mol.ex, mol.ez, mol.ix, mol.iz, PS::GAL_U0 - 0.1f, PS::GAL_U1 + 0.1f, PS::FUNDO, PS::GAL_V1, ent.chao}; o.platos.push_back(gal); ter.aplainar(shopping + 6, gal); } if (nova.dentro(c.x0, c.z0, 40.f)) TraceLog(LOG_WARNING, "ATJ: ala nova na divisa do bloco"); }
+          if (shopping == Shopping::AQUI) { const Terrain::Plato gal{mol.ox, mol.oz, mol.ex, mol.ez, mol.ix, mol.iz, PS::GAL_U0 - 0.1f, PS::GAL_U1 + 0.1f, PS::FUNDO, PS::GAL_V1, ent.chao}; o.platos.push_back(gal); ter.aplainar(shopping + 6, gal); } if (nova.dentro(c.x0, c.z0, 40.f)) TraceLog(LOG_WARNING, "RJ: ala nova na divisa do bloco"); }
         if (gar.ok) { garagem = std::make_shared<Patio>(); MeshData dentro; GaragemShopping::montar(gar, mol, shoppings->centro[std::size_t(shopping)].patio.andar.c_str(), [&](float x, float z) { return o.naPista(x, z, 0.f); }, [&](float x, float z) { return ter.heightRelevo(x, z); }, *garagem, dentro); instalarPatio(c, o, *garagem, shopping, dentro); }
-        if (corpo.dentro(c.x0, c.z0, 40.f) || mx < c.x0 || mx > x1 || mz < c.z0 || mz > z1) TraceLog(LOG_WARNING, "ATJ: shopping na divisa do bloco");
+        if (corpo.dentro(c.x0, c.z0, 40.f) || mx < c.x0 || mx > x1 || mz < c.z0 || mz > z1) TraceLog(LOG_WARNING, "RJ: shopping na divisa do bloco");
         const auto k = std::uint32_t(o.cv.size() / 3); o.cv.insert(o.cv.end(), planta->cv.begin(), planta->cv.end()); for (const std::uint32_t i : planta->ci) o.ci.push_back(i + k); planta->cv = {}; planta->ci = {};
         if (!semMalhas) { // pedaços: cada andar em três faixas, para a câmera desenhar só o que vê
           const int tri = pedacosDeDentro(c, planta->m, [&](const Vector3 &k) { const float cu = (k.x - mol.ox) * mol.ex + (k.z - mol.oz) * mol.ez, cv = (k.x - mol.ox) * mol.ix + (k.z - mol.oz) * mol.iz; const int faixa = std::clamp(int((k.y - ent.chao + PS::ESPESSURA) / PS::SOBE), 0, 2) * 3; if (planta->ala && (shopping == Shopping::AQUI ? cv > PS::GAL_V1 - 0.12f : cu > PS::L + 0.08f)) { const float w = cu - PS::ALA[shopping].u; return 10 + faixa + (w < -10.f ? 0 : w < 10.f ? 1 : 2); } if (cv > PS::FUNDO + 0.1f) return planta->ala && shopping == Shopping::AQUI && cu < PS::GAL_U1 + 0.05f ? 19 : 9 /* a sala de cinema */; return faixa + (cu < -10.f ? 0 : cu < 10.f ? 1 : 2); });
-          TraceLog(LOG_INFO, "ATJ: %s por dentro: %d mil triângulos, %d nós, %d lugares", planta->nome, tri / 1000, int(planta->nos.size()), int(planta->postos.size()));
+          TraceLog(LOG_INFO, "RJ: %s por dentro: %d mil triângulos, %d nós, %d lugares", planta->nome, tri / 1000, int(planta->nos.size()), int(planta->postos.size()));
         }
         planta->m = MeshData{};
       }
@@ -1405,7 +1405,7 @@ void ChunkBuilder::vinhedos(ChunkData &c, Obra &o) {
       for (float u = -A.comp * 0.5f; u <= A.comp * 0.5f; u += 6.f) for (float v = -meiaL + 3.f; v < meiaL; v += 6.f) o.vazios.push_back({x + ux * u - uz * v, 5.f, z + uz * u + ux * v}); // sem árvore no meio
     }
   }
-  if (!feitos.empty()) TraceLog(LOG_INFO, "ATJ: vinhedos: %d no bloco (%.0f, %.0f)", int(feitos.size()), double(c.x0), double(c.z0));
+  if (!feitos.empty()) TraceLog(LOG_INFO, "RJ: vinhedos: %d no bloco (%.0f, %.0f)", int(feitos.size()), double(c.x0), double(c.z0));
 }
 void ChunkBuilder::terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista) {
   const std::size_t n = c.places.size();
@@ -1428,7 +1428,7 @@ void ChunkBuilder::terminais(ChunkData &c, Obra &o, const std::function<bool(flo
       }
       if (!livre) continue;
       feito = true;
-      TraceLog(LOG_INFO, "ATJ: terminal de onibus: '%s' em %.0f, %.0f (%d modulos)", pl.nome.c_str(), double(x), double(z), mod);
+      TraceLog(LOG_INFO, "RJ: terminal de onibus: '%s' em %.0f, %.0f (%d modulos)", pl.nome.c_str(), double(x), double(z), mod);
       for (int k = 0; k < mod; ++k) {
         const float u = (float(k) + 0.5f) * 5.f - H, mx = x + ux * u, mz = z + uz * u;
         const auto chao = [&](float s) { float h = -1e9f; for (float v : {-2.4f, 0.f, 2.4f}) h = std::max(h, ter.height(mx + ux * s - uz * v, mz + uz * s + ux * v)); return h + 0.08f; };
@@ -1442,7 +1442,7 @@ void ChunkBuilder::terminais(ChunkData &c, Obra &o, const std::function<bool(flo
 
 // ---------------- calçadas com meio-fio, árvores e postes (depois de todos os prédios e ruas do bloco) ----------------
 void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
-  if (dom.ok) { // a área do Dom conta como prédio: árvore e poste não nascem no estacionamento
+  if (dom.ok) { // a área do Empório conta como prédio: árvore e poste não nascem no estacionamento
     Obra::Poly q{1e9f, 1e9f, -1e9f, -1e9f, {}};
     const float hx = DomCfg::W / 2 + DomCfg::LOT + 2, za = -DomCfg::D - 8, zb = DomCfg::SET - 7.f;
     const float cantos[4][2] = {{-hx, za}, {hx, za}, {hx, zb}, {-hx, zb}};
@@ -1677,7 +1677,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       toLocal(r, L.extent, z, tx, ty, pts);
       pts.pop_back();
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
-      // ---- parque vivo (world/Parques): área verde grande perto do Dom, montada pelo bloco onde fica o centro ----
+      // ---- parque vivo (world/Parques): área verde grande perto do Empório, montada pelo bloco onde fica o centro ----
       if (!water && !mata && parques && (dom.ok || viagem) && pts.size() >= 3 && !cemiterio) {
         float pcx = 0, pcz = 0; for (const Vector3 &p : pts) { pcx += p.x; pcz += p.z; }
         pcx /= float(pts.size()); pcz /= float(pts.size());
@@ -1867,9 +1867,9 @@ bool ChunkBuilder::acharPedreira(Cava &sai) {
       const bool noX = std::fabs(rx - x) > std::fabs(rz - z); melhor = rua; m = {true, x, z, ter.heightNatural(x, z) - 9.f, noX ? (rx > x ? 1.f : -1.f) : 0.f, noX ? 0.f : (rz > z ? 1.f : -1.f)};
     }
     if (!m.ok) continue;
-    sai = m; TraceLog(LOG_INFO, "ATJ: pedreira (lugar ficticio): campo vazio a %.1f km do inicio, rua a %.0f m", std::hypot(double(m.x), double(m.z)) * 0.001, double(melhor)); return true;
+    sai = m; TraceLog(LOG_INFO, "RJ: pedreira (lugar ficticio): campo vazio a %.1f km do inicio, rua a %.0f m", std::hypot(double(m.x), double(m.z)) * 0.001, double(melhor)); return true;
   }
-  TraceLog(LOG_WARNING, "ATJ: pedreira: nenhum campo vazio serviu"); return false;
+  TraceLog(LOG_WARNING, "RJ: pedreira: nenhum campo vazio serviu"); return false;
 }
 
 void ChunkBuilder::prebaixar(float x0, float z0, float x1, float z1, int camada) {
@@ -1955,7 +1955,7 @@ void ChunkBuilder::cortesDoVizinho(ChunkData &c, Obra &o) {
         const std::array<int, 2> d{int(std::floor(mx / ChunkData::SIZE)), int(std::floor(mz / ChunkData::SIZE))}; if ((d[0] != c.cx || d[1] != c.cz) && std::find(donos.begin(), donos.end(), d) == donos.end()) donos.push_back(d); } } });
   for (const auto &d : donos) {
     std::shared_ptr<const CorteDeBloco> q; { std::lock_guard<std::mutex> l(cortesM); for (const auto &k : cortes) if (k.first == d) q = k.second; }
-    if (!q) { const double t0 = GetTime(); auto v = std::make_unique<ChunkData>(); v->cx = d[0]; v->cz = d[1]; v->soPlano = true; build(*v); q = v->cortes; TraceLog(LOG_INFO, "ATJ: shopping do bloco %d, %d visto do vizinho em %.0f ms", d[0], d[1], (GetTime() - t0) * 1000.0); if (!q) continue; std::lock_guard<std::mutex> l(cortesM); cortes.emplace_back(d, q); }
+    if (!q) { const double t0 = GetTime(); auto v = std::make_unique<ChunkData>(); v->cx = d[0]; v->cz = d[1]; v->soPlano = true; build(*v); q = v->cortes; TraceLog(LOG_INFO, "RJ: shopping do bloco %d, %d visto do vizinho em %.0f ms", d[0], d[1], (GetTime() - t0) * 1000.0); if (!q) continue; std::lock_guard<std::mutex> l(cortesM); cortes.emplace_back(d, q); }
     o.platos.insert(o.platos.end(), q->platos.begin(), q->platos.end()); o.vazios.insert(o.vazios.end(), q->vazios.begin(), q->vazios.end()); o.entradas.insert(o.entradas.end(), q->entradas.begin(), q->entradas.end());
   }
 }

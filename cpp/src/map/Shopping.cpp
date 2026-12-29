@@ -125,6 +125,6 @@ void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t
     const Vector3 p = F.p(u, 3.6f, 0); float rx, rz; if (rua(p.x, p.z, rx, rz) < 1.6f) continue;
     const float y = ter.height(p.x, p.z); Cenario::palmeira(d, p.x, y, p.z, 1.15f, Fachada::hh(u, 7.f)); c.troncos.push_back({p.x, 0.25f, p.z}); for (const float s : {-1.6f, -0.8f, 0.9f, 1.7f}) { const Vector3 g = F.p(u + s, 3.2f + 0.3f * s, 0); Cenario::arbusto(d, g.x, ter.height(g.x, g.z), g.z, 0.55f, Fachada::hh(u + s, 3.f)); }
   }
-  TraceLog(LOG_INFO, "ATJ: %s: entrada em %.0f, %.0f, parede de %.0f m, altura %.0f m", NOME[q], double(porta.x), double(porta.z), double(L), double(top - chao));
+  TraceLog(LOG_INFO, "RJ: %s: entrada em %.0f, %.0f, parede de %.0f m, altura %.0f m", NOME[q], double(porta.x), double(porta.z), double(L), double(top - chao));
 }
 }

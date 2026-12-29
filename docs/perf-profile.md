@@ -1,4 +1,4 @@
-# Perfil de desempenho — Auto Theft Jundiaí (2026-11-21)
+# Perfil de desempenho — Resenha Jundiaí (2026-11-21)
 
 Método da skill `/perf-profile` (Claude Code Game Studios): medir antes de concluir; o que não tem dado é
 **NÃO AVALIADO**, não "aprovado". Medidor no jogo: tecla **F3** (ms por sistema, chamadas de desenho, triângulos).

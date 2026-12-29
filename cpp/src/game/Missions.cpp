@@ -40,7 +40,7 @@ bool Missions::load(const std::string &path) {
   lua_newtable(L); lua_setfield(L, -2, "var");
   lua_setglobal(L, "jogo");
   lua_newtable(L); lua_setglobal(L, "decisoes"); decid.clear(); parceiro = -1;
-  if (luaL_dofile(L, path.c_str()) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua: %s", lua_tostring(L, -1)); lua_pop(L, 1); return false; }
+  if (luaL_dofile(L, path.c_str()) != LUA_OK) { TraceLog(LOG_ERROR, "RJ: erro no Lua: %s", lua_tostring(L, -1)); lua_pop(L, 1); return false; }
   lua_getglobal(L, "missoes");
   nMissoes = lua_istable(L, -1) ? int(lua_rawlen(L, -1)) : 0;
   lua_pop(L, 1);
@@ -68,7 +68,7 @@ bool Missions::load(const std::string &path) {
 
 void Missions::marcar(int m, Estado e) {
   if (m < 0 || m >= int(estados.size()) || estados[std::size_t(m)] == e) return;
-  TraceLog(LOG_INFO, "ATJ: missao %d/%d: %s -> %s", m + 1, nMissoes, nomeEstado(estados[std::size_t(m)]), nomeEstado(e));
+  TraceLog(LOG_INFO, "RJ: missao %d/%d: %s -> %s", m + 1, nMissoes, nomeEstado(estados[std::size_t(m)]), nomeEstado(e));
   estados[std::size_t(m)] = e;
 }
 
@@ -111,7 +111,7 @@ void Missions::diario(int m, std::string &tituloM, std::string &resumo) {
   lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, m + 1);
   lua_getfield(L, -1, "titulo"); if (lua_isstring(L, -1)) tituloM = lua_tostring(L, -1); lua_pop(L, 1);
   lua_getfield(L, -1, "diario");
-  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "ATJ: erro no Lua (diario): %s", lua_tostring(L, -1));
+  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "RJ: erro no Lua (diario): %s", lua_tostring(L, -1));
   else if (lua_isstring(L, -1)) resumo = lua_tostring(L, -1);
   lua_pop(L, 3);
 }
@@ -119,7 +119,7 @@ void Missions::diario(int m, std::string &tituloM, std::string &resumo) {
 bool Missions::vale(int etapa) {
   lua_getglobal(L, "missoes"); lua_rawgeti(L, -1, mi + 1); lua_getfield(L, -1, "etapas"); lua_rawgeti(L, -1, etapa + 1); lua_getfield(L, -1, "se");
   bool v = true;
-  if (lua_isfunction(L, -1)) { if (lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "ATJ: erro no Lua (se): %s", lua_tostring(L, -1)); else v = lua_toboolean(L, -1); }
+  if (lua_isfunction(L, -1)) { if (lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "RJ: erro no Lua (se): %s", lua_tostring(L, -1)); else v = lua_toboolean(L, -1); }
   lua_pop(L, 5);
   return v;
 }
@@ -160,13 +160,13 @@ static int veiculoDe(const std::string &s) {
   constexpr struct { const char *nome; CarType t; } V[] = {{"sedan", CarType::SEDAN}, {"hatch", CarType::HATCH}, {"picape", CarType::PICAPE}, {"taxi", CarType::TAXI}, {"esportivo", CarType::ESPORTIVO},
     {"suv", CarType::SUV}, {"furgao", CarType::FURGAO}, {"caminhao", CarType::CAMINHAO}, {"moto", CarType::MOTO}, {"trator", CarType::TRATOR}};
   for (const auto &v : V) if (s == v.nome) return int(v.t);
-  if (!s.empty()) TraceLog(LOG_WARNING, "ATJ: veiculo desconhecido no roteiro: %s", s.c_str());
+  if (!s.empty()) TraceLog(LOG_WARNING, "RJ: veiculo desconhecido no roteiro: %s", s.c_str());
   return -1;
 }
 
 void Missions::campo(const char *nome) {
   lua_getfield(L, -1, nome);
-  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua (missao %d, %s): %s", mi + 1, nome, lua_tostring(L, -1)); lua_pop(L, 1); lua_pushnil(L); }
+  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) { TraceLog(LOG_ERROR, "RJ: erro no Lua (missao %d, %s): %s", mi + 1, nome, lua_tostring(L, -1)); lua_pop(L, 1); lua_pushnil(L); }
 }
 
 // lista de falas {{"quem", "texto", "gesto"}, ...} da etapa no topo da pilha (quem = id do personagem ou "andre")
@@ -178,7 +178,7 @@ void Missions::lerFalas(const char *nome, std::vector<Fala> &v) {
       auto s = [&](int k) { lua_rawgeti(L, -1, k); std::string r = lua_isstring(L, -1) ? lua_tostring(L, -1) : ""; lua_pop(L, 1); return r; };
       Fala f; const std::string quem = s(1);
       f.quem = personagem(quem); f.texto = s(2); f.clipe = int(Multidao::clipePorNome(s(3).c_str()));
-      if (f.quem < 0 && quem != "andre") TraceLog(LOG_WARNING, "ATJ: missao %d: personagem desconhecido '%s'", mi + 1, quem.c_str());
+      if (f.quem < 0 && quem != "andre") TraceLog(LOG_WARNING, "RJ: missao %d: personagem desconhecido '%s'", mi + 1, quem.c_str());
       v.push_back(std::move(f));
     }
     lua_pop(L, 1);
@@ -219,7 +219,7 @@ void Missions::lerEtapa() {
     campo("juntos"); // quem só está ali, sem fala
     if (lua_istable(L, -1)) for (int i = 1; i <= int(lua_rawlen(L, -1)); ++i) {
       lua_rawgeti(L, -1, i); const int q = lua_isstring(L, -1) ? personagem(lua_tostring(L, -1)) : -1; lua_pop(L, 1);
-      if (q < 0) TraceLog(LOG_WARNING, "ATJ: missao %d: personagem desconhecido em `juntos`", mi + 1);
+      if (q < 0) TraceLog(LOG_WARNING, "RJ: missao %d: personagem desconhecido em `juntos`", mi + 1);
       else if (std::find(cur.presentes.begin(), cur.presentes.end(), q) == cur.presentes.end()) cur.presentes.push_back(q);
     }
     lua_pop(L, 1);
@@ -248,7 +248,7 @@ void Missions::callLua(const char *fn, const char *ev, float a, float b) {
   if (lua_isfunction(L, -1)) {
     int na = 0;
     if (ev) { lua_pushstring(L, ev); lua_pushnumber(L, a); lua_pushnumber(L, b); na = 3; }
-    if (lua_pcall(L, na, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua (%s): %s", fn, lua_tostring(L, -1)); lua_pop(L, 1); }
+    if (lua_pcall(L, na, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "RJ: erro no Lua (%s): %s", fn, lua_tostring(L, -1)); lua_pop(L, 1); }
     lua_pop(L, 2);
   } else lua_pop(L, 3);
 }
@@ -261,7 +261,7 @@ void Missions::startMissao(MissionCmd &cmd, EventBus<> &bus) {
   lua_getfield(L, -1, "titulo"); tit = lua_isstring(L, -1) ? lua_tostring(L, -1) : "Missao"; lua_pop(L, 1);
   lua_getfield(L, -1, "chuva"); chuvaMissao = lua_isnumber(L, -1) ? std::clamp(float(lua_tonumber(L, -1)), 0.f, 1.f) : -1.f; lua_pop(L, 1);
   lua_getfield(L, -1, "ligacao");
-  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "ATJ: erro no Lua (ligacao): %s", lua_tostring(L, -1)); // muda conforme as decisões
+  if (lua_isfunction(L, -1) && lua_pcall(L, 0, 1, 0) != LUA_OK) TraceLog(LOG_ERROR, "RJ: erro no Lua (ligacao): %s", lua_tostring(L, -1)); // muda conforme as decisões
   if (lua_istable(L, -1)) { lua_getfield(L, -1, "de"); ligDe = lua_tostring(L, -1); lua_pop(L, 1); lua_getfield(L, -1, "texto"); ligTx = lua_tostring(L, -1); lua_pop(L, 1); ligacaoT = 8; }
   lua_pop(L, 3);
   callLua("ao_iniciar");
@@ -318,7 +318,7 @@ void Missions::falhar(const char *motivo, EventBus<> &bus) {
   falha = motivo; falhou = false; ++falhas;
   std::snprintf(objBuf, sizeof objBuf, "FALHOU: %s · voltando ao último ponto", motivo);
   bus.push({Ev::MissaoFalhou, float(mi)});
-  TraceLog(LOG_INFO, "ATJ: missao %d falhou: %s", mi + 1, motivo);
+  TraceLog(LOG_INFO, "RJ: missao %d falhou: %s", mi + 1, motivo);
   conversa.parar(); legendas.parar(); passageiro = retorno.passageiro; item = retorno.item;
   pausa = 4; voltar = limpar = true;
 }
@@ -335,7 +335,7 @@ void Missions::onEvent(const Event &e, MissionCmd &cmd) {
   if (ev && iniciada) callLua("ao_evento", ev, e.a, e.b);
 }
 
-const char *Missions::titulo() const { return fim ? "FIM - Auto Theft Jundiai" : tit.c_str(); }
+const char *Missions::titulo() const { return fim ? "FIM - Resenha Jundiai" : tit.c_str(); }
 
 bool Missions::marcador(float &x, float &z) const {
   if (!iniciada || pausa > 0) return false;
@@ -548,7 +548,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str());
     if (c.tecla >= 1 && c.tecla <= int(cur.opcoes.size())) {
       lua_getglobal(L, "__escolher"); lua_pushinteger(L, mi + 1); lua_pushinteger(L, si + 1); lua_pushinteger(L, c.tecla);
-      if (lua_pcall(L, 3, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "ATJ: erro no Lua (__escolher): %s", lua_tostring(L, -1)); lua_pop(L, 1); }
+      if (lua_pcall(L, 3, 0, 0) != LUA_OK) { TraceLog(LOG_ERROR, "RJ: erro no Lua (__escolher): %s", lua_tostring(L, -1)); lua_pop(L, 1); }
       lerDecisoes();
       concluirEtapa(cmd, bus);
     }

@@ -2,7 +2,7 @@
 #include "raylib.h"
 #include <cmath>
 /**
- * "timecyc" no estilo San Andreas (porte de src/render/Timecyc.js): cores por hora, misturadas linearmente.
+ * "timecyc" por hora do dia (porte de src/render/Timecyc.js): cores por hora, misturadas linearmente.
  * Dá ao shader do mundo a cor do céu, do horizonte/névoa, do sol e da luz ambiente (céu e chão).
  * Só aritmética: pode rodar todo quadro sem alocar.
  */

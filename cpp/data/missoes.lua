@@ -1,4 +1,4 @@
--- Missões de Auto Theft Jundiaí (versão C++).
+-- Missões de Resenha Jundiaí (versão C++).
 --
 -- Cada ETAPA é um dado: { tipo = ..., parâmetros }. O motor em C++ confere a condição a cada quadro (sem chamar o
 -- Lua, sem alocar). O Lua só roda nas transições e nos EVENTOS (batida, atropelamento, prisão), pelas funções
@@ -43,8 +43,8 @@
 -- Objetos: maleta, sacola, caixa_uva, envelope, marmita, nota, agua, amostra, vitral, mapa, lona, contrato, gravador, chave.
 -- Qualquer texto, número ou lista de falas pode ser uma função, chamada quando a etapa começa (muda conforme as decisões).
 -- `chuva = 0..1` na missão fecha o tempo enquanto ela durar.
--- Lugares: os ids do Guia (src/map/LugaresJundiai.json) ou os pontos de jogo "caixa" (caixa do Bela Vinha),
--- "dom" (porta do Dom), "casa" (onde o André começa) e "aeroporto" (porta do terminal). A POSIÇÃO vem dos dados do mapa em tempo de execução.
+-- Lugares: os ids do Guia (src/map/LugaresJundiai.json) ou os pontos de jogo "caixa" (caixa do Empório da Resenha),
+-- "dom" (porta do Empório), "casa" (onde o André começa) e "aeroporto" (porta do terminal). A POSIÇÃO vem dos dados do mapa em tempo de execução.
 --
 -- A história nasceu das 8 missões do jogo web e cresceu: 50 missões (docs/roteiro-50-missoes.md) com personagens em 3D. O jogo salvo guarda o `id`
 -- da missão; `ordem_antiga` converte os salvos de antes (que só tinham o número).
@@ -120,15 +120,15 @@ end
 
 missoes = {
   {
-    id = "compras_no_dom", titulo = "Compras no Bela Vinha", recompensa = 40,
-    diario = "Fiz as compras da mãe no Bela Vinha. Ela disse que o Zé andava me procurando, com cara de quem aprontou.",
-    ligacao = { de = "Mãe", texto = "André, passa no Bela Vinha aqui na Rua do Retiro e compra pão, leite e café, por favor! Eu te espero na rua de baixo." },
+    id = "compras_no_dom", titulo = "Compras no Empório da Resenha", recompensa = 40,
+    diario = "Fiz as compras da mãe no Empório da Resenha. Ela disse que o Zé andava me procurando, com cara de quem aprontou.",
+    ligacao = { de = "Mãe", texto = "André, passa no Empório da Resenha aqui na Rua do Retiro e compra pão, leite e café, por favor! Eu te espero na rua de baixo." },
     etapas = {
-      { tipo = "comprar", lugar = "caixa", custo = 30.30, da = "sacola", texto = "Entre no Bela Vinha, pegue as compras e pague no caixa" },
+      { tipo = "comprar", lugar = "caixa", custo = 30.30, da = "sacola", texto = "Entre no Empório da Resenha, pegue as compras e pague no caixa" },
       { tipo = "falar", com = "mae", distancia = 140, tira = true, texto = "Leve a sacola até a sua mãe",
         falas = {
           { "mae", "Até que enfim, filho! Achei que tinha ido buscar o café lá na roça.", "acenar" },
-          { "andre", "Fila no caixa, mãe. O Bela Vinha tava cheio." },
+          { "andre", "Fila no caixa, mãe. O Empório da Resenha tava cheio." },
           { "mae", "Pão quentinho... Você é um anjo. Ó, o Zé passou procurando você. Tava com uma cara de quem aprontou.", "apontar" },
           { "andre", "O Zé sempre tá com essa cara." },
           { "mae", "Juízo, hein! E não volta tarde.", "parado" },

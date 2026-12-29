@@ -37,13 +37,13 @@ export class ImportantPlaces {
     if (!this._c) { const [x, z] = this.g.proj.toXZ(CENTRO_JUNDIAI.lon, CENTRO_JUNDIAI.lat); this._c = { x, z }; }
     for (; this._seen < P.length; this._seen++) {
       const p = P[this._seen];
-      if (!p.name) continue;
+      if (!p.real) continue;
       for (const l of LUGARES) {
-        if (!l.re.test(p.name)) continue;
+        if (!l.re.test(p.real)) continue;
         const dc = hyp(p.x - this._c.x, p.z - this._c.z);
         if ((l.raio_km && dc > l.raio_km * 1000) || (l.raio_min_km && dc < l.raio_min_km * 1000)) continue; // homônimo fora da faixa (dado errado)
         const cur = this.pos.get(l.id);
-        if (!cur || cur.fonte !== 'mapa' || p.name.length < cur.nomeLen) this.pos.set(l.id, { x: p.x, z: p.z, fonte: 'mapa', nomeLen: p.name.length, nomeMapa: p.name });
+        if (!cur || cur.fonte !== 'mapa' || p.real.length < cur.nomeLen) this.pos.set(l.id, { x: p.x, z: p.z, fonte: 'mapa', nomeLen: p.real.length, nomeMapa: l.nome });
       }
     }
   }

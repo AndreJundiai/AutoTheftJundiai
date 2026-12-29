@@ -1,5 +1,5 @@
-# Versão C++ (cpp/): compila, roda os testes e publica as versões de PC (Linux e Windows) e Android (APK) na Release cpp-vN.
-name: C++
+# O jogo (cpp/): compila, roda os testes e publica as versões de PC (Linux e Windows) e Android (APK) na Release cpp-vN.
+name: Resenha Jundiaí
 
 on:
   push:
@@ -84,17 +84,16 @@ jobs:
           docker run --rm -v "$PWD:$PWD:ro" -w /tmp atj-debian11 bash "$PWD/cpp/linux/testar.sh" "$PWD/cpp/build-linux/atj"
       - name: Empacotar
         run: |
-          mkdir -p pacote/AutoTheftJundiai/assets/models
-          cp cpp/build-linux/atj pacote/AutoTheftJundiai/
-          cp -r public/models/nathan public/models/pessoas cpp/data/models/carros cpp/data/models/rua pacote/AutoTheftJundiai/assets/models/
-          cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json cpp/data/mapa.json cpp/data/economia.json cpp/data/visual.json cpp/data/igreja.json cpp/data/shoppings.json cpp/data/aeroporto.json cpp/data/celular.json cpp/data/viagem.json pacote/AutoTheftJundiai/assets/
-          cp -r cpp/data/fonts cpp/data/fofoca cpp/data/materiais cpp/data/radio cpp/data/cidades cpp/data/efeitos cpp/data/cinema pacote/AutoTheftJundiai/assets/
-          mkdir -p pacote/AutoTheftJundiai/assets/video && cp cpp/data/video/abertura.mpg pacote/AutoTheftJundiai/assets/video/
-          tar -C pacote -czf AutoTheftJundiai-cpp-linux.tar.gz AutoTheftJundiai
+          mkdir -p pacote/ResenhaAutoJundiai/assets/models
+          cp cpp/build-linux/atj pacote/ResenhaAutoJundiai/ResenhaJundiai
+          cp -r public/models/nathan public/models/pessoas cpp/data/models/carros cpp/data/models/rua pacote/ResenhaAutoJundiai/assets/models/
+          cp src/map/LugaresJundiai.json src/map/interiores.json src/map/parques.json src/npcs/profissoes.json cpp/data/missoes.lua cpp/data/noticias.json cpp/data/mapa.json cpp/data/economia.json cpp/data/visual.json cpp/data/igreja.json cpp/data/shoppings.json cpp/data/aeroporto.json cpp/data/celular.json cpp/data/viagem.json pacote/ResenhaAutoJundiai/assets/
+          cp -r cpp/data/fonts cpp/data/fofoca cpp/data/materiais cpp/data/radio cpp/data/cidades cpp/data/efeitos cpp/data/textos cpp/data/cinema pacote/ResenhaAutoJundiai/assets/
+          tar -C pacote -czf ResenhaAutoJundiai-linux.tar.gz ResenhaAutoJundiai
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: AutoTheftJundiai-cpp-linux.tar.gz
+          path: ResenhaAutoJundiai-linux.tar.gz
 
   windows:
     runs-on: windows-latest
@@ -112,9 +111,9 @@ jobs:
       - name: Empacotar
         shell: pwsh
         run: |
-          $d = "pacote/AutoTheftJundiai"
+          $d = "pacote/ResenhaAutoJundiai"
           New-Item -ItemType Directory -Force "$d/assets/models" | Out-Null
-          Copy-Item cpp/build/Release/*.exe, cpp/build/Release/*.dll $d
+          Copy-Item cpp/build/Release/*.dll $d; Copy-Item cpp/build/Release/atj.exe "$d/ResenhaJundiai.exe"
           Copy-Item -Recurse public/models/nathan "$d/assets/models/"
           Copy-Item -Recurse public/models/pessoas "$d/assets/models/"
           Copy-Item -Recurse cpp/data/models/carros "$d/assets/models/"
@@ -123,13 +122,12 @@ jobs:
           Copy-Item -Recurse cpp/data/fonts "$d/assets/"
           Copy-Item -Recurse cpp/data/fofoca "$d/assets/"
           Copy-Item -Recurse cpp/data/materiais "$d/assets/"
-          Copy-Item -Recurse cpp/data/radio, cpp/data/cidades, cpp/data/efeitos, cpp/data/cinema "$d/assets/"
-          New-Item -ItemType Directory -Force "$d/assets/video" | Out-Null; Copy-Item cpp/data/video/abertura.mpg "$d/assets/video/"
-          Compress-Archive -Path $d -DestinationPath AutoTheftJundiai-cpp-windows.zip
+          Copy-Item -Recurse cpp/data/radio, cpp/data/cidades, cpp/data/efeitos, cpp/data/textos, cpp/data/cinema "$d/assets/"
+          Compress-Archive -Path $d -DestinationPath ResenhaAutoJundiai-windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: AutoTheftJundiai-cpp-windows.zip
+          path: ResenhaAutoJundiai-windows.zip
 
   android:
     runs-on: ubuntu-24.04
@@ -165,11 +163,11 @@ jobs:
             { echo "KS=$RUNNER_TEMP/debug.keystore"; echo "KS_ALIAS=androiddebugkey"; echo "KS_PASS=android"; } >> "$GITHUB_ENV"
           fi
       - name: Empacotar o APK
-        run: bash cpp/android/empacotar.sh cpp/build-android-arm64-v8a/libatj.so AutoTheftJundiai-cpp.apk ${{ github.run_number }} cpp/build-android-armeabi-v7a/libatj.so
+        run: bash cpp/android/empacotar.sh cpp/build-android-arm64-v8a/libatj.so ResenhaAutoJundiai.apk ${{ github.run_number }} cpp/build-android-armeabi-v7a/libatj.so
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: AutoTheftJundiai-cpp.apk
+          path: ResenhaAutoJundiai.apk
 
   # O APK sai primeiro (pedido do dono: navegador e celular na frente): a Release não espera o PC nem os testes de lógica.
   release:
@@ -184,8 +182,8 @@ jobs:
         run: |
           gh release create "cpp-v${{ github.run_number }}" android/*.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" \
-            --title "Auto Theft Jundiaí C++ v${{ github.run_number }}" \
-            --notes "Versão C++ (raylib + Jolt + Lua) para PC e Android. Android: baixe o AutoTheftJundiai-cpp.apk no celular e instale (permita fontes desconhecidas; Android 8 ou mais novo, 32 ou 64 bits, com OpenGL ES 3.0). Linux (Debian 11, Ubuntu 20.04 ou mais novo, 64 bits): extraia e rode ./atj (precisa de libcurl4). Windows: extraia o zip e rode atj.exe. Na 1ª vez o mapa de Jundiaí é baixado da internet (Overture + relevo) e fica em cache."
+            --title "Resenha Jundiaí ${{ github.run_number }}" \
+            --notes "Android 8 ou mais novo: baixe o ResenhaAutoJundiai.apk e instale (o celular pede para permitir a instalação). Windows: extraia o zip e abra ResenhaJundiai.exe. Linux: extraia e abra ResenhaJundiai. Na primeira vez o jogo baixa o mapa de Jundiaí da internet. Mapa © colaboradores do OpenStreetMap e Overture Maps."
 
   # Os arquivos de PC entram na mesma Release quando ficam prontos.
   release-pc:

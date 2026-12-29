@@ -39,7 +39,7 @@ export class Jobs {
     return true;
   }
 
-  // só depois da primeira missão (compras no Dom), e não durante prisão/desmaio
+  // só depois da primeira missão (compras no Empório), e não durante prisão/desmaio
   update(dt) {
     const g = this.g;
     if (g.missions.i < 1 || g.dead) { this.beacon.hide(); return; }

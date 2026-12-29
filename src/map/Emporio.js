@@ -109,7 +109,7 @@ function meterUV(g, scale = 1) {
   return g;
 }
 
-export class DomOlivio {
+export class Emporio {
   /**
    * @param game   o jogo (cena, física, grafo)
    * @param origin { x, z, h } — centro da fachada da frente no mundo e o giro (local +z = para a rua)
@@ -135,7 +135,7 @@ export class DomOlivio {
 
   /** Ponto local → mundo. */
   W(lx, lz) { return { x: this.o.x + lx * this.c + lz * this.s, z: this.o.z - lx * this.s + lz * this.c }; }
-  /** Retângulo (mundo) que o Dom ocupa com os estacionamentos: os prédios genéricos do mapa saem daí. */
+  /** Retângulo (mundo) que o Empório ocupa com os estacionamentos: os prédios genéricos do mapa saem daí. */
   static footprint(o) { const { W, D, LOT } = DOM; return { cx: o.x - (D / 2 - 4) * Math.sin(o.h), cz: o.z - (D / 2 - 4) * Math.cos(o.h), c: Math.cos(o.h), s: Math.sin(o.h), hw: W / 2 + LOT + 2, hd: D / 2 + 8 }; }
 
   _add(geos, mat, { cast = true, receive = true, parent = this.group } = {}) {
@@ -308,7 +308,7 @@ export class DomOlivio {
     this.counter = this.checkouts[0]; // primeiro caixa: onde o André paga (missão 1)
   }
 
-  // funcionários (uniforme vermelho do Dom) e clientes com carrinho pelos corredores
+  // funcionários (uniforme vermelho do Empório) e clientes com carrinho pelos corredores
   _people() {
     this.staff = [];
     this.shoppers = [];

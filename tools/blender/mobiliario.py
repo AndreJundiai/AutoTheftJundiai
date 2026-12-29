@@ -400,7 +400,7 @@ PECAS_RUA = {f.__name__: f for f in (banco, lixeira, orelhao, hidrante, placa_pa
 
 
 def grava(saida, nome, malhas):
-    g = Glb('Auto Theft Jundiai: tools/blender/mobiliario.py')
+    g = Glb('Resenha Jundiai: tools/blender/mobiliario.py')
     g.material('rua')
     conta = []
     for n, (bm, L), ao in malhas:

@@ -8,7 +8,7 @@ import { Projection } from '../map/Projection.js';
 import { WorldStreamer } from '../map/WorldStreamer.js';
 import { uniforms, groundMaterial, warmupMaterials, setWaterEnvMap } from '../map/WorldBuilder.js';
 import { Landmarks } from '../map/Landmarks.js';
-import { DomOlivio, DOM } from '../map/DomOlivio.js';
+import { Emporio, DOM } from '../map/Emporio.js';
 import { Particles } from '../render/Particles.js';
 import { setAnisotropy, signTexture } from '../render/ProceduralTextures.js';
 import { loadTerrain, heightAt, TerrainGround, flattenArea } from '../render/Terrain.js';
@@ -78,8 +78,8 @@ export class Game {
       $p.textContent = pct.toFixed(0) + '%';
       $s.textContent = sub;
     };
-    // ponto de partida: Dom Olívio, na Rua do Retiro (procurado uma vez e salvo)
-    status('Procurando o Dom Olívio na Rua do Retiro...', 1);
+    // ponto de partida: Empório da Resenha, na Rua do Retiro (procurado uma vez e salvo)
+    status('Procurando o Empório da Resenha na Rua do Retiro...', 1);
     let sp = getSpawnOverride();
     if (!sp) {
       const g = await geocode(START.queries);
@@ -156,7 +156,7 @@ export class Game {
     this.hud = new HUD(this.proj);
     this.input = new Input(canvas);
     if (isTouchDevice()) this.touch = new TouchControls(this.input, this);
-    status('Montando o Empório Dom Olívio...', 93);
+    status('Montando o Empório da Resenha...', 93);
     await this._findDom();
     this.spawnPoint = this.dom.spawn;
     this.player = new Player(this.scene, this.phys, this.spawnPoint.x, this.spawnPoint.z);
@@ -164,7 +164,7 @@ export class Game {
     this.rig.heightAt = heightAt; // a câmera sobe e desce com o terreno
     this.heightAt = heightAt; // console e testes
     this.parked = [];
-    const myCar = (this.myCar = new Vehicle(0xc81e1e)); // o carro do André, parado na rua do Dom
+    const myCar = (this.myCar = new Vehicle(0xc81e1e)); // o carro do André, parado na rua do Empório
     this.placeOnRoad(myCar, this._nearestOnStreet(this.dom.x, this.dom.z, START.street, 6));
     this.scene.add(myCar.mesh);
     this.parked.push(myCar);
@@ -178,7 +178,7 @@ export class Game {
     this.particles.resize(innerHeight, this.camera.fov);
     this.landmarks = new Landmarks(this);
     this.landmarks.scan();
-    this.crowd = new CrowdRenderer(this.scene, CONFIG.maxPeds + 32); // + funcionários e clientes do Dom + NPCs com nome
+    this.crowd = new CrowdRenderer(this.scene, CONFIG.maxPeds + 32); // + funcionários e clientes do Empório + NPCs com nome
     this.realCrowd = new RealCrowd(this.scene);
     this.npc = new NPCController(this.scene, this.pedGraph, CONFIG.maxPeds);
     this.traffic = new TrafficController(this.scene, this.carGraph, { count: CONFIG.maxTraffic, police: CONFIG.police });
@@ -221,7 +221,7 @@ export class Game {
     // PC: soltar o mouse (Esc) durante o jogo abre a pausa
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !this.paused && !this.touch) this.pause.show(); });
     if (this.source === 'fallback') this.hud.toast('Sem acesso ao mapa — usando cidade de teste', '#ffb347');
-    else if (this.spawnInfo.notFound) this.hud.toast('Não achei o Dom Olívio na internet — começando no centro', '#ffb347');
+    else if (this.spawnInfo.notFound) this.hud.toast('Não achei o Empório da Resenha na internet — começando no centro', '#ffb347');
     this.frameTimer = new THREE.Clock();
     r.setAnimationLoop(() => this._frame());
     window.game = this; // útil para depurar no console
@@ -229,7 +229,7 @@ export class Game {
     window.Vehicle.drive = driveArcade; // usado pelo teste de passo fixo
   }
 
-  // Iluminação estilo San Andreas: cores do "timecyc" pela hora, névoa densa, sem PBR.
+  // Iluminação retrô: cores do "timecyc" pela hora, névoa densa, sem PBR.
   // JOGAR na abertura: libera o jogo e repete a ligação da missão atual (ela tocou atrás do título)
   play(save = null) {
     this.paused = false;
@@ -367,17 +367,17 @@ export class Game {
     this.haze = !tc.night && this.hour >= 10 && this.hour <= 16 ? 1 : 0; // ondulação de calor em dia de sol
   }
 
-  // Localiza o Dom Olívio nos comércios do mapa (ou usa o ponto achado pela busca) e ergue o prédio
-  // modelado (DomOlivio.js) de frente para a rua: terreno nivelado, prédios genéricos do mapa retirados
+  // Localiza o Empório da Resenha nos comércios do mapa (ou usa o ponto achado pela busca) e ergue o prédio
+  // modelado (Emporio.js) de frente para a rua: terreno nivelado, prédios genéricos do mapa retirados
   // dali e os blocos em volta reconstruídos (tudo atrás da tela de título).
   async _findDom() {
-    let shop = this.streamer.places.find((p) => START.name.test(p.name) && !/shopping/i.test(p.name));
-    if (!shop && START.lat) { const [sx, sz] = this.proj.toXZ(START.lon, START.lat); shop = { x: sx, z: sz, name: 'Dom Olívio', far: true }; }
+    let shop = this.streamer.places.find((p) => START.name.test(p.real) && !/shopping/i.test(p.real));
+    if (!shop && START.lat) { const [sx, sz] = this.proj.toXZ(START.lon, START.lat); shop = { x: sx, z: sz, name: 'Empório da Resenha', far: true }; }
     const x = shop ? shop.x : 0, z = shop ? shop.z : 0;
     // começou longe da loja (?lat=&lon= em outro bairro): não ergue o prédio no lugar errado; a missão aponta para lá
     if (shop?.far && hyp(x, z) > 600) {
       const n0 = this.pedGraph.nearest(0, 0), door = this._sidewalk(n0);
-      this.dom = { name: 'Dom Olívio', x, z, found: false, spawn: { x: door.x, z: door.z }, door: { x, z } };
+      this.dom = { name: 'Empório da Resenha', x, z, found: false, spawn: { x: door.x, z: door.z }, door: { x, z } };
       return;
     }
     const n = this._nearestOnStreet(x, z, START.street);
@@ -408,12 +408,12 @@ export class Game {
       if (k < best) { best = k; origin = o; }
       if (k === 0) break;
     }
-    const R = DomOlivio.footprint(origin);
+    const R = Emporio.footprint(origin);
     flattenArea(R); // terraplenagem: a loja fica no plano
-    await this.streamer.excludeArea(R); // sem prédio genérico do mapa em cima do Dom
-    this.domModel = new DomOlivio(this, origin);
+    await this.streamer.excludeArea(R); // sem prédio genérico do mapa em cima do Empório
+    this.domModel = new Emporio(this, origin);
     const c = this.domModel.counterWorld;
-    this.dom = { name: shop?.name || 'Dom Olívio', x: c.x, z: c.z, found: !!shop, spawn: this.domModel.spawnWorld, door: this.domModel.doorWorld };
+    this.dom = { name: shop?.name || 'Empório da Resenha', x: c.x, z: c.z, found: !!shop, spawn: this.domModel.spawnWorld, door: this.domModel.doorWorld };
   }
 
   // Nó de rua mais perto de (x,z), dando preferência a ruas cujo nome bate com `street` (Rua do Retiro).
@@ -552,7 +552,7 @@ export class Game {
     this.hud.toast(text, '#ff3030');
   }
 
-  // lanche no Dom Olívio depois da primeira missão
+  // lanche no Empório da Resenha depois da primeira missão
   _domNear() { return this.missions.i >= 1 && !this.player.vehicle && hyp(this.player.pos.x - this.dom.x, this.player.pos.z - this.dom.z) < 3.5; }
   _domSnackPrompt() { return this._domNear() ? `[E] Lanche no ${this.dom.name} (R$ 12,00)` : ''; }
   _domSnack() {
@@ -561,7 +561,7 @@ export class Game {
     if (P.money < 12) { this.hud.toast('Dinheiro insuficiente', '#ff5050'); return true; }
     P.money -= 12; P.health = Math.min(100, P.health + 30);
     this.sound.cash();
-    this.hud.toast('Coxinha e café no Dom! +30 de vida — R$ 12,00', '#7dff7d');
+    this.hud.toast('Coxinha e café no Empório! +30 de vida — R$ 12,00', '#7dff7d');
     return true;
   }
 

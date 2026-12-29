@@ -1,18 +1,9 @@
 {
-  "_sobre": "Notícias reais de Jundiaí que viram cenas no jogo (live/Noticias). Só tipo + lugar + manchete; nomes de pessoas não são usados. Fontes públicas em tempo real; dá para acrescentar mais aqui sem mexer no código. Notícias com vítimas fatais ou crimes contra pessoas (lista 'excluir') ficam de fora por respeito às vítimas.",
+  "_sobre": "Notícias INVENTADAS que viram cenas na cidade (live/Noticias): 'proprias' tem tipo e manchete, e o dia escolhe quais. 'fontes' está vazio de propósito: as manchetes de jornais são dos jornais, e o uso comercial precisa de autorização de cada um. Sem 'geocodificar', a cena acontece perto do Centro.",
   "atualizarMinutos": 10,
   "idadeMaximaHoras": 48,
-  "maxEventos": 8,
-  "fontes": [
-    {
-      "nome": "Google Notícias",
-      "url": "https://news.google.com/rss/search?q=Jundia%C3%AD+(acidente+OR+batida+OR+roubo+OR+assalto+OR+furto+OR+tr%C3%A2nsito+OR+congestionamento+OR+inc%C3%AAndio+OR+alagamento+OR+pol%C3%ADcia)+when:2d&hl=pt-BR&gl=BR&ceid=BR:pt-419"
-    },
-    {
-      "nome": "g1 Campinas e região",
-      "url": "https://g1.globo.com/rss/g1/sp/campinas-regiao/"
-    }
-  ],
+  "maxEventos": 6,
+  "fontes": [],
   "cidade": [
     "jundiaí",
     "jundiai",
@@ -146,21 +137,56 @@
     "parque",
     "centro"
   ],
-  "geocodificar": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&viewbox=-47.05,-23.05,-46.75,-23.35&bounded=1&q=",
-  "lugaresPorPalavra": {
-    "_sobre": "Quando a manchete não cita rua, palavras que apontam um lugar conhecido de Jundiaí (usado antes do 'local aproximado').",
-    "anhanguera": "Rodovia Anhanguera",
-    "bandeirantes": "Rodovia dos Bandeirantes",
-    "rodovia": "Rodovia Anhanguera",
-    "dom gabriel": "Rodovia Dom Gabriel Paulino Bueno Couto",
-    "serra do japi": "Serra do Japi",
-    "rodoviária": "Terminal Rodoviário de Jundiaí",
-    "estação": "Estação Jundiaí",
-    "comércio": "Rua Barão de Jundiaí",
-    "centro": "Centro",
-    "shopping": "Maxi Shopping Jundiaí",
-    "hospital": "Hospital São Vicente de Paulo",
-    "terminal": "Terminal Vila Arens",
-    "parque da cidade": "Parque da Cidade"
-  }
+  "geocodificar": "",
+  "lugaresPorPalavra": {},
+  "proprias": [
+    {
+      "tipo": "acidente",
+      "titulo": "Batida leve entre dois carros para o cruzamento"
+    },
+    {
+      "tipo": "transito",
+      "titulo": "Obra na calçada deixa o trânsito lento"
+    },
+    {
+      "tipo": "roubo",
+      "titulo": "Polícia procura suspeito de levar um carrinho de feira"
+    },
+    {
+      "tipo": "alagamento",
+      "titulo": "Bueiro entupido alaga a esquina"
+    },
+    {
+      "tipo": "incendio",
+      "titulo": "Panela esquecida chama os bombeiros"
+    },
+    {
+      "tipo": "acidente",
+      "titulo": "Moto derrapa e o piloto levanta sozinho"
+    },
+    {
+      "tipo": "transito",
+      "titulo": "Caminhão de mudança entala na rua estreita"
+    },
+    {
+      "tipo": "roubo",
+      "titulo": "Vizinhos cercam ladrão de botijão"
+    },
+    {
+      "tipo": "incendio",
+      "titulo": "Fumaça em lixeira assusta o comércio"
+    },
+    {
+      "tipo": "transito",
+      "titulo": "Semáforo apagado forma fila de carros"
+    },
+    {
+      "tipo": "alagamento",
+      "titulo": "Cano estourado vira chafariz no meio da rua"
+    },
+    {
+      "tipo": "acidente",
+      "titulo": "Carro sobe na calçada e derruba um cone"
+    }
+  ]
 }

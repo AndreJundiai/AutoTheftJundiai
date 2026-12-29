@@ -842,7 +842,7 @@ def gera(nome, q, saida):
         if k > 0:
             vg.add([v.index], min(1.0, k), 'REPLACE')
     famoso = not nome.startswith(('multidao', 'tipo_'))
-    g = Glb('Auto Theft Jundiai: tools/blender/pessoas.py; corpo MakeHuman/MPFB2 (CC0)')
+    g = Glb('Resenha Jundiai: tools/blender/pessoas.py; corpo MakeHuman/MPFB2 (CC0)')
     mat = g.material(nome, g.imagem(buf.getvalue(), 'image/jpeg'))
     J = J.astype(float)
     conta = []
@@ -938,7 +938,7 @@ def animacoes(saida):
             elif nome[:-2] == 'Mao':
                 A[i] = H.alinha(P[i] - J[i], Jv[i] - Jv[i - 1])
         esc = (J[13, 1] - J[15, 1]) / (Jv[13, 1] - Jv[15, 1])
-        g = Glb('Auto Theft Jundiai: tools/blender/pessoas.py; clipes Scitizia: pessoas (CC0)')
+        g = Glb('Resenha Jundiai: tools/blender/pessoas.py; clipes Scitizia: pessoas (CC0)')
         nos_esqueleto(g, J)
         g.g['animations'] = []
         sola = lambda Gx, Jx, i, c: [Gx[i][:3, :3] @ np.array([0, -Jx[i, 1], z]) + Gx[i][:3, 3] for z in c]

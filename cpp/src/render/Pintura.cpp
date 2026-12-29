@@ -91,7 +91,7 @@ bool Pintura::vestir(Texture2D &t, const std::string &glb, const std::string &ma
     if (im.width != t.width || im.height != t.height) ImageResize(&im, t.width, t.height); // aparelho modesto: a textura foi reduzida
     pintar(im, mp, e); Texture2D nova = LoadTextureFromImage(im); ok = nova.id != 0;
     if (ok) { GenTextureMipmaps(&nova); SetTextureFilter(nova, TEXTURE_FILTER_TRILINEAR); UnloadTexture(t); t = nova; }
-  } else TraceLog(LOG_WARNING, "ATJ: roupa: faltou a foto ou o mapa do personagem");
+  } else TraceLog(LOG_WARNING, "RJ: roupa: faltou a foto ou o mapa do personagem");
   if (im.data) UnloadImage(im);
   if (mp.data) UnloadImage(mp);
   return ok;

@@ -6,7 +6,7 @@ import android.view.WindowManager;
 import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
 
-// Auto Theft Jundiaí: tela cheia na horizontal, tela sempre acesa e som sem precisar de toque extra.
+// Resenha Jundiaí: tela cheia na horizontal, tela sempre acesa e som sem precisar de toque extra.
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {

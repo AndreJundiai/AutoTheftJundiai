@@ -6,7 +6,7 @@
 #include <cstdio>
 /**
  * TELA DE TÍTULO (porte de src/ui/TitleScreen.js + regras #title de src/ui/hud.css): céu de pôr do sol animado,
- * sol, serra e silhueta da cidade, rua com faróis passando, logo "AUTO THEFT / JUNDIAÍ" e o menu à direita
+ * sol, serra e silhueta da cidade, rua com faróis passando, o letreiro "RESENHA JUNDIAÍ" e o menu à direita
  * (JOGAR/CONTINUAR, NOVO JOGO, GRÁFICOS, SOM, CRÉDITOS). O mapa carrega por trás (barra embaixo); depois de
  * JOGAR num jogo novo, a introdução em cartelas.
  * Medidas no espaço lógico do HUD (W × H): no celular ~400 de altura, como os px de CSS do jogo JS; no PC, pixels.
@@ -16,12 +16,12 @@ namespace Titulo {
 
 enum class Acao { NADA, JOGAR, NOVO, QUALIDADE, SOM };
 
-inline const char *INTRO[4] = {"Jundiaí, interior de São Paulo.", "Rua do Retiro. Sete da manhã.", "André só queria comprar pão no Bela Vinha...",
+inline const char *INTRO[4] = {"Jundiaí, interior de São Paulo.", "Rua do Retiro. Sete da manhã.", "André só queria comprar pão no Empório da Resenha...",
                                "...mas a cidade tinha outros planos."};
 
 struct Estado {
   float t = 0;
-  bool creditos = false;
+  bool creditos = false; // a tela de créditos (ui/Creditos) está por cima: o menu espera
   int foco = 0;          // botão com o teclado
   int apertado = -1;     // botão sob o dedo
   // silhueta: prédios (x, largura, altura) no viewBox 1600×300 do JS
@@ -71,15 +71,9 @@ inline Menu menu(float W, float H, bool temSave) {
   return m;
 }
 
-/**
- * Um quadro da tela de título. progresso 0..1 e texto do carregamento; pronto = mapa carregado.
- * missaoSave < 0 = sem jogo salvo. Devolve a ação escolhida (JOGAR só quando pronto).
- */
-inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, float dt, float progresso, const char *texto, bool pronto,
-                   int missaoSave, const char *rotQual, const char *rotSom) {
-  e.t += dt; e.pronto = pronto;
+/** Céu, serra, cidade e rua com faróis (título e abertura). */
+inline void fundo(const Estado &e, float W, float H) {
   const float t = e.t;
-  const Font &FB = f.bold, &FR = f.reg;
   // ---- céu (gradiente de 4 cores; anima devagar, como o ttsky do CSS) ----
   const float a = 0.5f - 0.5f * std::cos(t * 3.14159f / 12.f);
   const Color c0 = mistura(hex(0x1b1640), hex(0x241a4e), a), c1 = hex(0x5a2a5e), c2 = mistura(hex(0xe0663a), hex(0xe8743c), a), c3 = hex(0xffb347);
@@ -123,23 +117,32 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
       DrawRectangleRounded({x + 23, y, 23, 8}, 1.f, 6, hex(0xfff3c0));
     }
   }
-  // ---- logo (girado -4°, com sombra colorida, como o CSS) ----
-  {
-    const float tA = lim(0.09f * W, 34, 110), tJ = lim(0.065f * W, 26, 82), tS = lim(0.018f * W, 12, 18);
-    const Vector2 o{0.06f * W, 0.09f * H};
-    const float rot = -4.f;
-    auto txt = [&](const Font &fo, const char *s, float dx, float dy, float tam, Color c, float esp) { DrawTextPro(fo, s, {o.x + dx, o.y + dy}, {0, 0}, rot, tam, esp, c); };
-    // AUTO THEFT: contorno escuro + sombra laranja + branco
-    const float yA = 0;
-    txt(FB, "AUTO THEFT", 0, yA + 6, tA, hex(0xe0663a), -2);
-    for (int k = 0; k < 8; ++k) { const float an = k * 0.785f; txt(FB, "AUTO THEFT", std::cos(an) * 2.f, yA + std::sin(an) * 2.f, tA, hex(0x1b1640), -2); }
-    txt(FB, "AUTO THEFT", 0, yA, tA, hex(0xfff2dc), -2);
-    // JUNDIAÍ: amarelo com sombra vermelha, letras espaçadas
-    const float yJ = yA + tA * 0.9f + 6;
-    txt(FB, "JUNDIAÍ", 0, yJ + 4, tJ, hex(0x8a1a1a), tJ * 0.32f);
-    txt(FB, "JUNDIAÍ", 0, yJ, tJ, hex(0xffd400), tJ * 0.32f);
-    txt(FR, "MUNDO ABERTO · RUAS REAIS DA CIDADE", 2, yJ + tJ + 10, tS, Color{255, 255, 255, 215}, tS * 0.2f);
-  }
+}
+
+/** Nome do jogo: um balão de conversa (resenha) com o cacho de uva de Jundiaí. `w`: largura do balão. */
+inline void logo(const Hud::Fontes &f, float x, float y, float w) {
+  const float h = w * 0.27f, r = w * 0.028f; const Color balao = hex(0xffc83d), tinta = hex(0x2a1650), sombra = hex(0x140a26, 120);
+  const auto forma = [&](float dx, float dy, Color c) { DrawRectangleRounded({x + dx, y + dy, w, h}, 0.55f, 14, c); Hud::tri({x + dx + w * 0.13f, y + dy + h * 0.9f}, {x + dx + w * 0.10f, y + dy + h * 1.34f}, {x + dx + w * 0.27f, y + dy + h * 0.9f}, c); };
+  forma(w * 0.012f, w * 0.016f, sombra); forma(0, 0, balao);
+  float tam = h * 0.78f; tam *= w * 0.84f / Hud::largura(f.bold, "RESENHA", tam); Hud::textoCentro(f.bold, "RESENHA", x + w * 0.5f, y + (h - tam) * 0.5f, tam, tinta);
+  float tj = h * 0.62f; const float ex = tj * 0.16f, lj = MeasureTextEx(f.bold, "JUNDIAÍ", tj, ex).x, xj = x + w * 0.31f, yj = y + h * 1.12f;
+  DrawTextEx(f.bold, "JUNDIAÍ", {xj + tj * 0.05f, yj + tj * 0.06f}, tj, ex, sombra); DrawTextEx(f.bold, "JUNDIAÍ", {xj, yj}, tj, ex, RAYWHITE);
+  const float ux = xj + lj + r * 2.6f, uy = yj + tj * 0.34f; // cacho: 3, 2 e 1 bagos e a folha
+  Hud::tri({ux + r * 1.9f, uy - r * 0.6f}, {ux + r * 3.6f, uy - r * 2.3f}, {ux + r * 1.2f, uy - r * 2.1f}, hex(0x6fbf4a));
+  for (int l = 0; l < 3; ++l) for (int k = 0; k < 3 - l; ++k) { const Vector2 c{ux + r * (1.7f * float(k) + 0.85f * float(l)), uy + r * 1.5f * float(l)}; DrawCircleV(c, r, hex(0x7b3fb5)); DrawCircleV({c.x - r * 0.3f, c.y - r * 0.3f}, r * 0.28f, hex(0xd9b8f5)); }
+}
+
+/**
+ * Um quadro da tela de título. progresso 0..1 e texto do carregamento; pronto = mapa carregado.
+ * missaoSave < 0 = sem jogo salvo. Devolve a ação escolhida (JOGAR só quando pronto).
+ */
+inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, float dt, float progresso, const char *texto, bool pronto,
+                   int missaoSave, const char *rotQual, const char *rotSom) {
+  e.t += dt; e.pronto = pronto;
+  const float t = e.t;
+  const Font &FB = f.bold, &FR = f.reg;
+  fundo(e, W, H);
+  { const float w = std::fmin(W * 0.46f, H * 0.95f); logo(f, 0.05f * W, 0.09f * H, w); Hud::texto(FR, "MUNDO ABERTO · RUAS REAIS DA CIDADE", 0.055f * W, 0.09f * H + w * 0.52f, lim(0.016f * W, 11, 17), Color{255, 255, 255, 225}); }
   // ---- menu ----
   const Menu m = menu(W, H, missaoSave >= 0);
   const Vector2 mp{GetMousePosition().x / esc, GetMousePosition().y / esc};
@@ -189,18 +192,6 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
       DrawRectangleRounded({x0, y, w * lim(progresso, 0, 1), 5}, 1.f, 4, hex(0xffd400));
       Hud::texto(FR, TextFormat("%d%% · %s", int(progresso * 100), texto), x0, y + 8, 12, Color{255, 255, 255, 215}, false);
     }
-  } else {
-    // ---- créditos ----
-    DrawRectangle(0, 0, int(W) + 1, int(H) + 1, Color{0, 0, 0, 204});
-    const float tam = 15, y0 = H * 0.5f - 70;
-    Hud::textoCentro(FB, "Auto Theft Jundiaí — protótipo de fã, sem ligação com Rockstar Games.", W / 2, y0, tam, RAYWHITE);
-    Hud::textoCentro(FR, "Mapa © colaboradores do OpenStreetMap · Overture Maps Foundation · Relevo: AWS Terrain Tiles", W / 2, y0 + 27, tam * 0.85f, RAYWHITE);
-    Hud::textoCentro(FR, "Versão C++: raylib · Jolt Physics · Lua · Effekseer · meshoptimizer · FastNoise Lite · Vozes sintéticas: Kokoro-82M (Apache 2.0) · Texturas: fotos de ambientCG e Poly Haven (CC0)", W / 2, y0 + 50, tam * 0.85f, RAYWHITE);
-    Hud::textoCentro(FR, "Modelo humano “Nathan Animated 003” por Renderpeople (CC-BY 4.0) · Pessoas da rua: “Scitizia” (CC0) · Recast & Detour (zlib) · Fonte Inter (OFL)", W / 2, y0 + 73, tam * 0.85f, RAYWHITE);
-    const Rectangle b{W / 2 - 60, y0 + 104, 120, 34};
-    DrawRectangleRounded(b, 0.3f, 6, RAYWHITE);
-    Hud::textoCentro(FB, "VOLTAR", W / 2, b.y + 9, 15, hex(0x111111));
-    if ((IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mp, b)) || Controle::menu().ok || Controle::menu().voltar || IsKeyPressed(KEY_BACKSPACE)) e.creditos = false;
   }
   return acao;
 }

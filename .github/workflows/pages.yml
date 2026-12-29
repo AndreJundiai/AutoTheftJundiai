@@ -1,7 +1,6 @@
 # Publica o jogo no GitHub Pages a cada push na main: https://andrejundiai.github.io/AutoTheftJundiai/
-# O build usa caminhos relativos (vite base './'), então funciona no subcaminho /AutoTheftJundiai/.
-# O mapa é baixado em tempo de execução (Overture/OSM/OpenFreeMap, com CORS liberado) e fica no IndexedDB do navegador.
-# A versão C++ (cpp/) vai junto, compilada para WebAssembly (Emscripten), em .../AutoTheftJundiai/cpp/.
+# Só o jogo de cpp/, na raiz do site. O endereço antigo (/cpp/) leva para a raiz; o progresso é o mesmo, porque o navegador guarda por site.
+# O mapa é baixado enquanto se joga e fica guardado no navegador.
 name: GitHub Pages
 
 on:
@@ -29,19 +28,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-      # versão C++ no navegador (WebAssembly): cpp/web/README.md
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: 4.0.10
-      - name: Versão C++ para o navegador (WebAssembly)
+      - name: Compilar para o navegador
         run: |
           emcmake cmake -S cpp -B cpp/build-web -DCMAKE_BUILD_TYPE=Release -DATJ_VERSAO=web-v${{ github.run_number }}
           cmake --build cpp/build-web -j 4
-          mkdir -p dist/cpp
-          cp cpp/build-web/index.html cpp/build-web/coi-sw.js cpp/build-web/app.webmanifest cpp/build-web/icon-192.png cpp/build-web/icon-512.png cpp/build-web/abertura.mp4 cpp/build-web/atj.js cpp/build-web/atj.wasm cpp/build-web/atj.data dist/cpp/
-          cp -r cpp/build-web/cinema dist/cpp/
-          cp cpp/data/cinema/*.json dist/cpp/cinema/ # o jogo procura aqui o cartaz mais novo e os filmes que ainda não tem
+      - name: Montar o site
+        run: bash tools/publicar/site.sh cpp/build-web dist
       # liga o Pages (fonte: GitHub Actions) se ainda estiver desligado
       - uses: actions/configure-pages@v5
         with:

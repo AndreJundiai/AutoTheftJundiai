@@ -51,7 +51,7 @@ def main(a):
             antes = len(m[longe][1])
             m[longe] = reduz(longe, *m[perto], alvo if alvo and perto != 'roda_perto' else padrao or max(12, len(m[perto][1]) // 4))
             print(f'{os.path.basename(f)}: {longe}: {antes} -> {len(m[longe][1])} triângulos (de {len(m[perto][1])})', flush=True)
-        g = Glb('Auto Theft Jundiai: blender/scripts/generate_lods.py')
+        g = Glb('Resenha Jundiai: blender/scripts/generate_lods.py')
         g.material('carro' if 'corpo_perto' in m else 'rua')
         for n, _, _ in malhas:
             g.no(True, mesh=g.malha(n, *m[n]))

@@ -80,7 +80,7 @@ unsigned pilha(const std::string &pasta, const char *fim, int lado, int unid, st
   for (std::size_t i = 0; i < px.size(); i += 4) { px[i] = px[i + 1] = 128; px[i + 2] = b; px[i + 3] = 255; }
   int achadas = 0;
   for (int k = 0; k < CAMADAS; ++k) achadas += camada(px, lado, k, pasta + "/" + NOMES[k] + fim + ".jpg") || camada(px, lado, k, pasta + "/" + NOMES[k] + fim + ".png");
-  TraceLog(LOG_INFO, "ATJ: materiais%s: %d de %d camadas (%d px)", fim, achadas, CAMADAS, lado);
+  TraceLog(LOG_INFO, "RJ: materiais%s: %d de %d camadas (%d px)", fim, achadas, CAMADAS, lado);
   unsigned t = 0; criar(t); prender(unid, t); enviar(unid, lado, px.data(), aniso, simples);
   return t;
 }

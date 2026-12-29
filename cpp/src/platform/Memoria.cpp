@@ -25,10 +25,10 @@ int economia() {
 void etapa(const char *nome) {
 #if defined(__EMSCRIPTEN__)
   const int usa = int(mallinfo().uordblks >> 20), tem = int(emscripten_get_heap_size() >> 20);
-  TraceLog(LOG_INFO, "ATJ: etapa: %s (jogo usa %d de %d MB)", nome, usa, tem);
+  TraceLog(LOG_INFO, "RJ: etapa: %s (jogo usa %d de %d MB)", nome, usa, tem);
   EM_ASM({ if (Module.atjEtapa) Module.atjEtapa(UTF8ToString($0), $1); }, nome, tem);
 #else
-  TraceLog(LOG_INFO, "ATJ: etapa: %s", nome);
+  TraceLog(LOG_INFO, "RJ: etapa: %s", nome);
 #endif
 }
 
@@ -53,7 +53,7 @@ void reduzir(Texture &t, int vezes) {
   rlDisableFramebuffer();
   // solta só os framebuffers: o rlUnloadFramebuffer do raylib também apagaria uma profundidade anexa, e aqui não há
   rlUnloadFramebuffer(de); rlUnloadFramebuffer(para);
-  if (!ok) { TraceLog(LOG_WARNING, "ATJ: textura %d não reduziu: fica com %d px", int(t.id), t.width); if (nova) rlUnloadTexture(nova); return; }
+  if (!ok) { TraceLog(LOG_WARNING, "RJ: textura %d não reduziu: fica com %d px", int(t.id), t.width); if (nova) rlUnloadTexture(nova); return; }
   rlUnloadTexture(t.id);
   t = Texture{nova, lado, lado, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
   GenTextureMipmaps(&t); SetTextureFilter(t, TEXTURE_FILTER_BILINEAR);

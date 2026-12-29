@@ -33,11 +33,11 @@ static bool ligar(unsigned int id) { constexpr unsigned int LINK_STATUS = 0x8B82
 bool religar(unsigned int id, const char *vs, const char *fs) {
   rlDrawRenderBatchActive();
   const unsigned int v = rlLoadShader(vs, RL_VERTEX_SHADER), f = rlLoadShader(fs, RL_FRAGMENT_SHADER);
-  if (!v || !f) { TraceLog(LOG_ERROR, "ATJ: shader: a variante não compilou"); return false; }
+  if (!v || !f) { TraceLog(LOG_ERROR, "RJ: shader: a variante não compilou"); return false; }
   soltar(id); anexar(id, v); anexar(id, f);
   const bool ok = ligar(id);
   desanexar(id, v); desanexar(id, f);
-  if (!ok) TraceLog(LOG_ERROR, "ATJ: shader: a variante não ligou");
+  if (!ok) TraceLog(LOG_ERROR, "RJ: shader: a variante não ligou");
   return ok;
 }
 }

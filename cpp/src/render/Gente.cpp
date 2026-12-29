@@ -52,7 +52,7 @@ bool Gente::load(const char *path, int vagas, const Fog::State &fog) {
   const float tall = yUp ? ext.y : ext.z;
   scale = tall > 0 ? H / tall : 1.f;
   feet = -(yUp ? bb.min.y : bb.min.z) * scale;
-  TraceLog(LOG_INFO, "ATJ: gente de verdade: %d vagas", n);
+  TraceLog(LOG_INFO, "RJ: gente de verdade: %d vagas", n);
   return true;
 }
 

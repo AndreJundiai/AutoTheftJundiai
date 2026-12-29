@@ -91,7 +91,7 @@ def converte(V, N, uv, F, W, J0, P0, mulher, img, nome_mat, credito, saida):
     nor /= np.linalg.norm(nor, axis=1, keepdims=True)
 
     from pessoas import nos_esqueleto
-    g = Glb('Auto Theft Jundiai: tools/blender/andre.py; ' + credito)
+    g = Glb('Resenha Jundiai: tools/blender/andre.py; ' + credito)
     nos_esqueleto(g, J)
     mat = g.material(nome_mat, g.imagem(*img) if img else None)
     # solda os vértices repetidos nas emendas da textura (senão a redução abre buracos)

@@ -12,7 +12,7 @@ bool cor(const std::string &h, Color &c) { unsigned v = 0; if (h.size() != 7 || 
 }
 
 bool DadosShopping::carregar(const std::string &arquivo, std::string *erro) {
-  const auto falha = [&](const std::string &m) { if (erro) *erro = m; TraceLog(LOG_WARNING, "ATJ: shoppings.json: %s", m.c_str()); return false; };
+  const auto falha = [&](const std::string &m) { if (erro) *erro = m; TraceLog(LOG_WARNING, "RJ: shoppings.json: %s", m.c_str()); return false; };
   std::ifstream f(arquivo); if (!f) return falha("arquivo ausente");
   const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) return falha("erro de escrita");
   try {

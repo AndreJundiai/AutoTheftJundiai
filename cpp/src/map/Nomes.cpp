@@ -21,7 +21,7 @@ std::vector<std::string> lista(const nlohmann::json &j, const char *k) { std::ve
 bool Nomes::carregar(const std::string &caminho) {
   std::ifstream f(caminho);
   const nlohmann::json j = f ? nlohmann::json::parse(f, nullptr, false) : nlohmann::json();
-  if (!j.is_object() || !j.contains("apelidos")) { TraceLog(LOG_WARNING, "ATJ: nomes ficticios: nao achei %s", caminho.c_str()); return false; }
+  if (!j.is_object() || !j.contains("apelidos")) { TraceLog(LOG_WARNING, "RJ: nomes ficticios: nao achei %s", caminho.c_str()); return false; }
   publicos = lista(j, "publicos"); padrao = lista(j, "padrao"); apelidos = lista(j, "apelidos");
   for (const auto &g : j.value("grupos", nlohmann::json::array())) grupos.push_back({lista(g, "palavras"), lista(g, "prefixos"), g.value("inteira", false)});
   const nlohmann::json t = j.value("tipos", nlohmann::json::object());

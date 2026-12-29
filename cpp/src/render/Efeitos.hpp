@@ -8,7 +8,7 @@
  */
 namespace Efeitos {
 enum Efeito { LUZ_CEU, MATERIAIS, REFLEXO, FEIXE, AGUA, TECIDO, SOMBRA, BLOOM, OCLUSAO, RAIOS, N };
-inline constexpr const char *NOME[N] = {"LUZ DO CÉU", "MATERIAIS", "REFLEXO NA RUA", "FEIXE DO FAROL", "ÁGUA DOS PNEUS", "DOBRAS DA ROUPA", "SOMBRA MACIA", "BRILHO (BLOOM)", "OCLUSÃO DOS CANTOS", "RAIOS DE SOL"};
+inline constexpr const char *NOME[N] = {"LUZ DO CÉU", "MATERIAIS", "REFLEXO NA RUA", "FEIXE DO FAROL", "ÁGUA DOS PNEUS", "DOBRAS DA ROUPA", "SOMBRA MACIA", "BRILHO", "SOMBRA NOS CANTOS", "RAIOS DE SOL"};
 /** Linhas: Baixo, Médio, Alto, Ultra. 1 = versão leve, 2 = completa. No celular o Alto usa a coluna do Médio nos que leem a imagem pronta. */
 inline constexpr int NIVEL[4][N] = {
     {1, 0, 0, 0, 0, 0, 0, 0, 0, 0},

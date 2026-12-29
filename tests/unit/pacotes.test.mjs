@@ -10,11 +10,11 @@ const pacotes = { navegador: ler('cpp/CMakeLists.txt'), android: ler('cpp/androi
 
 test('todo dado de cpp/data entra nos quatro pacotes', () => {
   for (const item of readdirSync(new URL('cpp/data/', raiz))) for (const [nome, texto] of Object.entries(pacotes)) {
-    if (item === 'video' && nome === 'navegador') continue; // no navegador a abertura é um .mp4 da página
+    if (item === 'video') { assert.doesNotMatch(texto, /data\/video|abertura\.mp/, `vídeo antigo no pacote ${nome}`); continue; } // a abertura é feita em código (ui/Abertura) até a versão nova chegar
     assert.ok(texto.includes(`data/${item}`), `${item} falta no pacote ${nome}`);
   }
 });
 
 test('dado empacotado se confere com Plataforma::existe (o FileExists do raylib não enxerga dentro do APK)', () => {
-  for (const arq of ['audio/Tocador.cpp', 'render/Materiais.cpp', 'ui/Abertura.cpp']) assert.doesNotMatch(ler(`cpp/src/${arq}`), /(?<!:)\bFileExists\(/, arq);
+  for (const arq of ['audio/Tocador.cpp', 'render/Materiais.cpp', 'ui/Creditos.cpp']) assert.doesNotMatch(ler(`cpp/src/${arq}`), /(?<!:)\bFileExists\(/, arq);
 });

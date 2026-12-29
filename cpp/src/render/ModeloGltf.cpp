@@ -50,12 +50,12 @@ Model carregar(const char *caminho) {
     const std::string arq = pasta + imgs[ii]["uri"].get<std::string>();
     Image im = LoadImage(arq.c_str());
     if (im.data == nullptr) {
-      TraceLog(LOG_WARNING, "ATJ: textura do modelo nao abriu: %s", arq.c_str());
+      TraceLog(LOG_WARNING, "RJ: textura do modelo nao abriu: %s", arq.c_str());
       continue;
     }
     t = LoadTextureFromImage(im);
     UnloadImage(im);
-    TraceLog(LOG_INFO, "ATJ: textura do modelo carregada pelo caminho do APK: %s (%dx%d)", arq.c_str(), t.width, t.height);
+    TraceLog(LOG_INFO, "RJ: textura do modelo carregada pelo caminho do APK: %s (%dx%d)", arq.c_str(), t.width, t.height);
   }
   return m;
 }

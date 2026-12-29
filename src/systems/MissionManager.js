@@ -19,7 +19,7 @@ export const MISSION_TUNING = {
 };
 const MISSIONS = [
   {
-    title: 'Compras no Dom',
+    title: 'Compras no Empório',
     start(m) {
       const g = m.g;
       m.d.stage = 0;

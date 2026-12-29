@@ -1,4 +1,4 @@
-# Auto Theft Jundiaí — versão C++
+# Resenha Jundiaí — o jogo (C++)
 
 Porte do jogo (que hoje é JavaScript/three.js, na raiz do repositório) para **C++20 + raylib 6.2 + Jolt Physics 5.2**.
 O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a versão C++ alcançá-lo.
@@ -10,12 +10,12 @@ O jogo em JavaScript continua sendo o publicado (GitHub Pages, APK, PC) até a v
 - **Nathan** (o mesmo modelo glTF do jogo web) andando com animação interpolada, sobre o `CharacterVirtual` do Jolt;
 - **carro com física de verdade** (Jolt `WheeledVehicleController`: 4 rodas com suspensão, motor, câmbio, diferencial traseiro, freio de mão);
 - **moto pilotável** (Jolt `MotorcycleController`: deita na curva, se equilibra e levanta do tombo). Há uma estacionada atrás do primeiro carro, e E também pega as do trânsito;
-- **entrar e sair do carro** como máquina de estados (estilo GTA), desacoplada por **barramento de eventos**;
+- **entrar e sair do carro** como máquina de estados, desacoplada por **barramento de eventos**;
 - **pedestres com navegação de verdade** (Recast & Detour): malha das calçadas montada numa thread a partir das ruas reais; cada pedestre é um agente do DetourCrowd, atravessa na esquina e desvia dos outros e do jogador (`src/ai/NavCalcadas`);
-- **prédios exploráveis** (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): 17 tipos. Num raio de 1.900 m do Empório Dom Olívio (900 m em aparelho fraco), o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, posto, mercado, oficina, loja e loja de roupas ganha porta na fachada virada para a rua, rampa, toldo e letreiro e o térreo mobiliado, com atendente, clientes e compra que recupera a vida (ou saque no banco). Hospital, delegacia, Teatro Polytheama e Catedral abrem onde ficam de verdade; o jogador tem casa (dormir até as 7h) e garagem (traz o último carro usado);
+- **prédios exploráveis** (`src/world/Interiores`, `src/game/Interiores`, tipos em `src/map/interiores.json`): 17 tipos. Num raio de 1.900 m do Empório da Resenha (900 m em aparelho fraco), o prédio real de cada farmácia, banco, padaria, restaurante, lanchonete, bar, posto, mercado, oficina, loja e loja de roupas ganha porta na fachada virada para a rua, rampa, toldo e letreiro e o térreo mobiliado, com atendente, clientes e compra que recupera a vida (ou saque no banco). Hospital, delegacia, Teatro Polytheama e Catedral abrem onde ficam de verdade; o jogador tem casa (dormir até as 7h) e garagem (traz o último carro usado);
 - **ponto de fofoca** (oculto; ver "A fofoca"): em qualquer balcão, quem atende conta onde viu um morador do caso, que passa a aparecer no mapa (`Moradores::fofocaDoBalcao`);
 - **parques vivos** (`src/world/Parques`, `src/game/ParqueVivo`, dados em `src/map/parques.json`): as áreas verdes grandes ganham pista de caminhada, bancos, postes e quiosques; o Parque da Uva ganha também o pavilhão e o monumento do cacho de uva. Gente caminhando, correndo, sentada e na praça conforme a hora;
-- **mapa de partida** (`src/ui/MapaInicio`, `src/map/MapaTiles`, `src/map/Endereco`, estilo em `data/mapa.json`): depois de JOGAR abre um mapa de Jundiaí com cara de app de mapa, desenhado com os dados do próprio jogo (Overture Maps: ruas com nome, prédios, água e parques; lugares do Guia). Dá para buscar um endereço — o geocodificador do OpenStreetMap acha a rua e os endereços do Overture (rua, número e CEP de cada imóvel) dão o ponto exato do número — ou tocar no mapa; o jogo começa ali, com o André na calçada e os carros estacionados na rua. Sem escolher, começa no Dom Olívio. No celular, teclado na tela;
+- **mapa de partida** (`src/ui/MapaInicio`, `src/map/MapaTiles`, `src/map/Endereco`, estilo em `data/mapa.json`): depois de JOGAR abre um mapa de Jundiaí com cara de app de mapa, desenhado com os dados do próprio jogo (Overture Maps: ruas com nome, prédios, água e parques; lugares do Guia). Dá para buscar um endereço — o geocodificador do OpenStreetMap acha a rua e os endereços do Overture (rua, número e CEP de cada imóvel) dão o ponto exato do número — ou tocar no mapa; o jogo começa ali, com o André na calçada e os carros estacionados na rua. Sem escolher, começa no Empório da Resenha. No celular, teclado na tela;
 - **zero alocação no sistema dentro do laço**, provado pelo teste (o Jolt usa um **pool/arena** de 32 MB reservado no início).
 
 ### Arquitetura (sistemas separados, comunicação por eventos)
@@ -32,7 +32,7 @@ EnterExit (máquina de estados) ──eventos──▶ EventBus ──▶ HUD (a
 câmera ◀─ posição do carro/jogador          desenho: World (1 draw call) + carros + Nathan (glTF animado) + HUD
 ```
 
-Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
+Por que assim (skill `mundo-aberto-dev` + diretrizes do `CLAUDE.md`):
 - **Entrar/sair não conhece a física nem o HUD:** recebe comandos, muda de estado e publica eventos (`EntrouNoCarro`,
   `EntradaRecusada`, `SaidaBloqueada`…). Missões, som e HUD só escutam o barramento → dá para testar e trocar cada parte.
 - **Sair do carro verifica o lado livre** (raio do Jolt): esquerda; se tiver parede, direita; se os dois estiverem
@@ -77,9 +77,9 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
   `src/npcs/profissoes.json`: modelos, objeto, velocidade, horário, paradas e falas. Para ver um só: `ATJ_TIPO=gari ATJ_OLHO=gente3`.
 - **Trânsito perto do jogador** (`ai/Traffic`): carros nascem de 60 a 170 m, fora da vista ou atrás de prédio, e vêm na direção dele.
   Teste: `ATJ_MOVIMENTO=1` (`bairro_movimento`) conta carros, pessoas e tipos.
-- Começa no **Empório Dom Olívio (Rua do Retiro)**, na frente da loja, com os 5 carros estacionados na rua em frente.
-  O prédio é modelado como no jogo web (`world/DomOlivio`, porte do `src/map/DomOlivio.js`): fachada de painéis com
-  o "V", marquise vermelha, letreiro EMPÓRIO/DOM/olivio nas duas fachadas, vitrine, jardim vertical, muro de pedra
+- Começa no **Empório da Resenha (Rua do Retiro)**, na frente da loja, com os 5 carros estacionados na rua em frente.
+  O prédio é modelado como no jogo web (`world/Emporio`, porte do `src/map/Emporio.js`): fachada de painéis com
+  o "V", marquise vermelha, letreiro EMPÓRIO DA RESENHA nas duas fachadas, vitrine, jardim vertical, muro de pedra
   com sebe, estacionamentos com palmeiras e o interior (gôndolas, hortifruti, padaria, açougue, bebidas e 6 caixas).
   O lugar é achado pelas ruas antes de os blocos de perto carregarem (`ChunkBuilder::acharDom`): o relevo ali fica
   nivelado e os prédios genéricos saem da área. Tudo numa textura-atlas gerada em código: 3 desenhos por quadro.
@@ -125,7 +125,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 - **Motor de missões orientado a eventos** (`game/Missions`) com os roteiros em **Lua 5.4** (`cpp/data/missoes.lua`):
   cada etapa é um *dado*; o C++ confere a condição por quadro sem chamar o Lua; o Lua roda só nas transições e
   nos eventos do barramento (`ao_evento`, `ao_concluir`) e pode chamar `jogo.hud/falhar/dinheiro/procurado/dano`.
-- **A história em 50 missões, com dois finais** (roteiro em `docs/roteiro-50-missoes.md`; as 13 primeiras vêm da do jogo web, ampliada): Compras no Dom, O Recado, Entrega, Uva na Rua,
+- **A história em 50 missões, com dois finais** (roteiro em `docs/roteiro-50-missoes.md`; as 13 primeiras vêm da do jogo web, ampliada): Compras no Empório, O Recado, Entrega, Uva na Rua,
   Interceptação, Corrida, Dona Zélia, Blitz, O Carro do Chefe, Na Cola (com escolha), Véspera de Festa e o final.
   Falhou: volta ao último ponto de retorno (o começo da etapa). As decisões mudam falas e etapas e vão para o jogo salvo. O jogo salvo guarda o **id** da missão (`id=`), então missões novas não bagunçam saves antigos
   (`Missions::deSaveAntigo` converte os de 8 missões).
@@ -164,7 +164,7 @@ Por que assim (skill `open-world-gta-dev` + diretrizes do `CLAUDE.md`):
 ## Versão Android (APK)
 
 O CI compila a mesma base com o NDK (arm64-v8a e armeabi-v7a, Android 8.0+, OpenGL ES 3.0) e publica
-`AutoTheftJundiai-cpp.apk` na Release `cpp-vN`, ao lado das versões de PC. O pacote é `br.jundiai.autotheft.cpp`,
+`ResenhaAutoJundiai.apk` na Release `cpp-vN`, ao lado das versões de PC. O pacote é `br.jundiai.autotheft.cpp`,
 diferente do APK do jogo JS, então os dois podem ficar instalados juntos.
 
 - **Sem Java e sem Gradle:** `NativeActivity` + `libatj.so`; o raylib (plataforma Android) chama o `main()`.
@@ -274,7 +274,7 @@ Comparação lado a lado com o jogo JS em `docs/capturas/cpp/comparar-js-cpp.png
 
 ## Logs (pasta `logs/`) e organização do código
 
-- Cada partida grava `logs/atj-<data>.log` (PC: ao lado do executável; celular: `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
+- Cada partida grava `logs/resenha-<data>.log` (PC: ao lado do executável; celular: `Android/data/br.jundiai.autotheft.cpp/files/logs/`):
   avisos, erros, trocas de estado das missões, desempenho a cada 60 s, travadas e, se o jogo cair, o sinal e a pilha.
   Código em `src/core/Log.*`. Os logs coletados e a análise de cada rodada ficam em `logs/` na raiz do repositório
   (`logs/ANALISE.md`).
@@ -338,20 +338,13 @@ O teste de missões salva uma foto por conversa (`cena-MM-E-L.png`) e por etapa 
 4. **Missões, táxi, Guia de Jundiaí, NPCs com nome**, lendo os mesmos JSON do jogo web; roteiros em Lua.
 5. **HUD completo, toque, som (miniaudio)** e builds: PC e Android (NDK) prontos; falta a web (Emscripten → GitHub Pages).
 
-## Notícias reais de Jundiaí no mapa (`src/live/`)
+## Notícias no mapa (`src/live/`)
 
-- `live/Noticias` — thread própria: a cada 10 min baixa os feeds de `data/noticias.json` (Google Notícias e g1),
-  fica com as manchetes de Jundiaí, classifica (acidente, ocorrência policial, trânsito, alagamento, incêndio),
-  acha a rua ou o bairro citado e converte para o jogo pelo Nominatim (OpenStreetMap), com cache em disco.
-  Mortes e crimes contra pessoas (lista `excluir`) ficam de fora. Sem internet, nada aparece e o jogo segue igual.
-- `live/CenaReal` — a cena de cada notícia (carros batidos, cones, giroflex, fita, água, fogo), o feixe de luz, os
-  losangos no minimapa e o cartão com a manchete e a fonte quando o jogador chega perto.
-- `live/Acontecimentos` — perto do jogador a notícia ACONTECE com os sistemas do jogo: acidente = carros do trânsito
-  batidos e parados + viatura; polícia = carro em fuga com duas viaturas perseguindo pela malha; trânsito/alagamento/
-  incêndio = zonas de lentidão (engarrafamento). Longe, tudo é desfeito. O lugar vem da manchete, do texto da matéria
-  (g1) ou de `lugaresPorPalavra` (rodovia, estação, centro...); sem nada disso, "local aproximado".
-- Fontes e palavras-chave ficam no JSON: para acrescentar uma fonte, é só pôr a URL do RSS em `fontes`.
-- Testes: desligado (rede); `ATJ_NOTICIAS=1` liga, `ATJ_NOTICIA_AQUI=1` traz as cenas para perto do jogador.
+As manchetes são inventadas (`proprias` em `data/noticias.json`): o dia escolhe quais viram cena perto do Centro. O leitor de feeds continua no código, desligado: `fontes` está vazio porque as manchetes são dos jornais e o uso comercial precisa de autorização de cada um.
+
+## Depuração
+
+F3 (painel), F4 (diagnóstico) e F6 (NPCs) só funcionam com a variável `ATJ_DEPURAR=1`. No jogo publicado não fazem nada.
 
 ## A fofoca (`game/Fofoca`, `game/Moradores`, `ui/Caderno`)
 
@@ -365,7 +358,7 @@ ctest -R "batidas|tombos"                            # batidas de carro e tombos
 ctest -R "fofoca|caso|bairro"                       # lógica (1.000 partidas), o caso até os dois finais, lojas e atropelamento
 ATJ_TESTE_CASO=bom ATJ_CASO=7 ./atj --teste-mapa 1200 /tmp/caso   # outro caso, com fotos das telas
 ATJ_TESTE_LUGARES=1 ./atj --teste-mapa 1200 /tmp/lugares          # entra andando em um lugar de cada tipo e usa a ação (=hospital,casa: só esses)
-ATJ_TESTE_LOJAS=catedral ./atj --teste-mapa 2400 /tmp/centro      # 10 min de gente entrando e saindo em volta de um lugar do Guia (1 = perto do Dom)
+ATJ_TESTE_LOJAS=catedral ./atj --teste-mapa 2400 /tmp/centro      # 10 min de gente entrando e saindo em volta de um lugar do Guia (1 = perto do Empório)
 ```
 Nos dois últimos, `ATJ_SEM_DESENHO=1` roda bem mais rápido (só desenha as fotos) e `ATJ_VER_BARREIRA=x,z` escreve o que fecha a calçada em volta de um ponto.
 O teste dos lugares também confere com raios a porta de **todos** os lugares do mapa carregado: nada pode estar entre a calçada e o salão.

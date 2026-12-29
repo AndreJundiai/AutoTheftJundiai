@@ -1,6 +1,6 @@
 ---
 name: texturas-e-luz
-description: Melhora o visual do mundo no jogo C++ do Auto Theft Jundiaí (texturas de parede, chão, telhado e madeira, árvores, luz, noite, reflexo, cor da imagem) comparando fotos antes e depois. Use quando pedirem gráfico melhor, textura realista, luz melhor, "nível de GTA" ou "nível de PlayStation". Para modelos de carro e pessoa, use graficos-3d.
+description: Melhora o visual do mundo no jogo C++ do Resenha Jundiaí (texturas de parede, chão, telhado e madeira, árvores, luz, noite, reflexo, cor da imagem) comparando fotos antes e depois. Use quando pedirem gráfico melhor, textura realista, luz melhor, "nível de PlayStation". Para modelos de carro e pessoa, use graficos-3d.
 ---
 
 # Texturas e luz

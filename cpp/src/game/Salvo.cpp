@@ -42,7 +42,7 @@ bool gravar(const std::string &arquivo, const Dados &d) {
   if (!lerDe(novo, volta) || !(volta == d)) return false;
   std::error_code erro;
   std::filesystem::rename(novo, arquivo, erro); // troca de uma vez, também no Windows
-  if (erro) TraceLog(LOG_WARNING, "ATJ: jogo nao salvo: %s", erro.message().c_str());
+  if (erro) TraceLog(LOG_WARNING, "RJ: jogo nao salvo: %s", erro.message().c_str());
   return !erro;
 }
 

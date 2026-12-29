@@ -8,7 +8,7 @@
 bool Economia::carregar(const std::string &arquivo) {
   char *txt = LoadFileText(arquivo.c_str()); if (!txt) return false;
   const auto j = nlohmann::json::parse(txt, nullptr, false); UnloadFileText(txt);
-  if (!j.is_object()) { TraceLog(LOG_WARNING, "ATJ: economia.json com erro de escrita"); return false; }
+  if (!j.is_object()) { TraceLog(LOG_WARNING, "RJ: economia.json com erro de escrita"); return false; }
   Economia n;
   try {
     n.conserto = j.at("conserto"); n.pintura = j.at("pintura"); n.diasGuardados = j.at("diasGuardados"); const auto &c = j.at("casaCentro"); n.casaCentro = {c.at("preco"), c.at("missao"), c.at("perto"), c.at("afastado")};
@@ -24,8 +24,8 @@ bool Economia::carregar(const std::string &arquivo) {
       for (const auto &i : q.at("negocios")) { const int k = n.indice(i.get<std::string>().c_str()); certo = certo && k >= 0; d.itens.push_back(k); }
       n.escolhas.push_back(std::move(d));
     }
-    if (!certo || n.pecas.size() != PECAS) { TraceLog(LOG_WARNING, "ATJ: economia.json com valor fora do esperado"); return false; }
-  } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: economia.json: %s", e.what()); return false; }
+    if (!certo || n.pecas.size() != PECAS) { TraceLog(LOG_WARNING, "RJ: economia.json com valor fora do esperado"); return false; }
+  } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "RJ: economia.json: %s", e.what()); return false; }
   n.dias_.assign(n.negocios.size(), 0); *this = std::move(n);
   return true;
 }

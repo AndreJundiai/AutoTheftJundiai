@@ -1,4 +1,4 @@
-Auto Theft Jundiai (C++) dev — 2026-12-05 20:07:57 — PC
+Resenha Jundiai (C++) dev — 2026-12-05 20:07:57 — PC
 [    0.00] INFO  ATJ: log em <repo>/cpp/build/logs/atj-20261205-200757.log
 [    0.00] INFO  Initializing raylib 6.2
 [    0.00] INFO  Platform backend: DESKTOP (GLFW)
@@ -125,7 +125,7 @@ Auto Theft Jundiai (C++) dev — 2026-12-05 20:07:57 — PC
 [    0.07] INFO  TEXTURE: [ID 28] Texture loaded successfully (512x192 | R8G8B8A8 | 1 mipmaps)
 [    0.07] AVISO FILEIO: [<repo>/cpp/build/atj-save.txt] Failed to open text file
 [    0.08] INFO  IMAGE: Data loaded successfully (256x256 | R8G8B8 | 1 mipmaps)
-[    0.09] INFO  ATJ: Dom Olivio: rua escolhida 'Rua do Retiro' (-34 m)
+[    0.09] INFO  ATJ: Empório da Resenha: rua escolhida 'Rua do Retiro' (-34 m)
 [    0.18] INFO  VAO: [ID 3] Mesh uploaded successfully to VRAM (GPU)
 [    0.19] INFO  VAO: [ID 4] Mesh uploaded successfully to VRAM (GPU)
 [    0.19] INFO  VAO: [ID 5] Mesh uploaded successfully to VRAM (GPU)
@@ -148,7 +148,7 @@ Auto Theft Jundiai (C++) dev — 2026-12-05 20:07:57 — PC
 [    0.24] INFO  VAO: [ID 8] Mesh uploaded successfully to VRAM (GPU)
 [    0.24] INFO  VAO: [ID 9] Mesh uploaded successfully to VRAM (GPU)
 [    0.24] INFO  VAO: [ID 10] Mesh uploaded successfully to VRAM (GPU)
-[    0.24] INFO  ATJ: Dom Olivio em (42, 54), giro 2.08: 2176 + 7802 + 8 triangulos, 36 colisores
+[    0.24] INFO  ATJ: Empório da Resenha em (42, 54), giro 2.08: 2176 + 7802 + 8 triangulos, 36 colisores
 [    0.24] INFO  TEXTURE: [ID 29] Unloaded texture data from VRAM (GPU)
 [    0.24] INFO  FILEIO: [<repo>/cpp/../public/models/nathan/scene.gltf] File loaded successfully
 [    0.24] INFO  MODEL: [<repo>/cpp/../public/models/nathan/scene.gltf] Model basic data (glTF) loaded successfully

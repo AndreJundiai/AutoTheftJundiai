@@ -26,7 +26,7 @@ Streamer::Streamer(Physics &p, const Projection &proj, Terrain &t, int n) : phys
   mat = LoadMaterialDefault();
   if (n <= 0) n = std::min(4, std::max(2, int(std::thread::hardware_concurrency()) - 2)); // deixa núcleos para o jogo
   n = std::min(n, Memoria::economia() ? 1 : MAX_THREADS); // memória curta: um bloco de cada vez
-  TraceLog(LOG_INFO, "ATJ: mapa com %d threads de carregamento", n);
+  TraceLog(LOG_INFO, "RJ: mapa com %d threads de carregamento", n);
   for (int i = 0; i < n; ++i) threads.emplace_back([this] { worker(); });
 }
 
@@ -131,11 +131,11 @@ void Streamer::integrar() {
     novo.mata = std::move(c.mata);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
-    TraceLog(LOG_INFO, "ATJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
-    TraceLog(LOG_INFO, "ATJ: etapa: enviado à placa: chão %d, prédios %d, árvores %d, interiores %d, longe %d, ramos %d MB", int(bytesTipo[0] >> 20), int(bytesTipo[1] >> 20), int(bytesTipo[2] >> 20), int(bytesTipo[3] >> 20), int(bytesTipo[4] >> 20), int(bytesTipo[5] >> 20));
+    TraceLog(LOG_INFO, "RJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
+    TraceLog(LOG_INFO, "RJ: etapa: enviado à placa: chão %d, prédios %d, árvores %d, interiores %d, longe %d, ramos %d MB", int(bytesTipo[0] >> 20), int(bytesTipo[1] >> 20), int(bytesTipo[2] >> 20), int(bytesTipo[3] >> 20), int(bytesTipo[4] >> 20), int(bytesTipo[5] >> 20));
     if (!primeiroPronto) {
       primeiroPronto = true;
-      TraceLog(LOG_INFO, "ATJ: primeiro bloco pronto em %.1f s", double(std::chrono::duration<float>(std::chrono::steady_clock::now() - criado).count()));
+      TraceLog(LOG_INFO, "RJ: primeiro bloco pronto em %.1f s", double(std::chrono::duration<float>(std::chrono::steady_clock::now() - criado).count()));
     }
     live.push_back(std::move(novo));
     { std::size_t n = 0; for (const Live &l : live) n += l.pecas.size(); saindo.reserve(n + saindo.size()); } // o laço não aloca

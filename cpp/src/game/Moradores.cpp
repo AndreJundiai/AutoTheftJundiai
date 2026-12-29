@@ -23,7 +23,7 @@ std::vector<std::string> lista(const nlohmann::json &j, const char *k) { std::ve
 bool Moradores::carregar(const std::string &caminho) {
   std::ifstream f(caminho);
   const nlohmann::json j = f ? nlohmann::json::parse(f, nullptr, false) : nlohmann::json();
-  if (!j.is_object() || j.value("moradores", nlohmann::json::array()).size() != std::size_t(N)) { TraceLog(LOG_ERROR, "ATJ: caso da fofoca: nao achei %s", caminho.c_str()); return false; }
+  if (!j.is_object() || j.value("moradores", nlohmann::json::array()).size() != std::size_t(N)) { TraceLog(LOG_ERROR, "RJ: caso da fofoca: nao achei %s", caminho.c_str()); return false; }
   for (std::size_t i = 0; i < std::size_t(N); ++i) {
     const auto &m = j["moradores"][i]; Pessoa &p = gente[i];
     p.id = m.value("id", ""); p.nome = m.value("nome", ""); p.com = m.value("com", ""); p.oficio = m.value("oficio", ""); p.oi = m.value("oi", ""); p.mulher = m.value("mulher", false);
@@ -51,7 +51,7 @@ bool Moradores::carregar(const std::string &caminho) {
 void Moradores::vestir(const Multidao &m) { // procura uma variante que caia no modelo pedido
   for (Pessoa &p : gente) {
     const int alvo = m.indice(p.modelo.c_str());
-    if (alvo < 0) { TraceLog(LOG_WARNING, "ATJ: caso da fofoca: nao achei o modelo %s", p.modelo.c_str()); continue; }
+    if (alvo < 0) { TraceLog(LOG_WARNING, "RJ: caso da fofoca: nao achei o modelo %s", p.modelo.c_str()); continue; }
     for (int v = 1; v < 20000; ++v) if (m.tipo(v) == alvo) { p.variante = v; break; }
   }
 }
@@ -149,7 +149,7 @@ bool Moradores::falarBatida(int i) {
 
 int Moradores::semGravacao(const Voz &v, int &total) {
   int falta = 0; total = 0;
-  const auto ver = [&](int i) { const Fila &f = fila[std::size_t(i)]; for (int k = 0; k < f.n; ++k) { ++total; if (v.duracao(f.p[k], i == BALCAO ? vozBalcao : gente[std::size_t(i)].voz) <= 0) { ++falta; TraceLog(LOG_WARNING, "ATJ: sem voz: %s", f.p[k]); } } };
+  const auto ver = [&](int i) { const Fila &f = fila[std::size_t(i)]; for (int k = 0; k < f.n; ++k) { ++total; if (v.duracao(f.p[k], i == BALCAO ? vozBalcao : gente[std::size_t(i)].voz) <= 0) { ++falta; TraceLog(LOG_WARNING, "RJ: sem voz: %s", f.p[k]); } } };
   for (std::size_t l = 0; l < std::size_t(LUGARES) && l < ondeTipo.size(); ++l) lugares[l].onde = ondeTipo[l].second;
   for (int i = 0; i < N; ++i) {
     for (boato = 0; boato < int(boatos.size()); ++boato) for (int q = -1; q < N; ++q) { falarVersao(i, {q, 3 + (q + 1) * 4, (q + 1) % LUGARES, q + 1}, false); if (q >= 0) falarFonte(i, q); ver(i); falarVersao(i, {q, 30 - std::max(q, 0), 0, 0}, true); ver(i); }
@@ -197,7 +197,7 @@ bool Moradores::escolherLugares(const Streamer &mapa, const RoadGraph &g, float 
   for (std::size_t k = 0; k < std::size_t(LUGARES); ++k) {
     lugares[k] = c[k].l;
     for (const auto &o : ondeTipo) if (o.first == tipos[std::size_t(c[k].l.tipo)]) lugares[k].onde = o.second;
-    TraceLog(LOG_INFO, "ATJ: caso da fofoca: lugar %d: %s (%s) a %.0f m do centro do bairro", int(k), lugares[k].onde.c_str(), lugares[k].nome, double(c[k].d));
+    TraceLog(LOG_INFO, "RJ: caso da fofoca: lugar %d: %s (%s) a %.0f m do centro do bairro", int(k), lugares[k].onde.c_str(), lugares[k].nome, double(c[k].d));
   }
   for (int i = 0; i < N; ++i) {
     const auto k = std::size_t(i);

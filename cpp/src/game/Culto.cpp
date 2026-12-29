@@ -18,7 +18,7 @@ constexpr float AVISO_H = 0.5f; // h depois do fim em que as pessoas vão embora
 }
 
 bool Culto::carregar(const std::string &json, const std::string &som_) {
-  pasta = som_; std::ifstream f(json); if (!f) return false; const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "ATJ: igreja.json com erro de escrita"); return false; }
+  pasta = som_; std::ifstream f(json); if (!f) return false; const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "RJ: igreja.json com erro de escrita"); return false; }
   nm = j.value("nome", nm); local = j.value("local", ""); av = j.value("aviso", ""); busca = j.value("procurar", busca); letras = j.value("letras", letras); ofertas = j.value("ofertas", std::vector<int>{5, 20, 50});
   if (j.contains("etapas")) { hChegada = j["etapas"].value("chegada", hChegada); kLouvor = j["etapas"].value("louvor", kLouvor); kOracao = j["etapas"].value("oracao", kOracao); }
   cultos.clear(); for (const auto &q : j["cultos"]) { Horario h; h.dias = 0; for (int d : q["dias"]) h.dias |= 1u << unsigned(d); h.ini = q["inicio"]; h.fim = q["fim"]; h.nome = q.value("nome", "Culto"); cultos.push_back(h); }
@@ -63,7 +63,7 @@ void Culto::achar(float px, float pz, float ancX, float ancZ, const PlacesIndex 
   esperou += 1.f; Portas::Porta &p = portas.p[PORTA];
   if (!l.ok) {
     static float ax, az; float x, z;
-    if (!procurou) { if (idx.porNome(lugarNoIndice, x, z)) { ax = x; az = z; procurou = true; TraceLog(LOG_INFO, "ATJ: igreja: %s achado no mapa", local.c_str()); } else if (idx.finished() || esperou > 40.f) { ax = ancX - 62.f; az = ancZ + 74.f; procurou = true; TraceLog(LOG_INFO, "ATJ: igreja: %s nao esta no mapa; criado perto do comeco", local.c_str()); } else return; l.x = ax; l.z = az; }
+    if (!procurou) { if (idx.porNome(lugarNoIndice, x, z)) { ax = x; az = z; procurou = true; TraceLog(LOG_INFO, "RJ: igreja: %s achado no mapa", local.c_str()); } else if (idx.finished() || esperou > 40.f) { ax = ancX - 62.f; az = ancZ + 74.f; procurou = true; TraceLog(LOG_INFO, "RJ: igreja: %s nao esta no mapa; criado perto do comeco", local.c_str()); } else return; l.x = ax; l.z = az; }
     if (std::hypot(ax - px, az - pz) > 170.f || !mapa.ready(ax, az)) return;
     Parede::Lugar q = Parede::insistir(ax, az, tentativas, 3.6f, mapa, g, phys); if (q.ok) for (int i = 1; i <= Ambientes::CASAS; ++i) if (portas.p[std::size_t(i)].ok && std::hypot(portas.p[std::size_t(i)].x - q.x, portas.p[std::size_t(i)].z - q.z) < 9.f) q.ok = false;
     if (!q.ok) return; l = q;

@@ -10,7 +10,7 @@ class Physics;
 struct RoadPiece;
 
 /**
- * EMPÓRIO DOM OLÍVIO — Rua do Retiro, Jundiaí (porte do src/map/DomOlivio.js do jogo web).
+ * EMPÓRIO DOM OLÍVIO — Rua do Retiro, Jundiaí (porte do src/map/Emporio.js do jogo web).
  *
  * Exterior: caixa grande e baixa de painéis cinza-claros com juntas em "V", platibanda branca, marquise vermelha
  * em duas fachadas com vitrine embaixo, letreiro "EMPÓRIO / DOM / olivio" nas duas fachadas, jardim vertical na
@@ -26,7 +26,7 @@ namespace DomCfg {
 constexpr float W = 80, D = 50, H = 12, IH = 7.2f, LOT = 30, SET = 16; // largura, fundo, altura, pé-direito, estacionamento, recuo
 }
 
-/** Onde o Dom fica: centro da fachada (x,z), giro h (local +z → rua) e altura do piso y. */
+/** Onde o Empório fica: centro da fachada (x,z), giro h (local +z → rua) e altura do piso y. */
 struct DomPose {
   bool ok = false;
   float x = 0, z = 0, h = 0, y = 0;
@@ -42,7 +42,7 @@ struct DomPose {
     const float dx = wx - x, dz = wz - z;
     lx = dx * c - dz * s; lz = dx * s + dz * c;
   }
-  /** Dentro da área do Dom + estacionamentos (os prédios genéricos do mapa saem daí)? `pad` alarga. */
+  /** Dentro da área do Empório + estacionamentos (os prédios genéricos do mapa saem daí)? `pad` alarga. */
   /** Embaixo do telhado da loja (não chove). */
   bool noPredio(float wx, float wz) const {
     if (!ok) return false;
@@ -68,7 +68,7 @@ struct DomPose {
   static DomPose achar(const std::vector<RoadPiece> &pistas, const std::vector<std::string> &nomes, float sx, float sz);
 };
 
-class DomOlivio {
+class Emporio {
 public:
   /** Monta malhas, textura e colisão (fora do laço: aloca à vontade). `fonte` desenha o letreiro e as placas. */
   bool build(const DomPose &p, Physics &phys, const Shader &fog, const Font &fonte);

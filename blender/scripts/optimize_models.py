@@ -94,7 +94,7 @@ def otimiza(arq, grava=True):
     j = json.loads(d[20:20 + struct.unpack('<I', d[12:16])[0]])
     if j.get('skins') or j.get('images'):
         raise SystemExit(f'ERRO: {arq}: tem esqueleto ou imagem; este script só trata modelos rígidos')
-    g = Glb(j['asset'].get('generator', 'Auto Theft Jundiai'))
+    g = Glb(j['asset'].get('generator', 'Resenha Jundiai'))
     g.material(j['materials'][0]['name'])
     v0 = v1 = t0 = t1 = 0
     a0 = a1 = 0.0

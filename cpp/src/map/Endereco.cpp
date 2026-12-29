@@ -274,6 +274,8 @@ void BuscaEndereco::fazerBusca(const std::string &q0) {
         const std::string bairro = ad.value("suburb", ad.value("neighbourhood", ad.value("city_district", ad.value("quarter", ""))));
         const std::string casa = ad.value("house_number", "");
         std::string nome = it.value("name", "");
+        // comércio tem dono e marca: do que não é rua, bairro ou lugar público aparece só o endereço
+        if (const std::string cl = it.value("category", it.value("class", "")); cl != "place" && cl != "boundary" && cl != "highway" && cl != "natural" && cl != "waterway" && cl != "railway" && cl != "historic" && it.value("type", "") != "park") nome.clear();
         Resultado r{};
         r.lon = lon; r.lat = lat; r.exato = !casa.empty();
         // 3) número da casa no Overture: o ponto exato do imóvel (o OSM quase nunca tem os números de Jundiaí)
@@ -289,7 +291,7 @@ void BuscaEndereco::fazerBusca(const std::string &q0) {
         if (!r.titulo[0]) {
           if (!nome.empty() && nome != via) std::snprintf(r.titulo, sizeof r.titulo, "%s", nome.c_str());
           else if (!via.empty()) std::snprintf(r.titulo, sizeof r.titulo, "%s%s%s", via.c_str(), casa.empty() ? "" : ", ", casa.c_str());
-          else copiar(r.titulo, sizeof r.titulo, it.value("display_name", "Lugar"));
+          else copiar(r.titulo, sizeof r.titulo, nome.empty() ? (bairro.empty() ? std::string("Lugar no mapa") : bairro) : nome);
           std::snprintf(r.sub, sizeof r.sub, "%s%s%s%sJundiaí", (!nome.empty() && nome != via) ? via.c_str() : "", (!nome.empty() && nome != via && !via.empty()) ? " · " : "",
                         bairro.c_str(), bairro.empty() ? "" : " · ");
         }

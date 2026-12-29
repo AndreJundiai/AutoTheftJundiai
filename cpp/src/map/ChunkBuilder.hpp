@@ -9,7 +9,7 @@
 #include "map/Terrain.hpp"
 #include "map/Mobiliario.hpp"
 #include "render/MeshData.hpp"
-#include "world/DomOlivio.hpp"
+#include "world/Emporio.hpp"
 #include "world/Interiores.hpp"
 #include "world/Parques.hpp"
 #include "world/GaragemShopping.hpp"
@@ -110,11 +110,11 @@ public:
   void setGuia(const Guia *g) { guia = g; }
   /** Nomes fictícios das placas (só leitura depois de carregado). */
   void setNomes(const Nomes *n) { nomes = n; }
-  /** Tipos de interior (só leitura depois de carregado): prédios de lugares perto do Dom viram exploráveis. */
+  /** Tipos de interior (só leitura depois de carregado): prédios de lugares perto do Empório viram exploráveis. */
   void setInteriores(const CatalogoInteriores *c) { interiores = c; }
   /** Shoppings que abrem por dentro (só leitura depois de carregado). */
   void setShoppings(const DadosShopping *d) { shoppings = d; }
-  /** Parques vivos (só leitura depois de carregado): áreas verdes grandes perto do Dom ganham pista, bancos e gente. */
+  /** Parques vivos (só leitura depois de carregado): áreas verdes grandes perto do Empório ganham pista, bancos e gente. */
   void setParques(const CatalogoParques *c) { parques = c; }
   /** Cidade da viagem (viagem/CityGenerator): os blocos dentro da região dela vêm do gerador, não do mapa real. Nulo desliga. */
   void setCidade(const CityGenerator *c) { cidade.store(c); }
@@ -122,7 +122,7 @@ public:
   void setMundo(std::uint32_t n) { mundo = n; }
   std::uint32_t numeroMundo() const { return mundo; }
   bool build(ChunkData &c);
-  /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
+  /** Acha o lugar do Empório da Resenha pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
   DomPose acharDom(float sx, float sz);
   /** Terreno da pedreira fictícia: campo vazio e quase plano, dentro de um bloco só, longe de casa, rua, água, parque e serra, com uma rua por
@@ -147,7 +147,7 @@ private:
   TileP tile(PMTiles &pm, const std::string &key, int z, int x, int y);
   struct Obra; // dados temporários da montagem de um bloco (contornos de prédio, calçadas e árvores a pôr)
   struct Vizinhos; // prédios em volta de um lugar que vai abrir
-  /** Casa e garagem do jogador: casas comuns perto do Dom, de frente para a rua (candidatas em ordem de distância). */
+  /** Casa e garagem do jogador: casas comuns perto do Empório, de frente para a rua (candidatas em ordem de distância). */
   void candidatasCasa(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   /** Terminais de ônibus: o mapa só tem o nome e o ponto; a plataforma coberta vai no vão livre mais perto. */
   void terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista);
@@ -196,5 +196,5 @@ private:
   const CityGenerator *daCidade(const ChunkData &c) const; // o gerador, se o bloco é dele
   void margemDaAgua(ChunkData &c, const CityGenerator &g, Obra &o);
   float cxJ = 0, czJ = 0; // Centro de Jundiaí (altura dos prédios)
-  DomPose dom;            // área do Dom Olívio (sem prédios genéricos, árvores nem postes)
+  DomPose dom;            // área do Empório da Resenha (sem prédios genéricos, árvores nem postes)
 };

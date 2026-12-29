@@ -155,7 +155,7 @@ void Elenco::ligar(const Missions &m, Multidao *mult) {
   const auto &ps = m.personagens();
   for (std::size_t i = 0; i < ps.size() && i < modelo.size(); ++i) {
     const int k = md ? md->indice(ps[i].modelo.c_str()) : -1;
-    if (md && k < 0) TraceLog(LOG_WARNING, "ATJ: personagem %s sem o modelo '%s'", ps[i].id.c_str(), ps[i].modelo.c_str());
+    if (md && k < 0) TraceLog(LOG_WARNING, "RJ: personagem %s sem o modelo '%s'", ps[i].id.c_str(), ps[i].modelo.c_str());
     modelo[i] = k < 0 ? int(i) : k;
   }
 }

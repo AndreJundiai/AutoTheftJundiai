@@ -17,7 +17,7 @@
  * TESTE DAS LOJAS (ATJ_TESTE_LOJAS=1 com --teste-mapa <segundos>): a pessoa entra, é atendida e sai, por muito tempo.
  * A cada passo de cada pedestre, um raio da física liga a posição anterior à nova: se bater em parede ou móvel, atravessou.
  * Parado sem motivo (andando sem sair do lugar por 25 s, ou visita de mais de 100 s) conta como travado.
- * ATJ_TESTE_LOJAS=catedral (id do Guia): lá, com hospital, teatro e catedral abertos, em vez de perto do Dom.
+ * ATJ_TESTE_LOJAS=catedral (id do Guia): lá, com hospital, teatro e catedral abertos, em vez de perto do Empório.
  */
 struct RoteiroLojas {
   bool ligado = false; float px = 0, pz = 0, partidaX = 0, partidaZ = 0;

@@ -41,19 +41,11 @@ Precisa de HTTPS ou `localhost`, por causa do service worker.
 - Memória: até 1 GB pedido no celular, com tentativas menores; no Baixo o jogo usa perto de 530 MB.
 - Teste no motor do Safari: `tools/navegador/webkit.cjs`.
 
-## Vídeo de abertura
+## Abertura
 
-`cpp/data/video/abertura.mp4` (30 s, 1280×720, feito pelo dono do jogo) toca na página enquanto o jogo baixa. Fecha no fim, em PULAR, com Esc/Enter/Espaço,
-se o navegador não souber tocar ou se a rede parar por 6 s. O jogo espera a abertura para começar. Para trocar, grave outro arquivo com o mesmo nome:
+Feita em código (`cpp/src/ui/Abertura.hpp`), igual em todas as versões. O vídeo antigo (`cpp/data/video/`) tem o nome antigo do jogo e não entra em nenhum pacote; fica no repositório até a versão nova chegar.
 
-```bash
-ffmpeg -i original.mp4 -map_metadata -1 -c:v libx264 -crf 28 -preset veryslow -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart cpp/data/video/abertura.mp4
-```
+## Site
 
-No PC e no Android toca `cpp/data/video/abertura.mpg` (o mesmo vídeo em MPEG-1, lido por `ui/Abertura` com a pl_mpeg, MIT, fixa no commit `c871f2b`). Ao trocar o vídeo, refaça os dois:
+`tools/publicar/site.sh <build> <saída>` monta a pasta publicada: o jogo na raiz, `creditos.html`, `licencas.html` e `privacidade.html`, e `/cpp/`, que só leva para a raiz.
 
-```bash
-ffmpeg -i original.mp4 -map_metadata -1 -c:v mpeg1video -b:v 2300k -maxrate 6M -bufsize 6M -g 48 -bf 2 -c:a mp2 -ar 44100 -ac 2 -b:a 128k -muxrate 9M -f mpeg cpp/data/video/abertura.mpg
-```
-
-`ATJ_ABERTURA=0` pula o vídeo.

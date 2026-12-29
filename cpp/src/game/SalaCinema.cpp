@@ -26,7 +26,7 @@ bool DadosCinema::carregar(const std::string &arquivo, std::string *erro) {
   std::ifstream a(arquivo, std::ios::binary); if (!a) { if (erro) *erro = "arquivo ausente"; return false; } return ler(std::string(std::istreambuf_iterator<char>(a), {}), erro);
 }
 bool DadosCinema::ler(const std::string &texto, std::string *erro) {
-  const auto falha = [&](const std::string &m) { if (erro) *erro = m; TraceLog(LOG_WARNING, "ATJ: cartaz.json: %s", m.c_str()); return false; };
+  const auto falha = [&](const std::string &m) { if (erro) *erro = m; TraceLog(LOG_WARNING, "RJ: cartaz.json: %s", m.c_str()); return false; };
   const auto j = nlohmann::json::parse(texto, nullptr, false); if (j.is_discarded()) return falha("erro de escrita");
   try {
     DadosCinema d; d.versao = j.at("versao"); d.matineAte = j.value("matine_ate", 17.f); d.sessoes = j.at("sessoes").get<std::vector<float>>(); if (d.sessoes.empty() || !std::is_sorted(d.sessoes.begin(), d.sessoes.end())) return falha("sessões fora de ordem");
@@ -135,10 +135,16 @@ std::string SalaCinema::salvo() const {
   if (!bilhete.ativo && vistos.empty()) return {}; char b[128]; std::snprintf(b, sizeof b, "%d,%.2f,%d,%.1f,0,%s", int(bilhete.ativo), double(bilhete.inicio), bilhete.lugar + (bilhete.vip ? 3 : 0), double(assistindo ? projetor.voltaPara() : bilhete.pos), bilhete.ativo ? bilhete.roteiro.c_str() : "-");
   std::string r = b; for (std::size_t i = 0; i < vistos.size(); ++i) r += (i ? "+" : ",") + vistos[i]; return r;
 }
+/** Os filmes mudaram de nome em 2026-12-29: o ingresso e os filmes vistos de um jogo salvo antes continuam valendo. */
+static std::string idNovo(const std::string &q) {
+  static constexpr const char *TROCA[][2] = {{"vizinhadores", "plantao"}, {"dona", "areia"}, {"marmiteiros", "praia"}, {"enfarinhadas", "padaria"}, {"latinha", "figo"}, {"noite", "apagao"}, {"fomes", "pastel"}};
+  for (const auto &t : TROCA) if (q == t[0]) return t[1];
+  return q;
+}
 void SalaCinema::abrir(const std::string &t) {
   int a = 0, l = 0, w = 0, n = 0; float i = 0, p = 0; if (std::sscanf(t.c_str(), "%d,%f,%d,%f,%d,%n", &a, &i, &l, &p, &w, &n) < 5 || !n) return;
-  const std::size_t v = t.find(',', std::size_t(n)); const std::string r = t.substr(std::size_t(n), v == std::string::npos ? v : v - std::size_t(n)); vistos.clear(); if (w & 1) vistos.push_back("vizinhadores");
-  for (std::size_t k = v; k != std::string::npos && vistos.size() < 40;) { const std::size_t f = t.find('+', ++k); const std::string q = t.substr(k, f == std::string::npos ? f : f - k); if (Cinema::nomeValido(q)) vistos.push_back(q); k = f; }
+  const std::size_t v = t.find(',', std::size_t(n)); const std::string r = idNovo(t.substr(std::size_t(n), v == std::string::npos ? v : v - std::size_t(n))); vistos.clear(); if (w & 1) vistos.push_back("plantao");
+  for (std::size_t k = v; k != std::string::npos && vistos.size() < 40;) { const std::size_t f = t.find('+', ++k); const std::string q = idNovo(t.substr(k, f == std::string::npos ? f : f - k)); if (Cinema::nomeValido(q)) vistos.push_back(q); k = f; }
   passe = i + 4.f; if (a && Cinema::nomeValido(r) && r != "-") bilhete = {true, r, i, std::max(0.f, p), std::clamp(l, 0, 5) % 3, l >= 3 && l <= 5}; else if (a) bilhete = {};
 }
 
@@ -155,5 +161,5 @@ void SalaCinema::buscarCartaz() {
     Http::writeFile(guardado, t); n->estado = 1; }).detach();
 }
 bool SalaCinema::trocarCartaz() { // só sem ingresso na mão: quem comprou vê o filme que comprou
-  if (!novo || !novo->estado || bilhete.ativo || assistindo) return false; TraceLog(LOG_INFO, "ATJ: cartaz novo do cinema: versão %d, %d filmes", novo->d.versao, int(novo->d.cartaz.size())); dados = std::move(novo->d); projetor.trailers = dados.trailers; novo.reset(); quais.clear(); horas.clear(); return true;
+  if (!novo || !novo->estado || bilhete.ativo || assistindo) return false; TraceLog(LOG_INFO, "RJ: cartaz novo do cinema: versão %d, %d filmes", novo->d.versao, int(novo->d.cartaz.size())); dados = std::move(novo->d); projetor.trailers = dados.trailers; novo.reset(); quais.clear(); horas.clear(); return true;
 }

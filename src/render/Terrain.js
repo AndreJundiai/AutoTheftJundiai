@@ -57,7 +57,7 @@ export function installTerrainShaders() {
     'vec4 tWorld = modelMatrix * mvPosition;\ntWorld.y += terrainH(tWorld.xz);\nmvPosition = viewMatrix * tWorld;');
   C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;',
     'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y += terrainH(worldPosition.xz);');
-  // placas (sprites: Dom Olívio, casa, eventos) sobem com o terreno também
+  // placas (sprites: Empório da Resenha, casa, eventos) sobem com o terreno também
   const SL = THREE.ShaderLib.sprite;
   SL.vertexShader = SL.vertexShader.replace('vec4 mvPosition = modelViewMatrix[ 3 ];',
     'vec4 tSpr = modelMatrix[ 3 ];\n\ttSpr.y += terrainH(tSpr.xz);\n\tvec4 mvPosition = viewMatrix * tSpr;');

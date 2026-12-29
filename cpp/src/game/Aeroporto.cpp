@@ -25,7 +25,7 @@ Vector3 daSala(const Salas &s, float u, float y, float v) { const Vector3 e = s.
 }
 
 bool Aeroporto::carregar(const std::string &json) {
-  std::ifstream f(json); if (!f) return false; const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "ATJ: aeroporto.json com erro de escrita"); return false; }
+  std::ifstream f(json); if (!f) return false; const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) { TraceLog(LOG_WARNING, "RJ: aeroporto.json com erro de escrita"); return false; }
   nm = j.value("nome", nm); missaoAviao = j.value("missao_aviao", std::string()); busca = j.value("procurar", busca); outros = j.value("outros_voos", outros); cargaLugares = j.value("cargas", cargaLugares); cada = std::max(5, j.value("voos_a_cada_min", 30));
   for (const auto &q : j["destinos"]) { Destino d; d.lugar = q.value("lugar", ""); d.nome = q.value("nome", ""); d.preco = q.value("preco", 80.f); d.horas = q.value("horas", 0.5f); destinos.push_back(d); }
   const auto &p = j["precos"]; pAviao = p.value("aviao", pAviao); pHeli = p.value("helicoptero", pHeli); pAula = p.value("aula", pAula); pLanche = p.value("lanche", pLanche); pSuco = p.value("suco", pSuco); pCamiseta = p.value("camiseta", pCamiseta);
@@ -49,7 +49,7 @@ void Aeroporto::achar(float px, float pz, float ancX, float ancZ, const PlacesIn
   esperou += 1.f; for (Destino &d : destinos) if (d.guia == -1 && !d.lugar.empty()) d.guia = -2;
   if (procurou) campo.procurar(px, pz, idx.pista(), ax, az, mapa, phys);
   if (!l.ok) {
-    if (!procurou) { if (idx.porNome(lugarNoIndice, ax, az)) { procurou = true; TraceLog(LOG_INFO, "ATJ: aeroporto: achado no mapa"); } else if (idx.finished()) { ax = ancX + 88.f; az = ancZ - 96.f; procurou = true; TraceLog(LOG_INFO, "ATJ: aeroporto: nao esta no mapa; terminal criado perto do comeco, sem pista"); } else return; l.x = ax; l.z = az; }
+    if (!procurou) { if (idx.porNome(lugarNoIndice, ax, az)) { procurou = true; TraceLog(LOG_INFO, "RJ: aeroporto: achado no mapa"); } else if (idx.finished()) { ax = ancX + 88.f; az = ancZ - 96.f; procurou = true; TraceLog(LOG_INFO, "RJ: aeroporto: nao esta no mapa; terminal criado perto do comeco, sem pista"); } else return; l.x = ax; l.z = az; }
     if (std::hypot(ax - px, az - pz) > 170.f || !mapa.ready(ax, az)) return; const Parede::Lugar q = Parede::insistir(ax, az, tentativas, 3.8f, mapa, g, phys); if (!q.ok) return; l = q;
     for (std::size_t k = 0; k < PARADOS.size(); ++k) { // carro parado não pode fechar a porta de uma loja vizinha
       const CarSpec &e = carSpec(PARADOS[k].t); const float z = l.calcada + 1.5f + e.halfW, x0 = l.x + std::cos(l.yaw) * PARADOS[k].u + std::sin(l.yaw) * z, z0 = l.z - std::sin(l.yaw) * PARADOS[k].u + std::cos(l.yaw) * z;

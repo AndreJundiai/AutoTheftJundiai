@@ -1,18 +1,18 @@
 # Fofoca: diagnóstico e plano (Fase 0, 2026-12-24)
 
-Nada foi programado nesta fase. Trecho medido dos mapas: 3,6 × 3,0 km (−46,905 a −46,870; −23,202 a −23,175), com o Centro, o Dom Olívio e a Ponte Torta.
+Nada foi programado nesta fase. Trecho medido dos mapas: 3,6 × 3,0 km (−46,905 a −46,870; −23,202 a −23,175), com o Centro, o Empório da Resenha e a Ponte Torta.
 
 ## 1. O que o jogo (C++) já tem e o que falta
 
 | Pedido | Já existe | Falta |
 |---|---|---|
 | Boato | falas soltas e balões (`VidaRua`), diálogo com câmera (`Dialogo`, `Elenco`), jogo salvo com decisões | tudo: moradores fixos, memória, boato, caderno, acusação |
-| Lugares | 22 no Guia, 108 prédios com porta perto do Dom Olívio (medição de 12/12), 12 parques | só o térreo de 8 tipos; o Centro e os pontos famosos não abrem; sem oficina, hospital, delegacia, garagem nem casa |
+| Lugares | 22 no Guia, 108 prédios com porta perto do Empório da Resenha (medição de 12/12), 12 parques | só o térreo de 8 tipos; o Centro e os pontos famosos não abrem; sem oficina, hospital, delegacia, garagem nem casa |
 | Gente que entra | o pedestre entra na loja, some lá dentro e sai | os clientes de dentro são outros, criados pela hora; ninguém é acompanhado da rua ao balcão |
 | Pedestres | calçada, semáforo, fuga do carro, até 36 | pulo para o lado |
 | Atropelamento | cai e levanta em baixa velocidade, fica no chão em alta; curiosos param; polícia | tropeço, arremesso com física, ambulância, testemunha |
 | Fala | texto em balão | voz (o som do jogo é todo gerado em código) |
-| Serra | relevo real, mas o jogo desenha até 2 km e a névoa fecha antes | o pico fica a 11,7 km do Dom Olívio: hoje a serra não aparece; sem mata própria, trilha ou bicho |
+| Serra | relevo real, mas o jogo desenha até 2 km e a névoa fecha antes | o pico fica a 11,7 km do Empório da Resenha: hoje a serra não aparece; sem mata própria, trilha ou bicho |
 
 **Errado hoje:**
 - Ponte Torta: o ponto vem de um cadastro de lugares que erra 200 m. O certo é −23,19519, −46,88092 (OpenStreetMap). O texto do Guia diz "de pedra sobre o rio Jundiaí"; é de tijolo, sobre o rio Guapeva.
@@ -71,7 +71,7 @@ Três mudanças para nos afastar dele:
 
 | Fase | Entrega | Pronto quando |
 |---|---|---|
-| 1 | Bairro do Dom Olívio: lanchonete, mercado e posto com nomes fictícios; moradores com rotina, seguidos da rua ao balcão; atropelamento em 3 níveis, ambulância e testemunha; voz e legenda; Ponte Torta corrigida | 10 min de entra e sai sem travar; 3 velocidades testadas; quadros/s antes e depois |
+| 1 | Bairro do Empório da Resenha: lanchonete, mercado e posto com nomes fictícios; moradores com rotina, seguidos da rua ao balcão; atropelamento em 3 níveis, ambulância e testemunha; voz e legenda; Ponte Torta corrigida | 10 min de entra e sai sem travar; 3 velocidades testadas; quadros/s antes e depois |
 | 2 | Caso de 10 a 15 min: 6 moradores, caderno, isca, acusação, 2 finais | 100 partidas com solução única; 2 finais jogados com imagens |
 | 3 | Serra: silhueta real no horizonte, área protegida com guarda, mata por altitude, trilha, neblina | fotos lado a lado; quadros/s |
 | 4 | Mapa da prefeitura, se autorizado; Centro, Polytheama, terminal, Jardim Botânico e o resto dos lugares | os mesmos testes |
@@ -125,7 +125,7 @@ Três mudanças para nos afastar dele:
 - **Todo balcão virou ponto de fofoca.** Quem atende conta onde viu um morador do caso, com voz e legenda, e ele passa a aparecer no mapa. Vale uma fofoca por visita. Funcionários dos lugares do Guia também contam, na segunda conversa.
 
 **Como funciona por dentro**
-- O boato em si continua passando só entre os seis moradores, em cinco lugares a até 380 m do Dom Olívio. Hospital, delegacia, teatro e catedral informam, mas não são parada de boato: ficam longe demais para um caso de 10 a 15 minutos.
+- O boato em si continua passando só entre os seis moradores, em cinco lugares a até 380 m do Empório da Resenha. Hospital, delegacia, teatro e catedral informam, mas não são parada de boato: ficam longe demais para um caso de 10 a 15 minutos.
 - A balconista não diz quem mentiu nem repete o boato; só diz onde a pessoa está. A solução única do caso não muda.
 - Os lugares são escolhidos em tempo de execução, pelo nome e pelo tipo no Overture. Nenhuma coordenada fica no jogo.
 

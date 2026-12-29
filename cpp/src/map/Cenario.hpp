@@ -15,7 +15,7 @@ inline std::atomic<bool> comRamos{false};
 struct Dupla { MeshData &perto, &longe; MeshData *ramos = nullptr; };
 /** Árvore com os pés em (x,y,z); `var` (0..1) decide espécie, tom e forma. `rua` = sem cipreste nem copa gigante. */
 void arvore(Dupla d, float x, float y, float z, float esc, float var, bool rua);
-/** Palmeira com folhas em arco dobradas na nervura (também usada no estacionamento do Dom Olívio). */
+/** Palmeira com folhas em arco dobradas na nervura (também usada no estacionamento do Empório da Resenha). */
 void palmeira(Dupla d, float x, float y, float z, float esc, float var);
 /** Árvore da mata da serra: alta e de copa fechada embaixo; baixa, torta e mais clara na mata de altitude (`alta`). Bem mais leve que a da rua. */
 void arvoreMata(Dupla d, float x, float y, float z, float esc, float var, bool alta);

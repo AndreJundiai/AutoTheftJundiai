@@ -9,14 +9,14 @@ bool TiposRua::carregar(const std::string &caminho, const Multidao &md) {
   quantos = 0;
   std::ifstream f(caminho);
   const nlohmann::json j = f ? nlohmann::json::parse(f, nullptr, false) : nlohmann::json();
-  if (!j.is_object() || !j.contains("tipos")) { TraceLog(LOG_WARNING, "ATJ: tipos da rua: chave 'tipos' ausente em %s", caminho.c_str()); return false; }
+  if (!j.is_object() || !j.contains("tipos")) { TraceLog(LOG_WARNING, "RJ: tipos da rua: chave 'tipos' ausente em %s", caminho.c_str()); return false; }
   const char *so = std::getenv("ATJ_TIPO"); soEste = so != nullptr; // capturas: um tipo só na rua
   for (const auto &[id, q] : j["tipos"].items()) {
     if (!q.is_object() || quantos >= MAX) continue;
     if (so && id != so) continue;
     TipoRua t; t.id = id;
     for (const auto &m : q.at("modelos")) if (const int k = md.indice(m.get<std::string>().c_str()); k >= 0 && t.nModelos < int(t.modelos.size())) t.modelos[std::size_t(t.nModelos++)] = k;
-    if (t.nModelos == 0) { TraceLog(LOG_WARNING, "ATJ: tipos da rua: %s sem modelo", id.c_str()); continue; }
+    if (t.nModelos == 0) { TraceLog(LOG_WARNING, "RJ: tipos da rua: %s sem modelo", id.c_str()); continue; }
     t.objeto = Acessorios::porNome(q.value("objeto", std::string()).c_str());
     t.peso = q.value("peso", 1); t.maximo = q.value("maximo", 2);
     if (const auto v = q.value("velocidade", std::vector<float>{}); v.size() == 2) { t.vMin = v[0]; t.vMax = v[1]; }
@@ -28,7 +28,7 @@ bool TiposRua::carregar(const std::string &caminho, const Multidao &md) {
     t.falas = q.value("falas", std::vector<std::string>{});
     tipos[std::size_t(quantos++)] = std::move(t);
   }
-  TraceLog(LOG_INFO, "ATJ: tipos da rua: %d", quantos);
+  TraceLog(LOG_INFO, "RJ: tipos da rua: %d", quantos);
   return quantos > 0;
 }
 

@@ -8,18 +8,18 @@
 
 bool Radio::carregar(const std::string &p) {
   pasta = p + "/"; std::ifstream f(pasta + "estacoes.json"); if (!f) return false;
-  const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded() || !j.contains("estacoes")) { TraceLog(LOG_WARNING, "ATJ: radio: estacoes.json com erro de escrita"); return false; }
+  const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded() || !j.contains("estacoes")) { TraceLog(LOG_WARNING, "RJ: radio: estacoes.json com erro de escrita"); return false; }
   est.clear();
   for (const auto &q : j["estacoes"]) {
     Estacao e; e.id = q.value("id", ""); e.nome = q.value("nome", "Rádio"); e.freq = q.value("freq", ""); e.genero = q.value("genero", ""); e.link = q.value("link", "");
-    const auto poe = [&](const std::string &tit, const std::string &art, const std::string &arq) { Parte a{tit, art, arq, Tocador::duracao(pasta + arq), 0}; if (a.dur > 0.5f) { e.total += a.dur; e.grade.push_back(std::move(a)); } else TraceLog(LOG_WARNING, "ATJ: radio: nao abri %s", arq.c_str()); };
+    const auto poe = [&](const std::string &tit, const std::string &art, const std::string &arq) { Parte a{tit, art, arq, Tocador::duracao(pasta + arq), 0}; if (a.dur > 0.5f) { e.total += a.dur; e.grade.push_back(std::move(a)); } else TraceLog(LOG_WARNING, "RJ: radio: nao abri %s", arq.c_str()); };
     poe(e.nome, "vinheta", "slogan_" + e.id + ".ogg");
     if (q.value("noticias", false)) {
       for (int k = 0; k < 6; ++k) { e.grade.push_back({k == 2 ? "Previsão do tempo" : "Notícias da hora", e.nome, "", NOTICIA, k == 2 ? 2 : 1}); e.total += NOTICIA; if (k == 3) for (const auto &m : q["faixas"]) poe(m.value("titulo", ""), m.value("artista", ""), m.value("arquivo", "")); }
     } else { int i = 0; for (const auto &m : q["faixas"]) { poe(m.value("titulo", ""), m.value("artista", ""), m.value("arquivo", "")); if (const int n = int(q["falas"].size()); n > 0) poe("Locutor", e.nome, "fala_" + e.id + std::to_string(i % n + 1) + ".ogg"); ++i; } }
     e.comeca = float(est.size()) * 61.f; if (!e.grade.empty()) est.push_back(std::move(e));
   }
-  TraceLog(LOG_INFO, "ATJ: radio: %d estacoes", int(est.size())); return !est.empty();
+  TraceLog(LOG_INFO, "RJ: radio: %d estacoes", int(est.size())); return !est.empty();
 }
 void Radio::descarregar() { toc.fechar(); link("", 0); }
 

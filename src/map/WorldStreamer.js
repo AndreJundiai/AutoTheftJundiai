@@ -1,3 +1,4 @@
+import { nomeNaTela } from './Nomes.js';
 import { CONFIG, JUNDIAI_BOUNDS } from '../config.js';
 import { categorize } from '../quests/QuestRunner.js';
 
@@ -33,7 +34,7 @@ export class WorldStreamer {
       this.worker.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); e.data.error ? j.reject(new Error(e.data.error)) : j.resolve({ r: e.data.r, f: e.data.f }); };
     } catch { this.worker = null; }
     this._placeKeys = new Set();
-    this.exclude = []; // áreas com prédio modelado à mão (Dom Olívio): o mapa genérico não constrói ali
+    this.exclude = []; // áreas com prédio modelado à mão (Empório da Resenha): o mapa genérico não constrói ali
   }
 
   /**
@@ -197,7 +198,7 @@ export class WorldStreamer {
       if (this._placeKeys.has(key)) continue;
       this._placeKeys.add(key);
       // id estável (nome + posição) e categoria da skill de missões (hospital, banco, praça, estação...)
-      this.places.push({ id: 'poi_' + key.replace(/[^\w,-]+/g, '_').slice(0, 60), name: t.name, x, z, kind: t.shop || t.amenity || t.leisure || t.tourism || t.historic || 'building', cat: categorize(t, t.name) });
+      this.places.push({ id: 'poi_' + key.replace(/[^\w,-]+/g, '_').slice(0, 60), real: t.name, name: nomeNaTela(t.name, t.shop || t.amenity || t.leisure || t.tourism || t.historic || 'building'), x, z, kind: t.shop || t.amenity || t.leisure || t.tourism || t.historic || 'building', cat: categorize(t, t.name) });
     }
   }
 

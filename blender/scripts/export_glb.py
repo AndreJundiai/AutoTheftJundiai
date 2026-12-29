@@ -29,7 +29,7 @@ def exporta(origem, destino=None):
     raiz = bpy.data.objects.get('VehicleRoot')
     carro = raiz is not None
     ordem = ORDEM_CARRO if carro else sorted({o['malha'] for o in obs}, key=lambda n: (int(bpy.context.scene.get('ordem_' + n, 99)), n))
-    g = Glb('Auto Theft Jundiai: blender/scripts/export_glb.py')
+    g = Glb('Resenha Jundiai: blender/scripts/export_glb.py')
     g.material('carro' if carro else 'rua')
     for m in ordem:
         partes = []

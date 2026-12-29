@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// San Andreas-style "timecyc": colour keyframes per hour, linearly blended.
+// "timecyc": colour keyframes per hour, linearly blended.
 // [hour, skyTop, skyHorizon/fog, sunColor, sunIntensity, ambientSky, ambientGround, ambientIntensity]
 const KEYS = [
   [0, 0x0a1020, 0x1c2438, 0x8fa0d0, 0.6, 0x6a7cb8, 0x2a2a30, 2.2],

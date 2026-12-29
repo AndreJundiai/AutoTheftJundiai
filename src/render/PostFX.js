@@ -6,10 +6,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
-// Imagem final no estilo dos GTA modernos (IV/V): cores dessaturadas puxadas para o dourado/marrom nos claros
+// Imagem final de cidade grande: cores dessaturadas puxadas para o dourado/marrom nos claros
 // e para o verde-acinzentado nas sombras, curva de contraste de filme com ombro suave, granulação de película,
 // vinheta, bloom forte nas luzes e desfoque radial em alta velocidade. Tudo num passe só (barato).
-// uIV = 0 volta ao visual quente "San Andreas" de antes.
+// uIV = 0 volta ao visual quente de antes.
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uHaze: { value: 0 }, uWarm: { value: 1 }, uIV: { value: 1 }, uSpeed: { value: 0 }, uGrain: { value: 1 }, uRes: { value: new THREE.Vector2(1280, 720) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -31,10 +31,10 @@ const GradeShader = {
         c = mix(c, acc / 6.0, smoothstep(0.08, 0.45, length(uv - 0.5)));
       }
       float l = dot(c, vec3(0.299, 0.587, 0.114));
-      // visual antigo (San Andreas): sépia quente
+      // visual antigo: sépia quente
       vec3 sa = mix(c, vec3(l * 1.07, l * 0.95, l * 0.78), 0.18 * uWarm) * mix(vec3(1.0), vec3(1.06, 1.0, 0.88), uWarm);
       sa = (sa - 0.5) * 1.06 + 0.5;
-      // visual GTA IV: dessatura, claros dourados, sombras frias, curva de filme
+      // visual urbano: dessatura, claros dourados, sombras frias, curva de filme
       vec3 iv = mix(vec3(l), c, 0.66);
       iv *= vec3(1.07, 1.0, 0.84);
       iv = mix(iv, iv * vec3(0.86, 0.97, 1.02), (1.0 - smoothstep(0.0, 0.45, l)) * 0.55);
@@ -67,7 +67,7 @@ export class PostFX {
   }
   setQuality({ bloom, pixelRatio, ao, iv = 1, blur = false }) {
     this.bloom.enabled = bloom;
-    // bloom "GTA IV": mais forte, mais largo e pegando mais luzes
+    // bloom urbano: mais forte, mais largo e pegando mais luzes
     this.bloom.strength = iv ? 0.78 : 0.55; this.bloom.radius = iv ? 0.78 : 0.6; this.bloom.threshold = iv ? 0.72 : 0.82;
     this.grade.uniforms.uIV.value = iv;
     this.blur = blur;

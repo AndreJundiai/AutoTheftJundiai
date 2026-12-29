@@ -1,4 +1,6 @@
-# Créditos e licenças da versão C++
+# Créditos e licenças do jogo
+
+O jogador vê `data/textos/creditos.txt`, `licencas.txt` (gerado por `tools/publicar/licencas.py`) e `privacidade.txt`.
 
 ## Bibliotecas
 
@@ -9,7 +11,6 @@
 | Recast & Detour 1.6 | caminhos das calçadas | zlib | Mikko Mononen |
 | Lua 5.4.7 | roteiro das missões | MIT | Lua.org, PUC-Rio |
 | nlohmann/json 3.11.3 | leitura de dados | MIT | Niels Lohmann |
-| pl_mpeg | vídeo de abertura | MIT | Dominic Szablewski |
 | meshoptimizer 0.22 | compactar modelos e gerar níveis de detalhe | MIT | Copyright (c) 2016-2024 Arseny Kapoulkine |
 | Effekseer (código de `b5700082b49b`) | explosão, fogo e pó | MIT | Copyright (c) 2011 Effekseer Project |
 | FastNoise Lite 1.1.1 | pedreira, pedras e vegetação | MIT | Copyright (c) 2020 Jordan Peck e colaboradores |
@@ -24,7 +25,11 @@
 | Carros e peças da rua | feitos por `tools/blender/` | a do projeto |
 | Pessoas e animações | ver `../public/models/pessoas/CREDITOS.md` | variadas, listadas lá |
 | Mapa | colaboradores do OpenStreetMap e Overture Maps Foundation | ODbL e as da Overture |
-| Relevo | AWS Terrain Tiles | ver a página da fonte |
+| Relevo | Terrain Tiles (Mapzen e colaboradores, na AWS) | uma por fonte, lista em `tools/publicar/avisos/relevo.txt` |
+| Vozes (rua, rádio, filmes) | geradas com Kokoro-82M (Apache 2.0); ninguém real imitado | a do projeto |
+| Músicas e efeitos de som | `tools/radio/compor.py` e `audio/Som` | a do projeto |
+| Letra Inter | rsms.me/inter | SIL OFL 1.1 (`data/fonts/OFL.txt`) |
+| Ícones | `tools/publicar/icone.py` | a do projeto |
 
 Material Maker não foi usado: não rodou neste ambiente. Wicked Engine, Terrain3D, Voxel Tools e ozz-animation não fazem parte do jogo.
 

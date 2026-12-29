@@ -334,7 +334,7 @@ void NavCalcadas::trocar() {
   crowd = dtAllocCrowd();
   if (!query || dtStatusFailed(query->init(nav, 2048)) || !crowd || !crowd->init(MAX_AGENTES, 0.6f, nav)) {
     dtFreeCrowd(crowd); crowd = nullptr; dtFreeNavMeshQuery(query); query = nullptr; filtro = nullptr;
-    TraceLog(LOG_WARNING, "ATJ: calçadas: falhou ao iniciar a multidão do Detour");
+    TraceLog(LOG_WARNING, "RJ: calçadas: falhou ao iniciar a multidão do Detour");
   } else {
     // desvio de qualidade média (tipo 0) para todos: barato com ~40 agentes
     dtObstacleAvoidanceParams oa = *crowd->getObstacleAvoidanceParams(0);
@@ -344,6 +344,6 @@ void NavCalcadas::trocar() {
     filtro = crowd->getFilter(0);
     ++ver;
   }
-  TraceLog(LOG_INFO, "ATJ: calçadas (Recast): %d ladrilhos, %d triângulos de calçada, %d barreiras, %d ilhas sem saída fora de uso, montada em %.0f ms", r->ladrilhos, r->triangulos, int(barTmp.size() / 4), r->ilhas, double(r->ms));
+  TraceLog(LOG_INFO, "RJ: calçadas (Recast): %d ladrilhos, %d triângulos de calçada, %d barreiras, %d ilhas sem saída fora de uso, montada em %.0f ms", r->ladrilhos, r->triangulos, int(barTmp.size() / 4), r->ilhas, double(r->ms));
   delete r;
 }

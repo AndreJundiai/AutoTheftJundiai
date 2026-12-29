@@ -54,7 +54,7 @@ bool Acessorios::carregar(const std::string &pasta, const Fog::State &fog) {
     for (int k = 0; k < 2; ++k) malha[COROA][k] = c.upload(); }
   mat = LoadMaterialDefault(); mat.shader = fog.sh;
   ok = n == (COROA - 1) * 2;
-  TraceLog(ok ? LOG_INFO : LOG_WARNING, "ATJ: objetos das pessoas: %d de %d malhas", n, (COROA - 1) * 2);
+  TraceLog(ok ? LOG_INFO : LOG_WARNING, "RJ: objetos das pessoas: %d de %d malhas", n, (COROA - 1) * 2);
   return ok;
 }
 

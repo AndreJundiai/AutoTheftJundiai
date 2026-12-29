@@ -35,7 +35,7 @@ export function installMobileScreen() {
   el.innerHTML = `<div class="ms-box">
       <div class="ms-phone"><div></div></div>
       <h2>Deite o celular</h2>
-      <p>Auto Theft Jundiaí é jogado com o celular na horizontal.<br>Gire a tela (e desligue a trava de rotação, se estiver ligada).</p>
+      <p>Resenha Jundiaí é jogado com o celular na horizontal.<br>Gire a tela (e desligue a trava de rotação, se estiver ligada).</p>
       ${dica}
       <button class="ms-skip">continuar assim mesmo</button>
     </div>`;

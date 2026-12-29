@@ -19,7 +19,7 @@ struct Estado {
   Vector3 pos[MAX + 1]{}; float d2[MAX + 1]{}; int n = 0;
   Vector4 v[MAX]{}; int nv = 0; // o que foi ao shader neste quadro (posição e força)
   Vector3 halo[MAX_HALO]{}; int nHalo = 0;
-  Vector3 fixa[8]{}; int nFixa = 0; // lâmpadas de prédio (marquise do Dom Olívio): iluminam como os postes, sem halo
+  Vector3 fixa[8]{}; int nFixa = 0; // lâmpadas de prédio (marquise do Empório da Resenha): iluminam como os postes, sem halo
 };
 inline void load(Estado &s) {
   Image im = GenImageColor(64, 64, BLANK);

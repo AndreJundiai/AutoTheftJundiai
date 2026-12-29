@@ -38,6 +38,7 @@ struct Tipo { TipoEvento id; std::string rotulo; std::vector<std::string> palavr
 struct Config {
   int atualizarMin = 10, idadeMaxH = 48, maxEventos = 8;
   std::vector<std::pair<std::string, std::string>> fontes; // nome, url
+  std::vector<std::pair<std::string, std::string>> proprias; // tipo, manchete inventada (vale quando não há fonte de fora)
   std::vector<std::string> cidade, foraDaCidade, excluir, prefixos;
   std::vector<Tipo> tipos;
   std::string geocodificar;
@@ -76,7 +77,8 @@ bool lerConfig(const std::string &caminho, Config &c) {
   c.geocodificar = j.value("geocodificar", "");
   if (j.contains("lugaresPorPalavra") && j["lugaresPorPalavra"].is_object())
     for (const auto &[k, v] : j["lugaresPorPalavra"].items()) if (k[0] != '_' && v.is_string()) c.lugaresPorPalavra.emplace_back(k, v.get<std::string>());
-  return !c.fontes.empty();
+  for (const auto &p : j.value("proprias", nlohmann::json::array())) c.proprias.emplace_back(p.value("tipo", ""), p.value("titulo", ""));
+  return !c.fontes.empty() || !c.proprias.empty();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -328,6 +330,10 @@ void Noticias::laco() {
     struct Cand { std::time_t quando; EventoReal ev; std::string desc, link; };
     std::vector<Cand> cands;
     int lidas = 0, daCidade = 0, semLugar = 0;
+    if (cfg.fontes.empty()) for (std::size_t k = 0, n = cfg.proprias.size(), dia = std::size_t(std::time(nullptr) / 86400); k < std::min(n, std::size_t(cfg.maxEventos)); ++k) { // o dia de verdade roda a lista
+      const auto &[id, titulo] = cfg.proprias[(dia * std::size_t(cfg.maxEventos) + k) % n];
+      for (const Tipo &t : cfg.tipos) if (t.id == tipoDeId(id)) { Cand c{std::time(nullptr), {}, "", ""}; c.ev.tipo = t.id; c.ev.id = fnv1a(titulo); copiar(c.ev.titulo, titulo); copiar(c.ev.fonte, std::string("Rádio Jornal da Terra")); copiar(c.ev.rotulo, t.rotulo); cands.push_back(c); break; }
+    }
     for (const auto &[nomeFonte, url] : cfg.fontes) {
       { std::lock_guard<std::mutex> l(mx_); if (parar_) return; }
       std::vector<std::uint8_t> b;

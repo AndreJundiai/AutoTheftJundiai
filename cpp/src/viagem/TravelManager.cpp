@@ -15,8 +15,8 @@ bool TravelConfig::carregar(const std::string &arquivo) {
   return true;
 }
 void TravelManager::carregar(const std::string &configuracao, const std::string &pastaCidades) {
-  if (!config.carregar(configuracao)) { Log::info("ATJ: viagem: sem %s", configuracao.c_str()); return; }
-  for (const std::string &id : config.cidades) { CityRecipe r; std::string erro; if (r.carregar(pastaCidades + "/" + id + ".json", &erro)) receitas.push_back(std::move(r)); else Log::info("ATJ: viagem: receita %s recusada: %s", id.c_str(), erro.c_str()); }
+  if (!config.carregar(configuracao)) { Log::info("RJ: viagem: sem %s", configuracao.c_str()); return; }
+  for (const std::string &id : config.cidades) { CityRecipe r; std::string erro; if (r.carregar(pastaCidades + "/" + id + ".json", &erro)) receitas.push_back(std::move(r)); else Log::info("RJ: viagem: receita %s recusada: %s", id.c_str(), erro.c_str()); }
 }
 float TravelManager::preco(int destino) const { return gratis(destino) ? 0.f : std::round((config.precoBase + config.precoPorKm * km(destino)) / 5.f) * 5.f; }
 
@@ -33,12 +33,12 @@ bool TravelManager::comecarEm(const Projection &p, int i) { if (i < 0 || i >= qu
 void TravelManager::escolher(const Projection &p, int i) { proj = &p; escolha = pedida = i; passo(); }
 void TravelManager::passo() {
   if (th.joinable() && acabou) { // já terminou: juntar a thread não espera nada
-    th.join(); const auto &r = gerador->relatorio(); Log::info("ATJ: viagem: %s pronta: %d ruas (%.0f km), %d predios, %d lugares, conferida: %s", gerador->receita().nome.c_str(), r.ruas, double(r.km), r.predios, r.lugares, r.ok ? "sim" : "NAO");
+    th.join(); const auto &r = gerador->relatorio(); Log::info("RJ: viagem: %s pronta: %d ruas (%.0f km), %d predios, %d lugares, conferida: %s", gerador->receita().nome.c_str(), r.ruas, double(r.km), r.predios, r.lugares, r.ok ? "sim" : "NAO");
   }
   if (pedida < 0 || th.joinable()) return;
   const CityRecipe &r = receitas[std::size_t(pedida)]; pedida = NENHUMA; if (gerador && gerador->receita().id == r.id) return;
   gerador = std::make_unique<CityGenerator>(*proj, r); acabou = false;
-  th = std::thread([this, g = gerador.get()] { Alloc::threadDeFundo(); for (;;) { const double t = GetTime(); const int e = g->etapa(); if (!g->passo()) break; Log::info("ATJ: viagem: %s em %.0f ms", CityGenerator::nomeEtapa(e), (GetTime() - t) * 1000.0); } acabou = true; });
+  th = std::thread([this, g = gerador.get()] { Alloc::threadDeFundo(); for (;;) { const double t = GetTime(); const int e = g->etapa(); if (!g->passo()) break; Log::info("RJ: viagem: %s em %.0f ms", CityGenerator::nomeEtapa(e), (GetTime() - t) * 1000.0); } acabou = true; });
 }
 bool TravelManager::liberar() { if (th.joinable()) { passo(); if (th.joinable()) return false; } gerador.reset(); escolha = NENHUMA; return true; }
 

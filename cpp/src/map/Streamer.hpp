@@ -57,7 +57,7 @@ public:
   /** Bairro ou parque da cidade de viagem em (x, z); nulo em Jundiaí. */
   const char *nomeBairro(float x, float z) const; const char *nomeCidade() const;
   void setNomes(const Nomes *n) { builder.setNomes(n); }
-  /** Lugar do Dom Olívio (ver ChunkBuilder::acharDom): antes do 1º update. */
+  /** Lugar do Empório da Resenha (ver ChunkBuilder::acharDom): antes do 1º update. */
   DomPose acharDom(float sx, float sz) { return builder.acharDom(sx, sz); }
   /** Começa a baixar (só para o cache em disco) os dados dos 3×3 blocos em volta de (px, pz) — chamar logo antes do
    *  acharDom: a rede trabalha enquanto ele roda e a montagem dos blocos depois só lê do disco. */

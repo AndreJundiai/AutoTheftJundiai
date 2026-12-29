@@ -34,7 +34,7 @@ bool VidaRua::carregar(const std::string &caminho) {
   for (auto &u : ultimas) u.fill(-1);
   std::ifstream f(caminho);
   const nlohmann::json j = f ? nlohmann::json::parse(f, nullptr, false) : nlohmann::json();
-  if (!j.is_object() || !j.contains("rua")) { TraceLog(LOG_WARNING, "ATJ: falas da rua: chave 'rua' ausente em %s", caminho.c_str()); return false; }
+  if (!j.is_object() || !j.contains("rua")) { TraceLog(LOG_WARNING, "RJ: falas da rua: chave 'rua' ausente em %s", caminho.c_str()); return false; }
   int n = 0;
   for (int t = 0; t < N_TEMAS; ++t)
     for (const auto &s : j["rua"].value(CHAVES[t], nlohmann::json::array())) {
@@ -42,7 +42,7 @@ bool VidaRua::carregar(const std::string &caminho) {
       if (const std::size_t p = q.find("{jogador}"); p != std::string::npos) q.replace(p, 9, "André"); // trocado aqui: no laço só copia
       falas[t].push_back(std::move(q)); ++n;
     }
-  TraceLog(LOG_INFO, "ATJ: falas da rua: %d", n);
+  TraceLog(LOG_INFO, "RJ: falas da rua: %d", n);
   return n > 0;
 }
 

@@ -16,7 +16,7 @@
     { "id": "gospel", "nome": "Rádio Louvor da Serra", "freq": "105,1", "genero": "Gospel", "voz": "f", "vinheta": "vinheta_gospel.ogg",
       "slogan": "Rádio Louvor da Serra, cento e cinco vírgula um. Uma palavra de paz para o seu dia.",
       "falas": ["Que o seu caminho seja de paz. Fique com mais um louvor.", "Se o dia está pesado, respire fundo. Você não está sozinho.", "Obrigada pela sua companhia. Deus abençoe a sua casa e a sua família."],
-      "faixas": [ {"titulo": "Luz da Manhã", "artista": "Coral da Serra", "arquivo": "gospel1.ogg"}, {"titulo": "Mãos Levantadas", "artista": "Ministério Videira", "arquivo": "gospel2.ogg"}, {"titulo": "Descanso", "artista": "Coral da Serra", "arquivo": "gospel3.ogg"} ] },
+      "faixas": [ {"titulo": "Luz da Manhã", "artista": "Coral da Serra", "arquivo": "gospel1.ogg"}, {"titulo": "Mãos Levantadas", "artista": "Ministério Raiz Forte", "arquivo": "gospel2.ogg"}, {"titulo": "Descanso", "artista": "Coral da Serra", "arquivo": "gospel3.ogg"} ] },
     { "id": "noticias", "nome": "Rádio Jornal da Terra", "freq": "94,9", "genero": "Notícias", "voz": "f", "vinheta": "vinheta_noticias.ogg",
       "slogan": "Rádio Jornal da Terra, noventa e quatro vírgula nove. O que acontece na cidade, a gente conta.",
       "falas": [], "faixas": [ {"titulo": "Intervalo", "artista": "Jornal da Terra", "arquivo": "noticias.ogg"} ], "noticias": true }

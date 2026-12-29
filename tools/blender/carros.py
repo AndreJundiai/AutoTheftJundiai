@@ -1195,7 +1195,7 @@ def main():
     for nome in pedidos:
         P = PESADOS.get(nome)
         t = P['t'] if P else TIPOS[BASE.get(nome, nome)]
-        g = Glb('Auto Theft Jundiai: tools/blender/carros.py')
+        g = Glb('Resenha Jundiai: tools/blender/carros.py')
         g.material('carro')
         conta = []
         for perto in (True, False):

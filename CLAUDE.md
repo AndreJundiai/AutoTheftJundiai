@@ -1,11 +1,12 @@
-# Auto Theft Jundiaí — instruções do projeto
+# Resenha Jundiaí — instruções do projeto
 
-- **Fluxo de git (pedido do dono do repositório):** todo trabalho vai direto para a `main` — commit e push na `main` ao terminar cada mudança, sem branch separada e sem perguntar antes. Cada push na `main` gera o APK e a versão PC (Release `apk-vN`).
-- Antes do push: `npm test` (unidade) e `npm run build`; para mudanças que o jogador vê, também `npm run smoke` e uma captura de tela.
-- Jogo web (Vite 5, JavaScript, three.js, Rapier). Android: Capacitor (`android/`). PC: Electron (`desktop/`).
+- **Fluxo de git (pedido do dono do repositório):** todo trabalho vai direto para a `main` — commit e push na `main` ao terminar cada mudança, sem branch separada e sem perguntar antes. Cada push na `main` publica o site, o APK e a versão de PC (Release `cpp-vN`).
+- Antes do push: `npm test` (unidade) e `cpp/testes.sh tudo`; para mudanças que o jogador vê, também uma captura de tela.
+- **O jogo é o de `cpp/`** (navegador, Android, Windows e Linux). A versão JavaScript (`src/`, `android/`, `desktop/`) foi descontinuada pelo dono em 2026-12-29: fica só no GitHub, sem publicação nem novidades.
+- **Nome e marcas (pedido do dono):** o jogo é "Resenha Jundiaí" (RJ). Nenhuma marca real, nome de outro jogo ou termo técnico na tela; termos técnicos só em "Licenças de terceiros". `tests/unit/publicacao.test.mjs` confere.
 - Mapa só em tempo de execução (Overture Maps → OpenStreetMap → OpenFreeMap, com cache local); nada de dados geográficos embutidos.
 - Arquitetura: seguir a skill `diretor-projeto` (`.claude/skills/diretor-projeto/SKILL.md`) em todo pedido — diagnóstico, plano e código modular, sem arquivos soltos nem lógica duplicada.
-- **Logs (pedido do dono):** o jogo C++ grava `logs/atj-<data>.log` (ver `logs/README.md`). Logs coletados ou recebidos vão para `logs/coletados/` ou `logs/recebidos/`; cada rodada de análise (o que apareceu e o que foi corrigido) é registrada em `logs/ANALISE.md`, para ir aprimorando o jogo.
+- **Logs (pedido do dono):** o jogo C++ grava `logs/resenha-<data>.log` (ver `logs/README.md`). Logs coletados ou recebidos vão para `logs/coletados/` ou `logs/recebidos/`; cada rodada de análise (o que apareceu e o que foi corrigido) é registrada em `logs/ANALISE.md`, para ir aprimorando o jogo.
 - **Andamento (pedido do dono):** em toda tarefa longa, cada recado diz a porcentagem feita e o tempo que falta, calculados com tempos medidos (duração do `ctest` anterior, do último CI). Sem medida, dizer que não há estimativa.
 - Estabilidade: seguir a skill `health-guard` (`.claude/skills/health-guard/SKILL.md`) em toda tarefa longa — leitura com `head`/`tail`, parar após 2 falhas iguais, servidores em background com timeout, `/compact` depois de muitas leituras, `Glob`/`Grep` em vez de `find`/`grep`.
 - **Diretrizes de desempenho (pedido do dono — valem para todo código novo ou alterado; o motor é JavaScript/three.js, então elas são aplicadas no equivalente web):**
@@ -15,4 +16,4 @@
   4. **Gráficos:** objetos repetidos usam `InstancedMesh`/geometria mesclada (um draw call por material); tudo que é grande tem frustum culling e LOD; shaders compartilhados por `customProgramCacheKey` e pré-compilados na tela de título (nada compila durante o jogo).
   5. **Missões:** lógica de missão orientada a eventos (barramento de eventos), desacoplada da renderização; roteiros de narrativa em dados (JSON) ou Lua (via WebAssembly, ex.: wasmoon) quando a missão for nova.
   6. **Qualidade:** inspirar-se em EnTT, JoltPhysics, bgfx e Raylib; código completo, comentado, sem trechos faltando; toda mudança de desempenho é medida antes e depois (profiler do jogo, smoke com CPU limitada).
-- **Versão C++ (porte em andamento, pedido do dono):** pasta `cpp/` — C++20 + raylib 6.2 + Jolt 5.2 (CMake baixa as dependências). Fases em `cpp/README.md`. Testes em níveis: `cpp/testes.sh rapido` a cada mudança, `medio` ao fechar um grupo, `completo` no final. Antes do push de mudanças em `cpp/`: `cpp/testes.sh tudo`; o teste reprova se houver alocação no sistema dentro do laço. O jogo JavaScript continua sendo o publicado até a versão C++ alcançá-lo.
+- **Versão C++:** pasta `cpp/` — C++20 + raylib 6.2 + Jolt 5.2 (CMake baixa as dependências). Fases em `cpp/README.md`. Testes em níveis: `cpp/testes.sh rapido` a cada mudança, `medio` ao fechar um grupo, `completo` no final. Antes do push de mudanças em `cpp/`: `cpp/testes.sh tudo`; o teste reprova se houver alocação no sistema dentro do laço.

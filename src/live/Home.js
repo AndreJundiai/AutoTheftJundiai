@@ -1,7 +1,7 @@
 import { makeSign, dist } from './util.js';
 
 /**
- * Casa do André, perto do Dom Olívio. E na porta = dormir: pula para as 7h, recupera a vida e salva.
+ * Casa do André, perto do Empório da Resenha. E na porta = dormir: pula para as 7h, recupera a vida e salva.
  * Preso ou desmaiado = acorda em casa e perde 20% do dinheiro.
  */
 export class Home {

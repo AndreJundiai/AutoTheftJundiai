@@ -53,7 +53,7 @@ As texturas do mundo no jogo C++ (`cpp/data/materiais/`) partem de fotos CC0 do 
 O resto é gerado aqui, menos o corpo humano do MakeHuman (CC0), parte das animações (CC0) e o corpo do André (Renderpeople, CC-BY 4.0, modificado).
 Detalhes em `public/models/pessoas/CREDITOS.md`. Nada foi tirado de outros jogos.
 
-## Abertura e frente do Dom Olívio (2026-12-23)
+## Abertura e frente do Empório da Resenha (2026-12-23)
 
 - `cpp/data/video/abertura.mp4` e `.mpg`: vídeo enviado pelo dono do projeto.
 - pl_mpeg (Dominic Szablewski, MIT, commit `c871f2b`): toca o `.mpg` no PC e no Android.

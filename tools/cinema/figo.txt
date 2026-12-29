@@ -1,5 +1,5 @@
-# Verão da Latinha · roteiro (tools/cinema/montar.py gera cpp/data/cinema/latinha.json e .bin)
-titulo Verão da Latinha
+# Figo em Calda · roteiro (tools/cinema/montar.py gera cpp/data/cinema/figo.json e .bin)
+titulo Figo em Calda
 genero drama
 duracao 300
 narrador f 0.92
@@ -11,7 +11,7 @@ quem delegada | Delegada Moura | multidao_32 | f 0.96
 quem gordo | Seu Amâncio | multidao_18 | s 1.06
 
 cena A primeira lata | 54 | represa | #ffe8b0 | calma
-letreiro VERÃO DA LATINHA
+letreiro FIGO EM CALDA
 poe celso -1 0 20
 poe duda 1 0 -20
 poe latas 3.6 -2.2 0

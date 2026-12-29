@@ -27,8 +27,8 @@ bool Estilo::carregar(const std::string &arquivo) {
       }
       certo = certo && n.size() < GRUPOS && d.id == IDS[n.size()] && !d.itens.empty() && d.itens.size() <= std::size_t(MAX_ITENS) && d.itens[0].preco == 0; n.push_back(std::move(d));
     }
-  } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "ATJ: visual.json: %s", e.what()); return false; }
-  if (!certo || n.size() != GRUPOS) { TraceLog(LOG_WARNING, "ATJ: visual.json com valor fora do esperado"); return false; }
+  } catch (const nlohmann::json::exception &e) { TraceLog(LOG_WARNING, "RJ: visual.json: %s", e.what()); return false; }
+  if (!certo || n.size() != GRUPOS) { TraceLog(LOG_WARNING, "RJ: visual.json com valor fora do esperado"); return false; }
   grupos = std::move(n); return true;
 }
 

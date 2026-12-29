@@ -1,0 +1,36 @@
+# Resenha Jundiaí
+Criado por Andrezão Games.
+Jogo de ficção. Pessoas, lojas, filmes, rádios e notícias são inventados. O jogo não tem ligação com a Prefeitura nem com qualquer empresa ou igreja da cidade.
+
+## Mapa de Jundiaí
+Ruas, prédios e lugares: © colaboradores do OpenStreetMap, sob a licença Open Database License (ODbL).
+> https://www.openstreetmap.org/copyright | Direitos e licença do OpenStreetMap
+Dados reunidos pela Overture Maps Foundation.
+> https://docs.overturemaps.org/attribution/ | Fontes da Overture Maps
+A busca de endereços usa o Nominatim, serviço do OpenStreetMap.
+> https://nominatim.org | Nominatim
+A primeira versão do jogo também usou o OpenFreeMap, com o formato OpenMapTiles.
+> https://openfreemap.org | OpenFreeMap
+
+## Relevo
+Altura das ruas e da serra: Terrain Tiles, de Mapzen e colaboradores, na Amazon Web Services. Dados SRTM e GMTED2010 cedidos pelo U.S. Geological Survey e ETOPO1 pela NOAA. A lista completa está em Licenças de terceiros.
+> https://registry.opendata.aws/terrain-tiles/ | Terrain Tiles
+
+## Personagem principal
+Baseado no modelo "Nathan Animated 003", de Renderpeople, com licença Creative Commons Atribuição 4.0 (CC BY 4.0). O modelo foi modificado: proporções, esqueleto, textura e quantidade de detalhes.
+> https://sketchfab.com/3d-models/nathan-animated-003-walking-3d-man-143a2b1ea5eb4385ae90a73657aca3bc | Modelo original
+> https://creativecommons.org/licenses/by/4.0/ | Licença CC BY 4.0
+
+## Movimentos
+Andar, correr e conversar vêm de captura de movimento da Universidade Carnegie Mellon (CMU), adaptada para o jogo.
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+> http://mocap.cs.cmu.edu | Banco de movimentos da CMU
+Outros movimentos vêm do pacote Scitizia: pessoas, de Kayque Rotondo, em domínio público (CC0).
+
+## Pessoas, carros, músicas e vozes
+Os outros corpos foram feitos com o MakeHuman, em domínio público (CC0). Carros, objetos, lojas e músicas foram criados para este jogo. As vozes são de computador: ninguém real foi imitado.
+
+## Texturas
+Fotos de paredes, pisos e telhados do ambientCG e do Poly Haven, em domínio público (CC0).
+> https://ambientcg.com | ambientCG
+> https://polyhaven.com | Poly Haven
