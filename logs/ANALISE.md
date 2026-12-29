@@ -1257,5 +1257,6 @@ Defeitos achados nas fotos e corrigidos:
 
 - **Limitações:** numa rua cheia de destroços os carros passam em anda e para (até 19 s parados num teste com 11 carros). No cenário 101 o motorista passou sem tocar no caixote, mas esperou 6,6 s e o limite é 6. Os buracos não são salvos. A ambulância não entra na pedreira. A pedreira fica no mesmo lugar em todos os mundos.
 - **De fora:** Material Maker não roda aqui (texturas por script). Wicked Engine, Terrain3D, Voxel Tools e ozz-animation não entraram, como pedido.
+- **Testes antes do envio:** `cpp/testes.sh tudo` 57 de 57 (513 s); `npm test` 28 de 28; `npm run build` ok; `npm run smoke` 40 de 40.
 - **Fotos:** `coletados/rodada-54-objetos.jpg`, `-explosao.jpg`, `-pedreira.jpg`, `-mundos.jpg` e `-navegador.jpg`.
 - **Não avaliado:** FPS e memória em PC com placa de vídeo e em celular de verdade; as metas de 60 e 30 FPS não foram conferidas.
