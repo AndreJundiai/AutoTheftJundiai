@@ -203,7 +203,7 @@ void desenhar(const Ctx &c) {
     const float dy = cel ? H - 64 - dh : H - 104.f;
     Hud::cartao(W / 2.f - dw / 2, dy, dw, dh, 210); Hud::quebrar(FR, dialogo, W / 2.f - dw / 2 + 16, dy + 10, dw - 32, dtm, RAYWHITE);
   }
-  else if (ee.estado == Estado::APE && c.dicaAcao) { const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, c.dicaAcao, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, c.dicaAcao, W / 2.f, yp + 7, tp, Color{150, 240, 130, 255}); }
+  else if (ee.estado == Estado::APE && c.dicaAcao) { if (*c.dicaAcao) { const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, c.dicaAcao, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, c.dicaAcao, W / 2.f, yp + 7, tp, Color{150, 240, 130, 255}); } }
   else if (ee.estado == Estado::APE) { const int k = npcs.perto(pp.x, pp.z); if (k >= 0) { const char *t = TextFormat("[E] Falar com %s", npcs.quem(k)); const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, t, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, t, W / 2.f, yp + 7, tp, RAYWHITE); } }
   // menu do Guia de Jundiaí
   if (guiaAberto) {

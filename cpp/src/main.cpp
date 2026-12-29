@@ -1537,7 +1537,8 @@ int main(int argc, char **argv) {
     {
       const Vector3 camF = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
       bool dirigindo = ee.estado == Estado::DIRIGINDO; // muda no meio do quadro se a polícia ou a ambulância tira o jogador do carro
-      const Vector3 cp = dirigindo ? ee.carro->position(phys) : player.position();
+      const Vector3 naPorta = salas.vao.f.p(0, 0.4f, salas.vao.y0), focoReal = foco; const bool naSalaAqui = salas.noLugar() && salas.ativa();
+      const Vector3 cp = naSalaAqui ? naPorta : dirigindo ? ee.carro->position(phys) : player.position(), foco = naSalaAqui ? naPorta : focoReal; // de dentro da sala, para a rua ele está na porta: nada de lá esbarra nele através da parede
       const float cv = atropelo.ligado ? atropelo.v : dirigindo ? ee.carro->speed(phys) : -1.f;
       const bool fora = salas.cidadeVive(); // dentro de um ambiente embaixo da cidade ela espera; numa sala no lugar real, segue viva
       if (mapa && fora) {
@@ -1582,7 +1583,7 @@ int main(int argc, char **argv) {
         if (socorro.hospX > 1e8f && iHosp >= 0) { float hx, hz; if (lugaresIdx.get(iHosp, hx, hz)) { socorro.hospX = hx; socorro.hospZ = hz; } } // a ambulância volta para o hospital do Guia
         socorro.update(dt, pedestres, transito, phys, grafo, ter, vidaRua, bus, foco, camF);
         jogPol = {cp.x, dirigindo ? cp.y : player.position().y, cp.z, dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading, dirigindo ? std::fabs(cv) : player.speed, !dirigindo, interiores.dentroDe() != nullptr || salas.ativa() || ee.estado == Estado::VOANDO, dirigindo ? ee.carro : nullptr, camF, cam.position};
-        if (!trans.ativa()) policia.update(dt, procurado, jogPol, transito, pedestres, phys, grafo, ter, vidaRua, bus);
+        if (!trans.ativa() && !naSalaAqui /* a polícia espera do lado de fora */) policia.update(dt, procurado, jogPol, transito, pedestres, phys, grafo, ter, vidaRua, bus);
       }
       // ---- fim da perseguição: advertência, prisão (delegacia, multa) ou fuga ----
       { static bool rendido = false; if (rendido && !policia.rendido() && !trans.ativa() && !tombo.ativo()) player.clipeForcado = -1; rendido = policia.rendido(); } // desistiu de se render: levanta
@@ -2289,6 +2290,7 @@ int main(int argc, char **argv) {
       if (float x, z; aeroNoMapa(x, z)) pts[nPts++] = {x, z, Color{30, 120, 220, 255}, Minimapa::AVIAO};
       if (!cidade) for (const Vector2 &q : interiores.minhas) if (q.x != 0 || q.y != 0) pts[nPts++] = {q.x, q.y, Color{70, 210, 120, 255}}; // casa e garagem do jogador
       if (temCaso && moradores.pronto) for (int k = 0; k < Moradores::N; ++k) if (const auto q = std::size_t(k); moradores.conhecido[q] || caderno.marcado == k) pts[nPts++] = {moradores.x[q], moradores.z[q], caderno.marcado == k ? Color{232, 96, 190, 255} : moradores.jogo.m[q].sabe ? Color{255, 150, 40, 255} : Color{240, 240, 240, 255}};
+      if (salas.ativa() && !dicaPerto) dicaPerto = ""; // na sala, nada de "falar com" quem está na rua, atrás da parede
       const HudJogo::Ctx hc{fontes, phys, player, ee, mapa.get(), transito, pedestres, grafo, missoes, taxi, guia, lugaresIdx, npcs,
                             procurado, tc, toque, visitado, hora, dia, simT, dt, reacao.mostrado, yaw, debugHud, comSombra, temMissoes, temMarc,
                             marcX, marcZ, nVisitados, cardLugar, cardT, toast, toastT, dialogo, dialogoT, guiaAberto, guiaTopo, guiaSel,
