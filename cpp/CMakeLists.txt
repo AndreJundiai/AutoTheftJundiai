@@ -74,7 +74,9 @@ set(RECASTNAVIGATION_TESTS OFF CACHE BOOL "" FORCE)
 set(RECASTNAVIGATION_EXAMPLES OFF CACHE BOOL "" FORCE)
 # o CMakeLists do Recast 1.6 pede cmake_minimum_required(3.0), que o CMake 4 (CI do Windows e do navegador) recusa
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
-FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation pl_mpeg)
+# meshoptimizer (MIT): malhas menores no pacote do navegador e a versão de meia distância dos carros — platform/Malhas, tools/malhas
+FetchContent_Declare(meshoptimizer GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git GIT_TAG v0.22 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer)
 file(GLOB LUA_SRC ${lua_SOURCE_DIR}/l*.c)
 list(FILTER LUA_SRC EXCLUDE REGEX "/(lua|luac|ltests)\\.c$")
 add_library(lua_static STATIC ${LUA_SRC})
@@ -172,6 +174,7 @@ set(ATJ_SRC
   src/tools/TesteAnimacao.cpp
   src/platform/Plataforma.cpp
   src/platform/Aparelho.cpp
+  src/platform/Malhas.cpp
 )
 if(ANDROID)
   # no celular o jogo é uma biblioteca (libatj.so) aberta pela NativeActivity; o raylib chama o main()
@@ -189,7 +192,25 @@ if(EMSCRIPTEN)
   # os dados do jogo vão num pacote (atj.data) montado em /assets
   set(ATJ_WEB_DADOS ${CMAKE_BINARY_DIR}/web-dados)
   file(MAKE_DIRECTORY ${ATJ_WEB_DADOS}/models ${ATJ_WEB_DADOS}/fonts)
-  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros ${CMAKE_CURRENT_SOURCE_DIR}/data/models/rua DESTINATION ${ATJ_WEB_DADOS}/models)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/nathan DESTINATION ${ATJ_WEB_DADOS}/models)
+  # os modelos vão compactados (cerca de 8 MB a menos para baixar): a ferramenta é compilada junto e roda no node do próprio emsdk
+  add_executable(compactar ${CMAKE_CURRENT_SOURCE_DIR}/../tools/malhas/compactar.cpp src/platform/Malhas.cpp)
+  target_compile_definitions(compactar PRIVATE ATJ_SO_FORMATO=1)
+  target_include_directories(compactar PRIVATE src)
+  target_link_libraries(compactar PRIVATE meshoptimizer nlohmann_json::nlohmann_json)
+  target_link_options(compactar PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node,worker -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+  set_target_properties(compactar PROPERTIES SUFFIX ".cjs") # o package.json do projeto diz "module": .js não abriria como CommonJS
+  set(ATJ_MODELOS ${CMAKE_CURRENT_SOURCE_DIR}/../public/models/pessoas ${CMAKE_CURRENT_SOURCE_DIR}/data/models/carros ${CMAKE_CURRENT_SOURCE_DIR}/data/models/rua)
+  foreach(pasta ${ATJ_MODELOS})
+    get_filename_component(nome ${pasta} NAME)
+    file(GLOB arquivos CONFIGURE_DEPENDS ${pasta}/*)
+    add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/modelos-${nome}.ok COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:compactar> ${pasta} ${ATJ_WEB_DADOS}/models/${nome}
+      COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_BINARY_DIR}/modelos-${nome}.ok DEPENDS compactar ${arquivos} VERBATIM)
+    list(APPEND ATJ_MODELOS_OK ${CMAKE_BINARY_DIR}/modelos-${nome}.ok)
+  endforeach()
+  add_custom_target(modelos_web DEPENDS ${ATJ_MODELOS_OK})
+  add_dependencies(atj modelos_web)
+  set_property(TARGET atj APPEND PROPERTY LINK_DEPENDS "${ATJ_MODELOS_OK}")
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades DESTINATION ${ATJ_WEB_DADOS})
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
@@ -205,7 +226,7 @@ if(EMSCRIPTEN)
     -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
     -sEXPORTED_RUNTIME_METHODS=FS,IDBFS -sENVIRONMENT=web,worker
     --preload-file ${ATJ_WEB_DADOS}@/assets)
-  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static Recast Detour DetourCrowd)
+  target_link_libraries(atj PRIVATE raylib Jolt zlib_static Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer Recast Detour DetourCrowd)
   target_compile_definitions(atj PRIVATE ATJ_GLES=1)
   # página e service worker ao lado do atj.js (pasta pronta para publicar)
   add_custom_command(TARGET atj POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy
@@ -231,10 +252,10 @@ elseif(ANDROID)
   else()
     message(STATUS "LTO indisponível no Android: ${atj_ipo_msg}")
   endif()
-  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static Recast Detour DetourCrowd android log EGL GLESv3)
+  target_link_libraries(atj PRIVATE raylib Jolt ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer Recast Detour DetourCrowd android log EGL GLESv3)
 else()
   find_package(CURL REQUIRED)
-  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static Recast Detour DetourCrowd)
+  target_link_libraries(atj PRIVATE raylib Jolt CURL::libcurl ZLIB::ZLIB Threads::Threads nlohmann_json::nlohmann_json lua_static meshoptimizer Recast Detour DetourCrowd)
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
@@ -251,6 +272,10 @@ endif()
 target_compile_definitions(atj PRIVATE ATJ_ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/../public" ATJ_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../src/map" ATJ_NPCS="${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs" ATJ_MISSOES="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 if(NOT ANDROID AND NOT EMSCRIPTEN) # os testes rodam no PC (precisam de tela e do executável)
+add_executable(compactar EXCLUDE_FROM_ALL ../tools/malhas/compactar.cpp src/platform/Malhas.cpp) # cmake --build cpp/build --target compactar
+target_compile_definitions(compactar PRIVATE ATJ_SO_FORMATO=1)
+target_include_directories(compactar PRIVATE src)
+target_link_libraries(compactar PRIVATE meshoptimizer nlohmann_json::nlohmann_json)
 enable_testing()
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste)
 # teste automático: roteiro andar → entrar no carro → dirigir → sair; falha se alocar no loop ou se a

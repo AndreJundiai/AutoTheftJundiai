@@ -135,6 +135,7 @@
 #include "net/Http.hpp"
 #include "platform/Plataforma.hpp"
 #include "platform/Aparelho.hpp"
+#include "platform/Malhas.hpp"
 #include "platform/Memoria.hpp"
 #include "core/Controle.hpp"
 #include "audio/Som.hpp"
@@ -231,6 +232,7 @@ int main(int argc, char **argv) {
   SetConfigFlags((teste ? 0 : FLAG_VSYNC_HINT) | FLAG_WINDOW_RESIZABLE);
   int telaW = 1280, telaH = 720; // ATJ_TELA=2340x1080: janela do tamanho da tela de um celular (com ATJ_CELULAR, para comparar)
   if (const char *t = std::getenv("ATJ_TELA")) std::sscanf(t, "%dx%d", &telaW, &telaH);
+  Malhas::instalar(); // modelos compactados do pacote do navegador
   InitWindow(telaW, telaH, "Auto Theft Jundiai (C++)");
   const Aparelho::Ficha aparelho = Aparelho::ler();
   int autoQ = Aparelho::qualidadeInicial(aparelho), qualidade = escolha < 0 ? autoQ : escolha; // qualidade = a que vale agora
@@ -623,7 +625,8 @@ int main(int argc, char **argv) {
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     pets.limite = qualidade == 0 ? 10 : Pets::N;
     limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : 32; // com 38 as ruas perto do jogador travavam; as vagas que sobram são da polícia
-    transito.ajuste.detalheAte = qualidade == 0 ? 9.f : qualidade == 1 ? (Plataforma::celular() ? 14.f : 20.f) : qualidade == 2 ? 26.f : 42.f; // modelos detalhados só perto da câmera
+    transito.ajuste.detalheAte = qualidade == 0 ? 6.f : qualidade == 1 ? (Plataforma::celular() ? 9.f : 13.f) : qualidade == 2 ? 20.f : 36.f; // modelos detalhados só perto da câmera
+    transito.ajuste.meioAte = qualidade == 0 ? 12.f : qualidade == 1 ? (Plataforma::celular() ? 20.f : 30.f) : qualidade == 2 ? 46.f : 80.f; // e os de meia distância até aqui; depois, os de longe
     transito.ajuste.rodasAte = qualidade == 0 ? 38.f : 70.f; transito.ajuste.motoqueiroAte = qualidade == 0 ? 50.f : 80.f; // roda é um desenho a mais cada: de longe, no aparelho fraco, não se nota
     limPedestres = pedestres.limite = qualidade == 0 ? 18 : qualidade == 1 ? 28 : 40;
     multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? (Plataforma::celular() ? 10.f : 14.f) : qualidade == 2 ? 18.f : 26.f;

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Texturas dos materiais do mundo (cpp/src/render/Materiais): uma camada por superfície, 512x512, sem emenda.
 
+rocha, terra_solta, asfalto_gasto e reboco_velho são sempre desenhadas aqui (o Material Maker não pôde ser baixado nesta máquina).
+
   python materiais.py [pasta de saída] [camadas...]      (padrão: cpp/data/materiais, todas)
 
 Cada camada sai em dois JPEG: NOME_cor (cor dividida pela média: 128 = "a cor que o shader pediu") e NOME_rel (R,G = inclinação
@@ -14,8 +16,9 @@ from PIL import Image, ImageDraw
 N = 512
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADAS = ["reboco", "tijolo", "concreto", "pedra", "telha", "asfalto", "calcada", "grama",
-           "terra", "madeira", "metal", "casca", "folhagem", "cascalho", "ramo", "ramo_flor", "capim"]
-PINTADAS = {"reboco": 0.85, "concreto": 0.75, "calcada": 0.8, "asfalto": 1.0, "metal": 0.8, "casca": 0.55, "cascalho": 0.6}  # a cor vem do jogo: da foto fica quase só o claro e escuro
+           "terra", "madeira", "metal", "casca", "folhagem", "cascalho", "ramo", "ramo_flor", "capim",
+           "rocha", "terra_solta", "asfalto_gasto", "reboco_velho"]
+PINTADAS = {"reboco": 0.85, "concreto": 0.75, "calcada": 0.8, "asfalto": 1.0, "metal": 0.8, "casca": 0.55, "cascalho": 0.6, "asfalto_gasto": 1.0, "reboco_velho": 0.35}  # a cor vem do jogo: da foto fica quase só o claro e escuro
 Y, X = np.mgrid[0:N, 0:N] / N
 
 
@@ -88,6 +91,29 @@ def desenhar(nome):
     if nome == "terra":
         d, _, q = celulas(g, 40); p = np.clip(1 - d * 2.4, 0, 1) * (g.random(1600)[q] > 0.7); r = ruido(g, 1.1, 2); a = 0.5 + 0.12 * r + 0.3 * p
         return rampa(0.5 + 0.2 * r, tom(.40, .27, .17), tom(.62, .46, .32)) + 0.16 * p[..., None], relevo(a, 2.6)
+    if nome == "rocha":  # paredão de pedreira: blocos quebrados na detonação, camadas inclinadas, fraturas e veios claros
+        dx, dy = 0.018 * ruido(g, 2.2, 1, 24), 0.018 * ruido(g, 2.2, 1, 24); W = lambda n, m, f: celulas(np.random.default_rng(n * 31 + m), n, m, f)
+        iy, ix = ((Y + dy) % 1 * N).astype(int) % N, ((X + dx) % 1 * N).astype(int) % N; alt = np.zeros((N, N)); fres = np.zeros((N, N)); lado = np.zeros((N, N))
+        for n, m, p in ((4, 6, 0.55), (9, 13, 0.30), (21, 27, 0.15)):  # cada bloco é um plano inclinado: face lisa, quina viva
+            d1, d2, q = W(n, m, 0.95); r = np.random.default_rng(n); inc = r.random((n * m, 3)) - 0.5; u, v = (X * n) % 1 - 0.5, (Y * m) % 1 - 0.5
+            alt += p * (inc[q, 2] + 0.9 * (inc[q, 0] * u + inc[q, 1] * v))[iy, ix]; fres = np.maximum(fres, p * 1.7 * np.clip(1 - (d2 - d1) * 9, 0, 1)[iy, ix]); lado += p * (r.random(n * m)[q])[iy, ix]
+        cam = np.sin(2 * np.pi * (Y * 7 + X * 2) + 1.6 * ruido(g, 1.6, 1, 14)); gr = ruido(g, 0.7, 12); veio = np.clip(1 - np.abs(ruido(g, 1.5, 1, 30)) * 16, 0, 1) * 0.5
+        c = rampa(0.15 + 0.75 * lado + 0.10 * cam, tom(.40, .37, .34), tom(.66, .62, .57)) * (1 + 0.07 * gr)[..., None]; fer = np.clip(ruido(g, 1.7, 1, 20) - 0.7, 0, 1)[..., None]
+        c = c * (1 - 0.35 * fer) + tom(.52, .33, .19) * 0.35 * fer; c = (c + 0.16 * veio[..., None]) * (1 - 0.55 * np.clip(fres, 0, 1))[..., None]; return c, relevo(0.5 + 0.8 * alt - 0.25 * fres + 0.015 * gr + 0.02 * cam, 7)
+    if nome == "terra_solta":  # chão de obra e de pedreira: terra vermelha pisada, pedrinha e marca de esteira apagada
+        d1, _, q1 = celulas(g, 30); d2, _, q2 = celulas(np.random.default_rng(7), 64); r = ruido(g, 1.3, 1, 90); f = ruido(g, 0.5, 40)
+        p1 = np.clip(1 - d1 * 2.6, 0, 1) ** 0.5 * (g.random(900)[q1] > 0.62); p2 = np.clip(1 - d2 * 2.4, 0, 1) ** 0.5 * (g.random(4096)[q2] > 0.55); est = np.clip(np.sin(2 * np.pi * Y * 24) * 1.5, -1, 1) * np.clip(ruido(np.random.default_rng(3), 1.6, 1, 6), 0, 1)
+        c = rampa(0.5 + 0.17 * r + 0.05 * f + 0.05 * est, tom(.42, .25, .15), tom(.66, .44, .29)); pd = np.maximum(p1, p2 * 0.8)[..., None] > 0.25; tp = rampa(g.random(900)[q1], tom(.46, .40, .34), tom(.70, .62, .54))
+        return np.where(pd, tp * (0.72 + 0.28 * np.maximum(p1, p2))[..., None], c), relevo(0.4 + 0.10 * r + 0.03 * f + 0.05 * est + 0.32 * p1 + 0.16 * p2, 3.0)
+    if nome == "asfalto_gasto":  # brita aparecendo, trinca em pele de jacaré e emenda de piche
+        n = 120; d1, d2, q = celulas(g, n); h = g.random(n * n)[q]; b = np.clip((d2 - d1) * 2.4, 0, 1); nu = np.clip(0.5 + 0.5 * ruido(g, 1.5, 1, 16), 0, 1)
+        a1, a2, _ = celulas(np.random.default_rng(9), 9); w = 0.03 * ruido(g, 1.1, 4, 90); tr = np.clip(1 - (a2 - a1 + w) * 16, 0, 1) * np.clip(ruido(np.random.default_rng(12), 1.6, 1, 5) + 0.3, 0, 1)
+        lin = np.abs(X - 0.5 + 0.035 * np.sin(2 * np.pi * Y) + 0.012 * ruido(g, 1.2, 2, 30)); pic = np.clip((0.011 - lin) * 260, 0, 1); c = (0.46 + (0.12 + 0.24 * nu) * h * h) * (0.72 + 0.28 * b) * (1 - 0.42 * tr) * (1 - 0.42 * pic)
+        return np.dstack([c, c * 0.985, c * 0.955]), relevo(b * (0.35 + 0.5 * h * nu) * (1 - tr) * (1 - pic) + 0.35 * pic, 2.2)
+    if nome == "reboco_velho":  # pintura descascada: a massa crua aparece, com bolha e risco fino
+        m1 = ruido(g, 1.25, 2, 120); des = np.clip((m1 - 1.05) * 7, 0, 1); bor = np.clip(1 - np.abs(m1 - 1.05) * 9, 0, 1); f = ruido(g, 0.6, 24); tr = np.clip(1 - np.abs(ruido(np.random.default_rng(5), 1.4, 1, 40)) * 26, 0, 1) * np.clip(ruido(np.random.default_rng(6), 1.6, 1, 6), 0, 1)
+        c = rampa(0.55 + 0.06 * ruido(g, 1.5, 1, 20) + 0.04 * f, tom(.70, .69, .66), tom(.84, .83, .80)); massa = rampa(0.5 + 0.2 * f, tom(.47, .43, .38), tom(.58, .54, .48))
+        c = (c + (massa - c) * des[..., None]) * (1 - 0.22 * bor * (1 - des) - 0.45 * tr)[..., None]; return c, relevo(0.6 - 0.22 * des + 0.05 * bor + 0.03 * f * (1 + des) - 0.2 * tr, 3.2)
     if nome == "madeira":
         n = 5; fx = X * n; k = fx.astype(int); e = np.clip(np.minimum(fx % 1, 1 - fx % 1) * 30, 0, 1); v = ruido(g, 1.0, 3, N, 1.0, 14.0)
         c = rampa(0.5 + 0.22 * v + 0.35 * (g.random(n)[k] - 0.5), tom(.34, .20, .11), tom(.62, .41, .24)); return c * (0.35 + 0.65 * e)[..., None], relevo(0.7 * e + 0.05 * v, 2.4)
@@ -203,7 +229,7 @@ def main():
             a = ramo(nome); lum = (a[..., :3] @ [.299, .587, .114])[a[..., 3] > 128].mean(); a[..., :3] *= 128 / lum; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(saida, nome + "_cor.png"), optimize=True); continue
         foto = os.path.join(AQUI, "fontes", nome); cor, rel = de_foto(foto) if os.path.exists(os.path.join(foto, "cor.jpg")) else desenhar(nome)
         cor = np.clip(cor, 0, 1); lum = cor @ [.299, .587, .114]; larga = borra(lum, 90); cor = cor * (lum.mean() / np.maximum(larga, 0.05))[..., None]  # sem manchas grandes: elas denunciam a repetição
-        cor += (cor @ [.299, .587, .114] - cor.T).T * PINTADAS.get(nome, 0); rel[..., 2] = np.clip(rel[..., 2] / np.percentile(rel[..., 2], 85), 0, 1)
+        cor += ((cor @ [.299, .587, .114])[..., None] - cor) * PINTADAS.get(nome, 0); rel[..., 2] = np.clip(rel[..., 2] / np.percentile(rel[..., 2], 85), 0, 1)
         cor *= 0.5 / (cor @ [.299, .587, .114]).mean()
         Image.fromarray((np.clip(cor, 0, 1) * 255).astype(np.uint8)).save(os.path.join(saida, nome + "_cor.jpg"), quality=88)
         Image.fromarray((np.clip(rel, 0, 1) * 255).astype(np.uint8)).save(os.path.join(saida, nome + "_rel.jpg"), quality=90)

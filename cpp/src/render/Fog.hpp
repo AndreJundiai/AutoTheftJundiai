@@ -526,6 +526,8 @@ void main() {
     vec2 t = uv + J * (R.xz / max(R.y, 0.05)) * fragInf.y; float borrao = 0.12 + dist * 0.012;
     float linha = smoothstep(0.17 + borrao, 0.17 - borrao * 0.5, abs(mod(t.x, 4.0) - 2.0)) * smoothstep(3.0, 2.6, abs(mod(t.y, 7.0) - 3.5));
     emis = mix(vec3(0.30, 0.30, 0.31), vec3(1.0, 0.97, 0.9), linha) * fr; c *= 1.0 - fr;
+  } else if (m > 31.5) { // PEDREIRA: a cor do vértice diz se é rocha, terra ou chão queimado; camadas largas e poeira nas bancadas
+    c = vc * tx * (0.82 + 0.30 * vnoise(vec2(P.x * 0.05 + P.z * 0.04, P.y * 0.55))) * (0.90 + 0.18 * vnoise(P.xz * 0.23)); asp = 0.94;
   } else { // VITRINE: transparente de frente; de lado espelha o céu, o chão e o contorno dos prédios do outro lado da rua
     vec3 R = reflect(-V, N); float fr = 0.07 + 0.80 * pow(1.0 - abs(dot(V, N)), 3.0), predios = contorno(R);
     vec3 ref = R.y < 0.0 ? ambGround * 0.35 : mix(uEf.x > 0.5 ? ceuEm(R, 0.0) : mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)), fogColor * vec3(0.50, 0.49, 0.50), predios * 0.85);

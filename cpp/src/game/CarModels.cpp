@@ -1,4 +1,5 @@
 #include "game/CarModels.hpp"
+#include "meshoptimizer.h"
 #include "raymath.h"
 #include "platform/Memoria.hpp"
 #include "rlgl.h"
@@ -21,7 +22,7 @@ const CarSpec SPECS[] = {{"sedã",      0.90f, 2.25f, -0.30f, 0.30f, 0.86f, -1.1
                          {"caminhão",  1.10f, 3.45f, -0.21f, 0.80f, 2.55f, -3.30f, -3.30f, 3.00f, 3.40f, 0.95f, 0.42f, 0.88f, 2.35f, 7000, 1200, -1.75f},
                          {"moto",      0.38f, 1.00f, -0.33f, 0.30f, 0.60f, -0.90f, -0.80f, 0.30f, 0.50f, 0.50f, 0.30f, 0.00f, 0.65f, 215, 75}};
 static_assert(sizeof(SPECS) / sizeof(SPECS[0]) == N_TIPOS_CARRO, "um CarSpec por CarType");
-Mesh corpo[N_TIPOS_CARRO][2]{}, vidros[N_TIPOS_CARRO]{}, roda[N_TIPOS_CARRO][2]{}; // [tipo][0 = perto, 1 = longe]
+Mesh corpo[N_TIPOS_CARRO][3]{}, vidros[N_TIPOS_CARRO]{}, roda[N_TIPOS_CARRO][2]{}; // [tipo][ModelosCarro::Detalhe]
 constexpr const char *ARQUIVO[N_TIPOS_CARRO] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto"};
 struct Juntas { Vector3 dobra, volante, quadril; } juntas[N_TIPOS_CARRO]{};
 Shader sh{};
@@ -34,6 +35,30 @@ void pecas(CarType t, const Material &mat, const ModelosCarro::Pose &p) {
   const float l[4] = {p.freio ? 1.f : 0.f, p.setaE ? 1.f : 0.f, p.setaD ? 1.f : 0.f, 0};
   SetShaderValue(sh, locPecas, a, SHADER_UNIFORM_VEC4); SetShaderValue(sh, locLuzes, l, SHADER_UNIFORM_VEC4);
   SetShaderValue(sh, locDobra, &juntas[int(t)].dobra, SHADER_UNIFORM_VEC3); SetShaderValue(sh, locVolante, &juntas[int(t)].volante, SHADER_UNIFORM_VEC3);
+}
+/** Versão de meia distância: outra lista de índices sobre os vértices de perto, que já estão na placa (só o índice é novo). */
+int carregarMeio(const char *arq) {
+  int tam = 0, n = 0; unsigned char *d = LoadFileData(arq, &tam); if (!d) return 0;
+  unsigned quantos = 0; std::size_t le = 8;
+  if (tam > 8 && !std::memcmp(d, "ATJL", 4)) std::memcpy(&quantos, d + 4, 4);
+  for (unsigned q = 0; q < quantos && le + 28 <= std::size_t(tam); ++q) {
+    char nome[17] = {}; unsigned c[3]; std::memcpy(nome, d + le, 16); std::memcpy(c, d + le + 16, 12); le += 28; // vértices, índices, bytes
+    if (le + c[2] > std::size_t(tam)) break;
+    for (int t = 0; t < N_TIPOS_CARRO; ++t) if (!std::strcmp(nome, ARQUIVO[t])) {
+      const Mesh &p = corpo[t][0]; Mesh &m = corpo[t][2];
+      if (!p.vboId || unsigned(p.vertexCount) != c[0]) { TraceLog(LOG_WARNING, "ATJ: carros: meio.bin não é deste %s (refaça com compactar --meio)", nome); break; }
+      unsigned short *ix = static_cast<unsigned short *>(MemAlloc(c[1] * 2));
+      if (meshopt_decodeIndexBuffer(ix, c[1], 2, d + le, c[2])) { MemFree(ix); break; }
+      m = Mesh{}; m.vertexCount = p.vertexCount; m.triangleCount = int(c[1] / 3); m.indices = ix; // DrawMesh só olha se é nulo
+      m.vboId = static_cast<unsigned int *>(MemAlloc(9 * sizeof(unsigned int))); m.vaoId = rlLoadVertexArray(); rlEnableVertexArray(m.vaoId);
+      constexpr struct { int buf, comp, tipo; bool norm; } A[] = {{0, 3, RL_FLOAT, false}, {1, 2, RL_FLOAT, false}, {2, 3, RL_FLOAT, false}, {3, 4, RL_UNSIGNED_BYTE, true}, {5, 2, RL_FLOAT, false}}; // posição, uv, normal, cor, material
+      for (const auto &a : A) if (p.vboId[a.buf]) { rlEnableVertexBuffer(p.vboId[a.buf]); rlSetVertexAttribute(unsigned(a.buf), a.comp, a.tipo, a.norm, 0, 0); rlEnableVertexAttribute(unsigned(a.buf)); }
+      m.vboId[6] = rlLoadVertexBufferElement(ix, int(c[1] * 2), false);
+      rlDisableVertexArray(); rlDisableVertexBuffer(); rlDisableVertexBufferElement(); ++n; break;
+    }
+    le += (c[2] + 3u) & ~3u;
+  }
+  UnloadFileData(d); return n;
 }
 bool amassado(const ModelosCarro::Pose &p) { return p.dano[0] + p.dano[1] + p.dano[2] + p.dano[3] > 0.f; }
 /** Desenha com a lataria amassada (o uniform volta a zero: o shader é o mesmo do mundo inteiro). */
@@ -75,7 +100,8 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
         for (int t = 0; t < N_TIPOS_CARRO; ++t) if (std::strcmp(nome, ARQUIVO[t]) == 0) juntas[t] = j;
     std::fclose(f);
   } else TraceLog(LOG_ERROR, "ATJ: carros: sem %s", arq);
-  TraceLog(LOG_INFO, "ATJ: carros: %d de %d modelos, %d triângulos no sedã de perto e %d no de longe", prontos, N_TIPOS_CARRO, corpo[0][0].triangleCount, corpo[0][1].triangleCount);
+  std::snprintf(arq, sizeof arq, "%s/meio.bin", pasta); const int meios = carregarMeio(arq);
+  TraceLog(LOG_INFO, "ATJ: carros: %d de %d modelos (%d de meia distância), sedã com %d, %d e %d triângulos", prontos, N_TIPOS_CARRO, meios, corpo[0][0].triangleCount, corpo[0][2].triangleCount, corpo[0][1].triangleCount);
   return prontos == N_TIPOS_CARRO;
 }
 
@@ -83,6 +109,7 @@ Vector3 ModelosCarro::banco(CarType t) { return juntas[int(t)].quadril; }
 
 void ModelosCarro::descarregar() {
   for (Mesh &v : vidros) { if (v.vboId) UnloadMesh(v); v = Mesh{}; }
+  for (int t = 0; t < N_TIPOS_CARRO; ++t) if (corpo[t][2].vboId) { UnloadMesh(corpo[t][2]); corpo[t][2] = Mesh{}; } // só o índice é dele: os vértices são de corpo[t][0]
   for (int t = 0; t < N_TIPOS_CARRO; ++t)
     for (int k = 0; k < 2; ++k) {
       if (corpo[t][k].vboId) UnloadMesh(corpo[t][k]);
@@ -91,8 +118,8 @@ void ModelosCarro::descarregar() {
     }
 }
 
-void ModelosCarro::desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, bool longe, const Pose &pose) {
-  const Mesh &c = corpo[int(t)][longe];
+void ModelosCarro::desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, int detalhe, const Pose &pose) {
+  const Mesh &c = corpo[int(t)][detalhe].vboId ? corpo[int(t)][detalhe] : corpo[int(t)][LONGE];
   if (!c.vboId) return;
   pecas(t, mat, pose);
   Color &d = mat.maps[MATERIAL_MAP_DIFFUSE].color; // o shader só aplica esta cor nas peças pintadas

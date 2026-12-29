@@ -535,17 +535,17 @@ ModelosCarro::Pose Traffic::poseDesenho(int i) const {
   return p;
 }
 
-void Traffic::desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const {
+void Traffic::desenharCarro(int i, const Material &mat, int detalhe, bool rodas, bool giroflex, bool flash) const {
   const Matrix M = matriz(i);
   const CarType ty = type[i];
-  ModelosCarro::desenharCorpo(ty, cor(i), mat, M, longe, poseDesenho(i));
+  ModelosCarro::desenharCorpo(ty, cor(i), mat, M, detalhe, poseDesenho(i));
   const CarSpec &s = carSpec(ty);
   if (rodas) {
     const Matrix giro = MatrixMultiply(MatrixRotateZ(PI * 0.5f), MatrixRotateX(wheelRot[i])), frente = MatrixMultiply(giro, MatrixRotateY(-volante[i] * 0.5f));
     const float zt = s.rodaTras != 0 ? s.rodaTras : -s.wheelZ;
     for (int k = 0; k < 4; ++k) {
       if (s.wheelX < 0.1f && (k & 1)) continue; // moto: uma roda por eixo
-      ModelosCarro::desenharRoda(ty, mat, MatrixMultiply(MatrixMultiply(k < 2 ? frente : giro, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f, k < 2 ? s.wheelZ : zt)), M), longe);
+      ModelosCarro::desenharRoda(ty, mat, MatrixMultiply(MatrixMultiply(k < 2 ? frente : giro, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f, k < 2 ? s.wheelZ : zt)), M), detalhe != ModelosCarro::PERTO);
     }
   }
   if (giroflex && (cop[i] || ty == CarType::VIATURA || ty == CarType::AMBULANCIA)) { // giroflex: vermelho e azul alternando; apagado em ronda
@@ -568,22 +568,22 @@ bool Traffic::visivel(int i, const Camera3D &cam, float &d2) const {
 
 void Traffic::draw(const Material &mat, float simT, const Camera3D &cam) const {
   const bool flash = int(simT * 6) % 2;
-  const float rodas2 = ajuste.rodasAte * ajuste.rodasAte, det2 = ajuste.detalheAte * ajuste.detalheAte;
+  const float rodas2 = ajuste.rodasAte * ajuste.rodasAte, det2 = ajuste.detalheAte * ajuste.detalheAte, meio2 = ajuste.meioAte * ajuste.meioAte;
   for (int i = 0; i < N; ++i) {
     float d2;
     if (!act[i] || !visivel(i, cam, d2)) continue;
-    desenharCarro(i, mat, d2 > det2, d2 < rodas2, true, flash);
+    desenharCarro(i, mat, d2 <= det2 ? ModelosCarro::PERTO : d2 <= meio2 ? ModelosCarro::MEIO : ModelosCarro::LONGE, d2 < rodas2, true, flash);
   }
 }
 
 void Traffic::drawVidros(const Material &mat, const Camera3D &cam) const {
-  const float det2 = ajuste.detalheAte * ajuste.detalheAte;
+  const float ate = std::max(ajuste.detalheAte, ajuste.meioAte), det2 = ate * ate;
   for (int i = 0; i < N; ++i) { float d2; if (act[i] && visivel(i, cam, d2) && d2 <= det2) ModelosCarro::desenharVidros(type[i], mat, matriz(i), poseDesenho(i)); }
 }
 
 void Traffic::drawMotoristas(Multidao &md, const Camera3D &cam) const {
   if (!md.pronto()) return;
-  const float m2 = ajuste.motoqueiroAte * ajuste.motoqueiroAte, c2 = std::min(ajuste.motoristaAte, ajuste.detalheAte) * std::min(ajuste.motoristaAte, ajuste.detalheAte);
+  const float m2 = ajuste.motoqueiroAte * ajuste.motoqueiroAte, cAte = std::min(ajuste.motoristaAte, std::max(ajuste.detalheAte, ajuste.meioAte)), c2 = cAte * cAte; // enquanto o vidro for transparente
   md.comecar();
   for (int i = 0; i < N; ++i) {
     float d2; const bool moto = type[i] == CarType::MOTO;

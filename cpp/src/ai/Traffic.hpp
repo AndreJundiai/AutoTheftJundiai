@@ -169,7 +169,7 @@ private:
   std::array<float, N> aperto{}, apertoAlvo{}; // m que a parede invade a faixa: anda mais perto do eixo
   void medirAperto(const Physics &phys, const RoadGraph &g, const Terrain &ter, int i);
   void pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool snap = false);
-  void desenharCarro(int i, const Material &mat, bool longe, bool rodas, bool giroflex, bool flash) const;
+  void desenharCarro(int i, const Material &mat, int detalhe /* ModelosCarro::Detalhe */, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
   int nextEdge(const RoadGraph &g, int i, float px, float pz) const;
   CarType sortearTipo();

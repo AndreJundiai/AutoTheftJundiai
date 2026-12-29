@@ -52,6 +52,7 @@ void main() {
     if (fragInf.y < -1.5) emis = c * night * 0.9;
     else if (pt > 8.5) emis = vc * 0.75;
     else if (pt > 6.5) emis = vec3(1.0, 0.45, 0.04) * 1.2 * (pt < 7.5 ? uLuzes.y : uLuzes.z);
+  } else if (m > 31.5) { c *= tx * (0.86 + 0.22 * (0.5 + 0.5 * sin(fragPos.y * 1.7 + sin(fragPos.x * 0.21 + fragPos.z * 0.17) * 1.4))); // pedreira
   } else if (m < 7.5) { // FACHADAS: uma janela por módulo de 3,2 m; porta, garagem e vitrine no térreo
     float zn = m - 1.0, hTop = fragInf.y; vec2 vq = floor(vc.rg * 255.0 + 0.5);
     float vidro = 0.0, luzAcesa = 0.0;

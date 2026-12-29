@@ -37,8 +37,10 @@ void religar();
 void descarregar();
 /** Quadril do motorista no espaço do carro (x positivo = lado esquerdo, o do volante no Brasil). */
 Vector3 banco(CarType t);
-/** Carroceria na cor pedida (de perto, sem os vidros: ver desenharVidros). */
-void desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, bool longe, const Pose &pose = {});
+/** Versões do modelo. MEIO: os vértices de perto com ~1/4 dos triângulos (carros/meio.bin, tools/malhas/compactar.cpp). `true` = LONGE. */
+enum Detalhe : int { PERTO = 0, LONGE = 1, MEIO = 2 };
+/** Carroceria na cor pedida (de perto e de meio, sem os vidros: ver desenharVidros). */
+void desenharCorpo(CarType t, Color cor, const Material &mat, const Matrix &m, int detalhe, const Pose &pose = {});
 /** Vidros transparentes do modelo de perto: depois de tudo que é opaco, entre comecarVidros e fimVidros. */
 void comecarVidros();
 void desenharVidros(CarType t, const Material &mat, const Matrix &m, const Pose &pose = {});

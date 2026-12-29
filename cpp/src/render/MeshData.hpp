@@ -18,7 +18,8 @@ constexpr float LISO = 0, CASA = 1, COMERCIO = 2, INDUSTRIA = 3, TIJOLO = 4, VID
                 INTERIOR = 19, LUZ_INTERIOR = 20,
                 FOLHA = 21, LATARIA = 22, VIDRO_CARRO = 23, FAROL = 24, LANTERNA = 25, VIDRO_VAZADO = 26,
                 // fachadas modeladas (world/DomOlivio), uv em metros: painel de concreto com juntas, parede de folhas, pedra, piso polido (param = pé-direito), vitrine
-                PAINEL = 27, VERDE = 28, PEDRA = 29, POLIDO = 30, VITRINE = 31;
+                PAINEL = 27, VERDE = 28, PEDRA = 29, POLIDO = 30, VITRINE = 31,
+                PEDREIRA = 32; // world/Pedreira: rocha nas paredes e terra solta no chão, conforme a inclinação
                 // INTERIOR: luz das lâmpadas, sem sol nem sombra do telhado; param 1 = usa a textura do modelo
                 // LISO: param -1 = sem a cor da pintura; -2 = também acende à noite (letreiro)
 }

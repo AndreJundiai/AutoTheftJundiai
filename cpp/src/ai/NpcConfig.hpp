@@ -39,7 +39,7 @@ struct AjusteTransito {
   int passoLonge = 4;       // quadros entre duas atualizações completas de um carro longe
   float dtMax = 0.25f;      // s: teto do dt acumulado (quadro travado não teleporta o carro)
   float raioCarro = 3.2f;   // m: esfera que envolve o carro (teste de visibilidade)
-  float detalheAte = 26.f;  // m da câmera: até aqui, o modelo detalhado; depois, a versão simples
+  float detalheAte = 20.f, meioAte = 46.f; // m da câmera: modelo detalhado · de meia distância; depois, a versão simples
   float rodasAte = 70.f;    // m da câmera: mais longe que isso, as rodas não são desenhadas
   float rodasSombraAte = 30.f; // m da câmera: rodas na sombra só bem perto
   float suavePos = 0.35f;   // fração por quadro a 60 Hz: troca de faixa nas esquinas
