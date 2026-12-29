@@ -164,7 +164,7 @@ int testeFofoca(); // tools/TesteFofoca.cpp
 int testeViagem(const std::string &configuracao, const std::string &pastaCidades, const std::string &so); // tools/TesteViagem.cpp
 int testeFisica(); // tools/TesteFisica.cpp
 int testePedreira(); // tools/TestePedreira.cpp
-int testePeoes(); int testeShopping(); // tools/TestePeoes.cpp e TesteShopping.cpp
+int testePeoes(); int testeCinema(); int projetarFilme(const char *id, const char *saida, const char *quando); int testeShopping(); // tools/TestePeoes.cpp e TesteShopping.cpp
 int testeSemente(bool mapa); // tools/TesteSemente.cpp
 int testeAnimacao(const char *pasta, const char *pessoas, int parte); // tools/TesteAnimacao.cpp
 using Ui::gUi; using Ui::uiW; using Ui::uiH; using Ui::escalaUi;
@@ -217,6 +217,8 @@ static void screenshot(const char *dir, const char *name) {
 int main(int argc, char **argv) {
   Log::iniciar(ATJ_VERSAO); // logs/atj-<data>.log (ver core/Log.hpp): antes de tudo, para pegar também o log do raylib
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fisica") == 0) { const int r = testeFisica(); Log::encerrar(); return r; }
+  if (argc >= 2 && std::strcmp(argv[1], "--teste-cinema") == 0) { const int r = testeCinema(); Log::encerrar(); return r; }
+  if (argc >= 4 && std::strcmp(argv[1], "--filme") == 0) { const int r = projetarFilme(argv[2], argv[3], argc > 4 ? argv[4] : nullptr); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-shopping") == 0) { const int r = testeShopping(); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-peoes") == 0) { const int r = testePeoes(); Log::encerrar(); return r; }
   if (argc >= 2 && (std::strcmp(argv[1], "--teste-semente") == 0 || std::strcmp(argv[1], "--teste-mundo") == 0)) { const int r = testeSemente(argv[1][8] == 'm'); Log::encerrar(); return r; }
@@ -737,7 +739,7 @@ int main(int argc, char **argv) {
   }
   Economia economia; economia.carregar(arquivo("economia.json", ATJ_MISSOES)); economia.abrir(casaSalva.economia); // peças e negócios (etapa 3)
   Estilo estilo; estilo.carregar(arquivo("visual.json", ATJ_MISSOES)); estilo.abrir(casaSalva.visual); if (const char *q = teste ? std::getenv("ATJ_ESTILO") : nullptr) estilo.abrir(q); int estiloPintado = -1; player.acessorios = &acessorios;
-  shopping.criar(fog.sh, &multidao, arquivo("radio", ATJ_MISSOES) + "/"); shopping.abrir(casaSalva.shopping);
+  shopping.criar(fog.sh, &multidao, arquivo("radio", ATJ_MISSOES) + "/", arquivo("cinema", ATJ_MISSOES) + "/"); shopping.abrir(casaSalva.shopping);
   const auto pintarAndre = [&] { // só na troca de roupa e ao abrir o jogo salvo
     if (estiloPintado == estilo.versao || estilo.grupos.empty()) return;
     const bool primeira = estiloPintado < 0; estiloPintado = estilo.versao; player.bone = estilo.qual(Estilo::BONE) > 0; player.corBone = estilo.usando(Estilo::BONE)->cor; player.oculos = estilo.qual(Estilo::OCULOS) > 0;
@@ -1221,7 +1223,7 @@ int main(int argc, char **argv) {
     }
     if (!salas.ativa() && mapa) {
       if ((tShopping -= dt) <= 0) { tShopping = 1.f; shopping.achar(*mapa, phys); }
-      shopping.update(dt, in, vivo, ee.estado == Estado::APE && !trans.ativa(), procurado.level, qualidade == 0 || ritmo.nivel() >= 3 ? 26 : Salas::N);
+      shopping.update(dt, in, vivo, ee.estado == Estado::APE && !trans.ativa(), procurado.level, qualidade == 0 || ritmo.nivel() >= 3 ? 26 : Salas::N, cel.aberto || rotShop.celular, qualidade >= 2 ? 720 : 360);
       { int dirige = -1; if (ee.estado == Estado::DIRIGINDO) for (int k = 0; k < N_CARROS; ++k) if (cars[k] == ee.carro) dirige = k;
         shopping.patio.update(dt, vivo, cars, N_CARROS, dirige, cam.position, shopping.movimento(vivo), shopping.almoco(dia), shopping.dados, qualidade == 0 || ritmo.nivel() >= 3); if (shopping.patio.estrela) { shopping.estrela = std::max(shopping.estrela, shopping.patio.estrela); shopping.patio.estrela = 0; }
         if (shopping.patio.pedeTaxi) { shopping.patio.pedeTaxi = false; for (int k = 0; k < int(cel.contatos.size()); ++k) if (cel.contatos[std::size_t(k)].faz == Celular::TAXI) { usarCelular(Celular::LIGAR, k); break; } } }
@@ -1971,11 +1973,12 @@ int main(int argc, char **argv) {
     if (batidas.ligado && simT > 3.1f) { cam.target = batidas.camAlvo; cam.position = batidas.camOlho; }
     if (lojas.ligado && lojas.pronta) { cam.target = lojas.alvo; cam.position = lojas.olho; }
     const bool vendoTv = salas.ativa() && amb.camera(cam, salas);
+    static float fovAntes = 0; if (shopping.cine.assistindo) { if (fovAntes <= 0) fovAntes = cam.fovy; shopping.cine.camera(cam); } else if (fovAntes > 0) { cam.fovy = fovAntes; fovAntes = 0; } // da poltrona
     vidaRua.chuva = clima.chuva();
     voz.update(cam.position, Vector3Subtract(cam.target, cam.position)); // quem ouve é a câmera
     Fog::frame(fog, cam.position);
     // ---- hora do dia → cores do céu, do sol e da luz ambiente (Timecyc, sem alocar) ----
-    if (!teste && !horaFixa) { hora += dt / 120.f; if (hora >= 24.f) { hora -= 24.f; ++dia; } }
+    if (!teste && !horaFixa) { hora += dt / 120.f * shopping.cine.relogio(); if (hora >= 24.f) { hora -= 24.f; ++dia; } }
     clima.atualizar(float(dia) * 24.f + hora, teste || horaFixa ? 0.f : dt / 120.f);
     const float trovao = clima.tempestade(dt, efeitosReduzidos);
     Timecyc::Amostra tc = Timecyc::sample(hora); clima.colorir(tc);
@@ -2035,7 +2038,8 @@ int main(int argc, char **argv) {
     tempo.simulou(); BeginDrawing();
     if (ceuReflete) Ambiente::reflexo(ambiente, fog, coresCeu, simT);
     // sombra do sol: prédios, árvores e carros perto da câmera, vistos do sol (mapa de profundidade)
-    const bool comSombra = sombraOn && !salas.ativa() && ritmo.atual().sombra && mapa && sombra.ok && sunDir.y > 0.08f;
+    const bool semRua = shopping.dentro && shopping.cine.naSala(); if (mapa) mapa->soInterior = semRua; // na sala de cinema não há janela: a rua não é desenhada
+    const bool comSombra = sombraOn && !semRua && !salas.ativa() && ritmo.atual().sombra && mapa && sombra.ok && sunDir.y > 0.08f;
     if (comSombra) {
       const Vector3 fw = Vector3Normalize(Vector3{cam.target.x - cam.position.x, 0, cam.target.z - cam.position.z});
       const Vector3 fc = Vector3Add(cam.target, Vector3Scale(fw, 60.f));
@@ -2052,6 +2056,7 @@ int main(int argc, char **argv) {
     }
     Perfil::marca(Perfil::SOMBRA);
     Shadow::bind(sombra, fog, comSombra, efeitos.nivel(Efeitos::SOMBRA));
+    if (shopping.cine.assistindo && shopping.cine.projetor.quadro(dt, fog, fontes)) { Fog::vec3u(fog.sh, fog.locSun, sunDir); Fog::vec3u(fog.sh, fog.locSunCol, Vector3Scale(tc.sun, tc.sunI * 0.40f)); Fog::floatu(fog.sh, fog.locNight, tc.night); SetShaderValueV(fog.sh, fog.locSH, ambiente.sh.data(), SHADER_UNIFORM_VEC3, 4); Fog::frame(fog, cam.position); } // o filme desenha na tela antes da cena
     if (salas.ativa()) { amb.telas(dt, fontes, vivo); culto.telao(dt, fontes, vivo); aero.painelVoos(dt, fontes, vivo); } // a TV desenha numa textura antes da cena
     post.noite = tc.night; post.fovy = cam.fovy;
     if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f, ritmo.atual().escala); // celular: menos linhas, esticadas
@@ -2063,7 +2068,7 @@ int main(int argc, char **argv) {
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     amb.desenharPortas(cam);
     if (!salas.ativa()) { culto.desenharRua(cam, fontes.bold, carMat); aero.desenharRua(cam, fontes.bold, carMat, tc.night, simT); }
-    if (mapa && Cenario::comRamos) {
+    if (mapa && Cenario::comRamos && !semRua) {
       Ramos::quadro(ramos, {cam.position, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), ambiente.sh.data(), nevoaAtual, tc.night, simT, clarao * (1.f - 0.9f * clima.chuva()), comSombra ? &sombra.vp : nullptr, luzes.v, luzes.nv});
       mapa->drawRamos(cam, ramos.sh);
     }
@@ -2076,10 +2081,10 @@ int main(int argc, char **argv) {
     // modelo completo: o carro em uso segue a distância da qualidade; os estacionados, no BAIXO, só colados na câmera
     const auto carroDetalhado = [&](const Vehicle &v) { return Vector3Distance(v.position(phys), cam.position) <= (qualidade == 0 && ee.carro != &v ? 5.f : transito.ajuste.detalheAte); };
     if (ef[2] > 0) { rlDrawRenderBatchActive(); ef[2] = 0; SetShaderValue(fog.sh, fog.locEf, ef, SHADER_UNIFORM_VEC4); } // a marca do chão molhado só vale no mapa, desenhado sem mistura
-    dom.draw(cam.position);
+    if (!semRua) dom.draw(cam.position);
     Ceu::desenhar(ceu, cam, float(GetScreenWidth()) / float(GetScreenHeight()), tc.skyTop, tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI * 0.40f), clarao, tc.night, simT, qualidade == 0 ? -clima.chuva() : 1.f - 0.55f * clima.chuva());
     for (int k = semDesenho ? 40 : 1; k > 0; --k) serra.quadro(); // um pedaço por quadro; no teste sem desenho, todos de uma vez
-    if (!cidade) serra.desenhar(cam, float(GetScreenWidth()) / float(GetScreenHeight()), {tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI), tc.ambSky, clarao * 0.4f, tc.night, std::clamp(0.9f * clima.chuva() + 1.1f * neblina, 0.f, 1.f), mapa ? mapa->opaca() : 2000.f});
+    if (!cidade && !semRua) serra.desenhar(cam, float(GetScreenWidth()) / float(GetScreenHeight()), {tc.horizon, sunDir, Vector3Scale(tc.sun, tc.sunI), tc.ambSky, clarao * 0.4f, tc.night, std::clamp(0.9f * clima.chuva() + 1.1f * neblina, 0.f, 1.f), mapa ? mapa->opaca() : 2000.f});
     bichos.desenhar(cam);
     { // sombra de contato embaixo de pessoas e carros (como o BlobShadows do JS)
       auto chao = [&](float x, float z) { return mapa ? mapa->height(x, z) : 0.f; };
@@ -2096,19 +2101,19 @@ int main(int argc, char **argv) {
     for (Vehicle *v : cars) if (carroVisivel(*v)) v->draw(phys, carMat, !carroDetalhado(*v));
     multidao.olho = cam.position; multidao.quadro(dt); acessorios.quadro(dt, cam.position, mapa ? &ter : nullptr);
     { const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; }
-    transito.draw(carMat, simT, cam); objetos.desenhar(carMat); pedreira.desenhar(carMat);
-    transito.drawMotoristas(multidao, cam);
+    if (!semRua) transito.draw(carMat, simT, cam); objetos.desenhar(carMat); pedreira.desenhar(carMat);
+    if (!semRua) transito.drawMotoristas(multidao, cam);
     if (ee.carro && ee.noAssento() && !(naCabine && duasRodas(ee.carro->type)) && multidao.pronto() && player.tipoModelo() >= 0) { // André ao volante ou pilotando a moto (na visão do piloto, a câmera fica dentro da cabeça: não desenha)
       multidao.comecar();
       if (duasRodas(ee.carro->type)) multidao.desenharNoBanco(player.tipoModelo(), Multidao::PILOTAR, std::fmod(simT / 3.f, 1.f), ee.carro->banco(phys));
       else multidao.desenharNoBanco(player.tipoModelo(), Multidao::DIRIGIR, std::clamp(0.5f + 0.5f * ee.carro->volante, 0.02f, 0.98f), ee.carro->banco(phys));
       multidao.fim(); player.desenharCabeca();
     }
-    sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);
+    if (!semRua) sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);
     gente.comecar(cam.position);
     pets.desenhar(cam, pedestres.acessorios); pedestres.draw(carMat); socorro.draw(pedestres); policia.draw(multidao); policia.drawHeli();
-    if (mapa) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
-    if (mapa) letreiros.desenhar(*mapa, cam, fontes.bold, std::clamp(tc.ambI * 0.35f + tc.sunI * 0.25f, 0.f, 1.f) * (1.f - tc.night * 0.5f), tc.night);
+    if (mapa && !semRua) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
+    if (mapa && !semRua) letreiros.desenhar(*mapa, cam, fontes.bold, std::clamp(tc.ambI * 0.35f + tc.sunI * 0.25f, 0.f, 1.f) * (1.f - tc.night * 0.5f), tc.night);
     taxi.draw(pedestres, carMat, simT);
     npcs.draw(pedestres, carMat);
     interiores.draw(pedestres, carMat, npcs, cam.position);
@@ -2138,16 +2143,16 @@ int main(int argc, char **argv) {
     }
     shopping.patio.desenhar(cam, fontes.bold);
     if (shopping.ativo || shopping.lugar[0].ok || shopping.lugar[1].ok) { // o shopping: luz de lâmpada só para o que está lá dentro
-      const auto luzDentro = [&](bool liga) { rlDrawRenderBatchActive(); if (liga) { Fog::vec3u(fog.sh, fog.locSunCol, {0, 0, 0}); Fog::floatu(fog.sh, fog.locNight, 0); Fog::luzSimples(fog, {0.62f, 0.61f, 0.58f}, {0.48f, 0.46f, 0.43f}); } else { Fog::vec3u(fog.sh, fog.locSunCol, Vector3Scale(tc.sun, tc.sunI * 0.40f)); Fog::floatu(fog.sh, fog.locNight, tc.night); SetShaderValueV(fog.sh, fog.locSH, ambiente.sh.data(), SHADER_UNIFORM_VEC3, 4); } };
-      const auto chao = multidao.chao; luzDentro(true); multidao.chao = nullptr; shopping.desenhar(cam, fontes.bold, player); if (shopping.dentro) player.draw(dt);
+      const float lz = shopping.luz(cam.position, dia, hora); const auto luzDentro = [&](bool liga) { rlDrawRenderBatchActive(); if (liga) { Fog::vec3u(fog.sh, fog.locSunCol, {0, 0, 0}); Fog::floatu(fog.sh, fog.locNight, 0); Fog::luzSimples(fog, {0.62f * lz, 0.61f * lz, 0.58f * lz}, {0.48f * lz, 0.46f * lz, 0.43f * lz}); } else { Fog::vec3u(fog.sh, fog.locSunCol, Vector3Scale(tc.sun, tc.sunI * 0.40f)); Fog::floatu(fog.sh, fog.locNight, tc.night); SetShaderValueV(fog.sh, fog.locSH, ambiente.sh.data(), SHADER_UNIFORM_VEC3, 4); } };
+      const auto chao = multidao.chao; luzDentro(true); multidao.chao = nullptr; shopping.desenhar(cam, fontes.bold, player); if (shopping.dentro && !shopping.cine.assistindo) player.draw(dt);
       multidao.chao = chao; luzDentro(false);
     }
     if (!shopping.dentro) player.draw(dt);
     ModelosCarro::comecarVidros(); // vidros dos carros por último: mostram quem está dentro e o que está atrás
     for (Vehicle *v : cars) if (carroVisivel(*v) && carroDetalhado(*v)) v->drawVidros(phys, carMat);
-    transito.drawVidros(carMat, cam);
+    if (!semRua) transito.drawVidros(carMat, cam);
     ModelosCarro::fimVidros();
-    dom.drawVidro(cam.position);
+    if (!semRua) dom.drawVidro(cam.position);
     if (!abrigado) clima.desenhar(cam, simT, tc, naCabine ? 2.4f : 0.7f);
     if (tc.night > 0.05f) { // halos: postes e faróis
       Luzes::comecarHalos();
@@ -2232,7 +2237,8 @@ int main(int argc, char **argv) {
       else if (!naCena && !falaPorCima) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       if (temCaso && !naCena && !caderno.aberto() && !salas.ativa()) caderno.nomes(moradores, fontes, cam, gUi, uiW(), uiH());
       if (!naCena) reacao.desenhar(fontes, uiW(), uiH(), Plataforma::celular(), efeitosReduzidos);
-      if (!aero.voo.auto_) HudJogo::desenhar(hc);
+      if (shopping.cine.assistindo) shopping.cine.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
+      if (!aero.voo.auto_ && !shopping.cine.assistindo) HudJogo::desenhar(hc); // na poltrona, só o filme e a legenda
       if (!naCena || aero.voo.auto_) aero.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
       if (!naCena && !guiaAberto && ee.estado == Estado::DIRIGINDO) radio.desenhar(fontes, uiW(), toque.tRadio, toque.on || Plataforma::celular());
       if (!naCena && falaPorCima && !salas.ativa()) vidaRua.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());

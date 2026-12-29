@@ -33,7 +33,7 @@ bool DadosShopping::carregar(const std::string &arquivo, std::string *erro) {
           if (!cor(l.at("cor"), o.cor) || !cor(l.at("cor2"), o.cor2)) return falha("cor invalida em " + o.id);
           if (l.contains("itens")) for (const auto &i : l["itens"]) { Item &t2 = o.itens.emplace_back(); t2.nome = i.at("nome"); t2.mimo = i.value("mimo", ""); { char b[96]; std::snprintf(b, sizeof b, "%s  R$ %.0f", t2.nome.c_str(), i.at("preco").get<double>()); t2.cartaz = b; } t2.preco = i.at("preco"); t2.vida = i.value("vida", 0.f); t2.rapido = i.value("rapido", 0.f); t2.presente = i.value("presente", 0); t2.roupa = i.value("roupa", false); t2.coroa = i.value("coroa", false); t2.montar = i.value("montar", false); t2.raspadinha = i.value("raspadinha", false); if (t2.preco < 0) return falha("preco negativo em " + o.id); }
           if (l.contains("montar")) { if (l["montar"].size() != 3) return falha("montar precisa de 3 escolhas em " + o.id); for (std::size_t k = 0; k < 3; ++k) o.montar[k] = l["montar"][k].get<std::vector<std::string>>(); }
-          if (o.aberta && (o.itens.empty() || o.itens.size() > 7 || o.fala.empty())) return falha("loja aberta precisa de fala e de 1 a 7 itens: " + o.id);
+          if (o.aberta && o.tipo != CINEMA /* vende por data/cinema/cartaz.json */ && (o.itens.empty() || o.itens.size() > 7 || o.fala.empty())) return falha("loja aberta precisa de fala e de 1 a 7 itens: " + o.id);
           for (const Item &i : o.itens) if (i.montar && o.montar[2].empty()) return falha("faltam as escolhas de " + o.id);
         }
       }

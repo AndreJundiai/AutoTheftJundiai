@@ -83,7 +83,7 @@ public:
   void desenharNoBanco(int tipo, Clipe clipe, float fase, const Matrix &base, int id = -1);
 
   // ---- controlador de animação ----
-  static constexpr int MAX_ID = 128;
+  static constexpr int MAX_ID = 140; // as 12 últimas são dos atores do cinema (ui/Cinema)
   enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 50, ID_JOGADOR = 70, ID_LIVRE = 71 }; // quem usa quais ids
   static constexpr float MISTURA = 0.25f; // s: transição entre dois clipes
   /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */

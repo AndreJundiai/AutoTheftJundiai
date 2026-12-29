@@ -1315,3 +1315,21 @@ Defeitos achados nas fotos e corrigidos:
 - **Foto:** `coletados/rodada-57-patio-do-mini.jpg`.
 - **Bateria:** `testes.sh tudo` 63 de 63 (534 s), `npm test` 30 de 30 e `npm run build`. O `smoke` não rodou: o jogo JavaScript não mudou.
 - **Sem teste próprio:** lava-rápido e ponto de táxi. **Não avaliado:** aparelho de verdade.
+
+## Rodada 58: cinema do Míni com *Vizinhadores: Doutor Boleto* (fase 5)
+
+**Pedido:** cinema dentro do prédio, com ingresso, pipoca, plateia e um filme de 15 minutos com voz, legenda, pausa e volta; nada de arquivo de vídeo.
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| Comprar o ingresso pagava o estacionamento | o pátio recebia as escolhas de todos os painéis de número maior que o dele | o cinema é conferido antes, pelo próprio número |
+| Manchas escuras no rosto dos atores | a direção do sol e o mapa de sombra da rua valiam também no filme | o filme é desenhado sem sol; a luz da rua volta depois |
+| A sala custava mais que o corredor (29,4 ms) | a câmera olha para a frente do prédio e a rua era desenhada atrás da parede | na sala só o interior é desenhado: 20,4 ms |
+| Mapa, estrelas e dinheiro por cima do filme | o painel do jogo continuava na tela | na poltrona ficam só o filme, a legenda e "[E] opções" |
+
+- **Como é:** o filme é um teatro de bonecos em tempo real (`ui/Cinema`): roteiro em `cpp/data/cinema/vizinhadores.json` (16 cenas, 159 falas, 900 s), vozes sintéticas em `.bin` (4,3 MB), música e efeitos gerados por `tools/cinema/trilha.py`. O texto está em `tools/cinema/vizinhadores.txt` e vira filme com `tools/cinema/montar.py`. A sala é de `game/SalaCinema`, e o cartaz, os preços e as falas de `data/cinema/cartaz.json`.
+- **Dá para fazer:** escolher sessão e poltrona (R$ 24; matinê até 17 h, R$ 18), comprar pipoca, entrar andando, ver da poltrona ou em tela cheia, tirar a legenda, pausar, levantar e voltar ao mesmo ponto, inclusive depois de salvar. O relógio do jogo anda a um quarto. A plateia ri e reclama do celular aceso. Ver até o fim enche a vida e dá um brinde na primeira vez. Depois das 22 h, só quem tem ingresso entra.
+- **Medido** (Baixo, 960×540, sem placa de vídeo, 2 vezes cada): corredor 19,6 e 19,1 ms; sala 29,7 e 29,2 antes do corte, 20,7 e 20,2 depois. A imagem do filme custa 7,6 ms em 360 linhas e 7,9 em 720, no máximo 30 vezes por segundo.
+- **Testes novos:** `bairro_shopping-cinema` (compra, assiste acelerado até o fim, pausa, salva e volta) e `dados_cinema` (roteiro, vozes, soma das cenas).
+- **Foto:** `coletados/rodada-58-cinema.jpg`.
+- **Não avaliado:** aparelho de verdade; a mistura de voz, música e efeitos não foi ouvida, só gerada e tocada nos testes sem caixa de som.

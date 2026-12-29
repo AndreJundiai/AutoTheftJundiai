@@ -881,7 +881,9 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         namespace PS = PlantaShopping; const Vector3 &a = pts[std::size_t(ent.frente)], &b = pts[(std::size_t(ent.frente) + 1) % n]; const Fachada::Face F = Fachada::face(a, b, ent.L); const Vector3 q = F.p(ent.meio, -PS::RECUO, 0);
         mol = {q.x, q.z, -F.nz, F.nx, -F.nx, -F.nz}; bool cabe = top - ent.chao > PS::SOBE * float(shoppings->centro[std::size_t(shopping)].andares.size()) + 2.5f;
         for (float v = 0.3f; v <= PS::FUNDO + 0.1f && cabe; v += 3.7f) for (const float u : {-PS::L - 0.2f, 0.f, PS::L + 0.2f}) { const Vector3 k = mol.p(u, v, 0); cabe = cabe && bp.dentro(k.x, k.z); }
-        planta = std::make_shared<Planta>(); if (!cabe || !PS::montar(*shoppings, shopping, mol, ent.chao, *planta)) { planta.reset(); TraceLog(LOG_WARNING, "ATJ: a planta de %s não cabe no prédio: fica só a fachada", gid.c_str()); }
+        bool sala = top - ent.chao > PS::SOBE + PS::Sala::ALTO + 0.6f; // a sala de cinema fica atrás das lojas do Piso 2: só se o prédio chega até lá e o morro não entra nela
+        for (float v = PS::FUNDO; v < PS::Sala::V1 + 1.f && sala; v += 3.2f) for (const float u : {PS::Sala::U0 - 0.2f, (PS::Sala::U0 + PS::Sala::U1) * 0.5f, PS::Sala::U1 + 0.2f}) { const Vector3 k = mol.p(u, std::min(v, PS::Sala::V1 + 0.2f), 0); sala = sala && bp.dentro(k.x, k.z) && ter.height(k.x, k.z) < ent.chao + PS::SOBE - 0.2f; }
+        planta = std::make_shared<Planta>(); if (!cabe || !PS::montar(*shoppings, shopping, mol, ent.chao, *planta, sala)) { planta.reset(); TraceLog(LOG_WARNING, "ATJ: a planta de %s não cabe no prédio: fica só a fachada", gid.c_str()); }
       }
       if (planta) {
         namespace PS = PlantaShopping; ent.dentro = true;
@@ -889,10 +891,10 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         if (corpo.dentro(c.x0, c.z0, 40.f) || mx < c.x0 || mx > x1 || mz < c.z0 || mz > z1) TraceLog(LOG_WARNING, "ATJ: shopping na divisa do bloco");
         const auto k = std::uint32_t(o.cv.size() / 3); o.cv.insert(o.cv.end(), planta->cv.begin(), planta->cv.end()); for (const std::uint32_t i : planta->ci) o.ci.push_back(i + k); planta->cv = {}; planta->ci = {};
         if (!semMalhas) { // pedaços: cada andar em três faixas, para a câmera desenhar só o que vê
-          const MeshData &m = planta->m; std::array<PecaMalha, 9> ped; const std::size_t nT = m.verts() / 3;
+          const MeshData &m = planta->m; std::array<PecaMalha, 10> ped; const std::size_t nT = m.verts() / 3;
           for (std::size_t t = 0; t < nT; ++t) {
-            float cu = 0, cy = 0; for (std::size_t i = t * 3; i < t * 3 + 3; ++i) { cu += ((m.pos[i * 3] - mol.ox) * mol.ex + (m.pos[i * 3 + 2] - mol.oz) * mol.ez) / 3.f; cy += (m.pos[i * 3 + 1] - ent.chao) / 3.f; }
-            PecaMalha &pc = ped[std::size_t(std::clamp(int((cy + PS::ESPESSURA) / PS::SOBE), 0, 2) * 3 + (cu < -10.f ? 0 : cu < 10.f ? 1 : 2))]; MeshData &g = pc.malha; const bool novo = g.pos.empty();
+            float cu = 0, cy = 0, cv = 0; for (std::size_t i = t * 3; i < t * 3 + 3; ++i) { cu += ((m.pos[i * 3] - mol.ox) * mol.ex + (m.pos[i * 3 + 2] - mol.oz) * mol.ez) / 3.f; cy += (m.pos[i * 3 + 1] - ent.chao) / 3.f; cv += ((m.pos[i * 3] - mol.ox) * mol.ix + (m.pos[i * 3 + 2] - mol.oz) * mol.iz) / 3.f; }
+            PecaMalha &pc = ped[cv > PS::FUNDO + 0.1f ? std::size_t(9) /* a sala de cinema */ : std::size_t(std::clamp(int((cy + PS::ESPESSURA) / PS::SOBE), 0, 2) * 3 + (cu < -10.f ? 0 : cu < 10.f ? 1 : 2))]; MeshData &g = pc.malha; const bool novo = g.pos.empty();
             for (std::size_t i = t * 3; i < t * 3 + 3; ++i) { const Vector3 v{m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]}; if (novo && i == t * 3) pc.caixa = BoundingBox{v, v}; pc.caixa = BoundingBox{Vector3Min(pc.caixa.min, v), Vector3Max(pc.caixa.max, v)};
               g.pos.insert(g.pos.end(), {v.x, v.y, v.z}); g.nrm.insert(g.nrm.end(), &m.nrm[i * 3], &m.nrm[i * 3] + 3); g.uv.insert(g.uv.end(), &m.uv[i * 2], &m.uv[i * 2] + 2); g.inf.insert(g.inf.end(), &m.inf[i * 2], &m.inf[i * 2] + 2); g.col.insert(g.col.end(), &m.col[i * 4], &m.col[i * 4] + 4); }
           }

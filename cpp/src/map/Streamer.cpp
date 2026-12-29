@@ -294,6 +294,7 @@ void Streamer::draw(const Camera3D &cam, const Shader &fog) const {
   static constexpr std::uint8_t ORDEM[] = {Peca::PREDIOS, Peca::INTERIOR, Peca::SOLO, Peca::PROPS, Peca::PROPS_LONGE};
   static_assert(sizeof ORDEM == Peca::TIPOS - 1); // os RAMOS têm shader próprio (drawRamos)
   for (const std::uint8_t tipo : ORDEM) {
+    if (soInterior && tipo != Peca::INTERIOR) continue;
     const float lim = tipo == Peca::PROPS ? std::min(distLodProps, distProps) : tipo == Peca::PROPS_LONGE ? distProps : tipo == Peca::INTERIOR ? std::min(DIST_INTERIOR, distLonge) : distLonge, lim2 = lim * lim;
     visiveis.clear();
     for (const Live &l : live)

@@ -48,6 +48,38 @@ def adpcm(x):
     return bytes(out)
 
 
+def gravar(k, v, t, ritmo=1.05):
+    """Diz `t` na voz `v`: (som de 16 kHz sem silêncio nas pontas e com o volume de sempre, amostras)."""
+    import numpy as np
+    a, sr = k.create(t, voice=VOZES[v], speed=ritmo, lang='pt-br')
+    a = np.asarray(a, dtype=np.float64).ravel()
+    forte = np.nonzero(np.abs(a) > 0.012)[0]  # tira o silêncio das pontas
+    a = a[max(0, forte[0] - 600): forte[-1] + 1200]
+    n = int(len(a) * TAXA / sr)
+    F = np.fft.rfft(a)  # reamostragem com filtro: corta acima de 7,6 kHz
+    f = np.fft.rfftfreq(len(a), 1 / sr); F[f > 7600] = 0
+    a = np.interp(np.arange(n) * sr / TAXA, np.arange(len(a)), np.fft.irfft(F, len(a)))
+    a *= 0.115 / max(1e-4, float(np.sqrt((a ** 2).mean())))  # todas com o mesmo volume
+    return np.tanh(a * 1.1) / 1.1, n
+
+
+def ler(arq):
+    """Gravações de um arquivo pronto: chave -> (ADPCM, amostras)."""
+    if not os.path.exists(arq): return {}
+    b = open(arq, 'rb').read()
+    mg, _, taxa, n = struct.unpack_from('<4sIII', b, 0)
+    if mg != b'ATJV' or taxa != TAXA: return {}
+    base = 16 + n * 12
+    return {c: (b[base + o: base + o + (a + 1) // 2], a) for c, o, a in (struct.unpack_from('<III', b, 16 + i * 12) for i in range(n))}
+
+
+def salvar(arq, novo):
+    ch = sorted(novo); cab, corpo = b'', bytearray()
+    for c in ch: cab += struct.pack('<III', c, len(corpo), novo[c][1]); corpo += novo[c][0]
+    open(arq, 'wb').write(struct.pack('<4sIII', b'ATJV', 1, TAXA, len(ch)) + cab + bytes(corpo))
+    return 16 + len(cab) + len(corpo)
+
+
 def falas():
     """(voz, texto) de tudo o que alguém pode dizer. Toda frase sai na voz feminina e em uma das masculinas."""
     p = json.load(open(os.path.join(RAIZ, 'src/npcs/profissoes.json'), encoding='utf-8'))
@@ -76,21 +108,11 @@ def falas_do_caso(c):
     return [(v, x) for x in t for v in vozes] + [(m['voz'], m['oi']) for m in c['moradores']]
 
 
-def ler_antigo():
-    if not os.path.exists(SAIDA): return {}
-    b = open(SAIDA, 'rb').read()
-    mg, ver, taxa, n = struct.unpack_from('<4sIII', b, 0)
-    if mg != b'ATJV' or taxa != TAXA: return {}
-    base = 16 + n * 12
-    return {k: (b[base + o: base + o + (a + 1) // 2], a) for k, o, a in (struct.unpack_from('<III', b, 16 + i * 12) for i in range(n))}
-
-
 def main():
     pares = falas()
     print(len(pares), 'gravações')
     if '--so-contar' in sys.argv: return
-    antigo, novo, k = ler_antigo(), {}, None
-    import numpy as np
+    antigo, novo, k = ler(SAIDA), {}, None
     for v, t in pares:
         c = chave(v, t)
         assert c not in novo, ('chaves iguais', t)
@@ -98,21 +120,10 @@ def main():
         if k is None:
             from kokoro_onnx import Kokoro
             k = Kokoro(os.path.join(sys.argv[1], 'kokoro-v1.0.onnx'), os.path.join(sys.argv[1], 'voices-v1.0.bin'))
-        a, sr = k.create(t, voice=VOZES[v], speed=1.05, lang='pt-br')
-        a = np.asarray(a, dtype=np.float64).ravel()
-        forte = np.nonzero(np.abs(a) > 0.012)[0]  # tira o silêncio das pontas
-        a = a[max(0, forte[0] - 600): forte[-1] + 1200]
-        n = int(len(a) * TAXA / sr)
-        F = np.fft.rfft(a)  # reamostragem com filtro: corta acima de 7,6 kHz
-        f = np.fft.rfftfreq(len(a), 1 / sr); F[f > 7600] = 0
-        a = np.interp(np.arange(n) * sr / TAXA, np.arange(len(a)), np.fft.irfft(F, len(a)))
-        a *= 0.115 / max(1e-4, float(np.sqrt((a ** 2).mean())))  # todas com o mesmo volume
-        a = np.tanh(a * 1.1) / 1.1
+        a, n = gravar(k, v, t)
         novo[c] = (adpcm(a), n)
-    ch = sorted(novo); cab, corpo = b'', b''
-    for c in ch: cab += struct.pack('<III', c, len(corpo), novo[c][1]); corpo += novo[c][0]
-    open(SAIDA, 'wb').write(struct.pack('<4sIII', b'ATJV', 1, TAXA, len(ch)) + cab + corpo)
-    print('%d gravações, %.0f s, %.2f MB' % (len(ch), sum(n for _, n in novo.values()) / TAXA, (16 + len(cab) + len(corpo)) / 1e6))
+    peso = salvar(SAIDA, novo)
+    print('%d gravações, %.0f s, %.2f MB' % (len(novo), sum(n for _, n in novo.values()) / TAXA, peso / 1e6))
 
 
 if __name__ == '__main__': main()

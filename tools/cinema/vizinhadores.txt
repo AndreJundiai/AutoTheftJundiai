@@ -1,0 +1,367 @@
+# Vizinhadores: Doutor Boleto · roteiro (tools/cinema/montar.py gera cpp/data/cinema/vizinhadores.json e .bin)
+titulo Vizinhadores: Doutor Boleto
+genero acao
+duracao 900
+narrador s 0.86
+quem portaria | Capitão Portaria | multidao_24 | m 0.92 | quepe:#1f3f7a capa:#1f3f7a
+quem trovoada | Dona Trovoada | multidao_04 | f 0.90 | capa:#d8a21c
+quem extensao | Homem-Extensão | multidao_16 | m 1.08 | cabo:#e8582a
+quem vaga | Senhorita Vaga | multidao_09 | f 1.10 | capa:#8a2f6a
+quem boleto | Doutor Boleto | multidao_07 | s 0.92 | barras:#f4f4f0
+quem via | Segunda Via | multidao_17 | m 1.20 | prancheta:#d8c8a0
+quem nelson | Seu Nelson | multidao_05 | s 1.04
+quem ivone | Dona Ivone | multidao_19 | f 0.96
+quem cleber | Cléber do 32 | multidao_10 | m 1.02
+quem katia | Kátia do 41 | multidao_12 | f 1.05
+
+cena A noite dos boletos | 90 | corredor | #8fa0d8 | tensa
+letreiro VIZINHADORES|Doutor Boleto
+cam 0 1.7 9 0 1.3 0 > 0 1.5 5.5 0 1.2 0 : 9
+narra Condomínio Serra Azul. Quatro blocos, cento e vinte famílias e um elevador que só obedece a quem conversa com ele.
+narra Aqui já se brigou por barulho, por cachorro, por varal e por um vaso de samambaia que até hoje ninguém assume.
+poe boleto -8 0.6 90
+poe via -9.2 0.9 90
+vai boleto 0 0.6
+vai via -1.3 0.9
+narra Mas naquela noite, às onze e cinquenta e nove, alguém andava pelo corredor sem fazer barulho. E isso, em condomínio, é suspeito.
+som papel
+boleto: Um para o trinta e um. Um para o trinta e dois. E dois para o trinta e três, que reclamou do meu bigode.
+via: Mas doutor, o senhor não tem bigode.
+riso
+boleto: Justamente. É cobrança preventiva.
+via: Nove mil, novecentos e noventa e nove reais. Doutor, isso não é meio redondo demais?
+boleto: Redondo seria dez mil. Eu sou um homem de detalhes.
+vai boleto 9 0.6
+vai via 8 0.9
+espera 2
+som papel
+poe nelson -3 -0.9 0
+poe ivone 3 -0.9 0
+nelson: Dona Ivone! A senhora também recebeu isto aqui debaixo da porta?
+ivone: Recebi. Achei que era convite de casamento. É pior: esse a gente paga e não tem bolo.
+riso
+poe cleber 0 -0.9 0
+cleber: Nove mil reais de condomínio? Por esse preço eu quero o prédio inteiro, com o senhor dentro, seu Nelson!
+nelson: Vence quando?
+ivone: Venceu ontem.
+som trovao
+treme 1
+
+cena A assembleia | 78 | assembleia | #fff2dc | comica
+poe boleto -4.2 0.2 60
+poe via -5.4 0.4 60
+poe nelson 0.6 0.4 -60 sentar
+poe ivone 2 0.4 -60 sentar
+poe cleber 3.4 0.4 -60 sentar
+poe katia 4.8 0.4 -60 sentar
+poe portaria -1.6 -1.6 20
+poe trovoada 1.2 -1.6 -20
+poe vaga 3.4 -1.6 -30
+poe extensao 5 -1.6 -40
+narra Assembleia extraordinária. Primeira chamada, às sete: ninguém. Segunda chamada, às sete e dez: todo mundo, e com fome.
+boleto: Boa noite, condôminos. Sou o novo síndico. Podem me chamar de Doutor Boleto. Doutor é título. Boleto é vocação.
+nelson: E quem votou no senhor?
+boleto: A ata votou. Está na página quarenta, letra miúda, embaixo da mancha de café.
+katia: Eu quero saber é da vaga doze! Tem um besourinho azul morando na minha vaga desde a Páscoa!
+cleber: A vaga doze é minha! Está no contrato!
+katia: No seu contrato está escrito "vaga dos sonhos"!
+riso
+ivone: A vaga doze era do meu falecido marido.
+nelson: Seu marido não morreu, dona Ivone. Ele foi para Itupeva.
+ivone: Dá na mesma. Nunca mais voltou para estacionar.
+riso
+vaga: Gente, calma! Na vaga doze cabem os três carros. É só confiar em mim e não respirar.
+cleber: Da última vez que confiei, meu carro ficou em pé!
+
+cena A assembleia pega fogo | 72 | assembleia | #ffe6c8 | comica
+poe boleto -4.2 0.2 60
+poe via -5.4 0.4 60
+poe nelson 0.6 0.4 -60 sentar
+poe ivone 2 0.4 -60 sentar
+poe cleber 3.4 0.4 -60 sentar
+poe katia 4.8 0.4 -60 sentar
+poe portaria -1.6 -1.6 20
+poe trovoada 1.2 -1.6 -20
+poe vaga 3.4 -1.6 -30
+poe extensao 5 -1.6 -40
+trovoada: SILÊNCIO!
+som trovao
+treme 1.6
+faz nelson acenar
+nelson: Caiu reboco na minha cabeça.
+trovoada: Desculpa, seu Nelson. Eu falei baixinho.
+riso
+portaria: Doutor Boleto. Eu trabalho nesta portaria há vinte e dois anos. Eu nunca esqueci um rosto. E o seu eu não conheço.
+boleto: É que eu tenho um rosto muito comum. Todo mundo que deve me acha parecido com alguém.
+extensao: E o elevador? O elevador está parado faz três semanas! Eu puxei uma extensão do meu apartamento e ele subiu até o segundo.
+boleto: O elevador não está parado. Está em período de reflexão.
+riso
+katia: E os nove mil reais são para quê, afinal?
+via: Fundo de reserva da reserva do fundo.
+ivone: Isso não existe!
+boleto: Agora existe. Votação encerrada. Quem é contra, levante a mão e pague a taxa de braço.
+faz cleber parado
+riso
+portaria: Tem alguma coisa errada com esse homem. E não é só a gravata.
+
+cena Taxa Infinita | 66 | escritorio | #b8e0c0 | tensa
+poe boleto -0.6 -0.4 10
+poe via 1.6 0.2 -30
+cam 0 1.8 6 0 1.3 0 > 0 1.6 4 0 1.3 0 : 6
+narra No subsolo, atrás do depósito de vassouras, brilhava uma máquina que nenhum contador deveria ver.
+boleto: Contemple, Segunda Via. A Taxa Infinita. Ela imprime cobrança para sempre e nunca acaba a tinta.
+via: Isso sim é ficção, doutor. Impressora que não acaba a tinta.
+riso
+boleto: Hoje o condomínio. Amanhã o bairro. Depois, Jundiaí inteira pagando taxa de vista para a Serra.
+via: E quem não tem vista?
+boleto: Paga a prazo.
+riso
+som maquina
+treme 1
+boleto: Taxa de bom dia. Taxa de boa noite. Taxa de não responder boa noite, que é mais cara.
+via: Taxa de cheiro de feijão no corredor?
+boleto: Essa é a minha favorita. Quem sente o cheiro também paga. Degustação.
+via: Doutor, e se eles descobrirem o segredo?
+boleto: Ninguém lê o que assina, Segunda Via. É por isso que eu existo.
+
+cena O ar do elevador | 54 | elevador | #e8ecf4 | comica
+poe ivone -0.7 0 20
+poe cleber 0.7 0 -20
+poe via 0 -0.7 0
+narra Na manhã seguinte, o elevador voltou a funcionar. Foi aí que começou o pior.
+via: Bom dia. Dois passageiros, terceiro andar. São quatro reais de subida, dois de espelho e um e cinquenta de ar.
+cleber: De ar? Vocês estão cobrando o ar do elevador?
+via: O ar é do condomínio. O senhor pode trazer o seu de casa.
+riso
+ivone: Então eu prendo a respiração.
+via: Prender é estacionamento de ar. Sete reais a hora.
+riso
+cleber: Dona Ivone, vamos de escada.
+via: Degrau par ou degrau ímpar? O ímpar está em promoção.
+ivone: Capitão Portaria! Socorro! Tem um homem me cobrando o suspiro!
+som sino
+
+cena Separados | 60 | garagem | #c8d0e8 | calma
+poe trovoada -2.4 0 30
+poe extensao -0.8 -0.3 10
+poe vaga 0.9 -0.3 -10
+poe portaria 2.6 0 -40
+narra Os quatro heróis do Serra Azul se reuniram onde sempre se reúnem: na garagem, atrás do besourinho azul.
+trovoada: Eu digo que a gente entra lá e eu dou um grito. Acaba em um minuto.
+vaga: Acaba o prédio em um minuto! O último grito derrubou a caixa de correio de três blocos.
+extensao: Eu desligo a força dele. Tenho quarenta metros de cabo e nenhum medo.
+trovoada: Da última vez você desligou a minha geladeira! Eu perdi um pernil!
+extensao: O pernil já estava perdido, dona Trovoada. Eu só dei a notícia.
+riso
+portaria: Chega! Se a gente brigar entre a gente, ele ganha com juros.
+vaga: Falou o homem que deixou ele entrar. Quem é que cuida da portaria?
+portaria: Eu nunca esqueci um rosto.
+trovoada: Mas esqueceu de perguntar o nome.
+vai trovoada -8 1
+vai vaga 8 1
+vai extensao -8 -1
+espera 2
+
+cena Sozinho na guarita | 60 | portaria | #7f90c8 | calma
+poe portaria 0.4 -0.6 0 sentar
+cam -2 1.8 5 0.3 1.2 0 > -0.8 1.6 3.4 0.3 1.1 -0.4 : 12
+narra Naquela noite, o Capitão ficou sozinho na guarita, com o rádio, a chuva e uma garrafa de café mais velha que o contrato.
+portaria: Vinte e dois anos. Eu sei quem chega de táxi, quem chega de ônibus e quem diz que chegou e não chegou.
+portaria: Eu sei que o seu Nelson dança sozinho na escada. Sei que a Kátia do quarenta e um chora em novela de fazenda.
+portaria: E não sei o andar de um síndico.
+som sino
+poe ivone -2.6 0.4 60
+vai ivone -1.4 0.2
+ivone: Capitão, trouxe bolo de fubá. Ninguém pensa direito de barriga vazia.
+portaria: Dona Ivone, a senhora lembra do dia em que se mudou para cá?
+ivone: Lembro. O senhor me fez assinar aquele caderno. Eu disse que não era visita, e o senhor disse: todo morador começa como visita.
+portaria: O caderno.
+ivone: Que foi, homem? Parece que viu um boleto.
+riso
+portaria: O caderno de visitas, dona Ivone! Está tudo escrito lá!
+
+cena O livro de visitas | 66 | portaria | #ffd8a0 | tensa
+poe portaria 0.4 -0.6 0
+poe ivone -1.2 0.2 50
+narra Trinta e um cadernos. Vinte e dois anos de letra feia. O Capitão abriu o primeiro e não parou mais.
+portaria: Mudança do bloco A, mudança do bloco B. Encanador. Encanador. O mesmo encanador, que esqueceu a chave.
+ivone: Olhe este aqui: "Entregador de pizza, veio cobrar pizza de mil novecentos e noventa e oito."
+riso
+portaria: Boleto, Boleto. Não tem mudança. Não tem caminhão, não tem geladeira, não tem sofá entalado na escada.
+ivone: Todo mundo que mora aqui já entalou um sofá naquela escada.
+portaria: Aqui! Dia três de março. "Visitante: Doutor Boleto. Motivo: já volto."
+ivone: Já volto?
+portaria: Ele entrou como visita e nunca saiu, dona Ivone. Ele não mora aqui. Ele nunca morou aqui!
+som trovao
+ivone: Um síndico que não é condômino? Isso é contra o artigo sete!
+portaria: A senhora leu o regulamento?
+ivone: Li uma vez, numa noite sem televisão.
+
+cena O chamado | 54 | portaria | #ffd0a0 | heroi
+poe portaria 0 -0.6 0
+poe via -3.4 0.6 60
+via: Boa noite. Vim cobrar a taxa de luz acesa na guarita.
+portaria: Segunda Via, onde é que o seu chefe dorme?
+via: Dorme? Ele não dorme. Ele vence.
+riso
+portaria: Você já recebeu salário?
+via: Recebi três vales e um elogio parcelado.
+portaria: Então escute um conselho de porteiro: quem trabalha para boleto acaba virando multa.
+via: Eu preciso pensar. Pensar tem taxa?
+portaria: Aqui na guarita, não.
+vai via -8 1
+faz portaria ligacao
+portaria: Atenção, Vizinhadores. Aqui é o Capitão. Terraço, em dez minutos. E tragam cadeira, que lá em cima só tem uma.
+som sino
+
+cena Reunião no terraço | 66 | terraco | #ffb48a | calma
+poe portaria -0.4 -0.4 10
+poe trovoada -2.6 0.2 50
+poe vaga 1.6 0 -30
+poe extensao 3.2 0.4 -50
+cam 0 2.4 9 0 2 -4 > 0 1.8 6 0 1.4 0 : 10
+narra No terraço, com a Serra do Japi inteira assistindo, os quatro se encontraram de novo. Ninguém pediu desculpa. Trouxeram comida, que é a mesma coisa.
+portaria: Ele não é condômino. Está no livro de visitas. Pelo artigo sete, visita não cobra, não manda e não estaciona.
+vaga: Não estaciona? Então a vaga doze.
+portaria: A vaga doze é onde ele guarda a máquina.
+extensao: O besourinho azul! Eu sabia! Aquele carro nunca teve cheiro de carro. Tinha cheiro de papel.
+trovoada: Eu não devia ter falado do nome, Capitão.
+portaria: E eu devia ter perguntado. Bolo?
+trovoada: Aceito. De fubá?
+portaria: Com erva-doce.
+riso
+trovoada: Está tudo perdoado.
+
+cena O plano | 54 | terraco | #ff9c78 | heroi
+poe portaria -0.4 -0.4 10
+poe trovoada -2.6 0.2 50
+poe vaga 1.6 0 -30
+poe extensao 3.2 0.4 -50
+portaria: O plano é este. O bolo é o prédio. Esta fatia é a garagem. A erva-doce somos nós.
+extensao: E esta migalha?
+portaria: Essa é o Segunda Via. Pode comer, mas com respeito.
+riso
+vaga: Eu tranco a rampa. Ponho seis carros onde cabem dois.
+extensao: Eu corto a força da máquina. Quarenta metros, sem emenda.
+trovoada: E eu?
+portaria: A senhora, dona Trovoada, espera o meu sinal. E quando eu der o sinal, a senhora não segura nada.
+trovoada: Esperei a vida inteira para ouvir isso.
+vaga: Capitão, comeram a garagem.
+extensao: Desculpa. Eu penso com a boca cheia.
+riso
+portaria: Vizinhadores: descer! Pela escada, que o elevador cobra.
+
+cena Batalha na garagem | 60 | garagem | #a8b8f0 | heroi
+poe boleto 3 -0.6 -40
+poe via 4.6 -0.2 -40
+poe portaria -3 0 50
+poe vaga -4.6 -0.4 50
+poe extensao -5.6 0.4 50
+poe carrinho1 -2.2 1.4 90
+poe carrinho2 -3.8 1.8 90
+portaria: Doutor Boleto! Visita não estaciona!
+boleto: Capitão Portaria. O senhor está com dois minutos de atraso. São dezoito reais.
+boleto: Máquina! Boletos neles!
+som maquina
+treme 1.5
+poe papel1 2 -0.6 0
+vai papel1 -7 0.4 correr
+poe papel2 2.4 0.4 0
+vai papel2 -7 1.2 correr
+vaga: Carrinhos de compra! Todos juntos! Ninguém acerta a Senhorita Vaga em movimento!
+vai carrinho1 2.6 1 correr
+vai carrinho2 1.4 1.6 correr
+vai vaga -0.6 0.8 correr
+som batida
+treme 0.6
+boleto: Isso é propriedade do supermercado! Multa! Multa em dobro!
+vaga: Baliza de três pontos! Tente sair daí agora, doutor!
+faz vaga comemorar
+extensao: Quarenta metros de cabo, um laço e muita fé!
+vai extensao 1.8 -1.4 correr
+via: Doutor, ele está tirando a máquina da tomada!
+boleto: Ela tem bateria! Eu pensei em tudo! Pensar é grátis só para mim!
+
+cena O grito | 60 | garagem | #f0a898 | heroi
+poe boleto 3 -0.6 -40
+poe via 4.6 -0.2 -40
+poe portaria -1.4 0 50
+poe vaga -0.6 1 40
+poe extensao 1.4 -1.6 20
+poe trovoada -6 0.6 80
+poe carrinho1 2.2 1 90
+via: Chega. Eu trabalhei seis meses para o senhor e paguei para entrar.
+boleto: Segunda Via, volte já aqui!
+via: Meu nome é Osvaldo!
+vai via -3 1.2 correr
+riso
+portaria: O extintor, Osvaldo! Agora!
+som extintor
+poe nuvem 2.6 0.2 0
+boleto: Não enxergo as minhas cláusulas!
+portaria: Dona Trovoada? É o sinal.
+vai trovoada -2.4 0.6
+trovoada: Eu moro aqui há dezenove anos. Já paguei portão, pintura, para-raios e festa que ninguém me convidou.
+trovoada: E eu só tenho uma coisa para dizer ao senhor.
+trovoada: CHEGAAAA!
+som trovao
+treme 3
+some nuvem
+vai boleto 7 -1 correr
+som batida
+espera 2
+extensao: Caiu o reboco, caiu a antena e caiu a máquina.
+trovoada: Dessa vez eu não falei baixinho.
+riso
+
+cena Vencimento | 24 | garagem | #ffe0b0 | calma
+poe boleto 2.4 -0.4 -30
+poe portaria 0 -0.2 40
+boleto: Eu volto, Capitão. Eu sempre volto. Todo dia dez.
+portaria: Não desta vez. Olhe a data na sua gravata.
+boleto: Trinta e um de fevereiro? Não! Eu venci!
+som sino
+some boleto
+narra E, sem prorrogação, o Doutor Boleto expirou.
+
+cena Churrasco no Serra Azul | 76 | patio | #ffe8b8 | festa
+poe portaria 0 -0.2 0
+poe trovoada -2 0 25
+poe vaga 2 0 -25
+poe extensao -3.8 -0.4 35
+poe nelson 3.8 -0.6 -30 comemorar
+poe ivone -5.2 0.2 50
+poe katia 5.2 0 -50
+poe cleber 6.4 -0.4 -50 comemorar
+poe via 1 -1.4 0
+cam 0 3 11 0 1.4 0 > 0 1.9 7.5 0 1.3 0 : 8
+narra Naquele domingo, o Condomínio Serra Azul fez o que todo condomínio promete e nenhum faz: um churrasco com todo mundo.
+nelson: Eu proponho um brinde ao novo zelador: o Osvaldo!
+via: Obrigado! Prometo nunca mais imprimir nada. Nem receita de bolo.
+riso
+katia: Cléber, eu pensei bem. Pode ficar com a vaga doze.
+cleber: Não, Kátia, fica você. Eu nem tenho carro.
+katia: Você brigou seis meses por uma vaga e não tem carro?
+cleber: Era pelo princípio!
+riso
+ivone: Capitão, chegou meu marido. De Itupeva. Ele quer saber onde para o carro.
+vaga: Deixa comigo. Cabe em cima da churrasqueira.
+extensao: Som na caixa! Quarenta metros de cabo e nenhuma emenda!
+trovoada: Quer que eu cante?
+portaria: Não!
+riso
+trovoada: Baixinho.
+faz portaria comemorar
+espera 2
+narra E o elevador, dizem, desceu sozinho até o térreo, só para sentir o cheiro.
+
+cena A carta do vizinho | 26 | portaria | #90a0d0 | tensa
+letreiro ALGUNS DIAS DEPOIS
+poe portaria 0.4 -0.6 0
+som sino
+portaria: Uma carta. Do condomínio do lado. "Prezados Vizinhadores. Precisamos de ajuda."
+portaria: "O nosso novo síndico chegou ontem. Ele cobra o silêncio. Assinado: o quinto andar, baixinho."
+som trovao
+portaria: Dona Trovoada! Pegue a capa!
+
+creditos Uma história de Jundiaí · Vozes sintéticas · Nenhum síndico foi cobrado neste filme

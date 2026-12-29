@@ -1,0 +1,33 @@
+// atj --teste-cinema: os filmes do cinema (cpp/data/cinema) sem janela: roteiro válido, cenas que somam a duração, toda fala gravada e cabendo no tempo.
+// atj --filme <id> <pasta> [s,s,...]: a sala de edição. Projeta o filme fora do jogo e guarda uma imagem de cada instante (sem lista: o meio de cada fala de três em três).
+#include "game/SalaCinema.hpp"
+#include "ui/Cinema.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <set>
+
+int testeCinema() {
+  int falhas = 0; const auto confere = [&](bool certo, const std::string &o, double v = 0) { std::printf("%s %s (%.1f)\n", certo ? "  ok  " : "FALHOU", o.c_str(), v); falhas += !certo; };
+  const std::string pasta = ATJ_MISSOES "/cinema/"; DadosCinema d; std::string erro; confere(d.carregar(pasta + "cartaz.json", &erro), erro.empty() ? "cartaz.json" : erro, double(d.versao)); std::set<std::string> vistos;
+  for (const auto &c : d.cartaz) { if (!vistos.insert(c.roteiro).second) continue;
+    Cinema::Filme f; erro.clear(); if (!Cinema::ler(pasta, c.roteiro, f, &erro)) { confere(false, erro); continue; }
+    float soma = 0; int falas = 0, mudas = 0, atropela = 0, atores = 0, ausente = 0; std::size_t longa = 0; Voz voz; confere(voz.carregar(pasta + c.roteiro + ".bin"), c.roteiro + ": vozes", voz.gravacoes());
+    for (const auto &q : f.cenas) { soma += q.dura; float livre = 0; std::set<int> em; for (const auto &a : q.atos) { if (a.tipo == Cinema::Ato::POE) em.insert(a.quem); if (a.tipo == Cinema::Ato::SOME) em.erase(a.quem); if (a.tipo != Cinema::Ato::FALA) continue; ++falas; if (a.quem >= 0) ausente += !em.count(a.quem); longa = std::max(longa, a.texto.size()); const Voz::Jeito j = a.quem < 0 ? Voz::Jeito{f.vozNarra, f.tomNarra} : Voz::Jeito{f.figuras[std::size_t(a.quem)].voz, f.figuras[std::size_t(a.quem)].tom}; const float s = voz.duracao(a.texto.c_str(), j); mudas += s <= 0; atropela += a.em < livre || std::fabs(s - a.s) > 0.1f; livre = a.em + a.s; } }
+    for (const auto &g : f.figuras) atores += g.objeto < 0;
+    confere(std::fabs(soma - f.duracao) < 0.1f, c.roteiro + ": cenas somam a duração", soma); confere(mudas == 0 && falas > 20, c.roteiro + ": toda fala tem voz", falas); confere(atropela == 0, c.roteiro + ": nenhuma fala em cima da outra", atropela); confere(ausente == 0, c.roteiro + ": só fala quem está em cena", ausente); confere(longa < 190, c.roteiro + ": legenda cabe na tela (letras)", double(longa)); confere(atores <= Cinema::ATORES, c.roteiro + ": atores", atores);
+  }
+  std::printf("%s\n", falhas ? "REPROVADO" : "APROVADO"); return falhas ? 1 : 0;
+}
+
+int projetarFilme(const char *id, const char *saida, const char *quando) {
+  SetConfigFlags(FLAG_WINDOW_HIDDEN); SetTraceLogLevel(LOG_WARNING); InitWindow(640, 360, "cinema"); const Fog::State fog = Fog::load(SKYBLUE, 0.f); auto md = std::make_unique<Multidao>(); if (!md->load(ATJ_ASSETS "/models/pessoas", fog)) return 1;
+  const Hud::Fontes fontes = Hud::load(ATJ_MISSOES "/fonts/Inter-SemiBold.otf", ATJ_MISSOES "/fonts/Inter-Bold.otf"); Cinema c; c.criar(md.get(), fog.sh, ATJ_MISSOES "/cinema/"); c.preparar(id, std::getenv("ATJ_LINHAS") ? std::atoi(std::getenv("ATJ_LINHAS")) : 360);
+  std::vector<float> ts; if (quando) for (const char *p = quando; *p;) { char *f; ts.push_back(std::strtof(p, &f)); p = *f ? f + 1 : f; if (p == f && !*f) break; }
+  for (int k = 0; k < 3000 && c.fase == Cinema::CARREGANDO; ++k) { c.update(0, {}, {0, 0, 1}); WaitTime(0.01); } if (c.fase != Cinema::PRONTO) { std::printf("o filme não abriu\n"); return 1; }
+  if (ts.empty()) { int n = 0; for (const auto &q : c.filme().cenas) for (const auto &a : q.atos) if (a.tipo == Cinema::Ato::FALA && n++ % 3 == 0) ts.push_back(q.ini + a.em + a.s * 0.5f); }
+  double gasto = 0; for (const float s : ts) { c.parar(); c.comecar(std::max(0.05f, s - 0.4f), false); for (int k = 0; k < 13; ++k) { c.update(0.0333f, {}, {0, 0, 1}, true); BeginDrawing(); const double a = GetTime(); c.quadro(0.0333f, fog, fontes); gasto += GetTime() - a; EndDrawing(); }
+    if (const Texture2D *t = c.imagem()) { Image im = LoadImageFromTexture(*t); ImageFlipVertical(&im); ImageFormat(&im, PIXELFORMAT_UNCOMPRESSED_R8G8B8); ExportImage(im, TextFormat("%s/filme-%04d.png", saida, int(s))); UnloadImage(im); } }
+  std::printf("%d imagens, %.1f ms por quadro\n", int(ts.size()), gasto * 1000.0 / double(std::max<std::size_t>(1, ts.size()) * 13)); c.descarregar(); CloseWindow(); return 0;
+}

@@ -112,6 +112,7 @@ set(ATJ_SRC
   src/core/CameraRig.cpp
   src/ai/Semaforos.cpp
   src/ui/Minimapa.cpp
+  src/ui/Cinema.cpp
   src/viagem/CityRecipe.cpp
   src/viagem/CityGenerator.cpp
   src/viagem/TravelManager.cpp
@@ -166,7 +167,7 @@ set(ATJ_SRC
   src/world/Interiores.cpp
   src/world/Serra.cpp
   src/world/Bichos.cpp
-  src/world/Pets.cpp src/ai/Percepcao.cpp src/ui/Celular.cpp src/game/Policia.cpp src/game/Salas.cpp src/world/Salas.cpp src/world/PlantaCasas.cpp src/world/PlantaShopping.cpp src/world/PatioShopping.cpp src/game/Estacionamento.cpp src/world/DadosShopping.cpp src/game/CentroCompras.cpp src/game/Ambientes.cpp src/game/Radio.cpp src/game/Parede.cpp src/game/Culto.cpp src/game/Aeroporto.cpp src/game/Campo.cpp src/game/Voo.cpp src/render/Aeronaves.cpp src/map/Aerodromo.cpp src/world/PlantaTerminal.cpp src/world/PlantaIgreja.cpp src/audio/Tocador.cpp
+  src/world/Pets.cpp src/ai/Percepcao.cpp src/ui/Celular.cpp src/game/Policia.cpp src/game/Salas.cpp src/world/Salas.cpp src/world/PlantaCasas.cpp src/world/PlantaShopping.cpp src/world/PatioShopping.cpp src/game/Estacionamento.cpp src/world/DadosShopping.cpp src/game/CentroCompras.cpp src/game/SalaCinema.cpp src/game/Ambientes.cpp src/game/Radio.cpp src/game/Parede.cpp src/game/Culto.cpp src/game/Aeroporto.cpp src/game/Campo.cpp src/game/Voo.cpp src/render/Aeronaves.cpp src/map/Aerodromo.cpp src/world/PlantaTerminal.cpp src/world/PlantaIgreja.cpp src/audio/Tocador.cpp
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp
@@ -196,6 +197,7 @@ set(ATJ_SRC
   src/audio/Voz.cpp
   src/tools/TesteDados.cpp
   src/tools/TesteShopping.cpp
+  src/tools/TesteCinema.cpp
   src/tools/TesteRoteiro.cpp
   src/tools/TesteFofoca.cpp
   src/tools/TesteFisica.cpp
@@ -242,6 +244,9 @@ if(EMSCRIPTEN)
   set_property(TARGET atj APPEND PROPERTY LINK_DEPENDS "${ATJ_MODELOS_OK}")
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts/ DESTINATION ${ATJ_WEB_DADOS}/fonts)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/fofoca ${CMAKE_CURRENT_SOURCE_DIR}/data/materiais ${CMAKE_CURRENT_SOURCE_DIR}/data/radio ${CMAKE_CURRENT_SOURCE_DIR}/data/cidades ${CMAKE_CURRENT_SOURCE_DIR}/data/efeitos DESTINATION ${ATJ_WEB_DADOS})
+  # cinema: roteiros, música e cenários vão junto; as vozes dos filmes ficam ao lado da página e só descem para quem compra ingresso
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/cinema DESTINATION ${ATJ_WEB_DADOS} PATTERN "*.bin" EXCLUDE)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/cinema DESTINATION ${CMAKE_BINARY_DIR} FILES_MATCHING PATTERN "*.bin")
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/LugaresJundiai.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/interiores.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/map/parques.json ${CMAKE_CURRENT_SOURCE_DIR}/../src/npcs/profissoes.json
             ${CMAKE_CURRENT_SOURCE_DIR}/data/missoes.lua ${CMAKE_CURRENT_SOURCE_DIR}/data/noticias.json ${CMAKE_CURRENT_SOURCE_DIR}/data/mapa.json ${CMAKE_CURRENT_SOURCE_DIR}/data/economia.json ${CMAKE_CURRENT_SOURCE_DIR}/data/visual.json ${CMAKE_CURRENT_SOURCE_DIR}/data/igreja.json ${CMAKE_CURRENT_SOURCE_DIR}/data/shoppings.json ${CMAKE_CURRENT_SOURCE_DIR}/data/aeroporto.json ${CMAKE_CURRENT_SOURCE_DIR}/data/celular.json ${CMAKE_CURRENT_SOURCE_DIR}/data/viagem.json DESTINATION ${ATJ_WEB_DADOS})
   set_target_properties(atj PROPERTIES SUFFIX ".js")
@@ -340,7 +345,7 @@ set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 foreach(t "npcs-rapido,100,ATJ_SEM_MALHAS=1|ATJ_NPCS_SEG=40|ATJ_NPCS_MEDE=multidao:20" "npcs-longo-50,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:50" "npcs-longo-20,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:20" "npcs-longo-1,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:1"
     "npcs-multidao,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=multidao:50" "npcs-tiroteio,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=tiroteio:50" "npcs-perseguicao,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=perseguicao:50" "npcs-travado,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=travado:50"
     "lojas,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=catedral" "hospital,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=sao-vicente" "teatro,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=polytheama"
-          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1|ATJ_FOFOCA=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "objetos,200,ATJ_OBJETOS=1" "pedreira,300,ATJ_PEDREIRA=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "shopping-entra,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=entra" "shopping-compra,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=compra" "shopping-guardas,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=guardas" "shopping-estaciona,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=estaciona" "shopping-fura,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=fura" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "aeroporto,1200,ATJ_AEROPORTO=1" "celular,700,ATJ_CELULAR_APP=1" "npcs,500,ATJ_SEM_MALHAS=1|ATJ_NPCS_TESTE=1" "movimento,200,ATJ_SEM_MALHAS=1|ATJ_MOVIMENTO=1")
+          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1|ATJ_FOFOCA=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "objetos,200,ATJ_OBJETOS=1" "pedreira,300,ATJ_PEDREIRA=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "shopping-entra,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=entra" "shopping-compra,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=compra" "shopping-guardas,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=guardas" "shopping-estaciona,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=estaciona" "shopping-fura,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=fura" "shopping-cinema,400,ATJ_LEVAR=maxi-shopping|ATJ_TESTE_SHOPPING=cinema" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "aeroporto,1200,ATJ_AEROPORTO=1" "celular,700,ATJ_CELULAR_APP=1" "npcs,500,ATJ_SEM_MALHAS=1|ATJ_NPCS_TESTE=1" "movimento,200,ATJ_SEM_MALHAS=1|ATJ_MOVIMENTO=1")
   string(REPLACE "," ";" p ${t})
   list(GET p 0 nome)
   list(GET p 1 seg)
@@ -354,6 +359,7 @@ endforeach()
 add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)
 add_test(NAME dados_pedreira COMMAND atj --teste-pedreira)
 add_test(NAME dados_shopping COMMAND atj --teste-shopping)
+add_test(NAME dados_cinema COMMAND atj --teste-cinema)
 add_test(NAME dados_peoes COMMAND atj --teste-peoes)
 add_test(NAME dados_semente COMMAND atj --teste-semente)
 add_test(NAME bairro_mundo COMMAND atj --teste-mundo) # blocos do mapa real montados em mundos diferentes: ruas, prédios e relevo iguais

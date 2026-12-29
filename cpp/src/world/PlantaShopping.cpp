@@ -23,7 +23,7 @@ Color mistura(Color a, Color b, float k) { return {(unsigned char)(float(a.r) + 
 
 /** O andar sendo montado. */
 struct Piso {
-  Mestre &q; Obra &o; Planta &p; const DadosShopping::Andar &an; const bool baixo, ultimo, chique; const int andar; // baixo: tem a porta da rua; ultimo: tem o teto do vão
+  Mestre &q; Obra &o; Planta &p; const DadosShopping::Andar &an; const bool baixo, ultimo, chique, comSala; const int andar; // baixo: tem a porta da rua; ultimo: tem o teto do vão
   Color par, chao, teto; float hVelha, hNova, hMeio;
   int corr[2][8]{}, nAlto = -1, escada = -1; // nós dos dois corredores: [0] frente, [1] fundo; o da boca da escada
   void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color cor, Vector3 dentro, bool col = false) { p.m.quadOut(a, b, c, d, cor, dentro, false); if (col) { o.colTri(a, b, c); o.colTri(a, c, d); } }
@@ -51,7 +51,7 @@ struct Piso {
   }
   void lixeira(float u, float v) { o.caixa(u, v, 0.2f, 0.2f, 0, 0.82f, Color{70, 76, 84, 255}, true); o.caixa(u, v, 0.14f, 0.14f, 0.82f, 0.85f, PRETO); }
   void extintor(float u, float v, float s) { o.caixa(u, v + s * 0.1f, 0.075f, 0.075f, 0.75f, 1.2f, Color{196, 40, 34, 255}); o.caixa(u, v + s * 0.1f, 0.03f, 0.03f, 1.2f, 1.28f, PRETO); o.caixa(u, v + s * 0.02f, 0.14f, 0.01f, 1.4f, 1.68f, Color{196, 40, 34, 255}); }
-  void casca(); void meio(); void saguao(); void corredores(); void praca(); void loja(const DadosShopping::Loja &l, int gente); void recheio(const DadosShopping::Loja &l, float cu, float vf, float s, float W, float D);
+  void casca(); void meio(); void saguao(); void corredores(); void praca(); void loja(const DadosShopping::Loja &l, int gente); void cinema(const DadosShopping::Loja &l); bool abre(const DadosShopping::Loja &l) const { return l.aberta && (l.tipo != DadosShopping::CINEMA || comSala); } void recheio(const DadosShopping::Loja &l, float cu, float vf, float s, float W, float D);
 };
 
 /** Paredes de fora, pisos e forros, com o vão central aberto. */
@@ -210,39 +210,73 @@ void Piso::recheio(const DadosShopping::Loja &j, float cu, float vf, float s, fl
 
 /** Vitrine, letreiro e o interior (raso nas lojas que não abrem). */
 void Piso::loja(const DadosShopping::Loja &j, int gente) {
-  const int k = j.vaga; const bool fundo = k < 6; const float cu = fundo ? -25.f + 10.f * float(k) : k < 9 ? -26.5f + 7.f * float(k - 6) : 12.5f + 7.f * float(k - 9), vf = fundo ? CORR : FRENTE, s = fundo ? 1.f : -1.f, W = fundo ? 5.f : 3.5f, D = fundo ? 8.f : 7.f;
+  const bool aberta = abre(j); const int k = j.vaga; const bool fundo = k < 6; const float cu = fundo ? -25.f + 10.f * float(k) : k < 9 ? -26.5f + 7.f * float(k - 6) : 12.5f + 7.f * float(k - 9), vf = fundo ? CORR : FRENTE, s = fundo ? 1.f : -1.f, W = fundo ? 5.f : 3.5f, D = fundo ? 8.f : 7.f;
   // loja na divisa de dois forros: a testeira vai até o mais alto
   const float lado = cu < 0 ? hVelha : hNova, hc = std::fabs(cu) + W <= VAO_U ? hMeio : std::fabs(cu) - W >= VAO_U ? lado : std::max(hMeio, lado); const Color dentro = mistura(j.cor2, CLARO, 0.75f), madeira = mistura(MADEIRA, chao, 0.35f);
   const auto B = [&](float l, float d, float hl, float hd, float ya, float yb, Color c, bool col = false) { o.caixa(cu + l, vf + s * d, hl, hd, ya, yb, c, col); };
   // testeira com o letreiro aceso
   B(0, 0, W, 0.12f, 2.55f, hc, escurecer(j.cor, 0.92f), true); aceso(cu, vf - s * 0.14f, W - 0.5f, 0.03f, 2.68f, 3.22f, mistura(j.cor, QUENTE, 0.12f)); { const float t = std::min(0.46f, (W * 2.f - 1.4f) / (0.52f * float(std::max<std::size_t>(6, j.nome.size())))); q.placa(cu, vf - s * 0.19f, 2.95f, 0, -s, t, j.cor2, j.nome.c_str()); }
-  const float meia = j.aberta ? (fundo ? 2.3f : 1.7f) : 0.f; B(-W + 0.12f, 0, 0.12f, 0.14f, 0, 2.55f, j.cor, true); B(W - 0.12f, 0, 0.12f, 0.14f, 0, 2.55f, j.cor, true);
-  const float fim = j.aberta ? D : 1.5f; const float v0 = std::min(vf, vf + s * fim), v1 = std::max(vf, vf + s * fim);
-  piso(cu - W, cu + W, v0, v1, j.aberta && j.tipo != DadosShopping::LANCHE ? madeira : mistura(chao, j.cor2, 0.25f), 0.004f, false); forro(cu - W, cu + W, v0, v1, std::min(H_LOJA, hc), Color{240, 238, 232, 255}); luzes(cu, vf + s * fim * 0.35f, W * 0.7f, 0.12f, H_LOJA - 0.02f); if (j.aberta) { luzes(cu, vf + s * fim * 0.72f, W * 0.7f, 0.12f, H_LOJA - 0.02f); }
-  const Color fundoCor = j.aberta ? dentro : mistura(j.cor, CLARO, 0.55f); q.parede(cu - W, vf + s * fim, cu + W, vf + s * fim, fundoCor, fundoCor, {}, H_LOJA); for (const float l : {-W + 0.02f, W - 0.02f}) q.parede(cu + l, vf, cu + l, vf + s * fim, dentro, dentro, {}, H_LOJA);
+  const float meia = aberta ? (fundo ? 2.3f : 1.7f) : 0.f; B(-W + 0.12f, 0, 0.12f, 0.14f, 0, 2.55f, j.cor, true); B(W - 0.12f, 0, 0.12f, 0.14f, 0, 2.55f, j.cor, true);
+  const float fim = aberta ? D : 1.5f; const float v0 = std::min(vf, vf + s * fim), v1 = std::max(vf, vf + s * fim);
+  piso(cu - W, cu + W, v0, v1, aberta && j.tipo != DadosShopping::LANCHE ? madeira : mistura(chao, j.cor2, 0.25f), 0.004f, false); forro(cu - W, cu + W, v0, v1, std::min(H_LOJA, hc), Color{240, 238, 232, 255}); luzes(cu, vf + s * fim * 0.35f, W * 0.7f, 0.12f, H_LOJA - 0.02f); if (aberta) { luzes(cu, vf + s * fim * 0.72f, W * 0.7f, 0.12f, H_LOJA - 0.02f); }
+  const Color fundoCor = aberta ? dentro : mistura(j.cor, CLARO, 0.55f); if (aberta && j.tipo == DadosShopping::CINEMA) q.parede(cu - W, vf + s * fim, cu + W, vf + s * fim, fundoCor, fundoCor, {Sala::PORTA_U - cu + W}, H_LOJA, Sala::PORTA_L); else q.parede(cu - W, vf + s * fim, cu + W, vf + s * fim, fundoCor, fundoCor, {}, H_LOJA); for (const float l : {-W + 0.02f, W - 0.02f}) q.parede(cu + l, vf, cu + l, vf + s * fim, dentro, dentro, {}, H_LOJA);
   // vidro: moldura fina e um risco de reflexo; barra o corpo, não o olhar
   const auto vidro = [&](float a, float b) { if (b - a < 0.3f) return; const float m = (a + b) * 0.5f, h = (b - a) * 0.5f; B(m, 0, h, 0.03f, 0, 0.22f, escurecer(j.cor, 0.7f)); B(m, 0, h, 0.02f, 2.48f, 2.55f, METAL); B(a, 0, 0.02f, 0.03f, 0, 2.55f, METAL); B(b, 0, 0.02f, 0.03f, 0, 2.55f, METAL); barra(cu + m, vf, h, 0.05f, 0, 2.6f); };
-  const float a0 = -W + 0.24f; if (j.aberta) { vidro(a0, -meia); vidro(meia, -a0); } else { vidro(a0, -W * 0.34f); vidro(-W * 0.34f, W * 0.34f); vidro(W * 0.34f, -a0); }
-  if (!j.aberta) { // só vitrine
+  const float a0 = -W + 0.24f; if (aberta) { vidro(a0, -meia); vidro(meia, -a0); } else { vidro(a0, -W * 0.34f); vidro(-W * 0.34f, W * 0.34f); vidro(W * 0.34f, -a0); }
+  if (!aberta) { // só vitrine
     if (j.tipo == DadosShopping::CINEMA || j.tipo == DadosShopping::BOLICHE) for (int i = 0; i < 4; ++i) { const float l = -W + 1.3f + (W * 2.f - 2.6f) / 3.f * float(i); aceso(cu + l, vf + s * 1.38f, 0.75f, 0.03f, 0.6f, 2.3f, mistura(PROD[std::size_t((i * 3 + 1) % 8)], PRETO, 0.25f)); B(l, 1.33f, 0.5f, 0.02f, 0.75f, 1.1f, QUENTE); B(l + 0.1f, 1.33f, 0.28f, 0.02f, 1.3f, 2.0f, PROD[std::size_t((i * 5 + 2) % 8)]); }
     else for (int i = 0; i < 5; ++i) { const float l = -W + 1.0f + (W * 2.f - 2.f) / 4.f * float(i); const Color c = PROD[hashU(unsigned(k * 9 + i)) & 7u]; if (j.tipo == DadosShopping::ROUPA) { B(l, 0.75f, 0.13f, 0.09f, 0.1f, 0.85f, j.cor); B(l, 0.75f, 0.2f, 0.11f, 0.85f, 1.42f, c); B(l, 0.75f, 0.08f, 0.09f, 1.48f, 1.72f, Color{226, 210, 194, 255}); } else { B(l, 0.8f, 0.32f, 0.3f, 0, 0.6f + 0.2f * float(i % 2), CLARO); B(l, 0.8f, 0.18f, 0.12f, 0.6f + 0.2f * float(i % 2), 0.95f + 0.2f * float(i % 2), c); } }
     B(0, 1.42f, 1.1f, 0.02f, 1.75f, 2.1f, CLARO); q.placa(cu, vf + s * 1.38f, 1.93f, 0, -s, 0.2f, j.cor, j.tipo == DadosShopping::CINEMA || j.tipo == DadosShopping::BOLICHE ? "EM BREVE" : "VOLTO JÁ");
-  } else recheio(j, cu, vf, s, W, D);
+  } else if (j.tipo != DadosShopping::CINEMA) recheio(j, cu, vf, s, W, D);
   // público: um olhando a vitrine e, na loja aberta, um lá dentro
   const int n = corr[fundo][fundo ? (k == 0 ? 0 : k == 1 ? 1 : k == 2 ? 3 : k == 3 ? 4 : k == 4 ? 6 : 7) : k - 6 + (k > 8 ? 2 : 0)]; q.posto(Papel::VITRINE, Planta::EM_PE, cu - W + 1.4f, vf - s * 1.1f, 0, s, n); if (gente > 1) q.posto(Papel::VITRINE, Planta::EM_PE, cu + W - 1.4f, vf - s * 1.2f, 0.2f, s, n);
-  if (j.aberta && j.tipo != DadosShopping::LANCHE && j.tipo != DadosShopping::RESTAURANTE) { const int m = q.no(cu, vf + s * 0.9f); q.liga(n, m); q.posto(Papel::VITRINE, Planta::EM_PE, cu + meia - 0.5f, vf + s * 1.55f, 1, 0.2f, m); }
+  if (aberta && !j.comida()) { const int m = q.no(cu, vf + s * 0.9f); q.liga(n, m); q.posto(Papel::VITRINE, Planta::EM_PE, cu + meia - 0.5f, vf + s * 1.55f, 1, 0.2f, m); }
+}
+/** Saguão do cinema (cartazes, bilheteria e pipoca) e a sala atrás dele: tela, corredor em rampa, fileiras e poltronas. */
+void Piso::cinema(const DadosShopping::Loja &j) {
+  constexpr Color VELUDO{122, 26, 36, 255}, CARPETE{74, 26, 32, 255}, PAREDE{62, 44, 50, 255}, PAINEL{88, 58, 60, 255}, TETO{40, 36, 44, 255}; const float cu = 15.f;
+  // ---- saguão: tapete até a porta, cartazes acesos, bilheteria à direita e pipoca no fundo
+  o.caixa(11.1f, 26.1f, 0.62f, 3.9f, 0, 0.012f, VELUDO); o.caixa(12.6f, 23.0f, 2.1f, 0.62f, 0, 0.011f, VELUDO);
+  for (int i = 0; i < 3; ++i) { const float v = 23.6f + 2.1f * float(i); const Color c = PROD[std::size_t((i * 3 + 1) % 8)]; p.m.mat = Mat::LUZ_INTERIOR; o.faceU(10.1f, 1, v - 0.62f, v + 0.62f, 0.7f, 2.4f, mistura(c, PRETO, 0.35f)); o.faceU(10.11f, 1, v - 0.4f, v + 0.4f, 1.15f, 2.0f, mistura(c, QUENTE, 0.4f)); p.m.mat = Mat::INTERIOR; o.caixa(10.12f, v, 0.03f, 0.68f, 0.62f, 0.7f, j.cor2); o.caixa(10.12f, v, 0.03f, 0.68f, 2.4f, 2.48f, j.cor2); constexpr const char *T[3] = {"DOUTOR BOLETO", "PARTE TRÊS", "EM BREVE"}; q.placa(10.16f, v, 0.94f, 1, 0, 0.15f, WHITE, T[i]); }
+  { // figura do herói no primeiro cartaz: quepe, rosto e capa
+    p.m.mat = Mat::LUZ_INTERIOR; o.faceU(10.12f, 1, 23.36f, 23.84f, 1.15f, 1.62f, Color{31, 63, 122, 255}); o.faceU(10.125f, 1, 23.48f, 23.72f, 1.60f, 1.84f, Color{206, 156, 118, 255}); o.faceU(10.13f, 1, 23.44f, 23.76f, 1.80f, 1.92f, Color{24, 44, 92, 255}); p.m.mat = Mat::INTERIOR; }
+  o.caixa(18.2f, 24.9f, 0.34f, 1.7f, 0, 1.0f, j.cor, true); o.caixa(18.2f, 24.9f, 0.4f, 1.76f, 1.0f, 1.05f, CLARO); aceso(17.84f, 24.9f, 0.01f, 1.5f, 0.3f, 0.6f, j.cor2); o.caixa(18.2f, 25.6f, 0.14f, 0.17f, 1.05f, 1.32f, PRETO); aceso(19.8f, 24.9f, 0.03f, 1.7f, 1.7f, 2.6f, mistura(j.cor, PRETO, 0.3f)); q.placa(19.74f, 24.9f, 2.36f, -1, 0, 0.2f, j.cor2, "INGRESSOS"); q.placa(19.74f, 24.9f, 1.98f, -1, 0, 0.13f, CLARO, "MATINÊ ATÉ 17 H");
+  q.posto(Papel::VENDEDOR, Planta::EM_PE, 19.05f, 24.9f, -1, 0, -1); q.acao(AcaoSala::BALCAO + numero(andar, j.vaga), 17.15f, 24.9f, 1.5f, "[E] comprar ingresso");
+  o.caixa(16.0f, 28.0f, 2.6f, 0.34f, 0, 1.0f, Color{178, 32, 38, 255}, true); o.caixa(16.0f, 28.0f, 2.66f, 0.4f, 1.0f, 1.05f, CLARO); for (int i = 0; i < 9; ++i) o.caixa(13.7f + 0.57f * float(i), 27.65f, 0.14f, 0.012f, 0.1f, 0.95f, CLARO);
+  o.caixa(17.6f, 28.0f, 0.42f, 0.3f, 1.05f, 1.2f, Color{196, 36, 40, 255}); aceso(17.6f, 28.0f, 0.38f, 0.26f, 1.2f, 1.5f, Color{250, 232, 178, 255}); for (const float a : {-0.4f, 0.4f}) o.caixa(17.6f + a, 28.0f, 0.02f, 0.28f, 1.2f, 1.9f, METAL); o.caixa(17.6f, 28.0f, 0.44f, 0.32f, 1.9f, 2.05f, Color{196, 36, 40, 255}); for (int i = 0; i < 4; ++i) o.caixa(14.2f + 0.3f * float(i), 28.0f, 0.07f, 0.07f, 1.05f, 1.27f, i % 2 ? CLARO : Color{196, 36, 40, 255});
+  aceso(16.4f, 29.85f, 2.4f, 0.03f, 1.8f, 2.55f, Color{150, 28, 34, 255}); q.placa(16.4f, 29.8f, 2.18f, 0, -1, 0.3f, Color{255, 222, 120, 255}, "PIPOCA"); q.posto(Papel::VENDEDOR, Planta::EM_PE, 15.6f, 28.95f, 0, -1, -1); q.acao(AcaoSala::PIPOCA, 15.6f, 26.95f, 1.5f, "[E] pedir pipoca");
+  aceso(Sala::PORTA_U + 0.02f, 29.86f, 0.62f, 0.03f, 2.28f, 2.62f, j.cor2); q.placa(Sala::PORTA_U + 0.02f, 29.8f, 2.45f, 0, -1, 0.22f, j.cor, "SALA 1"); q.posto(Papel::VENDEDOR, Planta::EM_PE, 12.25f, 29.2f, -0.6f, -1, -1); // lanterninha, ao lado da porta
+  // ---- sala
+  using Sala::U0, Sala::U1, Sala::V0, Sala::V1, Sala::ALTO, Sala::PORTA_U, Sala::PORTA_L, Sala::CORREDOR, Sala::TELA_U, Sala::TELA_W, Sala::TELA_H, Sala::TELA_Y, Sala::FILEIRAS, Sala::POLTRONAS, Sala::FILA0, Sala::PASSO, Sala::SOBE_FILA, Sala::ASSENTO0, Sala::ASSENTO; const float um = (U0 + U1) * 0.5f, alto = float(FILEIRAS - 1) * SOBE_FILA, fim = FILA0 + PASSO * float(FILEIRAS - 1);
+  piso(U0, U1, 29.95f, V1, CARPETE, 0.002f); forro(U0, U1, V0, V1, ALTO, TETO); q.parede(U0, V0, U1, V0, PAREDE, PAREDE, {PORTA_U - U0}, ALTO, PORTA_L); q.parede(U0, V1, U1, V1, PAREDE, PAREDE, {}, ALTO); for (const float u : {U0, U1}) q.parede(u, V0, u, V1, PAREDE, PAREDE, {}, ALTO);
+  o.caixa(TELA_U, V0 + 0.1f, TELA_W * 0.5f + 0.16f, 0.03f, TELA_Y - 0.16f, TELA_Y + TELA_H + 0.16f, Color{16, 16, 18, 255}); o.caixa(TELA_U, V0 + 0.12f, TELA_W * 0.5f, 0.03f, TELA_Y, TELA_Y + TELA_H, Color{206, 206, 212, 255}); { const Vector3 t = q.f.p(TELA_U, V0 + 0.17f, o.y0 + TELA_Y + TELA_H * 0.5f); p.telas.push_back({t.x, t.y, t.z, q.f.yaw(0, 1), TELA_W, TELA_H}); }
+  o.caixa(TELA_U, V0 + 0.55f, TELA_W * 0.5f + 0.3f, 0.45f, 0, 0.5f, escurecer(CARPETE, 0.7f), true); for (const float s : {-1.f, 1.f}) o.caixa(TELA_U + s * (TELA_W * 0.5f + 0.42f), V0 + 0.22f, 0.24f, 0.12f, 0.5f, 6.6f, VELUDO); // palco e cortinas
+  for (const float u : {U0 + 0.09f, U1 - 0.09f}) for (int i = 0; i < 6; ++i) { const float v = 32.6f + 2.2f * float(i), y = i >= 2 ? 0.32f * float(i) * 0.9f : 0.f; o.caixa(u, v, 0.05f, 0.85f, 1.0f + y, 5.6f, PAINEL); o.caixa(u + (u < um ? 0.09f : -0.09f), v + 1.1f, 0.05f, 0.09f, 2.3f + y, 2.6f + y, Color{255, 226, 168, 255}); }
+  for (int i = 0; i < 3; ++i) for (const float u : {13.4f, 17.4f, 21.4f}) o.caixa(u, 33.5f + 4.6f * float(i), 0.5f, 0.12f, ALTO - 0.06f, ALTO - 0.02f, Color{255, 238, 204, 255});
+  { const auto R = [&](float v, float y) { return std::array{P(U0, y, v), P(CORREDOR, y, v)}; }; const auto a = R(FILA0, 0.004f), b = R(fim, alto), c = R(V1, alto); for (const auto &[m, n] : {std::pair{a, b}, std::pair{b, c}}) for (int g = 0; g < 2; ++g) { o.colTri(m[0], g ? n[0] : m[1], g ? m[1] : n[0]); o.colTri(m[1], g ? n[0] : n[1], g ? n[1] : n[0]); } } // rampa em que se pisa; os degraus são desenho
+  for (int r = 0; r < FILEIRAS; ++r) {
+    const float v = FILA0 + PASSO * float(r), h = SOBE_FILA * float(r), ate = r == FILEIRAS - 1 ? V1 : v + PASSO * 0.5f, de = v - PASSO * 0.5f, cu2 = (CORREDOR + U1) * 0.5f; if (r) o.caixa(cu2, (de + ate) * 0.5f, (U1 - CORREDOR) * 0.5f, (ate - de) * 0.5f, 0, h, CARPETE, true);
+    if (r) { const float ca = (U0 + CORREDOR) * 0.5f, l = (CORREDOR - U0) * 0.5f; o.caixa(ca, v - PASSO * 0.25f, l, PASSO * 0.25f, 0, h - 0.08f, CARPETE); o.caixa(ca, (v + ate) * 0.5f, l, (ate - v) * 0.5f, 0, r == FILEIRAS - 1 ? h : h + 0.08f, CARPETE); aceso(ca, de + 0.02f, l * 0.9f, 0.012f, h - 0.1f, h - 0.075f, Color{120, 88, 40, 255}); }
+    const float w = ASSENTO * float(POLTRONAS), m = ASSENTO0 + ASSENTO * (float(POLTRONAS) - 1.f) * 0.5f; barra(m, v + 0.12f, w * 0.5f, 0.24f, h, h + 0.98f);
+    for (int s = 0; s < POLTRONAS; ++s) { const float u = ASSENTO0 + ASSENTO * float(s); o.caixa(u, v, 0.27f, 0.25f, h + 0.16f, h + 0.45f, VELUDO); o.caixa(u, v + 0.29f, 0.28f, 0.07f, h + 0.2f, h + 1.02f, s % 2 ? VELUDO : escurecer(VELUDO, 0.9f)); o.caixa(u - 0.33f, v + 0.02f, 0.035f, 0.26f, h, h + 0.64f, PRETO); } o.caixa(ASSENTO0 + ASSENTO * (float(POLTRONAS) - 0.54f), v + 0.02f, 0.035f, 0.26f, h, h + 0.64f, PRETO);
+    q.placa(ASSENTO0 - 0.38f, v + 0.02f, h + 0.48f, -1, 0, 0.2f, Color{255, 214, 130, 255}, std::array{"A", "B", "C", "D", "E", "F"}[std::size_t(r)]);
+  }
+  const auto cadeira = [&](int r, int s, std::uint8_t papel) { q.posto(papel, Planta::SENTADO, ASSENTO0 + ASSENTO * float(s), FILA0 + PASSO * float(r), 0, -1, -1, SOBE_FILA * float(r)); };
+  for (const int r : {0, 2, 5}) { cadeira(r, 6, Papel::POLTRONA); const Vector3 a = q.f.p(ASSENTO0 + ASSENTO * 6.f, FILA0 + PASSO * float(r) - 0.62f, o.y0 + SOBE_FILA * float(r)); p.acoes.push_back({a.x, a.z, 0.85f, AcaoSala::POLTRONA, "[E] sentar na poltrona", a.y}); } // A7, C7 e F7
+  constexpr int QUEM[][2] = {{3, 6}, {1, 4}, {2, 9}, {4, 7}, {1, 8}, {3, 2}, {2, 10}, {4, 4}, {0, 9}, {3, 9}, {5, 9}, {1, 11}, {4, 10}, {3, 5}}; for (const auto &c : QUEM) cadeira(c[0], c[1], Papel::PLATEIA);
+  (void)cu;
 }
 }
 
-bool PlantaShopping::montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p) {
+bool PlantaShopping::montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p, bool comSala) {
   const auto &c = d.centro[std::size_t(centro)]; if (!c.ok()) return false;
   const bool chique = centro == 0; const int n = int(c.andares.size()); p = Planta{}; p.tipo = Planta::SHOPPING; p.nome = c.nome.c_str(); p.classe = c.andares[0].nome.c_str(); p.postos.reserve(400);
   const Color par = chique ? Color{238, 234, 226, 255} : Color{232, 226, 212, 255}, chao = chique ? Color{226, 220, 208, 255} : Color{214, 206, 190, 255};
   int antes = -1;
   for (int a = 0; a < n; ++a) {
     const auto &an = c.andares[std::size_t(a)]; Mestre q(p, f, y + SOBE * float(a)); const bool ultimo = a == n - 1; const float forro = SOBE - ESPESSURA; // embaixo de outro andar o forro não passa da laje
-    Piso s{q, q.o, p, an, a == 0, ultimo, chique, a, par, chao, Color{246, 246, 242, 255}, chique ? std::min(4.4f, forro) : 3.5f, ultimo ? 5.2f : forro, ultimo ? 4.6f : forro};
-    s.casca(); s.corredores(); s.meio(); s.saguao(); bool comida = false; for (const auto &l : an.lojas) comida = comida || l.tipo == DadosShopping::LANCHE; if (comida) s.praca(); for (const auto &l : an.lojas) s.loja(l, l.vaga % 2 ? 1 : 2);
+    Piso s{q, q.o, p, an, a == 0, ultimo, chique, comSala, a, par, chao, Color{246, 246, 242, 255}, chique ? std::min(4.4f, forro) : 3.5f, ultimo ? 5.2f : forro, ultimo ? 4.6f : forro};
+    s.casca(); s.corredores(); s.meio(); s.saguao(); bool comida = false; for (const auto &l : an.lojas) comida = comida || l.tipo == DadosShopping::LANCHE; if (comida) s.praca(); for (const auto &l : an.lojas) { s.loja(l, l.vaga % 2 ? 1 : 2); if (l.tipo == DadosShopping::CINEMA && s.abre(l)) { s.cinema(l); p.cinema = true; } }
     if (a) { // as duas faixas da escada, cada uma no seu sentido
       const auto liga = [&](int de, int para) { p.idas.push_back(std::uint16_t(de)); p.idas.push_back(std::uint16_t(para)); }; int b[2], t[2];
       for (int k = 0; k < 2; ++k) { b[k] = q.no(U0, V[k], -SOBE); t[k] = q.no(U1, V[k]); q.liga(b[k], antes); q.liga(t[k], s.escada); } liga(b[0], t[0]); liga(t[1], b[1]);

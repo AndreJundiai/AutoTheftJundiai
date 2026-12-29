@@ -15,7 +15,8 @@ class Voz {
 public:
   static constexpr int SIMULTANEAS = 3;
   static constexpr float ALCANCE = 26.f;
-  bool carregar(const std::string &caminho);
+  bool carregar(const std::string &caminho); bool carregar(std::vector<std::uint8_t> bytes); // o arquivo, ou ele já lido (filmes do cinema)
+  Vector3 ouvido() const { return ouv; }
   void descarregar();
   /** Voz de uma pessoa, estável pelo número dela: qual gravação e a afinação. */
   struct Jeito { char voz; float afinacao; };
@@ -51,6 +52,6 @@ private:
   Canal ch[SIMULTANEAS];
   std::vector<std::uint8_t> arq; std::vector<Item> ind; const std::uint8_t *base = nullptr;
   Vector3 ouv{0, -1e6f, 0}, fr{0, 0, 1};
-  AudioStream st{}; bool ligado = false;
+  AudioStream st{}; bool ligado = false; int lugar = -1; // qual das saídas de som usa
   int taxa = 16000;
 };

@@ -63,4 +63,5 @@ Detalhes em `public/models/pessoas/CREDITOS.md`. Nada foi tirado de outros jogos
 
 - `cpp/data/fofoca/vozes.bin`: 719 falas sintéticas em português, 10,5 MB, 22 minutos, geradas por `tools/voz/gerar.py`.
 - Modelo Kokoro-82M (hexgrad, Apache 2.0) com o programa kokoro-onnx (MIT). Vozes prontas do modelo (`pf_dora`, `pm_alex`, `pm_santa`); nenhuma imita pessoa conhecida.
+- `cpp/data/cinema/*.bin`: vozes dos filmes do cinema (mesmo modelo), geradas por `tools/cinema/montar.py`. Roteiro, cenários, música e efeitos são originais; os sons vêm de `tools/cinema/trilha.py`.
 - O crédito aparece na tela de título. O modelo não vai no jogo, só o som gerado.

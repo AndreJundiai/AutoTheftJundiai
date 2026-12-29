@@ -9,31 +9,37 @@ namespace {
 constexpr int SAIDA = 44100;
 constexpr int PASSOS[89] = {7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
 constexpr int AJUSTE[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
-Voz *atual = nullptr; // o jogo tem um só (a função do raylib não leva contexto)
-void cbVoz(void *buf, unsigned n) { float *o = static_cast<float *>(buf); std::memset(o, 0, n * 2 * sizeof(float)); if (atual) atual->misturar(o, n); }
+constexpr int LUGARES = 2; Voz *atual[LUGARES]{}; // a rua e o filme do cinema (a função do raylib não leva contexto: uma por saída)
+template <int K> void cbVoz(void *buf, unsigned n) { float *o = static_cast<float *>(buf); std::memset(o, 0, n * 2 * sizeof(float)); if (atual[K]) atual[K]->misturar(o, n); }
+constexpr AudioCallback CB[LUGARES] = {cbVoz<0>, cbVoz<1>};
 }
 
 bool Voz::carregar(const std::string &caminho) {
-  std::ifstream f(caminho, std::ios::binary);
-  if (f) arq.assign(std::istreambuf_iterator<char>(f), {});
-  std::uint32_t cab[3]{};
-  if (arq.size() < 16 || std::memcmp(arq.data(), "ATJV", 4) != 0) { arq.clear(); TraceLog(LOG_WARNING, "ATJ: vozes: nao achei %s (so legendas)", caminho.c_str()); return false; }
+  std::vector<std::uint8_t> v; if (std::ifstream f(caminho, std::ios::binary); f) v.assign(std::istreambuf_iterator<char>(f), {});
+  if (v.empty()) TraceLog(LOG_WARNING, "ATJ: vozes: nao achei %s (so legendas)", caminho.c_str());
+  return !v.empty() && carregar(std::move(v));
+}
+
+bool Voz::carregar(std::vector<std::uint8_t> bytes) {
+  descarregar(); arq = std::move(bytes); ind.clear(); std::uint32_t cab[3]{};
+  if (arq.size() < 16 || std::memcmp(arq.data(), "ATJV", 4) != 0) { arq.clear(); TraceLog(LOG_WARNING, "ATJ: vozes: arquivo estranho (so legendas)"); return false; }
   std::memcpy(cab, arq.data() + 4, 12);
   const std::size_t n = cab[2], ini = 16 + n * 12;
   if (cab[0] != 1 || cab[1] < 8000 || cab[1] > 48000 || n > 100000 || arq.size() < ini) { arq.clear(); return false; }
   taxa = int(cab[1]); ind.resize(n); std::memcpy(ind.data(), arq.data() + 16, n * 12);
   for (const Item &i : ind) if (ini + i.ini + (std::size_t(i.n) + 1) / 2 > arq.size()) { ind.clear(); arq.clear(); TraceLog(LOG_WARNING, "ATJ: vozes: arquivo cortado"); return false; }
   base = arq.data() + ini;
-  if (IsAudioDeviceReady()) {
-    atual = this; ligado = true;
+  for (int k = 0; k < LUGARES && lugar < 0 && IsAudioDeviceReady(); ++k) if (!atual[k]) lugar = k;
+  if (lugar >= 0) {
+    atual[lugar] = this; ligado = true;
     SetAudioStreamBufferSizeDefault(1024);
-    st = LoadAudioStream(SAIDA, 32, 2); SetAudioStreamCallback(st, cbVoz); PlayAudioStream(st);
+    st = LoadAudioStream(SAIDA, 32, 2); SetAudioStreamCallback(st, CB[lugar]); PlayAudioStream(st);
   }
   TraceLog(LOG_INFO, "ATJ: vozes: %d gravacoes, %.1f MB", int(n), double(arq.size()) / 1e6);
   return true;
 }
 
-void Voz::descarregar() { if (ligado) { UnloadAudioStream(st); ligado = false; } atual = nullptr; }
+void Voz::descarregar() { if (ligado) { UnloadAudioStream(st); ligado = false; atual[lugar] = nullptr; lugar = -1; } for (Canal &c : ch) c.estado = 0; ind.clear(); arq.clear(); }
 
 Voz::Jeito Voz::jeito(int v, bool mulher) {
   const std::uint32_t h = std::uint32_t(v < 0 ? -v : v) * 2654435761u;

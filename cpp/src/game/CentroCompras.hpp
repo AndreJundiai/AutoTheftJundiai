@@ -2,6 +2,7 @@
 #include "audio/Tocador.hpp"
 #include "game/Ambientes.hpp"
 #include "game/Estacionamento.hpp"
+#include "game/SalaCinema.hpp"
 #include "world/PlantaShopping.hpp"
 #include <array>
 #include <memory>
@@ -15,22 +16,22 @@ class Streamer; class Multidao;
 class CentroCompras {
 public:
   enum Dono : int { P_BALCAO = 30, P_MONTAR, P_MAPA };
-  static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= Estacionamento::P_LAVA; }
+  static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= SalaCinema::P_OPCOES; }
   enum Pedido : int { SEM, FAZENDO, PRONTO, BANDEJA, COMENDO };
   static constexpr float PRAZO = 14.f; // s para sair andando depois de expulso
-  Estacionamento patio; float movimento(const Vivo &v) const /* 0..1 */; float almoco(int dia) const { return dia == diaAlmoco ? gastoAlmoco : 0.f; } // R$ em comida hoje, de segunda a sexta, das 12h às 14h
+  SalaCinema cine; Estacionamento patio; float movimento(const Vivo &v) const /* 0..1 */; float almoco(int dia) const { return dia == diaAlmoco ? gastoAlmoco : 0.f; } // R$ em comida hoje, de segunda a sexta, das 12h às 14h
   DadosShopping dados; Salas gente; // só as pessoas: a planta é do mapa
-  bool carregar(const std::string &arquivo); void criar(const Shader &mundo, Multidao *md, const std::string &pastaSom); void descarregar(Physics &phys);
+  bool carregar(const std::string &arquivo); void criar(const Shader &mundo, Multidao *md, const std::string &pastaSom, const std::string &pastaCinema); void descarregar(Physics &phys);
   /** Uma vez por segundo: os shoppings que o mapa já montou. */
   void achar(const Streamer &mapa, Physics &phys);
   /** `estrelas`: nível de procurado; `limite`: pessoas ao mesmo tempo (aparelho fraco). Pode zerar o andar de `in` (sentado). */
-  void update(float dt, FrameInput &in, Vivo &v, bool aPe, int estrelas, int limite);
+  void update(float dt, FrameInput &in, Vivo &v, bool aPe, int estrelas, int limite, bool celular = false, int linhasFilme = 360);
   /** E lá dentro. true = tratou aqui. */
   bool acao(Vivo &v); void escolha(int op, Vivo &v);
   /** Com o mundo já desenhado: portas, escada rolante, gente e placas. Quem chama acende a luz de dentro. */
   void desenhar(const Camera3D &cam, const Font &fonte, const Player &pl);
-  const char *dica(const Vector3 &jogador) const;
-  bool aberto(int centro, int dia, float hora) const; static bool domingo(int dia) { return (dia - 1) % 7 == 6; } static bool sabado(int dia) { return (dia - 1) % 7 == 5; } // o dia 1 do jogo é segunda
+  const char *dica(const Vector3 &jogador) const; float luz(const Vector3 &camera, int dia, float hora) const; // da câmera lá dentro: 1 = acesa
+  bool atende(int centro, const Vivo &v) const; bool aberto(int centro, int dia, float hora) const; static bool domingo(int dia) { return (dia - 1) % 7 == 6; } static bool sabado(int dia) { return (dia - 1) % 7 == 5; } // o dia 1 do jogo é segunda
   /** Este ponto está dentro de um shopping? (chuva, som, luz) */
   bool abriga(const Vector3 &p) const; bool contem(int q, const Vector3 &p) const;
   const char *nome() const { return dentro ? dados.centro[std::size_t(centro)].nome.c_str() : nullptr; } const char *nomeAndar() const { return dados.centro[std::size_t(centro)].andares[std::size_t(andar)].nome.c_str(); }
@@ -51,7 +52,7 @@ private:
   float correndo = 0, calmo = 0, tPedido = 0, tFala = 4, tSom = 25, tChega = 0, tProvoca = 9, tGuarda = 0, tempo = 0, comeu = 0, vidaComida = 0, fechou = 0; int senha = 41, escolhas[3]{}, passo = 0, diaRaspou = -1, diaVisto = -1; unsigned rng = 9176; int vez = 0;
   Mesh degraus{}, bandeja{}, folha{}, grade{}, cortina{}; Material mat{}; Tocador musica, voz; std::string pasta; Vector3 destinoP{}; float destinoYaw = 0;
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; } float acaso() { return float(sorte() % 1000u) * 0.001f; }
-  bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);
+  bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void encher(Vivo &v, int limite); void sentarEm(const Planta::Posto &g, Vivo &v); bool naSala(int q, const Local &c) const; void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);
   const DadosShopping::Loja *naVaga(int n) const; int postoLivre(std::uint8_t papel, float y); int destino(float y); int alvoDePublico(const Vivo &v) const; void falar(int i, int tipo, float seg); void dizer(int i, const char *t, float seg);
   void publico(float dt, Vivo &v); void vigiar(float dt, const FrameInput &in, Vivo &v); void ofensa(int peso, Vivo &v); int guardaPerto(const Vector3 &p) const; int pessoaPerto(const Vector3 &p) const; void refeicao(float dt, Vivo &v);
   void balcao(int n, Vivo &v); void montar(Vivo &v); void comprar(const DadosShopping::Loja &l, int i, Vivo &v); void pronto(Vivo &v, const DadosShopping::Item &i); int donoDaVaga(int n) const;

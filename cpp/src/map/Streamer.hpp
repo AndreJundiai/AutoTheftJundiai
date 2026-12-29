@@ -42,6 +42,7 @@ public:
   bool chegando() const { return inFlight.load() > 0 || entrando != nullptr; }
   static constexpr float ORCAMENTO_CARGA = 10.f, ORCAMENTO_JOGO = 2.f;
   void draw(const Camera3D &cam, const Shader &fog) const;
+  bool soInterior = false; // quem está numa sala sem janela (cinema): só o interior do prédio, sem rua nem vizinhos
   bool cortaTapados = !std::getenv("ATJ_SEM_CORTE"); // (ATJ_SEM_CORTE=1: para comparar) não desenha o que está inteiro atrás dos prédios (render/Horizonte)
   /** Folhas recortadas das árvores de perto, com o shader de render/Ramos (depois do draw). */
   void drawRamos(const Camera3D &cam, const Shader &sh) const;

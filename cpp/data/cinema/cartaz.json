@@ -1,0 +1,32 @@
+{
+ "_leia": "Cartaz dos cinemas dos shoppings. shopping: maxi-shopping, jundiai-shopping ou ambos. de/ate: datas em que o filme aparece (vazio = sempre). roteiro: arquivo desta pasta, feito por tools/cinema/montar.py.",
+ "versao": 1,
+ "semana": "2026-12-28",
+ "sessoes": [10.5, 13, 15.5, 18, 20.5, 22.5],
+ "matine_ate": 17,
+ "salas": {
+  "maxi-shopping": {"nome": "Movicomigo", "comum": 24, "matine": 18},
+  "jundiai-shopping": {"nome": "CinePipocas", "comum": 36, "matine": 27, "vip": 60}
+ },
+ "pipoca": [
+  {"nome": "Pipoca média", "preco": 30, "vida": 15, "mimo": "O preço do filme é a pipoca. O ingresso é cortesia."},
+  {"nome": "Combo casal, mesmo sozinho", "preco": 48, "vida": 25, "mimo": "Dois refrigerantes. Um para cada mão."},
+  {"nome": "Água", "preco": 9, "vida": 5, "mimo": "Água de cinema: mesma água, outra categoria."}
+ ],
+ "cartaz": [
+  {"filme": "Vizinhadores: Doutor Boleto", "shopping": "ambos", "sala": 1, "genero": "acao", "de": "", "ate": "", "roteiro": "vizinhadores"}
+ ],
+ "trailers": [
+  {"titulo": "Dona: Parte Três", "frases": ["Numa terra feita de areia de obra…", "uma mulher sabe andar sem sujar o chinelo.", "E o caminhão vai atrasar."]},
+  {"titulo": "Os Marmiteiros 3", "frases": ["Três famílias. Uma casa na praia.", "Nenhum gás. Uma marmita."]}
+ ],
+ "falas": {
+  "bilheteria": ["Qual filme? Temos um ótimo e o ótimo.", "Boa tarde! Meia só com carteirinha e cara de estudante."],
+  "sem_ingresso": ["Lanterninha: \"Ingresso, por favor. O cartaz a gente deixa olhar de graça.\"", "Lanterninha: \"Sem ingresso, só até o tapete.\""],
+  "lanterninha": ["Boa sessão! Sua poltrona é a %s.", "É a %s. Se tiver alguém nela, é visita."],
+  "celular": ["Apaga esse celular!", "Tá brilhando mais que o filme!", "É a sua mãe? Manda beijo e desliga!"],
+  "riso": ["Kkkkkk!", "Ai, minha barriga!", "Igualzinho ao meu síndico!", "Essa foi boa!"],
+  "plateia": ["Passa a pipoca.", "Esse eu conheço, é do meu prédio.", "Psiu!", "Será que tem cena depois dos créditos?", "Eu pagava nove mil por esse sofá."],
+  "fim": ["Bravo!", "Quero o número dois!", "Chorei no churrasco."]
+ }
+}
