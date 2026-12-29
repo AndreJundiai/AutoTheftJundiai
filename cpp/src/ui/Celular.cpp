@@ -11,8 +11,8 @@ namespace {
 constexpr Color FUNDO{18, 22, 30, 255}, VERDE{34, 116, 82, 255}, AZUL{44, 88, 150, 255}, VERM{168, 46, 46, 255}, CINZA{52, 60, 76, 255}, AMARELO{255, 212, 0, 255}, CLARO{226, 230, 236, 255}, FRACO{160, 168, 180, 255};
 struct App { const char *nome; int tela; Color c; };
 constexpr App APPS[] = {{"Mapa e GPS", Celular::MAPA, {40, 128, 96, 255}}, {"Contatos", Celular::CONTATOS, {60, 100, 176, 255}}, {"Banco", Celular::BANCO, {120, 84, 170, 255}}, {"Câmera", Celular::CAMERA, {86, 92, 104, 255}},
-                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}};
-constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios"};
+                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}, {"Imóveis", Celular::IMOVEIS, {64, 122, 60, 255}}};
+constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios", "Imóveis"};
 /** Desenho de cada aplicativo, só com formas simples. */
 void icone(int t, float x, float y, float s) {
   const Color w = WHITE;
@@ -24,6 +24,7 @@ void icone(int t, float x, float y, float s) {
   case Celular::MENSAGENS: DrawRectangleRounded({x - s * 0.36f, y - s * 0.3f, s * 0.72f, s * 0.46f}, 0.4f, 6, w); Hud::tri({x - s * 0.2f, y + s * 0.12f}, {x + s * 0.04f, y + s * 0.12f}, {x - s * 0.2f, y + s * 0.36f}, w); break;
   case Celular::EMERGENCIA: DrawRectangleRec({x - s * 0.1f, y - s * 0.34f, s * 0.2f, s * 0.68f}, w); DrawRectangleRec({x - s * 0.34f, y - s * 0.1f, s * 0.68f, s * 0.2f}, w); break;
   case Celular::NEGOCIOS: DrawRectangleRec({x - s * 0.32f, y - s * 0.04f, s * 0.64f, s * 0.38f}, w); for (int k = 0; k < 4; ++k) DrawRectangleRounded({x - s * 0.38f + float(k) * s * 0.19f, y - s * 0.3f, s * 0.17f, s * 0.28f}, 0.5f, 6, k % 2 ? Color{255, 196, 210, 255} : w); DrawRectangleRec({x - s * 0.08f, y + s * 0.08f, s * 0.16f, s * 0.26f}, APPS[7].c); break; // toldo e porta
+  case Celular::IMOVEIS: Hud::tri({x - s * 0.4f, y}, {x + s * 0.4f, y}, {x, y - s * 0.38f}, w); DrawRectangleRec({x - s * 0.27f, y - s * 0.02f, s * 0.54f, s * 0.36f}, w); DrawRectangleRec({x - s * 0.07f, y + s * 0.1f, s * 0.14f, s * 0.24f}, APPS[8].c); break; // casa
   default: DrawRectangleRounded({x - s * 0.32f, y - s * 0.28f, s * 0.64f, s * 0.6f}, 0.2f, 6, w); DrawRectangleRec({x - s * 0.32f, y - s * 0.14f, s * 0.64f, s * 0.05f}, APPS[6].c); for (int k = 0; k < 3; ++k) DrawRectangleRec({x - s * 0.22f + float(k) * s * 0.17f, y + s * 0.02f, s * 0.1f, s * 0.1f}, APPS[6].c); break;
   }
 }
@@ -102,6 +103,14 @@ void Celular::montar(const Dados &d) {
       if (g.dono) { std::snprintf(b, sizeof b, g.caixa > 0 ? "Seu · toque para recolher o caixa" : "Seu · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.caixa)); linha(NEGOCIO, k, g.nome, b, q, VERDE, g.caixa > 0); }
       else { if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "À venda · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.preco)); linha(NEGOCIO, k, g.nome, b, q, AZUL, !*g.falta && d.dinheiro >= g.preco); }
     } break; }
+  case IMOVEIS: // casas anunciadas em Jundiaí; tocar marca a rota
+    if (d.nAnuncios) { std::snprintf(b, sizeof b, "Preços pedidos em %s. Toque para marcar no GPS.", d.dataAnuncio); linha(NADA, 0, "Casas em Jundiaí, as mais perto", b); }
+    else linha(NADA, 0, "Nenhum anúncio agora", "As casas aparecem quando você está em Jundiaí e o mapa termina de carregar.");
+    for (int k = 0; k < d.nAnuncios; ++k) {
+      const Casa &c = d.anuncio[std::size_t(k)]; const float m = std::hypot(c.x - d.x, c.z - d.z); if (m < 1000) std::snprintf(q, sizeof q, "%.0f m", double(m)); else std::snprintf(q, sizeof q, "%.1f km", double(m) * 0.001);
+      if (*c.situacao) std::snprintf(b, sizeof b, "%s · %s", c.bairro, c.situacao); else std::snprintf(b, sizeof b, "%s · %d m², %d quarto(s)%s%s%s%s%s", c.bairro, c.m2, c.quartos, *c.venda ? " · venda " : "", c.venda, *c.aluguel ? " · aluguel " : "", c.aluguel, *c.aluguel ? "/mês" : "");
+      linha(GPS_CASA, k, c.rua, b, q, *c.situacao ? VERDE : AZUL);
+    } break;
   case AGENDA:
     linha(NADA, 0, *d.missao ? d.missao : "Sem missão agora", d.objetivo, "Missão");
     linha(NADA, 0, d.proximoCulto, "Próximo culto", "Igreja"); for (const char *c : d.culto) if (*c) linha(NADA, 0, c, "Todos os dias");

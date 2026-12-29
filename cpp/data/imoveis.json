@@ -1,0 +1,30 @@
+{
+  "_sobre": "Casas reais anunciadas em Jundiaí (rua, bairro, metragem, quartos e preço pedido), lidas em anúncios públicos na data abaixo. Sem número da casa, anunciante ou foto. O jogo acha a rua no mapa em tempo de execução; a porta e o interior são imaginários. Atualizar: trocar a data e a lista. venda ou aluguel 0 = não anunciado.",
+  "data": "2026-12-29", "diasAluguel": 30,
+  "itens": [
+    {"rua": "Rua Flávio Rossi", "bairro": "Vila Maria Luiza", "m2": 128, "quartos": 3, "venda": 980000, "aluguel": 4900},
+    {"rua": "Rua José Alves da Cunha Lima", "bairro": "Vila Nova Espéria", "m2": 150, "quartos": 3, "venda": 0, "aluguel": 2230},
+    {"rua": "Rua Baronesa do Japi", "bairro": "Centro", "m2": 310, "quartos": 4, "venda": 875000, "aluguel": 4650},
+    {"rua": "Rua Duarte da Costa", "bairro": "Vila Rafael de Oliveira", "m2": 270, "quartos": 3, "venda": 1000000, "aluguel": 7000},
+    {"rua": "Rua João Batista de Farias Paes", "bairro": "Bela Vista", "m2": 163, "quartos": 4, "venda": 0, "aluguel": 6500},
+    {"rua": "Rua França", "bairro": "Vila Municipal", "m2": 270, "quartos": 2, "venda": 675000, "aluguel": 4875},
+    {"rua": "Rua Afonso Henrique", "bairro": "Vila Graff", "m2": 192, "quartos": 3, "venda": 480000, "aluguel": 4000},
+    {"rua": "Rua Treze de Maio", "bairro": "Vila Arens", "m2": 200, "quartos": 3, "venda": 720000, "aluguel": 4560},
+    {"rua": "Rua Waldemar Cordts", "bairro": "Jardim da Fonte", "m2": 200, "quartos": 3, "venda": 1100000, "aluguel": 7500},
+    {"rua": "Rua Bom Jesus de Pirapora", "bairro": "Vianelo", "m2": 171, "quartos": 2, "venda": 0, "aluguel": 4029},
+    {"rua": "Rua João Mendes de Almeida", "bairro": "Jardim Pacaembu", "m2": 223, "quartos": 3, "venda": 0, "aluguel": 4700},
+    {"rua": "Rua Agostinho Júlio Piacentini", "bairro": "Jardim Florestal", "m2": 210, "quartos": 4, "venda": 0, "aluguel": 6000},
+    {"rua": "Rua Lestapis", "bairro": "Vila Isabel Eber", "m2": 175, "quartos": 3, "venda": 0, "aluguel": 4500},
+    {"rua": "Rua Professora Rachel Carderelli", "bairro": "Anhangabaú", "m2": 251, "quartos": 3, "venda": 0, "aluguel": 6490},
+    {"rua": "Rua Fausto Leonidas Bocchino", "bairro": "Jardim Paulista I", "m2": 250, "quartos": 3, "venda": 1850000, "aluguel": 8400},
+    {"rua": "Rua Barão de Teffé", "bairro": "Jardim Ana Maria", "m2": 152, "quartos": 3, "venda": 0, "aluguel": 5900},
+    {"rua": "Avenida Nelson Villaça", "bairro": "Jardim do Lago", "m2": 80, "quartos": 2, "venda": 0, "aluguel": 2500},
+    {"rua": "Rua Professor Dário de Queirós", "bairro": "Jardim Tamoio", "m2": 100, "quartos": 2, "venda": 0, "aluguel": 3100},
+    {"rua": "Rua Alberto Segala", "bairro": "Jardim das Tulipas", "m2": 90, "quartos": 2, "venda": 410000, "aluguel": 1670},
+    {"rua": "Rua João Aparecido Fernandes dos Santos", "bairro": "Parque Residencial Jundiaí", "m2": 90, "quartos": 2, "venda": 590000, "aluguel": 3150},
+    {"rua": "Rua Celso Lopes", "bairro": "Parque Residencial Jundiaí II", "m2": 75, "quartos": 2, "venda": 450000, "aluguel": 0},
+    {"rua": "Rua José Delógio Ruiz", "bairro": "Parque Residencial Jundiaí", "m2": 132, "quartos": 2, "venda": 565000, "aluguel": 0},
+    {"rua": "Rua Dario Bocchino", "bairro": "Parque Almerinda Chaves", "m2": 125, "quartos": 3, "venda": 630000, "aluguel": 0},
+    {"rua": "Avenida Professor Raymundo Faggiano", "bairro": "Parque Almerinda Chaves", "m2": 218, "quartos": 3, "venda": 725000, "aluguel": 0}
+  ]
+}

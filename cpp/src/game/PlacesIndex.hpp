@@ -24,6 +24,9 @@ public:
   bool publico(int tipo, float &x, float &z) const;
   /** Outro lugar procurado por nome (sem acento, minúsculas): vale o de nome mais curto. Antes de `start`. Devolve o número dele. */
   int nomear(const std::vector<std::string> &nomes) { nom.push_back({nomes, {}}); return int(nom.size()) - 1; }
+  /** Ruas procuradas pelo endereço dos lugares do mapa (nomes em Guia::chaveRua). Antes de `start`. */
+  void ruas(const std::vector<std::string> &chaves) { chaveRua = chaves; pontoRua.assign(chaves.size(), P{}); }
+  /** Um ponto na rua `i` de `ruas`, se já achado; não muda depois. */ bool rua(int i, float &x, float &z) const;
   /** O lugar `i` de `nomear` é um aeroporto: no fim da varredura busca também a pista dele. */
   void pistaDe(int i) { aeroI = i; } const Aerodromo *pista() const;
   /** Cidade de viagem ligada: hospital, delegacia e aeroporto passam a ser os dela; os lugares do Guia ficam em Jundiaí. */
@@ -48,6 +51,7 @@ private:
   std::vector<P> pos;
   struct Publico { int tipo; float x, z; }; static constexpr int MAX_PUB = 24; Publico pub[MAX_PUB]{}; int nPub = 0; const CatalogoInteriores *cat = nullptr;
   struct Nomeado { std::vector<std::string> nomes; P p; }; std::vector<Nomeado> nom;
+  std::vector<std::string> chaveRua; std::vector<P> pontoRua;
   Aerodromo aero; int aeroI = -1;
   std::atomic<const CityGenerator *> cidade{nullptr};
   mutable std::mutex m;

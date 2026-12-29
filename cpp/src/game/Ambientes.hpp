@@ -4,6 +4,7 @@
 #include "audio/Tocador.hpp"
 #include "core/Entrada.hpp"
 #include "game/Fome.hpp"
+#include "game/Imoveis.hpp"
 #include "game/Noticiario.hpp"
 #include "game/Player.hpp"
 #include "game/Portas.hpp"
@@ -30,12 +31,13 @@ struct Vivo {
 };
 class Ambientes {
 public:
-  static constexpr int CASAS = 5, A_VENDA = 3, CENTRO = 5, TODAS = 6; // CASAS do bairro (a quarta é a que se pode comprar) e o apartamento do Centro
-  static constexpr int vaga(int casa) { return casa == CENTRO ? 8 : 1 + casa; } // lugar da casa em Portas
-  static constexpr Planta::Tipo tipo(int casa) { return casa == CENTRO ? Planta::CASA6 : Planta::Tipo(Planta::CASA1 + casa); }
-  enum Dono : int { P_CASA = 2, P_CAMA, P_ENTRADA = 10, P_GARAGEM }; // painéis daqui (o 1 é do hospital; 4 a 9, igreja e aeroporto)
-  static constexpr bool dono(int painel) { return painel == P_CASA || painel == P_CAMA || painel == P_ENTRADA || painel == P_GARAGEM; }
-  AjusteCasas ajuste; Tv tv;
+  static constexpr int CASAS = 5, A_VENDA = 3, CENTRO = 5, IMOVEL = 6, TODAS = 7; // CASAS do bairro (a quarta é a que se pode comprar), o apartamento do Centro e a casa anunciada mais perto
+  static constexpr int vaga(int casa) { return casa == CENTRO ? 8 : casa == IMOVEL ? int(Imoveis::VAGA) : 1 + casa; } // lugar da casa em Portas
+  static constexpr Planta::Tipo tipo(int casa) { return casa == CENTRO ? Planta::CASA6 : casa == IMOVEL ? Planta::CASA7 : Planta::Tipo(Planta::CASA1 + casa); }
+  static constexpr int casaDe(int t) { return t == Planta::CASA6 ? int(CENTRO) : t == Planta::CASA7 ? int(IMOVEL) : t - int(Planta::CASA1); }
+  enum Dono : int { P_CASA = 2, P_CAMA, P_ENTRADA = 10, P_GARAGEM, P_IMOVEL }; // painéis daqui (o 1 é do hospital; 4 a 9, igreja e aeroporto)
+  static constexpr bool dono(int painel) { return painel == P_CASA || painel == P_CAMA || painel == P_ENTRADA || painel == P_GARAGEM || painel == P_IMOVEL; }
+  AjusteCasas ajuste; Tv tv; Imoveis *imoveis = nullptr;
   bool comprada = false, semVenda = false; // semVenda: em outra cidade não há casa à venda
   /** Apartamento do Centro: comprado, liberado pela história, o que falta fazer e perto de onde ele fica (o jogo acha no mapa). */
   struct Centro { bool comprado = false, livre = false, tem = false; float x = 0, z = 0; char falta[96] = ""; } centro;
@@ -49,9 +51,9 @@ public:
   void procurar(float px, float pz, const Streamer &mapa, const RoadGraph &g, const Physics &phys, Portas &portas);
   /** E numa porta: true = tratou aqui (abriu um painel); false = entra direto. */
   bool porta(const Portas::Porta &p, Vivo &v);
-  bool comMorador(Planta::Tipo t) const { return t != tipo(A_VENDA) && t != tipo(CENTRO); }
+  bool comMorador(Planta::Tipo t) const { return t != tipo(A_VENDA) && t != tipo(CENTRO) && t != tipo(IMOVEL); }
   /** O jogador é dono da casa deste tipo? */
-  bool minha(int t) const { return (t == tipo(A_VENDA) && comprada) || (t == tipo(CENTRO) && centro.comprado); }
+  bool minha(int t) const { return (t == tipo(A_VENDA) && comprada) || (t == tipo(CENTRO) && centro.comprado) || (t == tipo(IMOVEL) && imoveis && imoveis->meu(imoveis->perto)); }
   /** Porta do apartamento do Centro, ou o ponto perto dela enquanto o bairro não carregou. */
   bool ondeCentro(float &x, float &z) const { const Casa &c = casas[CENTRO]; if (!centro.tem || semVenda) return false; x = c.ok ? c.x : centro.x; z = c.ok ? c.z : centro.z; return true; }
   void entrou(Vivo &v); void saiu(Vivo &v);
@@ -68,7 +70,7 @@ public:
   /** `semFolha`: porta aberta agora (quem desenha a folha é a sala: `desenharFolha`). */
   void desenharPortas(const Camera3D &cam, int semFolha) const;
   /** Folha da casa `i`, girada para dentro. */ void desenharFolha(int i, float aberta) const;
-  /** Meio da porta da casa `i` na parede e a altura do piso. */ bool ondeAbre(int i, Moldura &f, float &y) const { const Casa &c = casas[std::size_t(i)]; if (!c.ok || (semVenda && (i == A_VENDA || i == CENTRO))) return false; f = Salas::moldura(c.x, c.z, c.yaw); y = c.y + 0.06f; return true; }
+  /** Meio da porta da casa `i` na parede e a altura do piso. */ bool ondeAbre(int i, Moldura &f, float &y) const { const Casa &c = casas[std::size_t(i)]; if (!c.ok || (semVenda && (i == A_VENDA || i == CENTRO || i == IMOVEL))) return false; f = Salas::moldura(c.x, c.z, c.yaw); y = c.y + 0.06f; return true; }
   /** Sentado com a TV ligada, a câmera chega perto da tela. */
   bool camera(Camera3D &cam, const Salas &s) const;
   bool sentado() const { return sentou; }
@@ -81,5 +83,5 @@ private:
   std::array<Casa, TODAS> casas{}; std::array<Mesh, TODAS> batente{}, folha{}; int vendo = A_VENDA; Material mat{}; float ax = 0, az = 0;
   Tocador som; int noAr = -1;
   bool sentou = false, denuncia = false; float comeu = -99.f, horasSono = 0; mutable char texto[96] = "";
-  void levantar(Vivo &v);
+  void levantar(Vivo &v); void painelImovel(Vivo &v) const;
 };

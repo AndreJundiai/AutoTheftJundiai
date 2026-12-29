@@ -1,16 +1,17 @@
 #include "world/Mestre.hpp"
 /**
- * CASAS: seis casas em cinco plantas, todas com sala, cozinha, quarto e banheiro. Móveis montados peça a peça; as cores vêm da tabela ESTILO.
+ * CASAS: sete casas em cinco plantas, todas com sala, cozinha, quarto e banheiro. Móveis montados peça a peça; as cores vêm da tabela ESTILO.
  */
 namespace {
 struct Estilo { const char *nome; Color parede, faixa, piso, pisoFrio, sofa, movel, colcha, detalhe; };
-constexpr Estilo ESTILO[6] = {
+constexpr Estilo ESTILO[7] = {
   {"Casa da Dona Alzira", {238, 222, 196, 255}, {150, 104, 66, 255}, {150, 98, 62, 255}, {206, 196, 182, 255}, {136, 62, 54, 255}, {104, 66, 42, 255}, {196, 120, 132, 255}, {212, 172, 80, 255}},   // antiga, madeira escura
   {"Casa do Seu Nivaldo", {214, 226, 220, 255}, {70, 120, 104, 255}, {176, 160, 138, 255}, {196, 210, 212, 255}, {58, 92, 112, 255}, {150, 112, 74, 255}, {76, 126, 150, 255}, {224, 132, 60, 255}},   // popular
   {"Apartamento da Bia", {232, 232, 236, 255}, {120, 96, 150, 255}, {196, 172, 142, 255}, {222, 224, 228, 255}, {142, 112, 164, 255}, {226, 222, 214, 255}, {214, 176, 206, 255}, {250, 196, 84, 255}},   // claro, aberto
   {"Casa à venda", {240, 238, 232, 255}, {86, 112, 86, 255}, {186, 146, 104, 255}, {214, 220, 220, 255}, {96, 122, 98, 255}, {198, 166, 124, 255}, {120, 156, 128, 255}, {200, 90, 60, 255}},           // a que o jogador pode comprar
   {"Casa da família Prado", {226, 232, 240, 255}, {62, 78, 108, 255}, {112, 84, 62, 255}, {232, 232, 230, 255}, {52, 56, 66, 255}, {68, 62, 60, 255}, {70, 88, 130, 255}, {196, 170, 112, 255}},          // grande, moderna
   {"Apartamento à venda", {236, 230, 222, 255}, {92, 40, 74, 255}, {124, 84, 58, 255}, {206, 208, 214, 255}, {44, 66, 84, 255}, {74, 52, 40, 255}, {112, 44, 82, 255}, {222, 178, 84, 255}},              // Centro, a segunda que o jogador pode comprar
+  {"Casa anunciada", {242, 236, 224, 255}, {124, 92, 62, 255}, {168, 118, 78, 255}, {210, 206, 198, 255}, {88, 104, 120, 255}, {160, 120, 82, 255}, {150, 138, 116, 255}, {196, 120, 66, 255}},          // endereço de verdade, interior imaginário
 };
 constexpr Color COURO{40, 42, 48, 255}, INOX{188, 194, 198, 255}, LOUCA{248, 250, 250, 255};
 
@@ -118,5 +119,5 @@ void casa3(Mestre &q, const Estilo &e, bool grande) {
 
 void Plantas::casa(Mestre &q, int i) {
   const Estilo &e = ESTILO[i]; q.p.nome = e.nome; q.p.classe = "Residência";
-  switch (i) { case 0: casa1(q, e, 1); break; case 1: casa3(q, e, false); break; case 2: case 5: casa2(q, e); break; case 3: casa1(q, e, -1); break; default: casa3(q, e, true); break; }
+  switch (i) { case 0: case 6: casa1(q, e, 1); break; case 1: casa3(q, e, false); break; case 2: case 5: casa2(q, e); break; case 3: casa1(q, e, -1); break; default: casa3(q, e, true); break; }
 }

@@ -45,6 +45,11 @@ bool PlacesIndex::porNome(int i, float &x, float &z) const {
   std::lock_guard<std::mutex> lk(m); const P &p = nom[std::size_t(i)].p; if (p.ok) { x = p.x; z = p.z; } return p.ok;
 }
 
+bool PlacesIndex::rua(int i, float &x, float &z) const {
+  if (cidade.load() || i < 0 || i >= int(pontoRua.size())) return false;
+  std::lock_guard<std::mutex> lk(m); const P &p = pontoRua[std::size_t(i)]; if (p.ok) { x = p.x; z = p.z; } return p.ok;
+}
+
 bool PlacesIndex::aeroporto(float &x, float &z) const {
   if (cidade.load() || fin) return porNome(aeroI, x, z);
   if (aeroI < 0 || aeroI >= int(nom.size())) return false;
@@ -80,13 +85,21 @@ void PlacesIndex::run() {
           if (tp >= 0 && cat->tipos[std::size_t(tp)].id != "hospital" && cat->tipos[std::size_t(tp)].id != "delegacia") tp = -1;
         }
         int nq = -1; if (!nom.empty()) { const std::string sem = Guia::semAcento(nm->s); for (std::size_t q = 0; q < nom.size() && nq < 0; ++q) for (const std::string &b : nom[q].nomes) if (sem.find(b) != std::string::npos) { nq = int(q); break; } }
-        if (i < 0 && tp < 0 && nq < 0) continue;
+        int nr = -1; // rua procurada: o endereço do lugar, só os de Jundiaí
+        if (const MVT::Value *en = chaveRua.empty() ? nullptr : L->prop(f, "addresses"); en && en->kind == MVT::Value::STR) {
+          const auto j = nlohmann::json::parse(en->s, nullptr, false); char ch[96];
+          if (j.is_array() && !j.empty() && j[0].is_object() && j[0].contains("freeform") && j[0]["freeform"].is_string() && j[0].contains("locality") && j[0]["locality"].is_string() && Guia::semAcento(j[0]["locality"].get<std::string>()) == "jundiai") {
+            Guia::chaveRua(j[0]["freeform"].get_ref<const std::string &>().c_str(), ch, sizeof ch); for (std::size_t q = 0; q < chaveRua.size() && nr < 0; ++q) if (chaveRua[q] == ch && !pontoRua[q].ok) nr = int(q);
+          }
+        }
+        if (i < 0 && tp < 0 && nq < 0 && nr < 0) continue;
         MVT::geometry(f, pts);
         if (pts.empty() || pts[0].empty()) continue;
         const double lon = TileMath::x2lon(tx + double(pts[0][0].x) / L->extent, z), lat = TileMath::y2lat(ty + double(pts[0][0].y) / L->extent, z);
         float x, zz; proj.toXZ(lon, lat, x, zz);
         if (tp >= 0) { std::lock_guard<std::mutex> lk(m); if (nPub < MAX_PUB) pub[nPub++] = {tp, x, zz}; }
         if (nq >= 0) { std::lock_guard<std::mutex> lk(m); P &p = nom[std::size_t(nq)].p; if (!p.ok || nm->s.size() < p.len) { p = {true, x, zz, nm->s.size(), 0}; TraceLog(LOG_INFO, "RJ: lugar pelo nome: %s", nm->s.c_str()); } }
+        if (nr >= 0) { std::lock_guard<std::mutex> lk(m); pontoRua[std::size_t(nr)] = {true, x, zz, 0, 0}; }
         if (i < 0) continue;
         const Lugar &Lg = guia.lugares[std::size_t(i)];
         const float dc = std::hypot(x - cxJ, zz - czJ) / 1000.f;

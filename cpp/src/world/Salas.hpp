@@ -16,8 +16,8 @@ enum : std::uint8_t { NINGUEM, ATENDENTE, ESPERA, ACAMADO, MEDICO, ENFERMEIRA, A
   PORTA_LOJAS /* daqui em diante, os shoppings: quem chama é game/CentroCompras */, VENDEDOR, GUARDA, FAXINA, VITRINE, BANCO, MESA, PEDIDO /* fila da comida */, GARCOM, PLATEIA /* no cinema */, POLTRONA /* do jogador no cinema */, FILA_FESTA /* fila do Papai Noel e das festas */, CARROSSEL, ARTISTA /* show ao vivo */, ATIVIDADE /* do jogador: cadeira do barbeiro, palco do karaokê, esteira */, N };
 }
 struct Planta {
-  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, CASA6 /* apartamento do Centro */, SHOPPING /* no mapa, não em sala: world/PlantaShopping */, PRISAO, N_TIPOS };
-  static constexpr bool ehCasa(int t) { return (t >= CASA1 && t <= CASA5) || t == CASA6; }
+  enum Tipo : int { NENHUMA = -1, HOSPITAL, CASA1, CASA2, CASA3, CASA4, CASA5, IGREJA, TERMINAL, CASA6 /* apartamento do Centro */, SHOPPING /* no mapa, não em sala: world/PlantaShopping */, PRISAO, CASA7 /* casa anunciada: game/Imoveis */, N_TIPOS };
+  static constexpr bool ehCasa(int t) { return (t >= CASA1 && t <= CASA5) || t == CASA6 || t == CASA7; }
   enum Pose : std::uint8_t { EM_PE, SENTADO, DEITADO };
   struct Posto { float x, z, y, yaw; Pose pose; std::uint8_t papel; int no; };
   struct Acao { float x, z, raio; int id; const char *texto; float y = 0; };

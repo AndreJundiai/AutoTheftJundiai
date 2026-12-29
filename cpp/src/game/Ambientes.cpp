@@ -8,17 +8,17 @@
 #include <cmath>
 
 namespace {
-constexpr const char *TEXTO[Ambientes::TODAS] = {"[E] abrir a porta: casa da Dona Alzira", "[E] abrir a porta: casa do Seu Nivaldo", "[E] abrir a porta: apartamento da Bia", "[E] casa à venda", "[E] abrir a porta: casa da família Prado", "[E] apartamento à venda"};
+constexpr const char *TEXTO[Ambientes::TODAS] = {"[E] abrir a porta: casa da Dona Alzira", "[E] abrir a porta: casa do Seu Nivaldo", "[E] abrir a porta: apartamento da Bia", "[E] casa à venda", "[E] abrir a porta: casa da família Prado", "[E] apartamento à venda", "[E] ver o anúncio da casa"};
 }
 
 void Ambientes::criar(const Shader &mundo) {
   mat = LoadMaterialDefault(); mat.shader = mundo;
-  constexpr Color COR[TODAS] = {{122, 70, 44, 255}, {52, 104, 92, 255}, {112, 84, 146, 255}, {70, 122, 74, 255}, {44, 58, 92, 255}, {96, 38, 62, 255}};
+  constexpr Color COR[TODAS] = {{122, 70, 44, 255}, {52, 104, 92, 255}, {112, 84, 146, 255}, {70, 122, 74, 255}, {44, 58, 92, 255}, {96, 38, 62, 255}, {128, 78, 40, 255}};
   for (int i = 0; i < TODAS; ++i) { // batente, folha com almofadas, maçaneta, degrau, marquise e número: encostada na parede, frente para +z
     MeshData m; m.mat = Mat::LISO; m.param = -1; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1}; Obra o{m, cv, ci, f, 0}; const Color c = COR[i], b{236, 232, 222, 255};
     for (const float s : {-1.f, 1.f}) o.caixa(s * 0.58f, 0, 0.08f, 0.09f, 0, 2.3f, b); o.caixa(0, 0, 0.66f, 0.09f, 2.2f, 2.36f, b);
     o.caixa(0, 0.3f, 0.8f, 0.36f, -0.3f, 0.06f, Color{170, 166, 158, 255}); o.caixa(0, 0.35f, 0.9f, 0.45f, 2.5f, 2.58f, escurecer(c, 0.9f)); o.caixa(0.86f, 0.0f, 0.12f, 0.03f, 1.5f, 1.72f, Color{34, 52, 104, 255});
-    if (i == A_VENDA || i == CENTRO) { o.caixa(-1.15f, 0.12f, 0.03f, 0.03f, -0.3f, 1.9f, Color{120, 90, 60, 255}); o.caixa(-1.15f, 0.16f, 0.42f, 0.02f, 1.2f, 1.8f, Color{214, 60, 50, 255}); o.caixa(-1.15f, 0.185f, 0.34f, 0.006f, 1.42f, 1.58f, Color{250, 250, 246, 255}); } // placa de venda
+    if (i == A_VENDA || i == CENTRO || i == IMOVEL) { o.caixa(-1.15f, 0.12f, 0.03f, 0.03f, -0.3f, 1.9f, Color{120, 90, 60, 255}); o.caixa(-1.15f, 0.16f, 0.42f, 0.02f, 1.2f, 1.8f, Color{214, 60, 50, 255}); o.caixa(-1.15f, 0.185f, 0.34f, 0.006f, 1.42f, 1.58f, Color{250, 250, 246, 255}); } // placa de venda
     m.indexar(); batente[std::size_t(i)] = m.upload();
     MeshData w; w.mat = Mat::LISO; w.param = -1; Obra l{w, cv, ci, f, 0}; l.caixa(0.5f, -0.01f, 0.5f, 0.04f, 0.06f, 2.2f, c); // folha: a dobradiça é a origem
     for (const float z : {-1.f, 1.f}) { for (const float s : {0.27f, 0.73f}) for (const float y : {0.25f, 1.25f}) l.caixa(s, -0.01f + z * 0.045f, 0.17f, 0.012f, y, y + 0.75f, escurecer(c, 0.78f)); l.caixa(0.9f, -0.01f + z * 0.07f, 0.035f, 0.035f, 1.0f, 1.1f, Color{216, 180, 92, 255}); }
@@ -31,11 +31,15 @@ void Ambientes::descarregar() { for (auto *v : {&batente, &folha}) for (Mesh &m 
 void Ambientes::procurar(float px, float pz, const Streamer &mapa, const RoadGraph &g, const Physics &phys, Portas &portas) {
   bool procurou = false;
   for (int i = 0; i < TODAS; ++i) {
+    if (i == IMOVEL) { // o lugar vem do endereço do anúncio
+      const Imoveis::Imovel *q = imoveis && !semVenda ? imoveis->atual() : nullptr; Casa &c = casas[IMOVEL]; Portas::Porta &p = portas.p[std::size_t(vaga(i))]; c.ok = p.ok = q != nullptr; if (!q) continue;
+      c = {q->l.x, q->l.y, q->l.z, q->l.yaw, true, 0}; p = {tipo(i), c.x + std::sin(c.yaw) * 0.55f, c.y, c.z + std::cos(c.yaw) * 0.55f, c.yaw, minha(tipo(i)) ? "[E] minha casa: entrar ou garagem" : TEXTO[i], i, true, p.livre}; continue;
+    }
     if ((semVenda && i == A_VENDA) || (i == CENTRO && (semVenda || !centro.tem))) { portas.p[std::size_t(vaga(i))].ok = false; continue; }
     Casa &c = casas[std::size_t(i)]; const float a = 0.6f + float(i) * 2.f * PI / float(CASAS), r = ajuste.raio + ajuste.passoRaio * float((i * 2) % CASAS), alvoX = i == CENTRO ? centro.x : ax + std::sin(a) * r, alvoZ = i == CENTRO ? centro.z : az + std::cos(a) * r;
     if (!c.ok && !procurou && std::hypot(alvoX - px, alvoZ - pz) < 180.f && mapa.ready(alvoX, alvoZ)) {
       procurou = true; // uma por segundo: raios na parede, pela calçada, cada vez mais longe do ponto pedido
-      Parede::Lugar q = Parede::tentar(alvoX, alvoZ, c.tentativas++, 0.75f, mapa, g, phys); for (const Casa &o : casas) q.ok = q.ok && (!o.ok || std::hypot(o.x - q.x, o.z - q.z) > 18.f);
+      Parede::Lugar q = Parede::tentar(alvoX, alvoZ, c.tentativas++, 0.75f, mapa, g, phys); for (const Casa &o : casas) q.ok = q.ok && (!o.ok || &o == &casas[IMOVEL] || std::hypot(o.x - q.x, o.z - q.z) > 18.f);
       if (float cx, cz, r; !q.ok && c.tentativas > 24 && g.naCalcada(alvoX, alvoZ, 70.f, cx, cz, r)) q = {cx, mapa.height(cx, cz), cz, r, 0, true}; // bairro sem parede de frente para a rua: a porta fica na calçada
       if (q.ok) c = {q.x, q.y, q.z, q.yaw, true, c.tentativas};
     }
@@ -58,6 +62,14 @@ void Ambientes::desenharPortas(const Camera3D &cam, int semFolha) const {
 }
 
 bool Ambientes::porta(const Portas::Porta &p, Vivo &v) {
+  if (p.tipo == tipo(IMOVEL) && imoveis && imoveis->atual()) {
+    vendo = IMOVEL; if (!minha(p.tipo)) { painelImovel(v); return true; }
+    const Imoveis::Imovel &q = *imoveis->atual(); char t[200], b[72], n[32]; if (q.comprado) std::snprintf(t, sizeof t, "%s, %s. Casa própria.", q.rua.c_str(), q.bairro.c_str()); else std::snprintf(t, sizeof t, "%s, %s. Aluguel pago por mais %d dia(s).", q.rua.c_str(), q.bairro.c_str(), q.ate - imoveis->hoje);
+    v.painel.abrir(P_ENTRADA, "Minha casa", t); v.painel.botao(1, "Entrar"); v.painel.botao(2, "Garagem");
+    if (!q.comprado && q.aluguel > 0) { std::snprintf(b, sizeof b, "Pagar mais %d dias · %s", imoveis->diasAluguel, Imoveis::reais(q.aluguel, n, sizeof n)); v.painel.botao(3, b, v.dinheiro >= q.aluguel); }
+    if (!q.comprado && q.venda > 0) { std::snprintf(b, sizeof b, "Comprar · %s", Imoveis::reais(q.venda, n, sizeof n)); v.painel.botao(4, b, v.dinheiro >= q.venda); }
+    return true;
+  }
   if (p.tipo != tipo(A_VENDA) && p.tipo != tipo(CENTRO)) return false;
   vendo = p.tipo == tipo(CENTRO) ? CENTRO : A_VENDA; const bool noCentro = vendo == CENTRO;
   if (minha(p.tipo)) { v.painel.abrir(P_ENTRADA, noCentro ? "Meu apartamento" : "Minha casa", "Entre para dormir, comer e trocar de roupa, ou peça um veículo da garagem."); v.painel.botao(1, "Entrar"); v.painel.botao(2, "Garagem"); return true; }
@@ -66,7 +78,17 @@ bool Ambientes::porta(const Portas::Porta &p, Vivo &v) {
   std::snprintf(b, sizeof b, "Comprar · R$ %.0f", double(preco)); v.painel.botao(1, b, livre && v.dinheiro >= preco); v.painel.botao(2, "Visitar por dentro"); return true;
 }
 
-void Ambientes::entrou(Vivo &v) { sentou = false; if (minha(v.salas.tipo())) v.salas.renomear(v.salas.tipo() == tipo(CENTRO) ? "Meu apartamento" : "Minha casa"); }
+/** Anúncio da casa: endereço, tamanho e o preço pedido na data da consulta. */
+void Ambientes::painelImovel(Vivo &v) const {
+  const Imoveis::Imovel &q = *imoveis->atual(); char t[300], b[72], n[32], tem[32];
+  std::snprintf(t, sizeof t, "%s, %s.\n%d m², %d quarto(s). Preço pedido em %s.\nVocê tem %s.", q.rua.c_str(), q.bairro.c_str(), q.m2, q.quartos, imoveis->data.c_str(), Imoveis::reais(v.dinheiro, tem, sizeof tem));
+  v.painel.abrir(P_IMOVEL, q.venda > 0 && q.aluguel > 0 ? "Casa à venda ou para alugar" : q.venda > 0 ? "Casa à venda" : "Casa para alugar", t);
+  if (q.aluguel > 0) { std::snprintf(b, sizeof b, "Alugar por %d dias · %s", imoveis->diasAluguel, Imoveis::reais(q.aluguel, n, sizeof n)); v.painel.botao(1, b, v.dinheiro >= q.aluguel); }
+  if (q.venda > 0) { std::snprintf(b, sizeof b, "Comprar · %s", Imoveis::reais(q.venda, n, sizeof n)); v.painel.botao(2, b, v.dinheiro >= q.venda); }
+  v.painel.botao(3, "Visitar por dentro");
+}
+
+void Ambientes::entrou(Vivo &v) { sentou = false; if (v.salas.tipo() == tipo(IMOVEL) && imoveis && imoveis->atual()) { v.salas.renomear(minha(tipo(IMOVEL)) ? "Minha casa" : imoveis->atual()->rua.c_str()); return; } if (minha(v.salas.tipo())) v.salas.renomear(v.salas.tipo() == tipo(CENTRO) ? "Meu apartamento" : "Minha casa"); }
 bool Ambientes::camera(Camera3D &cam, const Salas &s) const {
   if (!sentou || !tv.ligada || s.de().telas.empty()) return false;
   const Planta::Tela &q = s.de().telas[0]; const float d = 1.55f; cam.position = {q.x + std::sin(q.yaw) * d, q.y + 0.06f, q.z + std::cos(q.yaw) * d}; cam.target = {q.x, q.y - 0.17f, q.z}; cam.fovy = 46.f; return true;
@@ -112,6 +134,11 @@ void Ambientes::escolha(int op, Vivo &v, int &entrarEm) {
     if (op == 1 && (v.dinheiro < preco || (noCentro && !centro.livre))) return; // o botão já fica apagado; a regra vale de qualquer jeito
     if (op == 1) { v.dinheiro -= preco; (noCentro ? centro.comprado : comprada) = true; v.salvar = true; v.avisar("A casa é sua! Aqui você dorme, salva e come de graça.", 6.f); v.noticias.anotar(Noticiario::CASA); }
     entrarEm = vaga(vendo);
+  } else if (d == P_IMOVEL || (d == P_ENTRADA && op >= 3)) { // casa anunciada: alugar, comprar, visitar
+    const Imoveis::Imovel *q = imoveis ? imoveis->atual() : nullptr; if (!q) return;
+    const bool aluga = d == P_IMOVEL ? op == 1 : op == 3, compra = d == P_IMOVEL ? op == 2 : op == 4; const float preco = aluga ? q->aluguel : compra ? q->venda : 0; if ((aluga || compra) && (preco <= 0 || v.dinheiro < preco)) return;
+    if (aluga) { imoveis->alugar(); char t[96]; std::snprintf(t, sizeof t, "Casa alugada até o dia %d. A chave é sua!", q->ate); v.avisar(t, 6.f); } else if (compra) { imoveis->comprar(); v.avisar("A casa é sua! Aqui você dorme, salva e come de graça.", 6.f); v.noticias.anotar(Noticiario::CASA); }
+    if (aluga || compra) { v.dinheiro -= preco; v.salvar = true; } if (d == P_IMOVEL) entrarEm = vaga(IMOVEL);
   } else if (d == P_ENTRADA) {
     if (op == 1) { entrarEm = vaga(vendo); return; }
     v.painel.abrir(P_GARAGEM, "Garagem", "Qual você quer na porta? Ele chega desamassado."); for (std::size_t i = 0; i < veiculo.size(); ++i) if (veiculo[i]) v.painel.botao(int(i) + 1, veiculo[i]);

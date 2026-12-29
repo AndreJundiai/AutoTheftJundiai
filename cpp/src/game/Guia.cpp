@@ -35,6 +35,19 @@ std::size_t converte(const char *s, std::size_t n, char *o, std::size_t cap, boo
 std::size_t Guia::semAcento(const char *s, std::size_t n, char *out, std::size_t cap) { return converte(s, n, out, cap, true); }
 std::size_t Guia::ascii(const char *s, std::size_t n, char *out, std::size_t cap) { return converte(s, n, out, cap, false); }
 
+std::size_t Guia::chaveRua(const char *s, char *out, std::size_t cap) {
+  static constexpr const char *FORA[] = {"rua", "r", "avenida", "av", "alameda", "al", "travessa", "tv", "rodovia", "rod", "estrada", "estr", "professor", "professora", "prof", "profa", "doutor", "doutora", "dr", "dra", "engenheiro", "eng"};
+  char b[128]; std::size_t n = semAcento(s, std::strlen(s), b, sizeof b), o = 0; bool corpo = false; if (!cap) return 0;
+  for (std::size_t i = 0; i < n;) { // palavra por palavra
+    while (i < n && (b[i] == ' ' || b[i] == '.')) ++i; const std::size_t a = i; while (i < n && b[i] != ' ' && b[i] != '.' && b[i] != ',' && b[i] != '-') ++i;
+    const std::size_t t = i - a; bool fora = t == 0; if (t && corpo && b[a] >= '0' && b[a] <= '9') break; // número da casa
+    if (!corpo) for (const char *f : FORA) fora = fora || (std::strlen(f) == t && std::strncmp(f, b + a, t) == 0);
+    if (!fora) { corpo = true; if (o + t + 2 > cap) break; if (o) out[o++] = ' '; std::memcpy(out + o, b + a, t); o += t; }
+    if (i < n && (b[i] == ',' || b[i] == '-')) break;
+  }
+  out[o] = 0; return o;
+}
+
 std::string Guia::semAcento(const std::string &s) {
   std::string o(s.size() + 1, '\0'); o.resize(converte(s.data(), s.size(), o.data(), o.size(), true)); return o;
 }
