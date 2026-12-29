@@ -1,4 +1,5 @@
 #include "game/Player.hpp"
+#include "physics/FiltroSala.hpp"
 #include "game/Salas.hpp"
 #include "render/Acessorios.hpp"
 #include "render/ModeloGltf.hpp"
@@ -128,9 +129,10 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   ch->SetLinearVelocity(v);
   // nas salas (embaixo da cidade) só o que é fixo segura o jogador: carro ou peça que caia do mapa até lá não o arrasta
   static const struct SoFixo final : JPH::ObjectLayerFilter { bool ShouldCollide(JPH::ObjectLayer l) const override { return l == Layer::STATIC; } } soFixo;
+  static const JPH::BodyFilter semFiltro;
   const JPH::DefaultObjectLayerFilter todos = phys.sys.GetDefaultLayerFilter(Layer::MOVING);
   ch->ExtendedUpdate(dt, Vec3(0, -a.gravidade, 0), upd, phys.sys.GetDefaultBroadPhaseLayerFilter(Layer::MOVING),
-                     emSala ? static_cast<const JPH::ObjectLayerFilter &>(soFixo) : static_cast<const JPH::ObjectLayerFilter &>(todos), {}, {}, phys.temp());
+                     emSala ? static_cast<const JPH::ObjectLayerFilter &>(soFixo) : sala && sala->onde != FiltroSala::RUA ? static_cast<const JPH::ObjectLayerFilter &>(*sala) : static_cast<const JPH::ObjectLayerFilter &>(todos), sala ? static_cast<const JPH::BodyFilter &>(*sala) : semFiltro, {}, phys.temp());
   vyMin = std::min(vyMin, v.GetY());
   speed = std::sqrt(vx * vx + vz * vz);
   // rumo: segue o comando (resposta imediata); sem comando, a velocidade que sobrou

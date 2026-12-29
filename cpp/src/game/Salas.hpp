@@ -1,7 +1,8 @@
 #pragma once
-#include "physics/Physics.hpp"
+#include "physics/FiltroSala.hpp"
 #include "render/Acessorios.hpp"
 #include "render/Multidao.hpp"
+#include "render/Passagem.hpp"
 #include "ui/Baloes.hpp"
 #include "world/Moldura.hpp"
 #include "world/Salas.hpp"
@@ -18,7 +19,16 @@ public:
   static constexpr int N = 56, MAX_NOS = Planta::MAX_NOS; static constexpr float FUNDO = 45.f; // m abaixo do chão da rua
   void criar(Multidao *m, const Shader &mundo);
   void descarregar(Physics &phys) { fechar(phys); }
-  bool ativa() const { return de().tipo != Planta::NENHUMA; }
+  /** O jogador está dentro de um ambiente? (uma sala no lugar real existe antes de ele entrar: ver `montada`) */
+  bool ativa() const { return montada() && (!noLugar_ || filtro.onde == FiltroSala::DENTRO); }
+  bool montada() const { return de().tipo != Planta::NENHUMA; }
+  /** A sala fica atrás da própria porta, no nível da rua: entra-se andando e a cidade continua. */
+  bool noLugar() const { return noLugar_; } bool cidadeVive() const { return noLugar_ || !montada(); }
+  FiltroSala filtro, filtroCam; Passagem vao;
+  void abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite);
+  /** Todo quadro: em que parte da passagem o jogador está. */
+  void passar(const Vector3 &p);
+  /** Ponto da sala (moldura) no mundo. */ Vector3 ponto(float u, float v, float y = 0) const { return vao.f.p(u, v, vao.y0 + y); }
   Planta::Tipo tipo() const { return de().tipo; }
   const Planta &de() const { return *pl; }
   /** Monta o ambiente embaixo de (x, y, z). Só com a tela preta. `limite`: quantas pessoas no máximo (aparelho fraco). */
@@ -53,6 +63,7 @@ public:
   /** Uma pessoa com o gesto pedido (o jogador usa a mesma tabela). `y`: sobe ou desce o corpo (joelhos). */
   static Multidao::Clipe pose(int gesto, Multidao &md, int i, float t, float &fase, float &y);
 private:
+  bool noLugar_ = false; void montar(Planta::Tipo t, const Moldura &f, float y, JPH::ObjectLayer camada, Physics &phys, int limite, bool comMorador); void onde(FiltroSala::Onde o) { filtro.onde = filtroCam.onde = o; }
   int cabem = N; bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt); bool morador(int i, float dt, float px, float pz);
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
   Planta planta; Mesh malha{}; JPH::BodyID corpo; Material mat{}; Multidao *md = nullptr; const Planta *pl = &planta; int id0 = 0;

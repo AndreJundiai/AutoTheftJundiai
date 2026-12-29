@@ -73,6 +73,7 @@ public:
   int gestoForcado = 0; float relogioGesto = 0; void gesto(int g) { gestoForcado = g; } // Gesto (world/Salas): o que faz parado durante o clipe forçado
   void contatos(const Physics &phys) const; // diagnóstico dos testes: escreve em que o jogador encosta
   Vector3 esteira{}; float turbo = 1.f; // esteira: o chão que se move embaixo dele (escada rolante), m/s; turbo: passo mais rápido por um tempo
+  const struct FiltroSala *sala = nullptr; // perto ou dentro de uma sala no lugar real: em que ele esbarra
   bool emSala = false; // dentro de igreja, hospital, casa ou terminal: só colide com o que é fixo
   int clipeForcado = -1; float faseForcada = 0, recuo = 0; // recuo: sentado, o corpo é desenhado `recuo` m atrás de onde os pés estão
   int clipeAtual() const { return clipe; }

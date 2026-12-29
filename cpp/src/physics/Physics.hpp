@@ -10,7 +10,7 @@
 
 // Camadas de colisão: estático (chão, prédios) e móvel (carro, personagem).
 // SOLTO: corpo que só bate no que está parado (pessoa arremessada, ai/Corpos). OBJETO: coisas da rua (world/Objetos): poste, árvore, placa.
-namespace Layer { constexpr JPH::ObjectLayer STATIC = 0, MOVING = 1, SOLTO = 2, OBJETO = 3, COUNT = 4; }
+namespace Layer { constexpr JPH::ObjectLayer STATIC = 0, MOVING = 1, SOLTO = 2, OBJETO = 3, SALA = 4 /* ambiente no lugar real: só o jogador e a câmera (FiltroSala) */, COUNT = 5; }
 
 /** Atrito do chão (asfalto, calçada, terra) com o pneu. O padrão do Jolt é 0,2: sabão. O mapa, a cidade de teste e --teste-fisica usam este mesmo. */
 inline constexpr float ATRITO_CHAO = 0.9f;

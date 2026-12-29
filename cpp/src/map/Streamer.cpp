@@ -5,6 +5,7 @@
 #include "rlgl.h"
 #include "core/AllocCounter.hpp"
 #include "core/Perfil.hpp"
+#include "physics/FiltroSala.hpp"
 #include "render/Frustum.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -118,7 +119,7 @@ void Streamer::integrar() {
     JPH::BodyCreationSettings chao(c.groundShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC);
     chao.mFriction = ATRITO_CHAO; // sem isto vale o 0,2 do Jolt: as rodas patinavam e o carro levava 3,5 s para chegar a 20 km/h
     if (c.groundShape) novo.ground = bi.CreateAndAddBody(chao, JPH::EActivation::DontActivate);
-    if (c.buildShape) novo.build = bi.CreateAndAddBody(JPH::BodyCreationSettings(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+    if (c.buildShape) { JPH::BodyCreationSettings pr(c.buildShape, JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC); pr.mUserData = FiltroSala::PREDIO; novo.build = bi.CreateAndAddBody(pr, JPH::EActivation::DontActivate); }
     etapa = Etapa::ENTRA;
     break;
   }

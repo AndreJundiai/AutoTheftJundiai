@@ -11,12 +11,30 @@ namespace { constexpr std::uint8_t SEM = 255; constexpr float ROLANTE = 0.87f; /
 void Salas::criar(Multidao *m, const Shader &mundo) { md = m; mat = LoadMaterialDefault(); mat.shader = mundo; }
 
 void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, int limite, bool comMorador) {
-  fechar(phys); Plantas::montar(t, px, py - FUNDO, pz, planta);
+  montar(t, Moldura{px, pz, 1, 0, 0, 1}, py - FUNDO, Layer::STATIC, phys, limite, comMorador);
+}
+
+void Salas::abrirNoLugar(Planta::Tipo t, const Moldura &f, float y, Physics &phys, int limite) {
+  montar(t, f, y, Layer::SALA, phys, limite, true); noLugar_ = true; onde(FiltroSala::RUA); filtroCam.soFixo = true;
+  const Planta::Vao &q = planta.vao; vao = Passagem{f, q.meia, y, y + q.alto};
+}
+
+void Salas::passar(const Vector3 &p) {
+  if (!noLugar_) return;
+  const Planta::Vao &q = planta.vao; const float u = vao.u(p), v = vao.v(p); constexpr float LADO = 2.5f, FRENTE = 5.f, FOLGA = 0.05f;
+  if (filtro.onde == FiltroSala::DENTRO) { if (v < -FOLGA || v > q.fundo + 1.f || std::fabs(u) > q.largo + 1.f) onde(FiltroSala::RUA); else return; }
+  const bool altura = std::fabs(p.y - vao.y0) < 2.5f;
+  if (filtro.onde == FiltroSala::PORTA && altura && v > 0 && v < 1.5f && std::fabs(u) < q.meia) onde(FiltroSala::DENTRO);
+  else onde(altura && std::fabs(u) < LADO && v > -FRENTE && v < 0.3f ? FiltroSala::PORTA : FiltroSala::RUA);
+}
+
+void Salas::montar(Planta::Tipo t, const Moldura &f, float y0, JPH::ObjectLayer camada, Physics &phys, int limite, bool comMorador) {
+  fechar(phys); Plantas::montar(t, f, y0, planta); vao.f = f;
   planta.m.indexar(); malha = planta.m.upload(); planta.m = MeshData{};
   JPH::VertexList V; JPH::IndexedTriangleList I; V.reserve(planta.cv.size() / 3); I.reserve(planta.ci.size() / 3);
   for (std::size_t i = 0; i + 2 < planta.cv.size(); i += 3) V.push_back(JPH::Float3(planta.cv[i], planta.cv[i + 1], planta.cv[i + 2]));
   for (std::size_t i = 0; i + 2 < planta.ci.size(); i += 3) I.push_back(JPH::IndexedTriangle(planta.ci[i], planta.ci[i + 1], planta.ci[i + 2], 0));
-  if (auto r = JPH::MeshShapeSettings(V, I).Create(); r.IsValid()) corpo = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
+  if (auto r = JPH::MeshShapeSettings(V, I).Create(); r.IsValid()) corpo = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3::sZero(), JPH::Quat::sIdentity(), JPH::EMotionType::Static, camada), JPH::EActivation::DontActivate);
   planta.cv = {}; planta.ci = {}; id0 = 0;
   // gente: primeiro quem trabalha, depois o público até o limite do aparelho
   cabem = std::min(limite, int(N)); ocupado.fill(false); act.fill(false); gesto.fill(0); const int medico = md ? md->indice("tipo_medico") : -1, enfermeira = md ? md->indice("tipo_enfermeira") : -1; int q = 0;
@@ -29,10 +47,10 @@ void Salas::abrir(Planta::Tipo t, float px, float py, float pz, Physics &phys, i
 }
 
 void Salas::fechar(Physics &phys) {
-  if (!ativa()) return;
+  if (!montada()) return;
   if (malha.vertexCount) UnloadMesh(malha); malha = Mesh{};
   if (!corpo.IsInvalid()) { phys.bodies().RemoveBody(corpo); phys.bodies().DestroyBody(corpo); corpo = JPH::BodyID(); }
-  planta = Planta{}; act.fill(false); baloes.limpar(); if (md) md->esquecer();
+  noLugar_ = false; onde(FiltroSala::RUA); planta = Planta{}; act.fill(false); baloes.limpar(); if (md) md->esquecer();
 }
 
 void Salas::habitar(const Planta *p, int limite) {
@@ -55,14 +73,15 @@ void Salas::mandar(int i, int p) { const auto k = std::size_t(i); if (posto[k] >
 /** Um passo do caminho: nó a nó e, no fim, até o lugar. true = chegou. */
 bool Salas::andar(int i, float dt, float vel, float px, float pz) {
   const auto k = std::size_t(i); const Planta::Posto &g = pl->postos[std::size_t(posto[k])]; float ax = g.x, az = g.z; const bool ultimo = estado[k] == CHEGA;
-  if (!ultimo) { const auto &q = pl->nos[std::size_t(no[k])]; ax = q.x; az = q.z; if (papel[k] == Papel::FIEL && std::fabs(x[k] - q.x) > 0.25f && std::fabs(z[k] - q.z) > 0.15f) ax = x[k]; } // entre as cadeiras: primeiro sai da fila, depois anda ao longo dela
-  else if (papel[k] == Papel::FIEL && g.no >= 0 && std::fabs(x[k] - g.x) > 0.15f) az = pl->nos[std::size_t(g.no)].z;
+  const Moldura &m = vao.f; const auto aoLado = [&m](float a, float b) { return a * m.ex + b * m.ez; }; const auto aoFundo = [&m](float a, float b) { return a * m.ix + b * m.iz; }; // a sala pode estar virada para qualquer lado
+  if (!ultimo) { const auto &q = pl->nos[std::size_t(no[k])]; ax = q.x; az = q.z; if (papel[k] == Papel::FIEL && std::fabs(aoLado(q.x - x[k], q.z - z[k])) > 0.25f) if (const float a = aoFundo(q.x - x[k], q.z - z[k]); std::fabs(a) > 0.15f) { ax = x[k] + m.ix * a; az = z[k] + m.iz * a; } } // entre as cadeiras: primeiro sai da fila, depois anda ao longo dela
+  else if (papel[k] == Papel::FIEL && g.no >= 0 && std::fabs(aoLado(g.x - x[k], g.z - z[k])) > 0.15f) { const auto &q = pl->nos[std::size_t(g.no)]; const float a = aoFundo(q.x - g.x, q.z - g.z); ax = g.x + m.ix * a; az = g.z + m.iz * a; }
   const float dx = ax - x[k], dz = az - z[k], d = std::hypot(dx, dz);
   if (pl != &planta) { const float ay = ultimo ? pl->nos[std::size_t(std::max<int>(g.no, 0))].y : pl->nos[std::size_t(no[k])].y, sobe = ay - y[k]; rola[k] = !ultimo && std::fabs(sobe) > 0.03f && d > 0.02f; // na rampa a altura acompanha o caminho
     if (rola[k]) { vel = ROLANTE; y[k] += sobe * std::min(1.f, vel * dt / d); } else if (d < 0.6f) y[k] = ay; }
   if (d < 0.12f || d < vel * dt) {
-    if (ultimo && std::fabs(ax - g.x) + std::fabs(az - g.z) > 0.05f) { x[k] = ax; return false; }
-    if (!ultimo && ax != pl->nos[std::size_t(no[k])].x) { z[k] = az; return false; }
+    if (ultimo && std::fabs(ax - g.x) + std::fabs(az - g.z) > 0.05f) { x[k] = ax; z[k] = az; return false; }
+    if (!ultimo && (ax != pl->nos[std::size_t(no[k])].x || az != pl->nos[std::size_t(no[k])].z)) { x[k] = ax; z[k] = az; return false; }
     if (ultimo) { x[k] = g.x; z[k] = g.z; yaw[k] = girar(yaw[k], g.yaw, 10.f * dt); return true; }
     if (no[k] == fim[k]) { estado[k] = CHEGA; return false; }
     const std::uint8_t s = pl->prox[std::size_t(no[k] * MAX_NOS + fim[k])]; if (s == SEM) { estado[k] = CHEGA; return false; } no[k] = s; return false;
@@ -96,7 +115,7 @@ void Salas::ambulancia(float dt) {
 }
 
 void Salas::update(float dt, float px, float pz) {
-  if (!ativa()) return;
+  if (!montada()) return;
   tempo += dt; baloes.update(dt); ambulancia(dt); if (tosseEm > 0) tosseEm -= dt;
   const bool hosp = pl->tipo == Planta::HOSPITAL;
   for (int i = 0; i < N; ++i) {
@@ -158,7 +177,7 @@ void Salas::escrever(const Font &fonte, const Planta::Placa &p) {
   rlPushMatrix(); rlTranslatef(p.x, p.y, p.z); rlRotatef(p.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, p.texto, {-m.x * 0.5f, -m.y * 0.5f}, t, 0, p.cor); rlPopMatrix();
 }
 void Salas::desenhar(const Camera3D &cam, const Font &fonte, const Texture2D *tela) const {
-  if (!ativa()) return;
+  if (!montada()) return;
   if (malha.vertexCount) DrawMesh(malha, mat, MatrixIdentity());
   if (!md || !md->pronto()) return;
   const Vector3 fr = Vector3Normalize(Vector3Subtract(cam.target, cam.position));

@@ -5,6 +5,7 @@
 #include "game/Parede.hpp"
 #include "game/CarModels.hpp"
 #include "render/Hud.hpp"
+#include "world/Moldura.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -36,6 +37,10 @@ public:
   void rua(float dt, float px, float pz, int dia, float hora); void desenharRua(const Camera3D &cam, const Font &f, const Material &carro);
   // dentro
   void entrou(Vivo &v); void saiu(Vivo &v);
+  /** A sala foi montada atrás da porta (chega a gente) ou desmontada (o som para). */ void montou(Vivo &v); void desmontou(Vivo &v);
+  /** Moldura da sala: porta em (0, 0), v para dentro do prédio. */
+  Moldura moldura() const { const float s = std::sin(l.yaw), c = std::cos(l.yaw); return {l.x, l.z, -c, s, -s, -c}; } float piso() const { return l.y + 0.05f; }
+  float aberta = 0; // porta de vidro que corre: 0 fechada, 1 aberta
   bool acao(int a, Vivo &v); void escolha(int op, Vivo &v);
   void update(float dt, FrameInput &in, Vivo &v);
   void telao(float dt, const Hud::Fontes &f, const Vivo &v);
@@ -50,7 +55,7 @@ private:
   bool noDia(const Horario &h, int dia) const { return h.dias >> unsigned((dia - 1) % 7) & 1u; }
   void gestos(Vivo &v); void falar(Vivo &v, int et, float dt); void lotar(Vivo &v, int quantos); bool chamarFiel(Vivo &v, bool naPorta);
   std::string nm = "Igreja", local, av, pasta; std::vector<std::string> busca, letras; std::vector<Horario> cultos; std::array<std::vector<std::string>, 6> falas; std::vector<int> ofertas; float hChegada = 0.75f, kLouvor = 0.45f, kOracao = 0.2f;
-  Parede::Lugar l; int tentativas = 0; float esperou = 0; bool procurou = false; JPH::BodyID corpos; Mesh fachada{}; Material mat{}; Multidao *md = nullptr;
+  Parede::Lugar l; int tentativas = 0; float esperou = 0; bool procurou = false; JPH::BodyID corpos; Mesh fachada{}, folha{}; float tVolume = 0; Material mat{}; Multidao *md = nullptr;
   std::array<float, DE_FORA> fx{}, fz{}, fyaw{}, ff{}; std::array<int, DE_FORA> fm{}; std::array<bool, DE_FORA> fa{}; float tFora = 0; int nFora = 0; bool perto = false;
   RenderTexture2D tela{}; float tTela = 0; Tocador som, voz; int faixa = -1, gesto = 0, fala = 0, etapaAntes = -1; float tFala = 0, tChega = 0, tGesto = 0, tempo = 0; mutable char txt[96] = "";
 };

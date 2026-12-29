@@ -24,7 +24,7 @@ void sofa(Mestre &q, float u, float v, float du, float dv, int n, Color c) {
 void tv(Mestre &q, float u, float v, float du, float dv, Color movel) {
   const bool aU = dv != 0; const auto cx = [&](float a, float b, float ha, float hb, float y0, float y1, Color k, bool col) { aU ? q.o.caixa(u + a, v + b * dv, ha, hb, y0, y1, k, col) : q.o.caixa(u + b * du, v + a, hb, ha, y0, y1, k, col); };
   cx(0, 0.22f, 0.9f, 0.2f, 0, 0.5f, movel, true); cx(0, 0.43f, 0.42f, 0.01f, 0.1f, 0.4f, escurecer(movel, 0.8f), false); cx(0, 0.12f, 0.66f, 0.03f, 0.62f, 1.40f, Color{18, 20, 24, 255}, false); cx(0, 0.14f, 0.12f, 0.08f, 0.5f, 0.64f, Color{18, 20, 24, 255}, false);
-  q.p.telas.push_back({q.X(aU ? u : u + 0.156f * du), q.o.y0 + 1.01f, q.Z(aU ? v + 0.156f * dv : v), q.f.yaw(du, dv), 1.24f, 0.70f});
+  const Vector3 te = q.f.p(aU ? u : u + 0.156f * du, aU ? v + 0.156f * dv : v, q.o.y0 + 1.01f); q.p.telas.push_back({te.x, te.y, te.z, q.f.yaw(du, dv), 1.24f, 0.70f});
   q.acao(AcaoSala::TV, aU ? u : u + 1.3f * du, aU ? v + 1.3f * dv : v, 1.35f, "[E] televisão");
 }
 void mesaJantar(Mestre &q, float u, float v, int lugares, Color movel, Color c) {
@@ -69,7 +69,7 @@ void estante(Mestre &q, float u, float v, float larg, float dv, const Estilo &e)
   q.o.caixa(u, v + dv * 0.15f, larg * 0.5f, 0.15f, 0, 1.95f, e.movel, true); int k = 0;
   for (const float y : {0.2f, 0.62f, 1.04f, 1.46f}) for (float a = -larg * 0.5f + 0.1f; a < larg * 0.5f - 0.1f; a += 0.085f, ++k) if (k % 7 != 5) q.o.caixa(u + a, v + dv * 0.302f, 0.035f, 0.012f, y, y + 0.2f + 0.02f * float(k % 5), Color{(unsigned char)(90 + k * 47 % 150), (unsigned char)(70 + k * 29 % 120), (unsigned char)(60 + k * 71 % 130), 255});
 }
-void portaDaRua(Mestre &q, float u, const Estilo &e) { q.o.caixa(u, 0, 0.55f, 0.05f, 0, 2.15f, e.movel, true); q.o.caixa(u + 0.42f, 0.07f, 0.03f, 0.03f, 1.0f, 1.08f, Color{214, 178, 90, 255}); q.acao(AcaoSala::SAIR, u, 0.8f, 1.3f, "[E] sair da casa"); q.p.entrada = {q.X(u), q.o.y0 + 0.1f, q.Z(1.9f)}; q.p.entradaYaw = q.f.yaw(0, 1); }
+void portaDaRua(Mestre &q, float u, const Estilo &e) { q.o.caixa(u, 0, 0.55f, 0.05f, 0, 2.15f, e.movel, true); q.o.caixa(u + 0.42f, 0.07f, 0.03f, 0.03f, 1.0f, 1.08f, Color{214, 178, 90, 255}); q.acao(AcaoSala::SAIR, u, 0.8f, 1.3f, "[E] sair da casa"); q.p.entrada = q.f.p(u, 1.9f, q.o.y0 + 0.1f); q.p.entradaYaw = q.f.yaw(0, 1); }
 
 /** 1: quatro cômodos em cruz (sala e cozinha na frente, quarto e banheiro atrás). */
 void casa1(Mestre &q, const Estilo &e, float s) { // s = −1 espelha

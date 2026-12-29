@@ -17,7 +17,7 @@ void Plantas::igreja(Mestre &q) {
   q.chao(-L, L, 0, V1, piso, Color{240, 236, 228, 255}); q.juntas(-L, L, 0, V1, 1.5f, Color{170, 158, 142, 255}); q.chao(-L, L, V1, V2, carpete, teto, ALTO);
   q.parede(-L, 0, L, 0, par, faixa, {L}, Mestre::ALT, 2.0f); q.parede(-L, 0, -L, V1, par, faixa); q.parede(L, 0, L, V1, par, faixa); q.parede(-L, V1, L, V1, par, faixa, {L}, ALTO, 2.6f);
   q.parede(-L, V1, -L, V2, Color{196, 188, 178, 255}, faixa, {}, ALTO); q.parede(L, V1, L, V2, Color{196, 188, 178, 255}, faixa, {}, ALTO); q.parede(-L, V2, L, V2, escura, escura, {}, ALTO);
-  o.caixa(0, 0, 1.0f, 0.05f, 0, Mestre::PORTA_H, Color{140, 176, 186, 255}, true); o.caixa(0, 0.06f, 0.015f, 0.02f, 0, Mestre::PORTA_H, Mestre::BRANCO);
+  p.vao = {1.0f, Mestre::PORTA_H, L, V2, ALTO}; // a porta de vidro que corre é da fachada (game/Culto)
   q.lampadas(-L, L, 0, V1, 3.4f); q.lampadas(-L, L, V1, VP, 5.2f, ALTO);
   for (int k = 0; k < 5; ++k) for (const float s : {-1.f, 1.f}) o.caixa(s * (L - 0.12f), V1 + 1.8f + float(k) * 3.3f, 0.06f, 0.5f, 0.4f, 4.6f, madeira); // painéis de madeira
   // recepção: balcão de boas-vindas, café, caixa de ofertas
@@ -26,7 +26,6 @@ void Plantas::igreja(Mestre &q) {
   o.caixa(3.2f, V1 - 0.4f, 0.26f, 0.2f, 0, 1.1f, madeira, true); o.caixa(3.2f, V1 - 0.4f, 0.1f, 0.015f, 1.1f, 1.105f, preto); q.placa(3.2f, V1 - 0.62f, 0.8f, 0, -1, 0.13f, Mestre::BRANCO, "OFERTAS"); q.acao(AcaoSala::OFERTAR, 3.2f, V1 - 1.2f, 1.1f, "[E] ofertar (se quiser)");
   q.placa(0, V1 - 0.09f, 2.6f, 0, -1, 0.26f, faixa, "Lugar de adoração. Respeite."); q.vaso(-L + 0.5f, 0.6f); q.vaso(L - 0.5f, 0.6f); q.vaso(-2.0f, V1 - 0.4f);
   for (const float v : {1.8f, 3.0f, 4.2f}) q.cadeira(L - 0.45f, v, -1, 0, madeira);
-  q.acao(AcaoSala::SAIR, 0, 0.9f, 1.4f, "[E] sair da igreja");
   // caminhos: porta → recepção → corredor do meio, uma parada por fileira
   const int nP = q.no(0, 1.2f), nR = q.no(0, 4.6f), nB = q.no(-4.2f, 4.6f), nD = q.no(0, 7.9f); q.liga(nP, nR); q.liga(nR, nB); q.liga(nR, nD); int ant = nD;
   q.posto(Papel::PORTA_IGREJA, Planta::EM_PE, 0, 0.9f, 0, 1, nP);
@@ -41,7 +40,7 @@ void Plantas::igreja(Mestre &q) {
   for (const float s : {-1.f, 1.f}) q.sofa(s * 1.7f, V0 + PASSO * 2.f, 0, 1, "[E] sentar"); // guardados para o jogador
   // palco
   o.caixa(0, (VP + V2) * 0.5f, L - 0.1f, (V2 - VP) * 0.5f, 0, PALCO, Color{96, 74, 54, 255}, true); o.caixa(0, VP - 0.18f, 2.2f, 0.18f, 0, PALCO * 0.5f, Color{120, 94, 68, 255}, true); o.caixa(0, VP, L - 0.1f, 0.02f, PALCO - 0.05f, PALCO + 0.01f, faixa);
-  p.telas.push_back({q.X(0), o.y0 + 3.55f, q.Z(V2 - 0.2f), q.f.yaw(0, -1), 5.4f, 3.04f}); o.caixa(0, V2 - 0.12f, 2.8f, 0.05f, 1.95f, 5.15f, preto);
+  const Vector3 te = q.f.p(0, V2 - 0.2f, o.y0 + 3.55f); p.telas.push_back({te.x, te.y, te.z, q.f.yaw(0, -1), 5.4f, 3.04f}); o.caixa(0, V2 - 0.12f, 2.8f, 0.05f, 1.95f, 5.15f, preto);
   for (const float s : {-1.f, 1.f}) { // cruz de luz de cada lado, caixas de som e refletores
     p.m.mat = Mat::LUZ_INTERIOR; const float u = s * 5.2f; o.faceV(V2 - 0.1f, -1, u - 0.09f, u + 0.09f, 1.7f, 4.6f, Color{255, 232, 184, 255}); o.faceV(V2 - 0.1f, -1, u - 0.8f, u + 0.8f, 3.55f, 3.73f, Color{255, 232, 184, 255}); p.m.mat = Mat::INTERIOR;
     o.caixa(s * 7.9f, VP + 0.8f, 0.4f, 0.4f, PALCO, 2.6f, preto, true); for (const float y : {1.0f, 1.7f, 2.25f}) o.caixa(s * 7.9f, VP + 0.38f, 0.26f, 0.02f, y, y + 0.42f, Color{52, 54, 60, 255});
@@ -61,5 +60,5 @@ void Plantas::igreja(Mestre &q) {
   q.posto(Papel::TECLADO, Planta::EM_PE, 4.4f, VP + 2.95f, 0, -1, -1, Y); q.posto(Papel::BATERIA, Planta::SENTADO, du, dv + 0.4f, 0, -1, -1, Y); q.posto(Papel::PREGADOR, Planta::EM_PE, 0, VP + 1.55f, 0, -1, -1, Y);
   // altar: orar e louvar, sempre por escolha
   o.caixa(-3.6f, VP - 1.3f, 1.3f, 0.34f, 0, 0.14f, Color{120, 60, 66, 255}); q.posto(Papel::ALTAR, Planta::EM_PE, -3.6f, VP - 2.0f, 0, 1, -1); q.acao(AcaoSala::ORAR, -3.6f, VP - 1.9f, 1.3f, "[E] ajoelhar e orar"); q.acao(AcaoSala::LOUVAR, 3.4f, VP - 1.9f, 1.3f, "[E] levantar as mãos e louvar");
-  p.entrada = {q.X(0), o.y0 + 0.1f, q.Z(1.7f)}; p.entradaYaw = q.f.yaw(0, 1);
+  p.entrada = q.f.p(0, 1.7f, o.y0 + 0.1f); p.entradaYaw = q.f.yaw(0, 1);
 }

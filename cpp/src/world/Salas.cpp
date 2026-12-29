@@ -87,12 +87,12 @@ void hospital(Mestre &q) {
   for (const float v : {15.4f, 21.6f}) { o.caixa(-C + 0.35f, v, 0.2f, 0.7f, 0.4f, 0.46f, verde, true); o.caixa(-C + 0.35f, v, 0.03f, 0.6f, 0, 0.4f, FERRO); } q.posto(Papel::ESPERA, Planta::SENTADO, -C + 0.38f, 15.2f, 1, 0, -1);
   q.posto(Papel::ANDARILHO, Planta::EM_PE, 0.6f, 24.8f, 0, -1, nC5); q.posto(Papel::ANDARILHO, Planta::EM_PE, 0.8f, 9.6f, 0, 1, nC0); q.posto(Papel::ANDARILHO, Planta::EM_PE, 2.0f, 6.4f, 0, -1, nRec);
   for (const auto r : {Papel::MEDICO, Papel::MEDICO, Papel::ENFERMEIRA, Papel::ENFERMEIRA, Papel::ENFERMEIRA}) q.posto(std::uint8_t(r), Planta::EM_PE, 0, 11.f + 2.f * float(p.postos.size() % 5), 0, 1, nC2);
-  p.entrada = {q.X(0), o.y0 + 0.1f, q.Z(1.6f)}; p.entradaYaw = q.f.yaw(0, 1);
+  p.entrada = q.f.p(0, 1.6f, o.y0 + 0.1f); p.entradaYaw = q.f.yaw(0, 1);
 }
 }
 
-void Plantas::montar(Planta::Tipo tipo, float x, float y, float z, Planta &p) {
-  p = Planta{}; p.tipo = tipo; Mestre q(p, x, y, z);
+void Plantas::montar(Planta::Tipo tipo, const Moldura &f, float y, Planta &p) {
+  p = Planta{}; p.tipo = tipo; Mestre q(p, f, y);
   switch (tipo) {
   case Planta::HOSPITAL: hospital(q); break;
   case Planta::CASA1: case Planta::CASA2: case Planta::CASA3: case Planta::CASA4: case Planta::CASA5: Plantas::casa(q, int(tipo) - Planta::CASA1); break;

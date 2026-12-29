@@ -27,7 +27,7 @@ void Plantas::terminal(Mestre &q) {
   for (int k = 0; k < 3; ++k) { const float u = -10.6f + float(k) * 3.0f; o.caixa(u, 8.2f, 0.95f, 0.32f, 0, 1.08f, balcao, true); o.caixa(u, 8.2f, 1.0f, 0.38f, 1.08f, 1.13f, Mestre::BRANCO); o.caixa(u - 0.4f, 8.25f, 0.2f, 0.03f, 1.13f, 1.5f, preto); o.caixa(u + 1.32f, 8.15f, 0.3f, 0.4f, 0, 0.32f, metal, true); o.caixa(u + 1.32f, 8.15f, 0.28f, 0.38f, 0.32f, 0.35f, preto);
     q.placa(u, V1 - 0.09f, 2.75f, 0, -1, 0.3f, faixa, k == 0 ? "CHECK-IN 1" : k == 1 ? "CHECK-IN 2" : "CHECK-IN 3"); for (const float s : {-0.75f, 0.75f}) { for (const float v : {3.4f, 4.9f, 6.4f}) o.caixa(u + s, v, 0.03f, 0.03f, 0, 0.95f, metal, true); o.caixa(u + s, 4.9f, 0.01f, 1.5f, 0.82f, 0.9f, faixa); } }
   // painel de voos em cima da passagem, loja e lanchonete
-  p.telas.push_back({q.X(0), o.y0 + 3.28f, q.Z(V1 - 0.18f), q.f.yaw(0, -1), 4.4f, 1.9f}); o.caixa(0, V1 - 0.12f, 2.28f, 0.05f, 2.25f, 4.3f, preto);
+  const Vector3 te = q.f.p(0, V1 - 0.18f, o.y0 + 3.28f); p.telas.push_back({te.x, te.y, te.z, q.f.yaw(0, -1), 4.4f, 1.9f}); o.caixa(0, V1 - 0.12f, 2.28f, 0.05f, 2.25f, 4.3f, preto);
   o.caixa(8.6f, 8.0f, 1.7f, 0.32f, 0, 1.0f, madeira, true); o.caixa(8.6f, 8.0f, 1.76f, 0.38f, 1.0f, 1.05f, Mestre::BRANCO); q.placa(8.6f, V1 - 0.09f, 3.1f, 0, -1, 0.34f, Color{196, 84, 60, 255}, "LOJA DA TERRA DA UVA");
   constexpr Color PROD[6] = {{146, 62, 128, 255}, {232, 176, 60, 255}, {70, 140, 96, 255}, {206, 84, 70, 255}, {88, 128, 190, 255}, {238, 228, 206, 255}};
   for (int r = 0; r < 3; ++r) { o.caixa(8.6f, V1 - 0.25f, 2.3f, 0.16f, 0.85f + float(r) * 0.55f, 0.89f + float(r) * 0.55f, madeira); for (int k = 0; k < 13; ++k) o.caixa(6.5f + float(k) * 0.35f, V1 - 0.27f, 0.09f, 0.09f, 0.89f + float(r) * 0.55f, 1.1f + float(r) * 0.55f + 0.05f * float((k * 7 + r) % 3), PROD[(k * 5 + r * 3) % 6]); }
@@ -64,5 +64,5 @@ void Plantas::terminal(Mestre &q) {
   q.acao(AcaoSala::SAIR, 0, 0.9f, 1.5f, "[E] sair do aeroporto"); q.acao(AcaoSala::CHECKIN, -7.6f, 7.1f, 1.3f, "[E] comprar passagem"); q.acao(AcaoSala::CHECKIN, -4.6f, 7.1f, 1.3f, "[E] comprar passagem"); q.acao(AcaoSala::CHECKIN, -10.6f, 7.1f, 1.3f, "[E] comprar passagem");
   q.acao(AcaoSala::RAIOX, 0.6f, 10.9f, 0.95f, "[E] passar pelo raio-X"); q.acao(AcaoSala::PORTAO, 1.0f, V3 - 1.4f, 1.7f, "[E] embarcar"); q.acao(AcaoSala::PORTAO, 10.6f, V3 - 1.4f, 1.7f, "[E] embarcar"); q.acao(AcaoSala::LANCHE, 11.5f, 3.f, 1.3f, "[E] pedir um lanche"); q.acao(AcaoSala::LANCHE, 12.1f, 20.f, 1.3f, "[E] pedir um café"); q.acao(AcaoSala::LOJA, 9.4f, 7.1f, 1.2f, "[E] ver a loja");
   q.acao(AcaoSala::EMPREGO, -11.9f, 12.4f, 1.3f, "[E] ver os trabalhos do aeroporto"); q.acao(AcaoSala::PEGAR, -8.6f, 13.2f, 1.3f, "[E] pegar uma mala"); q.acao(AcaoSala::PEGAR, -8.6f, 22.9f, 1.3f, "[E] pegar uma mala");
-  p.entrada = {q.X(0), o.y0 + 0.1f, q.Z(1.3f)}; p.entradaYaw = q.f.yaw(0, 1);
+  p.entrada = q.f.p(0, 1.3f, o.y0 + 0.1f); p.entradaYaw = q.f.yaw(0, 1);
 }

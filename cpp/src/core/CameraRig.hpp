@@ -22,7 +22,7 @@ struct CameraRig {
   float zoom = 1.f;     // roda do mouse: 0,6 a 1,8 × a distância
   float olharLado = 0, olharCima = 0; // de dentro: para onde a cabeça está virada (volta sozinha)
   float tremor = 0;     // m: sacode na batida e some sozinho
-  float tSac = 0;
+  float tSac = 0; const struct FiltroSala *sala = nullptr; // jogador perto ou dentro de uma sala no lugar real
   float solta = 99.f;   // m: até onde a câmera pode recuar; encurta na hora e volta devagar
   float recuo = 0, vAntes = 0; // m: arrancada deixa a câmera para trás, freada a traz para perto
   float ocioso = 0;     // segundos sem mexer na câmera
@@ -30,9 +30,9 @@ struct CameraRig {
   /** Começa olhando na direção `yaw0` (lê ATJ_CAMERA). */
   void iniciar(float yaw0);
   /** Quanto dá para ir de `de` até `ate` (0..1) sem bater no que é estático (prédio, muro, chão). */
-  static float livre(const Physics &phys, Vector3 de, Vector3 ate);
+  static float livre(const Physics &phys, Vector3 de, Vector3 ate, const struct FiltroSala *sala = nullptr);
   /** O mesmo com uma esfera de `raio` m: a quina da tela também não atravessa a parede. */
-  static float livreEsfera(const Physics &phys, Vector3 de, Vector3 ate, float raio);
+  static float livreEsfera(const Physics &phys, Vector3 de, Vector3 ate, float raio, const struct FiltroSala *sala = nullptr);
   void trocarModo() { modo = (modo + 1) % N_MODOS; }
   void aproximar(float passos) { zoom = zoom - passos * 0.1f < 0.6f ? 0.6f : zoom - passos * 0.1f > 1.8f ? 1.8f : zoom - passos * 0.1f; }
   /** De dentro do carro: `banco` = matriz do quadril do motorista. */

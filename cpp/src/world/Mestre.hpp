@@ -11,7 +11,6 @@ struct Mestre {
   Mestre(Planta &pl, float x, float y, float z) : p(pl), f{x, z, 1, 0, 0, 1}, o{pl.m, pl.cv, pl.ci, f, y} { p.m.mat = Mat::INTERIOR; }
   /** Planta virada para qualquer lado (dentro de um prédio do mapa). */
   Mestre(Planta &pl, const Moldura &m, float y) : p(pl), f(m), o{pl.m, pl.cv, pl.ci, f, y} { p.m.mat = Mat::INTERIOR; }
-  float X(float u) const { return f.ox + u; } float Z(float v) const { return f.oz + v; }
   /** Piso e teto de um cômodo. */
   void chao(float u0, float u1, float v0, float v1, Color piso, Color teto, float alt = ALT) {
     const float y = o.y0, cu = (u0 + u1) * 0.5f, cv = (v0 + v1) * 0.5f;

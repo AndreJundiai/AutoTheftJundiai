@@ -30,14 +30,17 @@ void Culto::criar(const Shader &mundo, Multidao *m) {
   md = m; mat = LoadMaterialDefault(); mat.shader = mundo; tela = LoadRenderTexture(480, 270); SetTextureFilter(tela.texture, TEXTURE_FILTER_BILINEAR);
   // fachada encostada no prédio: colunas claras, painel escuro com a cruz, portas de vidro, marquise e balizas que seguram os carros; frente para +z
   MeshData q; q.mat = Mat::LISO; q.param = -1; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1}; Obra o{q, cv, ci, f, 0}; const Color claro{236, 230, 218, 255}, escuro{52, 56, 70, 255}, vidro{120, 168, 188, 255}, madeira{158, 112, 70, 255};
-  o.caixa(0, 0.10f, 4.4f, 0.12f, -0.4f, 6.4f, claro); o.caixa(0, 0.20f, 2.9f, 0.06f, 2.9f, 6.0f, escuro); for (const float s : {-4.2f, -2.95f, 2.95f, 4.2f}) o.caixa(s, 0.26f, 0.17f, 0.2f, -0.4f, 6.55f, madeira);
+  // o vão da porta (2,0 × 2,15 m) é vazado: por ele se vê a igreja de verdade (render/Passagem)
+  for (const float s : {-2.7f, 2.7f}) o.caixa(s, 0.10f, 1.7f, 0.12f, -0.4f, 6.4f, claro); o.caixa(0, 0.10f, 1.0f, 0.12f, 2.15f, 6.4f, claro); o.caixa(0, 0.10f, 1.0f, 0.12f, -0.4f, 0.05f, claro);
+  o.caixa(0, 0.20f, 2.9f, 0.06f, 2.9f, 6.0f, escuro); for (const float s : {-4.2f, -2.95f, 2.95f, 4.2f}) o.caixa(s, 0.26f, 0.17f, 0.2f, -0.4f, 6.55f, madeira);
   o.caixa(0, 0.27f, 0.09f, 0.04f, 3.7f, 5.8f, Color{255, 240, 206, 255}); o.caixa(0, 0.27f, 0.62f, 0.04f, 4.95f, 5.13f, Color{255, 240, 206, 255});
-  for (const float s : {-0.75f, 0.75f}) { o.caixa(s, 0.22f, 0.7f, 0.05f, 0, 2.35f, vidro); o.caixa(s * 0.25f, 0.3f, 0.02f, 0.03f, 0.9f, 1.4f, claro); } o.caixa(0, 0.24f, 1.52f, 0.05f, 2.35f, 2.45f, madeira); for (const float s : {-1.5f, 1.5f}) o.caixa(s, 0.24f, 0.05f, 0.05f, 0, 2.4f, madeira);
+  o.caixa(0, 0.24f, 2.1f, 0.05f, 2.35f, 2.45f, madeira); o.caixa(0, 0.24f, 1.5f, 0.04f, 2.15f, 2.35f, vidro); for (const float s : {-1.04f, 1.04f}) o.caixa(s, 0.24f, 0.04f, 0.05f, 0, 2.35f, madeira);
   o.caixa(0, 0.75f, 2.9f, 0.6f, 2.72f, 2.86f, escuro); o.caixa(0, 0.55f, 2.6f, 0.5f, -0.3f, 0.05f, Color{180, 172, 160, 255});
   for (const float s : {-3.6f, 3.6f}) { o.caixa(s, 0.75f, 0.42f, 0.3f, -0.3f, 0.5f, madeira); for (int k = 0; k < 5; ++k) o.caixa(s - 0.3f + 0.15f * float(k), 0.75f, 0.12f, 0.16f, 0.5f, 0.85f + 0.1f * float(k % 2), Color{70, (unsigned char)(122 + 8 * k), 66, 255}); }
   q.indexar(); fachada = q.upload();
+  MeshData w; w.mat = Mat::LISO; w.param = -1; Obra b{w, cv, ci, f, 0}; b.caixa(0, 0.32f, 0.49f, 0.02f, 0.05f, 2.2f, vidro); for (const float s : {-0.47f, 0.47f}) b.caixa(s, 0.32f, 0.03f, 0.03f, 0.05f, 2.2f, claro); w.indexar(); folha = w.upload();
 }
-void Culto::descarregar() { if (fachada.vertexCount) UnloadMesh(fachada); fachada = Mesh{}; if (tela.id) UnloadRenderTexture(tela); tela = {}; som.fechar(); voz.fechar(); }
+void Culto::descarregar() { if (fachada.vertexCount) UnloadMesh(fachada); fachada = Mesh{}; if (folha.vertexCount) UnloadMesh(folha); folha = Mesh{}; if (tela.id) UnloadRenderTexture(tela); tela = {}; som.fechar(); voz.fechar(); }
 
 Culto::Etapa Culto::etapa(int dia, float hora, float *resta) const {
   const auto da = [&](float r, Etapa e) { if (resta) *resta = r; return e; };
@@ -68,7 +71,7 @@ void Culto::achar(float px, float pz, float ancX, float ancZ, const PlacesIndex 
     for (const float s : {-3.6f, 3.6f}) c.AddShape(JPH::Vec3(s, 0.3f, 0.75f), JPH::Quat::sIdentity(), new JPH::BoxShape(JPH::Vec3(0.42f, 0.5f, 0.3f)));
     if (auto r = c.Create(); r.IsValid()) corpos = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(r.Get(), JPH::RVec3(l.x, l.y, l.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), l.yaw), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate);
   }
-  p = {Planta::IGREJA, l.x + std::sin(l.yaw) * 0.9f, l.y, l.z + std::cos(l.yaw) * 0.9f, l.yaw, "[E] entrar na igreja", PORTA, true};
+  p = {Planta::IGREJA, l.x + std::sin(l.yaw) * 0.9f, l.y, l.z + std::cos(l.yaw) * 0.9f, l.yaw, "", PORTA, true, true};
 }
 
 /** Gente que chega a pé pelos dois lados e do carro que parou na porta; entra e some lá dentro. */
@@ -91,7 +94,7 @@ void Culto::rua(float dt, float px, float pz, int dia, float hora) {
 
 void Culto::desenharRua(const Camera3D &cam, const Font &fonte, const Material &carro) {
   if (!l.ok || Vector3Distance(cam.position, {l.x, l.y, l.z}) > 160.f) return;
-  const Matrix M = MatrixMultiply(MatrixRotateY(l.yaw), MatrixTranslate(l.x, l.y, l.z)); DrawMesh(fachada, mat, M); const float s = std::sin(l.yaw), c = std::cos(l.yaw);
+  const Matrix M = MatrixMultiply(MatrixRotateY(l.yaw), MatrixTranslate(l.x, l.y, l.z)); DrawMesh(fachada, mat, M); for (const float q : {-1.f, 1.f}) DrawMesh(folha, mat, MatrixMultiply(MatrixTranslate(q * (0.5f + 0.96f * aberta), 0, 0), M)); const float s = std::sin(l.yaw), c = std::cos(l.yaw);
   const auto placa = [&](const char *t, float y, float z, float tam, Color cor, float larg) { const Vector2 m = MeasureTextEx(fonte, t, 40, 0); const float e = std::min(tam / 40.f, larg / m.x); rlPushMatrix(); rlTranslatef(l.x + s * z, l.y + y, l.z + c * z); rlRotatef(l.yaw * RAD2DEG, 0, 1, 0); rlScalef(e, -e, e); DrawTextEx(fonte, t, {-m.x * 0.5f, -m.y * 0.5f}, 40, 0, cor); rlPopMatrix(); };
   if ((cam.position.x - l.x) * s + (cam.position.z - l.z) * c > 0) { rlDisableBackfaceCulling(); placa(nm.c_str(), 3.28f, 0.28f, 0.62f, Color{255, 246, 226, 255}, 5.2f); placa(local.c_str(), 2.79f, 1.37f, 0.24f, Color{255, 226, 170, 255}, 4.f); rlDrawRenderBatchActive(); rlEnableBackfaceCulling(); }
   if (!perto) return;
@@ -108,14 +111,16 @@ bool Culto::chamarFiel(Vivo &v, bool naPorta) {
 }
 void Culto::lotar(Vivo &v, int q) { while (q-- > 0 && chamarFiel(v, false)) {} }
 
-void Culto::entrou(Vivo &v) {
+void Culto::entrou(Vivo &v) { if (v.salas.tipo() == Planta::IGREJA) v.avisar(av.c_str(), 6.f); }
+void Culto::montou(Vivo &v) {
   if (v.salas.tipo() != Planta::IGREJA) return;
-  v.salas.renomear(nm.c_str()); etapaAntes = -1; faixa = -1; gesto = 0; tFala = 3; tChega = 1; fala = 0; tTela = 0; const Etapa e = etapa(v.dia, v.hora); v.avisar(av.c_str(), 6.f);
+  v.salas.renomear(nm.c_str()); etapaAntes = -1; faixa = -1; gesto = 0; tFala = 3; tChega = 1; fala = 0; tTela = 0; const Etapa e = etapa(v.dia, v.hora);
   int banda = 0; for (int i = 0; i < int(v.salas.de().postos.size()); ++i) if (const auto p = v.salas.de().postos[std::size_t(i)].papel; p == Papel::RECEPCAO || (e != FECHADO && p >= Papel::CANTOR && p <= Papel::PREGADOR)) banda += v.salas.nascer(i, p, -1) >= 0;
   const int cabem = std::max(0, v.salas.limite() - banda); if (e == FECHADO) lotar(v, 3); else if (e == CHEGADA) lotar(v, cabem / 3); else if (e != SAIDA) lotar(v, cabem); else lotar(v, cabem / 2);
   gestos(v);
 }
-void Culto::saiu(Vivo &v) { if (gesto) { gesto = 0; v.player.clipeForcado = -1; v.player.gesto(0); } som.fechar(); voz.fechar(); }
+void Culto::saiu(Vivo &v) { if (gesto) { gesto = 0; v.player.clipeForcado = -1; v.player.gesto(0); } }
+void Culto::desmontou(Vivo &v) { saiu(v); som.fechar(); voz.fechar(); tVolume = 0; }
 
 /** Quem faz o quê em cada parte do culto. Cada pessoa tem um jeito próprio, que muda devagar. */
 void Culto::gestos(Vivo &v) {
@@ -163,12 +168,14 @@ void Culto::update(float dt, FrameInput &in, Vivo &v) {
   // música: três louvores seguidos; baixinho na oração; na palavra, silêncio
   const float alto = e == LOUVOR ? 0.62f : e == ORACAO ? 0.16f : e == CHEGADA ? 0.24f : e == SAIDA ? 0.3f : 0.f;
   if (alto > 0 && (!som.aberto() || som.acabou())) { char b[32]; std::snprintf(b, sizeof b, "gospel%d.ogg", ++faixa % 3 + 1); som.abrir(pasta.c_str(), b); }
-  som.update(dt, voz.aberto() && !voz.acabou() ? alto * 0.45f : alto, 0); voz.update(dt, 0.95f, 0); if (voz.acabou()) voz.fechar();
+  { // de fora, o louvor chega abafado pela porta e cresce para quem se aproxima
+    const Vector3 j = v.player.position(); const float ate = v.salas.ativa() ? 1.f : 0.4f * std::max(0.f, 1.f - std::hypot(j.x - l.x, j.z - l.z) / 28.f); tVolume += (ate - tVolume) * std::min(1.f, dt * 4.f); }
+  som.update(dt, tVolume * (voz.aberto() && !voz.acabou() ? alto * 0.45f : alto), 0); voz.update(dt, 0.95f * tVolume, 0); if (voz.acabou()) voz.fechar();
   if (gesto) { if (std::fabs(in.fwd) + std::fabs(in.side) > 0.3f) { gesto = 0; v.player.clipeForcado = -1; v.player.gesto(0); } in.fwd = in.side = 0; in.pular = false; }
 }
 
 bool Culto::acao(int a, Vivo &v) {
-  if (v.salas.tipo() != Planta::IGREJA) return false;
+  if (v.salas.tipo() != Planta::IGREJA || !v.salas.ativa()) return false;
   if (gesto) { gesto = 0; v.player.clipeForcado = -1; v.player.gesto(0); return true; }
   if (a == AcaoSala::ORAR || a == AcaoSala::LOUVAR) { gesto = a == AcaoSala::ORAR ? Gesto::AJOELHA : Gesto::DUAS_MAOS; v.player.speed = 0; v.player.heading = v.salas.de().entradaYaw; v.camYaw = v.player.heading + PI + 0.5f; v.player.clipeForcado = Multidao::PARADO; v.player.gesto(gesto); v.avisar(a == AcaoSala::ORAR ? "Você está orando. Ande para levantar." : "Você está louvando. Ande para parar.", 4.f); return true; }
   if (a == AcaoSala::OFERTAR) {

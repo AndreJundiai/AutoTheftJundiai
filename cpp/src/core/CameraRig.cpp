@@ -1,4 +1,5 @@
 #include "core/CameraRig.hpp"
+#include "physics/FiltroSala.hpp"
 #include "physics/Physics.hpp"
 #include "raymath.h"
 #include <Jolt/Physics/Collision/RayCast.h>
@@ -22,19 +23,21 @@ void CameraRig::iniciar(float yaw0) {
   }
 }
 
-float CameraRig::livre(const Physics &phys, Vector3 de, Vector3 ate) {
+float CameraRig::livre(const Physics &phys, Vector3 de, Vector3 ate, const FiltroSala *sala) {
   const JPH::RRayCast ray{JPH::RVec3(de.x, de.y, de.z), JPH::Vec3(ate.x - de.x, ate.y - de.y, ate.z - de.z)};
   JPH::RayCastResult hit;
   const JPH::SpecifiedObjectLayerFilter soEstatico(Layer::STATIC);
+  if (sala && sala->onde != FiltroSala::RUA) return phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, *sala, *sala) ? hit.mFraction : 1.f;
   return phys.sys.GetNarrowPhaseQuery().CastRay(ray, hit, {}, soEstatico) ? hit.mFraction : 1.f;
 }
 
-float CameraRig::livreEsfera(const Physics &phys, Vector3 de, Vector3 ate, float raio) {
+float CameraRig::livreEsfera(const Physics &phys, Vector3 de, Vector3 ate, float raio, const FiltroSala *sala) {
   JPH::SphereShape bola(raio); bola.SetEmbedded(); // vive aqui na pilha: nada aloca
   const JPH::RShapeCast tiro(&bola, JPH::Vec3::sReplicate(1.f), JPH::RMat44::sTranslation(JPH::RVec3(de.x, de.y, de.z)), JPH::Vec3(ate.x - de.x, ate.y - de.y, ate.z - de.z));
   JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> perto;
   const JPH::SpecifiedObjectLayerFilter soEstatico(Layer::STATIC); JPH::ShapeCastSettings cfg; cfg.mBackFaceModeTriangles = JPH::EBackFaceMode::CollideWithBackFaces;
-  phys.sys.GetNarrowPhaseQuery().CastShape(tiro, cfg, JPH::RVec3::sZero(), perto, {}, soEstatico);
+  if (sala && sala->onde != FiltroSala::RUA) phys.sys.GetNarrowPhaseQuery().CastShape(tiro, cfg, JPH::RVec3::sZero(), perto, {}, *sala, *sala);
+  else phys.sys.GetNarrowPhaseQuery().CastShape(tiro, cfg, JPH::RVec3::sZero(), perto, {}, soEstatico);
   return perto.HadHit() ? std::max(0.f, perto.mHit.GetEarlyOutFraction()) : 1.f;
 }
 
@@ -80,8 +83,8 @@ void CameraRig::update(float dt, bool dirigindo, Vector3 alvo, Vector3 frenteCar
   const float D = distFixa > 0 ? dist : dist + recuo;
   cam.position = {target.x + std::sin(yaw) * std::cos(pitch) * D, target.y + std::sin(pitch) * D, target.z + std::cos(yaw) * std::cos(pitch) * D};
   // não atravessa parede: encosta na hora e, quando abre espaço, recua aos poucos (sem pular a cada poste ou esquina)
-  constexpr float RAIO = 0.28f; float cabe = livreEsfera(phys, target, cam.position, RAIO) * D;
-  if (cabe < 0.3f) cabe = std::max(0.f, livre(phys, target, cam.position) * D - 0.3f); // o alvo já está encostado na parede: vale o raio fino
+  constexpr float RAIO = 0.28f; float cabe = livreEsfera(phys, target, cam.position, RAIO, sala) * D;
+  if (cabe < 0.3f) cabe = std::max(0.f, livre(phys, target, cam.position, sala) * D - 0.3f); // o alvo já está encostado na parede: vale o raio fino
   solta = cabe < solta ? cabe : solta + (cabe - solta) * std::min(1.f, 4.f * dt);
   if (const float k = std::max(0.08f, solta / D); k < 1.f) cam.position = {target.x + (cam.position.x - target.x) * k, target.y + (cam.position.y - target.y) * k, target.z + (cam.position.z - target.z) * k};
   if (altura) { const float g = altura(ud, cam.position.x, cam.position.z) + 0.5f; if (cam.position.y < g) cam.position.y = g; } // não entra no morro
