@@ -1217,3 +1217,4 @@ Defeitos achados nas fotos e corrigidos:
 - **Desempenho, v86 × agora (Médio, três pares ao mesmo tempo, sem placa de vídeo):** 129,0, 110,4 e 113,8 × 107,2, 118,5 e 115,5 ms. Sem diferença fora da variação.
 - **Fotos:** `coletados/rodada-53-oficina-roupas-e-casas.jpg`.
 - **Não avaliado:** FPS e toque em aparelho de verdade; se os preços ficam equilibrados jogando a história inteira.
+- **Testes:** `cpp/testes.sh tudo`: 100% tests passed, 0 tests failed out of 51 (529.84 sec), depois de uma rodada com 3 falhas (tabela acima); `npm test` 28 de 28; `npm run build` sem erro; smoke 40 de 40.
