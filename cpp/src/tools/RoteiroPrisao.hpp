@@ -24,6 +24,10 @@ struct RoteiroPrisao {
     const auto rende = [&](int estrelas) { // comete o crime e se entrega ao primeiro policial que chega
       const Vector3 q = pl.position(); if (w.level != estrelas) w.impor(estrelas); w.ux = q.x; w.uz = q.z; const Policia::Jogador j{q.x, q.y, q.z, 0, 0, true};
       if (!po.rendido() && po.podeRender(w, j)) in.pressE = int(t * 4) != int((t - dt) * 4);
+      if (t > 8.f && !po.rendido() && !po.podeRender(w, j)) { // com 5 estrelas eles atiram de trás da viatura, a 20 ou 30 m: quem quer se render anda até o mais perto
+        float bd = 1e9f; for (std::size_t k = 0; k < std::size_t(Policia::N); ++k) if (po.act[k]) if (const float d = std::hypot(po.x[k] - q.x, po.z[k] - q.z); d < bd) { bd = d; camYaw = std::atan2(po.x[k] - q.x, po.z[k] - q.z) + PI; }
+        if (bd < 60.f) in.fwd = 1;
+      }
       return tz.ativa();
     };
     const auto anda = [&](float u, float v) { const Vector3 q = pl.position(); const float dx = u - s.vao.u(q), dv = v - s.vao.v(q); if (std::hypot(dx, dv) < 0.4f) return true; camYaw = s.vao.f.yaw(dx, dv) + PI; in.fwd = 1; return false; };
