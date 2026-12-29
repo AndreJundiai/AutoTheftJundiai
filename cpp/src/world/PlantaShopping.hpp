@@ -15,6 +15,8 @@ constexpr float FOLHA = 2.1f;                         // largura de cada folha d
 constexpr float ESPESSURA = 0.45f;                    // do forro ao piso de cima
 /** Escada rolante: u ao longo dela, uma faixa que sobe e uma que desce. */
 constexpr float U0 = -10.2f, U1 = -2.4f, V[2] = {13.5f, 15.5f}, MEIA = 0.55f, DEGRAU = 0.6f;
+/** Ponte do vão (onde a primeira escada chega) e a segunda escada, dela para o terceiro andar: [lance][começo, fim]. */
+constexpr float PONTE = 2.0f, LANCE[2][2] = {{U0, U1}, {PONTE, 9.8f}};
 constexpr float ELEV_U = 5.6f, ELEV_V = 3.4f;         // onde se espera o elevador
 /** Sala de cinema do Piso 2, atrás da loja do cinema e dentro do mesmo prédio: a tela fica do lado da entrada e as fileiras sobem para o fundo. */
 namespace Sala {
@@ -34,7 +36,13 @@ namespace Parque { constexpr float U = 22.4f, V = 14.5f, RAIO = 1.65f, BASE = 0.
 namespace Festa { constexpr float U = 10.6f, V = 14.6f, CADEIRA_V = 12.3f; }
 /** Número de uma loja no shopping inteiro (AcaoSala::BALCAO + ele). */
 constexpr int numero(int andar, int vaga) { return andar * DadosShopping::VAGAS + vaga; }
+/** Ala nova: outra planta igual, deslocada dentro do mesmo prédio. No JundiAQUI fica atrás, no fim da galeria; no Míni, à direita, encostada na primeira. */
+struct Ala { float u, v; }; constexpr Ala ALA[2] = {{5.f, 56.f}, {60.f, 8.f}}; constexpr float LIGA_V0 = 15.f, LIGA_V1 = 22.f /* abertura entre as alas do Míni */;
+constexpr float GAL_U0 = 0.f, GAL_U1 = 10.f, GAL_V1 = 56.f; // galeria do JundiAQUI: sai da vaga 3 e vai até a ala nova
+inline Moldura naAla(const Moldura &f, int centro) { const Ala a = ALA[centro]; const Vector3 q = f.p(a.u, a.v, 0); Moldura m = f; m.ox = q.x; m.oz = q.z; return m; }
+/** Terraço do último andar, por cima da entrada: vão de verdade na fachada. Só com três andares. */
+constexpr bool temTerraco(int andares) { return andares >= 3; }
 extern char senha[24];                                // o painel dos pedidos (a planta só guarda o endereço)
 /** Monta os andares do shopping `centro` (ordem de Shopping::Qual). `y`: altura do piso de baixo. false = sem dados. */
-bool montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p, bool comSala = true, float garagem = 0); // comSala: o prédio tem fundo para a sala de cinema; garagem: m do piso até a garagem embaixo (0 = não há)
+bool montar(const DadosShopping &d, int centro, const Moldura &f, float y, Planta &p, bool comSala = true, float garagem = 0, bool comAla = true); // comSala: o prédio tem fundo para a sala de cinema; garagem: m do piso até a garagem embaixo (0 = não há)
 }

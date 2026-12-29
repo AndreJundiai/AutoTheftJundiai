@@ -72,13 +72,16 @@ void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t
   }
   if (frente < 0) return;
   // ---- frente: pano de vidro, pórtico, portas iluminadas e letreiro ----
-  const Vector3 &a = pts[std::size_t(frente)], &b = pts[(std::size_t(frente) + 1) % n]; const float L = tr[std::size_t(frente)].L, meio = L * 0.5f; const Face F = Fachada::face(a, b, L);
+  const Vector3 &a = pts[std::size_t(frente)], &b = pts[(std::size_t(frente) + 1) % n]; const float L = tr[std::size_t(frente)].L, meio = e.meio; const Face F = Fachada::face(a, b, L);
   const float chao = e.chao;
   const float baixo = std::max({a.y, b.y, chao}) + 0.5f, sinal = q == AQUI ? 3.0f : 2.7f, meiaPorta = e.meia, altoPorta = 4.6f, yVidro = top - (q == AQUI ? 5.4f : 5.f);
   const float W = std::min(L - 2.f, q == AQUI ? 48.f : 34.f), u0 = q == AQUI ? meio - W * 0.5f : std::max(meio - meiaPorta - 2.f, 1.f), u1 = std::min(u0 + W, L - 1.f); // Míni: a ala nova, de vidro, fica de um lado só
   if (u0 < meio - meiaPorta - 0.6f) vidraca(d, F, q, u0, meio - meiaPorta - 0.5f, baixo, yVidro);
   if (u1 > meio + meiaPorta + 0.6f) vidraca(d, F, q, meio + meiaPorta + 0.5f, u1, baixo, yVidro);
-  if (yVidro > chao + altoPorta + 2.f) vidraca(d, F, q, meio - meiaPorta - 0.4f, meio + meiaPorta + 0.4f, chao + altoPorta + 1.1f, yVidro);
+  if (yVidro > chao + altoPorta + 2.f) { // por cima da porta; onde há terraço, o vidro para embaixo dele e recomeça em cima
+    const float a0 = meio - meiaPorta - 0.4f, a1 = meio + meiaPorta + 0.4f, y0 = chao + altoPorta + 1.1f, t0 = chao + e.terraco, t1 = t0 + e.alto; if (e.terraco <= 0) vidraca(d, F, q, a0, a1, y0, yVidro);
+    else { vidraca(d, F, q, a0, a1, y0, t0 - 0.3f); if (yVidro > t1 + 1.2f) vidraca(d, F, q, a0, a1, t1 + 0.4f, yVidro); for (MeshData *m : {&d.perto, &d.longe}) { m->mat = Mat::LISO; m->param = 0; F.barra(*m, a0, a1, t0 - 0.28f, t0, 0.5f, FRISO[q], true, true); F.barra(*m, a0, a1, t1, t1 + 0.35f, 0.5f, FRISO[q], true, true); for (const float s : {-1.f, 1.f}) F.barra(*m, meio + s * (meiaPorta + 0.2f) - 0.2f, meio + s * (meiaPorta + 0.2f) + 0.2f, t0, t1, 0.3f, METAL, false, true); } }
+  }
   if (!e.dentro) for (MeshData *m : {&d.perto, &d.longe}) { // vão aceso com as folhas de vidro
     plano(*m, F, Mat::LISO, meio - meiaPorta, meio + meiaPorta, chao - 0.6f, chao + altoPorta, 0.09f, ESCURO); plano(*m, F, Mat::LISO, meio - meiaPorta, meio + meiaPorta, chao, chao + altoPorta - 0.5f, 0.12f, Color{236, 206, 156, 255}, -2);
   }
@@ -92,6 +95,13 @@ void fachada(Cenario::Dupla d, std::vector<float> &cv, std::vector<std::uint32_t
   }
   bloco(d, cv, ci, F, meio - meiaPorta - 1.1f, meio + meiaPorta + 1.1f, 0.05f, sai + 0.3f, chao + altoPorta, chao + altoPorta + 0.75f, portico);
   for (MeshData *m : {&d.perto, &d.longe}) { m->mat = Mat::LISO; m->param = -2; const float y = chao + altoPorta - 0.02f; m->quad(F.p(meio - meiaPorta, 0.3f, y), F.p(meio + meiaPorta, 0.3f, y), F.p(meio + meiaPorta, sai - 0.3f, y), F.p(meio - meiaPorta, sai - 0.3f, y), LUZ); m->param = 0; } // forro aceso
+  if (e.dentro) { // quem vem a pé vê a entrada da calçada: letreiro no pórtico e tapete até a porta
+    LetreiroInfo l; const Vector3 p = F.p(meio, sai + 0.38f, chao + altoPorta + 0.37f); l.x = p.x; l.y = p.y; l.z = p.z; l.nx = F.nx; l.nz = F.nz; l.alto = 0.52f; l.meia = meiaPorta; l.placa = false; l.cor = std::uint8_t(6 + q); std::snprintf(l.nome, sizeof l.nome, "ENTRADA DE PEDESTRES"); c.letreiros.push_back(l);
+    bloco(d, cv, ci, F, meio - meiaPorta - 0.6f, meio + meiaPorta + 0.6f, sai + 0.28f, sai + 0.35f, chao + altoPorta + 0.06f, chao + altoPorta + 0.69f, Fachada::vezes(FAIXA[q], 0.8f));
+    // calçada da porta até a rua, por cima da ladeira, com faixa de piso claro de cada lado
+    float rx = 0, rz = 0; const Vector3 pe = F.p(meio, 0, 0); const float ate = std::clamp(rua(pe.x, pe.z, rx, rz) + 1.f, sai, 16.f), w = meiaPorta; const int nw = int(ate / 0.8f) + 1, nu = 10; const auto P = [&](int i, int k) { const float u = meio - w + 2.f * w * float(i) / float(nu), v = ate * float(k) / float(nw); Vector3 q = F.p(u, v, 0); q.y = ter.height(q.x, q.z) + 0.045f; if (v < 1.2f) q.y = std::max(q.y, chao + 0.012f); return q; };
+    for (MeshData *m : {&d.perto, &d.longe}) { m->mat = Mat::LISO; m->param = 0; for (int k = 0; k < nw; ++k) for (int i = 0; i < nu; ++i) m->quad(P(i, k), P(i, k + 1), P(i + 1, k + 1), P(i + 1, k), i == 0 || i == nu - 1 ? Fachada::vezes(FAIXA[q], 0.8f) : (i + k) % 2 ? Color{188, 182, 170, 255} : Color{174, 168, 156, 255}); }
+  }
   if (q == MINI) { // "Entrada do Sol": meio sol de lata em cima do pórtico
     const float y = chao + altoPorta + 0.75f; constexpr int RAIOS = 10; constexpr Color SOL{250, 186, 44, 255}, RAIO{246, 134, 40, 255};
     for (MeshData *m : {&d.perto, &d.longe}) { m->mat = Mat::LISO; m->param = -2;

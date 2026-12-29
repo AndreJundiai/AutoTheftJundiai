@@ -42,7 +42,7 @@ bool Terrain::ensure(float x0, float z0, float x1, float z1) {
 }
 
 float Terrain::height(float x, float z) const {
-  if (const int m_ = platos.load(std::memory_order_acquire)) for (int k = 0; k < 4; ++k) if ((m_ >> k & 1) && plato[std::size_t(k)].dentro(x, z)) return plato[std::size_t(k)].y;
+  if (const int m_ = platos.load(std::memory_order_acquire)) for (int k = 0; k < 8; ++k) if ((m_ >> k & 1) && plato[std::size_t(k)].dentro(x, z)) return plato[std::size_t(k)].y;
   for (const auto &r : rampa) if (const Rampa *q = r.load(std::memory_order_acquire); q && q->area.dentro(x, z)) { const Plato &a = q->area; const float dx = x - a.x, dz = z - a.z; return q->em((dx * a.ex + dz * a.ez - a.u0) / (a.u1 - a.u0), (a.v1 - (dx * a.ix + dz * a.iz)) / (a.v1 - a.v0)); }
   return heightRelevo(x, z);
 }

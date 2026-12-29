@@ -66,7 +66,7 @@ private:
   DomPose plano;
   std::atomic<bool> planoOn{false};
   Cava cava; std::atomic<bool> cavaOn{false};
-  std::array<std::shared_ptr<const Rampa>, 2> rampaDona; std::array<std::atomic<const Rampa *>, 2> rampa{}; std::array<Plato, 4> plato{}; std::atomic<int> platos{0};
+  std::array<std::shared_ptr<const Rampa>, 2> rampaDona; std::array<std::atomic<const Rampa *>, 2> rampa{}; std::array<Plato, 8> plato{}; std::atomic<int> platos{0};
   std::atomic<const CityGenerator *> cidade{nullptr};
   bool loadTile(int x, int y);
 };

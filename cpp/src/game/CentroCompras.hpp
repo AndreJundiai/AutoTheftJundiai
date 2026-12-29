@@ -47,6 +47,8 @@ public:
   const char *nome() const { return dentro ? dados.centro[std::size_t(centro)].nome.c_str() : nullptr; } const char *nomeAndar() const { return dados.centro[std::size_t(centro)].andares[std::size_t(andar)].nome.c_str(); }
   // o jogo lê e limpa. pedeLevar: escurece um instante e chama `chegar` (elevador, ou o guarda levando à porta)
   bool pedeLevar = false, pedeRoupa = false; int estrela = 0; void chegar(Vivo &v);
+  /** Atividade paga (karaokê, esteira, barbeiro…): o corpo fica preso ao lugar dela até acabar; andar interrompe. */
+  struct Fazendo { float falta = 0, fala = 0, passo = 0; int tipo = 0; DadosShopping::Item item; Vector3 volta{}; } faz; bool fazendo() const { return faz.falta > 0; } int feitas = 0;
   bool dentro = false, ativo = false, sentado = false, coroa = false; int centro = 1, andar = 0, presentes = 0; float rapido = 0 /* s correndo mais */, perfume = 0 /* min do jogo cheirando bem */;
   // para os testes
   int pedido = SEM, nivel = 0 /* 0 tranquilo, 1 avisado, 2 acompanhado, 3 expulso */, vendas = 0, visitas = 0;
@@ -63,7 +65,10 @@ private:
   Mesh degraus{}, bandeja{}, folha{}, grade{}, cortina{}; Material mat{}; Tocador musica, voz; std::string pasta; Vector3 destinoP{}; float destinoYaw = 0;
   Brincadeiras::Lugar canto(int q) const { const Lugar &l = lugar[std::size_t(q)]; return {l.ok, l.f, l.y}; } Festas::Lugar vao(int q) const { const Lugar &l = lugar[std::size_t(q)]; return {l.ok, l.f, l.y}; } bool temJogo(int q, int tipo) const;
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; } float acaso() { return float(sorte() % 1000u) * 0.001f; }
-  bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void encher(Vivo &v, int limite); void sentarEm(const Planta::Posto &g, Vivo &v); bool naSala(int q, const Local &c) const; void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);
+  bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void encher(Vivo &v, int limite); void sentarEm(const Planta::Posto &g, Vivo &v); bool naSala(int q, const Local &c) const; bool naAlaNova(int q, const Local &c) const; int parte(const Vector3 &p) const { const Local c = local(centro, p); return !naAlaNova(centro, c) ? 0 : centro == 0 && c.v < PlantaShopping::GAL_V1 ? 2 : 1; } /* 0 primeira ala, 1 ala nova, 2 galeria */ void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);
+  void fazer(const DadosShopping::Item &i, Vivo &v); void seguirFazendo(float dt, FrameInput &in, Vivo &v); void acabarDeFazer(Vivo &v, bool ateOFim);
+  /** Só há gente perto do jogador: quem atende e se apresenta aparece quando ele chega e sai de cena quando se afasta. */
+  void trabalhadores(float dt, Vivo &v, int limite); Vector3 olho{}; float tTrab = 0; int quantosTrabalham = 0; float ate(const Planta::Posto &g) const { return std::hypot(g.x - olho.x, g.z - olho.z) + 4.f * std::fabs(g.y - olho.y); } static bool trabalha(std::uint8_t p) { return p == Papel::VENDEDOR || p == Papel::GARCOM || p == Papel::ARTISTA; }
   const DadosShopping::Loja *naVaga(int n) const; int postoLivre(std::uint8_t papel, float y); int destino(float y); int alvoDePublico(const Vivo &v) const; void falar(int i, int tipo, float seg); void dizer(int i, const char *t, float seg);
   void publico(float dt, Vivo &v); void vigiar(float dt, const FrameInput &in, Vivo &v); void ofensa(int peso, Vivo &v); int guardaPerto(const Vector3 &p) const; int pessoaPerto(const Vector3 &p) const; void refeicao(float dt, Vivo &v);
   void elevador(int q, Vivo &v); void irDeElevador(int q, int para, Vivo &v); const Planta::Posto *garcomDa(int n) const; void balcao(int n, Vivo &v); void montar(Vivo &v); void comprar(const DadosShopping::Loja &l, int i, Vivo &v); void pronto(Vivo &v, const DadosShopping::Item &i); int donoDaVaga(int n) const;

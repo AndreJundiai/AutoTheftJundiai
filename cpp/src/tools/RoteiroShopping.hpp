@@ -8,12 +8,12 @@
 #include <cstdio>
 #include <cstring>
 /**
- * TESTE DO SHOPPING (ATJ_TESTE_SHOPPING=entra | compra | guardas | estaciona | fura | cinema no Míni; boliche | festa no Míni; aqui | garagem | fichas no JundiAQUI; com --teste-mapa): o jogador anda de verdade, pela porta da rua, escada rolante,
+ * TESTE DO SHOPPING (ATJ_TESTE_SHOPPING=entra | compra | guardas | estaciona | fura | cinema no Míni; boliche | festa no Míni; atividades no Míni; aqui | andares | garagem | fichas no JundiAQUI; com --teste-mapa): o jogador anda de verdade, pela porta da rua, escada rolante,
  * elevador, balcão e mesa; os guardas avisam, põem para fora e a porta fica fechada. Fotos: shopping-*.png.
  */
 struct RoteiroShopping {
   bool ligado = false, fim = false, pronta = false, celular = false /* faz de conta que o celular está aceso */; int escolha = 0; char foto[40] = ""; const char *qual = "";
-  void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; Q = !std::strcmp(qual, "aqui") || !std::strcmp(qual, "garagem") || !std::strcmp(qual, "fichas") ? 0 : 1; }
+  void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; Q = !std::strcmp(qual, "aqui") || !std::strcmp(qual, "andares") || !std::strcmp(qual, "garagem") || !std::strcmp(qual, "fichas") ? 0 : 1; }
   struct Garagem { Vehicle *const *cars; EnterExit &ee; EventBus<> &bus; };
   void quadro(float dt, float simT, FrameInput &in, Vivo &v, CentroCompras &c, const Streamer &m, int estrelas, const Garagem &g) {
     if (simT < 3.f || fim) return; t += dt; total += dt; tela = tela || (v.trans.ativa() && !esperaTela);
@@ -56,6 +56,8 @@ struct RoteiroShopping {
       case 11: { const std::string s = c.salvo(); CentroCompras &outra = c; const int pr = c.presentes; outra.abrir(s); ok(!s.empty() && c.presentes == pr && c.coroa, "o jogo salvo guarda presente e coroa"); fim = true; break; }
     } else if (!std::strcmp(qual, "estaciona") || !std::strcmp(qual, "fura")) patio(dt, in, v, c, estrelas, g);
     else if (!std::strcmp(qual, "garagem")) garagem(dt, in, v, c, l, estrelas, g, anda, ate);
+    else if (!std::strcmp(qual, "andares")) andares(v, c, l, E, anda, leva);
+    else if (!std::strcmp(qual, "atividades")) atividades(dt, in, v, c, l, E, anda, leva, ate, loja);
     else if (!std::strcmp(qual, "aqui")) aqui(in, v, c, l, E, anda, leva, ate, loja);
     else if (!std::strcmp(qual, "boliche")) boliche(in, v, c, E, leva, ate, loja);
     else if (!std::strcmp(qual, "fichas")) brincaFichas(in, v, c, E, leva, ate, loja);
@@ -98,6 +100,52 @@ private:
     }
   }
   /** JundiAQUI por dentro: os dois pisos, restaurante com bip, perfume, vitrine com alarme e a poltrona VIP. */
+  /** Quem está perto do jogador (mesmo andar). */
+  static int perto(const CentroCompras &c, const Vector3 &p, float raio, bool soTrabalho) { int n = 0; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); c.gente.act[k] && std::fabs(c.gente.y[k] - p.y) < 2.f && std::hypot(c.gente.x[k] - p.x, c.gente.z[k] - p.z) < raio) n += !soTrabalho || c.gente.papel[k] == Papel::VENDEDOR || c.gente.papel[k] == Papel::GARCOM || c.gente.papel[k] == Papel::ARTISTA; return n; }
+  /** JundiAQUI inteiro a pé, da rua ao terraço e à ala nova pela galeria, só andando e pela escada rolante. */
+  template <class A, class B, class C_> void andares(Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, A &&E, B &&anda, C_ &&leva) {
+    using namespace PlantaShopping; const Vector3 p = v.player.position(); const auto q = c.local(int(Q), p); const Ala N = ALA[0]; (void)E;
+    switch (passo) {
+      case 1: v.hora = 15.f; if (t > 1.5f) { fotoDe("a-pe"); vai(); } break;
+      case 2: if (anda(0, 7.5f)) { ok(c.dentro && !tela, "entra a pé pela calçada, sem passar pelo estacionamento"); vai(); } break;
+      case 3: if (anda(U0 - 1.8f, 9)) vai(); break;
+      case 4: if (anda(U0 - 1.6f, V[0], 0.25f)) vai(); break;
+      case 5: if (anda(-1.0f, V[0], 0.4f)) { ok(c.andar == 1, "primeira escada: segundo andar"); vai(); } break;
+      case 6: if (anda(LANCE[1][0] - 0.8f, V[0], 0.25f)) vai(); break;
+      case 7: if (anda(LANCE[1][1] + 1.6f, V[0], 0.4f)) { ok(c.andar == 2 && std::fabs(q.y - 2.f * SOBE) < 0.4f, "segunda escada: terceiro andar"); fotoDe("terceiro"); vai(); } break;
+      case 8: if (anda(11.4f, 8.5f)) vai(); break;
+      case 9: if (anda(0, 6.5f)) vai(); break;
+      case 10: if (anda(0, -2.4f)) { ok(c.dentro && c.andar == 2 && perto(c, p, 14.f, false) > 0, "terraço com vista e gente"); fotoDe("terraco"); vai(); } break;
+      case 11: v.camYaw = l.f.yaw(0, -1) + PI; if (t > 1.5f) { fotoDe("vista"); vai(); } break;
+      case 12: if (anda(0, 6.5f)) vai(); break;
+      case 13: if (anda(11.4f, 9.6f)) vai(); break;
+      case 14: if (anda(11.4f, V[1], 0.3f)) vai(); break;
+      case 15: if (anda(LANCE[1][0] - 1.4f, V[1], 0.4f)) { ok(c.andar == 1, "a segunda escada também desce"); vai(); } break;
+      case 16: if (anda(-1.6f, V[1], 0.3f)) vai(); break;
+      case 17: if (anda(U0 - 1.6f, V[1], 0.4f)) { ok(c.andar == 0, "de volta ao térreo"); vai(); } break;
+      case 18: if (anda(U0 - 1.6f, 20.f)) vai(); break;
+      case 19: if (anda(5, 20.f)) vai(); break;
+      case 20: if (anda(3, 40)) { ok(c.dentro, "a galeria é dentro do shopping"); fotoDe("galeria"); vai(); } break;
+      case 21: if (anda(N.u, N.v + 9.f)) { ok(c.dentro && c.abriga(p) && !tela, "a galeria leva à ala nova, andando"); vai(); } break;
+      case 22: if (t > 8.f) { const int n = perto(c, p, 30.f, true), m = perto(c, p, 30.f, false); ok(n >= 5 && m >= n + 5, "ala nova com vendedores e público"); std::printf("  %d trabalhando e %d no total perto daqui\n", n, m); fotoDe("ala-nova"); vai(); } break;
+      case 23: if (anda(N.u + U0 - 1.8f, N.v + 9.f)) vai(); break;
+      case 24: if (anda(N.u + U0 - 1.6f, N.v + V[0], 0.25f)) vai(); break;
+      case 25: if (anda(N.u - 1.0f, N.v + V[0], 0.4f)) { ok(c.andar == 1, "a escada rolante da ala nova sobe"); fotoDe("ala-segundo"); vai(); } break;
+      case 26: if (t < 0.1f) leva(N.u, N.v + 6.f, 2); if (t > 3.f) { ok(c.dentro && c.andar == 2 && perto(c, p, 30.f, true) >= 3, "terceiro andar da ala nova"); fotoDe("ala-terceiro"); fim = true; } break;
+    }
+  }
+  /** Ala nova do Míni e o que se faz nela: cantar, jogar, dançar, cortar o cabelo, correr. */
+  template <class A, class B, class C_, class D, class F> void atividades(float dt, FrameInput &in, Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, A &&E, B &&anda, C_ &&leva, D &&ate, F &&loja) {
+    constexpr struct { const char *loja, *foto; int op; } O[5] = {{"Goela Solta Karaokê", "karaoke", 1}, {"Taco Torto Sinuca", "sinuca", 1}, {"Dois pra Lá", "danca", 1}, {"Barba, Cabelo & Fofura", "barbearia", 1}, {"Esperto Fit", "esteira", 1}}; (void)l; const auto &o = O[std::size_t(rodada)];
+    switch (passo) {
+      case 1: v.hora = 15.f; if (t < 2 * dt) leva(20, 18.5f, 0); if (t > 1.f && anda(42, 18.5f)) { ok(c.dentro && !tela && c.local(int(Q), v.player.position()).u > PlantaShopping::L + 5.f, "passa andando para a ala nova"); fotoDe("ala-mini"); vai(); } break;
+      case 2: if (t < 2 * dt) { v.dinheiro = 300; v.vida = 40; alvo = loja(o.loja, num); ok(num >= 0 && ate(AcaoSala::BALCAO + num, alvo), o.loja); } E(2.5f); if (t > 3.f) { ok(v.painel.aberto() && v.painel.dono == CentroCompras::P_BALCAO, "o balcão mostra o que dá para fazer"); escolha = o.op; antes = v.dinheiro; u0 = float(c.feitas); vai(); } break;
+      case 3: if (t > 4.f && !medido) { medido = true; ok(c.fazendo() && v.dinheiro < antes, "pagou e está fazendo"); fotoDe(o.foto); }
+        if (medido && float(c.feitas) > u0) { ok(!c.fazendo() && v.vida > 40.f - 0.1f && v.player.clipeForcado < 0, "terminou e voltou a andar"); if (++rodada < 5) passo = 1; else passo = 3; vai(); } break;
+      case 4: if (t < 2 * dt) { alvo = loja(O[0].loja, num); ate(AcaoSala::BALCAO + num, alvo); } E(1.f); if (t > 1.5f) { escolha = 1; antes = float(c.feitas); vai(); } break;
+      case 5: if (t > 3.f) in.fwd = 1; if (t > 4.f) { ok(!c.fazendo() && float(c.feitas) == antes, "andar interrompe, sem ganhar o efeito"); fim = true; } break;
+    }
+  }
   template <class A, class B, class C_, class D, class F> void aqui(FrameInput &in, Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, A &&E, B &&anda, C_ &&leva, D &&ate, F &&loja) {
     using namespace PlantaShopping; const Vector3 p = v.player.position(); const auto q = c.local(int(Q), p); const bool comeco = visto != passo; visto = passo;
     const auto compra = [&](const char *n, int op) { if (comeco) { alvo = loja(n, num); ok(num >= 0 && ate(AcaoSala::BALCAO + num, alvo), n); antes = v.dinheiro; } E(0.8f); if (t > 1.3f && !medido) { medido = true; ok(v.painel.aberto() && v.painel.dono == CentroCompras::P_BALCAO, "o balcão atende"); escolha = op; } return t > 1.8f; };

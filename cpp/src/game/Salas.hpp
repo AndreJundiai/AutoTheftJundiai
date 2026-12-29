@@ -56,6 +56,6 @@ private:
   int cabem = N; bool andar(int i, float dt, float vel, float px, float pz); int sortearVisita(int i); void ambulancia(float dt); bool morador(int i, float dt, float px, float pz);
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; }
   Planta planta; Mesh malha{}; JPH::BodyID corpo; Material mat{}; Multidao *md = nullptr; const Planta *pl = &planta; int id0 = 0;
-  std::array<bool, 400> ocupado{}; // posto reservado
+  std::array<bool, 1400> ocupado{}; // posto reservado
   float tAmb = 0; int amb = 0, ambP = -1, ambE = -1; unsigned rng = 77231; float tempo = 0;
 };

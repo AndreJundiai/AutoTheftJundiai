@@ -20,7 +20,7 @@ int qual(const std::string &id);
 /** Distância da parede até a rua e o ponto mais perto dela. */
 using Rua = std::function<float(float, float, float &, float &)>;
 /** A parede da entrada e o vão nela. `dentro`: o shopping abre de verdade (o vão é vazado e a planta fica atrás dele). */
-struct Entrada { int frente = -1; float L = 0, meio = 0, meia = 0, chao = 0, alto = 0; bool dentro = false; };
+struct Entrada { int frente = -1; float L = 0, meio = 0, meia = 0, chao = 0, alto = 0, terraco = 0 /* m do chão ao piso do terraço, vão de verdade por cima da porta (0 = não há) */; bool dentro = false; };
 /** Escolhe a parede: larga e virada para a rua. frente = -1: não há (bloco menor, ou contorno sem parede larga). */
 Entrada entrada(const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &tr, const Rua &rua, Terrain &ter, bool ala);
 /** Veste o contorno `pts` (horário) já levantado até `top` e registra a entrada e o letreiro em `c`. Sem parede de entrada (`e.frente` < 0) é um bloco menor do mesmo shopping: sem porta nem letreiro. */

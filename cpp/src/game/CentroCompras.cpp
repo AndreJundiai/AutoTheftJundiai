@@ -42,7 +42,8 @@ void CentroCompras::achar(const Streamer &mapa, Physics &phys) {
 }
 
 CentroCompras::Local CentroCompras::local(int q, const Vector3 &p) const { const Lugar &l = lugar[std::size_t(q)]; const float dx = p.x - l.f.ox, dz = p.z - l.f.oz; return {dx * l.f.ex + dz * l.f.ez, dx * l.f.ix + dz * l.f.iz, p.y - l.y}; }
-bool CentroCompras::contem(int q, const Vector3 &p) const { if (!lugar[std::size_t(q)].ok) return false; const Local c = local(q, p); return c.y > -1.f && c.y < 14.f && ((c.v > -RECUO + 0.2f && c.v < PlantaShopping::FUNDO && std::fabs(c.u) < PlantaShopping::L) || naSala(q, c)); }
+bool CentroCompras::contem(int q, const Vector3 &p) const { if (!lugar[std::size_t(q)].ok) return false; const Local c = local(q, p); return c.y > -1.f && c.y < 16.f && ((c.v > -RECUO + 0.2f && c.v < PlantaShopping::FUNDO && std::fabs(c.u) < PlantaShopping::L) || naAlaNova(q, c) || naSala(q, c)); }
+bool CentroCompras::naAlaNova(int q, const Local &c) const { using namespace PlantaShopping; const auto &pl = lugar[std::size_t(q)].planta; if (!pl || !pl->ala) return false; const Ala a = ALA[q]; const float u = c.u - a.u, v = c.v - a.v; return (std::fabs(u) < L + 0.1f && v > -0.1f && v < FUNDO) || (q == 0 && c.u > GAL_U0 && c.u < GAL_U1 && c.v > FUNDO - 0.1f && c.v < GAL_V1 + 0.1f); }
 bool CentroCompras::naSala(int q, const Local &c) const { using namespace PlantaShopping; const auto &pl = lugar[std::size_t(q)].planta; return pl && pl->cinema && c.y > SOBE - 1.f && c.v > FUNDO - 0.1f && c.v < Sala::V1 && c.u > Sala::U0 - 0.3f && c.u < Sala::U1 + 0.3f; }
 float CentroCompras::luz(const Vector3 &p, int dia, float hora) const { return contem(centro, p) && naSala(centro, local(centro, p)) ? cine.luz() : aberto(centro, dia, hora) ? 1.f : 0.45f; } // depois das dez só o cinema funciona: corredor à meia-luz
 bool CentroCompras::abriga(const Vector3 &p) const { return contem(0, p) || contem(1, p) || naGaragem(p); }
@@ -87,7 +88,7 @@ void CentroCompras::portas(float dt, Vivo &v, int estrelas) {
 }
 
 // ---------------------------------------------------------------- gente
-int CentroCompras::postoLivre(std::uint8_t p, float y) { const auto &g = gente.de().postos; const int n = int(g.size()); int outro = -1; if (!n) return -1; for (int t = 0, i = int(sorte() % unsigned(n)); t < n; ++t, i = (i + 1) % n) if (g[std::size_t(i)].papel == p && gente.livre(i)) { if (y < -1e8f || std::fabs(g[std::size_t(i)].y - y) < 1.5f) return i; if (outro < 0) outro = i; } return outro; }
+int CentroCompras::postoLivre(std::uint8_t p, float y) { const auto &g = gente.de().postos; const int n = int(g.size()); int outro = -1; if (!n) return -1; const float raio = p == Papel::PORTA_LOJAS ? 1e9f : 34.f; for (int t = 0, i = int(sorte() % unsigned(n)); t < n; ++t, i = (i + 1) % n) if (g[std::size_t(i)].papel == p && gente.livre(i) && ate(g[std::size_t(i)]) < raio) { if (y < -1e8f || std::fabs(g[std::size_t(i)].y - y) < 1.5f) return i; if (outro < 0) outro = i; } return outro; }
 /** Próximo lugar de quem passeia: vitrine, banco ou mesa; de vez em quando, no outro andar. */
 int CentroCompras::destino(float y) { if (sorte() % 5u == 0) y = -1e9f; const unsigned d = sorte() % 10u; int p = -1; if (d < 3) p = postoLivre(Papel::MESA, y); else if (d == 3) p = postoLivre(Papel::BANCO, y); else if (d == 4) p = postoLivre(Papel::PEDIDO, y); return p >= 0 ? p : postoLivre(Papel::VITRINE, y); }
 float CentroCompras::movimento(int q, const Vivo &v) const { const auto &p = dados.publico; return aberto(q, v.dia, v.hora) ? std::clamp(float(alvoDePublico(v)) / float(std::max(1, p.maximo)), 0.f, 1.f) : 0.f; }
@@ -108,8 +109,8 @@ int CentroCompras::donoDaVaga(int n) const { for (const Planta::Acao &a : gente.
 void CentroCompras::povoar(int q, Vivo &v, int limite) {
   centro = q; ativo = true; gente.habitar(lugar[std::size_t(q)].planta.get(), limite); rumo.fill(PASSEIA); fica.fill(0); tChega = 2; tFala = 3; tGuarda = 0;
   const Multidao *md = v.player.modelos(); const auto mod = [&](const char *n) { return md ? md->indice(n) : -1; }; const int pm = mod("tipo_policial_m"), pf = mod("tipo_policial_f"), gari = mod("tipo_gari"); const auto &g = gente.de().postos; const bool fraco = limite < Salas::N;
-  for (int i = 0; i < int(g.size()); ++i) if (const auto p = g[std::size_t(i)].papel; p == Papel::VENDEDOR || p == Papel::GARCOM) { const int k = gente.nascer(i, p, -1); if (k >= 0) gente.gesto[std::size_t(k)] = i % 3 == 0 ? Gesto::FALA : Gesto::NADA; }
-  const float base = lugar[std::size_t(q)].y; for (int k = 0; k < (fraco ? 2 : 3); ++k) if (const int p = postoLivre(Papel::GUARDA, base + SOBE * float(k % 2)); p >= 0) gente.nascer(p, Papel::GUARDA, k % 2 ? pf : pm);
+  olho = contem(q, v.player.position()) ? v.player.position() : Vector3{lugar[std::size_t(q)].x, lugar[std::size_t(q)].y, lugar[std::size_t(q)].z}; quantosTrabalham = 0; for (int i = 0; i < Salas::N; ++i) { tTrab = 0; trabalhadores(1.f, v, limite); }
+  const float base = lugar[std::size_t(q)].y; for (int k = 0; k < (fraco ? 2 : 3); ++k) if (const int p = postoLivre(Papel::GUARDA, base + SOBE * float(k % int(dados.centro[std::size_t(q)].andares.size()))); p >= 0) gente.nascer(p, Papel::GUARDA, k % 2 ? pf : pm);
   if (const int f = postoLivre(Papel::FAXINA, base); f >= 0) gente.nascer(f, Papel::FAXINA, gari);
   if (festa.ativa()) { festa.ocupar(vao(q), v.phys); int n = fraco ? 2 : 4; for (int i = 0; i < int(g.size()) && n > 0; ++i) if (g[std::size_t(i)].papel == Papel::FILA_FESTA) { if (const int k = gente.nascer(i, Papel::FILA_FESTA, -1); k >= 0) gente.gesto[std::size_t(k)] = n % 2 ? Gesto::CONVERSA : Gesto::NADA; --n; } }
   { int n = fraco ? 1 : 3; for (int i = 0; i < int(g.size()) && n > 0; ++i) if (g[std::size_t(i)].papel == Papel::CARROSSEL) { gente.nascer(i, Papel::CARROSSEL, -1); --n; } }
@@ -118,6 +119,15 @@ void CentroCompras::povoar(int q, Vivo &v, int limite) {
 /** Público da hora, já espalhado. */
 void CentroCompras::encher(Vivo &v, int limite) {
   const auto &g = gente.de().postos; const int alvo = std::min(alvoDePublico(v), limite - gente.vivos()); for (int n = 0; n < alvo; ++n) if (const int p = destino(-1e9f); p >= 0) if (const int k = gente.nascer(p, Papel::VITRINE, -1); k >= 0) { const auto w = std::size_t(k); fica[w] = 3.f + acaso() * 22.f; gente.gesto[w] = g[std::size_t(p)].pose == Planta::SENTADO && k % 3 == 0 ? Gesto::SENTA : Gesto::NADA; }
+}
+/** Chama o trabalhador que falta mais perto do jogador, um de cada vez; no limite, o mais longe cede o lugar. */
+void CentroCompras::trabalhadores(float dt, Vivo &, int limite) {
+  if ((tTrab -= dt) > 0) return; tTrab = 0.1f; const auto &g = gente.de().postos; const int teto = limite * 2 / 5; int falta = -1, longe = -1; float bd = 40.f, bl = 0; int n = 0;
+  for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && trabalha(gente.papel[k])) { ++n; if (const float d = ate(g[std::size_t(gente.posto[k])]); d > bl) { bl = d; longe = i; } } quantosTrabalham = n;
+  for (int i = 0; i < int(g.size()); ++i) if (const auto &q = g[std::size_t(i)]; trabalha(q.papel) && gente.livre(i)) if (const float d = ate(q); d < bd) { bd = d; falta = i; }
+  if (longe >= 0 && (bl > 50.f || (n >= teto && falta >= 0 && bl > bd + 5.f))) { gente.tirar(longe); --n; }
+  if (falta < 0 || n >= teto) return; if (gente.vivos() >= limite) { int b = -1; float f = 30.f; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && gente.papel[k] == Papel::VITRINE) if (const float d = std::hypot(gente.x[k] - olho.x, gente.z[k] - olho.z) + 4.f * std::fabs(gente.y[k] - olho.y); d > f) { f = d; b = i; } if (b < 0) return; gente.tirar(b); }
+  const auto &q = g[std::size_t(falta)]; if (const int k = gente.nascer(falta, q.papel, -1); k >= 0) gente.gesto[std::size_t(k)] = q.papel == Papel::ARTISTA ? (std::fmod(q.y - lugar[std::size_t(centro)].y + 0.1f, SOBE) > 0.3f /* no palco; no chão é aluno de dança */ ? (falta % 2 ? Gesto::CANTA : Gesto::VIOLAO) : falta % 2 ? Gesto::DUAS_MAOS : Gesto::CANTA_PALMA) : falta % 3 == 0 ? Gesto::FALA : Gesto::NADA;
 }
 void CentroCompras::despovoar() { if (dentro) return; ativo = false; gente.esvaziar(); }
 
@@ -128,8 +138,9 @@ void CentroCompras::saiu(Vivo &v) {
 }
 
 void CentroCompras::publico(float dt, Vivo &v) {
-  const auto &g = gente.de().postos; int n = 0; const bool abre = aberto(centro, v.dia, v.hora); const float base = lugar[std::size_t(centro)].y;
+  const auto &g = gente.de().postos; int n = 0; const bool abre = aberto(centro, v.dia, v.hora); const float base = lugar[std::size_t(centro)].y; const int aqui = parte(olho);
   for (int i = 0; i < Salas::N; ++i) { const auto k = std::size_t(i); if (!gente.act[k]) continue; const std::uint8_t papel = gente.papel[k];
+    if (const float d = std::hypot(gente.x[k] - olho.x, gente.z[k] - olho.z) + 4.f * std::fabs(gente.y[k] - olho.y); papel == Papel::VITRINE && !cine.naSala() && (d > 44.f || (d > 24.f && aqui != 2 && parte({gente.x[k], gente.y[k], gente.z[k]}) != aqui))) { gente.tirar(i); continue; } // longe demais para ser visto: a vaga é de quem está perto
     if (gente.estado[k] != Salas::FICA) { gente.baloes.mover(i, gente.x[k], gente.y[k], gente.z[k]); n += papel == Papel::VITRINE; continue; }
     const Planta::Posto &onde = g[std::size_t(gente.posto[k])];
     if (papel == Papel::VITRINE) {
@@ -138,7 +149,8 @@ void CentroCompras::publico(float dt, Vivo &v) {
       else if ((fica[k] -= abre ? dt : dt * 6.f) <= 0) { const bool vai = !abre || sorte() % 6u == 0; const int p = vai ? postoLivre(Papel::PORTA_LOJAS, base) : destino(gente.y[k]); if (p >= 0) { gente.gesto[k] = Gesto::NADA; rumo[k] = vai ? SAINDO : PASSEIA; gente.mandar(i, p); } else fica[k] = 2; }
     } else if (papel == Papel::GUARDA || papel == Papel::FAXINA) { gente.pressa[k] = false; if ((fica[k] -= dt) <= 0) { fica[k] = 6.f + acaso() * 9.f; if (!(nivel >= 2 && papel == Papel::GUARDA)) if (const int p = postoLivre(papel, sorte() % 4u ? gente.y[k] : -1e9f); p >= 0) gente.mandar(i, p); } }
   }
-  if ((tChega -= dt) < 0) { tChega = 2.6f; if (abre && n < alvoDePublico(v) && gente.vivos() < gente.limite()) if (const int p = postoLivre(Papel::PORTA_LOJAS, base); p >= 0) if (const int i = gente.nascer(p, Papel::VITRINE, -1); i >= 0) { const auto k = std::size_t(i); fica[k] = 0; rumo[k] = PASSEIA; if (const int d = destino(-1e9f); d >= 0) gente.mandar(i, d); else gente.tirar(i); } } // chega alguém da rua
+  if ((tChega -= dt) < 0) { tChega = 2.6f; if (abre && n < alvoDePublico(v) && gente.vivos() < gente.limite()) { const Vector3 porta{lugar[std::size_t(centro)].x, base, lugar[std::size_t(centro)].z}; if (std::hypot(porta.x - olho.x, porta.z - olho.z) + 4.f * std::fabs(base - olho.y) > 32.f) { tChega = 0.35f; // longe da rua: chega de outra parte do shopping, fora da vista
+      if (const int p = destino(-1e9f); p >= 0) { const auto &o = g[std::size_t(p)]; const float dx = o.x - olho.x, dz = o.z - olho.z; if (std::fabs(o.y - olho.y) > 2.f || std::hypot(dx, dz) > 33.f || (std::hypot(dx, dz) > 14.f && dx * std::sin(v.camYaw) + dz * std::cos(v.camYaw) > -0.5f * std::hypot(dx, dz))) if (const int i = gente.nascer(p, Papel::VITRINE, -1); i >= 0) { fica[std::size_t(i)] = 3.f + acaso() * 9.f; rumo[std::size_t(i)] = PASSEIA; } } } else if (const int p = postoLivre(Papel::PORTA_LOJAS, base); p >= 0) if (const int i = gente.nascer(p, Papel::VITRINE, -1); i >= 0) { const auto k = std::size_t(i); fica[k] = 0; rumo[k] = PASSEIA; if (const int d = destino(-1e9f); d >= 0) gente.mandar(i, d); else gente.tirar(i); } } } // chega alguém da rua
 }
 
 // ---------------------------------------------------------------- guardas
@@ -182,9 +194,35 @@ void CentroCompras::comprar(const DadosShopping::Loja &l, int i, Vivo &v) {
   if (l.comida()) { // senha, bandeja e mesa (no restaurante, o garçom leva)
     prato = q; pedido = FAZENDO; garcom = l.tipo == DadosShopping::RESTAURANTE; tMesa = l.bip ? 9.f + acaso() * 8.f : 0.f; int fila = 0; for (int k = 0; k < Salas::N; ++k) if (const auto n = std::size_t(k); gente.act[n] && gente.estado[n] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[n])].papel == Papel::PEDIDO && std::fabs(gente.y[n] - v.player.position().y) < 2.f && std::hypot(gente.x[n] - v.player.position().x, gente.z[n] - v.player.position().z) < 5.f) ++fila;
     tPedido = dados.regras.esperaMin + acaso() * (dados.regras.esperaMax - dados.regras.esperaMin) + 1.5f * float(fila); senha = senha % 99 + 1; if (l.bip) { pedido = MESA; v.avisar("Fila! Leve o bip e dê uma volta: ele toca quando a mesa vagar.", 5.f); } else if (garcom) v.avisar("Sente à mesa: o garçom leva o prato.", 4.f); else { std::snprintf(b, sizeof b, "Pedido feito! Sua senha é %02d. Olhe o painel.", senha); v.avisar(b, 4.f); std::snprintf(PlantaShopping::senha, sizeof PlantaShopping::senha, "PREPARANDO %02d", senha); } return; }
+  if (q.tempo > 0) { fazer(q, v); return; }
   pronto(v, q); if (!q.mimo.empty()) v.avisar(q.mimo.c_str(), 5.f); else { std::snprintf(b, sizeof b, q.presente ? "%s: guardado para dar de presente." : "%s: feito!", q.nome.c_str()); v.avisar(b, 3.5f); }
 }
 
+void CentroCompras::fazer(const DadosShopping::Item &i, Vivo &v) {
+  const Vector3 p = v.player.position(); const Planta::Posto *g = nullptr; float bd = 9.f; for (const Planta::Posto &o : gente.de().postos) if (o.papel == Papel::ATIVIDADE && std::fabs(o.y - p.y) < 1.5f) if (const float d = std::hypot(o.x - p.x, o.z - p.z); d < bd) { bd = d; g = &o; }
+  faz.item = i; faz.tipo = i.faz; faz.fala = 1.5f; faz.passo = 0; faz.volta = p; if (!g) { acabarDeFazer(v, true); return; } faz.falta = i.tempo;
+  if (g->pose == Planta::SENTADO) sentarEm(*g, v);
+  else { v.player.teleport(JPH::RVec3(g->x, g->y + 0.05f, g->z)); v.player.heading = g->yaw; v.player.speed = 0; v.player.recuo = 0; v.player.clipeForcado = Multidao::PARADO; v.camYaw = g->yaw + 0.45f; } // de frente, para ver a cena
+  char b[96]; std::snprintf(b, sizeof b, "%s. Ande para parar.", i.nome.c_str()); v.avisar(b, 3.f);
+}
+void CentroCompras::seguirFazendo(float dt, FrameInput &in, Vivo &v) {
+  const float antes = faz.falta; if (std::fabs(in.fwd) + std::fabs(in.side) > 0.5f && faz.item.tempo - faz.falta > 0.8f) { acabarDeFazer(v, false); return; } in.fwd = in.side = 0; in.pular = in.golpe = in.chutar = in.empurrar = in.run = false; v.player.speed = 0;
+  faz.passo += dt; const float t = faz.passo; Player &j = v.player;
+  switch (faz.tipo) {
+  case DadosShopping::CORRE: j.gesto(Gesto::NADA); j.clipeForcado = t < 2.f ? Multidao::ANDAR : Multidao::CORRER; j.faseForcada = std::fmod(t / (t < 2.f ? 1.f : 0.67f), 1.f); break;
+  case DadosShopping::CANTA: j.gesto(int(t / 5.f) % 3 == 2 ? Gesto::CANTA_PALMA : Gesto::CANTA); break;
+  case DadosShopping::DANCA_: { constexpr int G[4] = {Gesto::CANTA_PALMA, Gesto::DUAS_MAOS, Gesto::ACENA, Gesto::UMA_MAO}; j.gesto(G[int(t / 2.f) % 4]); j.heading += dt * (int(t / 4.f) % 2 ? -1.6f : 1.6f); break; }
+  case DadosShopping::JOGA: j.gesto(int(t / 3.5f) % 2 ? Gesto::NADA : Gesto::TECLA); j.faseForcada = 0.5f; break;
+  case DadosShopping::POSA: j.gesto(int(t / 2.f) % 2 ? Gesto::ACENA : Gesto::UMA_MAO); break;
+  default: break; }
+  if ((faz.fala -= dt) <= 0) { faz.fala = 3.2f; const auto &F = dados.plateia[std::size_t(faz.tipo)]; const int i = alguemPerto(j.position(), 9.f); if (i >= 0) { const auto k = std::size_t(i); dizer(i, F[std::size_t(vez++) % F.size()].c_str(), 2.8f); if (faz.tipo == DadosShopping::CANTA || faz.tipo == DadosShopping::DANCA_) if (gente.estado[k] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[k])].pose == Planta::EM_PE) gente.gesto[k] = Gesto::CANTA_PALMA; } if (faz.tipo == DadosShopping::POSA) Som::apito(); }
+  faz.falta = std::max(0.f, antes - dt); if (faz.falta <= 0) acabarDeFazer(v, true);
+}
+/** Interrompida, não devolve o dinheiro nem dá o efeito. */
+void CentroCompras::acabarDeFazer(Vivo &v, bool ateOFim) {
+  const bool presa = faz.falta > 0 || faz.passo > 0; faz.falta = 0; faz.passo = 0; if (presa) { sentado = false; v.player.gesto(Gesto::NADA); v.player.clipeForcado = -1; v.player.recuo = 0; v.player.teleport(JPH::RVec3(faz.volta.x, faz.volta.y + 0.05f, faz.volta.z)); }
+  if (!ateOFim) { v.avisar("Você parou no meio.", 2.5f); return; } ++feitas; pronto(v, faz.item); v.salvar = true; if (!faz.item.mimo.empty()) v.avisar(faz.item.mimo.c_str(), 5.f);
+}
 /** O que o item faz com o jogador. */
 void CentroCompras::pronto(Vivo &v, const DadosShopping::Item &i) { v.vida = std::min(100.f, v.vida + i.vida - vidaComida); vidaComida = 0; if (i.rapido > 0) rapido = std::max(rapido, i.rapido); if (i.perfume > 0) perfume = std::max(perfume, i.perfume); presentes = std::min(20, presentes + i.presente); if (i.coroa) coroa = true; if (i.presente || i.coroa) v.salvar = true; }
 
@@ -210,10 +248,10 @@ void CentroCompras::sentar(Vivo &v) {
 void CentroCompras::sentarEm(const Planta::Posto &onde, Vivo &v) {
   const Planta::Posto *g = &onde; sentado = true; v.player.teleport(JPH::RVec3(g->x + std::sin(g->yaw) * 0.72f, g->y + 0.05f, g->z + std::cos(g->yaw) * 0.72f)); v.player.heading = g->yaw; v.player.speed = 0; v.player.clipeForcado = Multidao::SENTAR; v.player.faseForcada = 0.5f; v.player.recuo = 0.72f; v.camYaw = g->yaw + PI;
 }
-void CentroCompras::levantar(Vivo &v) { if (sentado) { sentado = false; v.player.clipeForcado = -1; v.player.recuo = 0; } }
+void CentroCompras::levantar(Vivo &v) { if (fazendo()) { acabarDeFazer(v, false); return; } if (sentado) { sentado = false; v.player.clipeForcado = -1; v.player.recuo = 0; } }
 
 bool CentroCompras::acao(Vivo &v) {
-  if (!dentro || !ativo) return false; const Vector3 p = v.player.position(); char b[400]; const auto &c = dados.centro[std::size_t(centro)]; if (cine.assistindo) { cine.opcoes(v); return true; } if (brinca.jogando()) { brinca.aperta(); return true; } if (sentado) { levantar(v); return true; }
+  if (!dentro || !ativo) return false; if (fazendo()) { acabarDeFazer(v, false); return true; } const Vector3 p = v.player.position(); char b[400]; const auto &c = dados.centro[std::size_t(centro)]; if (cine.assistindo) { cine.opcoes(v); return true; } if (brinca.jogando()) { brinca.aperta(); return true; } if (sentado) { levantar(v); return true; }
   int a = gente.acao(p.x, p.z, nullptr, p.y); if (a == AcaoSala::FESTA && !festa.ativa()) a = 0;
   if (a == 0) { const int i = pessoaPerto(p); if (i < 0) return false; const auto k = std::size_t(i); if (gente.estado[k] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[k])].pose == Planta::EM_PE) gente.yaw[k] = std::atan2(p.x - gente.x[k], p.z - gente.z[k]);
     if (gente.papel[k] == Papel::VITRINE && presentes > 0) { --presentes; dizer(i, "Pra mim? Que gentileza! Muito obrigado!", 4.f); if (nivel > 0 && nivel < 3) --nivel; v.salvar = true; return true; }
@@ -223,10 +261,11 @@ bool CentroCompras::acao(Vivo &v) {
   case AcaoSala::SENTAR: sentar(v); return true;
   case AcaoSala::BOLICHE: case AcaoSala::BASQUETE: case AcaoSala::GARRA: brinca.comecar(a == AcaoSala::BOLICHE ? Brincadeiras::BOLICHE : a == AcaoSala::BASQUETE ? Brincadeiras::BASQUETE : Brincadeiras::GARRA, canto(centro), dados, v); return true;
   case AcaoSala::FESTA: festa.acao(v, presentes); return true;
+  case AcaoSala::QUADRO: v.avisar(dados.quadros[std::size_t(std::fabs(p.x * 0.31f + p.z * 0.23f) + float(andar)) % dados.quadros.size()].c_str(), 4.f); return true;
   case AcaoSala::PIPOCA: cine.pipoca(v); return true;
   case AcaoSala::POLTRONA: if (cine.sentar(v, gente)) { if (const Planta::Posto *g = gente.lugarPerto(Papel::POLTRONA, p.x, p.z, p.y)) sentarEm(*g, v); for (int i = 0; i < Salas::N; ++i) if (gente.act[std::size_t(i)] && gente.papel[std::size_t(i)] == Papel::VITRINE) gente.tirar(i); musica.fechar(); voz.fechar(); } return true; // o público dos corredores ninguém vê daqui
   case AcaoSala::ELEVADOR: elevador(centro, v); return true;
-  case AcaoSala::MAPA: { int n = std::snprintf(b, sizeof b, "Você está no %s.", c.andares[std::size_t(andar)].nome.c_str()); for (const auto &an : c.andares) { n += std::snprintf(b + n, sizeof b - std::size_t(n), "\n%s: ", an.nome.c_str()); bool pri = true; for (const auto &l : an.lojas) if (l.aberta && n < int(sizeof b) - 40) { n += std::snprintf(b + n, sizeof b - std::size_t(n), pri ? "%s" : ", %s", l.nome.c_str()); pri = false; } } v.painel.abrir(P_MAPA, c.nome.c_str(), b); v.painel.botao(1, "Fechar o mapa"); return true; }
+  case AcaoSala::MAPA: { int n = std::snprintf(b, sizeof b, "Você está no %s.", c.andares[std::size_t(andar)].nome.c_str()); for (const auto &an : c.andares) { if (&an != &c.andares[std::size_t(andar)]) { int ab = 0; for (const auto &l : an.lojas) ab += l.aberta; n += std::snprintf(b + n, sizeof b - std::size_t(n), "\n%s: %d lojas.", an.nome.c_str(), ab); continue; } n += std::snprintf(b + n, sizeof b - std::size_t(n), "\nAqui: "); bool pri = true; for (const auto &l : an.lojas) if (l.aberta && l.tipo != DadosShopping::GALERIA && n < int(sizeof b) - 90) { n += std::snprintf(b + n, sizeof b - std::size_t(n), pri ? "%s" : ", %s", l.nome.c_str()); pri = false; } } v.painel.abrir(P_MAPA, c.nome.c_str(), b); v.painel.botao(1, "Fechar o mapa"); return true; }
   case AcaoSala::BEBEDOURO: v.vida = std::min(100.f, v.vida + 2.f); v.avisar("Água gelada. De graça, que é o melhor preço do shopping.", 3.f); return true;
   case AcaoSala::CAIXA: std::snprintf(b, sizeof b, "Saldo na carteira: R$ %.2f. O caixa cobrou a consulta com um olhar.", double(v.dinheiro)); v.avisar(b, 4.f); return true;
   default: return false;
@@ -262,7 +301,7 @@ void CentroCompras::update(float dt, FrameInput &in, Vivo &v, bool aPe, int estr
   int q = -1; float d = 1e9f; for (int k = 0; k < 2; ++k) if (lugar[std::size_t(k)].ok) if (const float e = std::hypot(p.x - lugar[std::size_t(k)].x, p.z - lugar[std::size_t(k)].z); e < d) { d = e; q = k; }
   if (q < 0) { if (dentro) saiu(v); return; }
   if (!ativo && d < PERTO && (atende(q, v) || contem(q, p))) povoar(q, v, limite); else if (ativo && !dentro && d > LONGE) despovoar();
-  portas(dt, v, estrelas); if (!ativo) return;
+  portas(dt, v, estrelas); if (!ativo) return; olho = contem(centro, p) ? p : Vector3{lugar[std::size_t(centro)].x, lugar[std::size_t(centro)].y, lugar[std::size_t(centro)].z}; if (!cine.assistindo) trabalhadores(dt, v, limite);
   const bool la = aPe && contem(centro, p); if (la != dentro) { if (la) entrou(v); else saiu(v); }
   { const Lugar &l = lugar[std::size_t(centro)]; cine.update(dt, in, v, gente, {l.ok && l.planta && l.planta->cinema, l.f, l.y}, dentro, limite, celular, linhasFilme); }
   if (cine.levantou) { cine.levantou = false; levantar(v); encher(v, limite); if (!pasta.empty() && dentro) musica.abrir(pasta.c_str(), "shopping.ogg", 0, true); } if (cine.ganhou) { cine.ganhou = false; presentes = std::min(20, presentes + 2); }
@@ -271,8 +310,9 @@ void CentroCompras::update(float dt, FrameInput &in, Vivo &v, bool aPe, int estr
   festa.update(dt); { int n = 0; for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); gente.act[k] && gente.papel[k] == Papel::CARROSSEL) festa.passageiro(vao(centro), n++, gente.x[k], gente.y[k], gente.z[k], gente.yaw[k]); }
   publico(dt, v); gente.update(dt, p.x, p.z); v.player.esteira = {}; if (!dentro) return;
   const Local c = local(centro, p); andar = std::clamp(int((c.y + 0.6f) / SOBE), 0, int(dados.centro[std::size_t(centro)].andares.size()) - 1);
-  { using namespace PlantaShopping; const float sobe = (c.u - U0) / (U1 - U0) * SOBE; // no degrau: a escada leva
-    if (c.u > U0 - 0.1f && c.u < U1 + 0.15f && std::fabs(c.y - sobe) < 0.7f) for (int k = 0; k < 2; ++k) if (std::fabs(c.v - V[k]) < MEIA + 0.05f) { const float w = k ? -0.87f : 0.87f; const Moldura &f = lugar[std::size_t(centro)].f; v.player.esteira = {f.ex * w, 0, f.ez * w}; } }
+  if (fazendo()) { if (fechou > 0) acabarDeFazer(v, false); else { seguirFazendo(dt, in, v); musica.update(dt, faz.tipo == DadosShopping::CANTA || faz.tipo == DadosShopping::DANCA_ ? 0.4f : 0.15f, 0); return; } }
+  for (int w = 0; w < (lugar[std::size_t(centro)].planta->ala ? 2 : 1); ++w) for (int e = 0; e + 1 < int(dados.centro[std::size_t(centro)].andares.size()); ++e) { using namespace PlantaShopping; const Ala o = w ? ALA[centro] : Ala{0, 0}; const Local c{local(centro, p).u - o.u, local(centro, p).v - o.v, local(centro, p).y - SOBE * float(e)}; const float E0 = LANCE[e][0], E1 = LANCE[e][1], sobe = (c.u - E0) / (E1 - E0) * SOBE; // no degrau: a escada leva
+    if (c.u > E0 - 0.1f && c.u < E1 + 0.15f && std::fabs(c.y - sobe) < 0.7f) for (int k = 0; k < 2; ++k) if (std::fabs(c.v - V[k]) < MEIA + 0.05f) { const float w = k ? -0.87f : 0.87f; const Moldura &f = lugar[std::size_t(centro)].f; v.player.esteira = {f.ex * w, 0, f.ez * w}; } }
   if (sentado) { if (std::fabs(in.fwd) + std::fabs(in.side) > 0.3f) levantar(v); in.fwd = in.side = 0; in.pular = false; }
   vigiar(dt, in, v); refeicao(dt, v); musica.update(dt, voz.aberto() && !voz.acabou() ? 0.10f : 0.22f, 0); voz.update(dt, 0.8f, 0);
   if ((tFala -= dt) < 0) { tFala = 5.5f; const bool cheira = perfume > 0 && sorte() % 2u; const int b = alguemPerto(p, cheira ? 5.f : 9.f); if (b >= 0) falar(b, cheira ? DadosShopping::F_PERFUME : DadosShopping::F_PUBLICO, 3.8f); }
@@ -290,12 +330,12 @@ void CentroCompras::desenhar(const Camera3D &cam, const Font &fonte, const Playe
   for (int q = 0; q < 2; ++q) {
     const Lugar &l = lugar[std::size_t(q)]; if (!l.ok) continue; const float d = std::hypot(cam.position.x - l.x, cam.position.z - l.z); if (d > 400.f) continue; const Barreira &b = barreira[std::size_t(q)];
     const auto em = [&](float u, float v, float y) { const Vector3 p = l.f.p(u, v, l.y + y); Matrix m = MatrixIdentity(); m.m0 = l.f.ex; m.m2 = l.f.ez; m.m8 = l.f.ix; m.m10 = l.f.iz; m.m12 = p.x; m.m13 = p.y; m.m14 = p.z; return m; };
-    if (d > CORTINA && !contem(q, cam.position)) DrawMesh(cortina, mat, em(0, 0.12f - RECUO, 0));
-    if (d > 90.f) continue;
+    if (d > CORTINA && !contem(q, cam.position)) { DrawMesh(cortina, mat, em(0, 0.12f - RECUO, 0)); if (const int n = int(dados.centro[std::size_t(q)].andares.size()); temTerraco(n)) DrawMesh(cortina, mat, em(0, -0.1f, SOBE * float(n - 1))); }
+    if (d > 90.f && !contem(q, cam.position)) continue;
     for (const float s : {-1.f, 1.f}) DrawMesh(folha, mat, em(s * FOLHA * (0.5f + 0.94f * b.abre), 0.2f - RECUO, 0));
     if (const Barreira &e = descida[std::size_t(q)]; e.desce > 0.02f && !e.corpo.IsInvalid()) { const float kx = ESC_L / PORTA, ky = 2.6f / PORTA_ALTO; Matrix m = em(0, 0, 0); m.m0 *= kx; m.m2 *= kx; m.m5 = ky; m.m12 = e.x; m.m13 = e.y + (1.f - e.desce) * 2.6f; m.m14 = e.z; DrawMesh(grade, mat, m); }
     if (b.desce > 0.02f) DrawMesh(grade, mat, em(0, 0.9f - RECUO, (1.f - b.desce) * PORTA_ALTO));
-    const float f = tempo * ROLANTE_POR_S, t = f - std::floor(f), sobe = SOBE * DEGRAU / (U1 - U0); if (d < CORTINA) for (int k = 0; k < 2; ++k) { const float w = k ? 1.f - t : t; DrawMesh(degraus, mat, em(DEGRAU * w, V[k], sobe * w)); }
+    const float f = tempo * ROLANTE_POR_S, t = f - std::floor(f), sobe = SOBE * DEGRAU / (U1 - U0); const Local c = local(q, cam.position); for (int al = 0; al < (l.planta->ala ? 2 : 1); ++al) for (int e = 0; e + 1 < int(dados.centro[std::size_t(q)].andares.size()); ++e) { const Ala o = al ? ALA[q] : Ala{0, 0}; if (std::hypot(c.u - o.u, c.v - o.v - 14.5f) > CORTINA * 0.8f) continue; for (int k = 0; k < 2; ++k) { const float w = k ? 1.f - t : t; DrawMesh(degraus, mat, em(o.u + LANCE[e][0] - U0 + DEGRAU * w, o.v + V[k], SOBE * float(e) + sobe * w)); } }
   }
   if (!ativo) return; if (const Lugar &l = lugar[std::size_t(centro)]; std::hypot(cam.position.x - l.x, cam.position.z - l.z) > CORTINA + 4.f && !contem(centro, cam.position)) return;
   { const Lugar &l = lugar[std::size_t(centro)]; gente.fresta = {!contem(centro, cam.position), l.f, -RECUO, PORTA, l.y, l.y + PORTA_ALTO}; }

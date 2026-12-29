@@ -85,7 +85,7 @@ void SalaCinema::plateiaDiz(Salas &g, int tipo, int quantos) { const auto &F = d
 Vector3 SalaCinema::telaMeio() const { return onde.f.p(S::TELA_U, S::V0 + 0.2f, onde.y + PlantaShopping::SOBE + S::TELA_Y + S::TELA_H * 0.5f); }
 
 void SalaCinema::update(float dt, const FrameInput &in, Vivo &v, Salas &g, const Lugar &l, bool dentro, int limite, bool celular, int linhas) {
-  onde = l; if (!l.ok) return; trocarCartaz(); const Vector3 p = v.player.position(); const float dx = p.x - l.f.ox, dz = p.z - l.f.oz, w = dx * l.f.ix + dz * l.f.iz; const bool antes = la; la = dentro && w > S::V0;
+  onde = l; if (!l.ok) return; trocarCartaz(); const Vector3 p = v.player.position(); const float dx = p.x - l.f.ox, dz = p.z - l.f.oz, w = dx * l.f.ix + dz * l.f.iz; const bool antes = la; const float u = dx * l.f.ex + dz * l.f.ez; la = dentro && w > S::V0 && w < S::V1 + 1.f && u > S::U0 - 0.3f && u < S::U1 + 0.3f && p.y > l.y + PlantaShopping::SOBE - 1.f; /* atrás das lojas também há a galeria e a ala nova */
   { // cordão na porta: sem ingresso, só até o tapete
     if (corpo.IsInvalid()) { corpo = v.phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(new JPH::BoxShape(JPH::Vec3(0.75f, 1.1f, 0.08f), 0.02f), JPH::RVec3(p.x, p.y - ESCONDE, p.z), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate); fechado = false; }
     const bool f = !bilhete.ativo && !la; if (f != fechado || (f && dt == 0)) { fechado = f; const Vector3 q = l.f.p(S::PORTA_U, PlantaShopping::FUNDO - 0.35f, l.y + PlantaShopping::SOBE + (f ? 1.1f : -ESCONDE)); v.phys.bodies().SetPositionAndRotation(corpo, JPH::RVec3(q.x, q.y, q.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), l.f.yaw(0, 1)), JPH::EActivation::DontActivate); }
