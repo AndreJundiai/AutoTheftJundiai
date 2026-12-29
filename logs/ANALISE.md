@@ -1446,5 +1446,5 @@ Defeitos achados nas fotos e corrigidos:
 - **Tamanho (JundiAQUI):** de 71 para 218 nós de caminho, de 184 para 481 lugares para pessoas, de 34 para 83 mil triângulos montados.
 - **Desempenho, mesma máquina sem placa de vídeo, duas voltas alternadas, 640 x 360:** cena de 5,8 e 5,9 para 6,1 e 6,7 ms por quadro. Triângulos do mapa na tela: de 18 e 22 para 26 mil. FPS em aparelho de verdade: não avaliado.
 - **Testes novos:** `bairro_shopping-andares` e `bairro_shopping-atividades`.
-- **Bateria:** em andamento (número entra antes de publicar).
+- **Bateria:** `testes.sh tudo`, 83 de 83 em 1.010 s.
 - **Foto:** `coletados/rodada-64-shoppings-tamanho.jpg`.
