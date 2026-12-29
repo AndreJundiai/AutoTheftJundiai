@@ -1,6 +1,7 @@
 #pragma once
 #include "audio/Tocador.hpp"
 #include "game/Ambientes.hpp"
+#include "game/Estacionamento.hpp"
 #include "world/PlantaShopping.hpp"
 #include <array>
 #include <memory>
@@ -14,9 +15,10 @@ class Streamer; class Multidao;
 class CentroCompras {
 public:
   enum Dono : int { P_BALCAO = 30, P_MONTAR, P_MAPA };
-  static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= P_MAPA; }
+  static constexpr bool dono(int painel) { return painel >= P_BALCAO && painel <= Estacionamento::P_LAVA; }
   enum Pedido : int { SEM, FAZENDO, PRONTO, BANDEJA, COMENDO };
   static constexpr float PRAZO = 14.f; // s para sair andando depois de expulso
+  Estacionamento patio; float movimento(const Vivo &v) const /* 0..1 */; float almoco(int dia) const { return dia == diaAlmoco ? gastoAlmoco : 0.f; } // R$ em comida hoje, de segunda a sexta, das 12h às 14h
   DadosShopping dados; Salas gente; // só as pessoas: a planta é do mapa
   bool carregar(const std::string &arquivo); void criar(const Shader &mundo, Multidao *md, const std::string &pastaSom); void descarregar(Physics &phys);
   /** Uma vez por segundo: os shoppings que o mapa já montou. */
@@ -53,5 +55,5 @@ private:
   const DadosShopping::Loja *naVaga(int n) const; int postoLivre(std::uint8_t papel, float y); int destino(float y); int alvoDePublico(const Vivo &v) const; void falar(int i, int tipo, float seg); void dizer(int i, const char *t, float seg);
   void publico(float dt, Vivo &v); void vigiar(float dt, const FrameInput &in, Vivo &v); void ofensa(int peso, Vivo &v); int guardaPerto(const Vector3 &p) const; int pessoaPerto(const Vector3 &p) const; void refeicao(float dt, Vivo &v);
   void balcao(int n, Vivo &v); void montar(Vivo &v); void comprar(const DadosShopping::Loja &l, int i, Vivo &v); void pronto(Vivo &v, const DadosShopping::Item &i); int donoDaVaga(int n) const;
-  int comprada = -1; DadosShopping::Item prato; bool garcom = false; int vagaPedido = -1;
+  float gastoAlmoco = 0; int diaAlmoco = -1; int comprada = -1; DadosShopping::Item prato; bool garcom = false; int vagaPedido = -1;
 };

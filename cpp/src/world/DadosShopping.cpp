@@ -5,7 +5,7 @@
 
 namespace {
 constexpr const char *TIPOS[DadosShopping::N_TIPOS] = {"mercado", "farmacia", "moveis", "roupa", "servico", "doce", "esporte", "lanche", "restaurante", "academia", "cinema", "boliche"};
-constexpr const char *FALAS[DadosShopping::N_FALAS] = {"publico", "guarda", "aviso", "acompanha", "expulsa", "limpeza", "som"};
+constexpr const char *FALAS[DadosShopping::N_FALAS] = {"publico", "guarda", "aviso", "acompanha", "expulsa", "limpeza", "som", "cancela", "fura", "lava"};
 constexpr const char *IDS[2] = {"jundiai-shopping", "maxi-shopping"}; // os mesmos de src/map/LugaresJundiai.json
 bool cor(const std::string &h, Color &c) { unsigned v = 0; if (h.size() != 7 || h[0] != '#' || std::sscanf(h.c_str() + 1, "%6x", &v) != 1) return false; c = {(unsigned char)(v >> 16), (unsigned char)(v >> 8 & 255), (unsigned char)(v & 255), 255}; return true; }
 }
@@ -22,6 +22,8 @@ bool DadosShopping::carregar(const std::string &arquivo, std::string *erro) {
     for (const auto &s : j.at("shoppings")) {
       const std::string id = s.at("id"); int q = -1; for (int k = 0; k < 2; ++k) if (id == IDS[k]) q = k; if (q < 0) return falha("shopping desconhecido: " + id);
       Centro &c = centro[std::size_t(q)]; c = {}; c.id = id; c.nome = s.at("nome"); c.frase = s.value("frase", "");
+      if (s.contains("patio")) { const auto &t = s["patio"]; PatioDados &e = c.patio; e.tem = true; const auto tar = [&](const char *n) { const auto &x = t.at(n); return Tarifa{x.at("valor"), x.value("ate_horas", 0.f), x.value("hora_a_mais", 0.f), x.value("gratis_minutos", 20.f)}; };
+        e.carro = tar("carro"); e.moto = tar("moto"); e.perdido = t.value("tiquete_perdido", 50.f); e.saida = t.value("saida_minutos", 15.f); e.saidaReal = t.value("saida_segundos_reais", 90.f); e.almoco = t.value("almoco_gratis", 0.f); e.lavagem = t.value("lavagem", 25.f); e.lavaNome = t.value("lava_rapido", "Lava-rápido"); if (e.carro.valor <= 0 || e.moto.valor <= 0 || e.saidaReal < 90.f) return falha("patio: preco ou tempo invalido em " + id); }
       for (const auto &a : s.at("andares")) {
         Andar &an = c.andares.emplace_back(); an.nome = a.at("nome"); an.letreiro = a.value("entrada", a.value("praca", "")); std::array<bool, VAGAS> usada{};
         for (const auto &l : a.at("lojas")) {

@@ -10,11 +10,14 @@
   "acompanha": ["Vou acompanhar o senhor um pouquinho.", "Estou de olho, hein?"],
   "expulsa": ["Chega. Vou pedir para o senhor se retirar.", "Por hoje deu. Pode voltar amanhã, com calma."],
   "limpeza": ["Cuidado que o piso está molhado!", "Passou, sujou. Passou, sujou…"],
+  "cancela": ["Atrás: \"Ô meu filho, a cancela não abre no olhar, não!\"", "Atrás: \"Tem que pagar no totem, campeão! Eu também achei caro.\"", "Atrás: \"Vai no totem ou vai morar aí?\""],
+  "fura": ["Guarda: \"Eu anotei a placa! E a cancela sai do meu salário, viu?\"", "Guarda: \"Quebrou, pagou! Já liguei pra polícia!\""],
+  "lava": ["Lavador: \"Tirei até barro da Serra do Japi daí.\"", "Lavador: \"Ficou tão limpo que o vizinho vai achar que é zero.\"", "Lavador: \"Agora não estaciona debaixo de árvore, pelo amor de Deus.\""],
   "som": ["Atenção: senhor proprietário do besourinho azul, o farol ficou aceso. De novo.", "Atenção: foi encontrado um pé de chinelo na escada rolante. O outro pé procura por ele.", "Atenção: a praça de alimentação informa que guardar mesa com guarda-chuva não vale.", "Atenção, clientes: o elevador não é cabine de selfie. Tem gente esperando.", "Atenção: a uva da decoração é de plástico. Agradecemos a compreensão."]
  },
  "shoppings": [
   {
-   "id": "maxi-shopping", "nome": "Míni Shopping", "frase": "Pequeno só no nome.",
+   "id": "maxi-shopping", "nome": "Míni Shopping", "frase": "Pequeno só no nome.", "patio": {"carro": {"valor": 18, "gratis_minutos": 20}, "moto": {"valor": 11, "gratis_minutos": 20}, "tiquete_perdido": 50, "saida_minutos": 15, "saida_segundos_reais": 90, "almoco_gratis": 60, "lava_rapido": "Baleia Limpa", "lavagem": 25},
    "andares": [
     {"nome": "Piso 1", "entrada": "Entrada do Sol", "lojas": [
      {"id": "otimo", "nome": "Supermercado Ótimo", "tipo": "mercado", "vaga": 0, "cor": "#1f8a4c", "cor2": "#ffffff", "aberta": true, "fala": "CPF na nota? Sacolinha? Parcela a cebola em quantas vezes?", "itens": [

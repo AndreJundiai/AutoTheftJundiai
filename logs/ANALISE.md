@@ -1298,3 +1298,18 @@ Defeitos achados nas fotos e corrigidos:
 - **Bateria:** `testes.sh tudo` 61 de 61 (543 s), `npm test` 30 de 30 e `npm run build`.
 - **Falta:** cinema, boliche e quatro lojas ainda só com vitrine; pátio com tíquete; JundiAQUI por dentro.
 - **Não avaliado:** aparelho de verdade.
+
+## Rodada 57: pátio do Míni Shopping (fase 4)
+
+**Pedido:** estacionar de verdade: tíquete na cancela, vaga lembrada pelo jogo, pagamento no totem e saída.
+
+| O que apareceu | Causa | O que foi feito |
+|---|---|---|
+| O carro mal subia até a saída (3,6 m/s em 12 m) | o relevo do lugar tem degraus de até 20% e o piso acompanhava cada um | `Terrain::Rampa`: o pátio vira uma rampa reta entre a frente e o fundo, com muro de arrimo dos lados; desenho, colisão e altura usam a mesma grade |
+| Furar a cancela não a quebrava | pedia 22 km/h, e na subida da saída o carro chega a uns 16 | o limite passou para 11 km/h; encostar devagar continua sem quebrar |
+| 2 estrelas ao estacionar, só no teste | o modo `--teste-mapa` liga uma perseguição na primeira saída do carro | esse trecho não roda no roteiro do shopping; o jogo normal nunca teve isso |
+
+- **Dá para fazer:** parar na cancela, apertar E e pegar o tíquete, estacionar (o celular mostra "Meu carro: A4"), pagar no totem (R$ 18 carro, R$ 11 moto, 20 min grátis, perdido R$ 50; almoço de R$ 60 no shopping em dia de semana libera), sair em 15 min do jogo ou 90 s de verdade; sem pagar, a cancela fica fechada e o motorista de trás buzina; furar quebra a cancela e dá 1 estrela. Há lava-rápido, ponto de táxi, guarda, vagas PcD, 60+, elétrica e de moto.
+- **Medido** (Baixo, 960×540, sem placa de vídeo, 2 vezes cada, olhando para o pátio): 18,7 e 18,8 ms sem o pátio; 21,7 e 20,9 com ele.
+- **Testes novos:** `bairro_shopping-estaciona` e `bairro_shopping-fura`; preços do pátio em `dados_shopping`.
+- **Foto:** `coletados/rodada-57-patio-do-mini.jpg`.

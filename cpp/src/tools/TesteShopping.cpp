@@ -15,6 +15,7 @@ int testeShopping() {
     for (const auto &i : l.itens) { ++itens; ruins += i.nome.empty() || i.preco < 0 || i.preco > 900 || i.vida < 0 || i.vida > 100; ruins += l.comida() && i.preco <= 0; } } }
   for (const auto &f : d.falas) { ruins += f.empty(); for (const auto &t : f) fala = std::max(fala, t.size()); }
   confere(lojas >= 20 && abertas >= 12, "lojas", lojas); confere(itens >= 25 && ruins == 0, "itens sem erro", itens); confere(fala < 110, "falas curtas (letras)", double(fala)); confere(d.publico.horas.size() >= 12, "movimento por hora", double(d.publico.horas.size()));
+  { const auto &p = d.centro[1].patio; confere(p.tem && p.carro.valor > 0 && p.moto.valor > 0 && p.moto.valor < p.carro.valor && p.perdido > p.carro.valor, "preços do pátio", p.carro.valor); confere(p.saida >= 10 && p.saidaReal >= 90, "tempo para sair depois de pagar (s de verdade)", p.saidaReal); }
   for (int q = 0; q < 2; ++q) { if (!d.centro[std::size_t(q)].ok()) continue;
     const float g = 0.65f; const Moldura f{120, -340, std::cos(g), std::sin(g), -std::sin(g), std::cos(g)}; Planta p; confere(PlantaShopping::montar(d, q, f, 12.f, p), "planta montada");
     const int n = int(p.nos.size()); int sem = 0, fora = 0, porta = -1; confere(n > 40 && n <= Planta::MAX_NOS, "nós", n);

@@ -14,12 +14,14 @@ struct DadosShopping {
   struct Loja { std::string id, nome, fala, provoca, simbolo, dica; int tipo = SERVICO, vaga = 0; Color cor = WHITE, cor2 = WHITE; bool aberta = false; std::vector<Item> itens; std::array<std::vector<std::string>, 3> montar;
     bool comida() const { return tipo == LANCHE || tipo == RESTAURANTE; } };
   struct Andar { std::string nome, letreiro; std::vector<Loja> lojas; };
-  struct Centro { std::string id, nome, frase; std::vector<Andar> andares; bool ok() const { return !andares.empty(); } };
+  /** Pátio: preço fixo até `ate` horas e `hora` por hora a mais; tempos em minutos do jogo, menos `saidaReal` (s de verdade depois de pagar). */
+  struct Tarifa { float valor = 18, ate = 0, hora = 0, gratis = 20; }; struct PatioDados { bool tem = false; Tarifa carro, moto; float perdido = 50, saida = 15, saidaReal = 90, almoco = 60, lavagem = 25; std::string lavaNome; };
+  struct Centro { std::string id, nome, frase; PatioDados patio; std::vector<Andar> andares; bool ok() const { return !andares.empty(); } };
   std::array<Centro, 2> centro; // na ordem de Shopping::Qual (JundiAQUI, Míni)
   struct Horario { float abre = 10, fecha = 22, abreDom = 14, fechaDom = 20, comidaAbre = 11, comidaFecha = 22; } horario;
   struct Regras { float correr = 4, some = 40, expulso = 24, comer = 5, esperaMin = 5, esperaMax = 9; int estrelas = 2, raspadinha = 1; } regras;
   struct Publico { int minimo = 8, maximo = 30; float sabado = 1.25f; std::vector<float> horas; } publico; // `horas`: movimento de 0 a 1, a partir da hora em que abre
-  enum Fala : int { F_PUBLICO, F_GUARDA, F_AVISO, F_ACOMPANHA, F_EXPULSA, F_LIMPEZA, F_SOM, N_FALAS };
+  enum Fala : int { F_PUBLICO, F_GUARDA, F_AVISO, F_ACOMPANHA, F_EXPULSA, F_LIMPEZA, F_SOM, F_CANCELA, F_FURA, F_LAVA, N_FALAS };
   std::array<std::vector<std::string>, N_FALAS> falas;
   /** false = arquivo ausente ou com erro; `erro` diz qual. */
   bool carregar(const std::string &arquivo, std::string *erro = nullptr);

@@ -37,6 +37,13 @@ public:
     bool dentro(float px, float pz, float folga = 0) const { const float dx = px - x, dz = pz - z, u = dx * ex + dz * ez, v = dx * ix + dz * iz; return u > u0 - folga && u < u1 + folga && v > v0 - folga && v < v1 + folga; } };
   /** Registra o piso `k` (0 ou 1; sempre o mesmo lugar para o mesmo prédio, então pode repetir quando o bloco volta). */
   void aplainar(int k, const Plato &p) { if (!(platos.load(std::memory_order_acquire) & (1 << k))) { plato[std::size_t(k)] = p; platos.fetch_or(1 << k, std::memory_order_release); } }
+  /** Piso em rampa suave (pátio do shopping): grade de alturas sobre um retângulo; `v` do Plato cresce para dentro do prédio. */
+  struct Rampa { Plato area; int nu = 0, nv = 0; std::vector<float> h;
+    /** Altura em s, t = 0..1 ao longo de u e de v, pelos mesmos dois triângulos do desenho. */
+    float em(float s, float t) const { const float gu = std::clamp(s * float(nu), 0.f, float(nu) - 1e-3f), gv = std::clamp(t * float(nv), 0.f, float(nv) - 1e-3f); const int i = int(gu), j = int(gv); const float a = gu - float(i), b = gv - float(j); const auto g = [&](int x, int y) { return h[std::size_t(y * (nu + 1) + x)]; };
+      return a >= b ? g(i, j) + (g(i + 1, j) - g(i, j)) * a + (g(i + 1, j + 1) - g(i + 1, j)) * b : g(i, j) + (g(i, j + 1) - g(i, j)) * b + (g(i + 1, j + 1) - g(i, j + 1)) * a; } };
+  /** Registra a rampa `k` (uma por shopping; a mesma volta sempre igual). */
+  void pavimentar(int k, std::shared_ptr<const Rampa> r) { auto &q = rampa[std::size_t(k)]; if (!q.load(std::memory_order_acquire)) { rampaDona[std::size_t(k)] = std::move(r); q.store(rampaDona[std::size_t(k)].get(), std::memory_order_release); } }
   /** Altura sem os pisos de prédio aberto: é a do desenho e da colisão do relevo. */
   float heightRelevo(float x, float z) const;
   /** Cava já aberta (nula = nenhuma). */
@@ -57,7 +64,7 @@ private:
   DomPose plano;
   std::atomic<bool> planoOn{false};
   Cava cava; std::atomic<bool> cavaOn{false};
-  std::array<Plato, 2> plato{}; std::atomic<int> platos{0};
+  std::array<std::shared_ptr<const Rampa>, 2> rampaDona; std::array<std::atomic<const Rampa *>, 2> rampa{}; std::array<Plato, 2> plato{}; std::atomic<int> platos{0};
   std::atomic<const CityGenerator *> cidade{nullptr};
   bool loadTile(int x, int y);
 };

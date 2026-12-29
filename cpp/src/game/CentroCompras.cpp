@@ -17,7 +17,7 @@ constexpr float PERTO = 75.f, LONGE = 95.f /* m da porta em que há gente */, CO
 bool CentroCompras::carregar(const std::string &arquivo) { return dados.carregar(arquivo); }
 
 void CentroCompras::criar(const Shader &mundo, Multidao *md, const std::string &pastaSom) {
-  gente.criar(md, mundo);   using namespace PlantaShopping; pasta = pastaSom; mat = LoadMaterialDefault(); mat.shader = mundo; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
+  gente.criar(md, mundo); patio.criar(mundo, md);   using namespace PlantaShopping; pasta = pastaSom; mat = LoadMaterialDefault(); mat.shader = mundo; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; const int n = int((U1 - U0) / DEGRAU + 0.5f); const float alt = SOBE * DEGRAU / (U1 - U0);
     for (int i = -1; i < n; ++i) { const float u = U0 + DEGRAU * (float(i) + 0.5f), y = alt * float(i); o.caixa(u, 0, DEGRAU * 0.5f, MEIA, y - alt - 0.05f, y, Color{118, 124, 130, 255}); o.caixa(u - DEGRAU * 0.46f, 0, 0.03f, MEIA, y, y + 0.006f, Color{232, 196, 60, 255}); } q.indexar(); degraus = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, 0.21f, 0.15f, 0, 0.018f, Color{150, 74, 46, 255}); o.caixa(-0.07f, 0, 0.065f, 0.065f, 0.018f, 0.045f, Color{214, 160, 84, 255}); o.caixa(-0.07f, 0, 0.07f, 0.07f, 0.045f, 0.06f, Color{96, 150, 70, 255}); o.caixa(-0.07f, 0, 0.062f, 0.062f, 0.06f, 0.1f, Color{214, 160, 84, 255}); o.caixa(0.1f, 0.05f, 0.036f, 0.036f, 0.018f, 0.16f, Color{236, 238, 240, 255}); o.caixa(0.1f, -0.06f, 0.05f, 0.03f, 0.018f, 0.075f, Color{196, 52, 44, 255}); for (int k = 0; k < 4; ++k) o.caixa(0.065f + 0.022f * float(k), -0.06f, 0.007f, 0.007f, 0.075f, 0.11f + 0.012f * float(k % 2), Color{244, 206, 96, 255}); q.indexar(); bandeja = q.upload(); }
@@ -26,17 +26,17 @@ void CentroCompras::criar(const Shader &mundo, Multidao *md, const std::string &
   { MeshData q; q.param = -1; q.mat = Mat::LUZ_INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, PORTA, 0.02f, 0, PORTA_ALTO, Color{232, 212, 170, 255}); for (int k = -2; k <= 2; ++k) { q.mat = Mat::INTERIOR; o.caixa(FOLHA * float(k), -0.03f, 0.04f, 0.02f, 0, PORTA_ALTO, Color{96, 100, 108, 255}); } q.indexar(); cortina = q.upload(); }
 }
 void CentroCompras::descarregar(Physics &phys) { for (Barreira &b : barreira) if (!b.corpo.IsInvalid()) { phys.bodies().RemoveBody(b.corpo); phys.bodies().DestroyBody(b.corpo); b = {}; }
-  gente.esvaziar(); for (Mesh *m : {&degraus, &bandeja, &folha, &grade, &cortina}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } musica.fechar(); voz.fechar(); }
+  patio.descarregar(phys); gente.esvaziar(); for (Mesh *m : {&degraus, &bandeja, &folha, &grade, &cortina}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } musica.fechar(); voz.fechar(); }
 
 // ---------------------------------------------------------------- o lugar no mapa
 void CentroCompras::achar(const Streamer &mapa, Physics &phys) {
   bool tem[2]{};
   mapa.forEachShopping([&](const ShoppingInfo &s) {
     if (s.qual < 0 || s.qual > 1 || !s.planta) return; const auto q = std::size_t(s.qual); tem[q] = true; Lugar &l = lugar[q]; if (l.ok && l.planta == s.planta) return;
-    if (ativo && centro == s.qual) despovoar(); l = {true, s.x, s.y, s.z, s.yaw, s.f, s.planta};
+    if (ativo && centro == s.qual) despovoar(); l = {true, s.x, s.y, s.z, s.yaw, s.f, s.planta}; if (s.patio) patio.lugar(s.patio, &dados.centro[q].patio, phys);
     if (Barreira &b = barreira[q]; b.corpo.IsInvalid()) { b.corpo = phys.bodies().CreateAndAddBody(JPH::BodyCreationSettings(new JPH::BoxShape(JPH::Vec3(PlantaShopping::PORTA, PlantaShopping::PORTA_ALTO * 0.5f, 0.12f), 0.02f), JPH::RVec3(s.x, s.y - ESCONDE, s.z), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), s.yaw), JPH::EMotionType::Static, Layer::STATIC), JPH::EActivation::DontActivate); b.fechada = false; b.x = s.x; b.y = s.y; b.z = s.z; }
   });
-  for (int q = 0; q < 2; ++q) if (!tem[q] && lugar[std::size_t(q)].ok) { if (ativo && centro == q) despovoar(); lugar[std::size_t(q)].ok = false; }
+  for (int q = 0; q < 2; ++q) if (!tem[q] && lugar[std::size_t(q)].ok) { if (ativo && centro == q) despovoar(); lugar[std::size_t(q)].ok = false; if (dados.centro[std::size_t(q)].patio.tem) patio.lugar(nullptr, nullptr, phys); }
 }
 
 CentroCompras::Local CentroCompras::local(int q, const Vector3 &p) const { const Lugar &l = lugar[std::size_t(q)]; const float dx = p.x - l.f.ox, dz = p.z - l.f.oz; return {dx * l.f.ex + dz * l.f.ez, dx * l.f.ix + dz * l.f.iz, p.y - l.y}; }
@@ -72,6 +72,7 @@ void CentroCompras::portas(float dt, Vivo &v, int estrelas) {
 int CentroCompras::postoLivre(std::uint8_t p, float y) { const auto &g = gente.de().postos; const int n = int(g.size()); int outro = -1; if (!n) return -1; for (int t = 0, i = int(sorte() % unsigned(n)); t < n; ++t, i = (i + 1) % n) if (g[std::size_t(i)].papel == p && gente.livre(i)) { if (y < -1e8f || std::fabs(g[std::size_t(i)].y - y) < 1.5f) return i; if (outro < 0) outro = i; } return outro; }
 /** Próximo lugar de quem passeia: vitrine, banco ou mesa; de vez em quando, no outro andar. */
 int CentroCompras::destino(float y) { if (sorte() % 5u == 0) y = -1e9f; const unsigned d = sorte() % 10u; int p = -1; if (d < 3) p = postoLivre(Papel::MESA, y); else if (d == 3) p = postoLivre(Papel::BANCO, y); else if (d == 4) p = postoLivre(Papel::PEDIDO, y); return p >= 0 ? p : postoLivre(Papel::VITRINE, y); }
+float CentroCompras::movimento(const Vivo &v) const { const auto &p = dados.publico; return aberto(1, v.dia, v.hora) ? std::clamp(float(alvoDePublico(v)) / float(std::max(1, p.maximo)), 0.f, 1.f) : 0.f; }
 int CentroCompras::alvoDePublico(const Vivo &v) const {
   const auto &p = dados.publico; const auto &h = dados.horario; const float abre = domingo(v.dia) ? h.abreDom : h.abre, t = std::clamp(v.hora - abre, 0.f, float(p.horas.size()) - 1.f); const auto i = std::size_t(t); const float a = p.horas[i], b = p.horas[std::min(i + 1, p.horas.size() - 1)];
   return std::min(p.maximo, int(float(p.minimo) + (a + (b - a) * (t - float(i))) * (sabado(v.dia) ? p.sabado : 1.f) * float(p.maximo - p.minimo)));
@@ -150,6 +151,7 @@ void CentroCompras::comprar(const DadosShopping::Loja &l, int i, Vivo &v) {
   const auto &q = l.itens[std::size_t(i)]; char b[180]; if (v.dinheiro < q.preco) { v.avisar("Dinheiro insuficiente.", 3.f); return; }
   if (q.raspadinha) { if (diaRaspou == v.dia) { v.avisar("Atendente: \"Uma por dia! Volte amanhã.\"", 3.f); return; } diaRaspou = v.dia; v.dinheiro -= q.preco; ++vendas; const bool ganhou = sorte() % 3u == 0; if (ganhou) v.vida = std::min(100.f, v.vida + 6.f); v.avisar(ganhou ? "Três uvas iguais! Você ganhou um bombom." : "Uva, uva… cebola. Não foi desta vez.", 4.f); v.salvar = true; return; }
   if (q.roupa) { pedeRoupa = true; return; } if (q.preco > 0) { v.dinheiro -= q.preco; Som::dinheiro(false); ++vendas; v.salvar = true; }
+  if (l.comida() && v.hora >= 12.f && v.hora < 14.f && !sabado(v.dia) && !domingo(v.dia)) { if (diaAlmoco != v.dia) { diaAlmoco = v.dia; gastoAlmoco = 0; } gastoAlmoco += q.preco; }
   if (l.comida()) { // senha, bandeja e mesa (no restaurante, o garçom leva)
     prato = q; pedido = FAZENDO; garcom = l.tipo == DadosShopping::RESTAURANTE; int fila = 0; for (int k = 0; k < Salas::N; ++k) if (const auto n = std::size_t(k); gente.act[n] && gente.estado[n] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[n])].papel == Papel::PEDIDO && std::fabs(gente.y[n] - v.player.position().y) < 2.f && std::hypot(gente.x[n] - v.player.position().x, gente.z[n] - v.player.position().z) < 5.f) ++fila;
     tPedido = dados.regras.esperaMin + acaso() * (dados.regras.esperaMax - dados.regras.esperaMin) + 1.5f * float(fila); senha = senha % 99 + 1; if (garcom) v.avisar("Sente à mesa: o garçom leva o prato.", 4.f); else { std::snprintf(b, sizeof b, "Pedido feito! Sua senha é %02d. Olhe o painel.", senha); v.avisar(b, 4.f); std::snprintf(PlantaShopping::senha, sizeof PlantaShopping::senha, "PREPARANDO %02d", senha); } return; }
@@ -198,6 +200,7 @@ bool CentroCompras::acao(Vivo &v) {
 void CentroCompras::chegar(Vivo &v) { pedeLevar = false; const bool fora = !contem(centro, destinoP); v.player.teleport(JPH::RVec3(destinoP.x, destinoP.y, destinoP.z)); v.player.speed = 0; v.player.heading = destinoYaw; v.camYaw = destinoYaw + PI; if (fora) saiu(v); }
 
 void CentroCompras::escolha(int op, Vivo &v) {
+  if (v.painel.dono >= Estacionamento::P_TOTEM) { patio.escolha(op, v, dados); return; }
   const int q = v.painel.dono; v.painel.fechar();
   if (q == P_BALCAO) { const auto *l = naVaga(vagaPedido); if (!l || op > int(l->itens.size())) return; if (l->itens[std::size_t(op - 1)].montar) { comprada = op - 1; passo = 0; montar(v); } else comprar(*l, op - 1, v); }
   else if (q == P_MONTAR) { escolhas[passo] = op - 1; if (++passo < 3) montar(v); else if (const auto *l = naVaga(vagaPedido)) comprar(*l, comprada, v); }
@@ -245,5 +248,11 @@ void CentroCompras::desenhar(const Camera3D &cam, const Font &fonte, const Playe
 }
 
 // ---------------------------------------------------------------- salvo
-std::string CentroCompras::salvo() const { if (expulsoAte[0] <= 0 && expulsoAte[1] <= 0 && !presentes && !coroa && diaRaspou < 0) return ""; char b[96]; std::snprintf(b, sizeof b, "%.1f,%.1f,%d,%d,%d", double(expulsoAte[0]), double(expulsoAte[1]), presentes, int(coroa), diaRaspou); return b; }
-void CentroCompras::abrir(const std::string &t) { float a, b; int p, c, d; if (std::sscanf(t.c_str(), "%f,%f,%d,%d,%d", &a, &b, &p, &c, &d) == 5) { expulsoAte = {a, b}; presentes = std::clamp(p, 0, 20); coroa = c != 0; diaRaspou = d; } }
+std::string CentroCompras::salvo() const { // "loja|estacionamento"
+  char b[128] = ""; if (expulsoAte[0] > 0 || expulsoAte[1] > 0 || presentes || coroa || diaRaspou >= 0 || diaAlmoco >= 0) std::snprintf(b, sizeof b, "%.1f,%.1f,%d,%d,%d,%d,%.0f", double(expulsoAte[0]), double(expulsoAte[1]), presentes, int(coroa), diaRaspou, diaAlmoco, double(gastoAlmoco));
+  const std::string p = patio.salvo(); return p.empty() ? std::string(b) : b + ("|" + p);
+}
+void CentroCompras::abrir(const std::string &t) {
+  float a, b, g = 0; int p, c, d, e = -1; if (std::sscanf(t.c_str(), "%f,%f,%d,%d,%d,%d,%f", &a, &b, &p, &c, &d, &e, &g) >= 5) { expulsoAte = {a, b}; presentes = std::clamp(p, 0, 20); coroa = c != 0; diaRaspou = d; diaAlmoco = e; gastoAlmoco = g; }
+  if (const auto k = t.find('|'); k != std::string::npos) patio.abrir(t.substr(k + 1));
+}

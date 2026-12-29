@@ -1,19 +1,21 @@
 #pragma once
 #include "core/Entrada.hpp"
 #include "game/CentroCompras.hpp"
+#include "game/EnterExit.hpp"
 #include "map/Streamer.hpp"
 #include "raymath.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 /**
- * TESTE DO SHOPPING (ATJ_TESTE_SHOPPING=entra | compra | guardas, com --teste-mapa): o jogador anda de verdade, pela porta da rua, escada rolante,
+ * TESTE DO SHOPPING (ATJ_TESTE_SHOPPING=entra | compra | guardas | estaciona | fura, com --teste-mapa): o jogador anda de verdade, pela porta da rua, escada rolante,
  * elevador, balcão e mesa; os guardas avisam, põem para fora e a porta fica fechada. Fotos: shopping-*.png.
  */
 struct RoteiroShopping {
   bool ligado = false, fim = false, pronta = false; int escolha = 0; char foto[40] = ""; const char *qual = "";
   void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; }
-  void quadro(float dt, float simT, FrameInput &in, Vivo &v, CentroCompras &c, const Streamer &m, int estrelas) {
+  struct Garagem { Vehicle *const *cars; EnterExit &ee; EventBus<> &bus; };
+  void quadro(float dt, float simT, FrameInput &in, Vivo &v, CentroCompras &c, const Streamer &m, int estrelas, const Garagem &g) {
     if (simT < 3.f || fim) return; t += dt; total += dt; tela = tela || (v.trans.ativa() && !esperaTela);
     if (!v.trans.ativa()) esperaTela = false;
     Player &pl = v.player; const auto &l = c.lugar[1]; const Vector3 p = pl.position(); using namespace PlantaShopping;
@@ -52,7 +54,8 @@ struct RoteiroShopping {
       case 9: if (t < 2 * dt) { alvo = loja("Cacau Xô", num); ate(AcaoSala::BALCAO + num, alvo); } E(0.6f); if (t > 1.f) { ok(v.painel.aberto(), "loja de presente abre"); escolha = 1; vai(); } break;
       case 10: if (t > 0.6f) { v.painel.fechar(); ok(c.presentes > 0, "comprou um presente"); std::printf("  %d vendas\n", c.vendas); vai(); } break;
       case 11: { const std::string s = c.salvo(); CentroCompras &outra = c; const int pr = c.presentes; outra.abrir(s); ok(!s.empty() && c.presentes == pr && c.coroa, "o jogo salvo guarda presente e coroa"); fim = true; break; }
-    } else switch (passo) { // guardas
+    } else if (!std::strcmp(qual, "estaciona") || !std::strcmp(qual, "fura")) patio(dt, in, v, c, estrelas, g);
+    else switch (passo) { // guardas
       case 1: if (anda(0, 6)) vai(); break;
       case 2: { const float u = int(t / 2.5f) % 2 ? 8.f : -8.f; anda(u, 9, 0.2f); in.run = true; if (c.nivel >= 1) { ok(estrelas == 0, "correr: o guarda avisa, sem polícia"); std::printf("  aviso aos %.1f s\n", double(t)); fotoDe("aviso"); vai(); } break; }
       case 3: if (t > 1.f && !feito) { for (int i = 0; i < Salas::N; ++i) if (const auto k = std::size_t(i); c.gente.act[k] && c.gente.papel[k] == Papel::VITRINE && c.gente.estado[k] == Salas::FICA && c.gente.y[k] < l.y + 1.f) { pl.teleport(JPH::RVec3(c.gente.x[k] + 0.8f, c.gente.y[k] + 0.1f, c.gente.z[k])); feito = true; break; } t = 1.f; } else if (feito && t > 1.4f) { in.empurrar = true; if (c.nivel >= 3 || t > 3.f) { ok(c.nivel >= 3, "empurrar alguém: expulso"); vai(); } } break;
@@ -64,6 +67,31 @@ struct RoteiroShopping {
   }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }
 private:
+  /** Pátio: tíquete, vaga, pagamento, cancela; ou furar a cancela da saída. */
+  void patio(float dt, FrameInput &in, Vivo &v, CentroCompras &c, int estrelas, const Garagem &g) {
+    Estacionamento &e = c.patio; const Patio *p = e.mapa(); if (!p) { if (t > 20.f) { ok(false, "o shopping tem pátio"); fim = true; } return; }
+    const bool fura = !std::strcmp(qual, "fura"); Vehicle &k = *g.cars[0]; float a, w; { const Vector3 q = k.position(v.phys); p->local(q.x, q.z, a, w); } const float vel = std::fabs(k.speed(v.phys));
+    const auto poe = [&](float pa, float pw, float da, float dw) { const Vector3 q = p->p(pa, pw, p->alto(pa, std::max(0.f, pw)) + 0.8f); k.teleport(v.phys, q.x, q.y, q.z, p->rumo(da, dw)); g.ee.forcar(v.player, &k, g.bus); v.camYaw = p->rumo(da, dw) + PI; };
+    const auto desce = [&] { in.pressE = true; }; const auto E = [&](float q) { if (!feito && t > q) { feito = true; in.pressE = true; } }; const float s = p->centroCancela(1), h = p->centroCancela(0);
+    switch (passo) {
+      case 1: if (t < 2 * dt) { v.dinheiro = 200; poe(h, -5.5f, 0, 1); } if (t > 1.5f) { if (w < 0.f) in.fwd = vel < 2.5f ? 0.4f : 0.f; else in.handbrake = true; } if (t > 5.f) in.fwd = std::max(in.fwd, 0.6f), in.handbrake = false; if (t > 8.f) { ok(w < Patio::CANCELA, "sem tíquete, a cancela segura o carro"); fotoDe("cancela"); vai(); } break;
+      case 2: if (t < 0.5f) in.fwd = -0.2f; E(1.2f); if (t > 1.5f && t < 1.9f) ok2(g.ee.estado == Estado::DIRIGINDO && e.tiquete.ativo, "E pega o tíquete, sem descer do carro"); if (t > 3.2f) { ok(e.aberta(0), "a cancela sobe"); vai(); } break;
+      case 3: if (w < 8.f) in.fwd = 0.5f; else { in.handbrake = true; if (t > 4.f) { ok(!e.aberta(0), "entrou e a cancela desceu"); vai(); } } break;
+      case 4: if (t < 2 * dt) { num = -1; for (int i = 0; i < int(p->vagas.size()); ++i) if (p->vagas[std::size_t(i)].nome[0] == 'A' && p->vagas[std::size_t(i)].tipo == Patio::COMUM && num < 0) num = i; const auto &q = p->vagas[std::size_t(num)]; k.teleport(v.phys, q.x, q.y + 0.8f, q.z, q.yaw); }
+        if (t > 1.5f && !medido) { medido = true; desce(); } if (t > 4.f) { ok(e.vaga == num && e.carro == 0, "o jogo guarda a vaga"); std::printf("  meu carro: %s\n", e.nomeDaVaga()); fotoDe("vaga"); v.hora += 1.f; if (fura) passo = 9; vai(); } break;
+      case 5: if (t < 2 * dt) { ok(estrelas == 0, "estacionar não chama a polícia"); poe(s, 9.5f, 0, -1); } if (t > 1.f && w > 8.f) in.fwd = vel < 2.f ? 1.f : 0.f; else in.handbrake = true; if (t > 11.f) { ok(!e.aberta(1), "sem pagar, a cancela não abre"); ok(e.esperando() == 2, "o motorista de trás espera e buzina"); fotoDe("espera"); vai(); } break;
+      case 6: if (t < 2 * dt) { k.teleport(v.phys, p->vagas[std::size_t(num)].x, p->vagas[std::size_t(num)].y + 0.8f, p->vagas[std::size_t(num)].z, p->vagas[std::size_t(num)].yaw); } if (t > 1.f && !medido) { medido = true; desce(); antes = v.dinheiro; } if (t > 3.f && t < 3.f + 2 * dt) v.player.teleport(JPH::RVec3(p->totem.x, p->totem.y + 0.1f, p->totem.z)); if (t > 3.f) { v.player.heading = p->rumo(1, 0); v.camYaw = v.player.heading + PI; } E(4.f);
+        if (t > 4.6f) { ok(v.painel.aberto() && v.painel.dono == Estacionamento::P_TOTEM, "o totem mostra tempo e valor"); fotoDe("totem"); escolha = 1; vai(); } break;
+      case 7: if (t > 1.f && !medido) { medido = true; ok(std::fabs(antes - v.dinheiro - 18.f) < 0.5f, "paga R$ 18"); const std::string q = e.salvo(); e.tiquete = {}; ok(std::fabs(e.devido(v.relogio()) - 50.f) < 0.1f, "tíquete perdido custa R$ 50");
+          const float r = v.relogio(); e.tiquete.ativo = true; e.tiquete.entrou = r - 0.25f; ok(e.liberado(r), "até 20 minutos é de graça"); e.tiquete.entrou = r - 2.f; ok(!e.liberado(r) && std::fabs(e.devido(r) - 18.f) < 0.1f, "2 horas de carro: R$ 18"); e.tiquete.moto = true; ok(std::fabs(e.devido(r) - 11.f) < 0.1f, "2 horas de moto: R$ 11");
+          e.abrir(q); ok(e.tiquete.ativo && e.tiquete.pago > 17.f && e.vaga == num, "tíquete e vaga ficam no jogo salvo");
+          char x[64]; std::snprintf(x, sizeof x, "0,0,0,0,-1,%d,70|", v.dia); e.tiquete.pago = 0; c.abrir(x + e.salvo()); } // almoçou por R$ 70 no shopping
+        if (t > 1.3f) { ok(e.devido(v.relogio()) <= 0, "almoço de R$ 60 ou mais libera o estacionamento"); e.tiquete.pago = 18; c.abrir("0,0,0,0,-1,-1,0|" + e.salvo()); vai(); } break;
+      case 8: if (!feito) { if (e.esperando()) break; feito = true; t = 0; poe(s, 9.5f, 0, -1); std::printf("  o carro de trás foi embora\n"); } if (t > 1.f) in.fwd = w > 7.2f ? (vel < 2.f ? 1.f : 0.f) : e.aberta(1) ? 1.f : 0.f; if (w > 0.f && w < 7.4f && !e.aberta(1)) in.handbrake = true; if (w < -1.f) { in.fwd = 0; in.handbrake = true; ok(e.saidas == 1 && estrelas == 0 && !e.tiquete.ativo, "pagou: a cancela abre e o carro sai"); fotoDe("saida"); fim = true; } break;
+      case 10: if (t < 2 * dt) { poe(s, 19.f, 0, -1); } if (t > 1.f && w > 0) in.fwd = 1; if (w < 1.f || t > 9.f) { ok(e.quebrada(1) && e.furadas == 1 && estrelas >= 1, "furar a cancela: quebra e a polícia é chamada"); std::printf("  %.0f km/h\n", double(vel) * 3.6); fotoDe("furou"); fim = true; } break;
+    }
+  }
+  void ok2(bool q, const char *n) { if (!medido) { medido = true; ok(q, n); } }
   int passo = 0, falhas = 0, num = -1, alvo = 0, rodada = 0; float t = 0, total = 0, u0 = 0, y0 = 0, antes = 0; bool feito = false, medido = false, tela = false, esperaTela = false;
   void vai() { ++passo; t = 0; feito = medido = false; }
   void ok(bool c, const char *n) { std::printf("shopping: %-52s %s\n", n, c ? "ok" : "FALHOU"); std::fflush(stdout); falhas += !c; }

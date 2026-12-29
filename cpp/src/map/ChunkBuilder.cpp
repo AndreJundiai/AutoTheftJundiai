@@ -308,6 +308,27 @@ template <class F> static void foraDoPlato(const Terrain::Plato &q, const Vector
   }
 }
 
+void ChunkBuilder::patioDoShopping(ChunkData &c, Obra &o) {
+  if (!shoppings || c.shoppings.empty()) return;
+  for (ShoppingInfo &s : c.shoppings) {
+    if (!s.planta || !shoppings->centro[std::size_t(s.qual)].patio.tem) continue;
+    const auto livre = [&](float x, float z) { // longe da rua, da calçada dela e de prédio, e inteiro neste bloco
+      if (x < c.x0 + 1.f || z < c.z0 + 1.f || x > c.x0 + ChunkData::SIZE - 1.f || z > c.z0 + ChunkData::SIZE - 1.f || o.dentroPredio(x, z) || o.naPista(x, z, 0.8f)) return false;
+      for (const Obra::Calcada &k : o.calcadas) { const float vx = k.bx - k.ax, vz = k.bz - k.az, t = std::clamp(((x - k.ax) * vx + (z - k.az) * vz) / (vx * vx + vz * vz + 1e-6f), 0.f, 1.f); if (std::hypot(k.ax + vx * t - x, k.az + vz * t - z) < k.w * 0.5f + 2.9f) return false; }
+      return true; };
+    auto p = std::make_shared<Patio>(); if (!PatioShopping::montar(s.f, livre, [&](float x, float z) { return o.naPista(x, z, 0.f); }, [&](float x, float z) { return ter.heightRelevo(x, z); }, *p)) { TraceLog(LOG_WARNING, "ATJ: sem lugar para o pátio do shopping"); continue; }
+    ter.pavimentar(s.qual, p->piso); o.platos.insert(o.platos.end(), p->cortes.begin(), p->cortes.end());
+    const auto k = std::uint32_t(o.cv.size() / 3); o.cv.insert(o.cv.end(), p->cv.begin(), p->cv.end()); for (const std::uint32_t i : p->ci) o.ci.push_back(i + k);
+    TraceLog(LOG_INFO, "ATJ: pátio do shopping: %.0f x %.0f m, %d vagas, %d triângulos", double(p->L), double(Patio::FUNDO), int(p->vagas.size()), int((p->solo.verts() + p->obra.verts()) / 3));
+    if (!semMalhas) { anexar(c.roads, p->solo); anexar(c.props, p->obra); anexar(c.propsLonge, p->obra); }
+    for (float a = 0; a <= p->L; a += 5.f) for (float w = 0; w <= Patio::FUNDO; w += 5.5f) { const Vector3 q = p->p(a, w); o.vazios.push_back({q.x, 5.5f, q.z}); } // sem árvore em cima dos carros
+    for (int q = 0; q < 2; ++q) { const Vector3 a = p->p(p->centroCancela(q), 4.f), b = p->p(p->centroCancela(q), -9.f); o.entradas.push_back({a.x, a.z, b.x, b.z}); }
+    for (const Patio::Ponto &l : p->lampadas) c.luzes.push_back({l.x, l.y, l.z});
+    for (const Patio::Placa &t : p->placas) { LetreiroInfo l; const Vector3 q = p->p(t.a, t.w, t.y + t.alto * 0.5f); l.x = q.x; l.y = q.y; l.z = q.z; const float s2 = t.praFora ? -1.f : 1.f; l.nx = p->f.ix * s2; l.nz = p->f.iz * s2; l.meia = 3.f; l.placa = false; l.cor = std::uint8_t(6 + s.qual); l.alto = t.alto; std::snprintf(l.nome, sizeof l.nome, "%s", t.nome); c.letreiros.push_back(l); }
+    p->solo = {}; p->obra = {}; p->cv = {}; p->ci = {}; s.patio = std::move(p);
+  }
+}
+
 void ChunkBuilder::buildTerrain(ChunkData &c, Obra &o) {
   const int N = ChunkData::GRID;
   const float sp = ChunkData::SIZE / float(N - 1);
@@ -1689,7 +1710,11 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           const bool la = fundo(t.a), lb = fundo(t.b), lc = fundo(t.c); if (la && lb && lc) continue; // grama debaixo do lago
           const auto alto = [&](Tri::P q, bool rua) { return Vector3{q.x, ter.height(q.x, q.z) + (rua ? lift - Obra::VALA : fundo(q) ? lift - Obra::LEITO : lift), q.z}; };
           const Vector3 A = alto(t.a, ra), B = alto(t.b, rb), C = alto(t.c, rc);
-          c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
+          if (bool corta = false; !o.platos.empty() && !water) { // piso do shopping e do pátio: a grama sai dali
+            for (const auto &pl : o.platos) corta |= pl.dentro(mx, mz, raioT); if (!corta) c.areas.tri(A, C, B, col);
+            else { std::vector<std::array<Vector3, 3>> resta{{A, C, B}}, novo; for (const auto &pl : o.platos) { novo.clear(); for (const auto &r : resta) foraDoPlato(pl, r[0], r[1], r[2], [&](Vector3 x, Vector3 y, Vector3 zz) { novo.push_back({x, y, zz}); }); resta.swap(novo); }
+              for (const auto &r : resta) if (Vector3LengthSqr(Vector3CrossProduct(Vector3Subtract(r[1], r[0]), Vector3Subtract(r[2], r[0]))) > 1e-6f) c.areas.tri(r[0], r[1], r[2], col); }
+          } else c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
           if (!water) { // árvores espalhadas: ~1 a cada 220 m² (mata: 1 a cada 60 m²)
             const float ar = std::fabs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z)) * 0.5f;
             const std::uint64_t sd = o.sem.sortear(std::uint64_t(std::int64_t(mx * 5)) * 2654435761u ^ std::uint64_t(std::int64_t(mz * 5)));
@@ -1874,6 +1899,7 @@ bool ChunkBuilder::build(ChunkData &c) {
     if (c.casas.size() > 40) c.casas.resize(40);
   }
   faixa(14, [&](int tx, int ty) { if (TileP t = tile(pmBuild, "b", 14, tx, ty)) if (const MVT::Layer *L = t->layer("building")) buildBuildings(c, *L, 14, tx, ty, o); });
+  patioDoShopping(c, o);
   buildTerrain(c, o); // depois dos prédios: o shopping aberto corta o relevo embaixo dele
   faixa(13, [&](int tx, int ty) {
     if (TileP t = tile(pmBase, "a", 13, tx, ty)) {

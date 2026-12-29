@@ -12,6 +12,7 @@
 #include "world/DomOlivio.hpp"
 #include "world/Interiores.hpp"
 #include "world/Parques.hpp"
+#include "world/PatioShopping.hpp"
 #include "world/PlantaShopping.hpp"
 #include <array>
 #include <Jolt/Jolt.h>
@@ -37,7 +38,7 @@ struct Solto {
   struct Faixa { int peca = -1; std::uint32_t ini = 0, n = 0; } faixa[4];
 };
 /** Entrada principal de um shopping (map/Shopping): `yaw` aponta para a rua. */
-struct ShoppingInfo { float x, y, z, yaw; int qual; float larg, topo; std::shared_ptr<const Planta> planta; Moldura f; }; // planta: o que há dentro, já no lugar (nula = só a fachada); f: a moldura dela
+struct ShoppingInfo { float x, y, z, yaw; int qual; float larg, topo; std::shared_ptr<const Planta> planta; Moldura f; std::shared_ptr<const Patio> patio{}; }; // planta: o que há dentro, já no lugar (nula = só a fachada); f: a moldura dela
 /** Ponto de ônibus: gente espera nele (ai/VidaRua). */
 struct PontoOnibus { float x, z, yaw; bool banco = false; }; // banco: só um banco de rua (até duas pessoas sentadas)
 
@@ -152,6 +153,7 @@ private:
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
   void buildTerrain(ChunkData &c, Obra &o);
+  void patioDoShopping(ChunkData &c, Obra &o); // estacionamento na frente do shopping que abre
   void buildSidewalksAndTrees(ChunkData &c, Obra &o);
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
