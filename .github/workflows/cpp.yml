@@ -71,7 +71,11 @@ jobs:
       - name: Abrir no Debian 11 (dados do mapa, sem janela)
         run: |
           printf 'FROM debian:11\nRUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libcurl4 zlib1g libgl1 libx11-6\n' > Dockerfile.teste \
-            && docker build -q -t atj-debian11 -f Dockerfile.teste . || docker tag "$(docker pull -q buildpack-deps:bullseye)" atj-debian11
+            && docker build -q -t atj-debian11 -f Dockerfile.teste . || {
+              # o repositório do Debian 11 pode estar fora do ar: a libGL vem do Ubuntu 20.04, que tem a mesma GLIBC 2.31
+              printf 'FROM ubuntu:20.04 AS gl\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends libgl1 && mkdir /gl && cp -L /usr/lib/x86_64-linux-gnu/libGL.so.1 /usr/lib/x86_64-linux-gnu/libGLX.so.0 /usr/lib/x86_64-linux-gnu/libGLdispatch.so.0 /gl/\nFROM buildpack-deps:bullseye\nCOPY --from=gl /gl/ /usr/lib/x86_64-linux-gnu/\n' > Dockerfile.teste
+              docker build -t atj-debian11 -f Dockerfile.teste .
+            }
           rm -f Dockerfile.teste
           docker run --rm -v "$PWD:$PWD:ro" -w /tmp atj-debian11 bash "$PWD/cpp/linux/testar.sh" "$PWD/cpp/build-linux/atj"
       - name: Empacotar

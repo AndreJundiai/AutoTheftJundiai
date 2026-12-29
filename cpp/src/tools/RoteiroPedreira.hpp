@@ -1,4 +1,6 @@
 #pragma once
+#include <chrono>
+#include <thread>
 #include "ai/Peds.hpp"
 #include "core/AllocCounter.hpp"
 #include "core/Entrada.hpp"
@@ -24,7 +26,7 @@ struct RoteiroPedreira {
     const auto poe = [&](float u, float w, float alto) { const Vector2 k = mundo(u, w); pl.teleport(JPH::RVec3(k.x, pe.topo(k.x, k.y) + alto, k.y)); };
     const auto clique = [&](const char *n) { std::snprintf(foto, sizeof foto, "pedreira-%s.png", n); pronta = pronta0 = true; };
     if (fase == IR) {
-      if (!pe.achou()) { if (t > 150) diz(false, "terreno não encontrado"), fim = true; return; }
+      if (!pe.achou()) { std::this_thread::sleep_for(std::chrono::milliseconds(15)); /* sem cache, o relevo ainda está baixando: o teste acelerado espera o relógio de verdade */ if (t > 150) diz(false, "terreno não encontrado"), fim = true; return; }
       if (!foi) { foi = true; Alloc::vigiarDriver(); const Vector2 k = mundo(Cava::MEIO + 14.f, 0); pl.teleport(JPH::RVec3(k.x, m.height(k.x, k.y) + 1.f, k.y)); t = 0.6f; return; }
       const Vector2 k = mundo(Cava::MEIO + 14.f, 0); if (!pe.viva()) { pl.teleport(JPH::RVec3(k.x, m.height(k.x, k.y) + 1.f, k.y)); if (t > 60) diz(false, "não montou"), fim = true; return; }
       const Vector2 o = mundo(38.f, -34.f), v = mundo(-12.f, 4.f); camOlho = {o.x, pe.topo(o.x, o.y) + 9.f, o.y}; camAlvo = {v.x, c.piso + 2.f, v.y};

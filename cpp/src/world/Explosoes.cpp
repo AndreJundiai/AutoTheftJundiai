@@ -1,3 +1,15 @@
+#if defined(_WIN32) // o cabeçalho do Effekseer puxa windows.h, que repete nomes do raylib (Rectangle, CloseWindow, ShowCursor, LoadImage...): entra primeiro e sem essas partes
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#define NOGDI
+#define NOUSER
+#include <windows.h>
+#ifndef WINGDIAPI
+#define WINGDIAPI __declspec(dllimport) // o GL/gl.h do Windows precisa disto, que mora na parte deixada de fora
+#endif
+#undef near
+#undef far
+#endif
 #include "world/Explosoes.hpp"
 #include "core/AllocCounter.hpp"
 #include "core/Log.hpp"
