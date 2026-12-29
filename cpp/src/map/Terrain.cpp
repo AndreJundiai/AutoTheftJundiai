@@ -42,7 +42,8 @@ bool Terrain::ensure(float x0, float z0, float x1, float z1) {
 }
 
 float Terrain::height(float x, float z) const {
-  const float h = heightNatural(x, z);
+  float h = heightNatural(x, z);
+  if (const Cava *c = cavado(); c && c->dentro(x, z) > 0) h = c->altura(x, z, h);
   if (!planoOn.load(std::memory_order_relaxed)) return h;
   const float d = plano.foraDaArea(x, z);
   if (d >= 14.f) return h;

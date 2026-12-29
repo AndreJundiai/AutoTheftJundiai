@@ -110,6 +110,9 @@ public:
   /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
   DomPose acharDom(float sx, float sz);
+  /** Terreno da pedreira fictícia: campo vazio e quase plano, dentro de um bloco só, longe de casa, rua, água, parque e serra, com uma rua por
+   *  perto. Anda do ponto inicial para fora, bloco a bloco, e fica com o primeiro que serve. Thread de fundo. */
+  bool acharPedreira(Cava &c);
   /** Camadas de `prebaixar`: 0 relevo, 1 lugares, 2 prédios, 3 ruas, 4 áreas (uma tarefa por camada). */
   static constexpr int CAMADAS = 5;
   /** Só BAIXA (para o cache em disco) os tiles de uma camada que cobrem o retângulo — enquanto o acharDom roda,

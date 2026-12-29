@@ -44,11 +44,13 @@ public:
   /** Tambores queimando: f(número, posição do topo). */
   template <class F> void forEachFogo(F &&f) const { for (int k = 0; k < N; ++k) if (const Vaga &v = vaga[std::size_t(k)]; v.uso == CAIDO && v.pavio > 0) f(k, Vector3Transform({0, 0.9f, 0}, v.pose)); }
   /** Teste e missão: acende o pavio do tambor vermelho k. */
-  void acender(int k, bool jogador) { Vaga &v = vaga[std::size_t(k)]; if (v.uso == CAIDO && v.pavio <= 0) { v.pavio = ajuste.pavio; v.doJogador = jogador; } }
+  void acender(int k, bool jogador, float pavio = 0) { Vaga &v = vaga[std::size_t(k)]; if (v.uso == CAIDO && v.pavio <= 0) { v.pavio = pavio > 0 ? pavio : ajuste.pavio; v.doJogador = jogador; } }
   /** O que está caído e parado: f(x, z, raio em m) — quem anda desvia (ai/Peds, ai/Traffic). */
   template <class F> void forEachCaido(F &&f) const { for (const Vaga &v : vaga) if (v.uso == CAIDO) f(v.x, v.z, v.raio); }
   /** Põe uma peça solta em (x, y, z), já caindo (missão, pedreira e testes). −1: sem vaga. */
   int por(Physics &p, Streamer &mapa, Mobiliario::Peca peca, Vector3 onde, float rumo, EventBus<> &bus);
+  /** Joga até n lascas de pedra a partir de c (pedreira); usa a mesma reserva dos pedaços. */
+  void lascar(Physics &p, Vector3 c, int n, float forca);
   Vector3 posicao(Physics &p, int k) const { const JPH::RVec3 q = p.bodies().GetPosition(vaga[std::size_t(k)].id); return {float(q.GetX()), float(q.GetY()), float(q.GetZ())}; }
   bool solto(int k) const { return k >= 0 && vaga[std::size_t(k)].uso == CAIDO; }
   int quebrados = 0, despedacados = 0; // estatística: soltos do chão · viraram pedaços
@@ -62,10 +64,11 @@ private:
   std::array<Vaga, N> vaga{};
   std::array<Cand, 512> cand{}; int nCand = 0;
   JPH::RefConst<JPH::Shape> tronco[2], forma[Mobiliario::N_PECAS];
-  Mesh malha[Mobiliario::N_PECAS]{};
+  static constexpr int PEDRA = Mobiliario::N_PECAS; // caco de pedra: a malha é gerada (world/Rocha), não vem de arquivo
+  Mesh malha[Mobiliario::N_PECAS + 1]{};
   float t = 0;
   std::array<Caco, CACOS> caco{}; int proxCaco = 0; std::uint32_t rng = 31;
-  JPH::RefConst<JPH::Shape> formaCaco[2];
+  JPH::RefConst<JPH::Shape> formaCaco[3];
   void guardar(Physics &p, int k);
   /** Sai do chão (e leva junto o que estava apoiado em cima). */
   void soltar(Physics &p, Streamer &mapa, int k, float vel, EventBus<> &bus);

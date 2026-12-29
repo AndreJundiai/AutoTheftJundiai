@@ -69,6 +69,14 @@ public:
    *  árvores e postes até FRACAO_PROPS dela (lá a névoa já cobre ~85%: somem sem "estalo"). */
   /** Está debaixo da mata da serra? (falso fora dos blocos carregados) */
   bool naMata(float x, float z) const;
+  /** Procura o terreno da pedreira (thread de fundo; baixa ruas, prédios e áreas dos blocos candidatos). */
+  bool acharPedreira(Cava &c) { return builder.acharPedreira(c); }
+  /** Afunda o relevo da pedreira. Falso: o bloco dela já está montado ou a caminho (tentar de novo depois que ele sair). */
+  bool abrirCava(const Cava &c) {
+    const int cx = int(std::floor(c.x / ChunkData::SIZE)), cz = int(std::floor(c.z / ChunkData::SIZE)); if (isLive(cx, cz) || isRequested(cx, cz) || (entrando && entrando->cx == cx && entrando->cz == cz)) return false;
+    ter.cavar(c); return true;
+  }
+  float alturaNatural(float x, float z) const { return ter.heightNatural(x, z); }
   float altitudeOrigem() const { return ter.origem(); }
   void setNevoa(float densidade) { distLonge = distanciaOpaca(densidade); distProps = distLonge * FRACAO_PROPS; }
   /** Até onde árvores e postes usam a versão completa (m), conforme a qualidade. */

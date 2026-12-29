@@ -1,4 +1,5 @@
 #pragma once
+#include "map/Cava.hpp"
 #include "map/Projection.hpp"
 #include "world/DomOlivio.hpp"
 #include <algorithm>
@@ -28,6 +29,10 @@ public:
   /** Terraplenagem do Dom Olívio: a área da loja e dos estacionamentos fica plana em `p.y` e o relevo em volta
    *  volta ao natural em 14 m. Chamar ANTES de montar os blocos de perto (os blocos leem a altura já nivelada). */
   void nivelar(const DomPose &p) { plano = p; planoOn.store(p.ok); }
+  /** Pedreira fictícia: o miolo do terreno dela afunda (o volume de rocha de world/Rocha aparece no lugar). Antes de montar o bloco dali. */
+  void cavar(const Cava &c) { cava = c; cavaOn.store(c.ok, std::memory_order_release); }
+  /** Cava já aberta (nula = nenhuma). */
+  const Cava *cavado() const { return cavaOn.load(std::memory_order_acquire) ? &cava : nullptr; }
   /** Cidade da viagem: dentro da região dela o relevo é o do gerador (nulo = mapa real em toda parte). */
   void setCidade(const CityGenerator *c) { cidade.store(c); }
   /** Altura natural (sem a terraplenagem). */
@@ -43,6 +48,7 @@ private:
   float h0 = 0;
   DomPose plano;
   std::atomic<bool> planoOn{false};
+  Cava cava; std::atomic<bool> cavaOn{false};
   std::atomic<const CityGenerator *> cidade{nullptr};
   bool loadTile(int x, int y);
 };

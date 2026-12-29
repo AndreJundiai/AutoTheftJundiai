@@ -18,7 +18,7 @@ rapido)
   grep -qE "viagem|cidades" <<<"$m" && r+='|viagem_receitas'
   grep -qE "Policia" <<<"$m" && r+='|npcs-perseguicao'
   grep -qE "ai/Traffic|RoadGraph" <<<"$m" && r+='|bairro_movimento' ;;
-medio) r='bairro_(npcs-(multidao|tiroteio|perseguicao|travado)|movimento|atropelo|briga|policia|batidas|tombos|objetos)$' ;;
+medio) r='bairro_(npcs-(multidao|tiroteio|perseguicao|travado)|movimento|atropelo|briga|policia|batidas|tombos|objetos|pedreira)$' ;;
 completo) r='npcs-longo|roteiro_mapa_real' ;;
 tudo) r='.'; para= ;;
 falhas) r='.'; para=--rerun-failed ;;

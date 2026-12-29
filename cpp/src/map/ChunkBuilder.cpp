@@ -256,7 +256,7 @@ void ChunkBuilder::buildTerrain(ChunkData &c) {
 struct ChunkBuilder::Obra {
   std::vector<float> cv; std::vector<std::uint32_t> ci;                // colisão dos prédios
   struct Poly { // casa: a frente do lote ganha muro ou portão
-    float x0, z0, x1, z1; std::vector<Tri::P> p; bool casa = false, aberto = false;
+    float x0, z0, x1, z1; std::vector<Tri::P> p; bool casa = false, aberto = false, terra = false; // terra: a pedreira, sem quintal calçado em volta
     bool dentro(float x, float z) const {
       if (x < x0 || x > x1 || z < z0 || z > z1) return false;
       bool in = false; // par/ímpar
@@ -1001,6 +1001,7 @@ void ChunkBuilder::urbanizar(ChunkData &c, const Obra &o) {
   constexpr int N = 161; constexpr float SP = ChunkData::SIZE / float(N - 1); // grade de 5 m
   std::vector<std::uint8_t> g(std::size_t(N) * N, 0);
   for (const Obra::Poly &q : o.predios) {
+    if (q.terra) continue;
     const int i0 = std::max(0, int((q.x0 - 11.f - c.x0) / SP)), i1 = std::min(N - 1, int((q.x1 + 11.f - c.x0) / SP) + 1);
     const int j0 = std::max(0, int((q.z0 - 11.f - c.z0) / SP)), j1 = std::min(N - 1, int((q.z1 + 11.f - c.z0) / SP) + 1);
     for (int j = j0; j <= j1; ++j) for (int i = i0; i <= i1; ++i) {
@@ -1322,6 +1323,10 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     }
     o.predios.push_back(std::move(q));
   }
+  if (const Cava *cv = ter.cavado(); cv && !daCidade(c)) { // a pedreira também: nada nasce em cima da cava
+    constexpr float H2 = Cava::MEIO + 3.f; Obra::Poly q{cv->x - H2, cv->z - H2, cv->x + H2, cv->z + H2, {}};
+    q.p = {{cv->x - H2, cv->z - H2}, {cv->x + H2, cv->z - H2}, {cv->x + H2, cv->z + H2}, {cv->x - H2, cv->z + H2}}; q.terra = true; o.predios.push_back(std::move(q));
+  }
   const auto naPista = [&](float x, float z, float pad) { return o.naPista(x, z, pad); }; // a calçada de uma rua não pode cobrir o asfalto de outra (esquinas)
   MeshData &W = c.roads;
   const float CW = 2.4f, H = 0.16f; // largura da calçada e altura do meio-fio
@@ -1599,12 +1604,15 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           const float maior2 = std::max({d2(t.a, t.b), d2(t.b, t.c), d2(t.c, t.a)});
           if (lado2 > 49.f && maior2 > 49.f && o.naPista(mx, mz, std::sqrt(maior2) * 0.6f)) lado2 = 49.f; // perto de rua: pedaços de até 7 m
           if (!viagem && lado2 > 100.f && maior2 > 100.f && (water || (!o.lagos.empty() && (o.naAgua(mx, mz) || o.naAgua(t.a.x, t.a.z) || o.naAgua(t.b.x, t.b.z) || o.naAgua(t.c.x, t.c.z))))) lado2 = 100.f; // água e margem: até 10 m, acompanha o relevo
+          const Cava *cv = viagem ? nullptr : ter.cavado(); const float raioT = std::sqrt(maior2); // a pedreira abre um vão nas áreas verdes: triângulo pequeno na beira, nenhum por cima
+          if (cv && cv->dentro(mx, mz) > -raioT) lado2 = std::min(lado2, 30.f);
           if (maior2 > lado2) {
             const Tri::P ab{(t.a.x + t.b.x) / 2, (t.a.z + t.b.z) / 2}, bc{(t.b.x + t.c.x) / 2, (t.b.z + t.c.z) / 2}, ca{(t.c.x + t.a.x) / 2, (t.c.z + t.a.z) / 2};
             stack.push_back({t.a, ab, ca}); stack.push_back({ab, t.b, bc}); stack.push_back({ca, bc, t.c}); stack.push_back({ab, bc, ca});
             continue;
           }
           if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue;
+          if (cv && std::max({cv->dentro(t.a.x, t.a.z), cv->dentro(t.b.x, t.b.z), cv->dentro(t.c.x, t.c.z)}) > 2.f) continue;
           if (lado2 < 900.f && o.dentroPredio(t.a.x, t.a.z) && o.dentroPredio(t.b.x, t.b.z) && o.dentroPredio(t.c.x, t.c.z)) continue;
           const bool ra = o.naPista(t.a.x, t.a.z, 0.2f), rb = o.naPista(t.b.x, t.b.z, 0.2f), rc = o.naPista(t.c.x, t.c.z, 0.2f);
           if (!water && ra && rb && rc && o.naPista(mx, mz, 0.f)) continue; // inteiro debaixo do asfalto
@@ -1675,6 +1683,59 @@ DomPose ChunkBuilder::acharDom(float sx, float sz) {
     dom = p;
   }
   return p;
+}
+
+bool ChunkBuilder::acharPedreira(Cava &sai) {
+  constexpr int R0 = 2, R1 = 8; constexpr float S = ChunkData::SIZE, LONGE_CASA = 110.f, LONGE_RUA = 76.f, PERTO_RUA = 190.f, DESNIVEL = 13.f;
+  struct B { int cx, cz; float d; }; std::vector<B> ordem;
+  for (int a = -R1; a <= R1; ++a) for (int b = -R1; b <= R1; ++b) if (const float d = std::hypot(float(a) + 0.5f, float(b) + 0.5f); d >= float(R0) && d <= float(R1)) ordem.push_back({a, b, d});
+  std::sort(ordem.begin(), ordem.end(), [](const B &p, const B &q) { return p.d < q.d; });
+  std::vector<MVT::Ring> rings; std::vector<Vector3> pts;
+  for (const B &q : ordem) {
+    ChunkData c; c.x0 = float(q.cx) * S; c.z0 = float(q.cz) * S; Obra o;
+    if (!ter.ensure(c.x0, c.z0, c.x0 + S, c.z0 + S)) return false; // sem rede: fica para a próxima vez
+    int nTiles = 0;
+    paraCadaTile(c.x0, c.z0, c.x0 + S, c.z0 + S, 14, [&](int tx, int ty) { if (TileP t = tile(pmTrans, "t", 14, tx, ty)) { ++nTiles; if (const MVT::Layer *L = t->layer("segment")) buildRoads(c, *L, 14, tx, ty, o); } });
+    float km = 0; for (const RoadPiece &r : o.pistas) km += std::hypot(r.bx - r.ax, r.bz - r.az) * 0.001f;
+    if (!nTiles || km < 0.3f || km > 6.5f) continue; // sem rua não se chega lá; com muita, é cidade
+    std::vector<Vector2> casas; std::vector<std::vector<Vector2>> areas;
+    paraCadaTile(c.x0, c.z0, c.x0 + S, c.z0 + S, 14, [&](int tx, int ty) {
+      TileP t = tile(pmBuild, "b", 14, tx, ty); const MVT::Layer *L = t ? t->layer("building") : nullptr; if (!L) return;
+      for (const MVT::Feature &f : L->features) { MVT::geometry(f, rings); if (rings.empty() || rings[0].empty()) continue; toLocal(rings[0], L->extent, 14, tx, ty, pts); casas.push_back({pts[0].x, pts[0].z}); }
+    });
+    paraCadaTile(c.x0, c.z0, c.x0 + S, c.z0 + S, 13, [&](int tx, int ty) {
+      TileP t = tile(pmBase, "a", 13, tx, ty); if (!t) return;
+      for (const char *nome : {"water", "land_use", "land"}) if (const MVT::Layer *L = t->layer(nome)) for (const MVT::Feature &f : L->features) {
+        const MVT::Value *cl = L->prop(f, "class"), *sb = L->prop(f, "subtype"); const std::string k = (cl && cl->kind == MVT::Value::STR ? cl->s : "") + (sb && sb->kind == MVT::Value::STR ? " " + sb->s : "");
+        if (nome[0] == 'l' && (k.find("farm") != std::string::npos || k.find("grass") != std::string::npos || k.find("meadow") != std::string::npos || k.find("scrub") != std::string::npos || k.find("shrub") != std::string::npos || k.find("land land") != std::string::npos)) continue; // campo aberto serve
+        MVT::geometry(f, rings);
+        for (const MVT::Ring &r : rings) { if (r.size() < 2) continue; toLocal(r, L->extent, 13, tx, ty, pts); std::vector<Vector2> a; a.push_back({f.type == 3 ? 1.f : 0.f, 0}); for (const Vector3 &p : pts) a.push_back({p.x, p.z}); areas.push_back(std::move(a)); }
+      }
+    });
+    const auto ocupada = [&](float x, float z) { // alguma área com dono encosta no terreno?
+      for (const auto &a : areas) {
+        bool in = false; for (std::size_t i = 1; i < a.size(); ++i) {
+          if (std::fabs(a[i].x - x) < 62.f && std::fabs(a[i].y - z) < 62.f) return true;
+          const std::size_t j = i == 1 ? a.size() - 1 : i - 1; if ((a[i].y > z) != (a[j].y > z) && x < (a[j].x - a[i].x) * (z - a[i].y) / (a[j].y - a[i].y) + a[i].x) in = !in;
+        }
+        if (in && a[0].x > 0) return true;
+      }
+      return false;
+    };
+    float melhor = 1e9f; Cava m;
+    for (float x = c.x0 + 64.f; x <= c.x0 + S - 64.f; x += 24.f) for (float z = c.z0 + 64.f; z <= c.z0 + S - 64.f; z += 24.f) {
+      float rua = 1e9f, rx = 0, rz = 0;
+      for (const RoadPiece &r : o.pistas) { const float vx = r.bx - r.ax, vz = r.bz - r.az, u = std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / std::max(1e-3f, vx * vx + vz * vz), 0.f, 1.f), px = r.ax + vx * u, pz = r.az + vz * u, d = std::hypot(px - x, pz - z); if (d < rua) { rua = d; rx = px; rz = pz; } }
+      if (rua < LONGE_RUA || rua > PERTO_RUA || rua >= melhor) continue;
+      if (std::any_of(casas.begin(), casas.end(), [&](const Vector2 &p) { return std::hypot(p.x - x, p.y - z) < LONGE_CASA; }) || ocupada(x, z)) continue;
+      float lo = 1e9f, hi = -1e9f; for (int a = -2; a <= 2; ++a) for (int b = -2; b <= 2; ++b) { const float h = ter.heightNatural(x + float(a) * 24.f, z + float(b) * 24.f); lo = std::min(lo, h); hi = std::max(hi, h); }
+      if (hi - lo > DESNIVEL || hi + ter.origem() > ALT_MATA - 20.f) continue;
+      const bool noX = std::fabs(rx - x) > std::fabs(rz - z); melhor = rua; m = {true, x, z, ter.heightNatural(x, z) - 9.f, noX ? (rx > x ? 1.f : -1.f) : 0.f, noX ? 0.f : (rz > z ? 1.f : -1.f)};
+    }
+    if (!m.ok) continue;
+    sai = m; TraceLog(LOG_INFO, "ATJ: pedreira (lugar ficticio): campo vazio a %.1f km do inicio, rua a %.0f m", std::hypot(double(m.x), double(m.z)) * 0.001, double(melhor)); return true;
+  }
+  TraceLog(LOG_WARNING, "ATJ: pedreira: nenhum campo vazio serviu"); return false;
 }
 
 void ChunkBuilder::prebaixar(float x0, float z0, float x1, float z1, int camada) {

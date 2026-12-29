@@ -78,7 +78,9 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
 FetchContent_Declare(meshoptimizer GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git GIT_TAG v0.22 GIT_SHALLOW TRUE)
 # Effekseer 1.8 (MIT): explosão, fogo e pó — world/Explosoes. Pacote do código por commit (o git baixaria os exemplos por LFS); só o núcleo e o desenho em OpenGL
 FetchContent_Declare(effekseer URL https://codeload.github.com/effekseer/Effekseer/tar.gz/b5700082b49bc5f919610880dafddc90211a9a4e URL_HASH SHA256=fe3d4883389eebf96698f35b303b1672210a9a74cf22b594d81a37fb01aa6a58 DOWNLOAD_NAME effekseer.tar.gz SOURCE_SUBDIR sem-cmake)
-FetchContent_MakeAvailable(raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer effekseer)
+# FastNoise Lite 1.1.1 (MIT, um cabeçalho só): formato da pedreira, pedras e vegetação pela semente — world/Rocha, map/ChunkBuilder
+FetchContent_Declare(fastnoiselite URL https://codeload.github.com/Auburn/FastNoiseLite/tar.gz/refs/tags/v1.1.1 URL_HASH SHA256=8b1d439af1ae88eaf8d3d0838540796dfc92ddd216230b2816f0c5bcbb3c9824 SOURCE_SUBDIR sem-cmake)
+FetchContent_MakeAvailable(fastnoiselite raylib JoltPhysics json lua recastnavigation pl_mpeg meshoptimizer effekseer)
 set(EFK ${effekseer_SOURCE_DIR}/Dev/Cpp)
 file(GLOB_RECURSE EFK_SRC ${EFK}/Effekseer/Effekseer/*.cpp ${EFK}/EffekseerRendererCommon/EffekseerRendererCommon/*.cpp ${EFK}/EffekseerRendererGL/EffekseerRendererGL/*.cpp)
 add_library(effekseer_gl STATIC ${EFK_SRC})
@@ -110,6 +112,9 @@ set(ATJ_SRC
   src/viagem/CityGenerator.cpp
   src/viagem/TravelManager.cpp
   src/tools/TesteViagem.cpp
+  src/tools/TestePedreira.cpp
+  src/world/Rocha.cpp
+  src/world/Pedreira.cpp
   src/ui/Toque.cpp
   src/ui/HudJogo.cpp
   src/ui/MapaInicio.cpp
@@ -198,6 +203,7 @@ else()
 endif()
 target_include_directories(atj PRIVATE src)
 target_include_directories(atj SYSTEM PRIVATE ${pl_mpeg_SOURCE_DIR})
+target_include_directories(atj SYSTEM PRIVATE ${fastnoiselite_SOURCE_DIR}/Cpp)
 if(ANDROID OR OPENGL_VERSION STREQUAL "ES 3.0")
   target_compile_definitions(atj PRIVATE ATJ_GLES=1) # shaders "#version 300 es" (ver render/Glsl.hpp)
 endif()
@@ -325,7 +331,7 @@ set_tests_properties(roteiro_pega_moto PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE
 foreach(t "npcs-rapido,100,ATJ_SEM_MALHAS=1|ATJ_NPCS_SEG=40|ATJ_NPCS_MEDE=multidao:20" "npcs-longo-50,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:50" "npcs-longo-20,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:20" "npcs-longo-1,700,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=longo:1"
     "npcs-multidao,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=multidao:50" "npcs-tiroteio,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=tiroteio:50" "npcs-perseguicao,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=perseguicao:50" "npcs-travado,300,ATJ_SEM_MALHAS=1|ATJ_NPCS_MEDE=travado:50"
     "lojas,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=1" "centro,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=catedral" "hospital,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=sao-vicente" "teatro,2400,ATJ_SEM_MALHAS=1|ATJ_TESTE_LOJAS=polytheama"
-          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1|ATJ_FOFOCA=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "objetos,200,ATJ_OBJETOS=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "aeroporto,1200,ATJ_AEROPORTO=1" "celular,700,ATJ_CELULAR_APP=1" "npcs,500,ATJ_SEM_MALHAS=1|ATJ_NPCS_TESTE=1" "movimento,200,ATJ_SEM_MALHAS=1|ATJ_MOVIMENTO=1")
+          "atropelo,300,ATJ_ATROPELA=1" "lugares,1200,ATJ_TESTE_LUGARES=1|ATJ_FOFOCA=1" "batidas,200,ATJ_BATIDAS=1" "tombos,200,ATJ_TOMBOS=1" "objetos,200,ATJ_OBJETOS=1" "pedreira,300,ATJ_PEDREIRA=1" "briga,400,ATJ_BRIGA=1" "policia,900,ATJ_POLICIA=1" "internacao,400,ATJ_HOSPITAL=1" "casas,600,ATJ_CASAS=1" "radio,120,ATJ_RADIO=1" "igreja,600,ATJ_IGREJA=1" "aeroporto,1200,ATJ_AEROPORTO=1" "celular,700,ATJ_CELULAR_APP=1" "npcs,500,ATJ_SEM_MALHAS=1|ATJ_NPCS_TESTE=1" "movimento,200,ATJ_SEM_MALHAS=1|ATJ_MOVIMENTO=1")
   string(REPLACE "," ";" p ${t})
   list(GET p 0 nome)
   list(GET p 1 seg)
@@ -337,6 +343,7 @@ foreach(t "npcs-rapido,100,ATJ_SEM_MALHAS=1|ATJ_NPCS_SEG=40|ATJ_NPCS_MEDE=multid
 endforeach()
 # a fofoca: 1000 partidas só na lógica (solução única) e o caso jogado inteiro no mapa real até os dois finais
 add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)
+add_test(NAME dados_pedreira COMMAND atj --teste-pedreira)
 # cidades de viagem: a conta da receita (sem janela; sem o id, confere todas) e Porto Alegre percorrida no jogo; o hospital e a polícia são os de lá
 add_test(NAME viagem_receitas COMMAND atj --teste-viagem porto-alegre)
 foreach(t "porto-alegre,900,ATJ_VIAGEM_TESTE=1" "porto-alegre-hospital,400,ATJ_HOSPITAL=1")

@@ -1,4 +1,5 @@
 #include "world/Objetos.hpp"
+#include "world/Rocha.hpp"
 #include "ai/RoadGraph.hpp"
 #include "ai/Semaforos.hpp"
 #include "map/Streamer.hpp"
@@ -27,7 +28,7 @@ void Objetos::init(Physics &p) {
     } else f = new JPH::BoxShape(Vec3(hw, h * 0.5f, hl), 0.02f);
     forma[i] = new JPH::RotatedTranslatedShape(Vec3(0, h * 0.5f, dz), Quat::sIdentity(), f);
   }
-  formaCaco[0] = new JPH::BoxShape(Vec3(0.27f, 0.02f, 0.062f), 0.01f); formaCaco[1] = new JPH::BoxShape(Vec3(0.11f, 0.09f, 0.03f), 0.01f);
+  formaCaco[0] = new JPH::BoxShape(Vec3(0.27f, 0.02f, 0.062f), 0.01f); formaCaco[1] = new JPH::BoxShape(Vec3(0.11f, 0.09f, 0.03f), 0.01f); formaCaco[2] = new JPH::BoxShape(Vec3(0.15f, 0.11f, 0.13f), 0.03f);
   for (int k = 0; k < CACOS; ++k) {
     JPH::BodyCreationSettings s(formaCaco[0].GetPtr(), RVec3(float(k) * 2.f, -960.f, 0), Quat::sIdentity(), JPH::EMotionType::Dynamic, Layer::SOLTO); // não atrapalham carro nem gente
     s.mFriction = 0.7f; s.mRestitution = 0.25f; s.mAngularDamping = 0.5f; s.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia; s.mMassPropertiesOverride.mMass = 2.f;
@@ -44,6 +45,9 @@ void Objetos::malhas() {
   for (int i = 0; i < Mobiliario::N_PECAS; ++i) if ((i == Mobiliario::TABUA || i == Mobiliario::CACO || Mobiliario::fixacao(Mobiliario::Peca(i)).massa > 0) && Mobiliario::tem(Mobiliario::Peca(i))) {
     MeshData m; Mobiliario::colocar(m, nullptr, Mobiliario::Peca(i), 0, 0, 0, 0, 1); m.indexar(); malha[i] = m.upload();
   }
+  MeshData m; m.mat = Mat::PEDREIRA; std::vector<Vector3> v; std::vector<std::uint16_t> t; Rocha::pedra(0, 1, v, t);
+  for (std::size_t i = 0; i + 2 < t.size(); i += 3) { Vector3 q[3]; for (int k = 0; k < 3; ++k) q[k] = Vector3Scale(v[t[i + std::size_t(k)]], 0.42f); m.tri(q[0], q[1], q[2], {146, 132, 114, 255}); }
+  m.indexar(); malha[PEDRA] = m.upload();
 }
 void Objetos::descarregar() { for (Mesh &m : malha) if (m.vertexCount) { UnloadMesh(m); m = {}; } }
 
@@ -97,6 +101,16 @@ void Objetos::despedacar(Physics &p, int k, EventBus<> &bus) {
     p.bodies().SetLinearAndAngularVelocity(c.id, vel * (0.35f + 0.4f * frand()) + Vec3((frand() - 0.5f) * 3.5f, 1.2f + 2.4f * frand(), (frand() - 0.5f) * 3.5f), Vec3(frand() - 0.5f, frand() - 0.5f, frand() - 0.5f) * 14.f);
   }
   ++despedacados; bus.push({Ev::Despedacou, vel.Length(), float(v.peca)}); guardar(p, k);
+}
+
+void Objetos::lascar(Physics &p, Vector3 o, int n, float forca) {
+  for (int i = 0; i < n; ++i) {
+    Caco &c = caco[std::size_t(proxCaco)]; proxCaco = (proxCaco + 1) % CACOS; c.peca = std::uint8_t(PEDRA); c.vida = ajuste.vidaCaco * (0.5f + 0.5f * frand()); c.piso = 0;
+    const Vec3 lado(frand() - 0.5f, 0.2f + 0.6f * frand(), frand() - 0.5f);
+    p.bodies().SetShape(c.id, formaCaco[2].GetPtr(), false, JPH::EActivation::DontActivate);
+    p.bodies().SetPositionAndRotation(c.id, RVec3(o.x, o.y, o.z) + lado * 0.6f, Quat::sEulerAngles(Vec3(frand(), frand(), frand()) * 6.28f), JPH::EActivation::Activate);
+    p.bodies().SetLinearAndAngularVelocity(c.id, lado * (2.f * forca * (0.6f + 0.6f * frand())), Vec3(frand() - 0.5f, frand() - 0.5f, frand() - 0.5f) * 12.f);
+  }
 }
 
 void Objetos::machucar(Physics &p, int k, float dano, EventBus<> &bus) {
@@ -235,5 +249,5 @@ void Objetos::desenhar(const Material &mat) const {
   for (const Vaga &v : vaga) if (v.uso == CAIDO && malha[v.peca].vertexCount) {
     DrawMesh(malha[v.peca], mat, v.pose);
   }
-  for (const Caco &c : caco) if (c.vida > 0 && malha[c.peca].vertexCount) DrawMesh(malha[c.peca], mat, c.pose);
+  for (const Caco &c : caco) if (c.vida > 0 && malha[c.peca].vaoId) DrawMesh(malha[c.peca], mat, c.pose);
 }
