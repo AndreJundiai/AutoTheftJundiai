@@ -1213,7 +1213,7 @@ Defeitos achados nas fotos e corrigidos:
 | Compra antes da missão só era barrada pelo botão | a regra não conferia | `Ambientes::escolha` confere |
 
 - **Mudança no que já existia:** na loja de roupas, o E abre a lista em vez de vender só o boné (o boné continua a R$ 35 e com +10 de vida). Na casa comprada, o E pergunta entre entrar e garagem.
-- **Preços:** escolha desta rodada, ainda sem aprovação do dono; ficam todos nos dois arquivos de dados.
+- **Preços:** escolha desta rodada, aprovados pelo dono em seguida; ficam todos nos dois arquivos de dados.
 - **Desempenho, v86 × agora (Médio, três pares ao mesmo tempo, sem placa de vídeo):** 129,0, 110,4 e 113,8 × 107,2, 118,5 e 115,5 ms. Sem diferença fora da variação.
 - **Fotos:** `coletados/rodada-53-oficina-roupas-e-casas.jpg`.
 - **Não avaliado:** FPS e toque em aparelho de verdade; se os preços ficam equilibrados jogando a história inteira.
