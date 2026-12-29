@@ -71,6 +71,8 @@ public:
   bool naMata(float x, float z) const;
   /** Procura o terreno da pedreira (thread de fundo; baixa ruas, prédios e áreas dos blocos candidatos). */
   bool acharPedreira(Cava &c) { return builder.acharPedreira(c); }
+  /** Troca o número do mundo (map/Semente): os blocos montados com o anterior saem e voltam do cache. Só na tela de título. */
+  void setMundo(std::uint32_t n) { builder.setMundo(n); }
   /** Afunda o relevo da pedreira. Falso: o bloco dela já está montado ou a caminho (tentar de novo depois que ele sair). */
   bool abrirCava(const Cava &c) {
     const int cx = int(std::floor(c.x / ChunkData::SIZE)), cz = int(std::floor(c.z / ChunkData::SIZE)); if (isLive(cx, cz) || isRequested(cx, cz) || (entrando && entrando->cx == cx && entrando->cz == cz)) return false;
@@ -151,7 +153,7 @@ private:
   /** Pedaço já na GPU: malha, caixa e tipo (Peca::SOLO/PREDIOS/PROPS). Dado simples, percorrido em laço. */
   struct PecaGPU { Mesh malha{}; BoundingBox caixa{}; std::uint8_t tipo = 0; BoundingBox celula{}; };
   struct Live {
-    int cx, cz;
+    int cx, cz; std::uint32_t mundo = 1;
     std::vector<PecaGPU> pecas;
     std::vector<PlaceInfo> places;
     std::vector<InteriorInfo> interiores;

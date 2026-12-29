@@ -114,6 +114,7 @@ set(ATJ_SRC
   src/tools/TesteViagem.cpp
   src/tools/TestePedreira.cpp
   src/tools/TestePeoes.cpp
+  src/tools/TesteSemente.cpp
   src/world/Rocha.cpp
   src/world/Pedreira.cpp
   src/ui/Toque.cpp
@@ -347,6 +348,9 @@ endforeach()
 add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)
 add_test(NAME dados_pedreira COMMAND atj --teste-pedreira)
 add_test(NAME dados_peoes COMMAND atj --teste-peoes)
+add_test(NAME dados_semente COMMAND atj --teste-semente)
+add_test(NAME bairro_mundo COMMAND atj --teste-mundo) # blocos do mapa real montados em mundos diferentes: ruas, prédios e relevo iguais
+set_tests_properties(bairro_mundo PROPERTIES ENVIRONMENT "ATJ_CACHE=${CMAKE_BINARY_DIR}/cache-mapa" TIMEOUT 300)
 # cidades de viagem: a conta da receita (sem janela; sem o id, confere todas) e Porto Alegre percorrida no jogo; o hospital e a polícia são os de lá
 add_test(NAME viagem_receitas COMMAND atj --teste-viagem porto-alegre)
 foreach(t "porto-alegre,900,ATJ_VIAGEM_TESTE=1" "porto-alegre-hospital,400,ATJ_HOSPITAL=1")

@@ -65,6 +65,7 @@ struct ChunkData {
   MeshData props, propsLonge; // árvores e postes (geometria mesclada): versão de perto e versão simples de longe
   // malhas acima já divididas por célula (ChunkBuilder::build as esvazia depois): é isso que vai para a GPU
   std::vector<PecaMalha> pecas;
+  std::uint32_t mundo = 1; // com que semente foi montado (map/Semente)
   float msMontagem = 0; // tempo da montagem na thread (log)
   std::vector<PlaceInfo> places;
   std::vector<LetreiroInfo> letreiros;
@@ -106,6 +107,9 @@ public:
   void setParques(const CatalogoParques *c) { parques = c; }
   /** Cidade da viagem (viagem/CityGenerator): os blocos dentro da região dela vêm do gerador, não do mapa real. Nulo desliga. */
   void setCidade(const CityGenerator *c) { cidade.store(c); }
+  /** Número do mundo (map/Semente) dos blocos montados daqui em diante. */
+  void setMundo(std::uint32_t n) { mundo = n; }
+  std::uint32_t numeroMundo() const { return mundo; }
   bool build(ChunkData &c);
   /** Acha o lugar do Dom Olívio pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */
@@ -119,6 +123,7 @@ public:
    *  os blocos de perto já vão chegando da rede. Thread de carregamento. */
   void prebaixar(float x0, float z0, float x1, float z1, int camada);
 private:
+  std::atomic<std::uint32_t> mundo{1};
   /** Chama fn(tx, ty) para cada tile do zoom z que cobre o retângulo (metros locais). */
   template <class F> void paraCadaTile(float x0, float z0, float x1, float z1, int z, F &&fn) const {
     double lonA, latA, lonB, latB;

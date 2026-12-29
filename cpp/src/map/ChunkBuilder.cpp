@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
+#include "map/Semente.hpp"
 #include "viagem/CityGenerator.hpp"
 #include "map/Cenario.hpp"
 #include "map/Marcos.hpp"
@@ -269,6 +270,7 @@ struct ChunkBuilder::Obra {
   struct Calcada { float ax, az, bx, bz, w; bool avenida; int via; float lift; bool zA, zB; }; // via: a mesma rua (postes e fios seguem por ela); lift: altura do asfalto; zA/zB: faixa de pedestre na ponta
   std::vector<Calcada> calcadas;                                      // ruas que ganham calçada + árvores
   std::vector<Vector3> vazios;                                        // áreas reservadas (x, raio, z): estufa, canteiros e terminal não têm árvore em cima
+  Semente sem;                                                        // o que muda com o número do mundo
   std::vector<Vector3> arvoresParque;                                 // árvores sorteadas nos parques
   std::vector<RoadPiece> pistas;  // pistas do bloco E dos vizinhos até 80 m da borda: calçada não atravessa rua de outro bloco
   bool dentroPredio(float x, float z) const { return qualPredio(x, z) != nullptr; }
@@ -1367,6 +1369,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         c.props.quadOut(a0, b0, b, a, WHITE, Vector3{cx, a.y, cz}); c.props.mat = Mat::LISO;
         (void)ctrRua;
         const std::uint64_t sd = std::uint64_t(std::int64_t(cx * 3)) * 73856093u ^ std::uint64_t(std::int64_t(cz * 3)) * 19349663u;
+        const std::uint64_t sv = o.sem.sortear(sd); // o que muda com o mundo: árvore, lixeira, banco, montinho
         const float lx = px * float(side), lz = pz * float(side), passo = len / float(steps); // (lx,lz): da rua para o lote
         // poste de um lado só, a cada ~32 m, com os fios seguindo a rua
         bool posteAqui = false;
@@ -1380,7 +1383,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
               c.luzes.push_back(Cenario::poste(dupla(c), ax, ay, az, -lx, -lz));
               if (temUlt && std::hypot(ax - ultPoste.x, az - ultPoste.z) < 60.f) Cenario::fios(c.props, ultPoste, {ax, ay, az});
               ultPoste = {ax, ay, az}; temUlt = true; andou = 0; posteAqui = true; ++nPoste;
-              if (rnd(sd, 11) < 0.5f && !o.naEntrada(ax + ux * 0.8f, az + uz * 0.8f, 1.2f)) {
+              if (rnd(sv, 11) < 0.5f && !o.naEntrada(ax + ux * 0.8f, az + uz * 0.8f, 1.2f)) {
                 if (Mobiliario::tem(Mobiliario::LIXEIRA)) colocarSolto(c, Mobiliario::LIXEIRA, ax + ux * 0.8f, ay, az + uz * 0.8f, lx, lz, false);
                 else Cenario::lixeira(c.props, ax + ux * 0.8f, ay, az + uz * 0.8f);
               }
@@ -1396,8 +1399,8 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         // banco, orelhão, hidrante, jardineira e bicicletário encostados no lote, de frente para a rua; mais nas avenidas
         bool mobAqui = false;
         andouMob += passo;
-        if (!posteAqui && !pontoAqui && passo > 3.f && andouMob > (s.avenida ? 40.f : 90.f) && rnd(sd, 21) < 0.45f) {
-          const float r = rnd(sd, 22);
+        if (!posteAqui && !pontoAqui && passo > 3.f && andouMob > (s.avenida ? 40.f : 90.f) && rnd(sv, 21) < 0.45f) {
+          const float r = rnd(sv, 22);
           const Mobiliario::Peca pc = r < (s.avenida ? 0.42f : 0.20f) ? Mobiliario::BANCO : r < 0.58f ? Mobiliario::JARDINEIRA : r < 0.74f ? Mobiliario::ORELHAO : r < 0.90f ? Mobiliario::HIDRANTE : Mobiliario::BICICLETARIO;
           const float recuo = pc == Mobiliario::HIDRANTE ? CW - 0.40f : 0.42f; // o hidrante fica junto à guia
           const float ax = s.ax + dx * tm + lx * (out - recuo), az = s.az + dz * tm + lz * (out - recuo), ay = ter.height(ax, az) + 0.10f + H;
@@ -1408,20 +1411,20 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         }
         // montinho encostado no lote: caixotes, tambores ou sobra de obra com cones (world/Objetos cuida da física)
         andouMonte += passo;
-        if (!posteAqui && !pontoAqui && !mobAqui && !s.avenida && passo > 3.f && andouMonte > 110.f && rnd(sd, 41) < 0.35f) {
+        if (!posteAqui && !pontoAqui && !mobAqui && !s.avenida && passo > 3.f && andouMonte > 110.f && rnd(sv, 41) < 0.35f) {
           struct Item { Mobiliario::Peca p; float u, r, alto; };
           using namespace Mobiliario;
           static constexpr Item MONTES[4][4] = {{{CAIXA, -0.35f, 0.42f, 0}, {CAIXA, 0.30f, 0.44f, 0}, {CAIXA, -0.03f, 0.46f, 0.60f}, {CAIXA, 0.95f, 0.50f, 0}},
                                                 {{CONE, -0.9f, 0.95f, 0}, {CONE, 0.0f, 1.0f, 0}, {CONE, 0.9f, 0.95f, 0}, {BARRIL, 0.2f, 0.42f, 0}},
                                                 {{BARRIL, -0.4f, 0.42f, 0}, {BARRIL, 0.25f, 0.45f, 0}, {CAIXA, 0.95f, 0.45f, 0}, {CAIXA, 0.97f, 0.47f, 0.60f}},
                                                 {{BARRIL_FOGO, -0.35f, 0.42f, 0}, {CAIXA, 0.40f, 0.44f, 0}, {CAIXA, 0.42f, 0.46f, 0.60f}, {CONE, -0.9f, 0.9f, 0}}};
-          const float r = rnd(sd, 42); const Item *monte = MONTES[r < 0.38f ? 0 : r < 0.66f ? 1 : r < 0.86f ? 2 : 3];
+          const float r = rnd(sv, 42); const Item *monte = MONTES[r < 0.38f ? 0 : r < 0.66f ? 1 : r < 0.86f ? 2 : 3];
           const auto ponto = [&](const Item &q) { return Vector2{s.ax + dx * tm + ux * q.u + lx * (out - q.r), s.az + dz * tm + uz * q.u + lz * (out - q.r)}; };
           bool cabe = true;
           for (int k = 0; k < 4; ++k) { const Vector2 q = ponto(monte[k]); cabe = cabe && tem(monte[k].p) && !o.dentroPredio(q.x, q.y) && !naPista(q.x, q.y, 0.5f) && !o.naEntrada(q.x, q.y, 2.2f); }
           if (cabe) {
             for (int k = 0; k < 4; ++k) {
-              const Vector2 q = ponto(monte[k]); const float ay = ter.height(q.x, q.y) + 0.10f + H + monte[k].alto, g = (rnd(sd, 43 + k) - 0.5f) * 0.5f, cg = std::cos(g), sg = std::sin(g);
+              const Vector2 q = ponto(monte[k]); const float ay = ter.height(q.x, q.y) + 0.10f + H + monte[k].alto, g = (rnd(sv, 43 + k) - 0.5f) * 0.5f, cg = std::cos(g), sg = std::sin(g);
               if (monte[k].alto > 0) colocarSolto(c, monte[k].p, q.x, ay, q.y, -lx * cg - lz * sg, -lz * cg + lx * sg, true, monte[k].alto);
               else mobiliar(c, o, monte[k].p, q.x, ay, q.y, -lx * cg - lz * sg, -lz * cg + lx * sg);
             }
@@ -1429,9 +1432,9 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
           }
         }
         // árvore na beira da calçada (~1 a cada 14 m)
-        if (!posteAqui && !pontoAqui && !mobAqui && rnd(sd, 1) < passo / 14.f * 0.75f * maisArv && nArv < 1600) {
+        if (!posteAqui && !pontoAqui && !mobAqui && rnd(sv, 1) < passo / 14.f * 0.75f * maisArv * o.sem.verde(cx, cz) && nArv < 1600) {
           const float ax = s.ax + dx * tm + lx * (in + 0.55f), az = s.az + dz * tm + lz * (in + 0.55f);
-          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f) && !o.naEntrada(ax, az, 1.4f)) { c.troncos.push_back({ax, 0.3f, az}); Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, 0.75f + 0.45f * rnd(sd, 2), rnd(sd, 31) < florida ? (std::floor(rnd(sd, 3) * 96.f) + 0.9f) / 97.f /* flor roxa: jacarandá */ : rnd(sd, 3), true); ++nArv; }
+          if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f) && !o.naEntrada(ax, az, 1.4f)) { c.troncos.push_back({ax, 0.3f, az}); Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, (0.75f + 0.45f * rnd(sv, 2)) * o.sem.porte(ax, az), rnd(sv, 31) < florida + o.sem.florada(ax, az) ? (std::floor(rnd(sv, 3) * 96.f) + 0.9f) / 97.f /* flor roxa: jacarandá */ : rnd(sv, 3), true); ++nArv; }
         }
         // frente do lote: muro, grade com mureta, portão, cerca-viva ou aberta com o carro na garagem
         if (s.avenida || passo < 2.f || pontoAqui) continue;
@@ -1473,15 +1476,15 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     for (const Vector3 &v : o.vazios) ocupado |= std::hypot(t.x - v.x, t.z - v.z) < v.y;
     if (ocupado) continue;
     if (o.dentroPredio(t.x, t.z) || o.dentroPredio(t.x + COPA, t.z) || o.dentroPredio(t.x - COPA, t.z) || o.dentroPredio(t.x, t.z + COPA) || o.dentroPredio(t.x, t.z - COPA) || naPista(t.x, t.z, 1.5f)) continue;
-    const std::uint64_t sd = std::uint64_t(std::int64_t(t.x * 7)) * 83492791u ^ std::uint64_t(std::int64_t(t.z * 7));
+    const std::uint64_t sd = o.sem.sortear(std::uint64_t(std::int64_t(t.x * 7)) * 83492791u ^ std::uint64_t(std::int64_t(t.z * 7)));
     c.troncos.push_back({t.x, 0.3f, t.z});
-    Cenario::arvore(dupla(c), t.x, ter.height(t.x, t.z) + 0.05f, t.z, 0.85f + 0.6f * rnd(sd, 2), rnd(sd, 3), false);
+    Cenario::arvore(dupla(c), t.x, ter.height(t.x, t.z) + 0.05f, t.z, (0.85f + 0.6f * rnd(sd, 2)) * o.sem.porte(t.x, t.z), rnd(sd, 31) < o.sem.florada(t.x, t.z) ? (std::floor(rnd(sd, 3) * 96.f) + 0.9f) / 97.f : rnd(sd, 3), false);
     ++nArv;
   }
   if (!c.mata.empty()) { // mata da serra: na parte alta, árvores baixas a cada ~8 m; embaixo, mais altas e uma em cada cinco falta, com moitas entre uma e outra; a trilha e a estrada ficam livres
     constexpr float P = 8.f; const float mar = ter.origem(); constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA);
     for (float gx = std::ceil(c.x0 / P) * P; gx < c.x0 + ChunkData::SIZE; gx += P) for (float gz = std::ceil(c.z0 / P) * P; gz < c.z0 + ChunkData::SIZE; gz += P) {
-      const std::uint64_t sd = std::uint64_t(std::int64_t(gx * 3)) * 83492791u ^ std::uint64_t(std::int64_t(gz * 3));
+      const std::uint64_t sd = o.sem.sortear(std::uint64_t(std::int64_t(gx * 3)) * 83492791u ^ std::uint64_t(std::int64_t(gz * 3)));
       const float x = gx + rnd(sd, 1) * P * 0.9f, z = gz + rnd(sd, 2) * P * 0.9f;
       if (x >= c.x0 + ChunkData::SIZE || z >= c.z0 + ChunkData::SIZE) continue;
       const auto q = c.mata[std::size_t(std::min(ChunkData::MATA - 1, int((z - c.z0) / Q)) * ChunkData::MATA + std::min(ChunkData::MATA - 1, int((x - c.x0) / Q)))];
@@ -1489,15 +1492,15 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
       bool clareira = false; for (const PlaceInfo &p : c.places) clareira |= std::hypot(p.x - x, p.z - z) < 9.f; // lugar com nome (o do vigia): chão livre em volta
       if (clareira) continue;
       const float y = ter.height(x, z);
-      if (q == ChunkData::LAJEDO) { if (rnd(sd, 3) < 0.35f) Cenario::pedra(dupla(c), x, y, z, 0.7f + 1.6f * rnd(sd, 4), rnd(sd, 5)); continue; }
+      if (q == ChunkData::LAJEDO) { if (rnd(sd, 3) < 0.35f * o.sem.verde(x, z)) Cenario::pedra(dupla(c), x, y, z, 0.7f + 1.6f * rnd(sd, 4), rnd(sd, 5)); continue; }
       const bool alta = y + mar > ALT_ALTA + 50.f * (rnd(sd, 6) - 0.5f);
       for (int k = 0; k < 2; ++k) { // moitas
         const float mx = x + (rnd(sd, 7 + k * 20) - 0.5f) * 8.f, mz = z + (rnd(sd, 8 + k * 20) - 0.5f) * 8.f;
         if (mx >= c.x0 && mx < c.x0 + ChunkData::SIZE && mz >= c.z0 && mz < c.z0 + ChunkData::SIZE && !naPista(mx, mz, 1.6f)) Cenario::arbusto(dupla(c), mx, ter.height(mx, mz), mz, 0.6f + 1.1f * rnd(sd, 9 + k * 20), rnd(sd, 10 + k * 20));
       }
-      if (!alta && rnd(sd, 11) < 0.2f) continue;
+      if (!alta && rnd(sd, 11) < 0.2f * (2.f - o.sem.verde(x, z))) continue;
       c.arvoresMata.push_back({x, 0.35f, z});
-      Cenario::arvoreMata(dupla(c), x, y, z, 0.78f + 0.5f * rnd(sd, 3), rnd(sd, 4), alta);
+      Cenario::arvoreMata(dupla(c), x, y, z, (0.78f + 0.5f * rnd(sd, 3)) * o.sem.porte(x, z), rnd(sd, 4), alta);
     }
   }
 }
@@ -1623,8 +1626,8 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
           if (!water) { // árvores espalhadas: ~1 a cada 220 m² (mata: 1 a cada 60 m²)
             const float ar = std::fabs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z)) * 0.5f;
-            const std::uint64_t sd = std::uint64_t(std::int64_t(mx * 5)) * 2654435761u ^ std::uint64_t(std::int64_t(mz * 5));
-            const float esperado = ar / (mata ? 60.f : 220.f);
+            const std::uint64_t sd = o.sem.sortear(std::uint64_t(std::int64_t(mx * 5)) * 2654435761u ^ std::uint64_t(std::int64_t(mz * 5)));
+            const float esperado = ar / (mata ? 60.f : 220.f) * o.sem.verde(mx, mz);
             for (int k = 0; k < 4 && rnd(sd, 10 + k) < esperado - k; ++k) {
               float r1 = rnd(sd, 20 + k), r2 = rnd(sd, 30 + k); if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
               o.arvoresParque.push_back({t.a.x + (t.b.x - t.a.x) * r1 + (t.c.x - t.a.x) * r2, 0, t.a.z + (t.b.z - t.a.z) * r1 + (t.c.z - t.a.z) * r2});
@@ -1786,7 +1789,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   lerMata(c);
   buildTerrain(c);
   Obra o;
-  const CityGenerator *const viagem = daCidade(c);
+  const CityGenerator *const viagem = daCidade(c); c.mundo = mundo; if (!viagem) o.sem = Semente(c.mundo); // a cidade de viagem tem a semente dela
   // cidade gerada: um "ladrilho" só, com tudo o que toca o bloco e a folga em volta
   auto faixa = [&](int z, auto &&fn) { if (!viagem) { paraCadaTile(c.x0, c.z0, x1, z1, z, fn); return; } double lon, lat; proj.toLonLat(c.x0 + ChunkData::SIZE * 0.5f, c.z0 + ChunkData::SIZE * 0.5f, lon, lat); fn(int(TileMath::lon2x(lon, z)), int(TileMath::lat2y(lat, z))); };
   auto tile = [&](PMTiles &pm, const char *qual, int z, int tx, int ty) { return viagem ? viagem->camada(qual[0], c.x0 - 100, c.z0 - 100, x1 + 100, z1 + 100, z, tx, ty) : this->tile(pm, qual, z, tx, ty); };

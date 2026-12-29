@@ -90,7 +90,7 @@ bool Streamer::precisa(int cx, int cz, float px, float pz, float folga) const {
   const float dx = std::max({x0 - px, 0.f, px - x0 - ChunkData::SIZE}), dz = std::max({z0 - pz, 0.f, pz - z0 - ChunkData::SIZE});
   return dx * dx + dz * dz <= a * a;
 }
-bool Streamer::isLive(int cx, int cz) const { for (const Live &l : live) if (l.cx == cx && l.cz == cz) return true; return false; }
+bool Streamer::isLive(int cx, int cz) const { for (const Live &l : live) if (l.cx == cx && l.cz == cz && l.mundo == builder.numeroMundo()) return true; return false; } // o de outro mundo está de saída
 bool Streamer::isRequested(int cx, int cz) const { for (const auto &r : requested) if (r.first == cx && r.second == cz) return true; return false; }
 
 void Streamer::integrar() {
@@ -224,9 +224,9 @@ void Streamer::update(float px, float pz) {
       requested.erase(std::remove(requested.begin(), requested.end(), std::make_pair(c->cx, c->cz)), requested.end());
       --inFlight;
       const bool near = std::max(std::abs(c->cx - pcx), std::abs(c->cz - pcz)) <= RADIUS + 1;
-      if (c->ok && near && !isLive(c->cx, c->cz)) {
+      if (c->ok && near && c->mundo == builder.numeroMundo() && !isLive(c->cx, c->cz)) {
         novo = Live{};
-        novo.cx = c->cx; novo.cz = c->cz; novo.nBuildings = c->nBuildings; novo.nRoads = c->nRoads;
+        novo.cx = c->cx; novo.cz = c->cz; novo.mundo = c->mundo; novo.nBuildings = c->nBuildings; novo.nRoads = c->nRoads;
         novo.pecas.reserve(c->pecas.size());
         entrando = std::move(c); proxPeca = 0; etapa = Etapa::MALHAS; quadrosEntrando = 0;
         integrar();
@@ -241,7 +241,7 @@ void Streamer::update(float px, float pz) {
   if (!saindo.empty()) { soltarMalhas(SOLTAR_POR_QUADRO); busy = true; }
   // descarta 1 bloco longe por quadro
   for (std::size_t i = 0; i < live.size(); ++i)
-    if (std::max(std::abs(live[i].cx - pcx), std::abs(live[i].cz - pcz)) > RADIUS + 1 || (curta && !precisa(live[i].cx, live[i].cz, px, pz, 120.f))) { unload(i); busy = true; break; }
+    if (live[i].mundo != builder.numeroMundo() || std::max(std::abs(live[i].cx - pcx), std::abs(live[i].cz - pcz)) > RADIUS + 1 || (curta && !precisa(live[i].cx, live[i].cz, px, pz, 120.f))) { unload(i); busy = true; break; }
 }
 
 bool Streamer::loadBlocking(float px, float pz, float timeoutS) {

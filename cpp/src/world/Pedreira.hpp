@@ -19,6 +19,8 @@ public:
   Pedreira() = default; ~Pedreira(); Pedreira(const Pedreira &) = delete; Pedreira &operator=(const Pedreira &) = delete;
   /** Antes do primeiro bloco do mapa: lê do cache onde é a pedreira, ou manda a thread procurar. */
   void iniciar(Streamer &m, std::uint32_t semente);
+  /** Troca a semente enquanto a rocha ainda não foi montada (tela de título). */
+  void setMundo(std::uint32_t n) { semente = n; }
   void parar();
   /** Pedidos, chegada de lotes, aparecer e sumir. Todo quadro. */
   void update(Physics &p, Streamer &m, float x, float z);
@@ -51,7 +53,7 @@ private:
   void receber(Physics &p);
   void sumir(Physics &p);
   void sumirLote(); // devolve o lote à thread
-  Streamer *mapa = nullptr; std::uint32_t semente = 1; std::string arquivo;
+  Streamer *mapa = nullptr; std::atomic<std::uint32_t> semente{1}; std::string arquivo;
   Cava cava; bool montada = false, comGpu = false, afundada = false;
   std::array<Gpu, Rocha::PEDACOS + 1> gpu{};
   std::vector<float> alturas; std::uint32_t nVersao = 0;

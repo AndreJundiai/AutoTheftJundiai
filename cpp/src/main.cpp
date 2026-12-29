@@ -25,6 +25,7 @@
 #include "map/Mobiliario.hpp"
 #include "world/Clima.hpp"
 #include "map/Cenario.hpp"
+#include "map/Semente.hpp"
 #include "map/Streamer.hpp"
 #include "render/Ramos.hpp"
 #include "render/Frustum.hpp"
@@ -162,6 +163,7 @@ int testeViagem(const std::string &configuracao, const std::string &pastaCidades
 int testeFisica(); // tools/TesteFisica.cpp
 int testePedreira(); // tools/TestePedreira.cpp
 int testePeoes(); // tools/TestePeoes.cpp
+int testeSemente(bool mapa); // tools/TesteSemente.cpp
 int testeAnimacao(const char *pasta, const char *pessoas, int parte); // tools/TesteAnimacao.cpp
 using Ui::gUi; using Ui::uiW; using Ui::uiH; using Ui::escalaUi;
 
@@ -192,15 +194,16 @@ static std::string arquivoOpcoes() { return Plataforma::pastaGravavel() + "atj-o
 static std::string arquivoFofoca() { return Plataforma::pastaGravavel() + "atj-fofoca.txt"; }
 static bool verMarcador = true; // coluna de luz e distância do destino da missão (opção do diário)
 static bool efeitosReduzidos = false; // opção do menu: menos tremor de câmera e clarão de dano
+static int mundoN = 1; // número do mundo (map/Semente), escolhido no título
 static void lerOpcoes(int &escolha, bool &som) {
   if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
-    int q = escolha, s = som ? 1 : 0, m = 1, e = 0;
-    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d", &q, &s, &m, &e) >= 1) { efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
+    int q = escolha, s = som ? 1 : 0, m = 1, e = 0, n = 1;
+    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d mundo=%d", &q, &s, &m, &e, &n) >= 1) { mundoN = std::clamp(n, 1, Semente::MAX); efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
     std::fclose(f);
   }
 }
 static void gravarOpcoes(int escolha, bool som) {
-  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0); std::fclose(f); }
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d mundo=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0, mundoN); std::fclose(f); }
 }
 
 static void screenshot(const char *dir, const char *name) {
@@ -213,6 +216,7 @@ int main(int argc, char **argv) {
   Log::iniciar(ATJ_VERSAO); // logs/atj-<data>.log (ver core/Log.hpp): antes de tudo, para pegar também o log do raylib
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fisica") == 0) { const int r = testeFisica(); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-peoes") == 0) { const int r = testePeoes(); Log::encerrar(); return r; }
+  if (argc >= 2 && (std::strcmp(argv[1], "--teste-semente") == 0 || std::strcmp(argv[1], "--teste-mundo") == 0)) { const int r = testeSemente(argv[1][8] == 'm'); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-pedreira") == 0) { const int r = testePedreira(); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fofoca") == 0) { const int r = testeFofoca(); Log::encerrar(); return r; }
   if (argc >= 3 && std::strcmp(argv[1], "--teste-animacao") == 0) { const int r = testeAnimacao(argv[2], std::getenv("ATJ_PESSOAS") ? std::getenv("ATJ_PESSOAS") : ATJ_ASSETS "/models/pessoas", argc >= 4 ? std::atoi(argv[3]) : 0); Log::encerrar(); return r; }
@@ -234,7 +238,8 @@ int main(int argc, char **argv) {
   // ATJ_LEVE=1 força o baixo e ATJ_LEVE=0 o alto (testes e comparação).
   // sem escolha no menu (AUTOMÁTICO), o ponto de partida vem do aparelho (platform/Aparelho) e o jogo desce se não aguentar.
   int escolha = -1; bool somLigado = true; // -1 = automático
-  lerOpcoes(escolha, somLigado);
+  lerOpcoes(escolha, somLigado); if (teste) mundoN = 1;
+  if (const char *n = std::getenv("ATJ_MUNDO")) mundoN = std::clamp(std::atoi(n), 1, Semente::MAX);
   if (const char *lv = std::getenv("ATJ_LEVE")) escolha = lv[0] != '0' ? 0 : 2;
   if (const char *q = std::getenv("ATJ_QUALIDADE")) escolha = std::clamp(std::atoi(q), -1, 3); // 0 baixo, 1 médio, 2 alto, 3 ultra
   if (teste && escolha < 0 && !std::getenv("ATJ_QUALIDADE")) escolha = Plataforma::celular() ? 1 : 2; // testes não dependem da máquina
@@ -324,14 +329,17 @@ int main(int argc, char **argv) {
     return escolha < 0 ? A[qualidade] : N[qualidade];
   };
   const auto trocarQualidade = [&] { escolha = escolha == 3 ? -1 : escolha + 1; qualidade = escolha < 0 ? autoQ : escolha; gravarOpcoes(escolha, somLigado); };
+  double trocaMundo = 0;
   auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
-                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO");
+                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", mundoN);
     EndMode2D(); EndDrawing();
     if (a == Titulo::Acao::QUALIDADE) trocarQualidade();
     if (a == Titulo::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
-    return a;
+    if (a == Titulo::Acao::MUNDO) { mundoN = mundoN % Semente::MAX + 1; gravarOpcoes(escolha, somLigado); trocaMundo = GetTime() + 0.7; } // espera parar de apertar: refazer o mapa a cada toque seria à toa
+    if (trocaMundo > 0 && GetTime() > trocaMundo) { trocaMundo = 0; if (mapa) mapa->setMundo(std::uint32_t(mundoN)); pedreira.setMundo(std::uint32_t(mundoN)); return Titulo::Acao::NADA; }
+    return trocaMundo > 0 && (a == Titulo::Acao::JOGAR || a == Titulo::Acao::NOVO) ? Titulo::Acao::NADA : a;
   };
   if (usaMapa) {
     // tela de carregamento: relevo da origem (altura 0 = ponto inicial) e o 1º bloco, sem travar a janela
@@ -351,7 +359,8 @@ int main(int argc, char **argv) {
     if (!std::getenv("ATJ_SEM_MOBILIARIO")) Mobiliario::carregar(arquivo("models/rua", ATJ_MISSOES), qualidade == 0); // antes das threads: depois é só leitura
     Cenario::comRamos = qualidade >= 1;
     mapa = std::make_unique<Streamer>(phys, proj, ter); mapa->setSincrono(teste && std::getenv("ATJ_SEM_DESENHO") != nullptr); // threads conforme os núcleos
-    if (!cidade && (!teste || std::getenv("ATJ_PEDREIRA"))) pedreira.iniciar(*mapa, 1); // antes dos blocos: o relevo dali afunda antes de montar
+    mapa->setMundo(std::uint32_t(mundoN));
+    if (!cidade && (!teste || std::getenv("ATJ_PEDREIRA"))) pedreira.iniciar(*mapa, std::uint32_t(mundoN)); // antes dos blocos: o relevo dali afunda antes de montar
     mapa->prebaixar(0, 0); // a rede já baixa os 3×3 blocos enquanto o acharDom roda
     mapa->setGuia(&guia); mapa->setNomes(&nomes);
     if (!interiores.catalogo().tipos.empty()) mapa->setInteriores(&interiores.catalogo());
