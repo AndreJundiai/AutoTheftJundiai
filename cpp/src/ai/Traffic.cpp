@@ -104,7 +104,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
     const float vx = ex - px, vz = ez - pz, vl = std::sqrt(vx * vx + vz * vz);
     if ((vl < rmin * 0.8f || (!aVista && (vx * camF.x + vz * camF.z) / vl > 0.25f && vl < 170.f && !escondido(phys, ter, px, pz, ex, ez)))) continue;
     freando[i] = false; seta[i] = 0; volante[i] = travado[i] = 0;
-    aperto[i] = apertoAlvo[i] = 0; act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; re[i] = 0; fila[i] = direto[i] = cruzando[i] = barrado[i] = vermelho[i] = false; esperaGente[i] = imovel[i] = passa[i] = insiste[i] = 0; naFrente[i] = -1; vCede[i] = cede[i] = 0; edge[i] = e;
+    aperto[i] = apertoAlvo[i] = 0; act[i] = true; cop[i] = police; alvo[i] = false; freio[i] = false; cena[i] = parado[i] = fuga[i] = false; persegue[i] = -1; re[i] = 0; fila[i] = direto[i] = cruzando[i] = barrado[i] = vermelho[i] = false; esperaGente[i] = imovel[i] = passa[i] = insiste[i] = empurra[i] = 0; naFrente[i] = -1; vCede[i] = cede[i] = 0; edge[i] = e;
     { // quase sempre vindo para o lado do jogador: o movimento fica onde se vê, com os mesmos carros
       const float vem = (g.nodes[E.b].x - g.nodes[E.a].x) * (px - ex) + (g.nodes[E.b].z - g.nodes[E.a].z) * (pz - ez);
       const bool vai = aVista && vl < 70.f; // no enchimento, quem nasce perto já está indo embora: ninguém é atropelado ao começar
@@ -296,10 +296,12 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
         if (k != i && act[k] && (!encosta || naMinhaFrente(i, k)) && std::fabs(x[k] - x[i]) + std::fabs(z[k] - z[i]) < perto && std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz > -0.6f) test(x[k], z[k], carSpec(type[k]).halfL * 0.95f, carSpec(type[k]).halfW + 0.15f, k); // quem vem na outra mão não conta
     if (!chase || cv < 0 || (alvo[i] && educado[i])) test(px, pz, cv >= 0 ? 2.1f : 0.4f, cv >= 0 ? 1.0f : 0.7f, -2); // a pé, até a viatura freia: ela cerca, não atropela
     if (d < 90.f && gente) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && gente->state[k] != Peds::NALOJA) { const bool deitado = gente->state[k] == Peds::CAIDO, vai = insiste[i] > 0 && !deitado; test(gente->x[k], gente->z[k], vai ? 0.3f : 0.9f, vai ? 0.1f : 0.45f, deitado ? -4 : -3); } // viatura e ambulância também freiam para gente
-    if (!encosta) for (int k = 0; k < nObst; ++k) { const Caixa2D &o = obst[k]; const float c = std::fabs(o.fx * fx + o.fz * fz); test(o.x, o.z, o.hl * c + o.hw * (1.f - c), o.hw * c + o.hl * (1.f - c) + 0.15f, -4); } // -4: não sai sozinho
+    if ((empurra[i] -= dt) <= 0 && travado[i] > ajuste.empurraDe && nObst > nPesados && !chase) { empurra[i] = 4.f; ++empurroes; }
+    if (!encosta) for (int k = 0; k < obstaculos(i); ++k) { const Caixa2D &o = obst[k]; const float c = std::fabs(o.fx * fx + o.fz * fz); test(o.x, o.z, o.hl * c + o.hw * (1.f - c), o.hw * c + o.hl * (1.f - c) + 0.15f, -4); } // -4: não sai sozinho
     if (barrado[i] && quem == -1) quem = -4;
     if (lateral > 0 && !fixo) target = std::min(target, 4.f); // devagar, enquanto ela passa
     if (fixo) target = std::min(target, ajuste.desvio);
+    if (empurra[i] > 0) target = std::min(target, ajuste.vEmpurra);
     if (insiste[i] > 0) { insiste[i] -= dt; target = std::min(target, ajuste.vInsiste); }
     if (vao < ajuste.folga && !(insiste[i] > 0 && quem == -3 && vao > 0.05f)) target = fixo && !esperaVir && vao > 0.5f ? std::min(target, 0.9f) : 0.f; else if (vao < alcance) target = std::min(target, std::max(0.f, vao - ajuste.folga) * 1.1f + 0.4f);
     chegou[i] = false;
@@ -448,7 +450,7 @@ bool Traffic::encostou(int i, const Caixa2D &antes, bool soGente) const {
   const Caixa2D eu = caixa(i);
   const auto entra = [&](const Caixa2D &o, float min) { if (std::fabs(o.x - eu.x) + std::fabs(o.z - eu.z) > 18.f) return false; const float f = Caixa2D::folga(eu, o); return f < min && f < Caixa2D::folga(antes, o) - 1e-4f; }; // afastar-se de quem já está encostado pode
   for (int k = 0; k < N; ++k) if (k != i && act[k] && !(soGente && !naMinhaFrente(i, k)) && entra(caixa(k), 0.06f)) return true;
-  if (!soGente) for (int k = 0; k < nObst; ++k) if (entra(obst[k], 0.06f)) return true;
+  if (!soGente) for (int k = 0; k < obstaculos(i); ++k) if (entra(obst[k], 0.06f)) return true;
   if (gente && speed[i] < NPC_CONFIG.corpo.derruba) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && gente->state[k] != Peds::NALOJA && entra({gente->x[k], gente->z[k], 0, 1, 0.24f, 0.24f}, 0.02f)) return true; // devagar, para na hora; correndo, é atropelamento (ai/Peds)
   return false;
 }
@@ -456,7 +458,7 @@ bool Traffic::encostou(int i, const Caixa2D &antes, bool soGente) const {
 bool Traffic::vagaLivre(int i, float px, float pz, float fx, float fz) const {
   const CarSpec &s = carSpec(cop[i] ? CarType::VIATURA : type[i]); const Caixa2D eu{px, pz, fx, fz, s.halfW, s.halfL};
   for (int k = 0; k < N; ++k) if (k != i && act[k] && std::fabs(x[k] - px) + std::fabs(z[k] - pz) < 16.f && Caixa2D::folga(eu, caixa(k)) < 0.25f && Caixa2D::folga(caixa(i), caixa(k)) > -0.2f) return false; // quem já está encostado não impede de sair
-  for (int k = 0; k < nObst; ++k) if (std::fabs(obst[k].x - px) + std::fabs(obst[k].z - pz) < 16.f && Caixa2D::folga(eu, obst[k]) < 0.25f) return false;
+  for (int k = 0; k < obstaculos(i); ++k) if (std::fabs(obst[k].x - px) + std::fabs(obst[k].z - pz) < 16.f && Caixa2D::folga(eu, obst[k]) < 0.25f) return false;
   if (gente) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && gente->state[k] != Peds::NALOJA && std::fabs(gente->x[k] - px) + std::fabs(gente->z[k] - pz) < 9.f && Caixa2D::folga(eu, {gente->x[k], gente->z[k], 0, 1, 0.3f, 0.3f}) < 0) return false;
   return true;
 }
@@ -503,7 +505,7 @@ bool Traffic::contornar(int i, float largura, bool forcando, float &lado, bool &
     if (along < -sp.halfL - ml - antes || along > alcance + sp.halfL + ml || std::fabs(lat) > sp.halfW + mw + 0.2f) return;
     esq = std::min(esq, lat - mw); dirt = std::max(dirt, lat + mw); fim = std::max(fim, along + ml);
   };
-  for (int k = 0; k < nObst; ++k) ve(obst[k], 0.6f);
+  for (int k = 0; k < obstaculos(i); ++k) ve(obst[k], 0.6f);
   for (int k = 0; k < N; ++k) if (k != i && act[k] && (parado[k] || fis[k] == AVARIADO || (fis[k] == SOLTO && speed[k] < 0.4f) || (forcando && speed[k] < 0.3f && !fila[k]))) ve(caixa(k), 0.6f);
   if (gente) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && (gente->state[k] == Peds::CAIDO || (gente->state[k] != Peds::NALOJA && esperaGente[i] > ajuste.paciencia))) ve({gente->x[k], gente->z[k], 0, 1, 0.75f, 0.75f}, 0.3f);
   if (dirt < esq) return false;

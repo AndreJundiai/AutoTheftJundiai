@@ -113,6 +113,7 @@ set(ATJ_SRC
   src/viagem/TravelManager.cpp
   src/tools/TesteViagem.cpp
   src/tools/TestePedreira.cpp
+  src/tools/TestePeoes.cpp
   src/world/Rocha.cpp
   src/world/Pedreira.cpp
   src/ui/Toque.cpp
@@ -152,6 +153,7 @@ set(ATJ_SRC
   src/ai/Corpos.cpp
   src/world/Objetos.cpp
   src/ai/Peds.cpp
+  src/ai/Peoes.cpp
   src/ai/TiposRua.cpp
   src/render/Acessorios.cpp
   src/ai/NavCalcadas.cpp
@@ -344,6 +346,7 @@ endforeach()
 # a fofoca: 1000 partidas só na lógica (solução única) e o caso jogado inteiro no mapa real até os dois finais
 add_test(NAME fofoca_logica COMMAND atj --teste-fofoca)
 add_test(NAME dados_pedreira COMMAND atj --teste-pedreira)
+add_test(NAME dados_peoes COMMAND atj --teste-peoes)
 # cidades de viagem: a conta da receita (sem janela; sem o id, confere todas) e Porto Alegre percorrida no jogo; o hospital e a polícia são os de lá
 add_test(NAME viagem_receitas COMMAND atj --teste-viagem porto-alegre)
 foreach(t "porto-alegre,900,ATJ_VIAGEM_TESTE=1" "porto-alegre-hospital,400,ATJ_HOSPITAL=1")

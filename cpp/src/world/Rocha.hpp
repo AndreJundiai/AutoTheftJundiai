@@ -38,6 +38,8 @@ public:
   /** Há rocha neste ponto? (m para dentro da superfície; negativo = ar) */
   float densidade(Vector3 p) const;
   const Cava &onde() const { return cava; }
+  /** Pedras espalhadas: f(x, z, raio em m). Não mudam depois de gerar(). */
+  template <class F> void forEachSolta(F &&f) const { for (const Solta &s : soltas) f(s.x, s.z, 0.48f * s.t); }
   /** Pedra solta (0..2), de uns 60 cm: a mesma forma das espalhadas, para as que voam. */
   static void pedra(int qual, std::uint32_t semente, std::vector<Vector3> &v, std::vector<std::uint16_t> &i);
 private:

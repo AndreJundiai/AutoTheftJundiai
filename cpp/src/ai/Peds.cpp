@@ -104,7 +104,7 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
   }
   if (graphVersion != g.version) { // malha refeita: reencaixa ou some
     graphVersion = g.version;
-    for (int i = 0; i < N; ++i) if (act[i]) {
+    for (int i = 0; i < N; ++i) if (act[i] && obra[i] >= 0) edge[i] = 0; else if (act[i]) {
       float tt; const int e = g.nearestEdge(x[i], z[i], tt, 30.f);
       if (e < 0) { if (podeSumir(i)) largar(i); else edge[i] = 0; continue; } // à vista, espera a rua carregar ou o jogador virar
       edge[i] = e; dir[i] = dir[i] > 0 ? 1 : -1; t[i] = tt;
@@ -115,6 +115,7 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
   antesX = px; antesZ = pz;
   if ((enche -= dt) > 0) { if (active() >= limite) enche = 0; else spawnT = 0; }
   if ((spawnT -= dt) <= 0 && active() < limite) { spawnT = 0.25f; for (int i = 0; i < N; ++i) if (!act[i]) { spawn(i, g, ter, px, pz, camF, enche > 0); break; } }
+  if (peoes && (obraT -= dt) <= 0) { obraT = 0.4f; nascerObra(ter); }
   if (nav && nav->pronta()) { updateNav(g, ter, w, bus, dt, px, pz, cx, cz, cv, camF); return; }
   const bool driving = cv >= 0;
   for (int i = 0; i < N; ++i) {
@@ -182,7 +183,7 @@ void Peds::sairDaMalha(int i) {
 void Peds::novaMalha(const RoadGraph &g) {
   navVer = nav->versao(); agJogador = -1;
   for (int &a : ag) a = -1;
-  for (int i = 0; i < N; ++i) if (act[i] && state[i] != CAIDO && !(state[i] == NALOJA && visita[i] != INDO) && !fora[i] && !entrarNaMalha(i, g)) semCalcada(i);
+  for (int i = 0; i < N; ++i) if (act[i] && state[i] != CAIDO && !(state[i] == NALOJA && visita[i] != INDO) && !fora[i] && obra[i] < 0 && !entrarNaMalha(i, g)) semCalcada(i);
 }
 
 bool Peds::entrarNaMalha(int i, const RoadGraph &g) {
@@ -296,9 +297,10 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
     if (!act[i]) continue;
     const float d = std::hypot(x[i] - px, z[i] - pz);
     if (d > 140.f && !socorrido[i]) { largar(i); continue; }
-    if (d > ajuste.somem && !guiado[i] && !socorrido[i] && state[i] == ANDANDO && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0 && podeSumir(i)) { largar(i); continue; } // ficou para trás: volta a nascer perto
+    if (d > ajuste.somem && !guiado[i] && obra[i] < 0 && !socorrido[i] && state[i] == ANDANDO && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0 && podeSumir(i)) { largar(i); continue; } // ficou para trás: volta a nascer perto
     if (state[i] == CAIDO) { updateCaido(i, g, ter, dt, d); continue; }
     if (state[i] == NALOJA && visita[i] != INDO) { updateVisita(i, g, ter, dt); continue; } // passando pela porta ou lá dentro
+    if (obra[i] >= 0) { if (!(driving && contato(i, cx, cz, cv, ter, w, bus))) updateObra(i, dt, driving, cx, cz, cv); continue; } // trabalhador da pedreira
     if (ag[i] < 0 && !fora[i] && !entrarNaMalha(i, g)) { semCalcada(i); if (!act[i]) continue; }
     const float dc = std::hypot(x[i] - cx, z[i] - cz);
     if (driving && contato(i, cx, cz, cv, ter, w, bus)) { sairDaMalha(i); continue; } // foi ao chão: sai da multidão
@@ -521,7 +523,7 @@ void Peds::assentar(int i) { corpos->soltar(corpo[i]); corpo[i] = -1; frio[i] = 
 
 void Peds::lancarCorpo(int i, const Terrain &ter, Vector3 vel) {
   Quaternion q[19]; const bool tem = multidao && multidao->poseNaTela(Multidao::ID_PEDESTRE + i, yaw[i], q);
-  const Vector3 de{x[i], std::max(y[i], ter.height(x[i], z[i])) + 0.96f, z[i]};
+  const Vector3 de{x[i], std::max(y[i], chao(i, ter, x[i], z[i])) + 0.96f, z[i]};
   corpo[i] = corpos ? corpos->lancar(de, vel, tem ? q : nullptr, yaw[i]) : -1;
   if (corpos && corpo[i] < 0) { // todos os corpos em uso: quem caiu há mais tempo assenta onde está e cede o seu
     int velho = -1; for (int k = 0; k < N; ++k) if (k != i && corpo[k] >= 0 && (velho < 0 || phase[k] > phase[velho])) velho = k;
@@ -670,13 +672,13 @@ void Peds::updateCaido(int i, const RoadGraph &g, const Terrain &ter, float dt, 
     if ((quadro + std::uint32_t(i)) % 4u == 0) pisoAlvo[i] = g.elevacaoRodas(ter, p.x, p.z);
     piso[i] += (pisoAlvo[i] - piso[i]) * std::min(1.f, dt * 8.f); quadril[i].y += piso[i];
     if (multidao) multidao->deitado(multidao->tipo(variante(i)), osso[i].data(), quadril[i], x[i], z[i], yaw[i]); else { x[i] = p.x; z[i] = p.z; }
-    y[i] = std::max(p.y, ter.height(p.x, p.z)) + piso[i];
+    y[i] = std::max(p.y, obra[i] >= 0 ? -1e9f : ter.height(p.x, p.z)) + piso[i];
     distVoo[i] = std::hypot(p.x - batX[i], p.z - batZ[i]);
     if ((v < 0.35f && phase[i] > 0.6f) || phase[i] > 6.f) assentar(i);
     else if (levanta[i]) timer[i] = std::max(timer[i], 1.4f); // só levanta depois de parar
   } else if (!naMaca[i] && !frio[i]) { // assenta no piso desenhado (calçada ou asfalto, acima do relevo da física)
     if ((quadro + std::uint32_t(i)) % 8u == 0) pisoAlvo[i] = g.elevacaoRodas(ter, x[i], z[i]);
-    piso[i] = pisoAlvo[i]; y[i] += (ter.height(x[i], z[i]) + piso[i] - y[i]) * std::min(1.f, dt * 10.f);
+    piso[i] = pisoAlvo[i]; y[i] += (chao(i, ter, x[i], z[i]) + piso[i] - y[i]) * std::min(1.f, dt * 10.f);
   }
   if (!levanta[i]) { // morto ou grave: fica ali; sem ambulância, só some longe e fora da vista
     if (timer[i] <= 0 && dist > 40.f && !socorrido[i] && (dist > 110.f || !naTela(x[i], y[i], z[i]))) largar(i);
@@ -684,9 +686,57 @@ void Peds::updateCaido(int i, const RoadGraph &g, const Terrain &ter, float dt, 
   }
   if (timer[i] > -Multidao::duracao(Multidao::LEVANTAR)) return;
   levanta[i] = false; state[i] = ANDANDO; phase[i] = 0; // de pé outra vez: volta para a calçada e corre de quem derrubou
-  if (nav && nav->pronta() && ag[i] < 0 && !entrarNaMalha(i, g)) { semCalcada(i); briga[i] = false; return; }
+  if (obra[i] < 0 && nav && nav->pronta() && ag[i] < 0 && !entrarNaMalha(i, g)) { semCalcada(i); briga[i] = false; return; }
   if (vida[i] <= ajuste.desmaiaAbaixo) vida[i] = 40.f; // acordou do desmaio, fraco
   if (briga[i]) { briga[i] = false; brigar(i); } else assustar(i, fogeX[i], fogeZ[i], 5.f);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Trabalhadores da pedreira: o caminho é de ai/Peoes; vida, queda, medo e desenho são os de todo mundo.
+// ---------------------------------------------------------------------------------------------------------------
+float Peds::chao(int i, const Terrain &ter, float px, float pz) const { return obra[i] >= 0 && peoes && peoes->cobre(px, pz) ? peoes->altura(px, pz) : ter.height(px, pz); }
+
+void Peds::nascerObra(const Terrain &) {
+  const NpcConfig::Obra &O = NPC_CONFIG.obra; if (!peoes->pronto() || !tipos) return;
+  int t = -1; for (int k = 0; k < tipos->n() && t < 0; ++k) if ((*tipos)[k].id == "pedreiro") t = k;
+  if (t < 0 || !(*tipos)[t].naHora(hora) || !(*tipos)[t].nModelos) return;
+  std::array<bool, Peoes::MAX> usado{}; int vagas = std::min(O.quantos, Peoes::MAX), livre = -1, i = -1;
+  for (int k = 0; k < N; ++k) if (!act[k]) i = i < 0 ? k : i; else if (obra[k] >= 0) { usado[std::size_t(obra[k])] = true; --vagas; }
+  for (int k = 0; k < Peoes::MAX && livre < 0; ++k) if (!usado[std::size_t(k)]) livre = k;
+  float px, pz; if (vagas <= 0 || i < 0 || livre < 0 || !peoes->lugar(px, pz)) return;
+  const float py = peoes->altura(px, pz), d = std::hypot(px - jx, pz - jz); if (d > 120.f || d < 14.f || (d < O.nasceVisivel && naTela(px, py, pz))) return;
+  for (int k = 0; k < N; ++k) if (act[k] && std::hypot(x[k] - px, z[k] - pz) < 5.f) return;
+  const TipoRua &q = (*tipos)[t];
+  act[i] = true; state[i] = ANDANDO; edge[i] = 0; dir[i] = side[i] = 1; this->t[i] = 0; corredor[i] = guiado[i] = levanta[i] = briga[i] = lento[i] = simples[i] = novaFuga[i] = fora[i] = socorrido[i] = naMaca[i] = frio[i] = false; nascer(i);
+  speed[i] = q.vMin + frand() * (q.vMax - q.vMin); phase[i] = frand() * 6; timer[i] = pulo[i] = tropeco[i] = esquivaCD[i] = acum[i] = medo[i] = semSair[i] = 0; refX[i] = 1e9f; calma[i] = 99; ag[i] = -1; piso[i] = pisoAlvo[i] = 0;
+  x[i] = px; z[i] = pz; y[i] = py; yaw[i] = frand() * 2 * PI; tipo[i] = t; varFixa[i] = Multidao::FIXO + q.modelos[0]; obra[i] = std::int8_t(livre); peoes->largar(livre);
+  if (acessorios) acessorios->esquecer(i);
+}
+
+void Peds::perigo(Vector3 c, float raio) { for (int i = 0; i < N; ++i) if (act[i] && obra[i] >= 0 && state[i] != FUGINDO && std::hypot(x[i] - c.x, z[i] - c.z) < raio) assustar(i, c.x, c.z, 5.f); }
+
+void Peds::updateObra(int i, float dt, bool dirigindo, float cx, float cz, float cv) {
+  const NpcConfig &C = NPC_CONFIG; const int s = obra[i]; const TipoRua *q = tipoDe(i);
+  if (!peoes || !peoes->pronto() || (q && !q->naHora(hora))) { if (!peoes || podeSumir(i)) { largar(i); return; } if (!peoes->pronto()) return; }
+  if (dirigindo && std::fabs(cv) > 3.f && state[i] != FUGINDO && std::hypot(x[i] - cx, z[i] - cz) < C.obra.medoCarro) assustar(i, cx, cz, 3.f);
+  if (novaFuga[i]) { novaFuga[i] = false; peoes->largar(s); }
+  if (state[i] == FUGINDO && (timer[i] -= dt) <= 0) state[i] = ANDANDO;
+  if (state[i] != FUGINDO && state[i] != PARADO) state[i] = ANDANDO; // não vai a lojas nem persegue ninguém
+  const float ax = x[i], az = z[i]; const bool foge = state[i] == FUGINDO;
+  if (tropeco[i] <= 0) {
+    if (state[i] == PARADO) { yaw[i] += std::remainder(rumo[i] - yaw[i], 2 * PI) * std::min(1.f, dt * 6.f); phase[i] += dt; if ((timer[i] -= dt) <= 0) { state[i] = ANDANDO; phase[i] = 0; } }
+    else if (!peoes->andando(s)) { if (!foge || std::hypot(x[i] - fogeX[i], z[i] - fogeZ[i]) < C.obra.longe) peoes->destino(s, x[i], z[i], foge, fogeX[i], fogeZ[i]); passo(i, dt, 0); }
+    else {
+      const bool chegou = peoes->andar(s, x[i], z[i], dt, foge ? C.foge : speed[i]); const float vx = x[i] - ax, vz = z[i] - az, v = std::sqrt(vx * vx + vz * vz) / std::max(dt, 1e-3f);
+      if (v > 0.2f) yaw[i] += std::remainder(std::atan2(vx, vz) - yaw[i], 2 * PI) * std::min(1.f, dt * (foge ? 14.f : 8.f));
+      passo(i, dt, v);
+      if (chegou && !foge) { // chegou ao serviço: olha a rocha, mede, aponta
+        constexpr int G[4] = {Multidao::AGACHAR, Multidao::OLHAR, Multidao::APONTAR, Multidao::ESPERA};
+        state[i] = PARADO; gesto[i] = G[int(frand() * 4) & 3]; timer[i] = q ? q->paraMin + frand() * (q->paraMax - q->paraMin) : 5.f; rumo[i] = yaw[i]; phase[i] = 0;
+      }
+    }
+  }
+  const float alvo = peoes->altura(x[i], z[i]); y[i] += std::clamp(alvo - y[i], -7.f * dt, 5.f * dt); // o chão que some debaixo dele: desce rápido, sem teletransporte
 }
 
 int Peds::naMira(float px, float pz, float rumoJ, float alcance, float cone) const {
@@ -788,15 +838,19 @@ void Peds::contornar(int i, float dt, float ax, float az, const RoadGraph &g) {
   };
   const auto dentro = [&](const Caixa2D &c, float px, float pz) { return Caixa2D::folga(c, {px, pz, 0, 1, 0.2f, 0.2f}); };
   bool barra = false; const auto entrou = [&](const Caixa2D &c) { if (std::fabs(x[i] - c.x) + std::fabs(z[i] - c.z) > 9.f) return; const float f = dentro(c, x[i], z[i]); barra |= f < 0.05f && f < dentro(c, ax, az) - 1e-4f; };
-  for (int k = 0; k < nObst; ++k) caixa(obst[k]);
+  const int nO = guiado[i] && semSair[i] > 3.f ? nPesados : nObst; // quem tem destino certo e não acha outro caminho passa por cima do que é pequeno
+  for (int k = 0; k < nO; ++k) caixa(obst[k]);
   if (transito) for (std::size_t k = 0; k < std::size_t(Traffic::N); ++k) if (transito->act[k] && transito->speed[k] < 1.6f) { const CarSpec &s = carSpec(transito->type[k]); caixa({transito->x[k], transito->z[k], std::sin(transito->yaw[k]), std::cos(transito->yaw[k]), s.halfW, s.halfL}); }
-  for (int k = 0; k < nObst; ++k) entrou(obst[k]);
+  for (int k = 0; k < nPesados; ++k) entrou(obst[k]);
+  const bool carro_ = barra; for (int k = nPesados; k < nO; ++k) entrou(obst[k]);
+  const bool leve = barra && !carro_;
   if (transito) for (int k = 0; k < Traffic::N; ++k) if (transito->act[std::size_t(k)]) entrou(transito->caixa(k));
   if (transito && !guiado[i]) for (int k = 0; k < Traffic::N; ++k) if (transito->act[std::size_t(k)] && std::fabs(transito->x[std::size_t(k)] - x[i]) + std::fabs(transito->z[std::size_t(k)] - z[i]) < 6.f && dentro(transito->caixa(k), x[i], z[i]) < -0.25f) { // um carro batido escorregou para cima dela: sai andando reto para a calçada
     sairDaMalha(i); fora[i] = true; pulo[i] = 0; if (state[i] == PARADO) state[i] = ANDANDO; return;
   }
   if (barra) { // o carro fecha a passagem e não há por onde contornar: espera parado, sem entrar nele
     nav->levar(ag[i], ax, az); const dtCrowdAgent *q = nav->crowd->getAgent(ag[i]); x[i] = q->npos[0]; z[i] = q->npos[2];
+    if (leve && !passagem && !guiado[i] && (state[i] == ANDANDO || state[i] == FUGINDO)) { dir[i] = -dir[i]; tLado[i] = 0; mirar(i, g); return; } // objeto caído fecha a calçada estreita: volta por onde veio, em vez de esperar
     if (passagem) { passoX[i] = -passoX[i]; passoZ[i] = -passoZ[i]; tPasso[i] -= 0.1f; return; } // há outro carro deste lado
     if (state[i] == ANDANDO && !guiado[i]) { parar(i, Multidao::ESPERA, 2.f, std::atan2(alvoX[i] - x[i], alvoZ[i] - z[i]), true); timer[i] = 2.f + float(i % 5) * 0.3f; semSair[i] += 1.3f; } // na segunda ou terceira vez, a rota é refeita
     return;

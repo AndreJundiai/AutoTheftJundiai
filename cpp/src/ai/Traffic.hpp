@@ -60,7 +60,10 @@ public:
   Caixa2D caixa(int i) const { const CarSpec &s = carSpec(cop[std::size_t(i)] ? CarType::VIATURA : type[std::size_t(i)]); return {x[std::size_t(i)], z[std::size_t(i)], std::sin(yaw[std::size_t(i)]), std::cos(yaw[std::size_t(i)]), s.halfW, s.halfL}; }
   class Peds *gente = nullptr;
   /** O que está parado na rua e não é do trânsito (carros do jogador estacionados): os motoristas desviam. */
-  const Caixa2D *obst = nullptr; int nObst = 0;
+  const Caixa2D *obst = nullptr; int nObst = 0, nPesados = 0; // os `nPesados` primeiros são carros; o resto são objetos caídos, que dá para empurrar
+  std::array<float, N> empurra{};             // s em que o motorista, cansado de esperar, empurra devagar o que é leve
+  int empurroes = 0;                          // estatística (teste)
+  int obstaculos(int i) const { return empurra[std::size_t(i)] > 0 ? nPesados : nObst; }
   std::array<bool, N> fila{};    // esperando o sinal ou gente atravessar, direto ou atrás de quem espera (não é carro preso)
   std::array<bool, N> direto{};  // viatura fora da faixa, indo até o jogador
   std::array<std::int8_t, N> naFrente{}; // o carro da fila logo à frente (−1: nenhum)

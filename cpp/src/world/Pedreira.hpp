@@ -35,6 +35,7 @@ public:
   float topo(float x, float z) const;
   /** Muda quando o chão muda (ai/Peoes refaz os caminhos). */
   std::uint32_t versao() const { return nVersao; }
+  template <class F> void forEachPedra(F &&f) const { if (montada) rocha.forEachSolta(f); }
   const float *topos() const { return alturas.data(); }
   /** Rocha que perdeu o apoio e caiu desde a última pergunta: onde e quantos metros cúbicos. */
   bool tirarQueda(Vector3 &onde, float &volume);

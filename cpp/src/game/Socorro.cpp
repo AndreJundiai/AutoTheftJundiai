@@ -13,7 +13,7 @@ namespace { constexpr float MEIA_MACA = 1.15f; /* m do meio da maca até quem se
 void Socorro::evento(const Event &e, const Peds &p) {
   if (e.type != Ev::Atropelou && e.type != Ev::AtropeloRua && e.type != Ev::Derrubou) return;
   const int i = int(e.b);
-  if (i < 0 || i >= Peds::N || !p.grave(i)) return; // quem levanta sozinho não precisa
+  if (i < 0 || i >= Peds::N || !p.grave(i) || p.obra[std::size_t(i)] >= 0) return; // a ambulância não desce na pedreira; quem levanta sozinho não precisa
   for (int &f : fila) if (f == i) return;
   for (int &f : fila) if (f < 0) { f = i; return; }
 }

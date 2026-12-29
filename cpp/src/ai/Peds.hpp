@@ -1,5 +1,6 @@
 #pragma once
 #include "ai/NpcConfig.hpp"
+#include "ai/Peoes.hpp"
 #include "render/Fog.hpp"
 #include "ai/RoadGraph.hpp"
 #include "ai/TiposRua.hpp"
@@ -37,7 +38,7 @@ public:
   class Corpos *corpos = nullptr;
   const class Physics *fisica = nullptr; // para nascer atrás de um prédio, fora da vista
   Vector3 olho{0, -1e6f, 0};             // câmera: ninguém some nem aparece à vista dela
-  const Caixa2D *obst = nullptr; int nObst = 0; // carros do jogador estacionados
+  const Caixa2D *obst = nullptr; int nObst = 0, nPesados = 0; // carros do jogador estacionados (os `nPesados` primeiros) e objetos caídos
   float carroL = 2.1f, carroW = 0.9f; // meio comprimento e meia largura do veículo do jogador
   void init();
   void unload();
@@ -86,6 +87,12 @@ public:
   bool foraDeVista(int i) const { return podeSumir(i); } // pode sair de cena sem o jogador ver
   void largarGuiado(int i) { largar(i); guiado[std::size_t(i)] = false; varFixa[std::size_t(i)] = -1; }
   std::array<bool, N> guiado{};
+  /** TRABALHADORES DA PEDREIRA: usam vagas daqui, mas andam pela grade de ai/Peoes (o chão deles muda), não pelas calçadas. Nulo = não há. */
+  Peoes *peoes = nullptr;
+  std::array<std::int8_t, N> obra = [] { std::array<std::int8_t, N> v{}; v.fill(-1); return v; }(); // número do trabalhador, ou -1
+  int naObra() const { int n = 0; for (int i = 0; i < N; ++i) n += act[std::size_t(i)] && obra[std::size_t(i)] >= 0; return n; }
+  /** Pavio aceso em `c`: trabalhador perto larga tudo e corre. */
+  void perigo(Vector3 c, float raio);
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
   void assustar(int i, float deX, float deZ, float seg);
   /** Vai (correndo) até perto de (px,pz) pela calçada e lá fica `seg` s com o gesto, virado para o ponto. Devolve se aceitou. */
@@ -150,7 +157,7 @@ private:
   std::array<bool, N> levanta{};        // CAIDO que vai se levantar (timer negativo = já levantando)
   float noJogador = 0; Vector3 vista{}; float jx = 0, jz = 0; // soco dado no jogador · câmera e jogador do quadro
   /** Sai de cena: devolve a vaga E o agente do Detour (sem isto ficava um obstáculo invisível na calçada). */
-  void largar(int i) { sairDaMalha(i); act[std::size_t(i)] = fora[std::size_t(i)] = false; }
+  void largar(int i) { sairDaMalha(i); if (auto &o = obra[std::size_t(i)]; o >= 0) { if (peoes) peoes->largar(o); o = -1; tipo[std::size_t(i)] = varFixa[std::size_t(i)] = -1; } act[std::size_t(i)] = fora[std::size_t(i)] = false; }
   bool naTela(float px, float py, float pz) const;
   /** Pode sumir sem ninguém notar? */
   bool podeSumir(int i) const;
@@ -223,7 +230,12 @@ private:
   int agJogador = -1;               // o jogador a pé também é agente (os outros desviam dele)
   Mesh torso[6]{}, legs[4]{}, arms[6]{};
   std::uint32_t graphVersion = 0, rng = 777;
-  float spawnT = 0;
+  float spawnT = 0, obraT = 0;
+  /** Põe mais um trabalhador na pedreira, se for hora e houver lugar fora da vista. */
+  void nascerObra(const Terrain &ter);
+  void updateObra(int i, float dt, bool dirigindo, float cx, float cz, float cv);
+  /** Chão sob o pedestre i: na pedreira, a rocha como está agora. */
+  float chao(int i, const Terrain &ter, float px, float pz) const;
   // começo do jogo ou salto no mapa (táxi, missão): a rua enche de uma vez, também onde a câmera vê, até lotar ou acabar o tempo
   float enche = 0, antesX = 1e9f, antesZ = 1e9f;
   float frand() { rng = rng * 1664525u + 1013904223u; return (rng >> 8) * (1.f / 16777216.f); }

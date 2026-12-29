@@ -161,6 +161,7 @@ int testeFofoca(); // tools/TesteFofoca.cpp
 int testeViagem(const std::string &configuracao, const std::string &pastaCidades, const std::string &so); // tools/TesteViagem.cpp
 int testeFisica(); // tools/TesteFisica.cpp
 int testePedreira(); // tools/TestePedreira.cpp
+int testePeoes(); // tools/TestePeoes.cpp
 int testeAnimacao(const char *pasta, const char *pessoas, int parte); // tools/TesteAnimacao.cpp
 using Ui::gUi; using Ui::uiW; using Ui::uiH; using Ui::escalaUi;
 
@@ -211,6 +212,7 @@ static void screenshot(const char *dir, const char *name) {
 int main(int argc, char **argv) {
   Log::iniciar(ATJ_VERSAO); // logs/atj-<data>.log (ver core/Log.hpp): antes de tudo, para pegar também o log do raylib
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fisica") == 0) { const int r = testeFisica(); Log::encerrar(); return r; }
+  if (argc >= 2 && std::strcmp(argv[1], "--teste-peoes") == 0) { const int r = testePeoes(); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-pedreira") == 0) { const int r = testePedreira(); Log::encerrar(); return r; }
   if (argc >= 2 && std::strcmp(argv[1], "--teste-fofoca") == 0) { const int r = testeFofoca(); Log::encerrar(); return r; }
   if (argc >= 3 && std::strcmp(argv[1], "--teste-animacao") == 0) { const int r = testeAnimacao(argv[2], std::getenv("ATJ_PESSOAS") ? std::getenv("ATJ_PESSOAS") : ATJ_ASSETS "/models/pessoas", argc >= 4 ? std::atoi(argv[3]) : 0); Log::encerrar(); return r; }
@@ -604,6 +606,7 @@ int main(int argc, char **argv) {
   pedestres.sinais = &sinais; pedestres.transito = &transito;
   int limTransito = Traffic::N, limPedestres = Peds::N; // teto da qualidade; a hora do dia modula
   NavCalcadas calcadas; // calçadas navegáveis (Recast & Detour) para a multidão
+  static Peoes peoes; pedestres.peoes = &peoes; // trabalhadores da pedreira
   if (!std::getenv("ATJ_SEM_NAVMESH")) pedestres.nav = &calcadas;
   Memoria::etapa("pessoas");
   // pessoas da rua: modelos variados com esqueleto na GPU (render/Multidao); sem eles, o Nathan repetido de antes
@@ -990,9 +993,9 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotPol.ligado) {
       rotPol.quadro(dt, simT, in, yaw, vida, dinheiro, procurado, player, ee, carros, policia, transito, pedestres, trans, interiores, grafo, ter, phys, bus, *mapa);
     } else if (testeMapa && rotObj.ligado) {
-      rotObj.quadro(dt, simT, player, ee, carros[0], carros[1], transito, objetos, detonacao, pedestres, pets, procurado, vida, bus, phys, *mapa);
+      rotObj.g_ = &grafo; rotObj.quadro(dt, simT, player, ee, carros[0], carros[1], transito, objetos, detonacao, pedestres, pets, procurado, vida, bus, phys, *mapa);
     } else if (testeMapa && rotPed.ligado) {
-      rotPed.quadro(dt, simT, in, yaw, vida, player, ee, carros[0], objetos, pedreira, bus, phys, *mapa);
+      rotPed.quadro(dt, simT, in, yaw, vida, player, ee, carros[0], objetos, pedreira, pedestres, bus, phys, *mapa);
     } else if (testeMapa && tombos.ligado) {
       tombos.quadro(dt, simT, in, yaw, vida, player, ee, carros[I_MOTO], tombo, transito, pedestres, vidaRua, bus, phys, *mapa);
     } else if (testeMapa && movimento.ligado) {
@@ -1431,7 +1434,7 @@ int main(int argc, char **argv) {
       const Detonacao::Mundo md{phys, *mapa, ter, objetos, transito, pedestres, policia, pets, percepcao, explosoes, faiscas, procurado, bus, cars, N_CARROS};
       Vector3 onde; bool culpa; for (int n = 0; n < 3 && objetos.tirarEstouro(phys, onde, culpa); ++n) {
         const Vector3 peito{foco.x, foco.y + (ee.estado == Estado::APE ? 1.f : 0.f), foco.z}; const bool obra = pedreira.viva() && pedreira.dentro(onde.x, onde.z); /* carga na pedreira não é crime */ if (obra) { pedreira.cavar({onde.x, onde.y - 0.6f, onde.z}, pedreira.ajuste.carga); explosoes.rocha(onde); objetos.lascar(phys, onde, 10, 8.f); }
-        const float s = detonacao.explodir(md, onde, culpa && !obra, peito), d = Vector3Distance(onde, peito); rig.bater(std::max(0.f, 20.f * (1.f - d / 60.f)));
+        const int antes = detonacao.derrubados; const float s = detonacao.explodir(md, onde, culpa && !obra, peito); if (obra && culpa && detonacao.derrubados > antes) procurado.add(1); /* ferir um trabalhador é */ const float d = Vector3Distance(onde, peito); rig.bater(std::max(0.f, 20.f * (1.f - d / 60.f)));
         if (s <= 0 || salas.ativa() || hosp.ocupado()) continue;
         vida -= detonacao.ajuste.danoJogador * s * (ee.estado == Estado::DIRIGINDO ? 0.35f : s); hosp.machucou(Hospital::EXPLOSAO, 26.f * s);
         if (ee.estado == Estado::APE && !tombo.ativo() && s > 0.25f) { const float v = 8.f * s / std::max(0.5f, d); tombo.derrubar(player, corpos, multidao, {(peito.x - onde.x) * v, 2.f + 3.f * s, (peito.z - onde.z) * v}); }
@@ -1479,8 +1482,11 @@ int main(int argc, char **argv) {
         if (medida.ligado) pedestres.limite = medida.gente;
         sinais.quadro(simT);
         transito.gente = &pedestres;
-        static Caixa2D estacionados[N_CARROS]; int nEst = 0; // carros do jogador largados na rua: motoristas e pedestres desviam
+        static Caixa2D estacionados[N_CARROS + Objetos::N]; int nEst = 0; // carros do jogador largados na rua e objetos caídos: motoristas e pedestres desviam
         for (const Vehicle *v : cars) if (!(dirigindo && v == ee.carro)) { const Vector3 c = v->position(phys); if (std::hypot(c.x - foco.x, c.z - foco.z) > 200.f) continue; const Vector3 f = v->forward(phys); const float l = std::hypot(f.x, f.z) + 1e-4f; const CarSpec &e = carSpec(v->type); estacionados[nEst++] = {c.x, c.z, f.x / l, f.z / l, e.halfW, e.halfL}; }
+        transito.nPesados = pedestres.nPesados = nEst; objetos.forEachCaido([&](float x, float z, float r) { estacionados[nEst++] = {x, z, 0, 1, r, r}; });
+        if (pedreira.viva()) { const Cava &c = pedreira.onde(); peoes.chao(pedreira.topos(), pedreira.versao(), c.x - Cava::MEIO, c.z - Cava::MEIO); peoes.limparCoisas(); objetos.forEachCaido([&](float x, float z, float r) { if (peoes.cobre(x, z)) peoes.coisa(x, z, r); }); pedreira.forEachPedra([&](float x, float z, float r) { peoes.coisa(x, z, r); }); peoes.update(dt); objetos.forEachFogo([&](int, Vector3 q) { pedestres.perigo(q, 14.f); }); }
+        else peoes.esquecer();
         transito.obst = pedestres.obst = estacionados; transito.nObst = pedestres.nObst = nEst;
         transito.update(phys, grafo, ter, procurado, bus, dt, foco.x, foco.z, cv, camF, simT);
         if (dirigindo) { const CarSpec &cs = carSpec(ee.carro->type); pedestres.carroL = cs.halfL; pedestres.carroW = cs.halfW; }

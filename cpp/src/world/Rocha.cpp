@@ -184,7 +184,7 @@ void Rocha::espalhar(Malha &sai) const {
     }
     for (const std::uint16_t i : pi[s.qual]) sai.i.push_back(std::uint16_t(base + i));
   }
-  fechar(sai, false);
+  fechar(sai, true);
 }
 
 void Rocha::fechar(Malha &m, bool colide) const {
