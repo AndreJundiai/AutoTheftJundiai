@@ -24,6 +24,7 @@ struct RoteiroObjetos {
     const Vector3 c = pl.position();
     if (caso != TRANSITO) for (int i = 0; i < Traffic::N; ++i) if (const auto k = std::size_t(i); tr.act[k] && std::hypot(tr.x[k] - c.x, tr.z[k] - c.z) < 60.f) tr.liberar(p, i); // a rua é só do teste
     if (t < 0) { if (caso == 0 && procura <= 0) Alloc::vigiarDriver();
+      if (caso > CARRO && ee.estado == Estado::DIRIGINDO) { ee.ejetar(p, pl, bus); return; } // a pé daqui em diante: as peças são guardadas pela distância até quem joga
       if (m.pending() > 0) return;
       if ((procura += dt) > (caso == TRANSITO ? 60.f : 20.f)) { diz(false, "SEM LUGAR"); return; }
       if (caso == PILHA || caso == CARRO) {
@@ -45,7 +46,7 @@ struct RoteiroObjetos {
         if (quem < 0) return;
         const auto q = std::size_t(quem); rumo = pe.yaw[q]; alvo = {pe.x[q] + std::sin(rumo) * 3.5f, pe.y[q], pe.z[q] + std::cos(rumo) * 3.5f}; antes = {pe.x[q], 0, pe.z[q]};
       } else if (caso == TRANSITO) { // caixote 20 m à frente de um carro que vem na faixa
-        quem = -1; for (int i = 0; i < Traffic::N; ++i) if (const auto q = std::size_t(i); tr.act[q] && !tr.cop[q] && tr.type[q] != CarType::MOTO && tr.fis[q] == Traffic::NA_FAIXA && tr.speed[q] > 5.f && std::hypot(tr.x[q] - c.x, tr.z[q] - c.z) < 90.f && tr.t[q] > 4.f && tr.t[q] + 34.f < g_->edges[std::size_t(tr.edge[q])].len) { quem = i; break; }
+        quem = -1; for (int i = 0; i < Traffic::N; ++i) if (const auto q = std::size_t(i); tr.act[q] && !tr.cop[q] && tr.type[q] != CarType::MOTO && tr.fis[q] == Traffic::NA_FAIXA && tr.speed[q] > 5.f && std::hypot(tr.x[q] - c.x, tr.z[q] - c.z) < 90.f && tr.t[q] > 4.f && tr.t[q] + 34.f < g_->edges[std::size_t(tr.edge[q])].len && pistaLivre(tr, i, carro.position(p), carro2.position(p))) { quem = i; break; }
         if (quem < 0) return;
         const auto q = std::size_t(quem); rumo = tr.yaw[q]; alvo = {tr.x[q] + std::sin(rumo) * 20.f, 0, tr.z[q] + std::cos(rumo) * 20.f}; alvo.y = m.height(alvo.x, alvo.z); antes = {tr.x[q], 0, tr.z[q]};
         const float jx = alvo.x + std::cos(rumo) * 9.f, jz = alvo.z - std::sin(rumo) * 9.f; pl.teleport(JPH::RVec3(jx, m.height(jx, jz) + 0.3f, jz)); // longe do jogador, a peça caída é guardada
@@ -77,6 +78,9 @@ struct RoteiroObjetos {
     if ((caso == CHUTES || caso == TAMBOR) && (em(1.4f) || em(3.f))) { if (em(3.f) && ob.solto(k)) { const Vector3 o = ob.posicao(p, k); pl.teleport(JPH::RVec3(o.x - std::sin(rumo) * 1.1f, o.y + 0.1f, o.z - std::cos(rumo) * 1.1f)); } feito += ob.golpear(p, m, pl.position(), rumo, 3, bus); }
     if (caso == RESERVA && t > 0.5f && t < 5.f) for (int i = 0; i < 2; ++i) { const float g = float(n++) * 2.4f; ob.por(p, m, n % 3 ? Mobiliario::CAIXA : Mobiliario::BARRIL, {alvo.x + std::sin(g) * 2.5f, alvo.y + 6.f, alvo.z + std::cos(g) * 2.5f}, g, bus); }
     if ((caso == DESVIA || caso == TRANSITO) && t > 0.6f && quem >= 0) { // de quanto em quanto ele anda, e se encosta no caixote
+      if (caso == DESVIA && caminho <= 5.f && pe.state[std::size_t(quem)] == Peds::PARADO && outras < 3) { // parou para conversar: não mede desvio; recomeça com outra pessoa
+        ++outras; std::printf("  \"%s\": a pessoa parou para conversar aos %.1f s; tenta com outra\n", NOME[caso], double(t));
+        caminho = parado = preso = dentro = 0; passou = false; t = -1; return; }
       const auto q = std::size_t(quem); const bool vivo = caso == DESVIA ? pe.act[q] : tr.act[q]; const Vector3 e{caso == DESVIA ? pe.x[q] : tr.x[q], 0, caso == DESVIA ? pe.z[q] : tr.z[q]};
       if (vivo) { const float d = std::hypot(e.x - antes.x, e.z - antes.z); if (d < 2.f) caminho += d; parado = d < 1e-3f && (caso == TRANSITO || pe.state[q] == Peds::ANDANDO || pe.gesto[q] == Multidao::ESPERA) ? parado + dt : 0.f; preso = std::max(preso, parado); antes = e; const float v = (e.x - alvo.x) * std::sin(rumo) + (e.z - alvo.z) * std::cos(rumo); passou |= v > (caso == DESVIA ? 1.f : 4.f); if (caso == DESVIA && std::hypot(e.x - alvo.x, e.z - alvo.z) < 0.4f) dentro += dt; }
     }
@@ -99,8 +103,16 @@ struct RoteiroObjetos {
   const RoadGraph *g_ = nullptr; // ruas (para achar um trecho reto)
   int resumo() const { const bool b = bons == N_CASOS && aloc == 0; std::printf("alocacoes no sistema dentro do laco: %llu\n%s\n", (unsigned long long)aloc, b ? "APROVADO" : "REPROVADO"); return b ? 0 : 1; }
 private:
+  /** Rua livre à frente dele: 26 m sem trânsito (numa fila, quem encontra o caixote é o primeiro) e 34 m sem os carros que os casos anteriores largaram. */
+  static bool pistaLivre(const Traffic &tr, int i, Vector3 a, Vector3 b) {
+    const auto q = std::size_t(i); const float fx = std::sin(tr.yaw[q]), fz = std::cos(tr.yaw[q]);
+    const auto atrapalha = [&](float x, float z, float ate) { const float dx = x - tr.x[q], dz = z - tr.z[q], ao = dx * fx + dz * fz; return ao > 0 && ao < ate && std::fabs(dx * fz - dz * fx) < 6.f; };
+    if (atrapalha(a.x, a.z, 34.f) || atrapalha(b.x, b.z, 34.f)) return false;
+    for (int j = 0; j < Traffic::N; ++j) if (const auto w = std::size_t(j); j != i && tr.act[w] && atrapalha(tr.x[w], tr.z[w], 26.f)) return false;
+    return true;
+  }
   void diz(bool ok, const char *txt) { std::printf("objeto %-20s %s · %s\n", NOME[caso], txt, ok ? "ok" : "FALHA"); bons += ok; t = tEx = -1; procura = 0; if (++caso >= N_CASOS) fim = true; }
   std::uint64_t al0 = 0, aloc = 0; bool pronta0 = false;
-  int emp0 = 0; float caminho = 0, parado = 0, preso = 0, dentro = 0; bool passou = false; int quem = -1; Vector3 antes{};
+  int emp0 = 0, outras = 0; float caminho = 0, parado = 0, preso = 0, dentro = 0; bool passou = false; int quem = -1; Vector3 antes{};
   Vector3 alvo{}, pos2{}; int e0 = 0, der0 = 0, bicho = -1; float tEx = -1; int caso = 0, k = -1, bons = 0, feito = 0, q0 = 0, d0 = 0, mais = 0, cacos = 0, n = 0; float t = -1, procura = 0, rumo = 0;
 };
