@@ -1125,9 +1125,9 @@ void ChunkBuilder::solido(Obra &o, float x, float y, float z, float ex, float ez
   o.ci.insert(o.ci.end(), {k + 4, k + 5, k + 6, k + 4, k + 6, k + 7, k + 4, k + 6, k + 5, k + 4, k + 7, k + 6});
 }
 
-void ChunkBuilder::colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe) {
+void ChunkBuilder::colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe, float alto) {
   if (!Mobiliario::tem(p)) return;
-  Solto s{x, y, z, fx, fz, std::uint8_t(p)};
+  Solto s{x, y, z, fx, fz, std::uint8_t(p)}; s.alto = alto;
   s.v0[0] = std::uint32_t(c.props.verts()); s.v0[1] = std::uint32_t(c.propsLonge.verts());
   Mobiliario::colocar(c.props, longe ? &c.propsLonge : nullptr, p, x, y, z, fx, fz);
   s.v1[0] = std::uint32_t(c.props.verts()); s.v1[1] = std::uint32_t(c.propsLonge.verts());
@@ -1330,6 +1330,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   terminais(c, o, naPista);
   if (!viagem) vinhedos(c, o);
   float andouMob = 20.f; // metros de calçada desde o último banco, orelhão, hidrante…
+  float andouMonte = 60.f; // idem, desde o último montinho de caixas e barris
   float andou = 1e9f; bool temUlt = false; Vector3 ultPoste{};
   std::uint64_t lote = 0;
   for (const Obra::Calcada &s : o.calcadas) {
@@ -1398,6 +1399,28 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
           if (Mobiliario::tem(pc) && !o.dentroPredio(ax, az) && !naPista(ax, az, pc == Mobiliario::HIDRANTE ? 0.1f : 0.5f) && !o.naEntrada(ax, az, 1.9f)) {
             mobiliar(c, o, pc, ax, ay, az, -lx, -lz); mobAqui = true; andouMob = 0;
             if (pc == Mobiliario::BANCO) c.pontosOnibus.push_back({ax, az, std::atan2(-lx, -lz), true});
+          }
+        }
+        // montinho encostado no lote: caixotes, tambores ou sobra de obra com cones (world/Objetos cuida da física)
+        andouMonte += passo;
+        if (!posteAqui && !pontoAqui && !mobAqui && !s.avenida && passo > 3.f && andouMonte > 110.f && rnd(sd, 41) < 0.35f) {
+          struct Item { Mobiliario::Peca p; float u, r, alto; };
+          using namespace Mobiliario;
+          static constexpr Item MONTES[4][4] = {{{CAIXA, -0.35f, 0.42f, 0}, {CAIXA, 0.30f, 0.44f, 0}, {CAIXA, -0.03f, 0.46f, 0.60f}, {CAIXA, 0.95f, 0.50f, 0}},
+                                                {{CONE, -0.9f, 0.95f, 0}, {CONE, 0.0f, 1.0f, 0}, {CONE, 0.9f, 0.95f, 0}, {BARRIL, 0.2f, 0.42f, 0}},
+                                                {{BARRIL, -0.4f, 0.42f, 0}, {BARRIL, 0.25f, 0.45f, 0}, {CAIXA, 0.95f, 0.45f, 0}, {CAIXA, 0.97f, 0.47f, 0.60f}},
+                                                {{BARRIL_FOGO, -0.35f, 0.42f, 0}, {CAIXA, 0.40f, 0.44f, 0}, {CAIXA, 0.42f, 0.46f, 0.60f}, {CONE, -0.9f, 0.9f, 0}}};
+          const float r = rnd(sd, 42); const Item *monte = MONTES[r < 0.38f ? 0 : r < 0.66f ? 1 : r < 0.86f ? 2 : 3];
+          const auto ponto = [&](const Item &q) { return Vector2{s.ax + dx * tm + ux * q.u + lx * (out - q.r), s.az + dz * tm + uz * q.u + lz * (out - q.r)}; };
+          bool cabe = true;
+          for (int k = 0; k < 4; ++k) { const Vector2 q = ponto(monte[k]); cabe = cabe && tem(monte[k].p) && !o.dentroPredio(q.x, q.y) && !naPista(q.x, q.y, 0.5f) && !o.naEntrada(q.x, q.y, 2.2f); }
+          if (cabe) {
+            for (int k = 0; k < 4; ++k) {
+              const Vector2 q = ponto(monte[k]); const float ay = ter.height(q.x, q.y) + 0.10f + H + monte[k].alto, g = (rnd(sd, 43 + k) - 0.5f) * 0.5f, cg = std::cos(g), sg = std::sin(g);
+              if (monte[k].alto > 0) colocarSolto(c, monte[k].p, q.x, ay, q.y, -lx * cg - lz * sg, -lz * cg + lx * sg, true, monte[k].alto);
+              else mobiliar(c, o, monte[k].p, q.x, ay, q.y, -lx * cg - lz * sg, -lz * cg + lx * sg);
+            }
+            mobAqui = true; andouMonte = 0;
           }
         }
         // árvore na beira da calçada (~1 a cada 14 m)

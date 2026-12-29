@@ -22,7 +22,7 @@ def caixas_carro(P):
     return corpo, ((0.0, float(cintura + mx[1]) / 2, (z0 + z1) / 2), (lar * 0.88, float(mx[1] - cintura) / 2, (z1 - z0) / 2))
 
 
-SEM_COLISOR = {'bueiro', 'boca_lobo', 'rampa', 'semaforo', 'placa_pare', 'placa_40', 'placa_60', 'placa_pedestre'}  # no nível do chão ou haste fina
+SEM_COLISOR = {'tabua', 'caco', 'bueiro', 'boca_lobo', 'rampa', 'semaforo', 'placa_pare', 'placa_40', 'placa_60', 'placa_pedestre'}  # no nível do chão ou haste fina
 
 
 def main(_a):
@@ -35,6 +35,8 @@ def main(_a):
         _, at, tri = G.ler(f)[0]
         T = at['POSITION'][tri]
         T = T[(T[:, :, 1].max(1) > 0.02) & (T[:, :, 1].min(1) < 1.6)].reshape(-1, 3)  # só o que alcança pessoa e carro
+        if not len(T):
+            continue
         mn, mx = T.min(0), T.max(0)
         mn[1] = max(mn[1], 0.0)
         linhas.append(nome + ' ' + ' '.join('%.3f' % v for v in (*((mn + mx) / 2), *((mx - mn) / 2))))

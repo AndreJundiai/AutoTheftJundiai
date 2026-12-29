@@ -1,7 +1,7 @@
 """Mobiliário urbano feito no Blender por script: python tools/blender/mobiliario.py [saida] [peças...]
 
 PECAS_RUA (uma por arquivo, malhas `perto` e `longe`): bancos, lixeira, orelhão, hidrante, placas, bueiro, boca de lobo, lombada, rampa de
-acessibilidade, jardineira, bicicletário, bomba de gasolina e totem do posto. Desenhos genéricos, sem marca de empresa nenhuma.
+acessibilidade, jardineira, bicicletário, bomba de gasolina e totem do posto, e as que se quebram: caixa, barris, cone, tábua e caco. Desenhos genéricos, sem marca de empresa nenhuma.
 Origem no chão; a frente (+z) olha para a rua (placas: para quem chega). O jogo as junta na malha do bloco (cpp/src/map/Mobiliario).
 
 semaforo.glb: poste com braço sobre a pista, foco de três luzes para os carros e foco de pedestre. Cinco malhas: poste (com as lentes
@@ -321,8 +321,82 @@ def totem(bm, L, perto):
     texto(bm, L, 'POSTO', 0, 4.72, 0.142, 0.27, 'luz_p')
 
 
+C.PECAS.update({'tabua1': (C.LISO, (168, 124, 74), 0), 'tabua2': (C.LISO, (146, 104, 60), 0), 'tabua3': (C.LISO, (186, 142, 90), 0), 'tambor': (C.LATARIA, (52, 92, 128), 0),
+                'tambor_v': (C.LATARIA, (176, 34, 26), 0), 'tambor_aro': (C.LATARIA, (92, 96, 100), 0), 'cone_l': (C.LISO, (232, 88, 24), 0), 'cone_b': (C.LISO, (236, 236, 230), 0)})
+C.NOMES[:] = list(C.PECAS)
+C.ID.update({n: i for i, n in enumerate(C.NOMES)})
+
+
+def caixa(bm, L, perto):
+    """Caixote de feira de 60 cm: ripas de três tons e cantoneiras. Longe: um cubo."""
+    if not perto:
+        C.caixa(bm, L, (0, 0.30, 0), (0.30, 0.30, 0.30), 'tabua1')
+        return
+    C.caixa(bm, L, (0, 0.30, 0), (0.272, 0.272, 0.272), 'tabua2')
+    tom = ('tabua1', 'tabua3', 'tabua2', 'tabua1')
+    for k in range(4):  # ripas deitadas nos quatro lados e em cima
+        y = 0.075 + k * 0.15
+        for s in (-1, 1):
+            C.caixa(bm, L, (0, y, s * 0.282), (0.268, 0.066, 0.010), tom[(k + (s > 0)) % 4])
+            C.caixa(bm, L, (s * 0.282, y, 0), (0.010, 0.066, 0.268), tom[(k + 2 + (s > 0)) % 4])
+        C.caixa(bm, L, (0, 0.582, -0.225 + k * 0.15), (0.268, 0.010, 0.066), tom[(k + 1) % 4])
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            C.caixa(bm, L, (sx * 0.268, 0.30, sz * 0.268), (0.032, 0.30, 0.032), 'tabua3')
+
+
+def _tambor(bm, L, perto, cor):
+    """Tambor de 200 L: corpo com dois anéis, aros nas pontas e a tampa rebaixada."""
+    n = 18 if perto else 8
+    cilindro(bm, L, 0, 0, 0.0, 0.89, 0.285, 0.285, cor, n)
+    if perto:
+        for y in (0.0, 0.29, 0.57, 0.845):
+            cilindro(bm, L, 0, 0, y, y + 0.035, 0.300, 0.300, 'tambor_aro' if y in (0.0, 0.845) else cor, n)
+        cilindro(bm, L, 0.12, 0.10, 0.891, 0.905, 0.032, 0.032, 'ferro', 8)
+
+
+def barril(bm, L, perto):
+    _tambor(bm, L, perto, 'tambor')
+
+
+def barril_fogo(bm, L, perto):
+    """O que explode: vermelho, com faixa clara e o losango de inflamável (desenho genérico)."""
+    _tambor(bm, L, perto, 'tambor_v')
+    cilindro(bm, L, 0, 0, 0.375, 0.505, 0.289, 0.289, 'cone_b', 18 if perto else 8)
+    if perto:
+        for s in (1, -1):
+            v = [bm.verts.new((x, y, s * 0.303)) for x, y in ((0, 0.33), (s * 0.11, 0.44), (0, 0.55), (s * -0.11, 0.44))]
+            bm.faces.new(v)[L] = C.ID['cone_l']
+            v = [bm.verts.new((x, y, s * 0.305)) for x, y in ((s * -0.035, 0.395), (s * 0.035, 0.395), (s * 0.045, 0.44), (0, 0.51), (s * -0.030, 0.45))]
+            bm.faces.new(v)[L] = C.ID['preto_p']
+
+
+def cone(bm, L, perto):
+    """Cone de obra de 70 cm com duas faixas claras."""
+    n = 14 if perto else 6
+    C.caixa(bm, L, (0, 0.02, 0), (0.19, 0.02, 0.19), 'cone_l')
+    r = lambda y: 0.145 - 0.118 * (y - 0.04) / 0.66
+    for a, b, cor in ((0.04, 0.26, 'cone_l'), (0.26, 0.37, 'cone_b'), (0.37, 0.48, 'cone_l'), (0.48, 0.56, 'cone_b'), (0.56, 0.70, 'cone_l')):
+        cilindro(bm, L, 0, 0, a, b, r(a), r(b), cor, n)
+
+
+def tabua(bm, L, perto):
+    """Pedaço de caixote quebrado, com a ponta lascada. A origem fica no meio."""
+    C.caixa(bm, L, (0, 0, 0), (0.25, 0.011, 0.062), 'tabua1')
+    if perto:
+        C.caixa(bm, L, (0.265, 0.0, 0.028), (0.030, 0.008, 0.020), 'tabua3')
+        C.caixa(bm, L, (-0.262, 0.0, -0.022), (0.026, 0.008, 0.024), 'tabua3')
+
+
+def caco(bm, L, perto):
+    """Pedaço curvo de lixeira de plástico. A origem fica no meio."""
+    for k in range(3 if perto else 2):
+        a = -0.5 + k * 0.5
+        C.caixa(bm, L, (0.13 * math.sin(a), 0, 0.13 * math.cos(a) - 0.11), (0.040, 0.105 - 0.02 * k, 0.007), 'laranja_p', giroY=a)
+
+
 PECAS_RUA = {f.__name__: f for f in (banco, lixeira, orelhao, hidrante, placa_pare, placa_40, placa_60, placa_pedestre, bueiro, boca_lobo, lombada, rampa, jardineira,
-                                     bicicletario, bomba, totem)}
+                                     bicicletario, bomba, totem, caixa, barril, barril_fogo, cone, tabua, caco)}
 
 
 def grava(saida, nome, malhas):

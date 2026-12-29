@@ -9,7 +9,7 @@
  */
 namespace Mobiliario {
 enum Peca { BANCO, LIXEIRA, ORELHAO, HIDRANTE, PARE, PLACA_40, PLACA_60, PLACA_PEDESTRE, BUEIRO, BOCA_LOBO, LOMBADA, RAMPA, JARDINEIRA, BICICLETARIO, BOMBA, TOTEM,
-            CAIXA_DAGUA, ANTENA, AR_CONDICIONADO, PORTAO, N_PECAS };
+            CAIXA_DAGUA, ANTENA, AR_CONDICIONADO, PORTAO, CAIXA, BARRIL, BARRIL_FOGO, CONE, TABUA, CACO, N_PECAS };
 /** Lê as peças da pasta (`.../models/rua`); devolve quantas abriram. `simples` (qualidade BAIXO): usa a versão de longe também de perto. */
 int carregar(const std::string &pasta, bool simples = false);
 bool tem(Peca p);
@@ -25,6 +25,6 @@ void colocar(MeshData &perto, MeshData *longe, Peca p, float x, float y, float z
 /** Meia largura, meia profundidade e altura do colisor (0 = sem colisão). De colisores.txt. */
 bool colisor(Peca p, float &hw, float &hl, float &h, float &dz);
 /** Peça que se solta do chão numa pancada: massa (kg) e velocidade (m/s) a partir da qual ela cede. massa 0 = não se solta. */
-struct Fixacao { float massa = 0, solta = 0; };
+struct Fixacao { float massa = 0, solta = 0, quebra = 0; }; // quebra: pancada (m/s) que a despedaça; 0 = não quebra
 Fixacao fixacao(Peca p);
 }

@@ -39,6 +39,7 @@ void Player::create(Physics &phys, RVec3 pos) {
   const float half = 0.5f * (H - 2 * R);
   s.mShape = RotatedTranslatedShapeSettings(Vec3(0, half + R, 0), Quat::sIdentity(), new CapsuleShape(half, R)).Create().Get();
   s.mMaxSlopeAngle = DegreesToRadians(50.f);
+  s.mMaxStrength = 230.f; // N: arrasta um caixote de 25 kg; tambor cheio e carro continuam parados
   s.mSupportingVolume = Plane(Vec3::sAxisY(), -R);
   ch = new CharacterVirtual(&s, pos, Quat::sIdentity(), 0, &phys.sys);
   antes = visivel = {float(pos.GetX()), float(pos.GetY()), float(pos.GetZ())}; topo = antes.y; // sem isto, começar abaixo da altura 0 contava como queda

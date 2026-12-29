@@ -6,7 +6,9 @@
 enum class Ev : std::uint8_t { EntrouNoCarro, SaiuDoCarro, EntradaRecusada, SaidaBloqueada, Batida, Atropelou, Preso, PoliciaPerdeu, Advertido,
                                 Chegou, MissaoInicio, MissaoEtapa, MissaoOk, MissaoFalhou, CorridaOk, LugarVisitado, Coletou,
                                 Tropecou, SocorroChegou, Internado, Quebrou,
-                                Golpe, Derrubou, AtropeloRua }; // Golpe: a = Multidao/Player::Golpe, b = pedestre atingido · Derrubou: a = 1 morreu, 0 desmaiou, b = pedestre
+                                Golpe, Derrubou, AtropeloRua,
+                                Despedacou, Explosao }; // Despedacou: a = m/s, b = peça · Explosao: a = x, b = z (m)
+                                // // Golpe: a = Multidao/Player::Golpe, b = pedestre atingido · Derrubou: a = 1 morreu, 0 desmaiou, b = pedestre
                                 // AtropeloRua: carro do trânsito (não o jogador) derrubou alguém: a = m/s, b = pedestre
                                 // Atropelou/Tropecou/Internado: b = número do pedestre · Quebrou: a = m/s, b = peça (Mobiliario)
 struct Event { Ev type; float a = 0, b = 0; };

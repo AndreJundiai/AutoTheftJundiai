@@ -7,7 +7,8 @@
 namespace {
 constexpr const char *NOMES[Mobiliario::N_PECAS] = {"banco", "lixeira", "orelhao", "hidrante", "placa_pare", "placa_40", "placa_60", "placa_pedestre",
                                                     "bueiro", "boca_lobo", "lombada", "rampa", "jardineira", "bicicletario", "bomba", "totem",
-                                                    "caixa_dagua", "antena", "ar_condicionado", "portao"};
+                                                    "caixa_dagua", "antena", "ar_condicionado", "portao",
+                                                    "caixa", "barril", "barril_fogo", "cone", "tabua", "caco"};
 struct Colisor { float hw = 0, hl = 0, h = 0, dz = 0; };
 MeshData malhas[Mobiliario::N_PECAS][2]; // perto, longe (com índices)
 Colisor caixas[Mobiliario::N_PECAS];
@@ -100,7 +101,11 @@ bool colisor(Peca p, float &hw, float &hl, float &h, float &dz) {
 
 Fixacao fixacao(Peca p) {
   switch (p) {
-  case LIXEIRA: return {22, 1.2f};
+  case LIXEIRA: return {22, 1.2f, 9.f};
+  case CAIXA: return {25, 0.6f, 5.5f};
+  case BARRIL: return {38, 0.8f}; // vazio: rola longe, mas não quebra
+  case BARRIL_FOGO: return {60, 0.8f, 8.f}; // "quebrar" aqui é explodir (world/Explosoes)
+  case CONE: return {3, 0.3f};
   case PARE: case PLACA_40: case PLACA_60: case PLACA_PEDESTRE: return {26, 3.5f};
   case BANCO: return {75, 4.f};
   case BICICLETARIO: return {45, 3.5f};

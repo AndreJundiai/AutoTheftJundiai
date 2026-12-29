@@ -31,7 +31,7 @@ class Guia;
 struct LetreiroInfo { float x = 0, y = 0, z = 0, nx = 0, nz = 0, meia = 1; std::uint8_t cor = 0; bool placa = true; char nome[34]{}; };
 /** Peça da rua que pode ser arrancada (world/Objetos): onde está e que índices ocupa nas malhas do bloco (perto e longe, até 2 pedaços cada). */
 struct Solto {
-  float x, y, z, fx, fz; std::uint8_t peca; bool arrancado = false;
+  float x, y, z, fx, fz; std::uint8_t peca; bool arrancado = false; float alto = 0; // alto: m acima do piso (caixa em cima de outra)
   std::uint32_t v0[2]{}, v1[2]{}; // vértices em props e propsLonge (só na montagem)
   struct Faixa { int peca = -1; std::uint32_t ini = 0, n = 0; } faixa[4];
 };
@@ -152,7 +152,7 @@ private:
   void detalhes(ChunkData &c, MeshData &M, const std::vector<Vector3> &pts, const std::vector<Fachada::Trecho> &trechos, bool morada, bool telhado, int floors, float gmin, float top, Color wall, std::uint64_t seed, Vector3 centro, float area, Vao porta);
   void urbanizar(ChunkData &c, const Obra &o);
   /** Põe uma peça que pode ser arrancada (ou, sem fixação, uma comum). */
-  void colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe);
+  void colocarSolto(ChunkData &c, Mobiliario::Peca p, float x, float y, float z, float fx, float fz, bool longe, float alto = 0);
   void mobiliar(ChunkData &c, Obra &o, Mobiliario::Peca p, float x, float y, float z, float fx, float fz);
   void mobiliarNaPista(ChunkData &c, Obra &o, std::size_t trecho, const std::function<bool(float, float, float)> &naPista);
   void posto(ChunkData &c, Obra &o, const std::vector<Vector3> &pts, bool comTotem);
