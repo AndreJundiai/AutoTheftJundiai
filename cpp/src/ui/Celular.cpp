@@ -108,7 +108,7 @@ void Celular::montar(const Dados &d) {
     else linha(NADA, 0, "Nenhum anúncio agora", "As casas aparecem quando você está em Jundiaí e o mapa termina de carregar.");
     for (int k = 0; k < d.nAnuncios; ++k) {
       const Casa &c = d.anuncio[std::size_t(k)]; const float m = std::hypot(c.x - d.x, c.z - d.z); if (m < 1000) std::snprintf(q, sizeof q, "%.0f m", double(m)); else std::snprintf(q, sizeof q, "%.1f km", double(m) * 0.001);
-      if (*c.situacao) std::snprintf(b, sizeof b, "%s · %s", c.bairro, c.situacao); else std::snprintf(b, sizeof b, "%s · %d m², %d quarto(s)%s%s%s%s%s", c.bairro, c.m2, c.quartos, *c.venda ? " · venda " : "", c.venda, *c.aluguel ? " · aluguel " : "", c.aluguel, *c.aluguel ? "/mês" : "");
+      if (*c.situacao) std::snprintf(b, sizeof b, "%s · %s", c.bairro, c.situacao); else std::snprintf(b, sizeof b, "%s · %d m², %d quarto%s%s%s%s%s%s", c.bairro, c.m2, c.quartos, c.quartos == 1 ? "" : "s", *c.venda ? " · venda " : "", c.venda, *c.aluguel ? " · aluguel " : "", c.aluguel, *c.aluguel ? "/mês" : "");
       linha(GPS_CASA, k, c.rua, b, q, *c.situacao ? VERDE : AZUL);
     } break;
   case AGENDA:

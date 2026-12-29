@@ -1499,3 +1499,12 @@ Defeitos achados nas fotos e corrigidos:
 - **Teste novo:** `bairro_prisao` (delegacia, advogado com dívida, defensoria, dias no relógio, saída a pé). Fotos em `logs/coletados/2026-12-29-delegacia-e-penitenciaria.jpg`.
 - **Casas entráveis:** nada acrescentado. Já são cinco nos bairros e o apartamento do Centro, no lugar real e sem tela preta.
 - **Não testado:** celular de verdade; as outras cidades de viagem.
+
+## Rodada 71 — 2026-12-29: casas reais à venda e para alugar
+
+- **Pedido:** as casas à venda são as anunciadas de verdade em Jundiaí, com endereço e preço, para comprar e alugar.
+- **Dados:** 24 casas em `cpp/data/imoveis.json` (rua, bairro, m², quartos e preço pedido), lidas em anúncios públicos em 29/12/2026. Ficam de fora número da casa, anunciante, foto e leilões. Os preços não se atualizam sozinhos: para atualizar, troque a data e a lista.
+- **Lugar:** nenhuma coordenada gravada. `PlacesIndex` acha a rua pelo endereço dos lugares do mapa, em tempo de execução (24 de 24 achadas), e `Imoveis` põe a porta numa parede que dê para a rua de mesmo nome. A posição na rua e o interior são imaginários.
+- **Jogo:** aplicativo Imóveis no celular (as mais perto, com GPS), placa na porta, visitar, alugar por 30 dias, renovar e comprar. O aluguel vencido avisa no celular. A casa à venda do bairro e o apartamento do Centro ficaram com o preço de antes.
+- **Teste novo:** `bairro_imoveis` (12 checagens). Foto: `coletados/2026-12-29-imoveis.jpg`.
+- **Pendência:** `bairro_prisao` falhou 1 vez na bateria (passo 12: em 150 s nenhum policial chegou a menos de 14 m do jogador parado, com 5 estrelas) e passou em 13 rodadas diretas seguidas. A causa não foi confirmada; o teste agora imprime onde estava cada policial.

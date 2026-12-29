@@ -28,7 +28,9 @@ struct RoteiroPrisao {
     };
     const auto anda = [&](float u, float v) { const Vector3 q = pl.position(); const float dx = u - s.vao.u(q), dv = v - s.vao.v(q); if (std::hypot(dx, dv) < 0.4f) return true; camYaw = s.vao.f.yaw(dx, dv) + PI; in.fwd = 1; return false; };
     if (passo >= 9) telaPreta = telaPreta || tz.ativa();
-    if (t > 150.f) { ok(false, "passo sem resposta"); std::printf("  parou no passo %d\n", passo); fim = true; return; }
+    if (t > 150.f) { ok(false, "passo sem resposta"); std::printf("  parou no passo %d\n", passo);
+      const Vector3 q = pl.position(); std::printf("  estrelas %d, viu %d, a pe %d, jogador em %.0f, %.0f\n", w.level, int(po.vendo()), po.aPe(), double(q.x), double(q.z)); for (std::size_t k = 0; k < std::size_t(Policia::N); ++k) if (po.act[k]) std::printf("  policial %d: acao %d a %.1f m\n", int(k), int(po.acao[k]), double(std::hypot(po.x[k] - q.x, po.z[k] - q.z)));
+      fim = true; return; }
     const InteriorInfo *a = it.atual();
     switch (passo) {
     case 0: dinheiro = 1000; divida = 0; if (rende(2)) vai(); break;

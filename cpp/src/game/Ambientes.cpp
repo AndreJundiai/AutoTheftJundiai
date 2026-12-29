@@ -64,7 +64,7 @@ void Ambientes::desenharPortas(const Camera3D &cam, int semFolha) const {
 bool Ambientes::porta(const Portas::Porta &p, Vivo &v) {
   if (p.tipo == tipo(IMOVEL) && imoveis && imoveis->atual()) {
     vendo = IMOVEL; if (!minha(p.tipo)) { painelImovel(v); return true; }
-    const Imoveis::Imovel &q = *imoveis->atual(); char t[200], b[72], n[32]; if (q.comprado) std::snprintf(t, sizeof t, "%s, %s. Casa própria.", q.rua.c_str(), q.bairro.c_str()); else std::snprintf(t, sizeof t, "%s, %s. Aluguel pago por mais %d dia(s).", q.rua.c_str(), q.bairro.c_str(), q.ate - imoveis->hoje);
+    const Imoveis::Imovel &q = *imoveis->atual(); char t[200], b[72], n[32]; if (q.comprado) std::snprintf(t, sizeof t, "%s, %s. Casa própria.", q.rua.c_str(), q.bairro.c_str()); else std::snprintf(t, sizeof t, "%s, %s. Aluguel pago por mais %d dia%s.", q.rua.c_str(), q.bairro.c_str(), q.ate - imoveis->hoje, q.ate - imoveis->hoje == 1 ? "" : "s");
     v.painel.abrir(P_ENTRADA, "Minha casa", t); v.painel.botao(1, "Entrar"); v.painel.botao(2, "Garagem");
     if (!q.comprado && q.aluguel > 0) { std::snprintf(b, sizeof b, "Pagar mais %d dias · %s", imoveis->diasAluguel, Imoveis::reais(q.aluguel, n, sizeof n)); v.painel.botao(3, b, v.dinheiro >= q.aluguel); }
     if (!q.comprado && q.venda > 0) { std::snprintf(b, sizeof b, "Comprar · %s", Imoveis::reais(q.venda, n, sizeof n)); v.painel.botao(4, b, v.dinheiro >= q.venda); }
@@ -81,7 +81,7 @@ bool Ambientes::porta(const Portas::Porta &p, Vivo &v) {
 /** Anúncio da casa: endereço, tamanho e o preço pedido na data da consulta. */
 void Ambientes::painelImovel(Vivo &v) const {
   const Imoveis::Imovel &q = *imoveis->atual(); char t[300], b[72], n[32], tem[32];
-  std::snprintf(t, sizeof t, "%s, %s.\n%d m², %d quarto(s). Preço pedido em %s.\nVocê tem %s.", q.rua.c_str(), q.bairro.c_str(), q.m2, q.quartos, imoveis->data.c_str(), Imoveis::reais(v.dinheiro, tem, sizeof tem));
+  std::snprintf(t, sizeof t, "%s, %s.\n%d m², %d quarto%s. Preço pedido em %s.\nVocê tem %s.", q.rua.c_str(), q.bairro.c_str(), q.m2, q.quartos, q.quartos == 1 ? "" : "s", imoveis->data.c_str(), Imoveis::reais(v.dinheiro, tem, sizeof tem));
   v.painel.abrir(P_IMOVEL, q.venda > 0 && q.aluguel > 0 ? "Casa à venda ou para alugar" : q.venda > 0 ? "Casa à venda" : "Casa para alugar", t);
   if (q.aluguel > 0) { std::snprintf(b, sizeof b, "Alugar por %d dias · %s", imoveis->diasAluguel, Imoveis::reais(q.aluguel, n, sizeof n)); v.painel.botao(1, b, v.dinheiro >= q.aluguel); }
   if (q.venda > 0) { std::snprintf(b, sizeof b, "Comprar · %s", Imoveis::reais(q.venda, n, sizeof n)); v.painel.botao(2, b, v.dinheiro >= q.venda); }
