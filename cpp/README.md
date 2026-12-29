@@ -302,7 +302,7 @@ cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
 # E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
-# Na pedreira: X cava à frente · Z (ou X abaixado) cava para baixo · E planta uma carga (pavio de 4 s, 4 por vez) · no toque: BATER, ABAIXA e E
+# Na pedreira: X cava à frente · Z (ou X abaixado) cava para baixo · E coloca um explosivo (pavio de 4 s, 4 por vez) · no toque: BATER, ABAIXA e E
 # No título: MUNDO: Nº 1 a 99 muda a pedreira, a vegetação e os detalhes da calçada; as ruas e o relevo não
 ```
 Windows (Visual Studio 2022): `cmake -S cpp -B cpp/build` e abra a solução gerada, ou use o mesmo `cmake --build`.
