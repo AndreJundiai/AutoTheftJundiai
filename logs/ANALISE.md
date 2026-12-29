@@ -1448,3 +1448,19 @@ Defeitos achados nas fotos e corrigidos:
 - **Testes novos:** `bairro_shopping-andares` e `bairro_shopping-atividades`.
 - **Bateria:** `testes.sh tudo`, 83 de 83 em 1.010 s.
 - **Foto:** `coletados/rodada-64-shoppings-tamanho.jpg`.
+
+## Rodada 65 — pedreira longe, igreja e casas no lugar (2026-12-29)
+
+- Pedreira levada para longe da cidade e botão MUNDO retirado, a pedido do dono.
+- Igreja e casas ficam dentro do mapa: a porta abre e o jogador entra andando, sem tela preta nem salto de lugar. Testes: `bairro_igreja`, `bairro_casas`.
+- Não medido: o custo em quadros por segundo dessas salas em celular (sem placa de vídeo aqui).
+
+## Rodada 66 — Resenha Jundiaí, preparação para publicar (2026-12-29)
+
+- Nome, logo, ícone, pacotes, site e textos novos. Chaves do jogo salvo e identificador do Android iguais: o progresso continua. Quem jogava a primeira versão no mesmo navegador traz missão e dinheiro (simulado em Node, não em aparelho).
+- Filmes com títulos próprios e falas regravadas; notícias inventadas (leitor de jornais desligado); busca de endereço sem nome de empresa; mercados inventados.
+- Achado na varredura das 46 imagens: listras brancas no tênis do protagonista, parecidas com uma marca. Apagadas por `tools/publicar/tenis.py`.
+- Botão CONTINUAR passava da borda: a letra agora se ajusta.
+- Versão JavaScript fora do site e das versões publicadas. `tests/unit/publicacao.test.mjs` impede que nomes antigos e marcas voltem.
+- Testes: bateria completa 83/83 (960 s) antes dos três últimos retoques (botão, licenças, tênis); depois deles, só os grupos ligados a eles.
+- Fotos: `coletados/2026-12-29-creditos-licencas-privacidade.jpg`, `coletados/2026-12-29-emporio-da-resenha.jpg`.

@@ -175,7 +175,8 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
         case 3: std::snprintf(rot, sizeof rot, "SOM: %s", rotSom); break;
         default: std::snprintf(rot, sizeof rot, "CRÉDITOS"); break;
       }
-      const float tam = play ? lim(0.028f * W, 18, 28) : lim(0.02f * W, 14, 20);
+      float tam = play ? lim(0.028f * W, 18, 28) : lim(0.02f * W, 14, 20);
+      tam *= std::fmin(1.f, (r.width - 32.f) / Hud::largura(FB, rot, tam)); // "CONTINUAR (missão 50)" cabe no botão
       Hud::texto(FB, rot, r.x + 18, r.y + (r.height - tam) / 2 - 1, tam, sobre && (!play || pronto) ? hex(0x111111) : RAYWHITE, false);
       if (clicado == i) {
         if (tipo == 0 && pronto) acao = Acao::JOGAR;

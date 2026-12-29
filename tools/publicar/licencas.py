@@ -23,6 +23,7 @@ def limpo(t):
     """Junta as linhas de cada parágrafo (a tela quebra na largura dela) e tira o que a fonte do jogo não desenha."""
     t = re.sub(r'^[ \t]*(\*+/?|//+|/\*+|=+$|-{5,}$|#+)[ \t]?', '', t.replace('\r', ''), flags=re.M).replace('\ufeff', '').replace('\t', ' ')
     ps = [re.sub(r'\s*\n\s*', ' ', p).strip() for p in re.split(r'\n\s*\n', t)]
+    ps = [q for p in ps for q in re.split(r' (?=[23]\. (?:Altered|This))', p)] # itens da lista, um por parágrafo
     return '\n\n'.join(re.sub(r'  +', ' ', p) for p in ps if p)
 
 
