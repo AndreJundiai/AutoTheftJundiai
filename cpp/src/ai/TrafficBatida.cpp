@@ -94,7 +94,7 @@ bool Traffic::voltarParaFaixa(RoadGraph &g, const Terrain &ter, int k, float dt)
   const float vx = x[i], vz = z[i], vy = yaw[i]; desvX[i] = desvZ[i] = desvY[i] = 0;
   pose(k, g, ter, dt, true);
   desvX[i] = vx - x[i]; desvZ[i] = vz - z[i]; desvY[i] = std::remainder(vy - yaw[i], 2 * PI); x[i] = vx; z[i] = vz; yaw[i] = vy;
-  fis[i] = VOLTANDO;
+  fis[i] = VOLTANDO; atraso[i] = 0; // daqui em diante a lataria endireita conforme anda, como na faixa
   return true;
 }
 

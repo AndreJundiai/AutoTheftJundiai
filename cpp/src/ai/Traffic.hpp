@@ -61,7 +61,7 @@ public:
   /** Rota da viatura, ambulância ou alvo (A*): pontos no chão (modo de depuração). */
   int rota(const RoadGraph &g, int i, Vector3 *pontos, int max) const;
   /** Rumo da lataria que aparece na tela: em manobra ou batida é o do carro; na faixa, só vira conforme ele anda (AjusteTransito::giroPorMetro). */
-  float rumoVisto(int i) const { const auto k = std::size_t(i); return fis[k] != NA_FAIXA || manobra[k] ? yaw[k] : yaw[k] + atraso[k]; }
+  float rumoVisto(int i) const { const auto k = std::size_t(i); return (fis[k] != NA_FAIXA && fis[k] != VOLTANDO) || manobra[k] ? yaw[k] : yaw[k] + atraso[k]; }
   std::array<float, N> atraso{}; // rad: o que falta para a lataria chegar ao rumo do motorista
   Caixa2D caixa(int i) const { const CarSpec &s = carSpec(cop[std::size_t(i)] ? CarType::VIATURA : type[std::size_t(i)]); return {x[std::size_t(i)], z[std::size_t(i)], std::sin(yaw[std::size_t(i)]), std::cos(yaw[std::size_t(i)]), s.halfW, s.halfL}; }
   class Peds *gente = nullptr;
