@@ -1544,6 +1544,7 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Corrida:** preso no trânsito a menos de 45 m, o motorista para e chama o jogador (antes ficava até 110 s a 17 m).
 - **Defeito achado pelo teste novo:** destino numa rua solta da malha deixava o carro sem caminho, andando à toa. `Traffic::guiar` procura a rua alcançável mais perto.
 - **Polícia que não descia (achado pelo teste completo):** abrindo caminho no trânsito, a viatura tinha velocidade mínima de 1,8 m/s e nunca contava como chegada, mesmo a 3 m do jogador. Agora para e os policiais descem; presa à vista, a até 60 m, eles vão a pé. O policial que ia e voltava entre carros parados passa espremido. As cinco sementes e a padrão passaram.
+- **Viatura chamada pelo celular:** presa há 5 s, atende a até 75 m do ponto (era 55 m); no teste completo ela ficou parada a 57 m até o chamado vencer.
 - **Carros enganchados:** dois carros um dentro do outro por mais de uns 2 s, longe e atrás da câmera: um vai embora. Sobreposição na perseguição: de 153 para 51 s por minuto (teto 130); nenhum carro sumiu à vista.
 - **Teste corrigido:** em `bairro_shopping-garagem` o carro surgia no meio da rua e levava uma batida; o roteiro agora esvazia a rua antes. Nenhuma verificação mudou.
 - **Testes novos:** `bairro_corrida` e `bairro_programador`. Foto: `coletados/2026-12-30-ubora-claudio.jpg`.

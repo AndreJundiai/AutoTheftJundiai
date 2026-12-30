@@ -228,7 +228,7 @@ void Policia::update(float dt, Wanted &w, const Jogador &j, Traffic &tr, Peds &p
   tr.viaturas = std::max(1, ajuste.viaturas[w.level]); if (w.level == 0) tr.viaturas = ajuste.viaturas[0]; tr.polVisto = visto;
   if (tCham > 0) { // chamado do jogador; presa no trânsito a uma quadra, a viatura atende dali mesmo
     tCham = w.level > 0 ? 0.f : tCham - dt;
-    if (!atendeu) for (std::size_t i = 0; i < std::size_t(Traffic::N); ++i) if (tr.act[i] && tr.cop[i] && std::hypot(tr.x[i] - w.ux, tr.z[i] - w.uz) < (tr.travado[i] > 5.f ? 55.f : 32.f) && tr.speed[i] < 3.f) { atendeu = true; tCham = 12.f; Som::apito(); break; }
+    if (!atendeu) for (std::size_t i = 0; i < std::size_t(Traffic::N); ++i) if (tr.act[i] && tr.cop[i] && std::hypot(tr.x[i] - w.ux, tr.z[i] - w.uz) < (tr.travado[i] > 5.f ? 75.f : 32.f) && tr.speed[i] < 3.f) { atendeu = true; tCham = 12.f; Som::apito(); break; }
   }
   tr.chamada = tCham > 0; tr.alerta = w.level > 0 || tr.chamada;
   if (w.level > 0) {
