@@ -1591,3 +1591,4 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Lagos:** o bloco do mapa agora guarda o contorno dos lagos com mais de 700 m² (piscina e fonte ficam de fora).
 - **Teste (`bairro_lazer`):** cinco cobranças no Parque da Uva e pescaria no lago do Parque da Cidade, com os mesmos comandos do jogador, em três telas.
 - **Visto e não mexido:** faixas de dois verdes piscam no gramado do parque, onde duas áreas do mapa ficam na mesma altura. Fica para a etapa gráfica.
+- **Falha na bateria completa (90 de 91) e correção:** o teste dos pênaltis marcava 0 gols. Ele mirava com um relógio próprio, um quadro atrasado em relação ao do jogo; com 3 quadros por segundo isso jogava a bola para fora. Agora ele lê a mesma mira que aparece na tela (`Lazer::ladoEm`, `alturaEm`) e exige três gols, em vez de dois. Cinco rodadas seguidas: 5 gols em todas. O jogo não mudou.

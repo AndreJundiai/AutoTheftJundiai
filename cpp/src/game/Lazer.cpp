@@ -65,8 +65,8 @@ bool Lazer::aperta(Vivo &v, const Streamer &m) {
     else if (fase == ESPERA && t > 1.f) { diz("Cedo demais! Espere a boia afundar"); ir(LANCA); }
     else if (fase == FISGA) { tensao = 0.4f; frouxa = 0; onda = 6.f * acaso(); ir(BRIGA); }
     else if (fase == PEIXE && t > 0.8f) ir(LANCA); }
-  else if (fase == LADO && t > 0.35f) { mira = std::sin(t * 2.1f) * 1.14f; ir(ALTURA); }
-  else if (fase == ALTURA && t > 0.2f) { alto = 0.08f + 1.05f * std::fabs(std::sin(t * 1.9f)); bx = mira * MEIO_GOL; by = alto * ALTO_GOL; const bool le = acaso() < 0.34f + 0.08f * float(cobranca); vai = std::clamp(le ? bx : (acaso() - 0.5f) * 4.4f, -1.65f, 1.65f); chuta = true; ir(VOA); }
+  else if (fase == LADO && t > 0.35f) { mira = ladoEm(0); ir(ALTURA); }
+  else if (fase == ALTURA && t > 0.2f) { alto = alturaEm(0); bx = mira * MEIO_GOL; by = alto * ALTO_GOL; const bool le = acaso() < 0.34f + 0.08f * float(cobranca); vai = std::clamp(le ? bx : (acaso() - 0.5f) * 4.4f, -1.65f, 1.65f); chuta = true; ir(VOA); }
   else if (fase == FIM && t > 0.8f) parar(v);
   return true;
 }
@@ -123,7 +123,7 @@ void Lazer::hud(const Hud::Fontes &f, float W, float H, bool toque) const {
   if (jogo == FUTEBOL) { const float w = 34.f, x0 = cx - w * float(COBRANCAS) * 0.5f; DrawRectangleRounded({x0 - 10, 10, w * float(COBRANCAS) + 20, 40}, 0.3f, 6, fundo); for (int k = 0; k < COBRANCAS; ++k) { const int q = placar[std::size_t(k)]; const Vector2 o{x0 + w * (float(k) + 0.5f), 30}; if (q) DrawCircleV(o, 11, q > 0 ? Color{70, 190, 100, 255} : Color{212, 70, 60, 255}); DrawRing(o, 11, 13, 0, 360, 20, k == cobranca ? ouro : Color{200, 204, 214, 255}); } }
   if (jogo == FUTEBOL && (fase == LADO || fase == ALTURA)) { // o gol em miniatura, com a mira que passeia
     const float w = std::min(230.f, W * 0.34f), h = w * ALTO_GOL / (2.f * MEIO_GOL), x = cx - w * 0.5f, y = 76; DrawRectangleRounded({x - w * 0.12f, y - 18, w * 1.24f, h + 30}, 0.1f, 6, fundo); DrawRectangleRec({x - 4, y - 4, 4, h + 4}, WHITE); DrawRectangleRec({x + w, y - 4, 4, h + 4}, WHITE); DrawRectangleRec({x - 4, y - 4, w + 8, 4}, WHITE);
-    const float a = fase == LADO ? std::sin(t * 2.1f) * 1.14f : mira, b = fase == LADO ? 0.f : 0.08f + 1.05f * std::fabs(std::sin(t * 1.9f)); const Vector2 q{cx + a * w * 0.5f, y + h - b * h}; if (fase == ALTURA) DrawLineEx({q.x, y + h}, {q.x, y - 10}, 2, Color{255, 204, 84, 120}); DrawCircleV(q, 9, ouro); DrawCircleV(q, 5, WHITE); }
+    const float a = fase == LADO ? ladoEm(0) : mira, b = fase == LADO ? 0.f : alturaEm(0); const Vector2 q{cx + a * w * 0.5f, y + h - b * h}; if (fase == ALTURA) DrawLineEx({q.x, y + h}, {q.x, y - 10}, 2, Color{255, 204, 84, 120}); DrawCircleV(q, 9, ouro); DrawCircleV(q, 5, WHITE); }
   if (jogo == PESCA && fase == BRIGA) { const float w = std::min(320.f, W * 0.5f), x = cx - w * 0.5f, y = 40; DrawRectangleRounded({x - 8, y - 26, w + 16, 54}, 0.2f, 6, fundo); std::snprintf(c, sizeof c, "Linha · faltam %.0f m", double(std::max(1.f, dist))); Hud::textoCentro(f.reg, c, cx, y - 22, 15, WHITE); DrawRectangleRec({x, y, w, 18}, Color{70, 78, 96, 255}); DrawRectangleRec({x, y, w * std::min(1.f, tensao), 18}, tensao > 0.75f ? Color{226, 70, 54, 255} : tensao < 0.15f ? Color{230, 190, 70, 255} : Color{70, 190, 100, 255}); }
   if (jogo == PESCA && fase == FISGA) Hud::textoCentro(f.bold, "PUXE!", cx, H * 0.26f, 40, ouro);
   if (tRecado > 0 && recado[0]) { float tm = 24; const float l = Hud::largura(f.bold, recado, tm); if (l > W * 0.86f) tm *= W * 0.86f / l; Hud::textoCentro(f.bold, recado, cx, H * (jogo == FUTEBOL ? 0.62f : H > W ? 0.28f : 0.2f), tm, ouro); }
