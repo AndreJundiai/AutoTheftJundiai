@@ -296,7 +296,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
   target_link_options(atj PRIVATE -rdynamic) # nomes de função no rastreamento de alocações (ATJ_RASTREAR)
 endif()
 if(NOT MSVC)
-  target_compile_options(atj PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
+  target_compile_options(atj PRIVATE -Wall -Wextra -Wno-missing-field-initializers -Werror=format-security) # o NDK do Android já reprova isto: descobrir aqui, não no GitHub
 endif()
 # o modelo do Nathan e os dados vêm do jogo web (mesmo repositório)
 set(ATJ_VERSAO "dev" CACHE STRING "versao gravada nos logs (o CI passa cpp-vN)")

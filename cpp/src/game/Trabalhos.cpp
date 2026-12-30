@@ -146,7 +146,7 @@ float Trabalhos::update(float dt, const Quadro &q, RoadGraph &g, const Terrain &
   case LARGADA:
     tempo += dt; if (std::hypot(ax - q.x, az - q.z) > 20.f || !q.dirigindo) { tempo = -3.5f; std::snprintf(buf, sizeof buf, "%s: queimou a largada, volte para o começo", nome); if (std::hypot(ax - q.x, az - q.z) > 90.f) etapa = IR; else if (q.dirigindo && std::fabs(q.vel) < 1.f && std::hypot(ax - q.x, az - q.z) < 20.f) tempo = -3.5f; return 0; }
     if (tempo < 0) { std::snprintf(buf, sizeof buf, "%s: %.1f km · larga em %d", nome, double(comprimento) * 0.001, int(std::ceil(-tempo))); return 0; }
-    tempo = 0; etapa = PROVA; bus.push({Ev::Chegou}); avisar("Valendo!"); return 0;
+    tempo = 0; etapa = PROVA; bus.push({Ev::Chegou}); avisar("%s", "Valendo!"); return 0;
   case PROVA: {
     tempo += dt; const auto &p = pts[std::size_t(ponto)]; const float m = std::hypot(p.x - q.x, p.y - q.z); const bool corre = d.tipo == CORRIDA;
     if (corre) std::snprintf(buf, sizeof buf, "%s: ponto %d de %d (%.0f m) · %.1f s", nome, ponto + 1, nPontos, double(m), double(tempo)); else std::snprintf(buf, sizeof buf, "%s: lixo %d de %d (%.0f m) · %d s", nome, ponto + 1, nPontos, double(m), int(std::fmax(0.f, prazo - tempo)));
