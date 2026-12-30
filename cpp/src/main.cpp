@@ -1387,7 +1387,14 @@ int main(int argc, char **argv) {
           if (v.type == transito.type[std::size_t(ti)]) {
             v.teleport(phys, transito.x[std::size_t(ti)], transito.y[std::size_t(ti)] + 0.4f, transito.z[std::size_t(ti)], transito.yaw[std::size_t(ti)]);
             v.cor = transito.cor(ti); for (std::size_t q = 0; q < 4; ++q) v.dano[q] = transito.dano[std::size_t(ti)][q];
-            percepcao.emitir(Est::ROUBO, {transito.x[std::size_t(ti)], transito.y[std::size_t(ti)], transito.z[std::size_t(ti)]}, -1, true); transito.roubar(phys, ti); procurado.add(1);
+            percepcao.emitir(Est::ROUBO, {transito.x[std::size_t(ti)], transito.y[std::size_t(ti)], transito.z[std::size_t(ti)]}, -1, true); { // quem dirigia sai pela porta e continua na rua: antes sumia junto com o carro
+              const auto q = std::size_t(ti); const float fx = std::sin(transito.yaw[q]), fz = std::cos(transito.yaw[q]), ld = (pp.x - transito.x[q]) * fz - (pp.z - transito.z[q]) * fx >= 0 ? 1.f : -1.f; const CarSpec &cs = carSpec(transito.type[q]);
+              const auto sair = [&](float s, float tras) { const float l = (cs.halfW + 0.75f) * s, ox = transito.x[q] + fz * l - fx * tras, oz = transito.z[q] - fx * l - fz * tras, cy = transito.y[q] + 0.9f;
+                return Percepcao::livre(phys, {transito.x[q] + fz * (cs.halfW + 0.1f) * s - fx * tras, cy, transito.z[q] - fx * (cs.halfW + 0.1f) * s - fz * tras}, {ox, cy, oz}) ? pedestres.expulsar(grafo, ter, ox, oz, fz * s * 1.5f - fx * 0.4f, -fx * s * 1.5f - fz * 0.4f, std::atan2(fz * s, -fx * s), transito.motorista(ti)) : -1; };
+              int dono = sair(ld, 1.1f); if (dono < 0) dono = sair(-ld, 0.f);
+              if (dono >= 0) vidaRua.reclamar(dono, pedestres);
+            }
+            transito.roubar(phys, ti); procurado.add(1);
             portaPerto = true;
             break;
           }

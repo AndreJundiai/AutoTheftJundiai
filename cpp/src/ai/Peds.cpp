@@ -99,7 +99,7 @@ void Peds::update(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bus, 
   if (g.empty()) return;
   rumoDoCarro(cx, cz); vista = camF; jx = px; jz = pz;
   for (int i = 0; i < N; ++i) {
-    pulo[i] -= dt; tropeco[i] -= dt; esquivaCD[i] -= dt;
+    pulo[i] -= dt; tropeco[i] -= dt; esquivaCD[i] -= dt; balancar(i, dt);
     if (!act[i] && corpo[i] >= 0) { corpos->soltar(corpo[i]); corpo[i] = -1; } // quem sumiu devolve o corpo da física
   }
   if (graphVersion != g.version) { // malha refeita: reencaixa ou some
@@ -536,6 +536,35 @@ void Peds::esbarrar(int i) {
   if (const auto k = std::size_t(i); act[k] && state[k] != CAIDO && state[k] != NALOJA && tropeco[k] <= 0) { tropeco[k] = Multidao::duracao(Multidao::REAGIR); phase[k] = 0; ++tropecos; }
 }
 
+void Peds::encostar(int i, float px, float pz, float vx, float vz) {
+  const auto k = std::size_t(i); if (i < 0 || !act[k] || state[k] == CAIDO || state[k] == NALOJA) return;
+  const float dx = x[k] - px, dz = z[k] - pz, d = std::hypot(dx, dz) + 1e-3f, f = std::clamp((vx * dx + vz * dz) / d, 0.4f, 5.f); // só a parte da velocidade que vai contra a pessoa
+  vBalX[k] = dx / d * f * 0.55f; vBalZ[k] = dz / d * f * 0.55f;
+  const float dir = std::sin(yaw[k]) * dz - std::cos(yaw[k]) * dx; vBalG[k] = (dir > 0 ? -1.f : 1.f) * f * 0.7f; // o ombro do lado do toque vai para trás
+}
+
+void Peds::balancar(int i, float dt) { // mola amortecida: sai do lugar e volta em meio segundo
+  const auto k = std::size_t(i); const float h = std::min(dt, 0.033f);
+  const auto mola = [h](float &p, float &v) { v += (-60.f * p - 11.f * v) * h; p += v * h; };
+  mola(balX[k], vBalX[k]); mola(balZ[k], vBalZ[k]); mola(balG[k], vBalG[k]);
+}
+
+int Peds::expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, float vx, float vz, float yw, int var) {
+  int i = -1; float melhor = 25.f;
+  for (int k = 0; k < N && i < 0; ++k) if (!act[k]) i = k;
+  if (i < 0) for (int k = 0; k < N; ++k) if (!guiado[k] && obra[k] < 0 && !socorrido[k] && state[k] == ANDANDO && podeSumir(k)) if (const float d = std::hypot(x[k] - px, z[k] - pz); d > melhor) { melhor = d; i = k; }
+  if (i < 0) return -1;
+  if (act[i]) largar(i);
+  float tt; const int e = g.nearestEdge(px, pz, tt, 60.f); if (e < 0) return -1;
+  act[i] = true; state[i] = ANDANDO; edge[i] = e; dir[i] = side[i] = 1; t[i] = tt; corredor[i] = guiado[i] = simples[i] = novaFuga[i] = socorrido[i] = naMaca[i] = lento[i] = briga[i] = false; tipo[i] = -1; varFixa[i] = var;
+  speed[i] = NPC_CONFIG.andaMin + frand() * NPC_CONFIG.andaVar; phase[i] = timer[i] = pulo[i] = tropeco[i] = esquivaCD[i] = acum[i] = medo[i] = semSair[i] = 0; refX[i] = 1e9f; calma[i] = 0; ag[i] = -1; nascer(i);
+  x[i] = px; z[i] = pz; yaw[i] = yw; piso[i] = pisoAlvo[i] = g.elevacaoRodas(ter, px, pz); y[i] = ter.height(px, pz) + piso[i];
+  if (acessorios) acessorios->esquecer(i);
+  cair(i, true, px - vx, pz - vz); briga[i] = jeito(i) == REVIDA; batX[i] = px; batZ[i] = pz; distVoo[i] = 0; ++expulsos; ultExpulso = i;
+  lancarCorpo(i, ter, {vx, 0.3f, vz});
+  return i;
+}
+
 void Peds::atropelarAPe(int i, const Terrain &ter, float px, float pz, float vx, float vz) {
   if (i < 0 || !act[i] || state[i] == CAIDO || state[i] == NALOJA) return;
   cair(i, true, px, pz); batX[i] = x[i]; batZ[i] = z[i]; distVoo[i] = 0; ++quedas;
@@ -575,7 +604,7 @@ int Peds::abalar(const Physics &phys, const Terrain &ter, Vector3 c, float raio,
 bool Peds::bater(int i, float v, float frente, float lado, float cx, float cz, float meioL, float meioW, bool jogador, const Terrain &ter, Wanted &w, EventBus<> &bus) {
   const float s = lado >= 0 ? 1.f : -1.f;
   // raspão: a lateral do carro só esfrega na pessoa; a força contra ela é quase nada, por mais rápido que ele passe
-  const bool raspao = std::fabs(lado) > meioW - 0.05f && std::fabs(frente) < meioL - 0.25f;
+  const bool raspao = std::fabs(lado) > meioW - (std::fabs(frente) < meioL - 0.25f ? 0.05f : ajuste.raspao);
   if (raspao || v < ajuste.derruba || emPaz(x[i], z[i])) { // encostão: tropeça e sai do caminho
     if (tropeco[i] > 0) return false;
     tropeco[i] = Multidao::duracao(Multidao::REAGIR); phase[i] = 0; ++tropecos;
@@ -912,22 +941,23 @@ void Peds::passo(int i, float dt, float v) {
 }
 
 void Peds::desenharUm(int i, int t, int id) const {
+  const float px = x[i] + balX[i], pz = z[i] + balZ[i], yw = yaw[i] + balG[i]; // com o balanço do encostão
   constexpr float INV_2PI = 0.15915494f; // phase anda 2π por passada completa
-  if (state[i] == CAIDO && levanta[i] && timer[i] < 0) { multidao->desenhar(t, Multidao::LEVANTAR, -timer[i] / Multidao::duracao(Multidao::LEVANTAR), x[i], y[i], z[i], yaw[i], id); return; }
-  if (state[i] == CAIDO && !naMaca[i] && (corpo[i] >= 0 || frio[i])) { multidao->desenharSolto(t, osso[i].data(), quadril[i], x[i], y[i], z[i], yaw[i], id); return; }
-  if (state[i] == CAIDO) { multidao->desenhar(t, Multidao::DEITAR, phase[i] / Multidao::duracao(Multidao::DEITAR), x[i], y[i], z[i], yaw[i], id); return; }
-  if (pulo[i] > 0) { multidao->desenhar(t, Multidao::PULAR, 1.f - pulo[i] / ajuste.tPulo, x[i], y[i] + std::sin(std::max(0.f, pulo[i] / ajuste.tPulo) * PI) * 0.35f, z[i], yaw[i], id); return; }
-  if (fora[i] && timer[i] > 0) { multidao->desenhar(t, Multidao::REAGIR, 1.f - timer[i], x[i], y[i], z[i], yaw[i], id); return; }
-  if (tropeco[i] > 0) { multidao->desenhar(t, Multidao::REAGIR, 1.f - tropeco[i] / Multidao::duracao(Multidao::REAGIR), x[i], y[i], z[i], yaw[i], id); return; }
-  if (state[i] == BRIGANDO && lento[i]) { multidao->desenhar(t, Multidao::LUTAR, phase[i] / Multidao::duracao(Multidao::LUTAR), x[i], y[i], z[i], yaw[i], id); return; }
+  if (state[i] == CAIDO && levanta[i] && timer[i] < 0) { multidao->desenhar(t, Multidao::LEVANTAR, -timer[i] / Multidao::duracao(Multidao::LEVANTAR), px, y[i], pz, yw, id); return; }
+  if (state[i] == CAIDO && !naMaca[i] && (corpo[i] >= 0 || frio[i])) { multidao->desenharSolto(t, osso[i].data(), quadril[i], px, y[i], pz, yw, id); return; }
+  if (state[i] == CAIDO) { multidao->desenhar(t, Multidao::DEITAR, phase[i] / Multidao::duracao(Multidao::DEITAR), px, y[i], pz, yw, id); return; }
+  if (pulo[i] > 0) { multidao->desenhar(t, Multidao::PULAR, 1.f - pulo[i] / ajuste.tPulo, px, y[i] + std::sin(std::max(0.f, pulo[i] / ajuste.tPulo) * PI) * 0.35f, pz, yw, id); return; }
+  if (fora[i] && timer[i] > 0) { multidao->desenhar(t, Multidao::REAGIR, 1.f - timer[i], px, y[i], pz, yw, id); return; }
+  if (tropeco[i] > 0) { multidao->desenhar(t, Multidao::REAGIR, 1.f - tropeco[i] / Multidao::duracao(Multidao::REAGIR), px, y[i], pz, yw, id); return; }
+  if (state[i] == BRIGANDO && lento[i]) { multidao->desenhar(t, Multidao::LUTAR, phase[i] / Multidao::duracao(Multidao::LUTAR), px, y[i], pz, yw, id); return; }
   if (state[i] == PARADO || noBalcao(i)) {
     const auto c = Multidao::Clipe(gesto[i]);
     const bool vira = std::fabs(std::remainder(rumo[i] - yaw[i], 2 * PI)) > 0.5f; // dá uns passinhos para virar
-    multidao->desenhar(t, vira ? Multidao::VIRAR : c, phase[i] / Multidao::duracao(vira ? Multidao::VIRAR : c), x[i], y[i], z[i], yaw[i], id);
+    multidao->desenhar(t, vira ? Multidao::VIRAR : c, phase[i] / Multidao::duracao(vira ? Multidao::VIRAR : c), px, y[i], pz, yw, id);
     return;
   }
-  if (lento[i]) { multidao->desenhar(t, i % 3 ? Multidao::PARADO : Multidao::OLHAR, phase[i] * INV_2PI, x[i], y[i], z[i], yaw[i], id); return; }
-  multidao->desenhar(t, Multidao::Clipe(clipeAndando(i)), phase[i] * INV_2PI, x[i], y[i], z[i], yaw[i], id);
+  if (lento[i]) { multidao->desenhar(t, i % 3 ? Multidao::PARADO : Multidao::OLHAR, phase[i] * INV_2PI, px, y[i], pz, yw, id); return; }
+  multidao->desenhar(t, Multidao::Clipe(clipeAndando(i)), phase[i] * INV_2PI, px, y[i], pz, yw, id);
 }
 
 void Peds::draw(const Material &mat) const {

@@ -44,7 +44,7 @@ struct MedidaNpcs {
       for (int i = 0; i < c.getAgentCount(); ++i) vivos += const_cast<dtCrowd &>(c).getAgent(i)->active;
       donos = p.agentes(); fantasmas = std::max(fantasmas, vivos - donos);
     }
-    tiros = po.tiros; ult = tr.fantasmas; ret = tr.retornos; re = tr.res;  tirosEmGente = po.tirosComGente;
+    tiros = po.tiros; ult = tr.fantasmas; vis = tr.fantasmasVistos; ret = tr.retornos; re = tr.res;  tirosEmGente = po.tirosComGente;
     guardar(p, tr); soma += p.active(); ++quadros;
     if (t > duracao()) { fim = true; rss1 = rss(); }
   }
@@ -68,11 +68,12 @@ struct MedidaNpcs {
     linha("carro em movimento atravessou pessoa", atravessou / min, 2., "por min");
     linha("troca-troca de estado", pisca / min, 5., "por min");
     linha("carros que sumiram a vista", sumiuC / min, 0.5, "por min");
+    linha("carros que giraram no lugar", piao / min, 0.2, "por min");
     linha("carros sobrepostos", juntoC / min, 130., "s por min");
     linha("viatura atravessou parede", paredeC, 6, "");
     linha("maior parada de um carro sem motivo", double(maiorParada), 80., "s");
     linha("tiros com civil ou colega na linha", tirosEmGente, 0, "");
-    std::printf("  tiros da policia: %d · trânsito: %d rés, %d retornos, %d passaram encostando · memoria: %.1f MB aos 45 s, %.1f MB no fim\n", tiros, re, ret, ult, rss0, rss1);
+    std::printf("  tiros da policia: %d · trânsito: %d rés, %d retornos, %d passaram encostando (%d à vista) · memoria: %.1f MB aos 45 s, %.1f MB no fim\n", tiros, re, ret, ult, vis, rss0, rss1);
     if (cena == LONGO) linha("memoria que cresceu", rss1 - rss0, 40., "MB");
     std::printf("%s\n", fim && !ruins ? "APROVADO" : "REPROVADO");
     return !fim || ruins;
@@ -150,7 +151,10 @@ private:
   void medirCarros(float dt, const Traffic &tr, const Physics &phys, Vector3 cam, Vector3 f) {
     for (std::size_t i = 0; i < NC; ++i) {
       if (eraC[i] && !tr.act[i] && !cenaC[i] && aVista(phys, cam, f, cx[i], cy[i], cz[i], 110.f)) { ++sumiuC; if (sumiuC <= 5) std::printf("  carro %d sumiu a %.0f m\n", int(i), double(std::hypot(cx[i] - cam.x, cz[i] - cam.z))); }
-      if (!tr.act[i] || !eraC[i]) { parou[i] = 0; continue; }
+      if (!tr.act[i] || !eraC[i]) { parou[i] = giraC[i] = andouC[i] = 0; ayC[i] = tr.yaw[i]; continue; }
+      if (ayC[i] == 0) ayC[i] = tr.yaw[i]; // primeiro quadro
+      { const float q = std::exp(-dt); giraC[i] = giraC[i] * q + std::fabs(std::remainder(tr.yaw[i] - ayC[i], 2 * PI)); andouC[i] = andouC[i] * q + std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]); ayC[i] = tr.yaw[i]; // último segundo: quanto girou e quanto andou
+        if (giraC[i] > 1.4f && andouC[i] < 1.2f && tr.fis[i] != Traffic::SOLTO) { ++piao; giraC[i] = 0; std::printf("  carro %d girou no lugar em (%.1f, %.1f): rumo %.2f, via %d, trecho %.1f de comprimento\n", int(i), double(tr.x[i]), double(tr.z[i]), double(tr.yaw[i]), tr.edge[i], double(tr.t[i])); } }
       const float d = std::hypot(tr.x[i] - cam.x, tr.z[i] - cam.z); if (d > 110.f) { parou[i] = 0; continue; }
       if (tr.parado[i] || tr.cop[i] || tr.speed[i] > 0.5f || tr.fis[i] == Traffic::AVARIADO) parou[i] = 0; else if (parou[i] += dt; parou[i] > maiorParada) { maiorParada = parou[i]; if (maiorParada > 40.f && std::fmod(maiorParada, 10.f) < dt) std::printf("  carro %d parado ha %.0f s em (%.1f, %.1f), vermelho %d, passa %.1f, gente %.1f, imovel %.1f, via %d fis %d, na frente %d, camera a %.0f m, aos %.0f s\n", int(i), double(maiorParada), double(tr.x[i]), double(tr.z[i]), int(tr.vermelho[i]), double(tr.passa[i]), double(tr.esperaGente[i]), double(tr.imovel[i]), int(tr.edge[i]), int(tr.fis[i]), tr.naFrente[i], double(d), double(t)); }
       if (tr.cop[i] && std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]) < 3.f && std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]) > 0.01f && barra(phys, {cx[i], cy[i], cz[i]}, {tr.x[i], tr.y[i], tr.z[i]}, 0.6f)) { ++paredeC; if (paredeC <= 5) std::printf("  parede: viatura %d direto %d em (%.1f, %.1f)\n", int(i), int(tr.direto[i]), double(tr.x[i]), double(tr.z[i])); }
@@ -159,8 +163,9 @@ private:
     }
   }
   static constexpr std::size_t NP = std::size_t(Peds::N), NC = std::size_t(Traffic::N);
+  std::array<float, NC> giraC{}, andouC{}, ayC{};
   float t = -1, maiorPreso = 0, maiorParada = 0, tFecha = 0; bool fechou = false; int bloco[2]{-1, -1};
-  int ult = 0, ret = 0, re = 0, sumiu = 0, brotou = 0, fantasmas = 0, rodopios = 0, parede = 0, atravessou = 0, pisca = 0, sumiuC = 0, paredeC = 0, tiros = 0, tirosEmGente = 0, quadros = 0;
+  int ult = 0, vis = 0, ret = 0, re = 0, sumiu = 0, brotou = 0, fantasmas = 0, rodopios = 0, parede = 0, atravessou = 0, pisca = 0, sumiuC = 0, piao = 0, paredeC = 0, tiros = 0, tirosEmGente = 0, quadros = 0;
   double costas = 0, desliza = 0, flutua = 0, junto = 0, dentroCarro = 0, juntoC = 0, soma = 0, rss0 = 0, rss1 = 0;
   std::array<bool, NP> era{}, soc{}, dentro{}; std::array<float, NP> ax{}, ay{}, az{}, aw{}, rx{}, rz{}, preso{}, gira{}, parouP{}, frio{}, tTroca{}; std::array<Peds::State, NP> est{}; std::array<int, NP> nTroca{};
   std::array<bool, NC> eraC{}, cenaC{}; std::array<float, NC> cx{}, cy{}, cz{}, parou{};

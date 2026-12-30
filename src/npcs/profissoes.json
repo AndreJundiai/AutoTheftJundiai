@@ -356,6 +356,7 @@
     "implora": ["Para, por favor!", "Eu não fiz nada!", "Calma, calma, me deixa ir!", "Tá bom, tá bom, chega!"],
     "filma": ["Tô filmando tudo, viu?", "Isso vai pro grupo do bairro!", "Olha isso, gente!", "Gravei a sua cara!"],
     "denuncia": ["Alô, polícia? Tem uma briga aqui!", "Alô? Manda uma viatura, rápido!", "Polícia? Tão agredindo uma pessoa na rua!"],
+    "roubado": ["Ei! Isso aí é meu!", "Volta aqui, ladrão!", "Eu ainda tô pagando isso aí!", "Pega ladrão! Pega ladrão!", "Moço, não faz isso, eu preciso dele pra trabalhar!"],
     "socorrista": ["Deixa a gente passar, por favor.", "Calma, você vai ficar bem.", "Devagar, na maca. Isso.", "Vamos pro hospital."]
   }
 }

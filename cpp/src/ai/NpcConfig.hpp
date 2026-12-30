@@ -12,6 +12,10 @@ struct NpcCorpo {
   float tropeca = 1.2f;    // 4 km/h: tropeça e sai do caminho
   float derruba = 4.5f;    // 16 km/h: cai e levanta sozinho
   float arremessa = 10.f;  // 36 km/h: é jogado (física) e precisa da ambulância
+  float raspao = 0.22f;    // m do canto do carro que só esfregam na pessoa (gira o corpo, não derruba)
+  // ESBARRÃO DO JOGADOR A PÉ: conta a velocidade CONTRA a pessoa (de raspão não derruba, por mais que ele corra)
+  float relar = 0.5f, trombar = 3.6f, cairCom = 6.6f; // m/s: vira o ombro e abre espaço · cambaleia · de frente e em disparada: cai
+  float deFrente = 0.24f, irritaCom = 3.f;            // m de lado para ser "de frente" · esbarrões seguidos até a pessoa perder a paciência
   float aviso = 0.95f;     // s antes do choque em que a pessoa percebe o carro
   float chancePular = 0.8f, chanceDistraido = 0.3f; // pular para o lado: atento / no celular ou conversando
   float tPulo = 0.55f;     // s do pulo (a distância é a que falta para sair da frente)
@@ -63,6 +67,8 @@ struct AjusteTransito {
   float ultimoPolicia = 10.f; // s parada, para a viatura em atendimento ou perseguição (dar ré zerava a paciência dela)
   float ultimoCaso = 18.f;  // s travado (metade para quem bateu e volta à faixa): passa devagar mesmo encostando (último recurso, para a rua nunca parar de vez)
   float retorna = 15.f;     // s travado com a rua fechada: faz o retorno
+  float vManobra = 2.6f, tManobra = 26.f, descansaManobra = 20.f; // meia-volta em três tempos: m/s para a frente (de ré, 65%) · s até desistir e seguir como der
+  float saiDeCena = 34.f;   // m: carro travado só some atrás da câmera e a mais que isto (o jogador vira e ele tem de estar lá)
   float desvio = 4.f;       // m/s ao passar por carro parado, corpo no chão ou obstáculo
   float folgaLado = 0.45f;  // m de lado ao desviar
   float vemVindo = 30.f;    // m livres na outra mão para invadir

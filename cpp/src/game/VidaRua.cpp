@@ -12,7 +12,7 @@
 
 namespace {
 constexpr const char *CHAVES[] = {"bom_dia", "boa_tarde", "boa_noite", "papo", "conversa", "onibus", "buzina", "susto", "batida", "esbarrao", "policia",
-                                    "almoco", "madrugada", "chuva", "animado", "resmungo", "loja", "tropeco", "queda", "grito", "socorro", "socorrista", "revida", "ajuda", "implora", "filma", "denuncia"};
+                                    "almoco", "madrugada", "chuva", "animado", "resmungo", "loja", "tropeco", "queda", "grito", "socorro", "socorrista", "revida", "ajuda", "implora", "filma", "denuncia", "roubado"};
 constexpr int DONO_PONTO = 1000; // balões de quem espera o ônibus (os pedestres usam 0..N-1)
 std::uint32_t embaralha(std::uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 /** Lugar da pessoa k no ponto: ao longo do banco (as 2 primeiras sentadas) ou em pé ao lado. */
@@ -144,10 +144,18 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
         if (d < 22.f) dizer(quem, p, frand() < 0.7f ? CONVERSA : assunto(p.variante(quem)), 2.8f);
       }
     }
-    if (!dirigindo && vel > 4.f && d < 0.8f && frente > 0.2f && !p.tropecou(i)) { // trombou correndo: cambaleia; em disparada, vai ao chão
-      if (vel > 6.6f && !p.guiado[k] && par[k] < 0) derrubou = i; else p.esbarrar(i);
-      ++esbarroes; if (calma[k] <= 0) dizer(i, p, ESBARRAO, 2.4f);
-      calma[k] = 8; ++reacoes; continue;
+    irrita[k] = std::max(0.f, irrita[k] - dt * 0.12f); encostou[k] -= dt;
+    if (!dirigindo && vel > 0.8f && d < 0.8f && frente > 0.2f && !p.tropecou(i) && encostou[k] <= 0) { // contato a pé: vale a velocidade CONTRA a pessoa, não a de quem só passa relando
+      const NpcCorpo &C = NPC_CONFIG.corpo; const float contra = vel * frente - (p.state[k] == Peds::ANDANDO ? p.speed[k] * (std::sin(p.yaw[k]) * fx + std::cos(p.yaw[k]) * fz) : 0.f), deLado = std::fabs(dx * fz - dz * fx);
+      const bool cai = vel > C.cairCom && deLado < C.deFrente && !p.guiado[k] && par[k] < 0, tromba = contra > C.trombar && deLado < 0.55f;
+      if (cai || tromba || (contra > C.relar && d < 0.62f)) {
+        encostou[k] = 0.7f; p.encostar(i, px, pz, fx * vel, fz * vel); irrita[k] += cai || tromba ? 1.f : 0.5f; ++(cai || tromba ? esbarroes : relados); ++reacoes;
+        if (cai) derrubou = i; else if (tromba) p.esbarrar(i);
+        if (irrita[k] >= C.irritaCom && !cai && !p.guiado[k] && par[k] < 0) { // já é o terceiro: perde a paciência
+          irrita[k] = 0; dizer(i, p, REVIDA, 2.6f); if (p.jeito(i) == Peds::REVIDA) p.brigar(i); else p.parar(i, Multidao::APONTAR, 2.4f, std::atan2(-dx, -dz));
+        } else if (calma[k] <= 0 || (cai || tromba)) dizer(i, p, ESBARRAO, 2.4f);
+        calma[k] = std::max(calma[k], cai || tromba ? 8.f : 5.f); continue;
+      }
     }
     trabalhar(i, p, dt, d);
     if (calma[k] > 0) continue;

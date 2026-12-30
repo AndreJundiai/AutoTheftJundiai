@@ -18,7 +18,6 @@ namespace {
 // cores das ruas brasileiras: muito branco, prata e preto, e algumas cores vivas
 constexpr Color CORES[Traffic::N_CORES] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {150, 152, 158, 255}, {20, 20, 22, 255}, {120, 30, 40, 255},
                                            {236, 236, 232, 255}, {178, 182, 188, 255}, {214, 176, 40, 255}, {46, 96, 62, 255}, {196, 178, 140, 255}};
-constexpr float LIFT = 0.55f; // altura do centro do carro acima do chão
 float laneOffset(float w) { return std::max(1.6f, w * 0.25f); }
 Mesh boxMesh(Vector3 h, Color c) { // caixinha do giroflex (cor fixa, "acesa": sem sombra)
   MeshData m;
@@ -93,7 +92,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
     const float sx = px + std::cos(a) * r, sz = pz + std::sin(a) * r;
     float tt;
     const int e = g.nearestEdge(sx, sz, tt, 40.f);
-    if (e < 0 || g.edges[std::size_t(e)].len < 6) continue;
+    if (e < 0 || g.edges[std::size_t(e)].len < 6 || (g.beco[std::size_t(e)] && tries < 9)) continue; // beco: só se não houver outra rua
     // ninguém em cima (outro carro a menos de 12 m)
     bool livre = true;
     const RoadGraph::Edge &E = g.edges[std::size_t(e)];
@@ -121,7 +120,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
 void Traffic::despawn(Physics &phys, int i) {
   act[i] = false;
   if (fis[i] == SOLTO) phys.bodies().SetMotionType(body[i], JPH::EMotionType::Kinematic, JPH::EActivation::DontActivate);
-  fis[i] = NA_FAIXA; dano[i] = {}; cede[i] = vCede[i] = 0; fila[i] = direto[i] = cruzando[i] = false; tocou[i] = desvX[i] = desvZ[i] = desvY[i] = 0;
+  fis[i] = NA_FAIXA; manobra[i] = 0; manDescansa[i] = 0; dano[i] = {}; cede[i] = vCede[i] = 0; fila[i] = direto[i] = cruzando[i] = false; tocou[i] = desvX[i] = desvZ[i] = desvY[i] = 0;
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(0, -500.f - i * 6, 0), JPH::Quat::sIdentity(), JPH::EActivation::DontActivate);
   phys.bodies().SetLinearAndAngularVelocity(body[i], JPH::Vec3::sZero(), JPH::Vec3::sZero()); // guardado e parado
 }
@@ -132,7 +131,7 @@ int Traffic::nextEdge(const RoadGraph &g, int i, float px, float pz) const {
   const RoadGraph::Node &N0 = g.nodes[nd], &F = g.nodes[from];
   const float hx = N0.x - F.x, hz = N0.z - F.z, hl = std::sqrt(hx * hx + hz * hz) + 1e-6f;
   // nos cruzamentos: prefere seguir reto, às vezes vira (sorteio estável pelo índice e pela aresta)
-  int best = -1; float bestScore = -1e9f;
+  int best = -1, soFechada = -1; float bestScore = -1e9f, fechada = -0.97f;
   const float jx = px - N0.x, jz = pz - N0.z, jl = std::sqrt(jx * jx + jz * jz), puxa = jl > ajuste.puxaDe ? ajuste.puxa / jl : 0.f; // longe do jogador, tende a vir para cá
   const std::uint32_t salt = std::uint32_t(i * 2654435761u) ^ std::uint32_t(edge[i] * 40503u);
   for (std::uint32_t k = N0.first; k < N0.first + N0.count; ++k) {
@@ -143,8 +142,10 @@ int Traffic::nextEdge(const RoadGraph &g, int i, float px, float pz) const {
     const float ox = Q.x - N0.x, oz = Q.z - N0.z, ol = std::sqrt(ox * ox + oz * oz) + 1e-6f;
     const float straight = (hx * ox + hz * oz) / (hl * ol);
     const float score = straight + float((salt ^ ei * 2246822519u) % 1000) / 700.f + (ox * jx + oz * jz) / ol * puxa;
-    if (straight > -0.7f && score > bestScore) { bestScore = score; best = int(ei); }
+    if (straight > fechada) { fechada = straight; soFechada = int(ei); }
+    if (straight > -0.7f && score - (g.beco[ei] && !g.beco[std::size_t(edge[i])] ? 3.f : 0.f) > bestScore) { bestScore = score - (g.beco[ei] && !g.beco[std::size_t(edge[i])] ? 3.f : 0.f); best = int(ei); } // rua sem saída: só entra quem já está nela
   }
+  if (best < 0) best = soFechada; // cotovelo: a única continuação é uma curva bem fechada
   return best;
 }
 
@@ -249,6 +250,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       tocou[i] = 0;
     }
     if (fis[i] != NA_FAIXA && updateSolto(phys, g, ter, i, dtQuadro)) { dtAcum[i] = 0; hitCD[i] -= dtQuadro; continue; }
+    if (fis[i] != NA_FAIXA) manobra[i] = 0;
+    if (manobra[i]) { manobrar(phys, g, ter, i, dtQuadro, px, pz); dtAcum[i] = 0; continue; }
     if (parado[i]) { dtAcum[i] = 0; continue; } // encenado parado: nem IA nem física (corpo já está no lugar)
     if (!cop[i] && !alvo[i] && !cena[i] && d > ajuste.longe && (quadro + std::uint32_t(i)) % std::uint32_t(std::max(1, ajuste.passoLonge)) != 0) {
       x[i] += std::sin(yaw[i]) * speed[i] * dtQuadro; z[i] += std::cos(yaw[i]) * speed[i] * dtQuadro;
@@ -289,8 +292,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     };
     const float ultimo = ajuste.ultimoCaso * (fis[i] == VOLTANDO ? 0.5f : 1.f);
     if (!encosta && (travado[i] > (alvo[i] || fuga[i] ? ajuste.impaciencia : ultimo) || imovel[i] > (cop[i] && alerta && !parado[i] ? ajuste.ultimoPolicia : ultimo + 4.f)) && !(naFrente[i] >= 0 && imovel[i] < 1.7f * ajuste.ultimoCaso)) { // quem só está na fila espera: o primeiro dela é que abre caminho
-      if (!alvo[i] && !fuga[i] && !cop[i] && d > 22.f && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // ninguém está vendo: sai, em vez de passar encostando
-      passa[i] = ajuste.passaPor; travado[i] = imovel[i] = 0; ++fantasmas;
+      if (!alvo[i] && !fuga[i] && !cop[i] && d > ajuste.saiDeCena && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // ninguém está vendo: sai, em vez de passar encostando
+      passa[i] = ajuste.passaPor; travado[i] = imovel[i] = 0; ++fantasmas; fantasmasVistos += d < 60.f && (x[i] - px) * camF.x + (z[i] - pz) * camF.z > 0.6f * d;
     }
     for (int k = 0; k < N; ++k)
         if (k != i && act[k] && (!encosta || naMinhaFrente(i, k)) && std::fabs(x[k] - x[i]) + std::fabs(z[k] - z[i]) < perto && std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz > -0.6f) test(x[k], z[k], carSpec(type[k]).halfL * 0.95f, carSpec(type[k]).halfW + 0.15f, k); // quem vem na outra mão não conta
@@ -331,7 +334,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
           if (std::fabs(giro) > 0.45f && g.nodes[fim].count > 2) seta[i] = giro > 0 ? 1 : -1;
           const float vCurva = reto > 0.92f ? 99.f : reto > 0.7f ? 8.f : pesado ? 3.8f : 5.2f;
           target = std::min(target, std::sqrt(vCurva * vCurva + 2.f * ajuste.freada * std::max(0.f, falta - 5.f)));
-        } else target = std::min(target, 4.f);
+        } else { target = std::min(target, falta < sp.halfL + 8.f ? 2.f : 4.f); if (!chase && !cena[i] && falta < sp.halfL + 2.5f && d < 140.f) { comecarManobra(i); target = 0; } } // fim da rua: manobra para voltar
       } else seta[i] = 0;
       // esquina sem sinal: quem está mais perto passa primeiro; e ninguém entra nela se a saída está cheia
       cruzando[i] = false; int prox = -1;
@@ -372,9 +375,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (!chase && re[i] == 0 && t[i] > 4.f && ((barrado[i] && travado[i] > 4.f) || (travado[i] > 12.f && travado[i] < 13.f) || (travado[i] > 21.f && travado[i] < 22.f)) && vagaLivre(i, x[i] - fx * 2.5f, z[i] - fz * 2.5f, fx, fz)) { re[i] = 1.4f; ++res; travado[i] += 1.f; continue; } // o motorista comum também dá ré para abrir espaço
     if (!chase && !encosta && travado[i] > ajuste.retorna && fis[i] == NA_FAIXA && falta > 6.f && t[i] > 6.f && (quem == -4 || (quem >= 0 && (parado[std::size_t(quem)] || fis[std::size_t(quem)] == AVARIADO)))) { // rua fechada: faz o retorno, se a outra mão está livre
       const float o2 = 2.f * laneOffset(E.w), qx = x[i] + fz * o2, qz = z[i] - fx * o2;
-      if (vagaLivre(i, qx, qz, -fx, -fz)) {
-        const float vx = x[i], vz = z[i], vy = yaw[i]; dir[i] = -dir[i]; t[i] = E.len - t[i]; pathLen[i] = 0; travado[i] = 0; cede[i] = vCede[i] = 0; desvX[i] = desvZ[i] = desvY[i] = 0; ++retornos;
-        pose(i, g, ter, dt, true); desvX[i] = vx - x[i]; desvZ[i] = vz - z[i]; desvY[i] = std::remainder(vy - yaw[i], 2 * PI); x[i] = vx; z[i] = vz; yaw[i] = vy; fis[i] = VOLTANDO; continue;
+      if (relogio >= manDescansa[i] && vagaLivre(i, qx, qz, -fx, -fz) && vagaLivre(i, x[i] + fx * 2.f + fz * o2 * 0.5f, z[i] + fz * 2.f - fx * o2 * 0.5f, fz, -fx)) { // cabe também atravessado
+        travado[i] = 0; cede[i] = vCede[i] = 0; comecarManobra(i); continue;
       }
     }
     if (encosta && quem != -3) target = std::min(std::max(target, 1.8f), 2.5f);
@@ -593,7 +595,7 @@ void Traffic::drawMotoristas(Multidao &md, const Camera3D &cam) const {
     if (!act[i] || (parado[i] && !cop[i]) || !visivel(i, cam, d2) || d2 > (avista ? m2 : c2)) continue; // no acidente, o motorista desceu
     const Vector3 b = ModelosCarro::banco(type[i]);
     const Matrix base = MatrixMultiply(MatrixTranslate(b.x, b.y, b.z), matriz(i));
-    md.desenharNoBanco(md.tipo(i * 5 + mesh[i] * 3), moto ? Multidao::PILOTAR : Multidao::DIRIGIR, moto ? std::fmod(relogio / 3.f + float(i) * 0.17f, 1.f) : std::clamp(0.5f + 0.5f * volante[i], 0.02f, 0.98f), base);
+    md.desenharNoBanco(md.tipo(motorista(i)), moto ? Multidao::PILOTAR : Multidao::DIRIGIR, moto ? std::fmod(relogio / 3.f + float(i) * 0.17f, 1.f) : std::clamp(0.5f + 0.5f * volante[i], 0.02f, 0.98f), base);
   }
   md.fim();
 }

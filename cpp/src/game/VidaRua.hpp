@@ -28,6 +28,7 @@ class VidaRua {
 public:
   bool carregar(const std::string &caminho);
   /** Uma vez por quadro, depois de Peds::update. `buzina`: o jogador está buzinando. */
+  int relados = 0;                  // encostões leves: o ombro cede e a pessoa segue
   int esbarroes = 0, derrubou = -1; // trombadas do jogador a pé · pedestre que foi ao chão agora (o laço aplica e limpa)
   void update(float dt, Peds &peds, const Streamer *mapa, const RoadGraph &grafo, const Wanted &procurado, float hora, float px, float pz, float yawJog, bool dirigindo, float vel, bool buzina);
   /** Eventos do jogo: só a fala de quem apanhou ou foi atropelado; quem está em volta reage pelo que percebeu (`percepcao`). */
@@ -41,6 +42,8 @@ public:
   /** Puxa assunto com o pedestre i. */
   void conversar(int i, Peds &peds, float px, float pz);
   /** Testemunha no telefone com a polícia. */
+  /** O dono do veículo levado reclama. */
+  void reclamar(int i, Peds &peds) { calma[std::size_t(i)] = 0; dizer(i, peds, ROUBADO, 3.4f); calma[std::size_t(i)] = 12; }
   void denunciar(int i, Peds &peds) { calma[std::size_t(i)] = 0; dizer(i, peds, DENUNCIA, 3.4f); calma[std::size_t(i)] = 12; ++ligando; }
   /** Duas falas do socorro: quem liga para a ambulância e o socorrista. */
   void pedirSocorro(int i, Peds &peds) { calma[std::size_t(i)] = 0; dizer(i, peds, SOCORRO, 3.4f); calma[std::size_t(i)] = 30; }
@@ -56,7 +59,7 @@ public:
   int trabalhos = 0, conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
 
 private:
-  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, REVIDA, AJUDA, IMPLORA, FILMA, DENUNCIA, N_TEMAS };
+  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, REVIDA, AJUDA, IMPLORA, FILMA, DENUNCIA, ROUBADO, N_TEMAS };
   static constexpr int MAX_P = 64, PONTOS = 8, POR_PONTO = 4;
   const char *fala(Tema t);
   /** Assunto de quem puxa conversa: depende da pessoa (animada, resmungona), da hora e do tempo. */
@@ -65,6 +68,7 @@ private:
   int nUlt[N_TEMAS]{};
   void dizer(int i, Peds &peds, Tema t, float seg = 3.2f);
   std::vector<std::string> falas[N_TEMAS];
+  std::array<float, MAX_P> irrita{}, encostou{}; // esbarrões seguidos (somem com o tempo) · s até contar outro contato
   std::array<float, MAX_P> calma{}; // s até o pedestre poder reagir de novo
   std::array<bool, MAX_P> pediu{}; // já fez o pedido no balcão
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)

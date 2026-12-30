@@ -106,7 +106,7 @@ public:
   bool pulo_(int i) const { return pulo[std::size_t(i)] > 0; } // pulando para o lado agora
   bool tropecou(int i) const { return tropeco[std::size_t(i)] > 0; }
   int reRotas = 0, decisoes = 0; // rotas refeitas por estar preso · decisões tomadas (teste)
-  int pulos = 0, tropecos = 0, quedas = 0, atropelosRua = 0, arremessos = 0; // estatísticas (teste)
+  int pulos = 0, tropecos = 0, quedas = 0, atropelosRua = 0, arremessos = 0, expulsos = 0, ultExpulso = -1; // estatísticas (teste)
   float voo(int i) const { return distVoo[std::size_t(i)]; } // m que o corpo andou depois da batida
   /** Golpe do jogador (Player::Golpe) em (px,pz) virado para `rumo`: tira vida, derruba, faz desmaiar ou mata. Devolve quem levou, ou -1. */
   /** Área de paz (entrada da igreja): ali ninguém se machuca nem briga. */
@@ -120,6 +120,8 @@ public:
   bool desmaiado(int i) const { return act[std::size_t(i)] && state[std::size_t(i)] == CAIDO && !morto[std::size_t(i)] && vida[std::size_t(i)] <= ajuste.desmaiaAbaixo; }
   /** Soco de quem revida: dano no jogador desde a última leitura. */
   float tirarDano() { const float d = noJogador; noJogador = 0; return d; }
+  /** Parte para cima do jogador. */
+  void brigar(int i);
   int brigando() const { int n = 0; for (std::size_t i = 0; i < std::size_t(N); ++i) n += act[i] && state[i] == BRIGANDO; return n; }
   int mortes = 0, desmaios = 0;
   bool vaiLevantar(int i) const { return levanta[std::size_t(i)]; }
@@ -130,6 +132,11 @@ public:
   /** Jogador em disparada tromba no pedestre i: vai ao chão e levanta sozinho. */
   /** Jogador correndo esbarra no pedestre i: cambaleia. */
   void esbarrar(int i);
+  /** Jogador encosta no pedestre i vindo com (vx,vz) m/s: o ombro cede para o lado do empurrão, conforme a força contra ele. Sem queda. */
+  void encostar(int i, float px, float pz, float vx, float vz);
+  /** Quem dirigia o veículo levado pelo jogador: vai ao chão do lado da porta, levanta, reclama (ou parte para cima) e volta para a calçada.
+   *  `var`: o modelo que estava ao volante. Devolve o pedestre ou -1 (ninguém pôde sair de cena para dar a vaga). */
+  int expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, float vx, float vz, float yw, int var);
   void atropelarAPe(int i, const Terrain &ter, float px, float pz, float vx, float vz);
   /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
   int perto(float px, float pz, float raio) const;
@@ -171,7 +178,6 @@ private:
   bool bater(int i, float v, float frente, float lado, float cx, float cz, float meioL, float meioW, bool jogador, const Terrain &ter, Wanted &w, EventBus<> &bus);
   std::array<float, N> ladoCarro{}, tLado{}, tParede{}, desvio{}, vMax{}, calma{}, tBloq{}, tPasso{}, passoX{}, passoZ{};
   void nascer(int i) { vida[std::size_t(i)] = 100.f; morto[std::size_t(i)] = false; }
-  void brigar(int i);
   /** Tira vida; morador da história nunca passa de desmaiado. true = morreu. */
   bool ferir(int i, float dano) { const auto k = std::size_t(i); vida[k] = std::max(guiado[k] ? 5.f : 0.f, vida[k] - dano); if (vida[k] > 0 || morto[k]) return false; morto[k] = true; ++mortes; return true; }
   void updateBriga(int i, float dt, float d, bool dirigindo);
@@ -189,6 +195,8 @@ private:
   void assentar(int i);
   void lancarCorpo(int i, const Terrain &ter, Vector3 vel);
   std::array<bool, N> naMaca{};
+  std::array<float, N> balX{}, balZ{}, balG{}, vBalX{}, vBalZ{}, vBalG{}; // balanço do corpo depois de um encostão (m, m, rad): mola, só no desenho
+  void balancar(int i, float dt);
   std::array<float, N> pulo{}, tropeco{}, esquivaCD{}, lado_{}, vPulo_{}, dirPX{}, dirPZ{}, distVoo{}, batX{}, batZ{}, destSeg{}; std::array<int, N> destClipe{};
   float ultCX = 1e9f, ultCZ = 0, dirX = 0, dirZ = 1; // por onde o carro anda
   int transitoVez = 0;

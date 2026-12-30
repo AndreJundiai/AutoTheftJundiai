@@ -32,6 +32,15 @@ void RoadGraph::build(const std::vector<const std::vector<RoadPiece> *> &pieces)
   for (Node &n : nodes) { n.first = acc; acc += n.count; n.count = 0; }
   adj.resize(acc);
   for (std::uint32_t i = 0; i < edges.size(); ++i) { Node &A = nodes[edges[i].a], &B = nodes[edges[i].b]; adj[A.first + A.count++] = i; adj[B.first + B.count++] = i; }
+  // ruas sem saída: tira as pontas soltas, uma a uma, até o cruzamento de onde a rua sai
+  beco.assign(edges.size(), 0); cameFrom.assign(nodes.size(), 0); gScore.assign(nodes.size(), 0);
+  for (std::size_t n = 0; n < nodes.size(); ++n) cameFrom[n] = int(nodes[n].count); // ligações que restam (buffers do A*, refeitos logo abaixo)
+  for (std::uint32_t n0 = 0; n0 < nodes.size(); ++n0)
+    for (std::uint32_t n = n0; cameFrom[n] == 1;) {
+      std::uint32_t e = ~0u; for (std::uint32_t k = nodes[n].first; k < nodes[n].first + nodes[n].count; ++k) if (!beco[adj[k]]) e = adj[k];
+      if (e == ~0u || gScore[n] + edges[e].len > BECO) break;
+      const std::uint32_t m = edges[e].a == n ? edges[e].b : edges[e].a; beco[e] = 1; cameFrom[n] = 0; --cameFrom[m]; gScore[m] = std::max(gScore[m], gScore[n] + edges[e].len); n = m;
+    }
   // grade espacial
   float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f;
   for (const Node &n : nodes) { x0 = std::min(x0, n.x); z0 = std::min(z0, n.z); x1 = std::max(x1, n.x); z1 = std::max(z1, n.z); }

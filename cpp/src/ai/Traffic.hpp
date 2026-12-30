@@ -51,6 +51,8 @@ public:
   void drawSombra(const Material &mat, Vector3 centro, float raio, Vector3 olho) const;
   /** Motoristas e motoqueiros dos carros perto da câmera (entre os opacos). */
   void drawMotoristas(Multidao &md, const Camera3D &cam) const;
+  /** Modelo de quem está ao volante do carro i (o mesmo desenhado). */
+  int motorista(int i) const { return i * 5 + mesh[std::size_t(i)] * 3; }
   /** Vidros transparentes dos carros de perto (entre ModelosCarro::comecarVidros e fimVidros). */
   void drawVidros(const Material &mat, const Camera3D &cam) const;
   const Semaforos *sinais = nullptr;          // semáforos (nulo = sem)
@@ -72,7 +74,7 @@ public:
   std::array<bool, N> barrado{};  // o último passo encostaria em alguém e foi desfeito
   std::array<bool, N> cruzando{}; // dando a vez na esquina sem sinal
   void semente(std::uint32_t s) { rng = s; } // testes
-  int retornos = 0, fantasmas = 0;             // último recurso usado: passou encostando (teste)
+  int retornos = 0, fantasmas = 0, fantasmasVistos = 0;             // último recurso usado: passou encostando (teste)
   // ---- pedidos da polícia (game/Policia) ----
   int viaturas = 1; bool alerta = false, polVisto = false, chamada = false; /* vai até (polX, polZ) sem perseguir ninguém */ float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
   std::array<bool, N> chegou{}; // a viatura está no ponto da rua mais perto de (polX, polZ): os policiais descem ali
@@ -89,7 +91,11 @@ public:
   /** Carros soltos agora, para quebrar as coisas da rua (world/Objetos). Devolve quantos pôs em `b`. */
   int batedores(const Physics &phys, Batedor *b, int cabe) const;
   enum Fisica : std::uint8_t { NA_FAIXA, SOLTO, AVARIADO, VOLTANDO };
+  static constexpr float LIFT = 0.55f; // m: altura do centro do carro acima do chão
   std::array<Fisica, N> fis{};
+  /** Meia-volta em curso (ai/TrafficManobra): 0 = não · 1 = para a frente · -1 = de ré. */
+  std::array<std::int8_t, N> manobra{}; std::array<float, N> manYaw{}, manT{}, manParada{}, manPausa{}, manDescansa{}; // s: desde o começo · sem sair do lugar · troca de marcha · relógio em que pode tentar de novo
+  void comecarManobra(int i);
   std::array<std::array<float, 4>, N> dano{}; // amassado: frente, trás, esquerda, direita
   float bateuViatura = 0;  // s: o jogador acabou de bater numa viatura (HUD)
   int soltos = 0;          // quantos já foram tirados da faixa a pancada (teste)
@@ -147,6 +153,7 @@ public:
 private:
   std::array<float, N> vCede{};  // m/s de lado: a frente aponta para onde ele desvia
   /** Encaixa na rua mais perto de onde está; a diferença some aos poucos (VOLTANDO). false = sem rua perto. */
+  void manobrar(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt, float px, float pz);
   bool voltarParaFaixa(RoadGraph &g, const Terrain &ter, int i, float dt);
   /** O carro saiu de `antes` e ficou como está: a carroceria entrou (mais) em outro carro, obstáculo ou pessoa? */
   bool encostou(int i, const Caixa2D &antes, bool soGente = false) const;

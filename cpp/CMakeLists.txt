@@ -159,6 +159,7 @@ set(ATJ_SRC
   src/ai/RoadGraph.cpp
   src/ai/Traffic.cpp
   src/ai/TrafficBatida.cpp
+  src/ai/TrafficManobra.cpp
   src/ai/Corpos.cpp
   src/world/Objetos.cpp
   src/ai/Peds.cpp

@@ -16,6 +16,8 @@ public:
   struct Edge { std::uint32_t a, b; float len, w, piso; }; // piso: altura do asfalto desenhado acima do relevo
   std::vector<Node> nodes;
   std::vector<Edge> edges;
+  std::vector<std::uint8_t> beco; // por aresta: faz parte de uma rua sem saída (até BECO m do fundo)
+  static constexpr float BECO = 260.f;
   std::vector<std::uint32_t> adj; // índices de aresta por nó
 
   /** Reconstrói a partir de trechos (pode alocar: chamar só em quadro de carregamento). */
