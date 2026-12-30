@@ -1543,6 +1543,8 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Defeito antigo corrigido:** quem parava no meio de um passo ficava com o pé até 26 cm fora da altura do chão. Na semente 0 da multidão eram 21 s por minuto; agora fica abaixo do teto de 10.
 - **Corrida:** preso no trânsito a menos de 45 m, o motorista para e chama o jogador (antes ficava até 110 s a 17 m).
 - **Defeito achado pelo teste novo:** destino numa rua solta da malha deixava o carro sem caminho, andando à toa. `Traffic::guiar` procura a rua alcançável mais perto.
+- **Polícia que não descia (achado pelo teste completo):** abrindo caminho no trânsito, a viatura tinha velocidade mínima de 1,8 m/s e nunca contava como chegada, mesmo a 3 m do jogador. Agora para e os policiais descem; presa à vista, a até 60 m, eles vão a pé. O policial que ia e voltava entre carros parados passa espremido. As cinco sementes e a padrão passaram.
+- **Carros enganchados:** dois carros um dentro do outro por mais de uns 2 s, longe e atrás da câmera: um vai embora. Sobreposição na perseguição: de 153 para 51 s por minuto (teto 130); nenhum carro sumiu à vista.
 - **Teste corrigido:** em `bairro_shopping-garagem` o carro surgia no meio da rua e levava uma batida; o roteiro agora esvazia a rua antes. Nenhuma verificação mudou.
 - **Testes novos:** `bairro_corrida` e `bairro_programador`. Foto: `coletados/2026-12-30-ubora-claudio.jpg`.
 - **Continua:** gente presa numa esquina na semente 2 (30 a 38 s), defeito antigo; na semente 1 da perseguição, carro passou por pessoa 2,5 vezes por minuto (teto 2). O teste publicado usa a semente padrão, que passa. Parado por carro largado na rua, o Versonão espera 8 s e passa encostando.

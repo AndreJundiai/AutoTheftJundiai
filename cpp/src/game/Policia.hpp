@@ -52,7 +52,7 @@ public:
   std::array<bool, N> act{}; std::array<float, N> x{}, y{}, z{}, yaw{}; std::array<Acao, N> acao{};
   Vector3 posHeli{}; int tiros = 0, tirosComGente = 0, segurou = 0, bloqueios = 0, abordagens = 0, denuncias = 0, res = 0; // teste
 private:
-  std::array<float, N> passo{}, t{}, vel{}, desvio{}, proxTiro{}, abre{}, abreLado{}, alvoX{}, alvoZ{}; std::array<int, N> carro{}, modelo{};
+  std::array<float, N> passo{}, t{}, vel{}, desvio{}, melhorD{}, semAvanco{}, proxTiro{}, abre{}, abreLado{}, alvoX{}, alvoZ{}; std::array<int, N> carro{}, modelo{};
   std::array<int, MAX_BLOQ> bloq{{-1, -1}}; float bloqT = 0;
   bool visto = false, heli = false, disfarce = false, rendendo = false; float tVisto = 0, busca = 0, tOrdem = 0, tAlgema = 0, tDesce = 0, tOlha = 0, hostil = 0, tParado = 0; int valor = 0; Fim fim = NENHUM; float dano = 0;
   const Peds *gente = nullptr; // quem está na rua (linha de tiro)

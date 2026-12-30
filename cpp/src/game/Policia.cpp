@@ -94,7 +94,7 @@ void Policia::descer(const Wanted &w, const Jogador &j, Traffic &tr, const Terra
     int fora = 0, vaga = -1; for (int k = 0; k < N; ++k) { fora += act[std::size_t(k)] && carro[std::size_t(k)] == i; if (!act[std::size_t(k)]) vaga = k; }
     if (vaga < 0 || fora >= (w.level >= 2 ? 2 : 1)) continue;
     const auto k = std::size_t(vaga); const float s = fora ? 1.35f : -1.35f, fx = std::sin(tr.yaw[c]), fz = std::cos(tr.yaw[c]);
-    act[k] = true; carro[k] = i; x[k] = tr.x[c] - fz * s + fx * 0.4f; z[k] = tr.z[c] + fx * s + fz * 0.4f; y[k] = ter.height(x[k], z[k]) + 0.15f; yaw[k] = tr.yaw[c]; acao[k] = INDO; t[k] = 0; vel[k] = desvio[k] = 0; proxTiro[k] = 1.2f + frand();
+    act[k] = true; carro[k] = i; x[k] = tr.x[c] - fz * s + fx * 0.4f; z[k] = tr.z[c] + fx * s + fz * 0.4f; y[k] = ter.height(x[k], z[k]) + 0.15f; yaw[k] = tr.yaw[c]; acao[k] = INDO; t[k] = 0; vel[k] = desvio[k] = semAvanco[k] = 0; melhorD[k] = 1e9f; proxTiro[k] = 1.2f + frand();
     modelo[k] = w.level >= 5 && mTat >= 0 ? mTat : (vaga + i) % 3 == 0 && mPolF >= 0 ? mPolF : mPolM; alvoX[k] = w.ux; alvoZ[k] = w.uz;
     tr.parado[c] = tr.freando[c] = true; tr.speed[c] = 0;
     return;
@@ -105,12 +105,14 @@ void Policia::descer(const Wanted &w, const Jogador &j, Traffic &tr, const Terra
 bool Policia::andar(int k, float ax, float az, float v, float dt, const Physics &phys, const RoadGraph &g, const Terrain &ter, const Traffic &tr) {
   const auto q = std::size_t(k); const float dx = ax - x[q], dz = az - z[q], d = std::hypot(dx, dz);
   if (d < 0.35f) { vel[q] += (0 - vel[q]) * std::min(1.f, dt * 8.f); return true; }
+  if (d < melhorD[q] - 0.5f || d > melhorD[q] + 6.f) { melhorD[q] = d; semAvanco[q] = 0; } else semAvanco[q] += dt; // ia e voltava entre carros parados: depois de 3 s passa espremido, depois de 8 s passa por cima do capô
+  const float margem = semAvanco[q] > 3.f ? 0.02f : 0.35f; const bool porCima = semAvanco[q] > 8.f;
   const float base = std::atan2(dx, dz), olha = std::min(d, 1.7f); float r = base; bool achou = false;
   const auto passa = [&](float a) {
     const Vector3 o{x[q], y[q] + 0.75f, z[q]}, f{x[q] + std::sin(a) * olha, y[q] + 0.75f, z[q] + std::cos(a) * olha};
     if (!livre(phys, o, f)) return false;
-    for (int c = 0; c < Traffic::N; ++c) { const auto i = std::size_t(c); if (!tr.act[i] || std::fabs(tr.x[i] - x[q]) + std::fabs(tr.z[i] - z[q]) > 11.f) continue;
-      const CarSpec &s = carSpec(tr.type[i]); const float sx = std::sin(tr.yaw[i]), sz = std::cos(tr.yaw[i]), ux = f.x - tr.x[i], uz = f.z - tr.z[i]; if (std::fabs(ux * sx + uz * sz) < s.halfL + 0.35f && std::fabs(ux * sz - uz * sx) < s.halfW + 0.35f) return false; }
+    if (!porCima) for (int c = 0; c < Traffic::N; ++c) { const auto i = std::size_t(c); if (!tr.act[i] || std::fabs(tr.x[i] - x[q]) + std::fabs(tr.z[i] - z[q]) > 11.f) continue;
+      const CarSpec &s = carSpec(tr.type[i]); const float sx = std::sin(tr.yaw[i]), sz = std::cos(tr.yaw[i]), ux = f.x - tr.x[i], uz = f.z - tr.z[i]; if (std::fabs(ux * sx + uz * sz) < s.halfL + margem && std::fabs(ux * sz - uz * sx) < s.halfW + margem) return false; }
     return true;
   };
   const float lado = desvio[q] != 0 ? (desvio[q] > 0 ? 1.f : -1.f) : (k & 1 ? 1.f : -1.f);

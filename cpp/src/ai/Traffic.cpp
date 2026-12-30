@@ -118,7 +118,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
 }
 
 void Traffic::despawn(Physics &phys, int i) {
-  act[i] = false; guiado[i] = false; if (comJogador == i) comJogador = -1;
+  act[i] = false; guiado[i] = false; enganchado[i] = 0; if (comJogador == i) comJogador = -1;
   if (fis[i] == SOLTO) phys.bodies().SetMotionType(body[i], JPH::EMotionType::Kinematic, JPH::EActivation::DontActivate);
   fis[i] = NA_FAIXA; manobra[i] = 0; manDescansa[i] = 0; dano[i] = {}; cede[i] = vCede[i] = 0; fila[i] = direto[i] = cruzando[i] = false; tocou[i] = desvX[i] = desvZ[i] = desvY[i] = 0;
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(0, -500.f - i * 6, 0), JPH::Quat::sIdentity(), JPH::EActivation::DontActivate);
@@ -243,6 +243,10 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (fis[i] == AVARIADO && !cena[i] && d > 70.f && tFis[i] < -8.f && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // tombado: o guincho leva quando ninguém vê
     if (alvo[i] || cena[i]) continue; // o carro da missão / do acontecimento só sai quando quem criou manda
     if (d > ajuste.somem && !cop[i] && !fuga[i] && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; } // já passou e ficou para trás: volta a nascer perto
+    if ((quadro + std::uint32_t(i)) % 16u == 0 && !cop[i] && !fuga[i] && !guiado[i]) { // dois carros enganchados depois de uma batida ou aperto: ninguém vendo, um deles vai embora
+      enganchado[i] = dentroDeAlguem(i) ? std::uint8_t(std::min(200, enganchado[i] + 1)) : std::uint8_t(0);
+      if (enganchado[i] > 8 && d > ajuste.saiDeCena && (x[i] - px) * camF.x + (z[i] - pz) * camF.z < 0) { despawn(phys, i); continue; }
+    }
     if (d > 280.f || (cop[i] && w.level == 0 && d > (chamada ? 260.f : 170.f))) despawn(phys, i);
   }
   // ---- andar ----
@@ -282,6 +286,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       const float sx = std::sin(yaw[k]), sz = std::cos(yaw[k]), along = vx * sx + vz * sz;
       if (along > -6.f && along < ajuste.passagemDe && std::fabs(vx * sz - vz * sx) < 9.f && std::fabs(std::sin(yaw[i]) * sx + std::cos(yaw[i]) * sz) > 0.6f) lateral = ajuste.passagem;
     }
+    if (policial && cv < 0 && passa[i] > 0 && dp < (polVisto ? 28.f : 16.f) && !dentroDeAlguem(i)) passa[i] = 0; // já dá para descer aqui: espremendo-se, ela não parava nunca
     const bool forcando = travado[i] > ajuste.impaciencia, encosta = passa[i] > 0; if (encosta && (passa[i] -= dt) <= 0 && dentroDeAlguem(i)) passa[i] = 0.3f; // só acaba quando já saiu do outro // preso num nó de carros: desvia de quem está parado; muito depois, passa devagar
     float ladoFixo = 0; bool esperaVir = false; const bool fixo = !direto[i] && contornar(i, E.w, forcando, ladoFixo, esperaVir); // carro quebrado, estacionado, corpo no chão…
     if (fixo && !esperaVir) lateral = ladoFixo;
@@ -322,8 +327,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       chegou[i] = resta < 9.f && resta > -34.f && speed[i] < 1.6f;
     }
     if (policial && !polVisto && dp < 16.f) target = 0; // chegou onde ele foi visto: para e os policiais descem
-    else if (policial && cv < 0 && polVisto && dp < 40.f) { // a pé: para antes, não atropela; parou perto, fica
-      if (dp < 28.f && speed[i] < 1.6f) { target = 0; chegou[i] = true; } else target = std::min(target, std::sqrt(2.f * ajuste.freada * std::max(0.f, dp - 11.f)));
+    else if (policial && cv < 0 && polVisto && dp < 60.f) { // a pé: para antes, não atropela; parou perto, fica
+      if ((dp < 28.f || imovel[i] > 5.f) && speed[i] < 1.6f) { target = 0; chegou[i] = true; } /* presa no trânsito a uma quadra: os policiais descem e vão a pé */ else target = std::min(target, std::sqrt(2.f * ajuste.freada * std::max(0.f, dp - 11.f)));
     }
     if (freio[i]) target = 0; // o jogador fechou o alvo
     for (int k = 0; k < MAX_ZONAS; ++k) // zona de lentidão (acontecimento real): trânsito pesado

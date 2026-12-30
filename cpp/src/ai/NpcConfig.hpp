@@ -66,7 +66,7 @@ struct AjusteTransito {
   float insiste = 8.f, vInsiste = 1.f; // s e m/s avançando devagar entre pessoas que não saem da frente (nunca entra nelas)
   float folgaMuro = 0.25f;  // m entre o carro e um prédio do mapa que avança sobre a pista
   float empurraDe = 2.5f, vEmpurra = 2.2f; // s parado atrás de um objeto caído leve até empurrá-lo, e a que velocidade (m/s)
-  float ultimoPolicia = 10.f; // s parada, para a viatura em atendimento ou perseguição (dar ré zerava a paciência dela)
+  float ultimoPolicia = 7.f; // s parada, para a viatura em atendimento ou perseguição (dar ré zerava a paciência dela)
   float ultimoCaso = 18.f;  // s travado (metade para quem bateu e volta à faixa): passa devagar mesmo encostando (último recurso, para a rua nunca parar de vez)
   float retorna = 15.f;     // s travado com a rua fechada: faz o retorno
   float vManobra = 2.6f, tManobra = 26.f, descansaManobra = 20.f; // meia-volta em três tempos: m/s para a frente (de ré, 65%) · s até desistir e seguir como der

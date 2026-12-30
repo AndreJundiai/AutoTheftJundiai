@@ -148,6 +148,7 @@ public:
   std::array<float, N> guiaX{}, guiaZ{}; std::array<Vector2, N> guiaPara{}; // último lugar pedido a guiar() e onde o carro para
   std::array<float, N> vAlvo{}; // m/s do carro de missão
   std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{}, dest{};
+  std::array<std::uint8_t, N> enganchado{}; // conferidas seguidas (a cada 16 quadros) dentro de outro carro
   std::array<float, N> t{}, speed{}, x{}, z{}, y{}, yaw{}, pitch{}, wheelRot{}, repath{}, hitCD{};
   std::array<float, N> dtAcum{}; // dt desde a última atualização completa (LOD de longe)
   std::array<bool, N> cena{};      // encenado por um acontecimento: não some pela distância (quem criou libera)
