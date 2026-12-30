@@ -201,7 +201,9 @@ private:
   void desenharCarro(int i, const Material &mat, int detalhe /* ModelosCarro::Detalhe */, bool rodas, bool giroflex, bool flash) const;
   void despawn(Physics &phys, int i);
   int nextEdge(const RoadGraph &g, int i, float px, float pz) const;
-  CarType sortearTipo();
+public:
+  /** Tipo de carro de quem nasce agora, pela frota da região (frotaAqui). */ CarType sortearTipo();
+private:
   bool visivel(int i, const Camera3D &cam, float &d2) const; // carro dentro do cone da câmera
   Matrix matriz(int i) const;
   ModelosCarro::Pose poseDesenho(int i) const;

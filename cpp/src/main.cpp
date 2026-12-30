@@ -1165,7 +1165,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotCasas.ligado) {
       rotCasas.quadro(dt, simT, in, rig.yaw, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa, [&](int i) { const Vector3 a = cars[i]->position(phys), b = player.position(); return std::hypot(a.x - b.x, a.z - b.z); });
     } else if (testeMapa && rotCol.ligado) {
-      rotCol.quadro(dt, simT, in, rig.yaw, player, colecao, guia, lugaresIdx, *mapa, dinheiro, regioes);
+      rotCol.quadro(dt, simT, in, rig.yaw, player, colecao, guia, lugaresIdx, *mapa, dinheiro, regioes, transito);
     } else if (testeMapa && rotEve.ligado) {
       if (mapa) rotEve.quadro(dt, simT, in, vivo, eventos, transito, grafo, ter, *mapa, lugarDoGuia);
     } else if (testeMapa && rotEvo.ligado) {

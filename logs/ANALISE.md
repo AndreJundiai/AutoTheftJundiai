@@ -1606,3 +1606,5 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Achados e corrigidos:** a Galeria Fernanda Milani não é achada no mapa (os dois cachos dela foram para a Estação e o Mercadão); faltava a plateia dos pesos e, por isso, os shoppings não abriam; avisos cobriam balões e cartões.
 - **Testes:** `bairro_evolucao`, `bairro_eventos` e `bairro_colecao`; `bairro_shopping-atividades` passou a treinar com pesos.
 - **Limite:** o teste salta de lugar em lugar. Ele não mede se achar os 50 cachos é divertido nem se a evolução é rápida demais.
+- **Regiões medidas (4.000 sorteios em cada):** de cada 100 carros, picapes são 33 no caminho da uva e 28 na serra; táxis são 14 no Centro; ônibus são 12 na Vila Arens; esportivos são 8 nos shoppings. Na serra o limite de gente cai para 25% e o de carros para 30%. O teste da coleção confere isso.
+- **Bateria completa:** 94 de 94 em 1.609 s, antes dos dois ajustes de posição de texto; depois deles rodaram de novo coleção, eventos, academia, evolução e o nível médio.
