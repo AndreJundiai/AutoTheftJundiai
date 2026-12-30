@@ -1518,3 +1518,19 @@ Defeitos achados nas fotos e corrigidos:
 - **Teste corrigido:** `bairro_celular` tinha deixado de conferir "GPS marcado" quando a tela de imóveis entrou; voltou a conferir.
 - **Teste novo:** `bairro_trabalhos`. Foto: `coletados/2026-12-29-trabalhos.jpg`.
 - **Não testado:** celular de verdade; se prazos e medalhas são justos para quem dirige (o teste viaja aos saltos); as outras cidades de viagem.
+
+## Rodada 73 (2026-12-30): encostão, dono do carro, meia-volta e conversas
+
+Pedido do dono: gente caindo só de relar, motorista que some ao ser tirado do carro ou da moto, trânsito que "vai em uma rua e volta do nada" e falas sem sentido.
+
+| Defeito | Causa | Correção |
+|---|---|---|
+| Relar derrubava | qualquer contato acima de 6,6 m/s era queda, mesmo de lado (`VidaRua`); canto do carro contava como batida de frente (`Peds::bater`) | vale a velocidade CONTRA a pessoa: o ombro cede (mola no desenho), cambaleia, ou cai só de frente e em disparada; três esbarrões seguidos irritam; canto do carro com até 22 cm é raspão |
+| Motorista sumia | `Traffic::roubar` tirava o carro da lista e ninguém nascia no lugar | `Peds::expulsar`: a mesma pessoa que dirigia cai ao lado da porta, levanta, reclama ou parte para cima e volta para a calçada |
+| Carro voltava do nada | no fim de rua sem saída o sentido era trocado no lugar (8 vezes em 4 min medidos) e o retorno em rua fechada também | `RoadGraph::beco` marca as ruas sem saída e quem não mora lá não entra; `ai/TrafficManobra`: meia-volta para a frente e de ré até caber, respeitando beira, parede, gente e outros carros |
+| Falas sem nexo | cada um da dupla sorteava uma frase solta | `game/Conversas`: 15 conversas inteiras de dois, 11 assuntos que a pessoa continua com o jogador, e memória (trombada, crime visto, procurado). Condições: hora, chuva, o que viu |
+
+Medidas (multidão, 4 min, sementes 0, 1 e 2): carros que giraram no lugar 0 (teste novo, teto 0,2 por minuto); carros que sumiram à vista 0; encostaram à vista 0.
+Biblioteca: não achei uma de equilíbrio pronta e livre para o motor de física usado; o corpo solto do próprio motor, que já estava no jogo, faz a queda.
+Vozes: 14,8 MB (eram 12,3 MB). Defeito antigo que continua: na semente 2, uma pessoa fica até 38 s presa numa esquina (já ficava 35 s antes).
+Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (bairro_tombos); `conversas de dois com sentido` e `conversa com o jogador` (dados).

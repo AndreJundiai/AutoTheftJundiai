@@ -1,5 +1,6 @@
 #pragma once
 #include "core/EventBus.hpp"
+#include "game/Conversas.hpp"
 #include "raylib.h"
 #include "ui/Baloes.hpp"
 #include <array>
@@ -56,14 +57,16 @@ public:
   class Voz *voz = nullptr; // sem ela, só a legenda
   float chuva = 0;          // 0..1 (assunto do tempo)
   Baloes baloes;
+  Conversas conversa; // o que dizem uns aos outros e ao jogador
   int trabalhos = 0, conversas = 0, reacoes = 0, celulares = 0, visitas = 0; // estatísticas (teste)
 
 private:
-  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, PAPO, CONVERSA, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, ALMOCO, MADRUGADA, CHUVA, ANIMADO, RESMUNGO, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, REVIDA, AJUDA, IMPLORA, FILMA, DENUNCIA, ROUBADO, N_TEMAS };
+  enum Tema { BOM_DIA, BOA_TARDE, BOA_NOITE, ONIBUS, BUZINA, SUSTO, BATIDA, ESBARRAO, POLICIA, LOJA, TROPECO, QUEDA, GRITO, SOCORRO, SOCORRISTA, REVIDA, AJUDA, IMPLORA, FILMA, DENUNCIA, ROUBADO, N_TEMAS };
   static constexpr int MAX_P = 64, PONTOS = 8, POR_PONTO = 4;
   const char *fala(Tema t);
-  /** Assunto de quem puxa conversa: depende da pessoa (animada, resmungona), da hora e do tempo. */
-  Tema assunto(int variante);
+  void dizerFrase(int i, Peds &peds, const char *s, float seg);
+  Conversas::Agora agora() const { return {hora, chuva > 0.2f, procurado}; }
+  bool procurado = false; std::array<int, MAX_P> dono{}; // variante de quem ocupa cada vaga: mudou, é outra pessoa
   std::array<int, 3> ultimas[N_TEMAS]; // as 3 últimas frases de cada tema não voltam
   int nUlt[N_TEMAS]{};
   void dizer(int i, Peds &peds, Tema t, float seg = 3.2f);

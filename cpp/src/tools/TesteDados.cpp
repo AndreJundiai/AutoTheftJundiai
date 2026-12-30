@@ -1,5 +1,6 @@
 // Teste dos dados do mapa SEM janela: baixa/decodifica o tile do Centro de Jundiaí (Overture) e o relevo e
 // confere quantidades mínimas. Uso: atj --teste-dados
+#include "game/Conversas.hpp"
 #include "game/Estilo.hpp"
 #include "render/Pintura.hpp"
 #include "game/Moradores.hpp"
@@ -184,7 +185,21 @@ int testeDados() {
     std::ifstream fj(ATJ_NPCS "/profissoes.json"); const nlohmann::json j = nlohmann::json::parse(fj, nullptr, false);
     long textos = 0, sem = 0; std::string um;
     const auto ver = [&](const nlohmann::json &l) { for (const auto &s : l) { const std::string t = s.get<std::string>(); ++textos; um = t; for (char v : {'f', 'm'}) if (voz.duracao(t.c_str(), {v, 1.f}) < 0.2f) { ++sem; std::printf("sem voz (%c): %s\n", v, t.c_str()); } } };
-    if (j.is_object()) { for (const auto &t : j["rua"]) if (t.is_array()) ver(t); for (const auto &p : j["profissoes"]) if (p.contains("falas")) ver(p["falas"]); }
+    if (j.is_object()) { for (const auto &t : j["rua"]) if (t.is_array()) ver(t); for (const auto &p : j["profissoes"]) if (p.contains("falas")) ver(p["falas"]);
+      for (const char *g : {"duplas", "comigo"}) for (const auto &q : j["conversas"][g]) ver(q["falas"]); for (const auto &l : j["conversas"]["lembra"]) ver(l); }
+    { // conversas: a qualquer hora há assunto; as falas da dupla se alternam e vêm do mesmo roteiro, em ordem
+      Conversas c; const int n = c.carregar(ATJ_NPCS "/profissoes.json"); int ruins = 0, seguidas = 0;
+      const auto lista = [&](const char *g, const std::string &a, const std::string &b) { for (const auto &q : j["conversas"][g]) for (std::size_t k = 0; k + 1 < q["falas"].size(); ++k) if (q["falas"][k] == a && q["falas"][k + 1] == b) return true; return false; };
+      for (int h = 0; h < 24; ++h) for (int ch = 0; ch < 2; ++ch) {
+        c.esquecer(1); c.esquecer(2); if (!c.juntar(1, 2, {float(h) + 0.5f, ch == 1, false})) { ++ruins; continue; }
+        std::string ant; int quem = 0, esp = 1; while (const char *s = c.seguir(1, quem)) { ruins += quem != esp; esp = 3 - esp; if (!ant.empty()) { ++seguidas; ruins += !lista("duplas", ant, s); } ant = s; }
+      }
+      conf("conversas de dois com sentido", n > 20 && ruins == 0 && seguidas > 100, seguidas);
+      const auto e = [&](const char *ch, const char *s) { for (const auto &t : j["conversas"]["lembra"][ch]) if (t == s) return true; return false; };
+      const Conversas::Agora dia{15.f, false, false}; const std::string a = c.comJogador(5, dia), b = c.comJogador(5, dia), d = c.comJogador(5, dia); const bool fim = e("tchau", c.comJogador(5, dia));
+      c.trombou(6); const bool cobra = e("esbarrao", c.comJogador(6, dia)) && !e("esbarrao", c.comJogador(6, dia)); c.viu(7, Conversas::CRIME, true); const bool crime = e("crime", c.comJogador(7, dia)); c.esquecer(7); const bool outra = !e("crime", c.comJogador(7, dia));
+      conf("conversa com o jogador: continua o assunto, lembra e se despede", lista("comigo", a, b) && lista("comigo", b, d) && fim && cobra && crime && outra, 1);
+    }
     conf("falas com voz gravada", leu && textos > 100 && sem == 0, textos);
     Moradores mo; int pedacos = 0; const bool caso = mo.carregar(ATJ_MISSOES "/fofoca/caso.json");
     const int mudos = caso ? mo.semGravacao(voz, pedacos) : -1; conf("falas do caso com voz gravada", caso && mudos == 0 && pedacos > 500, pedacos);

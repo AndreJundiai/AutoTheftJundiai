@@ -179,6 +179,7 @@ set(ATJ_SRC
   src/game/Moradores.cpp
   src/ui/Caderno.cpp
   src/game/VidaRua.cpp
+  src/game/Conversas.cpp
   src/game/Elenco.cpp
   src/render/Gente.cpp
   src/render/Pintor.cpp
