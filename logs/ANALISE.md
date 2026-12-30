@@ -1608,3 +1608,15 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Limite:** o teste salta de lugar em lugar. Ele não mede se achar os 50 cachos é divertido nem se a evolução é rápida demais.
 - **Regiões medidas (4.000 sorteios em cada):** de cada 100 carros, picapes são 33 no caminho da uva e 28 na serra; táxis são 14 no Centro; ônibus são 12 na Vila Arens; esportivos são 8 nos shoppings. Na serra o limite de gente cai para 25% e o de carros para 30%. O teste da coleção confere isso.
 - **Bateria completa:** 94 de 94 em 1.609 s, antes dos dois ajustes de posição de texto; depois deles rodaram de novo coleção, eventos, academia, evolução e o nível médio.
+
+## Rodada 80 — 2026-12-30 — Água realista e nado
+
+- **Pedido:** "Faça a Agua do jogo ter textura realista e que eu possa nadar."
+- **Causa da água feia:** a superfície do lago acompanhava o relevo e formava morros de água, com até 20 m de diferença entre um lado e outro.
+- **Lagos planos (`map/Lagos`):** cada lago tem um nível só, e a margem desce em rampa até ele. O teste mediu 0,000 m de desnível em 2.593 pontos do lago do Parque da Cidade; a margem sobe no máximo 0,30 m por metro.
+- **Aparência (`render/Agua`):** textura de ondas gerada em código (`tools/texturas/materiais.py`), reflexo do céu e das margens, brilho do sol, fundo visível no raso e espuma na beira. A versão leve dos celulares usa as mesmas contas, sem o ondulado miúdo de perto.
+- **Nado (`game/Player`, `render/Multidao`):** entra andando, a água segura o passo e, no fundo, ele passa a nadar. Devagar vai a 1,9 m/s; depressa (Shift, Espaço ou o botão RÁPIDO), a 3,3 m/s por cerca de 11 s, até cansar. O Fôlego da evolução aumenta esse tempo. Na água funda não pula nem bate, e cair nela não machuca. Ninguém se afoga.
+- **Achados e corrigidos:** a margem aparecia em degraus quadrados, porque o chão desenhado afundava só nos pontos da malha dentro do lago; a espuma do nadador era um disco branco; o corpo demorava a afundar quando a pessoa surgia já na água.
+- **Teste (`bairro_nado`):** 15 conferências com os comandos do jogador. Passou em 1280x720, 844x390 com toque, 1024x768 à noite e na versão leve.
+- **Limites:** os carros ainda andam por cima da água. Nas cidades de viagem a água tem a aparência nova, mas não dá para nadar. O desempenho em celular de verdade não foi medido.
+- **Fotos:** `coletados/rodada80-agua-antes-depois.jpg` (à esquerda, antes), `coletados/rodada80-nado.jpg` e `coletados/rodada80-nado-celular.jpg`.

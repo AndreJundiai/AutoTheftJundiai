@@ -301,7 +301,7 @@ cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
 ./cpp/build/atj                 # mapa real de Jundiaí (internet na 1ª vez)
 ./cpp/build/atj --cidade-teste  # cidade de teste, sem internet
-# E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
+# E entrar/sair/conversar/render-se · WASD mover · Shift correr · Espaço freio de mão e pulo (na água: nadar depressa) · C abaixar · X soco · Z chute · Q empurrão · T táxi · G Guia · H buzina · V câmera · mouse câmera · Esc ou P pausa
 # Na pedreira: X cava à frente · Z (ou X abaixado) cava para baixo · E coloca um explosivo (pavio de 4 s, 4 por vez) · no toque: BATER, ABAIXA e E
 # ATJ_MUNDO=1 a 99 (só nos testes; o botão saiu do título) muda a pedreira, a vegetação e os detalhes da calçada; as ruas e o relevo não
 ```
