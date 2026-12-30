@@ -21,13 +21,14 @@ void CentroCompras::criar(const Shader &mundo, Multidao *md, const std::string &
   gente.criar(md, mundo); for (Estacionamento &e : patios) e.criar(mundo, md); cine.criar(mundo, md, pastaCinema); brinca.criar(mundo); festa.criar(mundo, md, dados, diaFesta); using namespace PlantaShopping; pasta = pastaSom; mat = LoadMaterialDefault(); mat.shader = mundo; std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; const int n = int((U1 - U0) / DEGRAU + 0.5f); const float alt = SOBE * DEGRAU / (U1 - U0);
     for (int i = -1; i < n; ++i) { const float u = U0 + DEGRAU * (float(i) + 0.5f), y = alt * float(i); o.caixa(u, 0, DEGRAU * 0.5f, MEIA, y - alt - 0.05f, y, Color{118, 124, 130, 255}); o.caixa(u - DEGRAU * 0.46f, 0, 0.03f, MEIA, y, y + 0.006f, Color{232, 196, 60, 255}); } q.indexar(); degraus = q.upload(); }
+  { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, 0.75f, 0.014f, -0.014f, 0.014f, Color{196, 200, 206, 255}); for (const float s : {-1.f, 1.f}) for (int k = 0; k < 2; ++k) { const float r = k ? 0.15f : 0.2f, u = s * (0.52f + 0.07f * float(k)); const Color c = k ? Color{196, 52, 44, 255} : Color{34, 36, 42, 255}; o.caixa(u, 0, 0.028f, r, -r * 0.55f, r * 0.55f, c); o.caixa(u, 0, 0.027f, r * 0.55f, -r, r, c); o.caixa(u, 0, 0.026f, r * 0.8f, -r * 0.8f, r * 0.8f, c); } q.indexar(); barra = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, 0.21f, 0.15f, 0, 0.018f, Color{150, 74, 46, 255}); o.caixa(-0.07f, 0, 0.065f, 0.065f, 0.018f, 0.045f, Color{214, 160, 84, 255}); o.caixa(-0.07f, 0, 0.07f, 0.07f, 0.045f, 0.06f, Color{96, 150, 70, 255}); o.caixa(-0.07f, 0, 0.062f, 0.062f, 0.06f, 0.1f, Color{214, 160, 84, 255}); o.caixa(0.1f, 0.05f, 0.036f, 0.036f, 0.018f, 0.16f, Color{236, 238, 240, 255}); o.caixa(0.1f, -0.06f, 0.05f, 0.03f, 0.018f, 0.075f, Color{196, 52, 44, 255}); for (int k = 0; k < 4; ++k) o.caixa(0.065f + 0.022f * float(k), -0.06f, 0.007f, 0.007f, 0.075f, 0.11f + 0.012f * float(k % 2), Color{244, 206, 96, 255}); q.indexar(); bandeja = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; const float a = FOLHA * 0.5f, h = PORTA_ALTO; constexpr Color M{128, 134, 142, 255}; for (const float s : {-1.f, 1.f}) o.caixa(s * (a - 0.03f), 0, 0.03f, 0.025f, 0, h, M); for (const float y : {0.02f, 1.0f, 2.5f, h - 0.06f}) o.caixa(0, 0, a, 0.022f, y, y + 0.05f, M); o.caixa(0, 0, a - 0.1f, 0.006f, 1.35f, 1.43f, Color{214, 236, 240, 255}); q.indexar(); folha = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; for (float y = 0.03f; y < PORTA_ALTO; y += 0.13f) o.caixa(0, 0, PORTA, 0.02f, y, y + 0.085f, Color{118, 122, 128, 255}); q.indexar(); grade = q.upload(); }
   { MeshData q; q.param = -1; q.mat = Mat::LUZ_INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, PORTA, 0.02f, 0, PORTA_ALTO, Color{232, 212, 170, 255}); for (int k = -2; k <= 2; ++k) { q.mat = Mat::INTERIOR; o.caixa(FOLHA * float(k), -0.03f, 0.04f, 0.02f, 0, PORTA_ALTO, Color{96, 100, 108, 255}); } q.indexar(); cortina = q.upload(); }
 }
 void CentroCompras::descarregar(Physics &phys) { for (auto *bs : {&barreira, &descida}) for (Barreira &b : *bs) if (!b.corpo.IsInvalid()) { phys.bodies().RemoveBody(b.corpo); phys.bodies().DestroyBody(b.corpo); b = {}; }
-  for (Estacionamento &e : patios) e.descarregar(phys); cine.descarregar(phys); brinca.descarregar(); festa.descarregar(phys); gente.esvaziar(); for (Mesh *m : {&degraus, &bandeja, &folha, &grade, &cortina}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } musica.fechar(); voz.fechar(); }
+  for (Estacionamento &e : patios) e.descarregar(phys); cine.descarregar(phys); brinca.descarregar(); festa.descarregar(phys); gente.esvaziar(); for (Mesh *m : {&degraus, &bandeja, &barra, &folha, &grade, &cortina}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } musica.fechar(); voz.fechar(); }
 
 // ---------------------------------------------------------------- o lugar no mapa
 void CentroCompras::achar(const Streamer &mapa, Physics &phys) {
@@ -199,7 +200,7 @@ void CentroCompras::comprar(const DadosShopping::Loja &l, int i, Vivo &v) {
 }
 
 void CentroCompras::fazer(const DadosShopping::Item &i, Vivo &v) {
-  const Vector3 p = v.player.position(); const Planta::Posto *g = nullptr; float bd = 9.f; for (const Planta::Posto &o : gente.de().postos) if (o.papel == Papel::ATIVIDADE && std::fabs(o.y - p.y) < 1.5f) if (const float d = std::hypot(o.x - p.x, o.z - p.z); d < bd) { bd = d; g = &o; }
+  const Vector3 p = v.player.position(); const Planta::Posto *g = nullptr; float bd = 9.f; for (const Planta::Posto &o : gente.de().postos) if (o.papel == Papel::ATIVIDADE && std::fabs(o.y - p.y) < 1.5f) if (const float d = std::hypot(o.x - p.x, o.z - p.z) + (i.faz == DadosShopping::PESOS || i.faz == DadosShopping::CORRE ? 20.f * std::fabs(o.y - p.y - (i.faz == DadosShopping::CORRE ? 0.18f : 0.f)) : 0.f) /* a esteira é mais alta que o chão dos pesos */; d < bd) { bd = d; g = &o; }
   faz.item = i; faz.tipo = i.faz; faz.fala = 1.5f; faz.passo = 0; faz.volta = p; if (!g) { acabarDeFazer(v, true); return; } faz.falta = i.tempo;
   if (g->pose == Planta::SENTADO) sentarEm(*g, v);
   else { v.player.teleport(JPH::RVec3(g->x, g->y + 0.05f, g->z)); v.player.heading = g->yaw; v.player.speed = 0; v.player.recuo = 0; v.player.clipeForcado = Multidao::PARADO; v.camYaw = g->yaw + 0.45f; } // de frente, para ver a cena
@@ -213,6 +214,7 @@ void CentroCompras::seguirFazendo(float dt, FrameInput &in, Vivo &v) {
   case DadosShopping::CANTA: j.gesto(int(t / 5.f) % 3 == 2 ? Gesto::CANTA_PALMA : Gesto::CANTA); break;
   case DadosShopping::DANCA_: { constexpr int G[4] = {Gesto::CANTA_PALMA, Gesto::DUAS_MAOS, Gesto::ACENA, Gesto::UMA_MAO}; j.gesto(G[int(t / 2.f) % 4]); j.heading += dt * (int(t / 4.f) % 2 ? -1.6f : 1.6f); break; }
   case DadosShopping::JOGA: j.gesto(int(t / 3.5f) % 2 ? Gesto::NADA : Gesto::TECLA); j.faseForcada = 0.5f; break;
+  case DadosShopping::PESOS: j.clipeForcado = Multidao::PARADO; j.gesto(erguendo() ? Gesto::DUAS_MAOS : Gesto::NADA); break;
   case DadosShopping::POSA: j.gesto(int(t / 2.f) % 2 ? Gesto::ACENA : Gesto::UMA_MAO); break;
   default: break; }
   if ((faz.fala -= dt) <= 0) { faz.fala = 3.2f; const auto &F = dados.plateia[std::size_t(faz.tipo)]; const int i = alguemPerto(j.position(), 9.f); if (i >= 0) { const auto k = std::size_t(i); dizer(i, F[std::size_t(vez++) % F.size()].c_str(), 2.8f); if (faz.tipo == DadosShopping::CANTA || faz.tipo == DadosShopping::DANCA_) if (gente.estado[k] == Salas::FICA && gente.de().postos[std::size_t(gente.posto[k])].pose == Planta::EM_PE) gente.gesto[k] = Gesto::CANTA_PALMA; } if (faz.tipo == DadosShopping::POSA) Som::apito(); }
@@ -221,7 +223,7 @@ void CentroCompras::seguirFazendo(float dt, FrameInput &in, Vivo &v) {
 /** Interrompida, não devolve o dinheiro nem dá o efeito. */
 void CentroCompras::acabarDeFazer(Vivo &v, bool ateOFim) {
   const bool presa = faz.falta > 0 || faz.passo > 0; faz.falta = 0; faz.passo = 0; if (presa) { sentado = false; v.player.gesto(Gesto::NADA); v.player.clipeForcado = -1; v.player.recuo = 0; v.player.teleport(JPH::RVec3(faz.volta.x, faz.volta.y + 0.05f, faz.volta.z)); }
-  if (!ateOFim) { v.avisar("Você parou no meio.", 2.5f); return; } ++feitas; pronto(v, faz.item); v.salvar = true; if (!faz.item.mimo.empty()) v.avisar(faz.item.mimo.c_str(), 5.f);
+  if (!ateOFim) { v.avisar("Você parou no meio.", 2.5f); return; } ++feitas; treinou = faz.item.treino; pronto(v, faz.item); v.salvar = true; if (!faz.item.mimo.empty()) v.avisar(faz.item.mimo.c_str(), 5.f);
 }
 /** O que o item faz com o jogador. */
 void CentroCompras::pronto(Vivo &v, const DadosShopping::Item &i) { v.comer(i.perfume > 0 ? 0.f : 2.f * (i.vida - vidaComida), i.vida - vidaComida); vidaComida = 0; if (i.rapido > 0) rapido = std::max(rapido, i.rapido); if (i.perfume > 0) perfume = std::max(perfume, i.perfume); presentes = std::min(20, presentes + i.presente); if (i.coroa) coroa = true; if (i.presente || i.coroa) v.salvar = true; }
@@ -341,6 +343,7 @@ void CentroCompras::desenhar(const Camera3D &cam, const Font &fonte, const Playe
   { const Lugar &l = lugar[std::size_t(centro)]; gente.fresta = {!contem(centro, cam.position), l.f, -RECUO, PORTA, l.y, l.y + PORTA_ALTO}; }
   gente.desenhar(cam, fonte, cine.imagem()); cine.desenhar(); if (!cine.naSala()) { festa.desenhar(vao(centro), cam, fonte, centro == 1);
     const Local c = local(centro, cam.position); if (c.y > SOBE - 0.5f && std::hypot(c.u - 25.f, c.v - 26.f) < 24.f) for (const int t : {int(DadosShopping::BOLICHE), int(DadosShopping::FLIPERAMA)}) if (temJogo(centro, t)) brinca.desenhar(canto(centro), t == DadosShopping::BOLICHE); }
+  if (treinando() == 2) { const Vector3 p = pl.position(); const float a = pl.heading, f = erguendo() ? 0.12f : 0.24f; DrawMesh(barra, mat, MatrixMultiply(MatrixRotateY(a), MatrixTranslate(p.x + std::sin(a) * f, p.y + (erguendo() ? 1.98f : 0.86f), p.z + std::cos(a) * f))); }
   if (pedido == BANDEJA || pedido == COMENDO) { const Vector3 p = pl.position(); const float a = pl.heading; Vector3 q{p.x + std::sin(a) * 0.42f, p.y + 1.08f, p.z + std::cos(a) * 0.42f}; if (pedido == COMENDO) if (const auto *m = gente.lugarPerto(Papel::ASSENTO, p.x, p.z, p.y)) q = {m->x + std::sin(m->yaw) * 0.68f, m->y + 0.765f, m->z + std::cos(m->yaw) * 0.68f}; DrawMesh(bandeja, mat, MatrixMultiply(MatrixRotateY(a), MatrixTranslate(q.x, q.y, q.z))); }
 }
 

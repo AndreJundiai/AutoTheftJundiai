@@ -41,6 +41,7 @@ public:
   static constexpr int N = 38, MAX_POLICE = 4, PATH = 96;
   /** Quantos carros civis no máximo (celular: menos; a polícia e o alvo de missão não contam). */
   int limite = N;
+  const float *frotaAqui = nullptr; // por CarType: quanto cada um aparece mais ou menos nesta região (world/Regioes)
   void init(Physics &phys);
   void unload();
   /** dt do quadro. (px,pz): jogador; (cx,cz,cv): carro do jogador (cv = velocidade, ou -1 a pé); camF: frente da câmera. */
@@ -136,7 +137,7 @@ public:
   void limpar(Physics &phys, float px, float pz, float r) { for (int i = 0; i < N; ++i) if (act[i] && !cop[i] && !alvo[i] && !cena[i] && std::hypot(x[i] - px, z[i] - pz) < r) despawn(phys, i); }
   void liberar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) { cena[i] = false; persegue[i] = -1; despawn(phys, i); } }
   /** Zonas de lentidão (trânsito, alagamento, acidente): quem passa a até `raio` m anda no máximo a `vmax` m/s. */
-  static constexpr int MAX_ZONAS = 8;
+  static constexpr int MAX_ZONAS = 9, ZONA_EVENTO = 8; // as 8 primeiras são das notícias; a última, dos eventos de rua
   void zona(int k, float x, float z, float raio, float vmax) { if (k >= 0 && k < MAX_ZONAS) { zx[k] = x; zz[k] = z; zr[k] = raio; zv[k] = vmax; } }
   void semZona(int k) { if (k >= 0 && k < MAX_ZONAS) zr[k] = 0; }
   /** Tira o carro i do trânsito (ele vira o carro do jogador). */

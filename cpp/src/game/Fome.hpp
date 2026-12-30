@@ -11,7 +11,8 @@ public:
   enum Aviso : int { NADA, COM_FOME, VAZIO };
   static constexpr float PULO = 1.5f; // h: mais que isto num quadro é sono, viagem ou internação
   float nivel = 100;
-  void comer(float quanto) { nivel = std::clamp(nivel + quanto, 0.f, 100.f); if (nivel > aj.aviso) dito = NADA; else if (nivel > 0) dito = COM_FOME; }
+  float sobra = 0; // comida além de cheio (Evolucao lê e zera)
+  void comer(float quanto) { if (nivel + quanto > 100.f) sobra += nivel + quanto - 100.f; nivel = std::clamp(nivel + quanto, 0.f, 100.f); if (nivel > aj.aviso) dito = NADA; else if (nivel > 0) dito = COM_FOME; }
   /** `relogio`: horas de jogo desde o começo. Devolve o aviso a dar neste quadro. */
   Aviso passar(float relogio, float &vida) {
     const float h = relogio - antes; antes = relogio; if (h <= 0 || h > 1e4f) return NADA; // relógio mexido para trás (fuso) ou primeira vez

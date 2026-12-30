@@ -67,6 +67,7 @@ public:
   void suavizar(float k);
   float heading = 0, speed = 0;
   bool visible = true;
+  float largo = 1.f; // corpo mais magro ou mais cheio (game/Evolucao)
   float piso = 0; // altura da calçada/rua desenhada sobre o relevo onde ele pisa (só visual, suavizada pelo laço)
   AjustePe ajuste;
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */

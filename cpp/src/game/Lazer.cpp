@@ -36,11 +36,11 @@ void Lazer::criar(const Shader &mundo) {
 void Lazer::descarregar() { for (Mesh *m : {&trave, &bola, &boia, &peixe[0], &peixe[1], &peixe[2], &peixe[3], &peixe[4]}) { if (m->vertexCount) UnloadMesh(*m); *m = Mesh{}; } }
 
 // ---------------------------------------------------------------- lugar do gol: o primeiro retângulo livre do gramado, da praça para fora
-bool Lazer::cabe(const Streamer &m, const ParqueInfo &p, float x, float z, float dx, float dz) const {
-  const float ex = dz, ez = -dx, meio = (FRENTE - ATRAS) * 0.5f; if (std::hypot(x + dx * meio - p.pracaX, z + dz * meio - p.pracaZ) < 16.f) return false; const float h0 = m.height(x, z);
-  for (int i = 0; i <= 6; ++i) for (int k = -2; k <= 2; ++k) { const float v = -ATRAS + (FRENTE + ATRAS) * float(i) / 6.f, u = LARGO * float(k) * 0.5f, a = x + dx * v + ex * u, b = z + dz * v + ez * u; if (!p.dentro(a, b) || m.naAgua(a, b) || std::fabs(m.height(a, b) - h0) > 0.75f) return false; }
+bool Lazer::cabe(const Streamer &m, const ParqueInfo &p, float x, float z, float dx, float dz, float largo, float atras, float frente) {
+  const float ex = dz, ez = -dx, meio = (frente - atras) * 0.5f; if (std::hypot(x + dx * meio - p.pracaX, z + dz * meio - p.pracaZ) < 16.f) return false; const float h0 = m.height(x, z);
+  for (int i = 0; i <= 6; ++i) for (int k = -2; k <= 2; ++k) { const float v = -atras + (frente + atras) * float(i) / 6.f, u = largo * float(k) * 0.5f, a = x + dx * v + ex * u, b = z + dz * v + ez * u; if (!p.dentro(a, b) || m.naAgua(a, b) || std::fabs(m.height(a, b) - h0) > 0.75f) return false; }
   const auto corta = [&](float ax, float az, float bx2, float bz2, float folga) { // segmento contra o retângulo do jogo (recorte de Liang e Barsky)
-    const float au = (ax - x) * ex + (az - z) * ez, av = (ax - x) * dx + (az - z) * dz, du = (bx2 - ax) * ex + (bz2 - az) * ez, dv = (bx2 - ax) * dx + (bz2 - az) * dz; float a = 0, b = 1; const float q[4][2] = {{-du, au + LARGO + folga}, {du, LARGO + folga - au}, {-dv, av + ATRAS + folga}, {dv, FRENTE + folga - av}};
+    const float au = (ax - x) * ex + (az - z) * ez, av = (ax - x) * dx + (az - z) * dz, du = (bx2 - ax) * ex + (bz2 - az) * ez, dv = (bx2 - ax) * dx + (bz2 - az) * dz; float a = 0, b = 1; const float q[4][2] = {{-du, au + largo + folga}, {du, largo + folga - au}, {-dv, av + atras + folga}, {dv, frente + folga - av}};
     for (const auto &w : q) { if (std::fabs(w[0]) < 1e-6f) { if (w[1] < 0) return false; } else if (w[0] < 0) a = std::max(a, w[1] / w[0]); else b = std::min(b, w[1] / w[0]); } return a <= b; };
   bool livre = true; for (int i = 0; livre && i < p.nPista; ++i) { const Vector2 a = p.pista[i], b = p.pista[(i + 1) % p.nPista]; livre = !corta(a.x, a.y, b.x, b.y, 1.6f); } if (!livre) return false;
   m.forEachBarreira([&](const Vector4 &b) { if (livre && corta(b.x, b.y, b.z, b.w, 0.4f)) livre = false; }); if (!livre) return false; m.forEachTronco([&](const Vector3 &q) { if (livre && corta(q.x, q.z, q.x, q.z, q.y + 0.6f)) livre = false; });
@@ -51,7 +51,7 @@ void Lazer::procurar(const Streamer &m, Vector3 p) {
   if (!q) { if (temGol && std::hypot(golX - p.x, golZ - p.z) > 500.f) { temGol = false; parqueX = 1e9f; } return; } if (std::fabs(q->cx - parqueX) + std::fabs(q->cz - parqueZ) > 0.5f) { parqueX = q->cx; parqueZ = q->cz; busca = 0; temGol = false; } if (temGol || busca < 0 || m.pending() > 0) return;
   for (int n = 0; n < 3; ++n) { // anéis de 7 em 7 m em volta da praça, 16 posições por anel, 4 rumos por posição
     const int anel = busca / (16 * RUMOS) + 2, k = busca / RUMOS % 16, r = busca % RUMOS; ++busca; if (anel >= VOLTAS + 2) { busca = -1; return; } const float a = 0.3926991f * float(k), x = q->pracaX + std::cos(a) * 7.f * float(anel), z = q->pracaZ + std::sin(a) * 7.f * float(anel), b = 1.5707963f * float(r) + 0.4f;
-    if (cabe(m, *q, x, z, std::sin(b), std::cos(b))) { golX = x; golZ = z; gdx = std::sin(b); gdz = std::cos(b); temGol = true; return; } }
+    if (cabe(m, *q, x, z, std::sin(b), std::cos(b), LARGO, ATRAS, FRENTE)) { golX = x; golZ = z; gdx = std::sin(b); gdz = std::cos(b); temGol = true; return; } }
 }
 
 // ---------------------------------------------------------------- jogo

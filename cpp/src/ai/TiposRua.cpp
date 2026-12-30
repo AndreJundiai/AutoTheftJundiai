@@ -35,10 +35,10 @@ bool TiposRua::carregar(const std::string &caminho, const Multidao &md) {
 int TiposRua::sortear(float hora, const std::array<int, MAX> &na, float sorte) const {
   if (soEste && quantos > 0) return 0;
   if (sorte >= PARTE) return -1;
-  int soma = 0;
+  float soma = 0;
   const auto vale = [&](int t) { return tipos[std::size_t(t)].naHora(hora) && na[std::size_t(t)] < tipos[std::size_t(t)].maximo; };
-  for (int t = 0; t < quantos; ++t) if (vale(t)) soma += tipos[std::size_t(t)].peso;
-  int k = int(sorte / PARTE * float(soma));
-  for (int t = 0; t < quantos; ++t) if (vale(t) && (k -= tipos[std::size_t(t)].peso) < 0) return t;
+  for (int t = 0; t < quantos; ++t) if (vale(t)) soma += float(tipos[std::size_t(t)].peso) * aqui[std::size_t(t)];
+  float k = sorte / PARTE * soma;
+  for (int t = 0; t < quantos; ++t) if (vale(t) && (k -= float(tipos[std::size_t(t)].peso) * aqui[std::size_t(t)]) < 0) return t;
   return -1;
 }

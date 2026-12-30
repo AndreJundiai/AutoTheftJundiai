@@ -6,6 +6,7 @@
 #include "rlgl.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -509,7 +510,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   }
   for (int b = 0; b < OSSOS; ++b) matrizes[b] = daPose(rot[b], pos[b], rep[b].translation);
   auxiliares(rep);
-  const Matrix tam = MatrixScale(escala[t], escala[t], escala[t]);
+  const float lg = std::exchange(largura, 1.f); const Matrix tam = MatrixScale(escala[t] * lg, escala[t], escala[t] * lg);
   // no banco, o quadril da pose vai exatamente para a origem do assento (vale para qualquer altura de pessoa)
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
                                : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));

@@ -48,7 +48,7 @@ public:
   // o jogo lê e limpa. pedeLevar: escurece um instante e chama `chegar` (elevador, ou o guarda levando à porta)
   bool pedeLevar = false, pedeRoupa = false; int estrela = 0; void chegar(Vivo &v);
   /** Atividade paga (karaokê, esteira, barbeiro…): o corpo fica preso ao lugar dela até acabar; andar interrompe. */
-  struct Fazendo { float falta = 0, fala = 0, passo = 0; int tipo = 0; DadosShopping::Item item; Vector3 volta{}; } faz; bool fazendo() const { return faz.falta > 0; } int feitas = 0;
+  struct Fazendo { float falta = 0, fala = 0, passo = 0; int tipo = 0; DadosShopping::Item item; Vector3 volta{}; } faz; bool fazendo() const { return faz.falta > 0; } int feitas = 0; int treinou = 0; /* acabou o treino: 1 fôlego, 2 força (o laço lê e zera) */ bool erguendo() const { return std::fmod(faz.passo, 2.f) > 0.5f && std::fmod(faz.passo, 2.f) < 1.5f; } /* no ritmo da bolinha (Treino) */ int treinando() const { return faz.falta > 0 ? faz.item.treino : 0; }
   bool dentro = false, ativo = false, sentado = false, coroa = false; int centro = 1, andar = 0, presentes = 0; float rapido = 0 /* s correndo mais */, perfume = 0 /* min do jogo cheirando bem */;
   // para os testes
   int pedido = SEM, nivel = 0 /* 0 tranquilo, 1 avisado, 2 acompanhado, 3 expulso */, vendas = 0, visitas = 0;
@@ -62,7 +62,7 @@ private:
   struct Barreira { JPH::BodyID corpo; bool fechada = false; float x = 0, y = 0, z = 0, abre = 0, desce = 0, disse = 0; }; std::array<Barreira, 2> barreira, descida; /* grade da porta e a da escada, na garagem */ int qPatio = 1, procura = 0 /* estrelas */;
   std::array<std::uint8_t, Salas::N> rumo{}; std::array<float, Salas::N> fica{};
   float correndo = 0, calmo = 0, tPedido = 0, tFala = 4, tSom = 25, tChega = 0, tProvoca = 9, tGuarda = 0, tempo = 0, comeu = 0, vidaComida = 0, fechou = 0; int senha = 41, escolhas[3]{}, passo = 0, diaRaspou = -1, diaVisto = -1; unsigned rng = 9176; int vez = 0;
-  Mesh degraus{}, bandeja{}, folha{}, grade{}, cortina{}; Material mat{}; Tocador musica, voz; std::string pasta; Vector3 destinoP{}; float destinoYaw = 0;
+  Mesh degraus{}, bandeja{}, barra{} /* de pesos */, folha{}, grade{}, cortina{}; Material mat{}; Tocador musica, voz; std::string pasta; Vector3 destinoP{}; float destinoYaw = 0;
   Brincadeiras::Lugar canto(int q) const { const Lugar &l = lugar[std::size_t(q)]; return {l.ok, l.f, l.y}; } Festas::Lugar vao(int q) const { const Lugar &l = lugar[std::size_t(q)]; return {l.ok, l.f, l.y}; } bool temJogo(int q, int tipo) const;
   unsigned sorte() { rng = rng * 1664525u + 1013904223u; return rng >> 8; } float acaso() { return float(sorte() % 1000u) * 0.001f; }
   bool barrado(int q, const Vivo &v, int estrelas, char *b, std::size_t n) const; void portas(float dt, Vivo &v, int estrelas); void povoar(int q, Vivo &v, int limite); void encher(Vivo &v, int limite); void sentarEm(const Planta::Posto &g, Vivo &v); bool naSala(int q, const Local &c) const; bool naAlaNova(int q, const Local &c) const; int parte(const Vector3 &p) const { const Local c = local(centro, p); return !naAlaNova(centro, c) ? 0 : centro == 0 && c.v < PlantaShopping::GAL_V1 ? 2 : 1; } /* 0 primeira ala, 1 ala nova, 2 galeria */ void despovoar(); void entrou(Vivo &v); void saiu(Vivo &v); void sentar(Vivo &v); void levantar(Vivo &v);

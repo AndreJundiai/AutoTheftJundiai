@@ -11,8 +11,8 @@ class RoadGraph; class Traffic;
  */
 class Celular {
 public:
-  enum Tela : int { INICIO, MAPA, CONTATOS, BANCO, CAMERA, MENSAGENS, EMERGENCIA, AGENDA, NEGOCIOS, IMOVEIS, TRABALHOS, CORRIDA, N_TELAS, CLAUDIO /* só o ícone: abre o notebook */ };
-  enum Acao : int { NADA, FECHOU, GPS /* valor: destino */, GPS_CASA /* valor: qual anúncio */, GPS_LIMPA, GUIA, PAGAR /* valor: R$ */, FOTO, SELFIE, BAIXAR, AMBULANCIA, POLICIA, LIGAR /* valor: contato */, NEGOCIO /* valor: qual; compra ou recolhe */, CARRO /* a garagem extra traz o carro */, TRABALHO /* valor: qual começa; -1 encerra */, PEDIR_CARRO /* valor: destino */, LARGAR_CARRO /* cancela, ou desce antes */, NOTEBOOK /* profissão de programador */, ABRIR /* valor: tela (tratado aqui) */ };
+  enum Tela : int { INICIO, MAPA, CONTATOS, BANCO, CAMERA, MENSAGENS, EMERGENCIA, AGENDA, NEGOCIOS, IMOVEIS, TRABALHOS, CORRIDA, EVOLUCAO, N_TELAS, CLAUDIO /* só o ícone: abre o notebook */ };
+  enum Acao : int { NADA, FECHOU, GPS /* valor: destino */, GPS_CASA /* valor: qual anúncio */, GPS_LUGAR /* valor: lugar do Guia */, GPS_LIMPA, GUIA, PAGAR /* valor: R$ */, FOTO, SELFIE, BAIXAR, AMBULANCIA, POLICIA, LIGAR /* valor: contato */, NEGOCIO /* valor: qual; compra ou recolhe */, CARRO /* a garagem extra traz o carro */, TRABALHO /* valor: qual começa; -1 encerra */, PEDIR_CARRO /* valor: destino */, LARGAR_CARRO /* cancela, ou desce antes */, NOTEBOOK /* profissão de programador */, ABRIR /* valor: tela (tratado aqui) */ };
   enum Faz : int { CONVERSA, TAXI, GUINCHO };
   struct Destino { const char *nome; float x, z, preco = 0; /* R$ da corrida */ };
   static constexpr int DESTINOS = 11, MAX_NEGOCIOS = 8, MAX_CASAS = 10, MAX_TRABALHOS = 8;
@@ -20,6 +20,8 @@ public:
   struct Negocio { const char *nome = "", *falta = "" /* missão que libera; "" = liberado */; float preco = 0, renda = 0, caixa = 0; bool dono = false; };
   struct Trabalho { const char *nome = "", *falta = "" /* missão que libera; "" = liberado */; char texto[120] = "", marca[28] = ""; };
   struct Dados {
+    std::array<int, 5> evolucao{}; const char *corpo = "";
+    struct Cachos { const char *nome = ""; int guia = -1, faltam = 0; }; std::array<Cachos, 24> cachos{}; int nCachos = 0, totalCachos = 0; // coleção (game/Colecao)
     float dinheiro = 0, divida = 0, hospital = 0, vida = 100, hora = 12; int dia = 1, procurado = 0;
     const char *missao = "", *objetivo = "", *passagem = "", *voo = "", *culto[3] = {"", "", ""}, *proximoCulto = "", *casa = ""; bool cenaEmergencia = false;
     std::array<Negocio, MAX_NEGOCIOS> negocio{}; int nNegocios = 0, diasGuardados = 0; bool temGaragem = false;
@@ -45,7 +47,7 @@ public:
   int linhas() const { return n; } // teste
   bool tem(int acao) const { for (int k = 0; k < n; ++k) if (lin[std::size_t(k)].acao == acao && lin[std::size_t(k)].ativo) return true; return false; }
 private:
-  static constexpr int MAX = 24, MSG = 10, EXT = 6;
+  static constexpr int MAX = 40, MSG = 10, EXT = 6;
   struct Linha { int acao = 0, valor = 0; bool ativo = true; Color c{}; char a[72] = "", b[220] = "", d[28] = ""; Rectangle r{}; float h = 0; };
   std::array<Linha, MAX> lin{}; int n = 0, foco = -1; float rola = 0, rola0 = 0, y0 = 0, arrasto = 0, alto = 0, visivel = 1; bool apertou = false; Rectangle corpo{}, rVolta{}, rFecha{}, area{};
   struct Msg { char de[28] = "", txt[200] = ""; int dia = 0, min = 0; bool nova = false; }; std::array<Msg, MSG> msg{}; int nMsg = 0;

@@ -10,8 +10,8 @@
 struct DadosShopping {
   enum Tipo : int { MERCADO, FARMACIA, MOVEIS, ROUPA, SERVICO, DOCE, ESPORTE, LANCHE, RESTAURANTE, ACADEMIA, CINEMA, BOLICHE, JOIA, ESCADA /* a loja é a escada da garagem */, FLIPERAMA, GALERIA /* a loja é a passagem para a ala nova */, LIVRARIA, BARBEARIA, KARAOKE, MASSAGEM, FOTO, SINUCA, DANCA, N_TIPOS };
   static constexpr int POR_ALA = 12, VAGAS = 2 * POR_ALA; // por andar, em cada ala: 0 a 5 no fundo, 6 a 8 na frente à esquerda, 9 a 11 na frente à direita; de 12 em diante, a ala nova
-  struct Item { std::string nome, mimo, cartaz /* nome e preço, para o painel da loja */; float preco = 0, vida = 0, rapido = 0, perfume = 0 /* min do jogo */; float tempo = 0 /* s que a atividade dura (0 = é uma compra) */; int faz = 0 /* Atividade */; int presente = 0, fichas = 0 /* do Quentura Park */, partidas = 0 /* de boliche */; bool roupa = false, coroa = false, montar = false, raspadinha = false, alarme = false, divide = false; };
-  enum Atividade : int { SENTA, CORRE, CANTA, DANCA_, JOGA, POSA, N_ATIVIDADES }; // o que o jogador faz com o corpo enquanto ela dura
+  struct Item { int treino = 0; /* academia: 1 fôlego, 2 força (game/Evolucao) */ std::string nome, mimo, cartaz /* nome e preço, para o painel da loja */; float preco = 0, vida = 0, rapido = 0, perfume = 0 /* min do jogo */; float tempo = 0 /* s que a atividade dura (0 = é uma compra) */; int faz = 0 /* Atividade */; int presente = 0, fichas = 0 /* do Quentura Park */, partidas = 0 /* de boliche */; bool roupa = false, coroa = false, montar = false, raspadinha = false, alarme = false, divide = false; };
+  enum Atividade : int { SENTA, CORRE, CANTA, DANCA_, JOGA, POSA, PESOS, N_ATIVIDADES }; // o que o jogador faz com o corpo enquanto ela dura
   struct Loja { std::string id, nome, fala, provoca, simbolo, dica; int tipo = SERVICO, vaga = 0; Color cor = WHITE, cor2 = WHITE; bool aberta = false, bip = false /* fila com bip antes da mesa */; std::vector<Item> itens; std::array<std::vector<std::string>, 3> montar;
     bool comida() const { return tipo == LANCHE || tipo == RESTAURANTE; } };
   struct Andar { std::string nome, letreiro; std::vector<Loja> lojas; };

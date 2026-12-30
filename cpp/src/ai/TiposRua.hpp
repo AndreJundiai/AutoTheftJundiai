@@ -31,6 +31,7 @@ public:
   /** Tipo para quem nasce agora (-1 = pessoa comum). `na[t]`: quantos do tipo t já estão na rua; `sorte` em [0,1). */
   int sortear(float hora, const std::array<int, MAX> &na, float sorte) const;
   const TipoRua &operator[](int t) const { return tipos[std::size_t(t)]; }
+  std::array<float, MAX> aqui = [] { std::array<float, MAX> a{}; a.fill(1.f); return a; }(); // quanto cada tipo aparece mais ou menos nesta região (world/Regioes)
   int n() const { return quantos; }
 private:
   std::array<TipoRua, MAX> tipos{}; int quantos = 0; bool soEste = false;

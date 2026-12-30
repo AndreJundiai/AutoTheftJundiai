@@ -111,6 +111,7 @@ public:
   /** Golpe do jogador (Player::Golpe) em (px,pz) virado para `rumo`: tira vida, derruba, faz desmaiar ou mata. Devolve quem levou, ou -1. */
   /** Área de paz (entrada da igreja): ali ninguém se machuca nem briga. */
   float pazX = 1e9f, pazZ = 0, pazR = 0; bool emPaz(float px, float pz) const { const float a = px - pazX, b = pz - pazZ; return a * a + b * b < pazR * pazR; }
+  float forcaJogador = 1.f; // game/Evolucao
   int golpear(float px, float pz, float rumo, int golpe, const Terrain &ter, Wanted &w, EventBus<> &bus);
   /** Onda de choque em `c`: quem está perto e sem parede no meio é jogado (corpo solto) e se fere; morador da história só foge. Devolve quantos caíram. */
   int abalar(const Physics &phys, const Terrain &ter, Vector3 c, float raio, float forca, float dano, bool jogador, Wanted &w, EventBus<> &bus);

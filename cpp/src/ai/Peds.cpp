@@ -784,7 +784,7 @@ int Peds::golpear(float px, float pz, float rumoJ, int golpe, const Terrain &ter
   const int b = naMira(px, pz, rumoJ, golpe == 3 ? 1.65f : 1.4f, 0.5f); // o chute alcança mais; 60 graus para cada lado
   if (b < 0 || emPaz(px, pz) || emPaz(x[b], z[b])) return -1;
   const auto q = std::size_t(golpe); const float paraMim = std::atan2(px - x[b], pz - z[b]), sx = std::sin(rumoJ), sz = std::cos(rumoJ);
-  const bool primeira = vida[b] >= 100.f, morreu = ferir(b, ajuste.dano[q]);
+  const bool primeira = vida[b] >= 100.f, morreu = ferir(b, ajuste.dano[q] * forcaJogador);
   const bool apagou = !morreu && golpe != 4 && vida[b] <= ajuste.desmaiaAbaixo && (guiado[b] || frand() < ajuste.chanceDesmaio);
   const bool encara = !guiado[b] && jeito(b) == REVIDA && vida[b] > ajuste.desisteCom;
   bus.push({Ev::Golpe, float(golpe), float(b)});

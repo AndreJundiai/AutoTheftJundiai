@@ -1,4 +1,5 @@
 #pragma once
+#include "game/Evolucao.hpp"
 #include "ai/Traffic.hpp"
 #include "core/Entrada.hpp"
 #include "game/CentroCompras.hpp"
@@ -13,6 +14,7 @@
  * elevador, balcão e mesa; os guardas avisam, põem para fora e a porta fica fechada. Fotos: shopping-*.png.
  */
 struct RoteiroShopping {
+  const Treino *treino = nullptr; const Evolucao *evolui = nullptr;
   bool ligado = false, fim = false, pronta = false, celular = false /* faz de conta que o celular está aceso */; int escolha = 0; char foto[40] = ""; const char *qual = "";
   void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; Q = !std::strcmp(qual, "aqui") || !std::strcmp(qual, "andares") || !std::strcmp(qual, "garagem") || !std::strcmp(qual, "fichas") ? 0 : 1; }
   struct Garagem { Vehicle *const *cars; EnterExit &ee; EventBus<> &bus; Traffic &transito; };
@@ -76,6 +78,7 @@ struct RoteiroShopping {
   }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }
 private:
+  std::array<float, Evolucao::N> xpAntes{}; int certas = 0;
   /** Cinema: cordão, bilheteria, pipoca, poltrona, filme com pausa e volta, celular aceso e o prêmio do fim. */
   template <class A, class B, class C_, class D, class F> void cinema(FrameInput &in, Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, A &&E, B &&anda, C_ &&leva, D &&ate, F &&loja) {
     SalaCinema &s = c.cine; Cinema &f = s.projetor; const Vector3 p = v.player.position(); const auto q = c.local(Q, p); namespace K = PlantaShopping::Sala; const bool comeco = visto != passo; visto = passo; constexpr float C7 = K::ASSENTO0 + K::ASSENTO * 6.f;
@@ -137,12 +140,13 @@ private:
   }
   /** Ala nova do Míni e o que se faz nela: cantar, jogar, dançar, cortar o cabelo, correr. */
   template <class A, class B, class C_, class D, class F> void atividades(float dt, FrameInput &in, Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, A &&E, B &&anda, C_ &&leva, D &&ate, F &&loja) {
-    constexpr struct { const char *loja, *foto; int op; } O[5] = {{"Goela Solta Karaokê", "karaoke", 1}, {"Taco Torto Sinuca", "sinuca", 1}, {"Dois pra Lá", "danca", 1}, {"Barba, Cabelo & Fofura", "barbearia", 1}, {"Esperto Fit", "esteira", 1}}; (void)l; const auto &o = O[std::size_t(rodada)];
+    constexpr struct { const char *loja, *foto; int op; } O[6] = {{"Goela Solta Karaokê", "karaoke", 1}, {"Taco Torto Sinuca", "sinuca", 1}, {"Dois pra Lá", "danca", 1}, {"Barba, Cabelo & Fofura", "barbearia", 1}, {"Esperto Fit", "esteira", 1}, {"Esperto Fit", "pesos", 2}}; (void)l; const auto &o = O[std::size_t(rodada)];
     switch (passo) {
       case 1: v.hora = 15.f; if (t < 2 * dt) leva(20, 18.5f, 0); if (t > 1.f && anda(42, 18.5f)) { ok(c.dentro && !tela && c.local(int(Q), v.player.position()).u > PlantaShopping::L + 5.f, "passa andando para a ala nova"); fotoDe("ala-mini"); vai(); } break;
-      case 2: if (t < 2 * dt) { v.dinheiro = 300; v.vida = 40; alvo = loja(o.loja, num); ok(num >= 0 && ate(AcaoSala::BALCAO + num, alvo), o.loja); } E(2.5f); if (t > 3.f) { ok(v.painel.aberto() && v.painel.dono == CentroCompras::P_BALCAO, "o balcão mostra o que dá para fazer"); escolha = o.op; antes = v.dinheiro; u0 = float(c.feitas); vai(); } break;
+      case 2: if (t < 2 * dt) { v.dinheiro = 300; v.vida = 40; alvo = loja(o.loja, num); ok(num >= 0 && ate(AcaoSala::BALCAO + num, alvo), o.loja); } E(2.5f); if (t > 3.f) { ok(v.painel.aberto() && v.painel.dono == CentroCompras::P_BALCAO, "o balcão mostra o que dá para fazer"); escolha = o.op; antes = v.dinheiro; u0 = float(c.feitas); xpAntes = evolui->xp; vai(); } break;
       case 3: if (t > 4.f && !medido) { medido = true; ok(c.fazendo() && v.dinheiro < antes, "pagou e está fazendo"); fotoDe(o.foto); }
-        if (medido && float(c.feitas) > u0) { ok(!c.fazendo() && v.vida > 40.f - 0.1f && v.player.clipeForcado < 0, "terminou e voltou a andar"); if (++rodada < 5) passo = 1; else passo = 3; vai(); } break;
+        if (rodada >= 4 && treino->ligado() && std::fabs(treino->bola() - 0.78f) < 0.05f) { in.pressE = true; certas = treino->pontos; } // no ritmo
+        if (medido && float(c.feitas) > u0) { ok(!c.fazendo() && v.vida > 40.f - 0.1f && v.player.clipeForcado < 0, "terminou e voltou a andar"); if (rodada >= 4) { const auto q = std::size_t(rodada == 4 ? Evolucao::FOLEGO : Evolucao::FORCA); std::printf("  %s +%.1f, %d certas\n", Evolucao::NOME[q], double(evolui->xp[q] - xpAntes[q]), certas); ok(certas >= 8 && evolui->xp[q] > xpAntes[q] + 4.f, "treino no ritmo sobe o atributo"); } if (++rodada < 6) passo = 1; else passo = 3; vai(); } break;
       case 4: if (t < 2 * dt) { alvo = loja(O[0].loja, num); ate(AcaoSala::BALCAO + num, alvo); } E(1.f); if (t > 1.5f) { escolha = 1; antes = float(c.feitas); vai(); } break;
       case 5: if (t > 3.f) in.fwd = 1; if (t > 4.f) { ok(!c.fazendo() && float(c.feitas) == antes, "andar interrompe, sem ganhar o efeito"); fim = true; } break;
     }

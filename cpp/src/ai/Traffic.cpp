@@ -49,8 +49,8 @@ CarType Traffic::sortearTipo() {
   static constexpr struct { CarType t; int peso; } FROTA[] = {{CarType::HATCH, 24}, {CarType::SEDAN, 15}, {CarType::SUV, 13}, {CarType::PICAPE, 9}, {CarType::TAXI, 5}, {CarType::ESPORTIVO, 3},
     {CarType::FURGAO, 6}, {CarType::MOTO, 14}, {CarType::ONIBUS, 5}, {CarType::CAMINHAO, 4}, {CarType::AMBULANCIA, 1}, {CarType::VIATURA, 1}};
   static const char *so = std::getenv("ATJ_FROTA"); if (so) return CarType(std::atoi(so) % N_TIPOS_CARRO); // capturas: um tipo só
-  int k = int(frand() * 99.99f);
-  for (const auto &f : FROTA) if ((k -= f.peso) < 0) return f.t;
+  const auto peso = [&](const auto &f) { return float(f.peso) * (frotaAqui ? frotaAqui[std::size_t(f.t)] : 1.f); }; float soma = 0; for (const auto &f : FROTA) soma += peso(f);
+  float k = frand() * 0.9999f * soma; for (const auto &f : FROTA) if ((k -= peso(f)) < 0) return f.t;
   return CarType::HATCH;
 }
 
