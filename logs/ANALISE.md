@@ -1645,3 +1645,10 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Testes:** `bairro_aeroporto` (grátis, não cobra, terceira paga, salvo lembra) e `bairro_rota` (ida em aula, volta com a própria aeronave).
 - **Foto:** `coletados/rodada82-aula-gratis.jpg`.
 - **Bateria completa:** 97 de 97 em 1228.20 sec.
+
+## Rodada 83 — 2026-12-30 — Voo contínuo entre as cidades
+
+- **Pedido:** "O voo continuo entra as cidades nao testa só implementa eu tesroceu jogando".
+- **Mudou:** saiu a cena de viagem da própria aeronave. O jogador fica no comando o tempo todo: a cidade é criada durante o voo, as nuvens fecham, o mundo troca lá dentro e elas abrem com a outra cidade à frente (`Aeroporto::seguirRota`, `chegouNoAr`, `desenharNuvens`). Vale na ida, na volta e na aula.
+- **Cuidados:** nas nuvens a aeronave não bate em nada; pousar, sair ou cair antes delas cancela a rota e devolve o combustível; com polícia atrás as nuvens esperam. Os carros aparecem perto de onde o jogador desce.
+- **Testes:** só compilado (gcc e clang), a pedido do dono, que vai testar jogando. O `bairro_rota` foi adaptado ao voo novo, mas não foi rodado aqui.

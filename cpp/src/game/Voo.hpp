@@ -2,6 +2,7 @@
 #include "core/Entrada.hpp"
 #include "physics/Physics.hpp"
 #include "raylib.h"
+#include <cmath>
 class Streamer;
 /** AJUSTE DO VOO (dados): arcade, com peso. Quer mais fácil? Suba `giro` e baixe `decola`. */
 struct AjusteVoo {
@@ -31,7 +32,11 @@ public:
   void camera(Camera3D &cam, float dt, float olhaYaw, float olhaPitch);
   Matrix matriz() const;
   void desenhar(float luz, float tempo) const;
-  void encerrar() { ativo = auto_ = false; }
+  bool protegido = false; // dentro das nuvens, na troca de cidade: nada em que bater
+  /** Muda de lugar sem o jogador notar: a câmera vai junto. */
+  void levar(Vector3 n) { camP = {camP.x + n.x - p.x, camP.y + n.y - p.y, camP.z + n.z - p.z}; p = n; }
+  void girar(float rumo) { if (std::fabs(rumo - yaw) > 1e-3f) { yaw = rumo; camPosta = false; } }
+  void encerrar() { protegido = false; ativo = auto_ = false; }
   float kmh() const { return vel * 3.6f; }
   bool podeSair() const { return noChao && vel < 2.f; }
 private:

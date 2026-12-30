@@ -43,11 +43,12 @@ Voo::Fim Voo::update(float dt, const FrameInput &in, bool acelera, bool freia, c
   const float novo = !mapa ? 0.f : mapa->ready(p.x, p.z) ? mapa->height(p.x, p.z) : chao; giro += dt * (heli ? 6.f + 26.f * motor : vel > 0.5f || motor > 0.02f ? 9.f + 34.f * motor : 0.f); if (giro > 2000.f * PI) giro -= 2000.f * PI;
   // prédios: nariz, meio e pontas das asas
   const Aeronaves::Medida m = Aeronaves::medida(tipo); const Vector3 f{std::sin(yaw), 0, std::cos(yaw)}, r{-f.z, 0, f.x}; const float vTotal = std::hypot(vel, vy);
-  if (!auto_) for (const float s : {0.f, -0.42f, 0.42f}) {
+  if (!auto_ && !protegido) for (const float s : {0.f, -0.42f, 0.42f}) {
     const Vector3 o = Vector3Add(Vector3Add(antes, Vector3Scale(r, s * m.largura)), {0, m.altura + (s != 0 && tipo == Aeronaves::MONOMOTOR ? 0.7f : 0.f), 0}), d = Vector3Add(Vector3Add(Vector3Subtract(p, antes), Vector3Scale(f, (vel < 0 ? -1.f : 1.f) * (s == 0 ? m.comprimento * 0.45f : 1.2f))), o);
     if (Vector3 q; bateu(o, d, phys, &q)) { if (vTotal > aj.batida) { p = antes; choque = q; parede = true; descida = std::max(0.f, -vy); return CAIU; } p = antes; vel = heli ? -vel * 0.3f : 0; break; }
   }
-  if (heli && vy < 0) { JPH::RayCastResult hr; if (const Vector3 o{p.x, p.y + 1.2f, p.z}; bateu(o, {p.x, p.y - 0.15f, p.z}, phys) && p.y > novo + 0.6f) { p.y = antes.y; if (vy < -aj.pousoForte) { choque = p; parede = true; descida = -vy; return CAIU; } vy = 0; noChao = true; altura = 0; if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; return NADA; } } // pousou num telhado
+  if (protegido) { const float piso = novo + 90.f; if (p.y < piso) p.y = std::min(piso, p.y + 25.f * dt); if (p.y < novo + 20.f) p.y = novo + 20.f; }
+  if (heli && vy < 0 && !protegido) { JPH::RayCastResult hr; if (const Vector3 o{p.x, p.y + 1.2f, p.z}; bateu(o, {p.x, p.y - 0.15f, p.z}, phys) && p.y > novo + 0.6f) { p.y = antes.y; if (vy < -aj.pousoForte) { choque = p; parede = true; descida = -vy; return CAIU; } vy = 0; noChao = true; altura = 0; if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; return NADA; } } // pousou num telhado
   if (noChao && !heli) p.y = novo;
   else if (p.y <= novo) {
     descida = -vy; const bool torto = std::fabs(roll) > 0.5f; p.y = novo; if (!noChao) { if (-vy > aj.pousoForte + (heli ? 1.f : 0.f) || torto) { choque = p; parede = false; return CAIU; } if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; } noChao = true; vy = 0;

@@ -79,14 +79,14 @@ private:
     case 1: in.fwd = 0.6f; if (t < 1.f) break; ok(a.rota, "na aula, a rota para outra cidade já fica livre"); in.camera = true; vai(); break;
     case 2: in.fwd = 0.6f; if (t < 0.3f) break; { const int k = c.tm.acharId("porto-alegre"); ok(a.listaBrasil && k >= 0, "abre a lista das cidades do Brasil"); listaOk = true; indice = k; } vai(); break;
     case 3: if (t < 0.2f) break; if (!c.pn.aberto()) break; ok(true, "confirma a rota"); escolha = 1; vai(); break;
-    case 4: if (a.viajando() && a.voo.auto_ && t > 6.f && !feito) { feito = true; ok(a.voo.tipo == Aeronaves::HELICOPTERO, "a cena é com a própria aeronave"); fotoDe("rota"); break; } if (c.tm.aqui() < 0 || c.tz.ativa() || a.viajando()) break; ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_ && a.voo.altura > 60.f, "chega voando em outra cidade"); ok(a.aula, "a aula continua lá");  a.aula = false; a.liberado = 3; p0 = a.voo.p; vai(); break;
+    case 4: in.fwd = 0.6f; in.handbrake = a.voo.altura < 120.f; escureceu |= c.tz.ativa() || a.voo.auto_ || !a.voo.ativo; if (a.nuvem >= 1.f && !feito) { feito = true; ok(a.voo.tipo == Aeronaves::HELICOPTERO, "atravessa as nuvens na própria aeronave"); fotoDe("rota"); break; } if (c.tm.aqui() < 0 || a.etapaRota != Aeroporto::R_NADA) break; ok(!escureceu, "sem cena nem tela preta, no comando o tempo todo"); ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_ && a.voo.altura > 60.f, "chega voando em outra cidade"); ok(a.aula, "a aula continua lá");  a.aula = false; a.liberado = 3; p0 = a.voo.p; vai(); break;
     case 5: in.fwd = 1; if (t > 6.f && !feito) { feito = true; fotoDe("cidade"); break; } if (t < 10.f) break; std::printf("  andou %.0f m\n", double(Vector3Distance(p0, a.voo.p))); ok(Vector3Distance(p0, a.voo.p) > 150.f && a.voo.ativo, "e pode sobrevoar"); in.camera = true; vai(); break;
     case 6: if (t < 0.4f) break; ok(c.pn.aberto(), "de lá, a rota é para Jundiaí"); escolha = 1; vai(); break;
-    case 7: if (c.tm.aqui() >= 0 || c.tz.ativa() || a.viajando()) break; ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_, "volta voando para Jundiaí"); vai(); break;
+    case 7: in.fwd = 0.6f; in.handbrake = a.voo.altura < 120.f; if (c.tm.aqui() >= 0 || a.etapaRota != Aeroporto::R_NADA) break; ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_, "volta voando para Jundiaí"); vai(); break;
     default: if (t < 4.f) break; ok(a.voo.ativo && std::fabs(p.x) < 15000.f, "e segue no comando"); fim = true; }
   }
 public:
   int indice = -1; bool listaOk = false; // o laço confirma a cidade no lugar do toque
 private:
-  int passo = 0, falhas = 0, not0 = 0, pre = 0; float t = 0, chao = 0, dinheiro0 = 0, divida0 = 0, longeX = 0, longeZ = 0, cx = 0, cz = 0; bool feito = false, bateu = false; PredioAlvo alvoP; Vector3 p0{};
+  int passo = 0, falhas = 0, not0 = 0, pre = 0; float t = 0, chao = 0, dinheiro0 = 0, divida0 = 0, longeX = 0, longeZ = 0, cx = 0, cz = 0; bool feito = false, bateu = false, escureceu = false; PredioAlvo alvoP; Vector3 p0{};
 };

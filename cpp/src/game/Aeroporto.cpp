@@ -37,6 +37,7 @@ bool Aeroporto::carregar(const std::string &json) {
 
 void Aeroporto::criar(const Shader &mundo) {
   mat = LoadMaterialDefault(); mat.shader = mundo; tela = LoadRenderTexture(512, 224); SetTextureFilter(tela.texture, TEXTURE_FILTER_BILINEAR); campo.criar(mundo);
+  { Image im = GenImageGradientRadial(64, 64, 0.f, WHITE, Color{255, 255, 255, 0}); fofo = LoadTextureFromImage(im); UnloadImage(im); SetTextureFilter(fofo, TEXTURE_FILTER_BILINEAR); }
   std::vector<float> cv; std::vector<std::uint32_t> ci; const Moldura f{0, 0, 1, 0, 0, 1};
   { MeshData q; q.param = -1; Obra o{q, cv, ci, f, 0}; const Color claro{226, 230, 233, 255}, azul{36, 84, 138, 255}, vidro{120, 168, 188, 255}, metal{150, 156, 162, 255};
     for (const float s : {-3.f, 3.f}) o.caixa(s, 0.10f, 1.6f, 0.12f, -0.4f, 5.4f, claro); o.caixa(0, 0.10f, 1.4f, 0.12f, 2.15f, 5.4f, claro); o.caixa(0, 0.10f, 1.4f, 0.12f, -0.4f, 0.05f, claro); /* o vão de 2,8 × 2,15 m é vazado */ o.caixa(0, 0.22f, 4.6f, 0.06f, 3.5f, 5.0f, azul); for (const float s : {-1.f, 1.f}) { o.caixa(s * 3.0f, 0.22f, 1.35f, 0.05f, 0.5f, 2.9f, vidro); o.caixa(s * 1.5f, 0.26f, 0.06f, 0.06f, 0, 3.f, metal); }
@@ -44,7 +45,7 @@ void Aeroporto::criar(const Shader &mundo) {
     MeshData w; w.param = -1; Obra b{w, cv, ci, f, 0}; b.caixa(0, 0.38f, 0.69f, 0.02f, 0.05f, 2.2f, vidro); for (const float s : {-0.67f, 0.67f}) b.caixa(s, 0.38f, 0.03f, 0.03f, 0.05f, 2.2f, metal); w.indexar(); folha = w.upload(); }
   for (int k = 0; k < 3; ++k) { MeshData q; q.param = -1; q.mat = Mat::INTERIOR; Obra o{q, cv, ci, f, 0}; o.caixa(0, 0, 0.22f, 0.13f, 0.04f, 0.58f, MALAS[k]); o.caixa(0, 0, 0.225f, 0.02f, 0.05f, 0.57f, escurecer(MALAS[k], 0.6f)); for (const float s : {-0.12f, 0.12f}) o.caixa(s, -0.1f, 0.012f, 0.012f, 0.58f, 0.86f, Color{120, 124, 130, 255}); o.caixa(0, -0.1f, 0.13f, 0.016f, 0.85f, 0.88f, Color{40, 40, 44, 255}); for (const float s : {-0.17f, 0.17f}) o.caixa(s, 0, 0.03f, 0.1f, 0, 0.05f, Color{30, 30, 32, 255}); malinha[k] = q.upload(); }
 }
-void Aeroporto::descarregar(Physics &phys) { campo.descarregar(phys); if (fachada.vertexCount) UnloadMesh(fachada); fachada = Mesh{}; if (folha.vertexCount) UnloadMesh(folha); folha = Mesh{}; for (Mesh &m : malinha) { if (m.vertexCount) UnloadMesh(m); m = Mesh{}; } if (tela.id) UnloadRenderTexture(tela); tela = {}; }
+void Aeroporto::descarregar(Physics &phys) { if (fofo.id) UnloadTexture(fofo); fofo = {}; campo.descarregar(phys); if (fachada.vertexCount) UnloadMesh(fachada); fachada = Mesh{}; if (folha.vertexCount) UnloadMesh(folha); folha = Mesh{}; for (Mesh &m : malinha) { if (m.vertexCount) UnloadMesh(m); m = Mesh{}; } if (tela.id) UnloadRenderTexture(tela); tela = {}; }
 
 // ---------------------------------------------------------------- na rua
 void Aeroporto::achar(float px, float pz, float ancX, float ancZ, const PlacesIndex &idx, const Streamer &mapa, const RoadGraph &g, Physics &phys, Portas &portas) {
@@ -156,22 +157,68 @@ void Aeroporto::balcao(Vivo &v, Mundo &m) {
   for (int i = 0; i < int(destinos.size()) && i < Painel::MAX - 1; ++i) { std::snprintf(t, sizeof t, "%s · R$ %.0f", destinos[std::size_t(i)].nome.c_str(), double(destinos[std::size_t(i)].preco)); v.painel.botao(i + 1, t, v.dinheiro >= destinos[std::size_t(i)].preco); }
 }
 float Aeroporto::combustivel(int c) const { return tm->gratis(c) ? 0.f : std::round(tm->preco(c) * 0.4f / 5.f) * 5.f; }
-bool Aeroporto::podeRota(const Vivo &v, const Mundo &m) const { return voo.ativo && !voo.auto_ && !voo.noChao && voo.altura > 60.f && !emprestado && trabalho == SEM && viagem == V_NADA && m.w.level == 0 && tm && tm->temCidades() && !v.trans.ativa(); }
+bool Aeroporto::podeRota(const Vivo &v, const Mundo &m) const { return voo.ativo && !voo.auto_ && !voo.noChao && voo.altura > 60.f && !emprestado && trabalho == SEM && viagem == V_NADA && etapaRota == R_NADA && m.w.level == 0 && tm && tm->temCidades() && !v.trans.ativa(); }
 void Aeroporto::pedirRota(Vivo &v, Mundo &m) {
-  if (!voo.ativo || voo.auto_ || v.trans.ativa()) return; if (!podeRota(v, m)) { v.avisar(voo.altura <= 60.f || voo.noChao ? "Suba acima de 60 metros para pedir outra rota." : "Torre: \"Agora não. Termine o que está fazendo.\"", 4.f); return; }
+  if (!voo.ativo || voo.auto_ || v.trans.ativa()) return; if (!podeRota(v, m)) { v.avisar(etapaRota != R_NADA ? "Torre: \"Você já está em rota. Siga em frente.\"" : voo.altura <= 60.f || voo.noChao ? "Suba acima de 60 metros para pedir outra rota." : "Torre: \"Agora não. Termine o que está fazendo.\"", 4.f); return; }
   if (!foraDeCasa) { pedeLista = listaBrasil = true; return; }
   char b[160]; const float p = combustivel(TravelManager::JUNDIAI); std::snprintf(b, sizeof b, "%.0f km de volta. Combustível: %s", double(tm->km(TravelManager::JUNDIAI)), p > 0 ? TextFormat("R$ %.0f. Você tem R$ %.0f.", double(p), double(v.dinheiro)) : "GRÁTIS."); querIr = TravelManager::JUNDIAI; v.painel.abrir(P_ROTA, "Voltar para Jundiaí", b); v.painel.botao(1, "Voar para Jundiaí", v.dinheiro >= p);
 }
 void Aeroporto::partir(int cidade, Vivo &v, Mundo &m) {
   if (!voo.ativo || voo.auto_ || v.trans.ativa()) return; if (cidade >= 0 && tm->naMemoria()) { v.avisar("Torre: \"Espaço aéreo ocupado. Peça de novo em um instante.\"", 4.f); return; }
   const float p = combustivel(cidade); if (p > 0 && !tira(v, p)) { v.avisar("Falta dinheiro para o combustível.", 3.5f); return; }
-  tm->comprar(cidade); tm->embarcou(m.idx.projecao(), p); destino = -1; falou = 0; propria = true; tipoRota = voo.tipo; corRota = voo.cor; ondeRota = voo.p; yawRota = voo.yaw; viagem = V_CENA;
-  v.trans.iniciar(Transicao::VIAGEM, "NOVA ROTA", 0.9f, 1.4f); std::snprintf(v.trans.texto, sizeof v.trans.texto, "%s\n%.0f km pela frente.", tm->nomeDe(cidade), double(tm->km(cidade)));
+  tm->comprar(cidade); tm->embarcou(m.idx.projecao(), p); etapaRota = R_CAMINHO; tRota = 0; char b[150];
+  std::snprintf(b, sizeof b, "Torre: \"Rota aprovada para %s, %.0f km. Siga em frente, o comando é seu.\"", tm->nomeDe(cidade), double(tm->km(cidade))); v.avisar(b, 6.f);
+}
+void Aeroporto::relogio(float horas, Vivo &v) const { v.hora += horas; while (v.hora >= 24.f) { v.hora -= 24.f; ++v.dia; } while (v.hora < 0.f) { v.hora += 24.f; --v.dia; } }
+void Aeroporto::largarRota(Vivo &v, const char *porque) {
+  if (tm->voando() != TravelManager::NENHUMA) { v.dinheiro += tm->cancelou(); if (porque) v.avisar(porque, 6.f); }
+  etapaRota = R_NADA; nuvem = 0; noLugar = voo.protegido = false; // `trocaNoAr` fica: se já chegou, o mundo precisa trocar
+}
+void Aeroporto::seguirRota(float dt, Vivo &v, Mundo &m) {
+  constexpr float ENTRA = 3.5f, SAI = 4.5f, ESPERA = 90.f; // s: as nuvens fecham · abrem · o máximo lá dentro
+  tRota += dt; voo.protegido = nasNuvens();
+  switch (etapaRota) {
+  case R_CAMINHO:
+    if (!tm->destinoPronto() && tRota > 2.f * tm->config.vooMaximoS) { largarRota(v, "Torre: \"O tempo fechou no caminho. Rota cancelada, combustível devolvido.\""); return; }
+    if (tm->destinoPronto() && tRota > tm->config.vooMinimoS && !voo.noChao && voo.altura > 60.f && m.w.level == 0 && !emprestado && !v.painel.aberto() && !v.trans.ativa()) { etapaRota = R_ENTRANDO; tRota = 0; v.avisar("Torre: \"Nuvens à frente. Mantenha o rumo.\"", 4.f); }
+    break;
+  case R_ENTRANDO:
+    if ((nuvem = std::min(1.f, nuvem + dt / ENTRA)) < 1.f || trocaNoAr || v.trans.ativa()) break;
+    { const int c = tm->voando(); relogio(tm->horas(c) + tm->fusoAte(c), v); tm->chegou(); trocaNoAr = true; ++viagens; v.salvar = true; } break; // o laço troca o mundo e chama `chegouNoAr`
+  case R_DENTRO: { // parado no lugar até o chão de lá existir: em volta só há nuvem passando
+    voo.levar({ancoraX, voo.p.y, ancoraZ}); const bool pronto = !m.mapa || m.mapa->ready(ancoraX, ancoraZ);
+    if (pronto && !noLugar) { noLugar = true; tRota = 0; voo.levar({ancoraX, (m.mapa ? m.mapa->height(ancoraX, ancoraZ) : 0.f) + 190.f, ancoraZ}); }
+    if (tRota > ESPERA || (noLugar && tRota > 2.f && (tRota > 25.f || !m.mapa || m.mapa->pending() == 0))) { char b[150]; std::snprintf(b, sizeof b, "%s à vista! São %02d:%02d, hora local. O aeroporto está à frente.", tm->nomeDe(tm->aqui()), int(v.hora), int(v.hora * 60.f) % 60); v.avisar(b, 7.f); etapaRota = R_SAINDO; tRota = 0; }
+    break; }
+  case R_SAINDO: if ((nuvem = std::max(0.f, nuvem - dt / SAI)) <= 0) { etapaRota = R_NADA; noLugar = false; } break;
+  default: break;
+  }
+}
+void Aeroporto::chegouNoAr(float x, float z, Vivo &v) {
+  constexpr float ANTES = 1500.f, FOLGA = 250.f; float rumo = voo.yaw; // mantém o rumo dele; se sair do mapa de lá, o primeiro rumo que cabe
+  for (int k = 0; k < 8; ++k) { const float r = voo.yaw + PI * 0.25f * float(k); if (std::hypot(x - std::sin(r) * ANTES - voo.centro.x, z - std::cos(r) * ANTES - voo.centro.y) < voo.limite - FOLGA) { rumo = r; break; } }
+  ancoraX = x - std::sin(rumo) * ANTES; ancoraZ = z - std::cos(rumo) * ANTES; voo.levar({ancoraX, voo.p.y, ancoraZ}); voo.girar(rumo); voo.pousos = voo.decolagens = 0;
+  v.player.teleport(JPH::RVec3(voo.p.x, voo.p.y + 0.6f, voo.p.z)); etapaRota = R_DENTRO; noLugar = false; tRota = 0; nuvem = 1.f;
+}
+void Aeroporto::desenharNuvens(const Camera3D &cam, Vector3 h, float noite, float t) const {
+  if (nuvem <= 0 || !voo.ativo || !fofo.id) return;
+  const float luz = 0.10f + 0.80f * (1.f - noite); const auto canal = [&](float q, float mais) { return (unsigned char)(255.f * std::clamp(q * 0.45f + luz * 0.55f + mais, 0.f, 1.f)); };
+  const auto cor = [&](float mais, float a) { return Color{canal(h.x, mais), canal(h.y, mais), canal(h.z, mais), (unsigned char)(255.f * std::clamp(a, 0.f, 1.f))}; };
+  const Vector3 f = Vector3Normalize(Vector3Subtract(cam.target, cam.position)), d = Vector3Normalize(Vector3CrossProduct(f, cam.up)), c = Vector3CrossProduct(d, f);
+  const auto em = [&](float lado, float alto, float fundo) { return Vector3Add(cam.position, Vector3Add(Vector3Scale(f, fundo), Vector3Add(Vector3Scale(d, lado), Vector3Scale(c, alto)))); };
+  constexpr int N = 30; constexpr float FUNDO = 95.f, MEIO = 17.f; const float corre = t * std::max(14.f, std::fabs(voo.vel)) * 0.9f; // elas passam na velocidade dele
+  const auto flocos = [&](bool perto) { for (int i = 0; i < N; ++i) { const float s1 = std::fmod(float(i) * 0.6180340f, 1.f), s2 = std::fmod(float(i) * 0.7548777f, 1.f), z = FUNDO - std::fmod(corre + s1 * FUNDO, FUNDO); if ((z < MEIO) != perto) continue;
+      const float r = 6.f + 26.f * s2, g = float(i) * 2.3999632f, a = std::min(1.f, (FUNDO - z) / 30.f) * std::min(1.f, z / 10.f) * (perto ? 0.35f : 0.6f); DrawBillboard(cam, fofo, em(std::cos(g) * r, std::sin(g) * r * 0.7f, z + 0.5f), 16.f + 14.f * s1, cor(0.10f * s2 - 0.02f, a * nuvem)); } };
+  rlDrawRenderBatchActive(); rlDisableDepthTest(); rlDisableDepthMask(); rlDisableBackfaceCulling();
+  { const Color q = cor(0, nuvem * nuvem * (3.f - 2.f * nuvem)); const float L = 90.f; const Vector3 a = em(-L, -L, 20.f), b = em(L, -L, 20.f), e = em(L, L, 20.f), g = em(-L, L, 20.f); DrawTriangle3D(a, b, e, q); DrawTriangle3D(a, e, g, q); }
+  flocos(false); rlDrawRenderBatchActive(); rlEnableDepthMask(); rlEnableDepthTest(); rlEnableBackfaceCulling();
+  voo.desenhar(std::max(noite, 0.15f), t);
+  rlDrawRenderBatchActive(); rlDisableDepthTest(); rlDisableDepthMask(); rlDisableBackfaceCulling(); flocos(true); rlDrawRenderBatchActive(); rlEnableDepthMask(); rlEnableDepthTest(); rlEnableBackfaceCulling();
 }
 void Aeroporto::confirmar(int cidade, Vivo &v) {
   querIr = cidade;
   if (listaBrasil) { listaBrasil = false; const CityRecipe &r = tm->receita(cidade); const float p = combustivel(cidade); char b[260], q[80]; if (p > 0) std::snprintf(q, sizeof q, "Combustível: R$ %.0f. Você tem R$ %.0f.", double(p), double(v.dinheiro)); else std::snprintf(q, sizeof q, "GRÁTIS, ida e volta: é a sua primeira viagem.");
-    std::snprintf(b, sizeof b, "%s. %.0f km na sua aeronave.\n%s\nVocê chega voando, perto do aeroporto de lá.", r.estado.c_str(), double(tm->km(cidade)), q); v.painel.abrir(P_ROTA, r.nome.c_str(), b); v.painel.botao(1, "Mudar a rota", v.dinheiro >= p); v.painel.botao(2, "Escolher outra cidade"); return; }
+    std::snprintf(b, sizeof b, "%s. %.0f km na sua aeronave.\n%s\nVocê pilota o caminho todo, sem parar.", r.estado.c_str(), double(tm->km(cidade)), q); v.painel.abrir(P_ROTA, r.nome.c_str(), b); v.painel.botao(1, "Mudar a rota", v.dinheiro >= p); v.painel.botao(2, "Escolher outra cidade"); return; }
   const CityRecipe &r = tm->receita(cidade); const float p = tm->preco(cidade); char b[420], q[64]; const CityRecipe::Aeroporto *a = r.aeroportos.empty() ? nullptr : &r.aeroportos[0];
   if (p > 0) std::snprintf(q, sizeof q, "Ida: R$ %.0f, cobrada no portão. Você tem R$ %.0f.", double(p), double(v.dinheiro)); else std::snprintf(q, sizeof q, "GRÁTIS, ida e volta: é a sua primeira viagem.");
   std::snprintf(b, sizeof b, "%s%s%s. Você desce em: %s%s%s%s.\n%.0f km, %d h %02d min de voo.\n%s\nSeus carros ficam guardados em Jundiaí.", r.estado.c_str(), r.estado.empty() ? "" : ", ", r.pais.c_str(), a ? a->nome.c_str() : r.nome.c_str(), a ? " (" : "", a ? a->codigo.c_str() : "", a ? (a->confirmado ? ")" : "), local não confirmado") : "", double(tm->km(cidade)), int(tm->horas(cidade)), int(tm->horas(cidade) * 60.f) % 60, q);
@@ -179,7 +226,7 @@ void Aeroporto::confirmar(int cidade, Vivo &v) {
 }
 void Aeroporto::mudar(const std::string &nome, Physics &phys, Portas &portas) {
   campo.esquecer(phys); if (!corpos.IsInvalid()) { phys.bodies().RemoveBody(corpos); phys.bodies().DestroyBody(corpos); corpos = JPH::BodyID(); }
-  foraDeCasa = !nome.empty(); nm = foraDeCasa ? nome : nmDaqui; l = Parede::Lugar{}; tentativas = 0; procurou = false; esperou = 0; naves = {}; pistaT = 0; voo.centro = foraDeCasa ? Vector2{CityGenerator::CX, CityGenerator::CZ} : Vector2{}; voo.limite = foraDeCasa ? CityGenerator::MEIO - 900.f : 14000.f; trabalho = SEM; aula = aula && (propria || chegaVoando) /* a aula continua em outra cidade */; carregando = taxista = trazTaxi = false; alvo = -1; portas.p[PORTA].ok = false;
+  foraDeCasa = !nome.empty(); nm = foraDeCasa ? nome : nmDaqui; l = Parede::Lugar{}; tentativas = 0; procurou = false; esperou = 0; naves = {}; pistaT = 0; voo.centro = foraDeCasa ? Vector2{CityGenerator::CX, CityGenerator::CZ} : Vector2{}; voo.limite = foraDeCasa ? CityGenerator::MEIO - 900.f : 14000.f; trabalho = SEM; aula = aula && voo.ativo /* a aula continua em outra cidade */; carregando = taxista = trazTaxi = false; alvo = -1; portas.p[PORTA].ok = false;
 }
 
 void Aeroporto::escolha(int op, Vivo &v, Mundo &m) {
@@ -212,27 +259,23 @@ void Aeroporto::embarcar(Vivo &v, Mundo &m) {
 bool Aeroporto::telaPreta(Vivo &v, Mundo &m) {
   if (viagem == V_CENA) { // sai do terminal e entra no avião
     const float x0 = l.x, z0 = l.z; v.salas.fechar(v.phys); float yw = l.yaw + PI; Vector3 p{x0, m.mapa ? m.mapa->height(x0, z0) + 160.f : 160.f, z0}; const bool pista = campo.pronto(); if (pista) { const Vector2 q = campo.cabeceira(yw); p = {q.x, m.mapa->height(q.x, q.y), q.y}; }
-    if (propria) { voo.cena(tipoRota, corRota, ondeRota, yawRota, tipoRota == Aeronaves::HELICOPTERO ? 30.f : 48.f, false, 0.05f); tCena = 0; viagem = V_VOANDO; v.trans.x = ondeRota.x; v.trans.z = ondeRota.z; v.trans.tipo = -1; v.trans.posto = true; return true; }
     voo.cena(campo.comprimento() > 650.f || !pista ? Aeronaves::BIMOTOR : Aeronaves::MONOMOTOR, 0, p, yw, pista ? 8.f : 48.f, pista, 0.42f); tCena = 0; viagem = V_VOANDO; m.ee.estado = Estado::VOANDO; v.player.visible = false; v.player.clipeForcado = -1; v.player.teleport(JPH::RVec3(p.x, p.y + 1.f, p.z)); v.trans.x = p.x; v.trans.z = p.z; v.trans.tipo = -1; v.trans.posto = true; return true;
   }
   if (viagem == V_CHEGADA) {
-    const auto relogio = [&](float horas) { v.hora += horas; while (v.hora >= 24.f) { v.hora -= 24.f; ++v.dia; } while (v.hora < 0.f) { v.hora += 24.f; --v.dia; } };
-    ondeRota = voo.p; chegaVoando = propria; propria = false; voo.encerrar(); m.ee.estado = Estado::APE; v.player.visible = true; v.trans.x = l.x + std::sin(l.yaw) * 2.2f; v.trans.z = l.z + std::cos(l.yaw) * 2.2f; v.trans.tipo = -1; v.salvar = true;
+    voo.encerrar(); m.ee.estado = Estado::APE; v.player.visible = true; v.trans.x = l.x + std::sin(l.yaw) * 2.2f; v.trans.z = l.z + std::cos(l.yaw) * 2.2f; v.trans.tipo = -1; v.salvar = true;
     if (const int c = tm->voando(); c != TravelManager::NENHUMA) { // outra cidade
-      if (!tm->destinoPronto()) { v.dinheiro += tm->cancelou(); if (chegaVoando) { v.trans.x = ondeRota.x; v.trans.z = ondeRota.z; std::snprintf(v.trans.texto, sizeof v.trans.texto, "O tempo fechou no caminho e você deu meia-volta.\nO combustível foi devolvido: tente de novo quando quiser."); return true; } std::snprintf(v.trans.texto, sizeof v.trans.texto, "O voo voltou para o aeroporto.\nSeu dinheiro e a sua viagem foram devolvidos: tente de novo quando quiser."); return true; }
-      relogio(tm->horas(c) + tm->fusoAte(c)); tm->chegou(); trocouDeCidade = true; ++viagens; ondeRota = {}; if (chegaVoando) { std::snprintf(v.trans.texto, sizeof v.trans.texto, "%s à vista\n%02d:%02d, hora local · Você está no comando.", tm->nomeDe(c), int(v.hora), int(v.hora * 60.f) % 60); return true; }
+      if (!tm->destinoPronto()) { v.dinheiro += tm->cancelou(); std::snprintf(v.trans.texto, sizeof v.trans.texto, "O voo voltou para o aeroporto.\nSeu dinheiro e a sua viagem foram devolvidos: tente de novo quando quiser."); return true; }
+      relogio(tm->horas(c) + tm->fusoAte(c), v); tm->chegou(); trocouDeCidade = true; ++viagens;
       std::snprintf(v.trans.texto, sizeof v.trans.texto, "Bem-vindo a %s\n%02d:%02d, hora local · Obrigado por voar com a gente.", tm->nomeDe(c), int(v.hora), int(v.hora * 60.f) % 60); return true;
     }
-    const Destino &d = destinos[std::size_t(destino)]; relogio(d.horas);
+    const Destino &d = destinos[std::size_t(destino)]; relogio(d.horas, v);
     if (!d.lugar.empty()) for (int i = 0; i < int(m.guia.lugares.size()); ++i) if (float x, z; m.guia.lugares[std::size_t(i)].id == d.lugar && m.idx.get(i, x, z)) { v.trans.x = x; v.trans.z = z; v.trans.tipo = -2; } // −2: na calçada mais perto
     std::snprintf(v.trans.texto, sizeof v.trans.texto, "%s\n%02d:%02d · Obrigado por voar com a gente.", v.trans.tipo == -2 ? d.nome.c_str() : "De volta ao aeroporto", int(v.hora), int(v.hora * 60.f) % 60); passagem = -1; ++viagens; v.noticias.anotar(Noticiario::VOO); return true;
   }
   return false;
 }
-void Aeroporto::clareou(Vivo &v, Mundo &m) {
-  if (viagem == V_CHEGADA) viagem = V_NADA; if (!chegaVoando) return; chegaVoando = false; // na própria aeronave: segue no ar, perto do aeroporto (ou de onde deu meia-volta)
-  const Vector3 p = v.player.position(); const float chao = m.mapa ? m.mapa->height(p.x, p.z) : p.y; voo.comecar(tipoRota, corRota, {p.x, chao + 170.f, p.z}, yawRota); voo.noChao = false; voo.vel = tipoRota == Aeronaves::HELICOPTERO ? 14.f : 44.f; voo.motor = 1; voo.altura = voo.teto = 170.f; voo.pousos = voo.decolagens = 0;
-  m.ee.estado = Estado::VOANDO; v.player.visible = false; v.player.clipeForcado = -1; v.avisar(foraDeCasa ? "O comando é seu. Sobrevoe a cidade e pouse no aeroporto quando quiser." : "De volta a Jundiaí. O comando é seu.", 6.f);
+void Aeroporto::clareou() {
+  if (viagem == V_CHEGADA) viagem = V_NADA;
 }
 
 void Aeroporto::update(float dt, FrameInput &in, Vivo &v, Mundo &m) {
@@ -255,13 +298,14 @@ void Aeroporto::update(float dt, FrameInput &in, Vivo &v, Mundo &m) {
       if (in.pressE && !v.trans.ativa()) if (const int k = navePerto(v); k >= 0) { in.pressE = false; if (livre(k)) { aula = false; decolar(k, v, m); } else { noHangar = k; char b[72]; v.painel.abrir(P_HANGAR, k ? "Helicóptero da escola de voo" : "Avião da escola de voo", "Faça a aula: você pilota, sobe acima de 60 metros e, pousando inteiro, a aeronave é sua. Do alto, dá até para mudar a rota para outra cidade do Brasil."); std::snprintf(b, sizeof b, "Comprar · R$ %.0f", double(k ? pHeli : pAviao)); v.painel.botao(1, b, v.dinheiro >= (k ? pHeli : pAviao)); if (const float p = precoAula(); p > 0) std::snprintf(b, sizeof b, "Fazer a aula de voo · R$ %.0f", double(p)); else std::snprintf(b, sizeof b, "Fazer a aula de voo · GRÁTIS (%d de %d)", aulas + 1, aulasGratis); v.painel.botao(2, b, v.dinheiro >= precoAula()); } }
     }
   }
-  if (!voo.ativo) return;
+  if (!voo.ativo) { if (etapaRota != R_NADA) largarRota(v, nullptr); return; }
   const bool cena = voo.auto_; const FrameInput parado{}; const bool preto = v.trans.ativa() && v.trans.fase != Transicao::CLAREIA; const Voo::Fim f = voo.update(preto ? 0.f : dt, cena || preto ? parado : in, !cena && (voo.tipo == Aeronaves::HELICOPTERO ? in.handbrake : in.run), !cena && (voo.tipo == Aeronaves::HELICOPTERO ? in.run : in.handbrake), m.mapa, v.phys);
   v.player.teleport(JPH::RVec3(voo.p.x, voo.p.y + 0.6f, voo.p.z)); v.player.heading = voo.yaw; if (voo.tipo == Aeronaves::HELICOPTERO) Som::helice(0.35f + 0.4f * voo.motor); else Som::aviao(0.45f, voo.motor);
   if (cena) { tCena += dt; const int fora = tm->voando(); const float dura = fora != TravelManager::NENHUMA ? tm->config.vooMinimoS : destino >= 0 && destinos[std::size_t(destino)].lugar.empty() ? 34.f : 17.f;
-    if (fora != TravelManager::NENHUMA && !v.trans.ativa()) { char b[120]; if (falou == 0 && tCena > 1.5f) { falou = 1; std::snprintf(b, sizeof b, propria ? "Torre: \"Rota aprovada. Destino: %s, %.0f km.\"" : "Piloto: \"Decolagem autorizada. Destino: %s, %.0f km.\"", tm->nomeDe(fora), double(tm->km(fora))); v.avisar(b, 5.f); } else if (falou == 1 && tCena > dura - 5.f && tm->destinoPronto()) { falou = 2; std::snprintf(b, sizeof b, propria ? "Torre: \"Pode iniciar a descida para %s.\"" : "Piloto: \"Iniciando a descida para %s.\"", tm->nomeDe(fora)); v.avisar(b, 5.f); } }
+    if (fora != TravelManager::NENHUMA && !v.trans.ativa()) { char b[120]; if (falou == 0 && tCena > 1.5f) { falou = 1; std::snprintf(b, sizeof b, "Piloto: \"Decolagem autorizada. Destino: %s, %.0f km.\"", tm->nomeDe(fora), double(tm->km(fora))); v.avisar(b, 5.f); } else if (falou == 1 && tCena > dura - 5.f && tm->destinoPronto()) { falou = 2; std::snprintf(b, sizeof b, "Piloto: \"Iniciando a descida para %s.\"", tm->nomeDe(fora)); v.avisar(b, 5.f); } }
     const bool pronto = fora == TravelManager::NENHUMA ? tCena > dura || (in.pressE && tCena > 2.f) : tCena > dura && (tm->destinoPronto() || tCena > 2.f * tm->config.vooMaximoS); // só pousa com a cidade pronta; se não ficar, volta e devolve
     if (viagem == V_VOANDO && !v.trans.ativa() && pronto) { viagem = V_CHEGADA; v.trans.iniciar(Transicao::VIAGEM, "CHEGADA", 0.9f, 1.6f); } in = FrameInput{}; return; }
+  if (etapaRota != R_NADA) { if (f == Voo::NADA) { seguirRota(dt, v, m); v.player.teleport(JPH::RVec3(voo.p.x, voo.p.y + 0.6f, voo.p.z)); } else largarRota(v, f == Voo::SAIU ? "Rota cancelada. O combustível foi devolvido." : nullptr); }
   if (f == Voo::CAIU) { const bool heli = voo.tipo == Aeronaves::HELICOPTERO, alto = voo.parede || voo.vel > 14.f || voo.descida > 9.f; const int bit = heli ? 2 : 1; queda = {voo.choque, voo.yaw, voo.vel, voo.descida, heli, voo.parede, alto, !emprestado && !aula && (liberado & bit)}; if (alto && queda.dele) liberado &= ~bit; naves[std::size_t(voo.tipo == Aeronaves::HELICOPTERO)].fora = false; largar(v, m); naves[std::size_t(voo.tipo == Aeronaves::HELICOPTERO)].fora = false; Som::batida(1.f); caiu = true; if (!alto) v.vida = std::max(std::min(v.vida, 10.f), v.vida - 45.f); m.hosp.machucou(Hospital::QUEDA, alto ? 14.f : 7.f); if (aula) { aula = false; v.avisar("A aula terminou antes da hora. Tente de novo com mais calma!", 6.f); } if (trabalho >= CARGA_IDA) { trabalho = SEM; } return; }
   if (aula && voo.teto > 60.f && voo.pousos > 0) { aula = false; liberado |= voo.tipo == Aeronaves::HELICOPTERO ? 2 : 1; v.salvar = true; v.avisar("Aprovado! A aeronave é sua: voe quando quiser. Só não vale derrubar.", 7.f); v.noticias.anotar(Noticiario::VOO); Som::dinheiro(true); }
   if (trabalho == CARGA_IDA) { if (!*cargaNome && !cargaLugares.empty()) for (int t = 0; t < int(cargaLugares.size()) && !*cargaNome; ++t) for (int i = 0; i < int(m.guia.lugares.size()); ++i) if (float x, z; m.guia.lugares[std::size_t(i)].id == cargaLugares[std::size_t(cargas + t) % cargaLugares.size()] && m.idx.get(i, x, z)) { cargaX = x; cargaZ = z; cargaNome = m.guia.lugares[std::size_t(i)].nome.c_str(); }
@@ -296,6 +340,9 @@ void Aeroporto::hud(const Hud::Fontes &f, float W, float H, bool toque) const {
     const char *t = toque ? "toque em E para pular" : "[E] pular a cena"; Hud::texto(f.reg, t, W * 0.5f - Hud::largura(f.reg, t, 13) * 0.5f, H * 0.93f, 13, Color{220, 224, 230, 200}, false); return; }
   const float x = W * 0.5f - 132.f, y = H - (toque ? 108.f : 66.f) /* no celular o relógio fica embaixo */; Hud::cartao(x, y, 264, 52, 200); char b[48]; const auto dado = [&](float px, const char *rot, const char *val, Color c) { Hud::texto(f.reg, rot, px, y + 7, 11, Color{180, 190, 204, 255}, false); Hud::texto(f.bold, val, px, y + 21, 21, c, false); };
   const bool heli = voo.tipo == Aeronaves::HELICOPTERO, lento = !heli && !voo.noChao && voo.vel < voo.aj.estol + 3.f; std::snprintf(b, sizeof b, "%.0f km/h", double(std::fabs(voo.kmh()))); dado(x + 12, "VELOCIDADE", b, lento ? Color{255, 90, 70, 255} : WHITE); std::snprintf(b, sizeof b, "%.0f m", double(voo.altura)); dado(x + 116, "ALTURA", b, WHITE); std::snprintf(b, sizeof b, "%.0f%%", double(voo.motor * 100.f)); dado(x + 196, "MOTOR", b, Color{255, 212, 0, 255});
-  const char *t = lento ? "VELOCIDADE BAIXA: abaixe o bico e acelere" : aula ? (voo.teto < 60.f ? (voo.noChao ? (heli ? "Aula: segure SOBE para decolar" : voo.vel > voo.aj.decola ? "Aula: puxe para cima agora!" : "Aula: vá até a pista e acelere tudo") : "Aula: suba acima de 60 m") : rota && voo.tempoNoAr < 45.f ? (toque ? "Aula: pouse com calma, ou ROTA para outra cidade" : "Aula: pouse com calma, ou [V] para outra cidade") : "Aula: agora desça devagar e pouse") : trabalho == CARGA_IDA ? (*cargaNome ? cargaNome : "Carga: decole para receber o destino") : trabalho == CARGA_VOLTA ? "Volte e pouse no aeroporto" : rota && voo.tempoNoAr < 45.f ? (toque ? "ROTA: voar para outra cidade do Brasil" : "[V] voar para outra cidade do Brasil") : voo.podeSair() ? (toque ? "E para sair da aeronave" : heli ? "[Espaço] sobe · [Shift] desce · [E] sair" : "[Shift] acelera · [Espaço] freia · [W] sobe · [E] sair") : nullptr;
+  char q[130]; if (etapaRota == R_CAMINHO || nasNuvens()) { // quanto falta: o tempo mínimo e as etapas da cidade que já terminaram
+    const int c = tm->voando(), para = c == TravelManager::NENHUMA ? tm->aqui() : c; const float p = nasNuvens() ? 1.f : std::min({tm->progresso(), tRota / tm->config.vooMinimoS, 0.97f}); if (nasNuvens()) std::snprintf(q, sizeof q, "Atravessando as nuvens · %s", tm->nomeDe(para)); else if (tm->destinoPronto() && tRota > tm->config.vooMinimoS && (voo.noChao || voo.altura <= 60.f)) std::snprintf(q, sizeof q, "Suba acima de 60 m para seguir até %s", tm->nomeDe(para)); else std::snprintf(q, sizeof q, "Rota: %s · faltam %.0f km", tm->nomeDe(para), double(tm->km(para) * (1.f - p)));
+    DrawRectangleRec({x + 12, y + 47, 240, 3}, Color{255, 255, 255, 50}); DrawRectangleRec({x + 12, y + 47, 240.f * p, 3}, Color{255, 212, 0, 255}); } else q[0] = 0;
+  const char *t = q[0] && !lento ? q : lento ? "VELOCIDADE BAIXA: abaixe o bico e acelere" : aula ? (voo.teto < 60.f ? (voo.noChao ? (heli ? "Aula: segure SOBE para decolar" : voo.vel > voo.aj.decola ? "Aula: puxe para cima agora!" : "Aula: vá até a pista e acelere tudo") : "Aula: suba acima de 60 m") : rota && voo.tempoNoAr < 45.f ? (toque ? "Aula: pouse com calma, ou ROTA para outra cidade" : "Aula: pouse com calma, ou [V] para outra cidade") : "Aula: agora desça devagar e pouse") : trabalho == CARGA_IDA ? (*cargaNome ? cargaNome : "Carga: decole para receber o destino") : trabalho == CARGA_VOLTA ? "Volte e pouse no aeroporto" : rota && voo.tempoNoAr < 45.f ? (toque ? "ROTA: voar para outra cidade do Brasil" : "[V] voar para outra cidade do Brasil") : voo.podeSair() ? (toque ? "E para sair da aeronave" : heli ? "[Espaço] sobe · [Shift] desce · [E] sair" : "[Shift] acelera · [Espaço] freia · [W] sobe · [E] sair") : nullptr;
   if (t) { char l1[120]; std::snprintf(l1, sizeof l1, trabalho == CARGA_IDA && *cargaNome && !lento ? "Carga: passe por cima de %s" : "%s", t); const float lw = Hud::largura(f.bold, l1, 14); Hud::cartao(W * 0.5f - lw * 0.5f - 10, y - 30, lw + 20, 25, 190); Hud::texto(f.bold, l1, W * 0.5f - lw * 0.5f, y - 25, 14, lento ? Color{255, 120, 90, 255} : Color{255, 226, 120, 255}, false); }
 }

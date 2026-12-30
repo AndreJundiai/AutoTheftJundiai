@@ -1325,7 +1325,7 @@ int main(int argc, char **argv) {
       bar.entrada(q, dtReal, dinheiro); if (bar.mudou) { bar.mudou = false; salvarJogo(); }
       in = FrameInput{}; tecla = 0; teclaT = false; toque.cel = toque.notas = false; toque.stickId = toque.camId = -1; if (!bar.aberto() && !teste && !toque.on) DisableCursor();
     } else if (prog.aberto()) { // notebook do programador: o resto do teclado espera
-      if (painel.aberto() || trans.ativa() || hosp.ocupado() || pena.ocupado() || policia.rendido() || tombo.ativo() || aero.viajando() || ee.estado == Estado::DIRIGINDO || (temMissoes && missoes.cena())) prog.fechar();
+      if (painel.aberto() || trans.ativa() || hosp.ocupado() || pena.ocupado() || policia.rendido() || tombo.ativo() || aero.viajando() || aero.nasNuvens() || ee.estado == Estado::DIRIGINDO || (temMissoes && missoes.cena())) prog.fechar();
       const ComandoMenu c = teste ? ComandoMenu{} : Controle::menuCruz(); const bool antes = prog.aberto();
       if (!teste) notebook.entrada(prog, Vector2Scale(GetMousePosition(), 1.f / gUi), IsMouseButtonPressed(MOUSE_BUTTON_LEFT), c.passo, c.ok, IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACK) || (Controle::ligado() >= 0 && c.voltar), true);
       switch (prog.update(dtReal)) {
@@ -1350,7 +1350,7 @@ int main(int argc, char **argv) {
     { // celular do personagem: tecla M, botão CELULAR ou cruz para cima
       dadosCelular(); cel.observar(dc, dtReal); toque.novas = cel.naoLidas;
       const bool antes = cel.aberto, pede = !teste && (IsKeyPressed(KEY_M) || (pad.celular && !antes) || toque.cel); toque.cel = false;
-      if (painel.aberto() || trans.ativa() || hosp.ocupado() || pena.ocupado() || policia.rendido() || tombo.ativo() || aero.viajando() || (temMissoes && missoes.cena())) cel.aberto = false;
+      if (painel.aberto() || trans.ativa() || hosp.ocupado() || pena.ocupado() || policia.rendido() || tombo.ativo() || aero.viajando() || aero.nasNuvens() || (temMissoes && missoes.cena())) cel.aberto = false;
       else if (pede && antes) cel.aberto = false;
       else if (pede && !guiaAberto && !caderno.aberto()) {
         if (ee.estado == Estado::VOANDO || (ee.estado == Estado::DIRIGINDO && ee.carro && std::fabs(ee.carro->speed(phys)) > 2.f)) rotuloCel("Pare o veículo para usar o celular", 3.f); else { cel.abrir(); dadosCelular(); }
@@ -1904,6 +1904,10 @@ int main(int argc, char **argv) {
         else if (pena.grave(procurado.level)) { pena.prender(f == Policia::RENDEU); trans.iniciar(Transicao::PRISAO, f == Policia::RENDEU ? "VOCÊ SE ENTREGOU" : "PRESO", 1.1f, 3.2f); Som::algema(); }
         else { trans.iniciar(Transicao::DELEGACIA, f == Policia::RENDEU ? "VOCÊ SE ENTREGOU" : "PRESO", 1.1f, 2.6f); Som::algema(); }
       }
+      if (aero.trocaNoAr && mapa) { // voo contínuo: dentro das nuvens, o mundo vira o da outra cidade sem tela preta
+        const int d0 = dia; aero.trocaNoAr = false; mudarDeCidade(); aero.chegouNoAr(trans.x, trans.z, vivo); if (temMissoes && dia != d0) missoes.diasPassaram(bus); mapa->busy = true;
+      }
+      if (faltaCarros && !trans.ativa() && mapa && aero.etapaRota == Aeroporto::R_NADA && (!cidade || (ee.estado == Estado::APE && mapa->ready(player.position().x, player.position().z)))) { trazerCarros(); mapa->busy = true; } // chegou voando: os carros aparecem perto de onde ele desceu
       if (const Vector3 aqui = dirigindo ? cp : player.position(); trans.update(dtReal, trans.posto)) { // tela preta: hora de trocar de lugar
        if (trans.motivo != Transicao::PORTA && trans.motivo != Transicao::CORRIDA && carona.etapa != Carona::NADA) { sairDaCarona(); carona.cancelar(transito); }
        if (trans.motivo == Transicao::CORRIDA) { // a viagem adiantada: o tempo passa e ele aparece na calçada do destino
@@ -1973,7 +1977,7 @@ int main(int argc, char **argv) {
           if (!teste && !toque.on) EnableCursor();
         }
         trans.posto = chegou;
-        if (pronto && trans.motivo == Transicao::VIAGEM) { player.heading = rig.yaw + PI; aero.clareou(vivo, mundoAero); if (faltaCarros) trazerCarros(); mapa->busy = true; }
+        if (pronto && trans.motivo == Transicao::VIAGEM) { player.heading = rig.yaw + PI; aero.clareou(); if (faltaCarros) trazerCarros(); mapa->busy = true; }
       }
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
       if (mapa && npcs.update(dt, foco.x, foco.z, *mapa, grafo, ter)) mapa->busy = true;
@@ -2616,6 +2620,7 @@ int main(int argc, char **argv) {
       Passagem::limparFundo(); if (porOnde) vaoSala.lacrar();
       desenharSala();
     }
+    if (ee.estado == Estado::VOANDO) aero.desenharNuvens(cam, tc.horizon, tc.night, simT);
     if (mapa) depura.mundo(pedestres, transito, grafo, policia, procurado, cam.position, tc.night);
     EndMode3D();
     if (posOn) { // efeitos de cinema (só no Alto do PC e no Ultra; ver render/Post)

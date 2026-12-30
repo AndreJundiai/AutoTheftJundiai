@@ -41,7 +41,7 @@ public:
   void escolha(int op, Vivo &v, Mundo &m);
   const char *dica(const Vivo &v, const Mundo &m) const;
   /** Tela preta da viagem: true = foi com ela. */
-  bool telaPreta(Vivo &v, Mundo &m); void clareou(Vivo &v, Mundo &m);
+  bool telaPreta(Vivo &v, Mundo &m); void clareou();
   bool viajando() const { return viagem != V_NADA; }
   void hud(const Hud::Fontes &f, float W, float H, bool toque) const;
   /** Destino do trabalho de carga. */
@@ -53,6 +53,11 @@ public:
   void mudar(const std::string &nome, Physics &phys, Portas &portas); bool foraDeCasa = false;
   // ---- na própria aeronave: do ar, escolhe outra cidade do Brasil (ou volta para Jundiaí) e chega voando
   bool podeRota(const Vivo &v, const Mundo &m) const; void pedirRota(Vivo &v, Mundo &m); bool listaBrasil = false; // listaBrasil: a lista pedida é a do piloto
+  // ---- voo contínuo: ele pilota o tempo todo; a cidade é criada durante o voo, as nuvens fecham, o mundo troca lá dentro e elas abrem com a outra cidade à frente
+  enum Rota : int { R_NADA, R_CAMINHO, R_ENTRANDO, R_DENTRO, R_SAINDO }; int etapaRota = R_NADA; float nuvem = 0; // 0 céu limpo .. 1 só se vê a aeronave
+  bool nasNuvens() const { return etapaRota == R_ENTRANDO || etapaRota == R_DENTRO; } bool trocaNoAr = false; // o jogo lê e limpa: hora de trocar o mundo, sem tela preta
+  /** O mundo já é o da outra cidade: põe a aeronave antes do aeroporto (x, z), apontada para ele. */ void chegouNoAr(float x, float z, Vivo &v);
+  /** Depois de tudo na cena 3D: as nuvens em volta e, por cima delas, a aeronave. */ void desenharNuvens(const Camera3D &cam, Vector3 horizonte, float noite, float t) const;
   bool rota = false; // podeRota no último quadro (HUD e botões de toque)
   float combustivel(int cidade) const;
   bool pedeLista = false, trocouDeCidade = false; // o jogo lê e limpa: abrir a lista de cidades · tela preta, desembarcou em outra cidade
@@ -84,6 +89,6 @@ private:
   std::array<Nave, 2> naves{}; int noHangar = 0; // em qual aeronave o painel foi aberto
   int viagem = V_NADA, destino = -1; float tCena = 0, tFila = 0, tAtrasado = 12, tFala = 3, tempo = 0, tAlvo = 0, cargaX = 0, cargaZ = 0; int malaCor = 0, ultimoVoo = -1, vez = 0; Vector3 ondeEsta{}; const char *cargaNome = "";
   Vector3 lugarDa(int k, float &yaw) const; int navePerto(const Vivo &v) const; void decolar(int k, Vivo &v, Mundo &m); void largar(Vivo &v, Mundo &m); void gente(float dt, Vivo &v); int postoLivre(const Salas &s, std::uint8_t papel) const; int chamar(Salas &s, std::uint8_t onde, std::uint8_t papel, int modelo, bool mala); void falar(Salas &s, int i, int tipo, float seg); void embarcar(Vivo &v, Mundo &m);
-  bool propria = false, chegaVoando = false; int tipoRota = 0, corRota = 0; float yawRota = 0; Vector3 ondeRota{}; void partir(int cidade, Vivo &v, Mundo &m);
+  float tRota = 0, ancoraX = 0, ancoraZ = 0; bool noLugar = false; Texture2D fofo{}; void seguirRota(float dt, Vivo &v, Mundo &m); void largarRota(Vivo &v, const char *porque); void relogio(float horas, Vivo &v) const; void partir(int cidade, Vivo &v, Mundo &m);
   static bool tira(Vivo &v, float valor) { if (v.dinheiro < valor) return false; v.dinheiro -= valor; Som::dinheiro(false); return true; }
 };
