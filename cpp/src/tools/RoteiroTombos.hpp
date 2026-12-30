@@ -57,7 +57,13 @@ struct RoteiroTombos {
     if (caso == RELA && t < 2.5f && !bateuEm) { // em disparada, mira 45 cm ao lado da pessoa: só o ombro encosta
       const auto k = std::size_t(alvo); const Vector3 q = pl.position(); const float dx = pe.x[k] - q.x, dz = pe.z[k] - q.z, d = std::hypot(dx, dz) + 1e-3f;
       yaw = std::atan2(dx - dz / d * 0.45f, dz + dx / d * 0.45f) + PI; in.fwd = 1; in.run = true; pl.correndo = 3.f;
-      if (vr.relados + vr.esbarroes != rel0) { bateuEm = true; std::printf("  relou aos %.2f s a %.1f m/s\n", double(t), double(pl.speed)); }
+      if (vr.relados + vr.esbarroes != rel0) { // quem foi tocado, e a que distância do meio do corpo: pessoa que entrou na frente é trombada, não raspão (vai outra)
+        int j = alvo; float dj = 9; for (int i = 0; i < Peds::N; ++i) if (const auto h = std::size_t(i); pe.act[h]) if (const float e = std::hypot(pe.x[h] - q.x, pe.z[h] - q.z); e < dj) { dj = e; j = i; }
+        const auto h = std::size_t(j); const float lado = std::fabs((pe.x[h] - q.x) * std::cos(pl.heading) - (pe.z[h] - q.z) * std::sin(pl.heading));
+        std::printf("  relou aos %.2f s a %.1f m/s, %.2f m ao lado, %s\n", double(t), double(pl.speed), double(lado), j == alvo ? "na pessoa mirada" : "noutra pessoa");
+        if (lado < NPC_CONFIG.corpo.deFrente && tentativas++ < 8) { t = -1; return; }
+        bateuEm = true;
+      }
     }
     if (caso == RELA && t >= 2.5f && !bateuEm && tentativas++ < 8) { t = -1; return; }
     if (caso == DERRUBA && vr.esbarroes != esb0 && !bateuEm) { bateuEm = true; std::printf("  trombou aos %.2f s a %.1f m/s (cai a partir de 6,6)\n", double(t), double(pl.speed)); }

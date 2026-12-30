@@ -19,7 +19,7 @@ struct RoteiroIgreja {
     telaPreta = telaPreta || (passo > 1 && tz.ativa());
     const auto conta = [&](std::uint8_t g) { int n = 0; for (int i = 0; i < Salas::N; ++i) n += s.act[std::size_t(i)] && s.gesto[std::size_t(i)] == g; return n; };
     const auto E = [&](float q) { if (!feito && t > q) { feito = true; in.pressE = true; } };
-    if (t > 70.f) { ok(false, "passo sem resposta"); std::printf("  parou no passo %d (hora %.2f, %d pessoas)\n", passo, double(hora), s.vivos()); fim = true; return; }
+    if (t > 70.f) { ok(false, "passo sem resposta"), std::printf("  passo %d, em u %.2f v %.2f, y %.2f (chao %.2f), sala %d, estrelas %d\n", passo, double(Passagem{c.moldura()}.u(pl.position())), double(Passagem{c.moldura()}.v(pl.position())), double(pl.position().y), double(m.height(pl.position().x, pl.position().z)), int(s.ativa()), w.level); std::printf("  parou no passo %d (hora %.2f, %d pessoas)\n", passo, double(hora), s.vivos()); fim = true; return; }
     const Portas::Porta &p = po.p[Culto::PORTA];
     switch (passo) {
     case 0: hora = 9.5f; if (c.achou()) { ok(true, "a igreja tem lugar na cidade"); vai(1); } else pl.teleport(JPH::RVec3(c.onde().x != 0 ? c.onde().x : pl.position().x, m.height(c.onde().x != 0 ? c.onde().x : pl.position().x, c.onde().x != 0 ? c.onde().z : pl.position().z) + 0.3f, c.onde().x != 0 ? c.onde().z : pl.position().z)); break;
@@ -40,7 +40,8 @@ struct RoteiroIgreja {
     case 12: if (t > 22.f) { ok(s.vivos() < antes - 5, "no fim, as pessoas vão embora"); vai(13); } break;
     case 13: if (t < 2.f * dt) { ok(w.level >= 1, "a polícia continua procurando, do lado de fora"); pl.teleport(JPH::RVec3(s.ponto(0, 4.f).x, s.de().entrada.y, s.ponto(0, 4.f).z)); }
       if (!feito && Passagem{c.moldura()}.v(pl.position()) < 0.7f) { feito = true; fotoDe("saindo"); }
-      if (anda(0, -3.f)) { ok(!s.ativa() && s.montada() && !telaPreta && std::fabs(pl.position().y - m.height(pl.position().x, pl.position().z)) < 1.6f, "sair andando, sem tela preta"); vai(15); } break;
+      if (anda(0, -3.f) || Passagem{c.moldura()}.v(pl.position()) < -2.6f) { // na calçada: um carro parado ali não conta como porta fechada
+        ok(!s.ativa() && s.montada() && !telaPreta && std::fabs(pl.position().y - m.height(pl.position().x, pl.position().z)) < 1.6f, "sair andando, sem tela preta"); vai(15); } break;
     case 15: { const Vector3 q = c.moldura().p(0, -60.f, 0); if (t < 2.f * dt) pl.teleport(JPH::RVec3(q.x, m.height(q.x, q.z) + 0.5f, q.z)); if (t > 1.f) { ok(!s.montada(), "longe da porta, a sala sai da memória"); fim = true; } } break;
     }
   }

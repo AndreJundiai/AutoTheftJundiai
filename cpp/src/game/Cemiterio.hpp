@@ -11,7 +11,7 @@ class Multidao; class PlacesIndex;
  */
 class Cemiterio {
 public:
-  static constexpr int PAINEL = 40; static constexpr float PAZ = 60.f, INICIO = 9.f, COBRE = 11.f, FIM = 13.f; // horas da despedida
+  static constexpr int PAINEL = 42; static constexpr float PAZ = 60.f, INICIO = 9.f, COBRE = 11.f, FIM = 13.f; // horas da despedida
   enum Fase : int { ESPERA, DESPEDIDA, TERRA, MURCHA, PEDRA, GRAMA, ANTIGA };
   int lugarNoIndice = -1;
   void criar(const Shader &mundo); void descarregar();

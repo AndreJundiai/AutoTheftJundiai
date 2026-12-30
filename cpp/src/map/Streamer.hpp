@@ -162,7 +162,7 @@ public:
   int chunks() const { return int(live.size()); }
   int buildings() const { int n = 0; for (const Live &l : live) n += l.nBuildings; return n; }
   int roads() const { int n = 0; for (const Live &l : live) n += l.nRoads; return n; }
-  int pending() const { return inFlight.load(); }
+  int pending() const { return inFlight.load() + int(entrando != nullptr); } // o que está entrando ainda não pode ser pisado
   bool ready(float px, float pz) const { return isLive(int(std::floor(px / ChunkData::SIZE)), int(std::floor(pz / ChunkData::SIZE))); }
   bool busy = false; // este quadro pediu, enviou (parte de) ou descartou um bloco
 private:
