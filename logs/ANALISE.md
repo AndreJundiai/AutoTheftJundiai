@@ -1534,3 +1534,14 @@ Medidas (multidão, 4 min, sementes 0, 1 e 2): carros que giraram no lugar 0 (te
 Biblioteca: não achei uma de equilíbrio pronta e livre para o motor de física usado; o corpo solto do próprio motor, que já estava no jogo, faz a queda.
 Vozes: 14,8 MB (eram 12,3 MB). Defeito antigo que continua: na semente 2, uma pessoa fica até 38 s presa numa esquina (já ficava 35 s antes).
 Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (bairro_tombos); `conversas de dois com sentido` e `conversa com o jogador` (dados).
+
+## Rodada 74 (2026-12-30): corrida por aplicativo e programador com o Cláudio Code
+
+- **Ubora** (`game/Carona`, dados em `celular.json`, chave `corrida`): pede no celular com preço fechado; um Versonão prata nasce longe da vista, vem pelo trânsito (sinal, pedestre e vez na esquina), para, leva o jogador como passageiro e cobra na chegada. Dá para cancelar de graça, descer antes (paga o que andou) ou adiantar a viagem. Com a polícia atrás, o motorista recusa. Modelo `versonao` feito em `tools/blender/carros.py`, sem marca.
+- **Cláudio Code** (`game/Programador`, `ui/Notebook`, `world/Criacoes`, `data/claudio.json`): 12 encomendas em que o pedido do cliente vira prompt; faltou algo, vem uma pista; pedir teste paga mais; quatro níveis. E "criar na rua": 11 coisas com cor, tamanho e quantidade, colisão, desvio dos carros e jogo salvo (até 10), chuva e sol. É reconhecimento de palavras dentro do jogo, sem internet nem inteligência artificial de verdade.
+- **Defeito achado pelo teste completo:** carros viravam o corpo parados na esquina (0,3 a 0,4 por minuto, teto 0,2). O giro agora depende dos metros andados (`giroPorMetro`): 0 nas três sementes de perseguição.
+- **Defeito achado pelo teste novo:** destino numa rua solta da malha deixava o carro sem caminho, andando à toa. `Traffic::guiar` procura a rua alcançável mais perto.
+- **Teste corrigido:** em `bairro_shopping-garagem` o carro surgia no meio da rua e levava uma batida; o roteiro agora esvazia a rua antes. Nenhuma verificação mudou.
+- **Testes novos:** `bairro_corrida` e `bairro_programador`. Foto: `coletados/2026-12-30-ubora-claudio.jpg`.
+- **Continua:** gente presa numa esquina na semente 2 (até 38 s), defeito antigo. Parado por carro largado na rua, o Versonão espera 8 s e passa encostando.
+- **Não testado:** celular de verdade; as outras cidades de viagem.
