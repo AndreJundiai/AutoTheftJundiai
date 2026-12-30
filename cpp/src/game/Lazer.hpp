@@ -4,6 +4,7 @@
 #include "render/Hud.hpp"
 #include "raylib.h"
 #include <array>
+#include <cmath>
 #include <string>
 class Streamer; class Multidao; struct ParqueInfo;
 /**
@@ -30,6 +31,8 @@ public:
   float tensao = 0, dist = 0, peso = 0; int especie = 0; std::array<std::int8_t, COBRANCAS> placar{}; int cobranca = 0, gols = 0; float mira = 0, alto = 0; unsigned rng = 9029;
   // guardado: pesca (peixes, maior em gramas, especie do maior, dia, pagos no dia) e futebol (disputas vencidas, melhor, dia do prêmio)
   int peixes = 0, maior = 0, maiorEsp = 0, diaPesca = -1, pagos = 0, vitorias = 0, melhor = 0, diaGol = -1; float reaisKg = 8, premio = 20; int peixesDia = 10;
+  /** Onde a mira (a mesma desenhada na tela) estará daqui a `dt`: lado -1,14..1,14 e altura 0,08..1,13, em partes do gol. */
+  float ladoEm(float dt) const { return std::sin((t + dt) * 2.1f) * 1.14f; } float alturaEm(float dt) const { return 0.08f + 1.05f * std::fabs(std::sin((t + dt) * 1.9f)); }
 private:
   Material mat{}; Mesh trave{}, bola{}, peixe[ESPECIES]{}, boia{}; float t = 0, tAgua = 0, dura = 0, saindo = 0, tRecado = 0, frouxa = 0, rumoAgua = 0, agua = 0, bx = 0, by = 0, goleiro = 0, vai = 0, onda = 0; bool dentro = false, recorde = false; char recado[96] = "";
   float parqueX = 1e9f, parqueZ = 0; int busca = 0; // onde a procura do gramado está
