@@ -54,7 +54,11 @@ bool Carona::nascer(const Quadro &q, Physics &phys, Traffic &tr, RoadGraph &g, c
   const int no = int(g.edges[std::size_t(ej)].a), k = tentativas++ % 12; int rota[Traffic::PATH];
   const float a = std::atan2(-q.olhaX, -q.olhaZ) + 0.52f * float((k + 1) / 2) * (k % 2 ? 1.f : -1.f), r = aj.nasce * (tentativas > 12 ? 0.6f : 1.f), x = q.x + std::sin(a) * r, z = q.z + std::cos(a) * r;
   const int e = g.nearestEdge(x, z, tt, 45.f); if (e < 0 || g.beco[std::size_t(e)] || g.edges[std::size_t(e)].len < 12.f) return false;
-  if (g.astar(int(g.edges[std::size_t(e)].a), no, rota, Traffic::PATH, 4000) < 1) return false;
+  if (g.astar(int(g.edges[std::size_t(e)].a), no, rota, Traffic::PATH, 4000) < 1) { // a rua do jogador é solta da malha (viela, estacionamento)? serve uma em volta
+    const float b = 0.785f * float(tentativas), w = tentativas % 2 ? 35.f : 70.f; const int ev = g.nearestEdge(q.x + std::sin(b) * w, q.z + std::cos(b) * w, tt, 45.f);
+    if (ev < 0 || g.astar(int(g.edges[std::size_t(e)].a), int(g.edges[std::size_t(ev)].a), rota, Traffic::PATH, 4000) < 1) return false;
+    g.nearestEdge(x, z, tt, 45.f); // devolve o ponto de partida
+  }
   const RoadGraph::Edge &E = g.edges[std::size_t(e)]; const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b]; const float u = std::clamp(tt / E.len, 0.2f, 0.8f), sx = A.x + (B.x - A.x) * u, sz = A.z + (B.z - A.z) * u;
   if (dist(sx, sz, q.x, q.z) < 45.f) return false;
   tr.limpar(phys, sx, sz, 10.f); car = tr.spawnAlvo(phys, g, ter, sx, sz, no, CarType::VERSONAO, PRATA, 11.f, true); if (car < 0) return false;
@@ -82,11 +86,12 @@ Carona::Pedido Carona::update(float dt, const Quadro &q, Physics &phys, Traffic 
       std::snprintf(buf, sizeof buf, "%s: %s chega em um %s prata · %.0f m", aj.nome.c_str(), nome.c_str(), aj.carro.c_str(), double(d));
       const float dp = dist(cx, cz, parada.x, parada.y); if (dp < melhor - 2.f) { melhor = dp; tMelhor = 0; } else tMelhor += dt;
       if (dp < PARA_EM || d < 7.f) { etapa = ESPERANDO; t = 0; tr.freio[i] = true; diz(motoristas[std::size_t(quem)].chega, papo); }
+      else if (tMelhor > 10.f && d < 45.f && tr.speed[i] < 1.f) { etapa = ESPERANDO; t = 0; tr.freio[i] = true; diz("O trânsito travou aqui na sua rua. Já parei, vem andando até o carro!"); }
       else if (tMelhor > 28.f && d > 40.f) { tr.removeAlvo(phys, car); car = -1; t = 0; } // preso no trânsito: outro carro do mesmo motorista vem por outra rua
       return SEM;
     }
     std::snprintf(buf, sizeof buf, "%s: %s está esperando você · %.0f m", aj.nome.c_str(), nome.c_str(), double(d)); tr.freio[i] = true;
-    if (d > 60.f) { etapa = VINDO; tr.freio[i] = false; tMelhor = 0; melhor = 1e9f; return SEM; }
+    if (d > 70.f) { etapa = VINDO; tr.freio[i] = false; tMelhor = 0; melhor = 1e9f; return SEM; }
     if (t > aj.espera) { diz("Não achei você. Vou pegar outra corrida, tá?"); cancelar(tr); return FOI_EMBORA; }
     perto = q.aPe && d < aj.raioPorta && tr.speed[i] < 0.6f;
     if (!perto || !q.e) return SEM;

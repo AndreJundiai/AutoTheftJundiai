@@ -1,5 +1,6 @@
 #include "game/Programador.hpp"
 #include "game/Guia.hpp"
+#include "raylib.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -32,6 +33,7 @@ bool Programador::carregar(const std::string &arquivo) {
     for (const auto &q : j.at("niveis")) n.niveis.push_back({q.at("nome"), q.at("pontos"), q.at("ganho")});
     for (const auto &q : j.at("palavras")) n.palavras.push_back({q.at("id"), q.at("texto"), q.at("grupo"), q.at("chaves").get<std::vector<std::string>>()});
     for (const char *id : CRIAR_ID) for (const auto &q : j.at("criacoes")) if (q.at("id") == id) n.criacoes.push_back({q.at("id"), q.at("texto"), "", q.at("chaves").get<std::vector<std::string>>()});
+    for (const auto &q : j.at("conversas")) n.conversas.push_back({q.at("chaves").get<std::vector<std::string>>(), q.at("resposta")});
     const auto valores = [&](const char *k, std::vector<Valor> &v) { for (const auto &q : j.at(k)) { Valor x; x.texto = q.at("texto"); if (q.at("valor").is_string()) x.c = hex(q.at("valor")); else x.v = q.at("valor"); x.chaves = q.at("chaves").get<std::vector<std::string>>(); v.push_back(std::move(x)); } };
     valores("cores", n.cores); valores("tamanhos", n.tamanhos); valores("quantidades", n.quantidades);
     for (const auto &q : j.at("encomendas")) {
@@ -63,7 +65,7 @@ void Programador::encomenda() {
   diz(CLIENTE, "%s: \"%s\"", e->cliente.c_str(), e->pedido.c_str()); diz(FRACO, "Paga até R$ %.0f. Conte ao Cláudio o que fazer.", double(std::round(valorCheio() * (1.f + bonusTeste))));
 }
 
-void Programador::criarLivre() { tela = CRIAR; emEncomenda = false; tentativa = 0; nLinhas = 0; prompt[0] = 0; diz(CLAUDIO, "Oi, André! O que vamos criar aqui na rua? Pode dizer cor, tamanho e quantos."); diz(FRACO, "Exemplo: três blocos azuis gigantes"); }
+void Programador::criarLivre() { tela = CRIAR; emEncomenda = false; tentativa = 0; nLinhas = 0; prompt[0] = 0; diz(CLAUDIO, "Oi, André! Sou o Cláudio. Diga o que imaginar, com cor, tamanho e quantos, e eu simulo."); diz(FRACO, "Exemplo: três blocos azuis gigantes"); }
 
 void Programador::escrever(const char *t) { const std::size_t n = std::strlen(prompt), m = std::strlen(t); if (n + m + 1 < sizeof prompt) std::memcpy(prompt + n, t, m + 1); }
 void Programador::palavra(const char *t) { if (prompt[0]) { const std::size_t n = std::strlen(prompt); if (prompt[n - 1] != ' ') escrever(" "); } escrever(t); }
@@ -89,7 +91,7 @@ bool Programador::entender(const char *t, Pedido &p) const {
 
 void Programador::enviar() {
   if ((tela != ENCOMENDA && tela != CRIAR) || !prompt[0]) return;
-  diz(EU, "> %s", prompt); tela = PENSANDO; passo = 0; t = 0; ++tentativa;
+  diz(EU, "> %s", prompt); falou = false; tela = PENSANDO; passo = 0; t = 0; ++tentativa;
   if (emEncomenda) { tem |= achar(prompt); nTem = __builtin_popcountll(tem & atual()->precisa); std::size_t k = 0; while (k < palavras.size() && palavras[k].id != "testes") ++k; testou = k < palavras.size() && (tem >> k & 1); }
 }
 
@@ -102,8 +104,8 @@ void Programador::responderEncomenda() {
     int k = 0; while (!(falta >> k & 1)) ++k; const std::string &g = palavras[std::size_t(k)].grupo; // dá a pista, não a resposta
     diz(FRACO, g == "oque" ? "Pista: que tipo de coisa ele quer: site, aplicativo, jogo…?" : g == "estilo" ? "Pista: releia o jeito que ele quer: cor, facilidade, onde vai usar." : "Pista: releia o pedido, tem uma função que você não citou.");
     if (nTem * 2 < nPrecisa) diz(RUIM, "O cliente não aceita assim: está muito longe do pedido.");
-  } else if (!testou) diz(CLAUDIO, "Cláudio: Pronto, está tudo aí! Só não testei, porque você não pediu. Entrego assim mesmo?");
-  else diz(OK, "Cláudio: Pronto e testado! Está do jeitinho que o cliente pediu.");
+  } else if (!testou) diz(CLAUDIO, "Cláudio: Pronto, está tudo aí! Mas não testei, porque você não pediu. Entrego assim mesmo?");
+  else diz(OK, "Cláudio: Pronto! Está do jeito que o cliente pediu e passou nos testes. Só não testei num aparelho de verdade.");
 }
 
 void Programador::entregar() {
@@ -118,14 +120,43 @@ void Programador::entregar() {
 
 void Programador::responder(const char *txt, bool certo) { diz(certo ? OK : RUIM, "Cláudio: %s", txt); }
 
+bool Programador::pediu(const char *id) const { for (std::size_t k = 0; k < palavras.size(); ++k) if (palavras[k].id == id) return tem >> k & 1; return false; }
+
+/** Conversa fora do trabalho: a primeira que combina com o que foi escrito. */
+const char *Programador::conversa(const char *txt) const { char q[MAX_PROMPT + 8]; limpo(txt, q, sizeof q); for (const Conversa &c : conversas) if (tem1(q, c.chaves)) return c.resposta.c_str(); return nullptr; }
+
+/** O trabalho à vista, passo a passo. */
+void Programador::etapa(int k) {
+  int partes = 0; const bool simples = !emEncomenda && (criar.tipo == LIMPAR || criar.tipo == CHUVA || criar.tipo == SOL), errei = std::strlen(prompt) % 3 != 0; // nem todo trabalho sai com erro
+  if (simples && k > 0) { if (k == 2) diz(OK, "+ %s", criacoes[std::size_t(criar.tipo)].texto.c_str()); return; }
+  if (emEncomenda) partes = __builtin_popcountll(tem); else partes = criar.quantos;
+  switch (k) {
+  case 0: diz(FRACO, "· Lendo o que você escreveu…"); break;
+  case 1: if (emEncomenda) diz(CLAUDIO, "Plano: 1) montar a base  2) fazer %d parte%s  3) %s", partes, partes == 1 ? "" : "s", testou ? "testar tudo" : "entregar"); else diz(CLAUDIO, "Plano: 1) modelar  2) pôr na cena %s  3) testar", partes == 1 ? "a peça" : TextFormat("as %d peças", partes)); break;
+  case 2: if (emEncomenda) { for (std::size_t i = 0; i < palavras.size(); ++i) if ((tem >> i & 1) && palavras[i].id != "testes") diz(OK, "+ %s", palavras[i].texto.c_str()); } else if (criar.tipo == LETREIRO) diz(OK, "+ um letreiro escrito %s", criar.texto); else diz(OK, "+ %s%s", criacoes[std::size_t(criar.tipo)].texto.c_str(), criar.tam > 1.1f ? ", em tamanho grande" : criar.tam < 0.9f ? ", em tamanho pequeno" : ""); break;
+  case 3: if (emEncomenda && !testou) diz(FRACO, "· Juntando as partes…"); else if (!errei) diz(FRACO, "· Testando…"); else diz(RUIM, "· Testando: %d de %d passaram. Achei um erro, e foi meu.", 3 + partes, 4 + partes); break;
+  default: if (!emEncomenda || testou) diz(OK, errei ? "· Corrigi e testei de novo: %d de %d." : "· Passou em todos os testes: %d de %d.", 4 + partes, 4 + partes); break;
+  }
+}
+
 Programador::Evento Programador::update(float dt) {
   if (guardado != NADA) { const Evento e = guardado; guardado = NADA; return e; }
   if (tela != PENSANDO) return NADA;
-  static constexpr const char *FAZ[] = {"Lendo o pedido…", "Pensando no melhor caminho…", "Escrevendo o código…", "Conferindo o resultado…"};
-  t += dt; if (passo < 4 && t > pensa * float(passo) / 4.f) { if (passo == 3 && emEncomenda && !testou) { ++passo; return NADA; } diz(FRACO, "· %s", FAZ[passo++]); }
+  constexpr int ETAPAS = 5; t += dt;
+  if (passo == 0 && t <= 0.2f) return NADA;
+  if (passo == 0) { // conversa ou pedido que não dá: responde logo, sem fingir que trabalhou
+    const bool sei = emEncomenda ? tem != 0 : entender(prompt, criar);
+    if (!sei || (!emEncomenda && conversa(prompt) && conversa(prompt)[0] == '!')) {
+      if (t < 0.9f) return NADA;
+      const char *c = conversa(prompt); tela = RESPOSTA;
+      if (c) diz(CLAUDIO, "Cláudio: %s", c[0] == '!' ? c + 1 : c); else if (emEncomenda) diz(CLAUDIO, "Cláudio: Não achei no seu texto nada do que o cliente quer. Me conta que tipo de programa é e o que ele precisa ter?"); else responder("Isso eu não sei simular ainda. Tente uma das palavras da lista, como rampa, bola ou letreiro.", false);
+      if (emEncomenda) --tentativa; else falou = true;
+      return NADA;
+    }
+  }
+  if (passo < ETAPAS && t > pensa * float(passo) / float(ETAPAS)) etapa(passo++);
   if (t < pensa) return NADA;
   tela = RESPOSTA; if (emEncomenda) { responderEncomenda(); return NADA; }
-  if (!entender(prompt, criar)) { responder("Não entendi o que criar. Diga uma coisa da lista, como rampa, bola ou letreiro.", false); return NADA; }
   return CRIOU;
 }
 

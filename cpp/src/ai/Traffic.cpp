@@ -182,8 +182,9 @@ void Traffic::pose(int i, const RoadGraph &g, const Terrain &ter, float dt, bool
   const float want = std::atan2(dx, dz) + desvY[i] - std::atan2(vCede[i], std::max(3.f, speed[i])); // desviando, a frente aponta para o lado
   float d = want - yaw[i]; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI;
   volante[i] = snap ? 0.f : volante[i] + (std::clamp(-d * 1.4f, -1.f, 1.f) - volante[i]) * std::min(1.f, dt * 7.f);
-  const float vira = ajuste.giroPorMetro * andou + ajuste.giroParado * dt; // as rodas é que viram o carro: quase parado, o rumo quase não muda
-  yaw[i] = snap ? want : yaw[i] + std::clamp(d * (1.f - std::pow(1.f - ajuste.suaveRumo, quadros60)), -vira, vira);
+  const float vira = ajuste.giroPorMetro * andou + ajuste.giroParado * dt, visto = yaw[i] + atraso[i];
+  yaw[i] = snap ? want : yaw[i] + d * (1.f - std::pow(1.f - ajuste.suaveRumo, quadros60));
+  atraso[i] = snap ? 0.f : std::remainder(visto + std::clamp(std::remainder(yaw[i] - visto, 2 * PI), -vira, vira) - yaw[i], 2 * PI); // o motorista decide pelo rumo; a lataria só vira conforme anda
   const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]);
   const float hF = ter.height(x[i] + fx * 1.6f, z[i] + fz * 1.6f), hB = ter.height(x[i] - fx * 1.6f, z[i] - fz * 1.6f);
   y[i] = (hF + hB) * 0.5f + LIFT;
@@ -370,9 +371,9 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     } else if (speed[i] > 1.5f) travado[i] = std::max(0.f, travado[i] - (forcando ? 3.f * dt : ajuste.impaciencia));
     if (re[i] > 0) { // presa: ré pela própria faixa, abrindo espaço, e tenta de novo
       re[i] -= dt; speed[i] = 0; const float a = vagaLivre(i, x[i] - fx * 1.2f, z[i] - fz * 1.2f, fx, fz) ? std::min(2.8f * dt, t[i]) : 0.f; if (a <= 0) re[i] = std::min(re[i], 1e-4f); // até encostar em quem está atrás
-      const Caixa2D antes = caixa(i); const float y0 = y[i], yaw0 = yaw[i], pitch0 = pitch[i];
+      const Caixa2D antes = caixa(i); const float y0 = y[i], yaw0 = yaw[i], atraso0 = atraso[i], pitch0 = pitch[i];
       t[i] -= a; wheelRot[i] -= a / carSpec(type[i]).wheelR; freando[i] = false; pose(i, g, ter, dt);
-      if (encostou(i, antes)) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; pitch[i] = pitch0; t[i] += a; re[i] = std::min(re[i], 1e-4f); }
+      if (encostou(i, antes)) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; atraso[i] = atraso0; pitch[i] = pitch0; t[i] += a; re[i] = std::min(re[i], 1e-4f); }
       phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
       if (re[i] <= 0) { repath[i] = 0; re[i] = -7.f; } // negativo: tempo para tentar passar antes de dar ré de novo
       continue;
@@ -391,7 +392,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     freando[i] = target < speed[i] - 0.8f || (speed[i] < 0.3f && target < 0.3f);
     speed[i] += std::clamp(target - speed[i], (pesado ? -6.f : -9.f) * dt, (pesado ? 1.6f : type[i] == CarType::MOTO ? 4.5f : 3.f) * (chase ? 1.4f : 1.f) * dt);
     if (speed[i] < 0) speed[i] = 0;
-    const Caixa2D antes = caixa(i); const float t0 = t[i], y0 = y[i], yaw0 = yaw[i], pitch0 = pitch[i]; const int e0 = edge[i];
+    const Caixa2D antes = caixa(i); const float t0 = t[i], y0 = y[i], yaw0 = yaw[i], atraso0 = atraso[i], pitch0 = pitch[i]; const int e0 = edge[i];
     t[i] += speed[i] * dt;
     wheelRot[i] += speed[i] * dtQuadro / carSpec(type[i]).wheelR; // os quadros pulados já giraram a roda
     // viatura: caminho A* até o jogador (refeito a cada 1,5 s, com limite de iterações)
@@ -443,7 +444,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     // a carroceria nunca entra em outra: o passo que encostaria é desfeito
     barrado[i] = encostou(i, antes, encosta); // no último recurso passa por carro, nunca por gente
-    if (barrado[i]) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; pitch[i] = pitch0; if (edge[i] == e0) t[i] = std::min(t0, t[i]); else t[i] = 0; speed[i] = 0; }
+    if (barrado[i]) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; atraso[i] = atraso0; pitch[i] = pitch0; if (edge[i] == e0) t[i] = std::min(t0, t[i]); else t[i] = 0; speed[i] = 0; }
     // corpo cinemático acompanha (o Jolt calcula a velocidade: colisão de verdade com o carro do jogador)
     phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
   }
@@ -532,7 +533,7 @@ bool Traffic::contornar(int i, float largura, bool forcando, float &lado, bool &
 
 Matrix Traffic::matriz(int i) const { // o asfalto é desenhado acima do chão da física
   if (fis[i] == SOLTO || fis[i] == AVARIADO) return MatrixMultiply(QuaternionToMatrix(rotF[i]), MatrixTranslate(x[i], y[i] + piso[i], z[i]));
-  const Matrix giro = MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(yaw[i]));
+  const Matrix giro = MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(rumoVisto(i)));
   Matrix m = MatrixMultiply(type[i] == CarType::MOTO && !cop[i] ? MatrixMultiply(MatrixRotateZ(volante[i] * std::min(0.5f, speed[i] * 0.06f)), giro) : giro, MatrixTranslate(x[i], y[i] + piso[i], z[i])); // a moto deita na curva
   m.m9 += inclF[i]; if (type[i] != CarType::MOTO) m.m1 += inclL[i]; // acompanha a inclinação do asfalto desenhado (poucos graus)
   return m;

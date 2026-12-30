@@ -402,6 +402,8 @@ void Peds::updateNav(RoadGraph &g, const Terrain &ter, Wanted &w, EventBus<> &bu
       while (dy < -PI) dy += 2 * PI;
       yaw[i] += dy * std::min(1.f, dt * 6.f);
       phase[i] += dt;
+      if ((quadro + std::uint32_t(i)) % 16u == 0) pisoAlvo[i] = g.elevacaoRodas(ter, x[i], z[i]); // parou no meio de um passo: o pé termina de assentar
+      piso[i] += (pisoAlvo[i] - piso[i]) * std::min(1.f, dt * 10.f);
       if (!simples[i] || (quadro + std::uint32_t(i)) % 4u == 0) y[i] = ter.height(x[i], z[i]) + piso[i];
       continue;
     }
