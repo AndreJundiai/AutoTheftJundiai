@@ -7,22 +7,23 @@
 #include <algorithm>
 #include <cmath>
 
-namespace { float leva(float de, float ate, float passo) { return de + std::clamp(ate - de, -passo, passo); } constexpr float LIMITE = 14000.f; } // m do começo do mapa
+namespace { float leva(float de, float ate, float passo) { return de + std::clamp(ate - de, -passo, passo); } }
 
 void Voo::comecar(int t, int c, Vector3 onde, float rumo) { ativo = true; auto_ = false; tipo = t; cor = c; p = onde; chao = onde.y; yaw = rumo; pitch = roll = vel = vy = lado = motor = 0; noChao = true; altura = teto = tempoNoAr = 0; camPosta = false; }
 void Voo::cena(int t, int c, Vector3 onde, float rumo, float v, bool ch, float curva) { comecar(t, c, onde, rumo); auto_ = true; vel = v; motor = 1; noChao = ch; curvaAuto = curva; if (!ch) altura = 200.f; }
 
-bool Voo::bateu(Vector3 de, Vector3 para, const Physics &phys) const {
+bool Voo::bateu(Vector3 de, Vector3 para, const Physics &phys, Vector3 *onde) const {
   const Vector3 d = Vector3Subtract(para, de); if (Vector3LengthSqr(d) < 1e-6f) return false;
-  JPH::RayCastResult r; return phys.sys.GetNarrowPhaseQuery().CastRay(JPH::RRayCast(JPH::RVec3(de.x, de.y, de.z), JPH::Vec3(d.x, d.y, d.z)), r, JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(0)), JPH::SpecifiedObjectLayerFilter(Layer::STATIC));
+  JPH::RayCastResult r; const bool sim = phys.sys.GetNarrowPhaseQuery().CastRay(JPH::RRayCast(JPH::RVec3(de.x, de.y, de.z), JPH::Vec3(d.x, d.y, d.z)), r, JPH::SpecifiedBroadPhaseLayerFilter(JPH::BroadPhaseLayer(0)), JPH::SpecifiedObjectLayerFilter(Layer::STATIC));
+  if (sim && onde) *onde = Vector3Add(de, Vector3Scale(d, r.mFraction)); return sim;
 }
 
 Voo::Fim Voo::update(float dt, const FrameInput &in, bool acelera, bool freia, const Streamer *mapa, const Physics &phys) {
   if (!ativo) return NADA;
   dt = std::min(dt, 0.05f); if (!mapa || mapa->ready(p.x, p.z)) chao = mapa ? mapa->height(p.x, p.z) : 0.f; // bloco ainda chegando: vale o último chão
   const bool heli = tipo == Aeronaves::HELICOPTERO; float sobe = std::clamp(in.fwd, -1.f, 1.f), vira = std::clamp(in.side, -1.f, 1.f);
-  if (auto_) { acelera = true; freia = false; sobe = noChao && vel < aj.decola + 6.f ? 0.f : altura > 230.f ? 0.f : 0.55f; vira = altura > 60.f ? curvaAuto : 0.f; }
-  const Vector3 antes = p; const float limite = std::hypot(p.x, p.z); float vx, vz;
+  if (auto_) { acelera = !heli || altura < 180.f; freia = false; sobe = noChao && vel < aj.decola + 6.f ? 0.f : altura > 230.f ? 0.f : 0.55f; vira = altura > 60.f ? curvaAuto : 0.f; }
+  const Vector3 antes = p; const float longe = std::hypot(p.x - centro.x, p.z - centro.y); float vx, vz;
   if (heli) {
     motor = leva(motor, 1.f, dt * 0.6f); const bool pronto = motor > 0.85f; const float quer = !pronto ? 0.f : acelera ? aj.heliSobe : freia ? -aj.heliSobe * (altura < 6.f ? 0.35f : 0.8f) : noChao ? -0.5f : 0.f; vy = leva(vy, quer, 9.f * dt);
     if (!noChao) { vel = leva(vel, sobe * (sobe > 0 ? aj.heliMax : aj.heliMax * 0.4f), aj.heliForca * dt); yaw -= vira * aj.heliGiro * dt; } else vel = leva(vel, 0, 12.f * dt);
@@ -37,19 +38,19 @@ Voo::Fim Voo::update(float dt, const FrameInput &in, bool acelera, bool freia, c
     }
     const float h = std::cos(noChao ? 0.f : pitch) * vel; vx = std::sin(yaw) * h; vz = std::cos(yaw) * h;
   }
-  if (altura > aj.teto && vy > 0) vy = 0; if (limite > LIMITE && p.x * vx + p.z * vz > 0) { yaw += dt * 0.9f; } // beira do mapa: volta sozinho
+  if (altura > aj.teto && vy > 0) vy = 0; if (longe > limite && (p.x - centro.x) * vx + (p.z - centro.y) * vz > 0) { yaw += dt * 0.9f; } // beira do mapa: volta sozinho
   p.x += vx * dt; p.z += vz * dt; if (!noChao || heli) p.y += vy * dt;
   const float novo = !mapa ? 0.f : mapa->ready(p.x, p.z) ? mapa->height(p.x, p.z) : chao; giro += dt * (heli ? 6.f + 26.f * motor : vel > 0.5f || motor > 0.02f ? 9.f + 34.f * motor : 0.f); if (giro > 2000.f * PI) giro -= 2000.f * PI;
   // prédios: nariz, meio e pontas das asas
   const Aeronaves::Medida m = Aeronaves::medida(tipo); const Vector3 f{std::sin(yaw), 0, std::cos(yaw)}, r{-f.z, 0, f.x}; const float vTotal = std::hypot(vel, vy);
   if (!auto_) for (const float s : {0.f, -0.42f, 0.42f}) {
     const Vector3 o = Vector3Add(Vector3Add(antes, Vector3Scale(r, s * m.largura)), {0, m.altura + (s != 0 && tipo == Aeronaves::MONOMOTOR ? 0.7f : 0.f), 0}), d = Vector3Add(Vector3Add(Vector3Subtract(p, antes), Vector3Scale(f, (vel < 0 ? -1.f : 1.f) * (s == 0 ? m.comprimento * 0.45f : 1.2f))), o);
-    if (bateu(o, d, phys)) { if (vTotal > aj.batida) { p = antes; return CAIU; } p = antes; vel = heli ? -vel * 0.3f : 0; break; }
+    if (Vector3 q; bateu(o, d, phys, &q)) { if (vTotal > aj.batida) { p = antes; choque = q; parede = true; descida = std::max(0.f, -vy); return CAIU; } p = antes; vel = heli ? -vel * 0.3f : 0; break; }
   }
-  if (heli && vy < 0) { JPH::RayCastResult hr; if (const Vector3 o{p.x, p.y + 1.2f, p.z}; bateu(o, {p.x, p.y - 0.15f, p.z}, phys) && p.y > novo + 0.6f) { p.y = antes.y; if (vy < -aj.pousoForte) return CAIU; vy = 0; noChao = true; altura = 0; if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; return NADA; } } // pousou num telhado
+  if (heli && vy < 0) { JPH::RayCastResult hr; if (const Vector3 o{p.x, p.y + 1.2f, p.z}; bateu(o, {p.x, p.y - 0.15f, p.z}, phys) && p.y > novo + 0.6f) { p.y = antes.y; if (vy < -aj.pousoForte) { choque = p; parede = true; descida = -vy; return CAIU; } vy = 0; noChao = true; altura = 0; if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; return NADA; } } // pousou num telhado
   if (noChao && !heli) p.y = novo;
   else if (p.y <= novo) {
-    descida = -vy; const bool torto = std::fabs(roll) > 0.5f; p.y = novo; if (!noChao) { if (-vy > aj.pousoForte + (heli ? 1.f : 0.f) || torto) return CAIU; if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; } noChao = true; vy = 0;
+    descida = -vy; const bool torto = std::fabs(roll) > 0.5f; p.y = novo; if (!noChao) { if (-vy > aj.pousoForte + (heli ? 1.f : 0.f) || torto) { choque = p; parede = false; return CAIU; } if (tempoNoAr > 2.f) ++pousos; tempoNoAr = 0; } noChao = true; vy = 0;
   } else if (heli && p.y > novo + 0.15f) { if (noChao && vy > 0.3f) { ++decolagens; tempoNoAr = 0; } if (vy > 0.3f || !noChao) noChao = false; }
   altura = p.y - novo; if (!noChao) { tempoNoAr += dt; teto = std::max(teto, altura); }
   return !auto_ && podeSair() && in.pressE ? SAIU : NADA;

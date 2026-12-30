@@ -12,14 +12,14 @@
  */
 class Noticiario {
 public:
-  enum Acao : int { PRESO, FUGA, ADVERTIDO, ATROPELO, BRIGA, MORTE, MISSAO, CASA, INTERNADO, VOO, PISTA, N_ACOES };
+  enum Acao : int { PRESO, FUGA, ADVERTIDO, ATROPELO, BRIGA, MORTE, MISSAO, CASA, INTERNADO, VOO, PISTA, QUEDA, ENTERRO, N_ACOES };
   static constexpr int N = 6;
-  struct Item { std::string texto, som; };
+  struct Item { std::string texto, som; int acao = -1; }; // acao: qual do enum; -1 = notícia da cidade
   bool carregar(const std::string &pasta) {
-    static const char *const ID[N_ACOES] = {"preso", "fuga", "advertido", "atropelo", "briga", "morte", "missao", "casa", "internado", "voo", "pista"};
+    static const char *const ID[N_ACOES] = {"preso", "fuga", "advertido", "atropelo", "briga", "morte", "missao", "casa", "internado", "voo", "pista", "queda", "enterro"};
     std::ifstream f(pasta + "/noticias.json"); if (!f) return false;
     const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded()) return false;
-    for (int i = 0; i < N_ACOES; ++i) acoes[std::size_t(i)] = {j["acoes"].value(ID[i], ""), std::string("noticia_acao_") + ID[i] + ".ogg"};
+    for (int i = 0; i < N_ACOES; ++i) acoes[std::size_t(i)] = {j["acoes"].value(ID[i], ""), std::string("noticia_acao_") + ID[i] + ".ogg", i};
     leves.clear(); for (const auto &t : j["leves"]) leves.push_back({t.get<std::string>(), "noticia_leve_" + std::to_string(leves.size() + 1) + ".ogg"});
     tempo[0] = {j["tempo"].value("sol", ""), "noticia_tempo_sol.ogg"}; tempo[1] = {j["tempo"].value("chuva", ""), "noticia_tempo_chuva.ogg"}; return !leves.empty();
   }
@@ -35,6 +35,8 @@ public:
     default: break;
     }
   }
+  /** Troca o texto da tela de uma notícia (a voz continua a gravada): endereço e números do que aconteceu. */
+  void detalhar(Acao a, const char *t) { acoes[std::size_t(a)].texto = t; }
   int quantas() const { return n; }
   /** A `k`-ésima notícia da programação: duas do jogador para cada uma da cidade. `dele`: foi o jogador. */
   const Item *da(int k, bool *dele = nullptr) const {

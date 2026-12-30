@@ -92,6 +92,7 @@ bool Streamer::precisa(int cx, int cz, float px, float pz, float folga) const {
   return dx * dx + dz * dz <= a * a;
 }
 bool Streamer::isLive(int cx, int cz) const { for (const Live &l : live) if (l.cx == cx && l.cz == cz && l.mundo == builder.numeroMundo()) return true; return false; } // o de outro mundo está de saída
+bool Streamer::falta(int cx, int cz) const { for (const Live &l : live) if (l.cx == cx && l.cz == cz && l.mundo == builder.numeroMundo() && !l.velho) return false; return true; }
 bool Streamer::isRequested(int cx, int cz) const { for (const auto &r : requested) if (r.first == cx && r.second == cz) return true; return false; }
 
 void Streamer::integrar() {
@@ -137,6 +138,8 @@ void Streamer::integrar() {
       primeiroPronto = true;
       TraceLog(LOG_INFO, "RJ: primeiro bloco pronto em %.1f s", double(std::chrono::duration<float>(std::chrono::steady_clock::now() - criado).count()));
     }
+    novo.alvos = std::move(c.alvos); novo.contornos = std::move(c.contornos); novo.campos = std::move(c.campos); novo.velho = c.versaoRuinas != builder.ruinas.versao() && builder.ruinas.no(c.x0 - 60, c.z0 - 60, c.x0 + ChunkData::SIZE + 60, c.z0 + ChunkData::SIZE + 60).size() != c.ruinas.size();
+    for (std::size_t i = 0; i < live.size(); ++i) if (live[i].cx == c.cx && live[i].cz == c.cz) { unload(i); break; } // o velho sai no mesmo quadro em que o novo entra
     live.push_back(std::move(novo));
     { std::size_t n = 0; for (const Live &l : live) n += l.pecas.size(); saindo.reserve(n + saindo.size()); } // o laço não aloca
     novo = Live{};
@@ -163,6 +166,28 @@ bool Streamer::naMata(float x, float z) const {
     return l.mata[std::size_t(k * ChunkData::MATA + i)] == ChunkData::FLORESTA;
   }
   return false;
+}
+
+void Streamer::definirRuinas(std::vector<Vector2> v) {
+  std::vector<std::size_t> antes; const auto quantas = [&](const Live &l) { const float x = float(l.cx) * ChunkData::SIZE, z = float(l.cz) * ChunkData::SIZE; return builder.ruinas.no(x - 60, z - 60, x + ChunkData::SIZE + 60, z + ChunkData::SIZE + 60).size(); };
+  for (const Live &l : live) antes.push_back(quantas(l)); builder.ruinas.definir(std::move(v)); for (std::size_t i = 0; i < live.size(); ++i) if (quantas(live[i]) != antes[i]) live[i].velho = true;
+}
+void Streamer::derrubar(Vector2 p) {
+  builder.ruinas.juntar(p); busy = true; const int cx = int(std::floor(p.x / ChunkData::SIZE)), cz = int(std::floor(p.y / ChunkData::SIZE));
+  for (Live &l : live) if (l.cx == cx && l.cz == cz) { l.velho = true; std::erase_if(l.alvos, [&](const PredioAlvo &a) { return a.ponto.x == p.x && a.ponto.y == p.y; }); }
+}
+const PredioAlvo *Streamer::predioPerto(float x, float z, float raio) const {
+  const PredioAlvo *r = nullptr; float m = raio;
+  for (const Live &l : live) for (const PredioAlvo &a : l.alvos) {
+    if (x < a.x0 - m || x > a.x1 + m || z < a.z0 - m || z > a.z1 + m) continue;
+    bool dentro = false; float d = 1e9f; const Vector2 *p = &l.contornos[a.de];
+    for (std::uint32_t i = 0, j = a.n - 1; i < a.n; j = i++) {
+      if ((p[i].y > z) != (p[j].y > z) && x < (p[j].x - p[i].x) * (z - p[i].y) / (p[j].y - p[i].y) + p[i].x) dentro = !dentro;
+      const float vx = p[j].x - p[i].x, vz = p[j].y - p[i].y, t = std::clamp(((x - p[i].x) * vx + (z - p[i].y) * vz) / (vx * vx + vz * vz + 1e-6f), 0.f, 1.f); d = std::min(d, std::hypot(x - p[i].x - vx * t, z - p[i].y - vz * t));
+    }
+    if (dentro) return &a; if (d < m) { m = d; r = &a; }
+  }
+  return r;
 }
 
 void Streamer::unload(std::size_t i) {
@@ -216,7 +241,7 @@ void Streamer::update(float px, float pz) {
     for (int dx = -r; dx <= r; ++dx) for (int dz = -r; dz <= r; ++dz) {
       if (std::max(std::abs(dx), std::abs(dz)) != r) continue;
       const int cx = pcx + dx, cz = pcz + dz;
-      if (isLive(cx, cz) || isRequested(cx, cz)) continue;
+      if (!falta(cx, cz) || isRequested(cx, cz) || (entrando && entrando->cx == cx && entrando->cz == cz && entrando->mundo == builder.numeroMundo())) continue;
       if (curta && !precisa(cx, cz, px, pz, 0.f)) continue;
       bool esperando = false;
       for (const Falha &f : falhas) if (f.cx == cx && f.cz == cz && GetTime() < f.ate) esperando = true;
@@ -234,7 +259,7 @@ void Streamer::update(float px, float pz) {
       requested.erase(std::remove(requested.begin(), requested.end(), std::make_pair(c->cx, c->cz)), requested.end());
       --inFlight;
       const bool near = std::max(std::abs(c->cx - pcx), std::abs(c->cz - pcz)) <= RADIUS + 1;
-      if (c->ok && near && c->mundo == builder.numeroMundo() && !isLive(c->cx, c->cz)) {
+      if (c->ok && near && c->mundo == builder.numeroMundo() && falta(c->cx, c->cz)) {
         novo = Live{};
         novo.cx = c->cx; novo.cz = c->cz; novo.mundo = c->mundo; novo.nBuildings = c->nBuildings; novo.nRoads = c->nRoads;
         novo.pecas.reserve(c->pecas.size());

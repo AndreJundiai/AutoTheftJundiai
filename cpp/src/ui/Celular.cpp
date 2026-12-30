@@ -91,6 +91,7 @@ void Celular::montar(const Dados &d) {
     std::snprintf(q, sizeof q, "R$ %.2f", double(d.dinheiro)); linha(NADA, 0, "Saldo", "", q);
     std::snprintf(q, sizeof q, "R$ %.2f", double(d.divida)); linha(NADA, 0, "Dívida", d.divida > 0.009f ? "Multas e contas que faltou pagar. Sem juros." : "Nada em aberto", q);
     std::snprintf(q, sizeof q, "R$ %.2f", double(d.hospital)); linha(NADA, 0, "Conta do hospital", d.hospital > 0.009f ? "Já está dentro da dívida acima" : "Nada em aberto", q);
+    if (d.nQuedas > 0) { std::snprintf(q, sizeof q, "R$ %.0f", double(d.prejuizoQuedas)); std::snprintf(b, sizeof b, "%d queda%s · %d prédio%s no chão · %d pessoa%s no cemitério", d.nQuedas, d.nQuedas > 1 ? "s" : "", d.prediosCaidos, d.prediosCaidos == 1 ? "" : "s", d.sepultados, d.sepultados == 1 ? "" : "s"); linha(NADA, 0, "Prejuízo das quedas", b, q); }
     if (d.divida > 0.009f) {
       const float tudo = std::min(d.divida, d.dinheiro); if (d.divida > 50.f) linha(PAGAR, 50, "Pagar R$ 50", "", "", VERDE, d.dinheiro >= 50.f);
       std::snprintf(b, sizeof b, d.dinheiro >= d.divida ? "Quitar tudo · R$ %.2f" : "Pagar o que tenho · R$ %.2f", double(tudo)); linha(PAGAR, 1000000, b, "", "", VERDE, tudo > 0.009f);

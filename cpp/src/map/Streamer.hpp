@@ -81,6 +81,17 @@ public:
     const int cx = int(std::floor(c.x / ChunkData::SIZE)), cz = int(std::floor(c.z / ChunkData::SIZE)); if (isLive(cx, cz) || isRequested(cx, cz) || (entrando && entrando->cx == cx && entrando->cz == cz)) return false;
     ter.cavar(c); return true;
   }
+  // ---- prédios derrubados (map/Ruinas)
+  /** Lista inteira (jogo salvo, troca de cidade): os blocos que mudam são montados de novo. */
+  void definirRuinas(std::vector<Vector2> v);
+  /** Derruba o prédio que tem `p` dentro: o bloco é montado de novo numa thread e troca de uma vez só. */
+  void derrubar(Vector2 p);
+  /** O prédio de pé mais perto de (x, z), até `raio` metros do contorno; nulo se não há. O ponteiro vale até o próximo `update`. */
+  const PredioAlvo *predioPerto(float x, float z, float raio) const;
+  /** A quadra de sepultamentos carregada mais perto de (x, z), até `raio` metros. */
+  bool campoSanto(float x, float z, float raio, CampoSanto &c) const { bool ok = false; for (const Live &l : live) for (const CampoSanto &q : l.campos) if (const float d = std::hypot(q.x - x, q.z - z); d < raio) { raio = d; c = q; ok = true; } return ok; }
+  /** Algum bloco à espera de ser montado de novo? */
+  bool refazendo() const { for (const Live &l : live) if (l.velho) return true; return false; }
   float alturaNatural(float x, float z) const { return ter.heightNatural(x, z); }
   float altitudeOrigem() const { return ter.origem(); }
   void setNevoa(float densidade) { distLonge = distanciaOpaca(densidade); distProps = distLonge * FRACAO_PROPS; }
@@ -158,7 +169,8 @@ private:
   /** Pedaço já na GPU: malha, caixa e tipo (Peca::SOLO/PREDIOS/PROPS). Dado simples, percorrido em laço. */
   struct PecaGPU { Mesh malha{}; BoundingBox caixa{}; std::uint8_t tipo = 0; BoundingBox celula{}; };
   struct Live {
-    int cx, cz; std::uint32_t mundo = 1;
+    int cx, cz; std::uint32_t mundo = 1; bool velho = false; // velho: um prédio dele caiu; fica no lugar até o novo entrar
+    std::vector<PredioAlvo> alvos; std::vector<Vector2> contornos; std::vector<CampoSanto> campos;
     std::vector<PecaGPU> pecas;
     std::vector<PlaceInfo> places;
     std::vector<InteriorInfo> interiores;
@@ -174,7 +186,7 @@ private:
     int nBuildings = 0, nRoads = 0;
   };
   void worker();
-  bool isLive(int cx, int cz) const;
+  bool isLive(int cx, int cz) const; bool falta(int cx, int cz) const; // falta: não está, ou está velho
   bool isRequested(int cx, int cz) const;
   /** Avança a chegada do bloco em `entrando` (uma etapa por quadro; malhas com orçamento de tempo). */
   void integrar();

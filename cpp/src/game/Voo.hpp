@@ -21,6 +21,8 @@ public:
   bool ativo = false, auto_ = false; int tipo = 0, cor = 0;
   Vector3 p{}; float yaw = 0, pitch = 0, roll = 0, vel = 0, vy = 0, lado = 0, motor = 0, giro = 0; bool noChao = true;
   float altura = 0, teto = 0, tempoNoAr = 0, descida = 0; int pousos = 0, decolagens = 0; // altura: m acima do chão
+  Vector3 choque{}; bool parede = false; // da última queda: onde bateu e se foi em algo de pé
+  Vector2 centro{}; float limite = 14000.f; // o mapa onde se voa: perto da beira, a aeronave vira sozinha
   void comecar(int tipo_, int cor_, Vector3 onde, float rumo);
   /** Já no ar, para as cenas: o piloto automático sobe até `sobeAte` m e vira devagar. */
   void cena(int tipo_, int cor_, Vector3 onde, float rumo, float velocidade, bool chao, float curva);
@@ -34,5 +36,5 @@ public:
   bool podeSair() const { return noChao && vel < 2.f; }
 private:
   float chao = 0, curvaAuto = 0; bool camPosta = false; Vector3 camP{};
-  bool bateu(Vector3 de, Vector3 para, const Physics &phys) const;
+  bool bateu(Vector3 de, Vector3 para, const Physics &phys, Vector3 *onde = nullptr) const;
 };

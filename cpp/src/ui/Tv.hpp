@@ -39,6 +39,17 @@ private:
   void jornal(const Hud::Fontes &f, const Noticiario &nt, int dia, float hora) {
     DrawRectangleGradientV(0, 0, W, H, Color{20, 44, 92, 255}, Color{10, 20, 46, 255}); for (int i = 0; i < 9; ++i) DrawRectangle(int(std::fmod(float(i) * 52.f + t * 9.f, 440.f)) - 40, 0, 16, H, Color{60, 110, 190, 34});
     for (int i = 0; i < 14; ++i) { const int h = 24 + (i * 37) % 52; DrawRectangle(150 + i * 17, 128 - h, 14, h, Color{34, 60, 108, 255}); if ((i + int(t)) % 3) DrawRectangle(154 + i * 17, 134 - h, 3, 3, Color{250, 220, 140, 255}); } // cidade ao fundo
+    if (const Noticiario::Item *n = nt.da(int(t / 11.f)); n && (n->acao == Noticiario::QUEDA || n->acao == Noticiario::ENTERRO)) { // imagem do dia no telão
+      DrawRectangle(150, 22, 224, 102, Color{12, 16, 28, 255}); DrawRectangleGradientV(153, 25, 218, 96, Color{120, 138, 158, 255}, Color{196, 188, 176, 255});
+      if (n->acao == Noticiario::QUEDA) { // escombros, fumaça e a faixa do isolamento
+        for (int i = 0; i < 9; ++i) { const float u = std::fmod(t * 0.12f + float(i) / 9.f, 1.f); DrawCircle(int(262 + 26 * u * std::sin(float(i) * 2.f + t * 0.3f) + 16 * u), int(92 - 60 * u), 7 + 13 * u, Color{58, 56, 58, (unsigned char)(150 * (1.f - u))}); }
+        for (int i = 0; i < 15; ++i) { const int h = 10 + (i * 29) % 26 - std::abs(i - 7) * 2; DrawRectangle(196 + i * 9, 108 - std::max(4, h), 10, std::max(4, h), i % 3 ? Color{112, 104, 98, 255} : Color{146, 88, 66, 255}); }
+        DrawRectangle(153, 108, 218, 13, Color{74, 74, 78, 255}); for (int i = 0; i < 14; ++i) DrawRectangle(153 + i * 16, 100, 8, 4, i % 2 ? Color{250, 210, 40, 255} : Color{30, 30, 30, 255});
+      } else { // gramado, árvore e flores brancas
+        DrawRectangle(153, 84, 218, 37, Color{92, 134, 78, 255}); DrawRectangle(338, 56, 6, 34, Color{96, 70, 48, 255}); DrawCircle(341, 50, 20, Color{62, 104, 58, 255});
+        for (int i = 0; i < 5; ++i) { DrawRectangleRounded({176.f + float(i) * 30.f, 72, 16, 24}, 0.5f, 6, Color{214, 212, 206, 255}); for (int k = 0; k < 4; ++k) DrawCircle(178 + i * 30 + k * 4, 99 - k % 2 * 2, 2.6f, k % 2 ? Color{246, 226, 130, 255} : WHITE); }
+      }
+    }
     const float boca = std::fabs(std::sin(t * 9.f)) * (std::sin(t * 1.3f) > -0.6f ? 1.f : 0.f); const bool ela = int(t / 12.f) % 2 == 0;
     pessoa(82, 66 + std::sin(t * 1.7f), 1.05f, ela ? Color{196, 140, 104, 255} : Color{120, 78, 54, 255}, ela ? Color{52, 32, 24, 255} : Color{24, 20, 20, 255}, ela ? Color{170, 44, 60, 255} : Color{40, 48, 70, 255}, boca, ela); DrawRectangle(0, 128, W, 12, Color{190, 150, 90, 255});
     DrawRectangle(0, 140, W, 76, Color{14, 18, 30, 255}); DrawRectangle(0, 140, W, 17, Color{188, 30, 38, 255});

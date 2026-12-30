@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
+#include "map/Escombros.hpp"
 #include "raymath.h"
 #include "map/Semente.hpp"
 #include "viagem/CityGenerator.hpp"
@@ -885,6 +886,17 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
           }
         }
       }
+      // ---- alvo de queda de aeronave: o que não cai é lugar aberto, de missão, de fé, de estudo ou de saúde ----
+      {
+        const bool firme = portaAresta >= 0 || shopping >= 0 || igreja || lugarGuia >= 0 || estadio || chamine || ferro || tem(tudo, {"school", "escola", "colegio", "creche", "kindergarten", "preschool", "educat", "hospital", "clinic", "nursing", "casa de repouso", "terminal", "airport", "aeroporto", "hangar"});
+        const Vector2 meio = Escombros::pontoDentro(poly);
+        if (!firme) if (const auto r2 = std::find_if(c.ruinas.begin(), c.ruinas.end(), [&](const Vector2 &q) { return Escombros::dentro(poly, q.x, q.y); }); r2 != c.ruinas.end()) { // já caiu: escombros no lugar
+          if (!semMalhas) Escombros::montar(M, o.cv, o.ci, pts, poly, H, floors, wall, seed);
+          o.predios.push_back(std::move(bp)); ++c.nBuildings; continue;
+        }
+        PredioAlvo a; a.x0 = bp.x0; a.z0 = bp.z0; a.x1 = bp.x1; a.z1 = bp.z1; a.ponto = meio; a.topo = top; a.area = area; a.andares = floors; a.firme = firme; a.casa = zona == CASA; a.de = std::uint32_t(c.contornos.size()); a.n = std::uint32_t(poly.size());
+        for (const Tri::P &p : poly) c.contornos.push_back({p.x, p.z}); c.alvos.push_back(a);
+      }
       // ---- paredes (com coordenadas em metros para o shader da fachada) ----
       const std::size_t n = pts.size();
       std::vector<Fachada::Trecho> trechos; // módulos inteiros por parede; em casa e sobrado, o térreo acompanha a ladeira
@@ -1737,6 +1749,14 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       toLocal(r, L.extent, z, tx, ty, pts);
       pts.pop_back();
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
+      if (cemiterio && !viagem && std::fabs(Tri::area(poly)) > 900.f) { // o bloco do centro monta os túmulos
+        const Vector2 meio = Escombros::pontoDentro(poly);
+        if (meio.x >= c.x0 && meio.x < x1 && meio.y >= c.z0 && meio.y < z1) {
+          CampoSanto cs; const std::size_t v0 = c.props.verts();
+          if (Jazigos::montar(poly, [&](float x, float z) { return !o.dentroPredio(x, z) && !o.naPista(x, z, 1.2f); }, [&](float x, float z) { return ter.height(x, z); }, c.props, o.cv, o.ci, cs)) { c.campos.push_back(cs); o.vazios.push_back({cs.x, 14.f, cs.z}); }
+          anexarDesde(c.propsLonge, c.props, v0);
+        }
+      }
       // ---- parque vivo (world/Parques): área verde grande perto do Empório, montada pelo bloco onde fica o centro ----
       if (!water && !mata && parques && (dom.ok || viagem) && pts.size() >= 3 && !cemiterio) {
         float pcx = 0, pcz = 0; for (const Vector3 &p : pts) { pcx += p.x; pcz += p.z; }
@@ -1788,7 +1808,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           const float mx = (t.a.x + t.b.x + t.c.x) / 3, mz = (t.a.z + t.b.z + t.c.z) / 3;
           if (viagem && (std::max({t.a.x, t.b.x, t.c.x}) < c.x0 || std::min({t.a.x, t.b.x, t.c.x}) > x1 || std::max({t.a.z, t.b.z, t.c.z}) < c.z0 || std::min({t.a.z, t.b.z, t.c.z}) > z1)) continue; // lago enorme: só o que toca o bloco
           auto d2 = [](Tri::P u, Tri::P v) { return (u.x - v.x) * (u.x - v.x) + (u.z - v.z) * (u.z - v.z); };
-          float lado2 = 900.f;
+          float lado2 = cemiterio && !viagem ? 64.f : 900.f; // cemitério: 8 m, para a grama acompanhar o chão onde as pessoas pisam
           if (!abertos.empty()) { // junto de um prédio aberto: triângulos pequenos, e nenhum por cima do piso do salão
             const float ax0 = std::min({t.a.x, t.b.x, t.c.x}), ax1 = std::max({t.a.x, t.b.x, t.c.x}), az0 = std::min({t.a.z, t.b.z, t.c.z}), az1 = std::max({t.a.z, t.b.z, t.c.z});
             for (const Obra::Poly *q : abertos) if (ax1 > q->x0 && ax0 < q->x1 && az1 > q->z0 && az0 < q->z1) lado2 = 16.f;
@@ -2031,6 +2051,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
   ter.ensure(c.x0 - 20, c.z0 - 20, x1 + 20, z1 + 20);
   if (!daCidade(c)) lerLagos(c.x0 - 100, c.z0 - 100, x1 + 100, z1 + 100);
+  c.versaoRuinas = ruinas.versao(); c.ruinas = ruinas.no(c.x0 - 60, c.z0 - 60, x1 + 60, z1 + 60);
   lerMata(c);
   Obra o;
   const CityGenerator *const viagem = daCidade(c); c.mundo = mundo; if (!viagem) o.sem = Semente(c.mundo); // a cidade de viagem tem a semente dela

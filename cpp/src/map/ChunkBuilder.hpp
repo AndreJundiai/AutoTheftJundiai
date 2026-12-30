@@ -6,6 +6,8 @@
 #include "map/Nomes.hpp"
 #include "map/PMTiles.hpp"
 #include "map/Projection.hpp"
+#include "map/Jazigos.hpp"
+#include "map/Ruinas.hpp"
 #include "map/Terrain.hpp"
 #include "map/Mobiliario.hpp"
 #include "render/MeshData.hpp"
@@ -98,6 +100,9 @@ struct ChunkData {
   std::vector<Vector3> casas;           // candidatas a casa do jogador (x, distância, z); `casasFeitas`: 1 = casa, 2 = e a garagem
   int casasFeitas = 0;
   std::vector<std::uint8_t> mata;       // só nos blocos da serra (acima de 820 m): o que cobre cada quadradinho; vazio = nada
+  std::vector<PredioAlvo> alvos; std::vector<Vector2> contornos; // prédios do bloco e os contornos deles, em sequência (queda de aeronave)
+  std::vector<CampoSanto> campos; // quadras livres dos cemitérios deste bloco
+  std::vector<Vector2> ruinas; std::uint32_t versaoRuinas = 0;     // prédios caídos deste bloco quando ele foi montado (map/Ruinas)
   int nBuildings = 0, nRoads = 0, nPostos = 0;
   bool ok = false;
 };
@@ -123,6 +128,7 @@ public:
   /** Número do mundo (map/Semente) dos blocos montados daqui em diante. */
   void setMundo(std::uint32_t n) { mundo = n; }
   std::uint32_t numeroMundo() const { return mundo; }
+  Ruinas ruinas; // prédios derrubados (escritos pelo jogo, lidos na montagem)
   bool build(ChunkData &c);
   /** Acha o lugar do Empório da Resenha pelas ruas em volta de (sx,sz) (baixa o tile de ruas se preciso), nivela o relevo
    *  dali e passa a tirar os prédios genéricos da área. Chamar UMA vez, antes dos blocos de perto (bloqueia: thread). */

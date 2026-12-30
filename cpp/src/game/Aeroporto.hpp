@@ -6,6 +6,7 @@
 #include "game/Guia.hpp"
 #include "game/Hospital.hpp"
 #include "game/Parede.hpp"
+#include "game/Quedas.hpp"
 #include "game/Voo.hpp"
 #include "ai/Traffic.hpp"
 #include "audio/Som.hpp"
@@ -21,7 +22,7 @@ class PlacesIndex; class TravelManager;
  */
 class Aeroporto {
 public:
-  static constexpr int PORTA = 7; enum Dono : int { P_PASSAGEM = 5, P_HANGAR, P_LOJA, P_TRABALHO, P_VIAGEM };
+  static constexpr int PORTA = 7; enum Dono : int { P_PASSAGEM = 5, P_HANGAR, P_LOJA, P_TRABALHO, P_VIAGEM, P_ROTA = 41 };
   enum Trabalho : int { SEM, BAGAGEM, CARGA_IDA, CARGA_VOLTA }; enum Viagem : int { V_NADA, V_CENA /* escurecendo para a cena */, V_VOANDO, V_CHEGADA /* escurecendo para o destino */ };
   /** O que o aeroporto mexe além do que está em Vivo. */
   struct Mundo { Wanted &w; EnterExit &ee; const Guia &guia; const PlacesIndex &idx; Hospital &hosp; const Streamer *mapa; };
@@ -40,7 +41,7 @@ public:
   void escolha(int op, Vivo &v, Mundo &m);
   const char *dica(const Vivo &v, const Mundo &m) const;
   /** Tela preta da viagem: true = foi com ela. */
-  bool telaPreta(Vivo &v, Mundo &m); void clareou(Vivo &v);
+  bool telaPreta(Vivo &v, Mundo &m); void clareou(Vivo &v, Mundo &m);
   bool viajando() const { return viagem != V_NADA; }
   void hud(const Hud::Fontes &f, float W, float H, bool toque) const;
   /** Destino do trabalho de carga. */
@@ -50,6 +51,10 @@ public:
   void ligar(TravelManager &t) { tm = &t; }
   /** O jogador está em outra cidade (`nome` do aeroporto de lá) ou de volta a Jundiaí (vazio): terminal e pista são procurados de novo. */
   void mudar(const std::string &nome, Physics &phys, Portas &portas); bool foraDeCasa = false;
+  // ---- na própria aeronave: do ar, escolhe outra cidade do Brasil (ou volta para Jundiaí) e chega voando
+  bool podeRota(const Vivo &v, const Mundo &m) const; void pedirRota(Vivo &v, Mundo &m); bool listaBrasil = false; // listaBrasil: a lista pedida é a do piloto
+  bool rota = false; // podeRota no último quadro (HUD e botões de toque)
+  float combustivel(int cidade) const;
   bool pedeLista = false, trocouDeCidade = false; // o jogo lê e limpa: abrir a lista de cidades · tela preta, desembarcou em outra cidade
   /** Destino tocado na lista: mostra aeroporto, distância e preço e pede a confirmação. */
   void confirmar(int cidade, Vivo &v);
@@ -63,7 +68,7 @@ public:
   bool emprestado = false; // uma missão empresta as aeronaves do hangar (o jogo diz a cada quadro)
   bool livre(int k) const { return emprestado || (liberado >> k & 1); }
   const std::string &missaoLibera() const { return missaoAviao; } // concluída, o avião fica liberado para sempre
-  bool trocouRoupa = false, caiu = false; // o jogo lê e limpa
+  Choque queda; bool trocouRoupa = false, caiu = false; // o jogo lê e limpa
   bool revistado = false, carregando = false; int alvo = -1;
 private:
   struct Destino { std::string lugar, nome; float preco = 0, horas = 0.5f; int guia = -1; };
@@ -75,5 +80,6 @@ private:
   std::array<Nave, 2> naves{}; int noHangar = 0; // em qual aeronave o painel foi aberto
   int viagem = V_NADA, destino = -1; float tCena = 0, tFila = 0, tAtrasado = 12, tFala = 3, tempo = 0, tAlvo = 0, cargaX = 0, cargaZ = 0; int malaCor = 0, ultimoVoo = -1, vez = 0; Vector3 ondeEsta{}; const char *cargaNome = "";
   Vector3 lugarDa(int k, float &yaw) const; int navePerto(const Vivo &v) const; void decolar(int k, Vivo &v, Mundo &m); void largar(Vivo &v, Mundo &m); void gente(float dt, Vivo &v); int postoLivre(const Salas &s, std::uint8_t papel) const; int chamar(Salas &s, std::uint8_t onde, std::uint8_t papel, int modelo, bool mala); void falar(Salas &s, int i, int tipo, float seg); void embarcar(Vivo &v, Mundo &m);
+  bool propria = false, chegaVoando = false; int tipoRota = 0, corRota = 0; float yawRota = 0; Vector3 ondeRota{}; void partir(int cidade, Vivo &v, Mundo &m);
   static bool tira(Vivo &v, float valor) { if (v.dinheiro < valor) return false; v.dinheiro -= valor; Som::dinheiro(false); return true; }
 };

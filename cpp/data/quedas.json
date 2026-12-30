@@ -1,0 +1,29 @@
+{
+  "_sobre": "Queda de aeronave (game/Quedas) e cemitério (game/Cemiterio). Valores na escala de dinheiro do jogo. Pessoas INVENTADAS, todas adultas; nenhuma existe.",
+  "prejuizo": {"porM2": 4, "minimo": 500, "maximo": 8000, "aviao": 2500, "helicoptero": 3800, "conserto": 300},
+  "vida": 8,
+  "flores": 12,
+  "cemiterio": ["cemiterio nossa senhora do desterro", "cemiterio municipal", "cemiterio parque"],
+  "vitimas": [
+    {"nome": "Benedita Arruda", "idade": 71, "frase": "O café dela juntava a rua inteira."}, {"nome": "Osvaldo Pinhal", "idade": 66, "frase": "Consertava tudo, menos a saudade que deixou."},
+    {"nome": "Ivone Cardeal", "idade": 58, "frase": "Cantava enquanto regava as plantas."}, {"nome": "Rubens Taquaral", "idade": 49, "frase": "Pai, vizinho e goleiro de domingo."},
+    {"nome": "Célia Marangoni", "idade": 63, "frase": "Ensinou meio bairro a costurar."}, {"nome": "Adilson Ribeirão", "idade": 54, "frase": "Sempre tinha tempo para uma prosa."},
+    {"nome": "Neusa Laranjeira", "idade": 77, "frase": "O quintal dela ainda dá flor."}, {"nome": "Wagner Serrano", "idade": 38, "frase": "Partiu cedo. Amou muito."},
+    {"nome": "Dalva Pedroso Lima", "idade": 69, "frase": "Bordou o nome de cada neto já crescido."}, {"nome": "Hélio Vindima", "idade": 74, "frase": "Fez vinho e fez amigos."},
+    {"nome": "Marlene Capivari", "idade": 52, "frase": "Tinha a risada mais alta da feira."}, {"nome": "Sidnei Boa Vista", "idade": 45, "frase": "Tocava violão na varanda."},
+    {"nome": "Zilda Montanari", "idade": 81, "frase": "Viu a cidade crescer da mesma janela."}, {"nome": "Everaldo Pontes", "idade": 57, "frase": "Dirigiu o mesmo ônibus por trinta anos."},
+    {"nome": "Rosângela Figueira", "idade": 47, "frase": "Cuidou de todos até o último dia."}, {"nome": "Antenor Galvão", "idade": 79, "frase": "Contava as melhores histórias da ferrovia."},
+    {"nome": "Lourdes Campinho", "idade": 65, "frase": "Fazia o pão e repartia."}, {"nome": "Gilmar Estância", "idade": 42, "frase": "Amigo para qualquer hora."},
+    {"nome": "Irene Bortolucci", "idade": 73, "frase": "A porta dela nunca teve chave."}, {"nome": "Clóvis Mirante", "idade": 61, "frase": "Gostava de ver o sol cair na serra."},
+    {"nome": "Terezinha Olaria", "idade": 68, "frase": "Plantou a árvore que hoje faz sombra."}, {"nome": "Josué Caxambu", "idade": 50, "frase": "Trabalhador, alegre e justo."},
+    {"nome": "Aparecida Colônia", "idade": 76, "frase": "Rezava por todos nós."}, {"nome": "Valdir Traviú", "idade": 59, "frase": "Colheu morango e deixou doçura."},
+    {"nome": "Sônia Retiro Alves", "idade": 44, "frase": "Professora de quem quis aprender."}, {"nome": "Mauro Anhanga", "idade": 53, "frase": "Pescador de rio e de conversa."},
+    {"nome": "Elza Ponte Seca", "idade": 82, "frase": "Viveu devagar e viveu bem."}, {"nome": "Nivaldo Eloy", "idade": 48, "frase": "O sorriso ficou na memória da rua."},
+    {"nome": "Cleide Hortolândia", "idade": 55, "frase": "Dançou até o fim do baile."}, {"nome": "Ademir Corrupira", "idade": 64, "frase": "Cuidava dos cachorros do bairro."},
+    {"nome": "Odete Vianelo", "idade": 78, "frase": "Guardou cartas de toda a família."}, {"nome": "Paulo Sérgio Malota", "idade": 41, "frase": "Fez falta desde o primeiro dia."},
+    {"nome": "Conceição Agapeama", "idade": 70, "frase": "Benzia, abraçava e fazia chá."}, {"nome": "Laerte Rio Acima", "idade": 67, "frase": "Marceneiro de mãos calmas."},
+    {"nome": "Vilma Torres Neves", "idade": 60, "frase": "Tinha um conselho para cada um."}, {"nome": "Reinaldo Engordadouro", "idade": 46, "frase": "Voltava para casa assobiando."},
+    {"nome": "Jandira Moisés", "idade": 75, "frase": "A mais antiga do coral."}, {"nome": "Cícero Tulipas", "idade": 51, "frase": "Pintou metade das casas da vila."},
+    {"nome": "Edna Medeiros Prado", "idade": 62, "frase": "Aqui descansa quem nunca descansava."}, {"nome": "Otávio Santa Clara", "idade": 72, "frase": "Deixou livros, amigos e paz."}
+  ]
+}
