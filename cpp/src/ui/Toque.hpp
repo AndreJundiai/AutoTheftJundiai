@@ -26,6 +26,7 @@ struct AjusteJoystick {
 
 struct Toque {
   int voo = 0; bool sobe = false, descendo = false; // na aeronave: 1 avião, 2 helicóptero (botões ACELERA/FREIA ou SOBE/DESCE)
+  bool nada = false; // na água funda: PULAR vira RÁPIDO, e sem BATER nem ABAIXA
   bool dentro = false; // dentro de um interior (game/Salas): sem BATER, ABAIXA nem TÁXI
   bool on = false; float jx = 0, jy = 0; bool e = false, t = false, freio = false, g = false, buzina = false, v = false, soco = false, agacha = false, pausa = false, notas = false, tNotas = false, cel = false, tCel = false; int novas = 0; /* mensagens não lidas */ double tSoco = 0; bool empurrou = false; // BATER: tocar soca (três seguidos = combo com chute), segurar empurra
   int stickId = -1; Vector2 stickO{};        // dedo do joystick e onde encostou

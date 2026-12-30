@@ -8,7 +8,7 @@
  * Nos níveis leves as camadas têm 256 px e só existe a cor (7 MB em vez de 56 MB). Arquivos: cpp/data/materiais (tools/texturas/materiais.py).
  */
 namespace Materiais {
-constexpr int CAMADAS = 21, UNID_COR = 11, UNID_REL = 12;
+constexpr int CAMADAS = 22, UNID_COR = 11, UNID_REL = 12;
 /** Lê a pasta e envia à placa. Chamar de novo com o mesmo `leve` não faz nada; falta de arquivo vira camada lisa (o jogo segue).
  *  `emulada` = vídeo por software: sem filtro anisotrópico, que lá é código gerado na hora e parava o jogo por dezenas de segundos. */
 void carregar(const char *pasta, bool leve, bool emulada);

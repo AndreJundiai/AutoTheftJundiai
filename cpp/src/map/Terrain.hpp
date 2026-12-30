@@ -1,5 +1,6 @@
 #pragma once
 #include "map/Cava.hpp"
+#include "map/Lagos.hpp"
 #include "map/Projection.hpp"
 #include "world/Emporio.hpp"
 #include <algorithm>
@@ -50,6 +51,8 @@ public:
   float heightRelevo(float x, float z) const;
   /** Cava já aberta (nula = nenhuma). */
   const Cava *cavado() const { return cavaOn.load(std::memory_order_acquire) ? &cava : nullptr; }
+  /** Lagos lidos do mapa (map/Lagos): cada um num nível só, com a margem em rampa. ChunkBuilder::lerLagos junta os de cada bloco antes de montá-lo. */
+  Lagos lagos;
   /** Cidade da viagem: dentro da região dela o relevo é o do gerador (nulo = mapa real em toda parte). */
   void setCidade(const CityGenerator *c) { cidade.store(c); }
   /** Altura natural (sem a terraplenagem). */

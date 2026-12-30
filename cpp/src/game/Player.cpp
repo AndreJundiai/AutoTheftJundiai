@@ -84,7 +84,9 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   // velocidade pedida: direção × curva do empurrão (correr ignora a deflexão, como no JS)
   const float m = std::min(1.f, std::sqrt(in.mx * in.mx + in.mz * in.mz));
   float alvo = 0;
-  if (in.agachar) abaixado = !abaixado;
+  const bool nada = nadando();
+  if (agua > 0.4f) { abaixado = false; if (nada) lutando = 0, proximo = 0; }
+  else if (in.agachar) abaixado = !abaixado;
   if (in.pular || (in.run && m > 0.5f)) abaixado = false;
   folgaCombo -= dt;
   if (lutando > 0) { // o golpe chega na conta da física: não depende de quantos quadros a tela desenha
@@ -92,7 +94,7 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
     if (f0 < CHEGA[golpe] && f1 >= CHEGA[golpe]) impacto = golpe;
     lutando -= dt;
   }
-  if (in.golpe) proximo = in.golpe;
+  if (in.golpe && !nada) proximo = in.golpe;
   if (proximo && lutando <= 0 && noAr == 0) {
     golpe = proximo; proximo = 0; abaixado = false;
     if (golpe == SOCO) { combo = folgaCombo > 0 ? (combo + 1) % 3 : 0; golpe = combo == 0 ? SOCO : combo == 1 ? SOCO2 : CHUTE; }
@@ -102,6 +104,12 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   correndo = in.run && m > 0.5f && !costas && speed > a.andar ? correndo + dt : 0.f;
   if (m > 1e-3f) alvo = costas ? a.costas : in.run ? (correndo > a.folego ? a.disparada : a.correr) : a.andarMin + (a.andar - a.andarMin) * m;
   if (abaixado) alvo = std::min(alvo, a.agachado);
+  { // água: rasa, pesa nas pernas; funda, é nado
+    const bool forte = nada && in.run && m > 0.5f && !semFolego;
+    cansa = std::clamp(cansa + dt * (forte ? 1.f / a.folegoNado : -1.f / 6.f), 0.f, 1.f); if (cansa >= 1.f) semFolego = true; else if (cansa < 0.35f) semFolego = false;
+    if (nada) { alvo = m > 1e-3f ? (forte ? a.nadarForte : a.nadar * (0.45f + 0.55f * m)) : 0.f; correndo = 0; costas = false; }
+    else if (agua > 0) alvo = std::min(alvo * (1.f - 0.55f * agua / 1.05f), a.correr);
+  }
   alvo *= turbo; if (lutando > 0) alvo = 0; // plantado enquanto bate
   const float dx = m > 1e-3f ? in.mx / m : 0.f, dz = m > 1e-3f ? in.mz / m : 0.f;
   const float wx = dx * alvo, wz = dz * alvo;
@@ -109,7 +117,7 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   const float ex = wx - vx, ez = wz - vz, el = std::sqrt(ex * ex + ez * ez);
   if (el > 1e-5f) {
     const bool ganhando = (wx * vx + wz * vz) >= (vx * vx + vz * vz) - 1e-4f; // só cresce na direção atual
-    const float passo = (ganhando ? a.acelerar : a.frear) * dt * (noAr > a.tolerancia ? a.noAr : 1.f);
+    const float passo = (ganhando ? a.acelerar : a.frear) * dt * (noAr > a.tolerancia ? a.noAr : nada ? 0.16f : 1.f); // na água ele desliza
     if (el <= passo) { vx = wx; vz = wz; }
     else { vx += ex * (passo / el); vz += ez * (passo / el); }
   }
@@ -117,10 +125,11 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   const bool apoiado = ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround;
   const float y = float(ch->GetPosition().GetY());
   pousando = std::max(0.f, pousando - dt);
-  pediuPulo = in.pular ? a.memoria : pediuPulo - dt;
+  pediuPulo = in.pular && agua < 0.6f ? a.memoria : pediuPulo - dt;
   if (apoiado && !(pulou && noAr < 0.1f)) { // chão: o tombo só pede "pouso" se foi alto
     if (noAr > 0.12f && vyMin < -2.6f) pousando = std::clamp(-vyMin * 0.075f, 0.25f, 0.45f);
-    if (noAr > 0) queda = topo - y;
+    if (agua > 0.5f) pousando = 0; // a água amortece a queda
+    else if (noAr > 0) queda = topo - y;
     noAr = 0; vyMin = 0; pulou = false; topo = y;
   } else { noAr += dt; topo = std::max(topo, y); }
   if (pediuPulo > 0 && !pulou && noAr <= a.tolerancia && pousando <= 0.36f) { v.SetY(a.pulo); pulou = true; noAr = 0.001f; pediuPulo = pousando = 0; }
@@ -142,7 +151,7 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
   while (d > PI) d -= 2 * PI;
   while (d < -PI) d += 2 * PI;
   girou = d;
-  heading += d * std::min(1.f, a.giro * dt);
+  heading += d * std::min(1.f, (nada ? 3.5f : a.giro) * dt);
 }
 
 /** Máquina de estados: escolhe o clipe pelo que o corpo está fazendo; a Multidao mistura a troca. */
@@ -150,7 +159,8 @@ void Player::animar(float dt) {
   const int antes = clipe;
   float alvoInc = 0; chute = empurra = -1.f;
   if (clipeForcado >= 0) { clipe = clipeForcado; fase = faseForcada; ocioso = 0; abaixado = false; impacto = proximo = 0; lutando = 0; return; }
-  if (noAr > (pulou ? 0.f : 0.14f)) { clipe = Multidao::CAIR; ocioso = 0; }
+  if (nadando() && noAr < 0.3f) { clipe = speed > ajuste.nadar + 0.35f ? Multidao::CORRER : speed > 0.3f ? Multidao::ANDAR : Multidao::PARADO; ocioso = 0; } // a pose do nado é da Multidao
+  else if (noAr > (pulou ? 0.f : 0.14f)) { clipe = Multidao::CAIR; ocioso = 0; }
   else if (pousando > 0 && speed < 2.f) { clipe = Multidao::POUSAR; ocioso = 0; }
   else if (lutando > 0) {
     // o clipe LUTAR tem dois socos, que chegam em 0,30 e 0,66 (tools/blender/clipes.py): cada golpe usa a sua metade
@@ -166,7 +176,7 @@ void Player::animar(float dt) {
     const bool dispara = speed > ajuste.galope - (clipe == Multidao::FUGIR ? FOLGA : 0.f);
     const bool corre = speed > ajuste.trote - (clipe == Multidao::CORRER || clipe == Multidao::FUGIR ? FOLGA : 0.f);
     clipe = costas ? Multidao::ANDAR : dispara ? Multidao::FUGIR : corre ? Multidao::CORRER : Multidao::ANDAR;
-    alvoInc = speed > ajuste.correr + 0.4f ? 0.16f : 0.f;
+    alvoInc = agua > 0.3f ? 0.10f : speed > ajuste.correr + 0.4f ? 0.16f : 0.f;
   } else if (std::fabs(girou) > 0.6f) { clipe = Multidao::VIRAR; ocioso = 0; }
   else { // parado: respira e, de vez em quando, muda de apoio, olha em volta ou confere o celular
     ocioso += dt;

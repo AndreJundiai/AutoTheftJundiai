@@ -13,6 +13,8 @@ void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bo
 void batida(float intensidade); // 0..1
 /** Golpe no corpo: soco, chute, empurrão (0..1). */
 void golpe(float forca);
+/** Água: braçada (~0,25), passo no raso (~0,15) ou o tombo na água (1). */
+void agua(float forca);
 /** Tiro ao longe ou perto (0..1) e o toque curto de sirene quando a polícia acha o jogador. */
 void tiro(float perto);
 void apito();

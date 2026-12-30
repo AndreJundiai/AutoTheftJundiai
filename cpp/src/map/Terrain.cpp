@@ -48,7 +48,7 @@ float Terrain::height(float x, float z) const {
 }
 
 float Terrain::heightRelevo(float x, float z) const {
-  float h = heightNatural(x, z);
+  float h = lagos.nivelar(x, z, heightNatural(x, z));
   if (const Cava *c = cavado(); c && c->dentro(x, z) > 0) h = c->altura(x, z, h);
   if (!planoOn.load(std::memory_order_relaxed)) return h;
   const float d = plano.foraDaArea(x, z);

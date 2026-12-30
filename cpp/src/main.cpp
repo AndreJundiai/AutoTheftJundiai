@@ -110,6 +110,7 @@
 #include "tools/RoteiroEventos.hpp"
 #include "tools/RoteiroEvolucao.hpp"
 #include "tools/RoteiroLazer.hpp"
+#include "tools/RoteiroNado.hpp"
 #include "tools/RoteiroPassatempos.hpp"
 #include "tools/RoteiroProgramador.hpp"
 #include "tools/RoteiroShopping.hpp"
@@ -731,6 +732,7 @@ int main(int argc, char **argv) {
   RoteiroColecao rotCol; rotCol.ligado = teste && std::getenv("ATJ_COLECAO");
   RoteiroEventos rotEve; rotEve.ligado = teste && std::getenv("ATJ_EVENTOS");
   RoteiroEvolucao rotEvo; rotEvo.ligado = teste && std::getenv("ATJ_EVOLUCAO");
+  RoteiroNado rotNado; rotNado.ligado = teste && std::getenv("ATJ_NADO");
   RoteiroLazer rotLazer; rotLazer.ligado = teste && std::getenv("ATJ_LAZER");
   RoteiroPassatempos rotBar; rotBar.ligado = teste && std::getenv("ATJ_PASSATEMPOS");
   RoteiroProgramador rotProg; rotProg.ligado = teste && std::getenv("ATJ_PROGRAMADOR");
@@ -804,6 +806,10 @@ int main(int argc, char **argv) {
   struct Piso { const Streamer *mapa; const RoadGraph *grafo; const Terrain *ter; } piso{mapa.get(), &grafo, &ter};
   const Vehicle::Altura alturaAsfalto = [](void *u, float x, float z) { const Piso &q = *static_cast<Piso *>(u); return q.mapa ? q.mapa->height(x, z) + q.grafo->elevacaoRodas(*q.ter, x, z) : 0.f; };
   const Elenco::Altura alturaPiso = [](void *u, float x, float z) { const Piso &q = *static_cast<Piso *>(u); return q.mapa ? q.mapa->height(x, z) + q.grafo->elevacaoRodas(*q.ter, x, z) : 0.f; };
+  // água funda dos lagos, rios e piscinas (map/Lagos): em cima de ponte, rua ou no ar não conta
+  multidao.aguaUd = &piso; multidao.agua = [](void *u, float x, float y, float z) { const Piso &q = *static_cast<Piso *>(u); const float d = q.ter->lagos.fundura(x, z);
+    return d <= 0 || !q.mapa || std::fabs(y - q.mapa->height(x, z)) > 0.7f || q.grafo->elevacao(x, z) > 0 ? 0.f : d; };
+  float bracada = 0; bool dicaNado = false, cansou = false;
   int fotoI = 0, fotoFase = 0; float fotoEspera = 0;
   const bool rastrear = std::getenv("ATJ_RASTREAR") != nullptr; int nRastro = 0;
   // qualidade automática (core/Ritmo): só no jogo de verdade; ATJ_RITMO=0 desliga, ATJ_RITMO=1 liga também nos testes
@@ -1170,6 +1176,8 @@ int main(int argc, char **argv) {
       if (mapa) rotEve.quadro(dt, simT, in, vivo, eventos, transito, grafo, ter, *mapa, lugarDoGuia);
     } else if (testeMapa && rotEvo.ligado) {
       rotEvo.quadro(dt, simT, in, rig.yaw, player, evolui, cel);
+    } else if (testeMapa && rotNado.ligado) {
+      if (mapa) rotNado.quadro(dt, simT, in, rig.yaw, vida, player, lazer, *mapa, ter, lugarDoGuia);
     } else if (testeMapa && rotLazer.ligado) {
       if (mapa) rotLazer.quadro(dt, simT, in, dinheiro, player, lazer, *mapa, lugarDoGuia);
     } else if (testeMapa && rotBar.ligado) {
@@ -1256,7 +1264,7 @@ int main(int argc, char **argv) {
     else if (static const char *mc = std::getenv("ATJ_MODO_CAMERA"); mc) rig.modo = mc[0] - '0';
     bool eQuadro = in.pressE; // E deste quadro (a missão do caixa também usa)
     int tecla = 0; bool teclaT = false;
-    toque.dirigindo = ee.estado == Estado::DIRIGINDO; toque.dentro = salas.ativa() || aero.viajando() || ee.estado == Estado::CARONA; toque.voo = ee.estado != Estado::VOANDO || aero.viajando() ? 0 : aero.voo.tipo == 2 ? 2 : 1;
+    toque.nada = player.nadando(); toque.dirigindo = ee.estado == Estado::DIRIGINDO; toque.dentro = salas.ativa() || aero.viajando() || ee.estado == Estado::CARONA; toque.voo = ee.estado != Estado::VOANDO || aero.viajando() ? 0 : aero.voo.tipo == 2 ? 2 : 1;
     if (comparar.aberto || prog.aberto() || bar.aberto()) in = FrameInput{};
     else if (!teste && (toque.on || GetTouchPointCount() > 1)) { toque.on = true; const bool tAntes = toque.t, gAntes = toque.g; ToqueUi::ler(toque, in); if (toque.t && !tAntes) teclaT = true; if (toque.g && !gAntes) guiaAberto = !guiaAberto; }
     rig.olhar(in.lookYaw, in.lookPitch); // depois do toque: o dedo também gira a câmera
@@ -1461,9 +1469,9 @@ int main(int argc, char **argv) {
       if (shopping.pedeLevar && !trans.ativa()) { portaAlvo = -2; trans.iniciar(Transicao::PORTA, "", 0.18f, 0.12f); } // elevador, ou o guarda levando à porta
     }
     { // evolução: o que ele faz vira fôlego, força, direção, moto e respeito
-      Evolucao::Quadro q; q.relogio = vivo.relogio(); q.fome = fome.nivel; q.sobra = std::exchange(fome.sobra, 0.f); if (ee.estado == Estado::APE && !trans.ativa() && player.speed > 4.5f) q.correu = player.speed * dt;
+      Evolucao::Quadro q; q.relogio = vivo.relogio(); q.fome = fome.nivel; q.sobra = std::exchange(fome.sobra, 0.f); if (ee.estado == Estado::APE && !trans.ativa() && (player.speed > 4.5f || player.nadando())) q.correu = player.speed * dt;
       if (ee.estado == Estado::DIRIGINDO && ee.carro) if (const float v = std::fabs(ee.carro->speed(phys)); v > 5.6f) (duasRodas(ee.carro->type) ? q.moto : q.carro) = v * dt;
-      evolui.update(q); player.ajuste.disparada = disparada0 * evolui.disparada(); player.ajuste.folego = folego0 * evolui.cansa(); player.largo = evolui.largura(); pedestres.forcaJogador = evolui.golpe();
+      evolui.update(q); player.ajuste.disparada = disparada0 * evolui.disparada(); player.ajuste.folego = folego0 * evolui.cansa(); player.ajuste.folegoNado = 11.f + 0.11f * evolui.xp[Evolucao::FOLEGO]; player.largo = evolui.largura(); pedestres.forcaJogador = evolui.golpe();
       if (const int k = evolui.subiu(); k >= 0) { char b[80]; std::snprintf(b, sizeof b, "%s subiu para %d", Evolucao::NOME[k], evolui.nivel(k)); vivo.avisar(b, 3.5f); }
       if (const int k = shopping.treinando(); k && !treino.ligado()) treino.comecar(k - 1); else if (!k && treino.ligado()) { if (shopping.treinou) { if (diaTreino != dia) { diaTreino = dia; treinosHoje = 0; } evolui.usou(shopping.treinou == 2 ? Evolucao::FORCA : Evolucao::FOLEGO, Treino::ganho(treino.pontos, treinosHoje++)); char b[96]; std::snprintf(b, sizeof b, treinosHoje > 2 ? "%d de %d certas. O corpo já cansou: amanhã rende mais" : "Treino feito: %d de %d certas", treino.pontos, Treino::REPS); vivo.avisar(b, 5.f); } treino.parar(); }
       shopping.treinou = 0; treino.update(dt);
@@ -1681,6 +1689,17 @@ int main(int argc, char **argv) {
     static bool agacha = false; static int soco = 0;
     static bool pulo = false; // guardado até o próximo passo de física
     FootInput foot{};
+    { // água: o quanto ele está dentro dela, com o som de quem cai, anda no raso e dá braçadas
+      const Vector3 p = player.position(); const bool seco = ee.estado != Estado::APE || !mapa || salas.ativa() || shopping.dentro; const float antes = player.agua;
+      player.agua = seco ? 0.f : multidao.agua(multidao.aguaUd, p.x, p.y, p.z);
+      if (player.agua > 0.6f && antes <= 0) Som::agua(1.f);
+      if (player.agua > 0 && player.speed > 0.4f && (bracada += dt * (player.nadando() ? 0.6f + player.speed * 0.33f : player.speed * 0.75f)) > 1.f) { bracada = 0; Som::agua(player.nadando() ? 0.14f + 0.05f * player.speed : 0.12f); }
+      if (player.nadando()) {
+        in.run |= in.handbrake || (toque.on && toque.freio); in.pular = false;
+        if (!dicaNado) { dicaNado = true; vivo.avisar(toque.on ? "Direcional: nadar · RÁPIDO: nadar mais depressa" : "Nadando · segure Shift para ir mais depressa", 4.f); }
+        if (player.ofegante() != cansou) { cansou = !cansou; if (cansou) vivo.avisar("Cansou: nade devagar para recuperar o fôlego", 3.f); }
+      }
+    }
     if (ee.estado == Estado::APE && !tombo.ativo()) { // a pé: o comando é relativo à câmera
       const float cy = std::cos(yaw), sy = std::sin(yaw);
       foot.mx = -sy * in.fwd + cy * in.side; foot.mz = -cy * in.fwd - sy * in.side;
@@ -2266,7 +2285,7 @@ int main(int argc, char **argv) {
         if (!tem) { float corte = -1; for (int n = std::atoi(e + 5); n >= 0; --n) { float bd = 1e9f; mapa->forEachSolto([&](const Solto &q) { if (q.peca < Mobiliario::CAIXA || q.peca > Mobiliario::CONE) return; const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d > corte && d < bd) { bd = d; m = {q.x, q.y, q.z}; tem = true; } }); corte = bd + 6.f; } }
         Vector3 r{}; float h; if (tem && mapa->nearestRoad(m.x, m.z, r, h)) { const float g = std::atan2(r.x - m.x, r.z - m.z) + 0.5f; cam.target = {m.x, m.y + 0.45f, m.z}; cam.position = {m.x + std::sin(g) * 4.2f, m.y + 1.7f, m.z + std::cos(g) * 4.2f}; }
       } else if (e && std::strcmp(e, "viatura") == 0) { // chama a polícia e olha a viatura mais perto
-        if (procurado.level == 0 && !tombos.ligado && !briga.ligado && !rotPol.ligado && !rotPri.ligado && !rotImo.ligado && !rotTrab.ligado && !rotCarona.ligado && !rotProg.ligado && !rotBar.ligado && !rotLazer.ligado && !rotEvo.ligado && !rotEve.ligado && !rotCol.ligado) procurado.impor(2);
+        if (procurado.level == 0 && !tombos.ligado && !briga.ligado && !rotPol.ligado && !rotPri.ligado && !rotImo.ligado && !rotTrab.ligado && !rotCarona.ligado && !rotProg.ligado && !rotBar.ligado && !rotLazer.ligado && !rotNado.ligado && !rotEvo.ligado && !rotEve.ligado && !rotCol.ligado) procurado.impor(2);
         int k = -1; float bd = 1e9f;
         for (int q = 0; q < Traffic::N; ++q) if (transito.act[q] && transito.cop[q]) { const float r = std::hypot(transito.x[q] - foco.x, transito.z[q] - foco.z); if (r < bd) { bd = r; k = q; } }
         if (k >= 0) {
@@ -2301,6 +2320,7 @@ int main(int argc, char **argv) {
       }
     }
     if (atropelo.ligado && simT > 3.1f) { cam.target = atropelo.camAlvo; cam.position = atropelo.camOlho; }
+    if (rotNado.temCam) { cam.target = rotNado.alvo; cam.position = rotNado.olho; }
     if (rotViagem.ligado && rotViagem.temCam) { cam.target = rotViagem.alvo; cam.position = rotViagem.olho; }
     if (rotPri.ligado && rotPri.temCam) { cam.target = rotPri.alvo; cam.position = rotPri.olho; }
     if (rotConv.ligado && rotConv.temCam) { cam.target = rotConv.alvo; cam.position = rotConv.olho; }
@@ -2318,6 +2338,7 @@ int main(int argc, char **argv) {
     vidaRua.chuva = clima.chuva();
     voz.update(cam.position, Vector3Subtract(cam.target, cam.position)); // quem ouve é a câmera
     Fog::frame(fog, cam.position);
+    if (const Vector3 p = player.position(); true) Fog::nado(fog, p.x, p.z, player.heading, player.agua <= 0.05f ? 0.f : player.nadando() ? std::min(1.f, 0.35f + player.speed * 0.22f) : std::min(0.6f, 0.12f + player.speed * 0.16f));
     // ---- hora do dia → cores do céu, do sol e da luz ambiente (Timecyc, sem alocar) ----
     if (!teste && !horaFixa) { hora += dt / 120.f * shopping.cine.relogio(); if (hora >= 24.f) { hora -= 24.f; ++dia; } }
     if (pena.ocupado()) fome.comecar(vivo.relogio(), std::max(fome.nivel, 60.f)); // na cadeia servem marmita
@@ -2373,9 +2394,9 @@ int main(int argc, char **argv) {
       if (++frames; simT < testeSeg) continue;
       break;
     }
-    if (semDesenho && frames > 2 && !aquece && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !rotObj.pronta && !rotPed.pronta && !briga.pronta && !rotPol.pronta && !rotCel.pronta && !(cel.aberto && frames % 4 == 0) && tFoto <= 0 && !rotHosp.pronta && !rotPri.pronta && !rotImo.pronta && !rotTrab.pronta && !rotCarona.pronta && !rotProg.pronta && !rotBar.pronta && !rotLazer.pronta && !rotEvo.pronta && !rotEve.pronta && !rotCol.pronta && !(rotBar.ligado && bar.aberto() && frames % 12 == 0) && !(rotProg.ligado && prog.aberto() && frames % 24 == 0) && !rotCasas.pronta && !rotConv.pronta && !rotShop.pronta && !rotIgreja.pronta && !rotAero.pronta && !rotViagem.pronta && !rotPas.pronta && !rotRadio.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
+    if (semDesenho && frames > 2 && !aquece && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !rotObj.pronta && !rotPed.pronta && !briga.pronta && !rotPol.pronta && !rotCel.pronta && !(cel.aberto && frames % 4 == 0) && tFoto <= 0 && !rotHosp.pronta && !rotPri.pronta && !rotImo.pronta && !rotTrab.pronta && !rotCarona.pronta && !rotProg.pronta && !rotBar.pronta && !rotLazer.pronta && !rotNado.olhando() && !rotEvo.pronta && !rotEve.pronta && !rotCol.pronta && !(rotBar.ligado && bar.aberto() && frames % 12 == 0) && !(rotProg.ligado && prog.aberto() && frames % 24 == 0) && !rotCasas.pronta && !rotConv.pronta && !rotShop.pronta && !rotIgreja.pronta && !rotAero.pronta && !rotViagem.pronta && !rotPas.pronta && !rotRadio.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
       Perfil::marca(Perfil::IA); ++frames;
-      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim) break;
+      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotNado.fim && !rotNado.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim) break;
       double e = mapa ? mapa->tirarEspera() : 0; if (viagem.naMemoria() && !viagem.cidade()->pronta()) { WaitTime(0.004); e += 0.004; } // cidade sendo criada: o voo dura o que ela leva
       tempo.simulou(e);
       continue;
@@ -2454,7 +2475,7 @@ int main(int argc, char **argv) {
     { // sombra de contato embaixo de pessoas e carros (como o BlobShadows do JS)
       auto chao = [&](float x, float z) { return mapa ? mapa->height(x, z) : 0.f; };
       Manchas::begin();
-      if (ee.estado == Estado::APE) { const Vector3 pp = player.position(); Manchas::add(manchas, pp.x, chao(pp.x, pp.z), pp.z, 0.95f, 0.95f, 0); }
+      if (ee.estado == Estado::APE && player.agua <= 0.05f) { const Vector3 pp = player.position(); Manchas::add(manchas, pp.x, chao(pp.x, pp.z), pp.z, 0.95f, 0.95f, 0); }
       for (int i = 0; i < Peds::N; ++i)
         if (pedestres.act[std::size_t(i)] && Vector3Distance(cam.position, Vector3{pedestres.x[std::size_t(i)], cam.position.y, pedestres.z[std::size_t(i)]}) < 90.f)
           Manchas::add(manchas, pedestres.x[std::size_t(i)], chao(pedestres.x[std::size_t(i)], pedestres.z[std::size_t(i)]), pedestres.z[std::size_t(i)], 0.85f, 0.85f, 0);
@@ -2663,7 +2684,7 @@ int main(int argc, char **argv) {
                 menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, ee.estado == Estado::DIRIGINDO && trab.sirene() && ee.carro->type == CarType::AMBULANCIA ? 6.f : socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0 || shopping.patio().buzina > 0),
                 ee.carro && duasRodas(ee.carro->type));
     Som::mata(std::max(naMata, salas.cidadeVive() && !shopping.dentro ? regioes.mata : 0.f)); Som::helice(policia.helice(foco.x, foco.z));
-    Som::ambiente(ee.estado == Estado::DIRIGINDO ? 0.f : player.speed, tc.night > 0.5f);
+    Som::ambiente(ee.estado == Estado::DIRIGINDO || player.agua > 0.1f ? 0.f : player.speed, tc.night > 0.5f);
 
     // ---- fotos do teste (o PNG é gravado fora da medição de tempo) ----
     { // ATJ_FOTO_EM=2,12: capturas da tela nesses segundos do teste (tela-2.png, tela-12.png) — para comparar o HUD
@@ -2686,6 +2707,7 @@ int main(int argc, char **argv) {
     if (rotCol.pronta) { screenshot(saida, rotCol.foto); rotCol.pronta = false; fotoNoQuadro = true; }
     if (rotEve.pronta) { screenshot(saida, rotEve.foto); rotEve.pronta = false; fotoNoQuadro = true; }
     if (rotEvo.pronta) { screenshot(saida, rotEvo.foto); rotEvo.pronta = false; fotoNoQuadro = true; }
+    if (rotNado.pronta) { screenshot(saida, rotNado.foto); rotNado.pronta = false; fotoNoQuadro = true; }
     if (rotLazer.pronta) { screenshot(saida, rotLazer.foto); rotLazer.pronta = false; fotoNoQuadro = true; }
     if (rotBar.pronta) { screenshot(saida, rotBar.foto); rotBar.pronta = false; fotoNoQuadro = true; }
     if (rotProg.pronta) { screenshot(saida, rotProg.foto); rotProg.pronta = false; fotoNoQuadro = true; }
@@ -2748,7 +2770,7 @@ int main(int argc, char **argv) {
     { static const int qr = std::getenv("ATJ_RASTREAR_QUADRO") ? std::atoi(std::getenv("ATJ_RASTREAR_QUADRO")) : 200;
       if (frames == qr) Alloc::arm(20); } // diagnóstico opcional (ATJ_RASTREAR=1): pilhas das alocações a partir do quadro qr
     fotoNoQuadro = false;
-    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
+    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotNado.fim && !rotNado.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
     if (testeMissoes && (missoes.terminou() || missoes.missao() >= missaoAte) && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }
   }
 
@@ -2772,6 +2794,7 @@ int main(int argc, char **argv) {
   else if (rotCol.ligado) code = rotCol.resumo();
   else if (rotEve.ligado) code = rotEve.resumo();
   else if (rotEvo.ligado) code = rotEvo.resumo();
+  else if (rotNado.ligado) code = rotNado.resumo();
   else if (rotLazer.ligado) code = rotLazer.resumo();
   else if (rotBar.ligado) code = rotBar.resumo();
   else if (rotProg.ligado) code = rotProg.resumo();

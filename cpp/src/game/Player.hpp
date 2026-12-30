@@ -35,6 +35,8 @@ struct AjustePe {
   float memoria = 0.12f;     // s: o botão apertado pouco antes de pousar vale
   float noAr = 0.35f;        // quanto do comando vale no ar (o corpo segue o embalo)
   float giro = 14.f;         // 1/s: rapidez com que o corpo vira para a direção comandada
+  float nadar = 1.9f, nadarForte = 3.3f; // m/s na água funda; forte = Shift, direcional até a borda ou o botão RÁPIDO
+  float folegoNado = 11.f;   // s de nado forte até cansar (descansa nadando devagar)
   float gravidade = 9.81f;   // m/s²
   float paradoAbaixo = 0.25f; // m/s: abaixo disso conta como parado (animação e rumo)
 };
@@ -68,6 +70,10 @@ public:
   float heading = 0, speed = 0;
   bool visible = true;
   float largo = 1.f; // corpo mais magro ou mais cheio (game/Evolucao)
+  float agua = 0; // m de água onde ele está (Lagos::fundura; quem preenche é o laço, a cada quadro)
+  bool nadando() const { return agua > 1.05f; }
+  float cansaco() const { return cansa; } // 0 descansado .. 1 sem fôlego para o nado forte
+  bool ofegante() const { return semFolego; }
   float piso = 0; // altura da calçada/rua desenhada sobre o relevo onde ele pisa (só visual, suavizada pelo laço)
   AjustePe ajuste;
   /** Pose ditada de fora (entrar/sair do carro, conversa): clipe da Multidao e fase; clipe < 0 = a máquina de estados decide. */
@@ -102,7 +108,7 @@ private:
   int animCount = 0, walkAnim = 0;
   float animFrame = 0, scale = 1, feet = 0;
   bool yUp = true;
-  float vx = 0, vz = 0;
+  float vx = 0, vz = 0, cansa = 0; bool semFolego = false;
   Multidao *md = nullptr;
   int tipo = -1, clipe = 0;
   float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, topo = 0, queda = 0, pediuPulo = 0, girou = 0, inclina = 0;

@@ -14,7 +14,7 @@ namespace {
 /** A ordem é contrato com CAMADAS de tools/texturas/materiais.py e com camadaDe() (Materiais.hpp). */
 constexpr const char *NOMES[CAMADAS] = {"reboco", "tijolo", "concreto", "pedra", "telha", "asfalto", "calcada", "grama",
                                         "terra", "madeira", "metal", "casca", "folhagem", "cascalho", "ramo", "ramo_flor", "capim",
-                                        "rocha", "terra_solta", "asfalto_gasto", "reboco_velho"};
+                                        "rocha", "terra_solta", "asfalto_gasto", "reboco_velho", "agua"};
 unsigned texCor = 0, texRel = 0;
 int nivel = -1; // -1 = nada carregado, 0 = completo, 1 = leve
 

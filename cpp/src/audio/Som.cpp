@@ -6,7 +6,7 @@
 
 namespace {
 constexpr int RATE = 44100;
-std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aTrovao{0.f}, aExpl{0.f}, aExplT{0.f}, aFogo{0.f}, aTransito{0.f}, aTransVel{0.f}, aMata{0};
+std::atomic<float> aTiro{0.f}, aApito{0.f}, aHelice{0.f}, aAviao{0.f}, aGiro{0.f}, aGolpe{0.f}, aBicho{0.f}, aTosse{0.f}, aChuva{0.f}, aTrovao{0.f}, aExpl{0.f}, aExplT{0.f}, aFogo{0.f}, aTransito{0.f}, aTransVel{0.f}, aMata{0}, aAgua{0};
 std::atomic<float> aRpm{0}, aAcel{0}, aVolMotor{0}, aSirene{0}, aBuzina{0}, aBatida{0}, aRaspao{0}, aPneu{0}, aMoeda{0}, aPe{0}, aAmb{0}, aPassaro{0};
 AudioStream motor{}, efeitos{};
 bool ok = false;
@@ -39,6 +39,7 @@ void cbEfeitos(void *buf, unsigned int frames) {
   static float pn = 0, pn1 = 0, pn2 = 0, pf1 = 0, pf2 = 0, moeT = 9, moeF = 0, moePh = 0;
   static int pios = 0; static float gol = 0, golT = 9, gl = 0, bicT = 9, bicPh = 0; static int bic = 0;
   if (const float g = aGolpe.exchange(0.f); g > 0) { gol = g; golT = 0; }
+  static float agu = 0, aguT = 9, ag1 = 0, ag2 = 0, ag3 = 0; if (const float g = aAgua.exchange(0.f); g > 0) { agu = g; aguT = 0; }
   static float tir = 0, tirT = 9, tl = 0, apT = 9, apPh = 0, hel = 0, hl = 0, hf = 0, av = 0, avG = 0, avA = 0, avB = 0, avL = 0;
   if (const float g = aTiro.exchange(0.f); g > 0) { tir = g; tirT = 0; }
   if (aApito.exchange(0.f) > 0) apT = 0;
@@ -76,6 +77,10 @@ void cbEfeitos(void *buf, unsigned int frames) {
     if (tosT < 0.75f) { // tosse: duas ou três explosões curtas de ar, com um fundo de voz
       tosT += 1.f / RATE; const float u = std::fmod(tosT, 0.27f), n = noise(); tos1 += (n - tos1) * 0.35f; tos2 += (tos1 - tos2) * 0.06f;
       s += ((tos1 - tos2) * 0.9f + 0.25f * std::sin(6.2832f * (210.f - 260.f * u) * u)) * std::exp(-u * 17.f) * std::fmin(1.f, u * 160.f) * 0.20f;
+    }
+    if (aguT < 0.9f) { // água: chiado que abre e fecha, com bolhas embaixo
+      aguT += 1.f / RATE; const float n = noise(), e = std::fmin(1.f, aguT * 45.f) * std::exp(-aguT * (6.5f - 2.5f * agu)); ag1 += (n - ag1) * (0.12f + 0.30f * e); ag2 += (ag1 - ag2) * 0.03f; ag3 += (n - ag3) * 0.004f;
+      s += ((ag1 - ag2) * 0.55f + std::sin(6.2832f * (330.f + 1500.f * ag3) * aguT) * 0.10f * std::exp(-aguT * 12.f)) * e * agu;
     }
     if (golT < 0.25f) { // golpe: baque surdo com um estalo curto no começo
       golT += 1.f / RATE; gl += (noise() - gl) * 0.25f;
@@ -183,6 +188,7 @@ void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bo
   aBuzina = buzina ? 1.f : 0.f;
 }
 void batida(float k) { if (ok) aBatida = std::fmin(1.f, k); }
+void agua(float k) { if (ok) aAgua = std::fmin(1.f, k); }
 void golpe(float k) { if (ok) aGolpe = std::fmin(1.f, k); }
 void tiro(float p) { if (ok) aTiro = std::fmin(1.f, p); }
 void apito() { if (ok) aApito = 1.f; }

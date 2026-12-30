@@ -1152,7 +1152,7 @@ void ChunkBuilder::urbanizar(ChunkData &c, const Obra &o) {
     T.col[v * 4 + 3] = std::uint8_t(255.f - u);
     const int ti = std::clamp(int(std::lround((T.pos[v * 3] - c.x0) / SPT)), 0, NT - 1), tj = std::clamp(int(std::lround((T.pos[v * 3 + 2] - c.z0) / SPT)), 0, NT - 1);
     if (vala[std::size_t(tj) * NT + std::size_t(ti)]) T.pos[v * 3 + 1] -= Obra::VALA;
-    else if (!o.lagos.empty() && o.naAgua(T.pos[v * 3], T.pos[v * 3 + 2])) T.pos[v * 3 + 1] -= Obra::LEITO;
+    else if (!o.lagos.empty() && o.naAgua(T.pos[v * 3], T.pos[v * 3 + 2])) { const float f = ter.lagos.leito(T.pos[v * 3], T.pos[v * 3 + 2]); T.pos[v * 3 + 1] -= f > 0 ? f : Obra::LEITO; }
   }
 }
 
@@ -1651,6 +1651,66 @@ void ChunkBuilder::limparAerodromo(const ChunkData &c, const MVT::Layer &L, int 
 }
 
 // ---------------- parques e água: polígono triangulado e subdividido para acompanhar o relevo ----------------
+void ChunkBuilder::lerLagos(float x0, float z0, float x1, float z1) {
+  struct Pedaco { int tx, ty; Lagos::Contorno c; std::string id; bool cortado[4] = {}; float area = 0; }; // cortado: em que lados do ladrilho ele continua
+  const auto texto = [](const MVT::Value *v) { return v && v->kind == MVT::Value::STR ? v->s : std::string(); };
+  const auto ler = [&](int tx, int ty, std::vector<Pedaco> &out, const std::string *so) { // falso = ladrilho não veio
+    const TileP t = tile(pmBase, "a", 13, tx, ty); if (!t) return false;
+    const MVT::Layer *L = t->layer("water"); if (!L) return true;
+    std::vector<MVT::Ring> rings; std::vector<Vector3> pts; const int E = int(L->extent);
+    for (const MVT::Feature &f : L->features) {
+      if (f.type != 3) continue;
+      const std::string id = texto(L->prop(f, "id")), k = texto(L->prop(f, "class")) + "/" + texto(L->prop(f, "subtype"));
+      if ((so && id != *so) || k.find("fountain") != std::string::npos) continue;
+      MVT::geometry(f, rings);
+      for (MVT::Ring &r : rings) {
+        if (r.size() < 4 || MVT::ringArea(r) <= 0) continue;
+        toLocal(r, L->extent, 13, tx, ty, pts); Pedaco q; q.tx = tx; q.ty = ty; q.id = id; float volta = 0, area = 0;
+        for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+          const MVT::Point a = r[i], b = r[i + 1]; const int lado = a.x == b.x && a.x < 0 ? 0 : a.x == b.x && a.x > E ? 1 : a.y == b.y && a.y < 0 ? 2 : a.y == b.y && a.y > E ? 3 : -1;
+          if (lado >= 0) q.cortado[lado] = true;
+          q.c.p.push_back({pts[i].x, pts[i].z}); q.c.corte.push_back(lado >= 0); volta += std::hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z); area += (pts[i].x * pts[i + 1].z - pts[i + 1].x * pts[i].z) * 0.5f;
+        }
+        q.area = std::fabs(area); q.c.piscina = k.find("pool") != std::string::npos;
+        if (q.area < (q.c.piscina ? 24.f : 60.f)) continue;
+        // rio (pelo tipo ou pela forma comprida) acompanha o relevo; lago, represa e lagoa ficam num nível só
+        q.c.plano = !q.c.piscina && q.area > 150.f && k.find("river") == std::string::npos && k.find("stream") == std::string::npos && k.find("canal") == std::string::npos && volta * volta / q.area < 160.f;
+        out.push_back(std::move(q));
+      }
+    }
+    return true;
+  };
+  std::lock_guard<std::mutex> trava(lagosM);
+  paraCadaTile(x0, z0, x1, z1, 13, [&](int tx, int ty) {
+    const std::int64_t chave = (std::int64_t(tx) << 32) | std::uint32_t(ty); if (lagosLidos.count(chave)) return;
+    std::vector<Pedaco> todos; if (!ler(tx, ty, todos, nullptr)) return; // sem rede: fica para o próximo bloco
+    std::vector<Lagos::Contorno> prontos;
+    for (Pedaco &q : todos) {
+      if (q.c.plano) { // o nível sai do lago inteiro, também do que passa para o ladrilho vizinho: os dois lados têm de dar o mesmo número
+        std::vector<Pedaco> partes{q}; std::set<std::pair<int, int>> vistos{{tx, ty}};
+        for (std::size_t i = 0; i < partes.size() && partes.size() < 24; ++i) for (int lado = 0; lado < 4 && !q.id.empty(); ++lado) if (partes[i].cortado[lado]) {
+          const int vx = partes[i].tx + (lado == 1) - (lado == 0), vy = partes[i].ty + (lado == 3) - (lado == 2); if (vistos.insert({vx, vy}).second) { std::vector<Pedaco> v; ler(vx, vy, v, &q.id); partes.insert(partes.end(), std::make_move_iterator(v.begin()), std::make_move_iterator(v.end())); } }
+        std::vector<float> hs;
+        for (const Pedaco &p : partes) {
+          float a0 = 1e9f, a1 = -1e9f, b0 = 1e9f, b1 = -1e9f; for (const Vector2 &v : p.c.p) { a0 = std::min(a0, v.x); a1 = std::max(a1, v.x); b0 = std::min(b0, v.y); b1 = std::max(b1, v.y); }
+          if (!ter.ensure(a0 - 20, b0 - 20, a1 + 20, b1 + 20)) { hs.clear(); break; }
+          const float passo = std::clamp(std::sqrt(p.area) / 24.f, 4.f, 40.f);
+          for (float x = std::ceil(a0 / passo) * passo; x < a1; x += passo) for (float z = std::ceil(b0 / passo) * passo; z < b1; z += passo) {
+            bool in = false; for (std::size_t i = 0, n = p.c.p.size(), j = n - 1; i < n; j = i++) { const Vector2 &a = p.c.p[i], &b = p.c.p[j]; if ((a.y > z) != (b.y > z) && x < (b.x - a.x) * (z - a.y) / (b.y - a.y) + a.x) in = !in; }
+            if (in) hs.push_back(ter.heightNatural(x, z));
+          }
+        }
+        if (hs.empty()) q.c.plano = false; // sem relevo para medir: acompanha o terreno, como antes
+        else { std::sort(hs.begin(), hs.end()); q.c.nivel = hs[hs.size() * 3 / 10]; }
+      }
+      prontos.push_back(std::move(q.c));
+    }
+    const double t0 = GetTime(); ter.lagos.juntar(prontos); lagosLidos.insert(chave);
+    int planos = 0, piscinas = 0; for (const auto &q : prontos) { planos += q.plano; piscinas += q.piscina; }
+    TraceLog(LOG_INFO, "RJ: agua do ladrilho %d,%d: %d lagos nivelados, %d piscinas, %d no total, %.0f ms", tx, ty, planos, piscinas, int(prontos.size()), (GetTime() - t0) * 1000);
+  });
+}
+
 void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, bool water, Obra &o) {
   std::vector<MVT::Ring> rings; std::vector<Vector3> pts; std::vector<Tri::P> poly; std::vector<std::uint32_t> tris;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
@@ -1735,7 +1795,8 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           }
           const float maior2 = std::max({d2(t.a, t.b), d2(t.b, t.c), d2(t.c, t.a)});
           if (lado2 > 49.f && maior2 > 49.f && o.naPista(mx, mz, std::sqrt(maior2) * 0.6f)) lado2 = 49.f; // perto de rua: pedaços de até 7 m
-          if (!viagem && lado2 > 100.f && maior2 > 100.f && (water || (!o.lagos.empty() && (o.naAgua(mx, mz) || o.naAgua(t.a.x, t.a.z) || o.naAgua(t.b.x, t.b.z) || o.naAgua(t.c.x, t.c.z))))) lado2 = 100.f; // água e margem: até 10 m, acompanha o relevo
+          if (water && !viagem && maior2 > 36.f && std::fabs(ter.lagos.margem(mx, mz)) < 6.f) lado2 = std::min(lado2, 36.f); // espuma e raso da margem
+          if (!viagem && lado2 > 100.f && maior2 > 100.f && ((water && ter.lagos.margem(mx, mz) < 30.f) || (!o.lagos.empty() && (o.naAgua(mx, mz) || o.naAgua(t.a.x, t.a.z) || o.naAgua(t.b.x, t.b.z) || o.naAgua(t.c.x, t.c.z))))) lado2 = 100.f; // água e margem: até 10 m, acompanha o relevo
           const Cava *cv = viagem ? nullptr : ter.cavado(); const float raioT = std::sqrt(maior2); // a pedreira abre um vão nas áreas verdes: triângulo pequeno na beira, nenhum por cima
           if (cv && cv->dentro(mx, mz) > -raioT) lado2 = std::min(lado2, 30.f);
           if (maior2 > lado2) {
@@ -1750,12 +1811,15 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           if (!water && ra && rb && rc && o.naPista(mx, mz, 0.f)) continue; // inteiro debaixo do asfalto
           const auto fundo = [&](Tri::P q) { return !water && !o.lagos.empty() && o.naAgua(q.x, q.z); };
           const bool la = fundo(t.a), lb = fundo(t.b), lc = fundo(t.c); if (la && lb && lc) continue; // grama debaixo do lago
-          const auto alto = [&](Tri::P q, bool rua) { return Vector3{q.x, ter.height(q.x, q.z) + (rua ? lift - Obra::VALA : fundo(q) ? lift - Obra::LEITO : lift), q.z}; };
+          const auto alto = [&](Tri::P q, bool rua) { return Vector3{q.x, ter.height(q.x, q.z) + (rua ? lift - Obra::VALA : fundo(q) ? lift - (ter.lagos.leito(q.x, q.z) > 0 ? ter.lagos.leito(q.x, q.z) : Obra::LEITO) : lift), q.z}; };
           const Vector3 A = alto(t.a, ra), B = alto(t.b, rb), C = alto(t.c, rc);
           if (bool corta = false; !o.platos.empty() && !water) { // piso do shopping e do pátio: a grama sai dali
             for (const auto &pl : o.platos) corta |= pl.dentro(mx, mz, raioT); if (!corta) c.areas.tri(A, C, B, col);
             else { std::vector<std::array<Vector3, 3>> resta{{A, C, B}}, novo; for (const auto &pl : o.platos) { novo.clear(); for (const auto &r : resta) foraDoPlato(pl, r[0], r[1], r[2], [&](Vector3 x, Vector3 y, Vector3 zz) { novo.push_back({x, y, zz}); }); resta.swap(novo); }
               for (const auto &r : resta) if (Vector3LengthSqr(Vector3CrossProduct(Vector3Subtract(r[1], r[0]), Vector3Subtract(r[2], r[0]))) > 1e-6f) c.areas.tri(r[0], r[1], r[2], col); }
+          } else if (water) { // o parâmetro do vértice leva a distância da margem até o shader (render/Agua): 1 + m/12
+            const auto n0 = c.areas.inf.size(); c.areas.tri(A, C, B, col); int k = 0;
+            for (const Vector3 &v : {A, C, B}) c.areas.inf[n0 + std::size_t(k++) * 2 + 1] = 1.f + (viagem ? 1.f : std::clamp(ter.lagos.margem(v.x, v.z), 0.f, 24.f) / 12.f);
           } else c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
           if (!water) { // árvores espalhadas: ~1 a cada 220 m² (mata: 1 a cada 60 m²)
             const float ar = std::fabs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z)) * 0.5f;
@@ -1966,6 +2030,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   c.x0 = c.cx * ChunkData::SIZE; c.z0 = c.cz * ChunkData::SIZE;
   const float x1 = c.x0 + ChunkData::SIZE, z1 = c.z0 + ChunkData::SIZE;
   ter.ensure(c.x0 - 20, c.z0 - 20, x1 + 20, z1 + 20);
+  if (!daCidade(c)) lerLagos(c.x0 - 100, c.z0 - 100, x1 + 100, z1 + 100);
   lerMata(c);
   Obra o;
   const CityGenerator *const viagem = daCidade(c); c.mundo = mundo; if (!viagem) o.sem = Semente(c.mundo); // a cidade de viagem tem a semente dela

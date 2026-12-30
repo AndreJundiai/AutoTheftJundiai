@@ -1,6 +1,7 @@
 #pragma once
 #include "raylib.h"
 #include "raymath.h"
+#include "render/Agua.hpp"
 #include "render/FogLeve.hpp"
 #include "render/Glsl.hpp"
 #include "render/Materiais.hpp"
@@ -112,6 +113,8 @@ vec3 ceuEm(vec3 R, float asp) {
   if (uEf.x < 0.5) return mix(fogColor, skyRefl, clamp(R.y * 1.6, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(-0.25, 0.15, R.y));
   return textureLod(uAmbMapa, vec2(atan(R.z, R.x) * 0.15915494 + 0.5, asin(clamp(R.y, -1.0, 1.0)) * 0.31830989 + 0.5), asp * 5.0).rgb * 2.0;
 }
+#define CEU_AGUA(R) ceuEm(R, 0.05)
+//AGUA
 // step suavizado pela derivada na tela: faixas pintadas e juntas sem serrilhado (sobretudo vistas de lado)
 float aas(float e, float x) { float w = (fwidth(x) + fwidth(e)) * 0.75 + 1e-4; return smoothstep(e - w, e + w, x); }
 // quanto do pixel (largura w, na mesma unidade de x) cai entre a e b: bordas nítidas de perto, média de longe
@@ -440,19 +443,8 @@ void main() {
       ch = mix(ch, c, smoothstep(0.65, 0.68, vnoise(P.xz * 0.17 + 4.0) + (n3 - 0.5) * 0.14 * pert));               // canteiros com mato
       c = mix(c, ch, k);
     }
-  } else if (m < 15.5) { // ÁGUA: escura, reflete o céu (mais olhando rasante) com ondinhas
-    vec2 q = P.xz;
-    vec3 n = normalize(vec3(0.05 * (sin(q.x * 1.7 + time * 1.3) + sin(q.y * 2.3 - time)), 1.0, 0.05 * (cos(q.y * 1.9 + time * 1.1) + sin(q.x * 2.9 + time * 0.7))));
-    vec3 v = normalize(camPos - P);
-    float fres = pow(1.0 - max(dot(v, n), 0.0), 3.0);
-    // refração: o raio entra na água, entorta (1/1,33) e mostra o fundo de areia e pedra a ~0,9 m, com as teias de luz do sol
-    vec3 rf = refract(-v, normalize(vec3(n.x * 2.2, n.y, n.z * 2.2)), 0.75); float anda = 0.9 / max(-rf.y, 0.2); vec2 b = q + rf.xz * anda;
-    float pd = vnoise(b * 3.1), te = abs(vnoise(b * 1.7 + time * 0.22) - vnoise(b * 1.9 - time * 0.19 + 7.0));
-    vec3 fundo = mix(vec3(0.24, 0.21, 0.13), vec3(0.42, 0.38, 0.27), pd) * (0.75 + 0.4 * vnoise(b * 9.0)) + vec3(0.17, 0.17, 0.12) * smoothstep(0.07, 0.0, te) * (1.0 - night);
-    vec3 dentro = mix(vec3(0.07, 0.17, 0.2), fundo * vec3(0.62, 0.92, 0.86), exp(-anda * 0.75) * smoothstep(90.0, 25.0, dist));
-    c = mix(dentro, uEf.x > 0.5 ? ceuEm(reflect(-v, n), 0.1) : skyRefl, 0.12 + 0.78 * fres);
-    emis = sunCol * pow(max(dot(reflect(-sunDir, n), v), 0.0), 120.0) * 0.8 * (1.0 - night);
-    N = vec3(0.0, 1.0, 0.0);
+  } else if (m < 15.5) { // ÁGUA (render/Agua): a cor do corpo recebe a luz; o que ela reflete, não
+    vec3 n; c = aguaCor(P, V, dist, fragInf.y, skyRefl, fogColor, uChuva, emis, n); N = vec3(0.0, 1.0, 0.0);
   } else if (m < 16.5) { // TRILHO: brita, dormentes e dois trilhos
     float a = uv.x / max(fragColor.a * 25.5, 0.5);
     c = vec3(0.42, 0.38, 0.34) * tx;
@@ -606,6 +598,7 @@ void main() {
   if (uEf.z > 0.5 && m > 11.5 && m < 13.5) { // marca para o reflexo da cena (render/Reflexo): quanto este ponto molhado espelha
     float fr = 1.0 - max(dot(V, vec3(0.0, 1.0, 0.0)), 0.0); fr *= fr * fr; alfa = 1.0 - 0.5 * uMolhado * mix(0.42, 0.95, poca) * (0.30 + 0.70 * fr) * (1.0 - f);
   }
+  if (uEf.z > 0.5 && m > 14.5 && m < 15.5) { float fr = 1.0 - max(dot(V, vec3(0.0, 1.0, 0.0)), 0.0); alfa = 1.0 - 0.5 * (0.03 + 0.80 * fr * fr * fr * fr) * (1.0 - f); } // e a água, sempre
   finalColor = vec4(mix(col, nev, f), m < 0.5 ? fragColor.a * colDiffuse.a : alfa);
 })";
 
@@ -627,12 +620,12 @@ struct State {
   int locRecolor = -1, locShirt = -1, locPants = -1;
   // esqueleto na GPU: o raylib acha estes locais sozinho, mas eles ficam FORA de sh.locs (senão o Nathan, que usa
   // este shader com animação na CPU, deixaria de ser animado); a Multidao usa uma cópia dos locs com eles
-  int locMolhado = -1, locChuva = -1;
+  int locMolhado = -1, locChuva = -1, locNado = -1;
   int locSH = -1, locAmbMapa = -1, locEf = -1;
   int locSkin = -1, locBoneIds = -1, locBoneWeights = -1, locBoneMatrices = -1;
 };
-/** Fragmento com o trecho das texturas de material no lugar marcado. */
-inline std::string fonteFrag(const char *src) { std::string t = Glsl::fonte(src); const std::string marca = "//MATERIAIS"; return t.replace(t.find(marca), marca.size(), Materiais::GLSL); }
+/** Fragmento com o trecho das texturas de material e o da água nos lugares marcados. */
+inline std::string fonteFrag(const char *src) { std::string t = Glsl::fonte(src); const std::string marca = "//MATERIAIS"; t.replace(t.find(marca), marca.size(), Materiais::GLSL); const std::string agua = "//AGUA"; return t.replace(t.find(agua), agua.size(), Agua::GLSL); }
 inline Nivel nivel(int qualidade) { return qualidade <= 0 ? SIMPLES : qualidade == 1 ? MEDIO : COMPLETO; }
 inline std::string fragDe(Nivel n) { if (n == COMPLETO) return fonteFrag(FS); std::string t = fonteFrag(FS_LEVE); if (n == SIMPLES) t.insert(t.find("in vec"), "#define SIMPLES 1\n"); return t; }
 inline std::string fonteLeve(const char *src) { std::string t = Glsl::fonte(src); t.insert(t.find("in vec"), "#define LEVE 1\n"); return t; }
@@ -649,7 +642,7 @@ inline void locais(State &s) {
   s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel"); s.locSombraLeve = L("uSombraLeve"); s.locSombraBorda = L("uSombraBorda"); s.locFolga = L("uFolga"); s.locPenumbra = L("uPenumbra");
   s.locLuz = L("uLuz"); s.locNLuz = L("uNLuz"); s.locFarol = L("uFarol"); s.locFarolDir = L("uFarolDir"); s.locClarao = L("uClarao");
   s.locRecolor = L("uRecolor"); s.locShirt = L("uShirt"); s.locPants = L("uPants");
-  s.locMolhado = L("uMolhado"); s.locChuva = L("uChuva");
+  s.locMolhado = L("uMolhado"); s.locChuva = L("uChuva"); s.locNado = L("uNado");
   s.locSkin = L("uSkin"); s.locSH = L("uSH"); s.locAmbMapa = L("uAmbMapa"); s.locEf = L("uEf");
   { const int u = 13; SetShaderValue(s.sh, s.locAmbMapa, &u, SHADER_UNIFORM_INT); } // Ambiente::UNIDADE
   s.locBoneIds = GetShaderLocationAttrib(s.sh, "vertexBoneIndices");
@@ -685,6 +678,8 @@ inline void vec3u(const Shader &sh, int loc, Vector3 v) { const float p[3] = {v.
 /** Luz ambiente simples, só céu em cima e chão embaixo (o jogo usa render/Ambiente). */
 inline void luzSimples(const State &s, Vector3 ceu, Vector3 chao) { const Vector3 v[4] = {Vector3Scale(Vector3Add(ceu, chao), 0.5f), {0, 0, 0}, Vector3Scale(Vector3Subtract(ceu, chao), 0.5f), {0, 0, 0}}; SetShaderValueV(s.sh, s.locSH, v, SHADER_UNIFORM_VEC3, 4); }
 inline void floatu(const Shader &sh, int loc, float v) { SetShaderValue(sh, loc, &v, SHADER_UNIFORM_FLOAT); }
+/** Quem nada (render/Agua): lugar, rumo e força do rastro, 0 = ninguém. */
+inline void nado(const State &s, float x, float z, float rumo, float forca) { const float v[4] = {x, z, rumo, forca}; SetShaderValue(s.sh, s.locNado, v, SHADER_UNIFORM_VEC4); }
 /** Todo quadro: posição da câmera (sem alocação). */
 inline void frame(const State &s, Vector3 cam) { vec3u(s.sh, s.locCam, cam); }
 }

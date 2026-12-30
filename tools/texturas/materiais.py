@@ -17,7 +17,7 @@ N = 512
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADAS = ["reboco", "tijolo", "concreto", "pedra", "telha", "asfalto", "calcada", "grama",
            "terra", "madeira", "metal", "casca", "folhagem", "cascalho", "ramo", "ramo_flor", "capim",
-           "rocha", "terra_solta", "asfalto_gasto", "reboco_velho"]
+           "rocha", "terra_solta", "asfalto_gasto", "reboco_velho", "agua"]
 PINTADAS = {"reboco": 0.85, "concreto": 0.75, "calcada": 0.8, "asfalto": 1.0, "metal": 0.8, "casca": 0.55, "cascalho": 0.6, "asfalto_gasto": 1.0, "reboco_velho": 0.35}  # a cor vem do jogo: da foto fica quase só o claro e escuro
 Y, X = np.mgrid[0:N, 0:N] / N
 
@@ -47,6 +47,16 @@ def borra(a, r):
     """Borrão gaussiano que dá a volta na borda."""
     f = np.hypot(np.fft.fftfreq(N)[None, :], np.fft.fftfreq(N)[:, None]); g = np.exp(-2 * (np.pi * f * r) ** 2)
     return np.fft.ifft2(np.fft.fft2(a) * g).real
+
+
+def agua():
+    """Ondas de vento curtas para render/Agua: R,G = inclinação (0,5 = plana), B = manchas (calmaria e espuma). Cristas finas e vales largos."""
+    g = np.random.default_rng(907); a = np.zeros((N, N))
+    for lo, hi, ax, ay, k in ((3, 9, 1.0, 1.5, 1.0), (8, 26, 1.5, 0.9, 0.5), (24, 80, 1.0, 1.2, 0.16)):
+        r = ruido(g, 1.2, lo, hi, ax, ay); a += k * (1 - np.abs(r) ** 0.9 * 0.9)
+    a = borra(a, 1); dx = np.roll(a, -1, 1) - np.roll(a, 1, 1); dy = np.roll(a, -1, 0) - np.roll(a, 1, 0); s = 6.5 * np.hypot(dx, dy).std() + 1e-9
+    m = ruido(g, 1.6, 1, 14) * 0.7 + ruido(g, 0.7, 14, 90) * 0.5
+    return np.dstack([0.502 + dx / s * 0.5, 0.502 + dy / s * 0.5, np.clip(0.5 + 0.19 * m, 0, 1)])
 
 
 def relevo(alt, forca):
@@ -225,6 +235,8 @@ def de_foto(pasta):
 def main():
     saida = sys.argv[1] if len(sys.argv) > 1 else os.path.join(AQUI, "../../cpp/data/materiais"); quais = sys.argv[2:] or CAMADAS; os.makedirs(saida, exist_ok=True)
     for nome in quais:
+        if nome == "agua":
+            Image.fromarray((np.clip(agua(), 0, 1) * 255).astype(np.uint8)).save(os.path.join(saida, "agua_cor.jpg"), quality=92, subsampling=0); continue
         if nome in ("ramo", "ramo_flor", "capim"):
             a = ramo(nome); lum = (a[..., :3] @ [.299, .587, .114])[a[..., 3] > 128].mean(); a[..., :3] *= 128 / lum; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(saida, nome + "_cor.png"), optimize=True); continue
         foto = os.path.join(AQUI, "fontes", nome); cor, rel = de_foto(foto) if os.path.exists(os.path.join(foto, "cor.jpg")) else desenhar(nome)

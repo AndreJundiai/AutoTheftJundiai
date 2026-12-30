@@ -437,6 +437,34 @@ void Multidao::posarBracos(int p, bool anda, float fase, int id) {
   if (j.e) { constexpr Vector3 R{0.70710678f, -0.70710678f, 0}; rot[MAO_D - 6] = QuaternionFromVector3ToVector3(R, Vector3Normalize(cE)); rot[MAO_D - 5] = rot[MAO_D - 4] = QuaternionFromVector3ToVector3(R, Vector3Normalize(bE)); }
 }
 
+/**
+ * Pose de quem está na água, misturada por `k` à do clipe. `corre` = 0: em pé, boiando, com os braços abrindo e fechando à flor da água e as
+ * pernas pedalando; 1: deitado de frente, em nado crawl (uma braçada completa por volta de `fase`). `fundo` = m que os pés estão abaixo da
+ * superfície e `e` = escala da pessoa: deitado, o quadril sobe até perto da superfície.
+ */
+void Multidao::nadar(float k, float corre, float fase, float fundo, float e) {
+  const auto X = [](float a) { return QuaternionFromAxisAngle({1, 0, 0}, a); };
+  const auto mistura = [&](int b, const Quaternion &q) { rot[b] = QuaternionSlerp(rot[b], q, k); };
+  const float w = fase * 2 * PI, deita = 0.16f + 1.12f * corre;
+  const Quaternion rola = QuaternionFromAxisAngle({0, 1, 0}, 0.34f * corre * std::sin(w)), corpo = QuaternionMultiply(X(deita), rola);
+  for (int b = 0; b < COXA_E; ++b) if (b != PESCOCO && b != CABECA && !(b >= BRACO_E && b < BRACO_E + 3) && !(b >= BRACO_D && b < BRACO_D + 3)) mistura(b, corpo);
+  mistura(PESCOCO, X(deita * 0.72f)); mistura(CABECA, X(deita * 0.36f)); // o rosto fica fora da água, olhando para a frente
+  for (int s = 0; s < 2; ++s) {
+    const float l = s ? -1.f : 1.f, a = w + (s ? PI : 0.f), sa = std::sin(a), ca = std::cos(a), volta = std::max(0.f, -sa); // a = 0: braço esticado à frente; puxa por baixo e volta por cima
+    const float a2 = a + 1.25f * volta + 0.30f * std::max(0.f, sa);
+    const float t = w * 0.5f, abre = 0.5f + 0.5f * std::sin(t);
+    const Vector3 repouso = Vector3Normalize({l, -1.f, 0});
+    const auto gira = [&](Vector3 boia, Vector3 crawl) { return QuaternionSlerp(QuaternionMultiply(X(0.16f), QuaternionFromVector3ToVector3(repouso, Vector3Normalize(boia))), QuaternionMultiply(corpo, QuaternionFromVector3ToVector3(repouso, Vector3Normalize(crawl))), corre); };
+    const int o = s ? BRACO_D : BRACO_E;
+    mistura(o, gira({l * 0.80f, -0.42f, 0.42f}, {l * (0.22f + 0.30f * volta), ca, sa}));
+    const Quaternion ante = gira({l * (0.75f - 1.05f * abre), 0.02f, 0.75f}, {l * 0.06f, std::cos(a2), std::sin(a2)}); mistura(o + 1, ante); mistura(o + 2, ante);
+    const float pe = std::sin(w * 3.f + (s ? PI : 0.f)), pedal = std::sin(t * 1.6f + (s ? PI : 0.f)); const int p = s ? COXA_D : COXA_E;
+    const float coxa = (deita + 0.10f + 0.20f * pe) * corre + (-0.55f + 0.45f * pedal) * (1 - corre), canela = (deita + 0.26f + 0.24f * std::sin(w * 3.f + (s ? PI : 0.f) - 0.9f)) * corre + (0.35f + 0.45f * pedal) * (1 - corre);
+    mistura(p, X(coxa)); mistura(p + 1, X(canela)); mistura(p + 2, X(canela + 0.7f * corre));
+  }
+  const float alto = (fundo + 0.01f + 0.025f * std::sin(w * 2.f)) / e; pos[0].y += (alto - pos[0].y) * corre * k; pos[0].y += 0.03f * std::sin(w * 0.5f) * (1 - corre) * k;
+}
+
 void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, float yaw, int id, float inclina) {
   if (t < 0 || t >= n) return;
   Model &m = mod[t];
@@ -446,6 +474,10 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const bool perto = d2 < detalheAte * detalheAte;
   fase = umaVez(c) ? std::clamp(fase, 0.f, 1.f) : fase - std::floor(fase);
   Mem *e = id >= 0 && id < MAX_ID ? &mem[id] : nullptr;
+  float molha = agua && !assento && c != SENTAR && c != ENTRAR ? agua(aguaUd, x, y, z) : 0.f; // m dentro da água
+  if (e && (e->agua < 0 || std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f)) e->agua = molha; // acabou de aparecer: já na altura certa
+  if (e) { e->agua += (molha - e->agua) * std::min(1.f, dtQuadro * 5.f); if (molha <= 0 && e->agua < 0.02f) e->agua = 0; molha = e->agua; }
+  const float nado = std::clamp((molha - 0.85f) * 5.f, 0.f, 1.f); y -= molha;
   amostra(anims[g][clipe[g][c]], fase, rot, pos[0]);
   pos[0].y -= chaoClipe[g][c];
   const bool livreBraco = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
@@ -468,7 +500,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   Quaternion loc[OSSOS]; loc[0] = rot[0];
   for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
   if (e) {
-    if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f || e->tipo != t) { *e = Mem{}; e->tipo = t; } // outra pessoa na mesma vaga (ou teleporte)
+    if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f || e->tipo != t) { *e = Mem{}; e->tipo = t; e->agua = molha; } // outra pessoa na mesma vaga (ou teleporte)
     else if (e->c != c || e->pega != segura) {
       // Troca de clipe: guarda a diferença entre a pose que está na tela e a do clipe novo, e a diferença some aos poucos. O clipe novo já
       // toca inteiro por baixo; se outra troca vier no meio, parte-se de novo do que está na tela. Nunca há dois clipes disputando os ossos.
@@ -488,6 +520,11 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   rot[0] = loc[0];
   for (int b = 1; b < OSSOS; ++b) rot[b] = QuaternionMultiply(rot[PAI[b]], loc[b]);
   if (inclina != 0) for (int b = 1; b < COXA_E; ++b) rot[b] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, inclina), rot[b]); // corpo à frente (disparada, ladeira)
+  if (nado > 0) {
+    const float quer = c == ANDAR ? 0.86f : c == CORRER || c == FUGIR ? 1.f : 0.f; float corre = quer, volta = relogio * 0.8f;
+    if (e) { e->nada += (quer - e->nada) * std::min(1.f, dtQuadro * 4.f); corre = e->nada; e->braco += dtQuadro * (0.55f + (c == ANDAR ? 0.f : quer * 0.45f)); e->braco -= 100.f * std::floor(e->braco * 0.01f); volta = e->braco; }
+    nadar(nado, corre, volta, molha, escala[t]);
+  }
   // cabeça: acompanha o jogador que passa perto; sem ninguém, passeia devagar. Nos clipes que já usam a cabeça ela volta ao lugar aos poucos
   if (perto) {
     constexpr float MAX_CABECA = 0.95f; // rad (~55 graus), dividido entre peito alto, pescoço e cabeça
@@ -503,7 +540,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   }
   encadear(rep);
   if (perto && chao) {
-    const float quer = c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR && !ajoelhado && (c != LEVANTAR || fase > 0.6f) ? 1.f : 0.f;
+    const float quer = c != SENTAR && c != DEITAR && c != CAIR && c != ENTRAR && c != DIRIGIR && c != PILOTAR && c != PULAR && !ajoelhado && molha <= 0 && (c != LEVANTAR || fase > 0.6f) ? 1.f : 0.f;
     float ik = quer;
     if (e) ik = e->ik = e->ik < 0 ? quer : e->ik + std::clamp(quer - e->ik, -dtQuadro / MISTURA, dtQuadro / MISTURA);
     if (ik > 0) pesNoChao(rep, x, z, yaw, escala[t], ik);

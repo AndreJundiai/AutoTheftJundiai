@@ -18,8 +18,10 @@ uniform float night; uniform vec2 centro;
 uniform mat4 lightVP; uniform sampler2D shadowMap; uniform float shadowOn; uniform float shadowTexel; uniform vec3 uSombraBorda; uniform float uFolga;
 uniform vec4 uRecolor; uniform vec3 uShirt; uniform vec3 uPants;
 uniform vec4 uFarol; uniform vec3 uFarolDir; uniform vec4 uLuzes;
-uniform float uMolhado; uniform float uClarao;
+uniform float uMolhado; uniform float uClarao; uniform float uChuva; uniform float time;
 //MATERIAIS
+#define LEVE_AGUA 1
+//AGUA
 out vec4 finalColor;
 float hh(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float faixa(float x, float a, float b, float w) { return clamp((min(x + w * 0.5, b) - max(x - w * 0.5, a)) / w, 0.0, 1.0); }
@@ -173,7 +175,7 @@ void main() {
 #ifndef SIMPLES
     vec2 g = fract(fragPos.xz / 1.8); c *= 1.0 - 0.22 * step(0.45, 1.0 - fragColor.a) * step(0.982, max(g.x, g.y)) * clamp(1.4 - d2 * 0.002, 0.0, 1.0) - 0.10 * smoothstep(0.3, 0.9, sin(fragPos.x * 0.9 + sin(fragPos.z * 0.7) * 1.8) * sin(fragPos.z * 1.1 + 2.0)); // juntas do cimento e manchas
 #endif
-  } else if (m < 15.5) { c = mix(vec3(0.07, 0.17, 0.2), skyRefl, 0.45);                             // ÁGUA
+  } else if (m < 15.5) { float di = sqrt(d2); vec3 n; c = aguaCor(fragPos, V / di, di, fragInf.y, skyRefl, fogColor, uChuva, emis, n); // ÁGUA (render/Agua)
   } else if (m < 16.5) { // TRILHO
     float a = abs(uv.x / max(fragColor.a * 25.5, 0.5) - 0.5);
     c = mix(vec3(0.38, 0.345, 0.31) * tx, vec3(0.32, 0.24, 0.18), step(0.62, fract(uv.y / 0.6)) * step(a, 0.36)); c = mix(c, vec3(0.55, 0.55, 0.58), step(abs(a - 0.16), 0.025));

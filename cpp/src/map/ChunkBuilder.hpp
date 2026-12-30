@@ -22,6 +22,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -157,6 +158,8 @@ private:
   /** Mata, lajedos e córregos da serra (world/Serra cuida do horizonte): polígonos de cobertura do Overture. */
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);
+  /** Lê os lagos do mapa em volta do retângulo (uma vez por ladrilho) e nivela o relevo deles. Antes de qualquer altura do bloco. */
+  void lerLagos(float x0, float z0, float x1, float z1); std::mutex lagosM; std::set<std::int64_t> lagosLidos;
   void buildTerrain(ChunkData &c, Obra &o);
   void cortesDoVizinho(ChunkData &c, Obra &o); std::mutex cortesM; std::vector<std::pair<std::array<int, 2>, std::shared_ptr<const CorteDeBloco>>> cortes;
   void patioDoShopping(ChunkData &c, Obra &o);  void instalarPatio(ChunkData &c, Obra &o, Patio &p, int qual, MeshData &dentro); // estacionamento na frente do shopping que abre

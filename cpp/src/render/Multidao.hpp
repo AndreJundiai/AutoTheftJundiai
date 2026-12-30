@@ -89,6 +89,8 @@ public:
   static constexpr float MISTURA = 0.25f; // s: transição entre dois clipes
   /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */
   float (*chao)(void *, float, float) = nullptr; void *chaoUd = nullptr;
+  /** Quanto a pessoa afunda na água em (x,z) com os pés na altura y (m; 0 = no seco). Fundo: quem anda passa a nadar. Nulo = sem água. */
+  float (*agua)(void *, float, float, float) = nullptr; void *aguaUd = nullptr;
   Vector3 atencao{0, -1e6f, 0}; // cabeça do jogador: quem está perto olha para ela
   /** Apaga a memória de animação de todos (troca de cenário). */
   void esquecer() { for (Mem &m : mem) m = Mem{}; relogio = 0; }
@@ -114,6 +116,7 @@ private:
     Clipe c = PARADO; int tipo = -1, pega = 0;
     float dura = MISTURA; // s da mistura em curso (mais longa ao sair do corpo solto)
     float mist = 1, cabeca = 0, ik = -1, x = 1e9f, z = 0;
+    float agua = -1 /* ainda sem medida */, nada = 0, braco = 0; // m dentro da água · 0 boiando, 1 nadando de frente · braçadas
     Quaternion vista[OSSOS], dif[OSSOS]; Vector3 vistaQuadril{}, difQuadril{};
   };
   Mem mem[MAX_ID]{};
@@ -122,6 +125,7 @@ private:
   Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
   Matrix ultimo{}; // corpo -> mundo da última pessoa desenhada
   void posarBracos(int pega, bool anda, float fase, int id);
+  void nadar(float k, float corre, float fase, float fundo, float e);
   const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco
   Mesh capacete{}, guardaChuva{};
   bool comGuardaChuva(int id, Clipe c) const { return chuva > 0.15f && id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6 && (c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR); }
