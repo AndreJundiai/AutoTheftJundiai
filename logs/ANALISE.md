@@ -1551,3 +1551,13 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Continua:** gente presa numa esquina na semente 2 (30 a 38 s), defeito antigo; na semente 1 da perseguição, carro passou por pessoa 2,5 vezes por minuto (teto 2). O teste publicado usa a semente padrão, que passa. Parado por carro largado na rua, o Versonão espera 8 s e passa encostando.
 - **Não testado:** celular de verdade; as outras cidades de viagem.
 - **Windows:** a primeira publicação (v105) não compilou no Windows por `__builtin_popcountll`; trocado por `std::popcount`.
+
+## Rodada 75 — 2026-12-30 — O Cláudio aprende, conversa e simula um multiverso
+
+- **Pedido:** ele deve aprender sozinho conforme o jogo, falar das coisas do jogo, tirar dúvida de missão sem dar a resposta, ter um multiverso e evoluir até a singularidade. Sem internet.
+- **Aprendizado (`game/Aprendizado`):** conta o que cada ramo de cliente pediu e o que 40 visitantes simulados procuraram e não acharam. Acabadas as 12 encomendas escritas, os clientes são sorteados de um gosto escondido. No teste, 60 páginas deram 20 padrões, 18 deles batendo com o gosto escondido. Também aprende palavra do jogador ("caderninho" virou agenda depois de duas correções).
+- **Multiverso (`game/Multiverso`, `ui/Mundos`):** 6 Jundiaís com 36 moradores cada e 7 regras. As conclusões vêm de medir antes e depois; nenhuma está escrita. Exemplo medido: sem carros, ar +30 e trânsito +32.
+- **Conversa (`game/Assistente`):** responde com os dados do celular, do guia, das casas e dos mundos. GPS, corrida, dívida e trabalho só depois do "sim". Pista de missão em três níveis; o objetivo novo recomeça.
+- **Fases:** Estagiário, Programador, Professor, Explorador e Singularidade. No teste, a última chegou com 61 páginas e 260 dias simulados.
+- **Jogo salvo:** 443 letras no teste; o formato antigo continua abrindo.
+- **Limite:** é aprendizado pequeno, por contagem e medição. Fora do jogo, ele diz que não conhece.

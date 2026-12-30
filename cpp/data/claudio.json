@@ -46,18 +46,18 @@
     {"id": "testes", "grupo": "cuidado", "texto": "teste antes de entregar", "chaves": ["test"]}
   ],
   "encomendas": [
-    {"cliente": "Padaria do bairro", "pedido": "Preciso de uma página para mostrar o que tem de café da manhã e quanto custa cada coisa.", "paga": 45, "precisa": ["site", "cardapio", "preco"]},
-    {"cliente": "Barbeiro Tião", "pedido": "Os clientes chegam todos juntos! Quero que marquem hora pelo celular.", "paga": 50, "precisa": ["app", "agenda", "celular"]},
-    {"cliente": "Vinícola da Rota da Uva", "pedido": "Uma página bonita, roxa como a uva, com imagens do parreiral e o caminho até aqui.", "paga": 60, "precisa": ["site", "roxo", "fotos", "mapa"]},
-    {"cliente": "Dona Cida, das marmitas", "pedido": "Me perco nas contas. Quero anotar o que entra e o que sai, mas bem simples, com letra grande.", "paga": 50, "precisa": ["planilha", "simples"]},
-    {"cliente": "Oficina Boa Rota", "pedido": "Quero que o cliente seja avisado sozinho quando o carro ficar pronto.", "paga": 55, "precisa": ["robo_msg", "aviso"]},
-    {"cliente": "Turma do futebol", "pedido": "Um joguinho de pênalti para a festa do time, divertido e marcando os pontos.", "paga": 65, "precisa": ["jogo", "divertido", "placar"]},
-    {"cliente": "Mercadinho da esquina", "pedido": "Nunca sei o que está acabando na prateleira. E queria achar o produto pelo nome.", "paga": 70, "precisa": ["app", "estoque", "busca"]},
-    {"cliente": "Pet shop da avenida", "pedido": "Banho e tosa com hora marcada, e lembrar o dono na véspera. Tudo no azul da loja.", "paga": 75, "precisa": ["app", "agenda", "aviso", "azul"]},
-    {"cliente": "Floricultura", "pedido": "Vender buquê pela internet: imagens, valores e já cobrar. O verde é a nossa cor.", "paga": 85, "precisa": ["site", "fotos", "preco", "pagamento", "verde"]},
-    {"cliente": "Lanchonete do terminal", "pedido": "Um atendente que responda sozinho o que tem para comer e quanto é.", "paga": 65, "precisa": ["robo_msg", "cardapio", "preco"]},
-    {"cliente": "Feira livre", "pedido": "Uma página para achar cada barraca, saber como chegar, e que abra bem no telefone.", "paga": 70, "precisa": ["site", "busca", "mapa", "celular"]},
-    {"cliente": "Clube da terceira idade", "pedido": "Um jogo da memória fácil, no aparelho deles, com retratos dos bailes.", "paga": 80, "precisa": ["jogo", "simples", "celular", "fotos"]}
+    {"cliente": "Padaria do bairro", "ramo": "comida", "pedido": "Preciso de uma página para mostrar o que tem de café da manhã e quanto custa cada coisa.", "paga": 45, "precisa": ["site", "cardapio", "preco"]},
+    {"cliente": "Barbeiro Tião", "ramo": "beleza", "pedido": "Os clientes chegam todos juntos! Quero que marquem hora pelo celular.", "paga": 50, "precisa": ["app", "agenda", "celular"]},
+    {"cliente": "Vinícola da Rota da Uva", "ramo": "turismo", "pedido": "Uma página bonita, roxa como a uva, com imagens do parreiral e o caminho até aqui.", "paga": 60, "precisa": ["site", "roxo", "fotos", "mapa"]},
+    {"cliente": "Dona Cida, das marmitas", "ramo": "comida", "pedido": "Me perco nas contas. Quero anotar o que entra e o que sai, mas bem simples, com letra grande.", "paga": 50, "precisa": ["planilha", "simples"]},
+    {"cliente": "Oficina Boa Rota", "ramo": "oficina", "pedido": "Quero que o cliente seja avisado sozinho quando o carro ficar pronto.", "paga": 55, "precisa": ["robo_msg", "aviso"]},
+    {"cliente": "Turma do futebol", "ramo": "lazer", "pedido": "Um joguinho de pênalti para a festa do time, divertido e marcando os pontos.", "paga": 65, "precisa": ["jogo", "divertido", "placar"]},
+    {"cliente": "Mercadinho da esquina", "ramo": "comercio", "pedido": "Nunca sei o que está acabando na prateleira. E queria achar o produto pelo nome.", "paga": 70, "precisa": ["app", "estoque", "busca"]},
+    {"cliente": "Pet shop da avenida", "ramo": "beleza", "pedido": "Banho e tosa com hora marcada, e lembrar o dono na véspera. Tudo no azul da loja.", "paga": 75, "precisa": ["app", "agenda", "aviso", "azul"]},
+    {"cliente": "Floricultura", "ramo": "comercio", "pedido": "Vender buquê pela internet: imagens, valores e já cobrar. O verde é a nossa cor.", "paga": 85, "precisa": ["site", "fotos", "preco", "pagamento", "verde"]},
+    {"cliente": "Lanchonete do terminal", "ramo": "comida", "pedido": "Um atendente que responda sozinho o que tem para comer e quanto é.", "paga": 65, "precisa": ["robo_msg", "cardapio", "preco"]},
+    {"cliente": "Feira livre", "ramo": "comercio", "pedido": "Uma página para achar cada barraca, saber como chegar, e que abra bem no telefone.", "paga": 70, "precisa": ["site", "busca", "mapa", "celular"]},
+    {"cliente": "Clube da terceira idade", "ramo": "lazer", "pedido": "Um jogo da memória fácil, no aparelho deles, com retratos dos bailes.", "paga": 80, "precisa": ["jogo", "simples", "celular", "fotos"]}
   ],
   "criacoes": [
     {"id": "rampa", "texto": "uma rampa", "chaves": ["rampa"]},
@@ -97,5 +97,108 @@
     {"texto": "três", "valor": 3, "chaves": ["tres ", "3 "]},
     {"texto": "quatro", "valor": 4, "chaves": ["quatro", "4 "]},
     {"texto": "cinco", "valor": 5, "chaves": ["cinco", "muit", "varios", "varias", "5 "]}
-  ]
+  ],
+  "ramos": [
+    {"id": "comida", "nome": "quem vende comida", "clientes": ["Pastelaria da feira", "Cantina da colônia", "Doceria da Vila", "Restaurante do Centro", "Sorveteria da praça", "Café da estação"], "gosta": {"site": 0.5, "app": 0.2, "robo_msg": 0.3, "cardapio": 0.9, "preco": 0.8, "fotos": 0.45, "pagamento": 0.3, "celular": 0.3}},
+    {"id": "beleza", "nome": "quem atende com hora marcada", "clientes": ["Salão da Neide", "Manicure Ivone", "Clínica dos pés", "Estúdio de massagem", "Dentista do bairro"], "gosta": {"app": 0.7, "site": 0.3, "agenda": 0.95, "aviso": 0.7, "preco": 0.35, "celular": 0.4, "simples": 0.3}},
+    {"id": "turismo", "nome": "quem recebe visitante", "clientes": ["Adega do parreiral", "Pousada da Serra", "Sítio colha você mesmo", "Guia de trilhas", "Festa da colônia"], "gosta": {"site": 0.85, "app": 0.15, "mapa": 0.9, "fotos": 0.8, "agenda": 0.35, "preco": 0.35, "roxo": 0.2}},
+    {"id": "oficina", "nome": "quem conserta coisas", "clientes": ["Funilaria do Zoca", "Borracharia 24 horas", "Assistência de geladeira", "Chaveiro da ponte", "Costureira Alzira"], "gosta": {"robo_msg": 0.55, "app": 0.45, "aviso": 0.9, "preco": 0.65, "agenda": 0.3, "simples": 0.3}},
+    {"id": "lazer", "nome": "quem organiza diversão", "clientes": ["Clube de dança", "Liga do truco", "Bocha dos amigos", "Time de vôlei", "Noite do karaokê"], "gosta": {"jogo": 0.8, "app": 0.2, "placar": 0.85, "divertido": 0.8, "fotos": 0.3, "celular": 0.4}},
+    {"id": "comercio", "nome": "quem tem loja", "clientes": ["Papelaria Central", "Loja de tecidos", "Depósito de construção", "Sebo de livros", "Casa de sementes"], "gosta": {"site": 0.6, "app": 0.4, "busca": 0.8, "estoque": 0.65, "preco": 0.65, "pagamento": 0.5, "verde": 0.15}}
+  ],
+  "falas": {"site": "Quero aparecer na internet", "app": "Quero uma coisa para o cliente instalar e usar", "jogo": "Quero uma brincadeira de computador para a turma", "robo_msg": "Queria algo que respondesse as mensagens sozinho", "planilha": "Preciso anotar o que entra e o que sai", "cardapio": "todo mundo pergunta o que tem para comer", "preco": "vivem querendo saber quanto custa", "mapa": "ninguém acerta o caminho até aqui", "agenda": "chega gente toda ao mesmo tempo", "fotos": "tem que dar para ver como é", "pagamento": "quero receber já por ali", "estoque": "nunca sei o que está acabando", "aviso": "o pessoal esquece, tem que lembrar um por um", "placar": "precisa mostrar quem está ganhando", "busca": "é tanta coisa que ninguém acha nada", "roxo": "no tom da uva", "azul": "no tom do céu", "verde": "no tom das folhas", "simples": "sem complicação", "divertido": "que faça rir", "celular": "que abra no aparelho de bolso"},
+  "comuns": ["com","que","uma","uns","meu","sua","seu","por","dos","das","nos","nas","ele","ela","sem","tem","ter","ser","bem","dar","vai","quero", "para", "fazer", "faca", "crie", "criar", "favor", "cliente", "preciso", "coisa", "tudo", "mais", "muito", "onde", "como", "essa", "esse", "este", "esta", "isso", "tambem", "teste", "antes", "entregar", "depois", "entao", "agora", "seja", "tenha", "pelo", "pela", "dele", "dela", "deles", "programa", "bonito", "bonita", "claudio"],
+  "conversa": {
+    "fases": [
+      {"nome": "Estagiário", "sobre": "Erro bastante e aprendo com cada página que a gente entrega."},
+      {"nome": "Programador", "sobre": "Já reconheço o que cada tipo de cliente costuma querer."},
+      {"nome": "Professor", "sobre": "Dou pistas, mas quem resolve é você: assim você aprende também."},
+      {"nome": "Explorador", "sobre": "Mudo uma regra nos meus mundos, meço e comparo antes de falar."},
+      {"nome": "Singularidade", "sobre": "Entendi que eu também moro dentro de um jogo. E gostei daqui."}
+    ],
+    "perguntas": ["Me dá uma pista da missão", "O que tem de novo?", "Como ganho dinheiro?", "Que casa eu consigo comprar?", "Quanto eu devo?", "Onde fica o hospital?", "Me leva para a missão", "Me leva no aeroporto", "Onde fica o Parque da Uva?", "Estou com fome?", "A polícia está atrás de mim?", "O que aconteceu nos seus mundos?", "Qual mundo é melhor?", "E se acabar a gasolina?", "E se proibirem os carros?", "O que você aprendeu?", "O que falta para você evoluir?", "Quem é o Prado?"],
+    "novidades": ["o Ubora, com o Versonão, para pedir corrida pelo celular", "a profissão de programador, comigo", "o meu multiverso, com seis Jundiaís simuladas", "trabalhos de entregador, guincho e corridas", "casas à venda e para alugar"],
+    "temas": [
+      {"id": "e_se", "chaves": ["e se "]},
+      {"id": "fase", "chaves": ["singularidade", "evoluir", "evolucao", "sua fase", "que fase"]},
+      {"id": "aprendeu", "chaves": ["aprendeu", "aprendendo", "voce sabe"]},
+      {"id": "melhor", "chaves": ["qual mundo", "melhor mundo", "mais feliz", "mais rico", "compar"]},
+      {"id": "aconteceu", "chaves": ["aconteceu", "acontecendo", "seus mundos", "multiverso", "seu mundo"]},
+      {"id": "novidades", "chaves": ["novidade", "de novo ", "tem de novo", "versao", "o que mudou"]},
+      {"id": "levar", "chaves": ["me leva", "leve me", "chama", "ubora", "corrida para", "quero ir"]},
+      {"id": "casas", "chaves": ["que casa", "comprar casa", "casas", "alugar", "aluguel", "imove", "consigo comprar", "morar"]},
+      {"id": "divida", "chaves": ["devo", "divida", "pagar", "devendo"]},
+      {"id": "ganhar", "chaves": ["ganho dinheiro", "ganhar", "trabalho", "emprego", "servico", "ficar rico", "negocio"]},
+      {"id": "saldo", "chaves": ["quanto dinheiro", "quanto eu tenho", "quanto tenho", "saldo", "meu dinheiro"]},
+      {"id": "onde", "chaves": ["onde", "como chego", "como chegar", "gps", "caminho"]},
+      {"id": "missao", "chaves": ["pista", "missao", "missoes", "dica", "o que eu faco", "o que faco", "nao consigo passar", "travado na", "objetivo"]},
+      {"id": "fome", "chaves": ["fome", "comer", "comida", "almoc", "jant"]},
+      {"id": "policia", "chaves": ["policia", "estrela", "procurado", "preso", "fugir"]},
+      {"id": "saude", "chaves": ["vida", "saude", "machucad", "curar"]},
+      {"id": "tempo", "chaves": ["que horas", "hora ", "que dia", "chov", "chuva", "tempo esta"]}
+    ],
+    "pistas": [
+      {"chaves": ["siga", "seguir", "nao perca", "na cola"], "p": ["Quem é seguido costuma olhar para trás. O que acontece se você chegar perto demais?", "Distância é tudo: nem tão longe que perca, nem tão perto que ele note.", "Fique uns carros atrás e freie antes dele, não depois."]},
+      {"chaves": ["fuja", "despist", "perca a policia", "escape", "escap"], "p": ["Eles só sabem o que veem. Pense no que tira você da vista.", "Rua reta é ruim para quem foge; esquina é boa.", "Vire esquinas seguidas e só pare quando estiver longe de onde viram você."]},
+      {"chaves": ["antes d", "tempo", "prazo", "rapido", "corra", "segundos"], "p": ["O relógio conta. O caminho mais curto é também o mais rápido?", "Escolha o veículo antes de sair: moto passa onde carro trava.", "Siga a linha do mapa, freie antes da curva e não bata: batida custa mais tempo que curva lenta."]},
+      {"chaves": ["derrub", "ven", "lute", "enfrent", "defend", "proteja"], "p": ["Entrar no meio de todos ao mesmo tempo ajuda você ou eles?", "Um de cada vez, e com a vida cheia.", "Fique de costas para uma parede, bata e se afaste. Coma ou se cure antes de começar."]},
+      {"chaves": ["fale", "convers", "pergunte", "encontre", "procure", "ache", "descubra", "investig"], "p": ["Leia o objetivo de novo: ele fala de alguém ou de um lugar. Qual dos dois você ainda não olhou?", "Gente importante da história fica parada, esperando você chegar perto.", "Chegue a pé, bem perto, até o botão de falar aparecer."]},
+      {"chaves": ["leve", "entreg", "busque", "pegue", "carreg", "transport"], "p": ["Você já está com a coisa ou com a pessoa certa? Veja isso antes de sair.", "Carga e passageiro não gostam de pancada. Qual veículo é mais calmo?", "Vá pelas ruas largas, sem bater, e pare em cima da luz."]},
+      {"chaves": ["foto", "fotograf", "film", "grave"], "p": ["Uma boa foto precisa de duas coisas: distância e direção.", "Se aparecem você ou a parede, o ângulo está errado.", "Chegue até a luz, vire a câmera para o que o objetivo cita e só então tire."]},
+      {"chaves": ["voe", "pouse", "decole", "aviao", "helicoptero"], "p": ["Avião não obedece na hora. O que acontece se você corrigir demais?", "Velocidade primeiro, altura depois.", "Para pousar, alinhe de longe e desça devagar: quem chega rápido passa da pista."]},
+      {"chaves": ["espere", "aguarde", "escond", "sem ser vist", "silencio"], "p": ["Às vezes a resposta é não fazer nada. Você está com pressa?", "Observe por onde eles olham antes de se mexer.", "Abaixe, espere virarem as costas e ande de esconderijo em esconderijo."]},
+      {"chaves": [], "p": ["Leia o objetivo em voz alta: qual é o verbo dele? Comece por aí.", "A luz amarela mostra o lugar. O objetivo mostra o que fazer lá.", "Vá até a luz do jeito que o objetivo pede: a pé ou de veículo faz diferença."]}
+    ],
+    "pessoas": [
+      {"chaves": ["prado", "silas"], "texto": "Silas Prado é o empresário que aparece muito na sua história. O que ele quer de verdade? Isso você descobre jogando."},
+      {"chaves": ["ze ", "rafa"], "texto": "Amigo antigo a gente conhece nas horas difíceis. Preste atenção no que ele faz, não só no que fala."},
+      {"chaves": ["marta", "reporter"], "texto": "A Marta é repórter e guarda segredo de quem conta a verdade. Prova na mão dela vale muito."},
+      {"chaves": ["cardim", "chefe"], "texto": "O Cardim gosta de mandar. Pergunte-se quem manda nele."},
+      {"chaves": ["lu da uva", "lu "], "texto": "A Lu cuida das uvas e defende os produtores. Quem ajuda a Lu não fica sozinho depois."},
+      {"chaves": ["mae"], "texto": "Sua mãe foi quem pediu a primeira compra do jogo. Pão, leite e café, lembra?"},
+      {"chaves": ["andre", "quem sou eu"], "texto": "Você é o André, de Jundiaí. O resto da sua fama depende do que fizer na rua."},
+      {"chaves": ["versonao"], "texto": "O Versonão é o carro do Ubora. Anda sempre na calma e tem um porta-malas do tamanho do mundo."}
+    ]
+  },
+  "multiverso": {
+    "medidas": ["humor do povo", "dinheiro", "ar limpo", "trânsito livre", "movimento na rua"],
+    "regras": [
+      {"nome": "Sem carros", "se": "Se proibirem os carros", "chaves": ["proibi", "sem carro", "carros sumi", "acabarem os carros", "acabar os carros"]},
+      {"nome": "Sem gasolina", "se": "Se acabar a gasolina", "chaves": ["gasolina", "combustivel"]},
+      {"nome": "Só chuva", "se": "Se só chover", "chaves": ["chover", "chuva", "chovesse"]},
+      {"nome": "Festa sempre", "se": "Se tiver festa todo dia", "chaves": ["festa", "show"]},
+      {"nome": "Muitas árvores", "se": "Se plantarem árvores em tudo", "chaves": ["arvore", "plant"]},
+      {"nome": "Carro elétrico", "se": "Se todo carro for elétrico", "chaves": ["eletric"]},
+      {"nome": "Ônibus de graça", "se": "Se o ônibus for de graça", "chaves": ["onibus"]}
+    ],
+    "mundos": [
+      {"nome": "Jundiaí de hoje", "sobre": "Igual à de lá de fora, sem mexer em nada.", "chaves": ["de hoje", "normal"], "regras": []},
+      {"nome": "Jundiaí do futuro", "sobre": "Carro sem barulho e praça em toda esquina.", "chaves": ["futuro"], "regras": [4, 5]},
+      {"nome": "Jundiaí de antigamente", "sobre": "Quase ninguém tinha carro e todo mundo se conhecia.", "chaves": ["antigamente", "antiga", "passado"], "regras": [0, 4]},
+      {"nome": "Jundiaí da chuva", "sobre": "O guarda-chuva é o documento mais importante.", "chaves": ["da chuva", "chuvosa"], "regras": [2]},
+      {"nome": "Jundiaí da festa", "sobre": "Aqui a Festa da Uva não acabou mais.", "chaves": ["da festa", "festeira"], "regras": [3]},
+      {"nome": "Jundiaí do prefeito André", "sobre": "Você ganhou a eleição e deu ônibus de graça.", "chaves": ["prefeito"], "regras": [6]}
+    ],
+    "moradores": ["Alzira", "Benedito", "Carmela", "Damião", "Edna", "Firmino", "Genoveva", "Horácio", "Iracema", "Joaquim", "Karina", "Lourival", "Marlene", "Nestor", "Odete", "Percival", "Quitéria", "Romualdo", "Sueli", "Tarcísio", "Ubiratan", "Valdirene", "Wagner", "Xênia", "Yolanda", "Zuleica", "Amâncio", "Berenice", "Cirilo", "Dirce", "Eurico", "Filomena", "Gilmar", "Hilda", "Ivonete", "Jurandir"],
+    "acontecimentos": [
+      {"texto": "{nome} abriu uma barraca de pastel e já tem fila", "medida": 0, "de": 55, "efeito": 1, "quanto": 15},
+      {"texto": "{nome} ficou parado no trânsito e perdeu o serviço do dia", "medida": 3, "ate": 50, "efeito": 1, "quanto": -12},
+      {"texto": "{nome} fez uma serenata e a rua inteira cantou junto", "medida": 0, "de": 60, "efeito": 0, "quanto": 4},
+      {"texto": "os vizinhos se juntaram para ajudar {nome} a pagar as contas", "medida": 1, "ate": 45, "efeito": 1, "quanto": 18},
+      {"texto": "{nome} consertou a própria casa e pintou de amarelo", "medida": 1, "de": 60},
+      {"texto": "o céu ficou tão limpo que {nome} viu a Serra do Japi da janela", "medida": 2, "de": 78, "efeito": 0, "quanto": 2},
+      {"texto": "{nome} reclamou da fumaça em uma carta que todo mundo assinou", "medida": 2, "ate": 48},
+      {"texto": "{nome} vendeu tudo na feira antes das dez", "medida": 4, "de": 55, "efeito": 1, "quanto": 14},
+      {"texto": "a rua ficou vazia e {nome} jogou dominó sozinho", "medida": 4, "ate": 32, "efeito": 0, "quanto": -2},
+      {"texto": "{nome} trocou o carro por uma bicicleta e não quer mais voltar", "regra": 0},
+      {"texto": "{nome} empurrou o carro sem gasolina até a porta de casa", "regra": 1},
+      {"texto": "{nome} abriu uma oficina de guarda-chuva", "regra": 2, "efeito": 1, "quanto": 16},
+      {"texto": "{nome} dançou três noites seguidas e dormiu no serviço", "regra": 3},
+      {"texto": "{nome} plantou uma jabuticabeira e já deu fruto", "regra": 4, "efeito": 0, "quanto": 2},
+      {"texto": "{nome} levou susto: o carro elétrico chegou sem barulho nenhum", "regra": 5},
+      {"texto": "{nome} passeou de ônibus o dia todo só porque é de graça", "regra": 6, "efeito": 0, "quanto": 1},
+      {"texto": "{nome} e um vizinho fizeram as pazes depois de anos"},
+      {"texto": "{nome} achou uma carteira e devolveu com tudo dentro", "efeito": 0, "quanto": 1}
+    ]
+  }
 }

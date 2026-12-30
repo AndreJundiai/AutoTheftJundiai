@@ -887,13 +887,13 @@ int main(int argc, char **argv) {
   const auto dadosCelular = [&] {
     dc.dinheiro = dinheiro; dc.divida = divida; dc.hospital = std::min(divHosp, divida); dc.vida = vida; dc.hora = hora; dc.dia = dia; dc.procurado = procurado.level; dc.passagem = aero.nomePassagem();
     std::snprintf(missaoTxt, sizeof missaoTxt, "%s", temMissoes && missoes.missao() < missoes.total() ? missoes.titulo() : ""); dc.missao = missaoTxt; // cópia: o texto original muda junto com a missão
-    if (!cel.aberto) return;
+    const bool conversa = prog.aberto(); if (!cel.aberto && !conversa) return; // o Cláudio responde com os mesmos dados
     dc.objetivo = temMissoes ? missoes.objetivo() : ""; dc.proximoCulto = culto.proximo(dia, hora); for (int i = 0; i < 3; ++i) { cultoTxt[i][0] = 0; if (i < culto.horarios()) culto.linhaHorario(i, cultoTxt[i], sizeof cultoTxt[i]); dc.culto[i] = cultoTxt[i]; }
     int h = 0, m = 0; if (aero.temPassagem()) aero.horaDoVoo(vivo, 0, h, m); std::snprintf(vooTxt, sizeof vooTxt, "Próximo embarque às %02d:%02d", h, m); dc.voo = vooTxt; dc.casa = cidade ? "Você está viajando" : amb.comprada ? "Casa própria no bairro" : "Há uma casa à venda no bairro";
     dc.nNegocios = 0; dc.diasGuardados = economia.diasGuardados; dc.temGaragem = economia.dono(economia.indice("garagem")) && !cidade;
     for (std::size_t i = 0; i < economia.negocios.size() && i < dc.negocio.size(); ++i, ++dc.nNegocios) { const auto &g = economia.negocios[i]; dc.negocio[i] = {g.nome.c_str(), comercio.falta(int(i)).empty() ? "" : liberaNegocio[i].c_str(), g.preco, g.renda, economia.noCaixa(int(i), dia), economia.dono(int(i))}; }
     dc.nTrabalhos = 0; dc.trabalhando = trab.atual; dc.linhaTrabalho = trab.linha();
-    if (cel.tela == Celular::TRABALHOS && !cidade) for (std::size_t i = 0; i < trab.lista.size() && i < dc.trabalho.size(); ++i, ++dc.nTrabalhos) {
+    if ((cel.tela == Celular::TRABALHOS || conversa) && !cidade) for (std::size_t i = 0; i < trab.lista.size() && i < dc.trabalho.size(); ++i, ++dc.nTrabalhos) {
       const Trabalhos::Dados &q = trab.lista[i]; Celular::Trabalho &c = dc.trabalho[i]; c.nome = q.nome.c_str(); c.falta = comercio.liberado(q.missao) ? "" : liberaTrabalho[i].c_str(); std::snprintf(c.texto, sizeof c.texto, "%s", q.texto.c_str());
       if (q.tipo == Trabalhos::CORRIDA && q.recorde > 0) std::snprintf(c.marca, sizeof c.marca, "%.0f km/h%s", double(q.recorde), q.medalha == 3 ? " ouro" : q.medalha == 2 ? " prata" : q.medalha == 1 ? " bronze" : ""); else if (q.tipo == Trabalhos::TRILHA && q.recorde > 0) std::snprintf(c.marca, sizeof c.marca, "%.0f s", double(q.recorde)); else if (q.feitos) std::snprintf(c.marca, sizeof c.marca, "%d feito%s", q.feitos, q.feitos == 1 ? "" : "s"); else c.marca[0] = 0;
     }
@@ -915,7 +915,7 @@ int main(int argc, char **argv) {
     if (prisaoRua.achou()) vai("Penitenciária", prisaoRua.onde().x, prisaoRua.onde().z);
     if (!cidade && pedreira.achou()) vai("Pedreira (lugar fictício)", pedreira.onde().x + pedreira.onde().ex * (Cava::MEIO + 6.f), pedreira.onde().z + pedreira.onde().ez * (Cava::MEIO + 6.f));
     if (ultimoCarro) { const Vector3 q = ultimoCarro->position(phys); const char *onde = nullptr; for (int k = 0; k < N_CARROS; ++k) if (cars[k] == ultimoCarro) onde = shopping.vagaDoCarro(k); const bool noPatio = onde != nullptr; if (noPatio) std::snprintf(vagaTxt, sizeof vagaTxt, "Meu carro: %s", onde); vai(noPatio ? vagaTxt : "Meu último veículo", q.x, q.z); }
-    if (cel.tela == Celular::CORRIDA) { // o aplicativo de corridas também leva à missão e ao que foi marcado no mapa, com o preço de cada um
+    if (cel.tela == Celular::CORRIDA || conversa) { // o aplicativo de corridas também leva à missão e ao que foi marcado no mapa, com o preço de cada um
       if (float x, z; temMissoes && verMarcador && missoes.marcador(x, z)) { std::snprintf(missaoCarona, sizeof missaoCarona, "Missão: %s", missaoTxt); vai(missaoCarona, x, z); }
       if (gpsCel) vai(gpsNome, gpsX, gpsZ); else if (float x, z; gpsLugar >= 0 && lugaresIdx.get(gpsLugar, x, z)) vai(guia.lugares[std::size_t(gpsLugar)].nome.c_str(), x, z);
       const Vector3 q = player.position(); for (int i = 0; i < dc.nDestinos; ++i) { Celular::Destino &o = dc.destino[std::size_t(i)]; o.preco = carona.preco(q.x, q.z, o.x, o.z); }
@@ -1002,7 +1002,7 @@ int main(int argc, char **argv) {
       const Celular::Destino &q = dc.destino[std::size_t(v)]; cel.aberto = false;
       if (salas.ativa() || shopping.dentro) rotuloCel("Saia para a rua para o carro achar você"); else if (ee.estado != Estado::APE) rotuloCel("Desça do veículo para chamar um carro"); else if (procurado.level > 0) rotuloCel("Nenhum motorista aceita: a polícia está atrás de você");
       else if (dinheiro >= q.preco) { const Vector3 p = player.position(); carona.pedir(q.nome, q.x, q.z, p.x, p.z); rotuloCel(TextFormat("%s: carro a caminho. Fique perto da rua", carona.aj.nome.c_str())); } } break;
-    case Celular::NOTEBOOK: cel.aberto = false; if (ee.estado == Estado::DIRIGINDO) rotuloCel("Desça do veículo para usar o notebook"); else { prog.abrir(); notebook.sim.carregar(); if (!teste && !toque.on) EnableCursor(); } break;
+    case Celular::NOTEBOOK: cel.aberto = false; if (ee.estado == Estado::DIRIGINDO) rotuloCel("Desça do veículo para usar o notebook"); else { prog.abrir(dia); notebook.sim.carregar(); if (!teste && !toque.on) EnableCursor(); } break;
     case Celular::LARGAR_CARRO: cel.aberto = false; if (carona.dentro()) carona.descer(); else { carona.cancelar(transito); rotuloCel("Corrida cancelada"); } break;
     case Celular::LIGAR: if (v >= 0 && v < int(cel.contatos.size())) {
       Celular::Contato &c = cel.contatos[std::size_t(v)]; if (dinheiro < c.preco) break;
@@ -1251,6 +1251,17 @@ int main(int argc, char **argv) {
       switch (prog.update(dtReal)) {
       case Programador::ENTREGOU: dinheiro += prog.ganho; Som::dinheiro(true); if ((hora += prog.horas) >= 24.f) { hora -= 24.f; ++dia; if (temMissoes) missoes.diasPassaram(bus); } salvarJogo(); break;
       case Programador::CRIOU: notebook.simular(prog); break;
+      case Programador::PERGUNTOU: { // responde com o retrato da partida; o que ele propõe só acontece depois do "sim"
+        dadosCelular(); Assistente::Mundo q; q.cel = &dc; q.guia = &guia; q.imoveis = &imoveis; q.missao = temMissoes ? missoes.missao() : 0; q.missoes = missoes.total(); q.fome = fome.nivel; q.chuva = Clima::previsao(nullptr, 0) > 0.3f; q.viajando = cidade != nullptr;
+        if (float x, z; temMissoes && missoes.marcador(x, z)) { q.dx = x - dc.x; q.dz = z - dc.z; q.distMissao = std::hypot(q.dx, q.dz); }
+        prog.conversar(q);
+        if (const int a = prog.as.acao; a != Assistente::NADA) { const int v = prog.as.valor; prog.as.acao = Assistente::NADA;
+          const auto destino = [&] { for (int i = 0; i < dc.nDestinos; ++i) if (std::strcmp(dc.destino[std::size_t(i)].nome, prog.as.alvo) == 0) return i; return -1; }; // a lista pode ter mudado desde a proposta
+          if (a == Assistente::PAGAR) usarCelular(Celular::PAGAR, v);
+          else if (a == Assistente::GPS_GUIA) { if (float x, z; lugaresIdx.get(v, x, z)) { gpsCel = false; gpsLugar = v; prog.fechar(); rotuloCel(TextFormat("GPS ligado: %s", prog.as.alvo)); } else prog.responder("O mapa ainda não achou esse lugar. Tente daqui a pouco.", false); }
+          else if (a == Assistente::TRABALHO) { prog.fechar(); usarCelular(Celular::TRABALHO, v); }
+          else if (const int i = destino(); i >= 0) { prog.fechar(); usarCelular(a == Assistente::CORRIDA ? Celular::PEDIR_CARRO : Celular::GPS, i); } else prog.responder("Esse lugar mudou. Pergunte de novo?", false); }
+        salvarJogo(); } break;
       default: break;
       }
       in = FrameInput{}; tecla = 0; teclaT = false; toque.cel = toque.notas = false; toque.stickId = toque.camId = -1;

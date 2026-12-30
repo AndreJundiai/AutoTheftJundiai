@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 /**
  * TESTE DO PROGRAMADOR (ATJ_PROGRAMADOR=1 com --teste-mapa): abre o notebook pelo celular, faz encomendas (pedido incompleto, correção, entrega, recusa), roda
@@ -52,11 +54,43 @@ struct RoteiroProgramador {
     case 15: if (p.tela != Programador::RESPOSTA) break; ok(p.falou && cr.vazio(), "não faz coisa de verdade: explica e oferece simular"); fotoDe("conversa"); passo = 150; break;
     case 150: p.corrigir(); manda("quem é você?"); passo = 15; vai(); break;
     case 16: if (p.tela != Programador::RESPOSTA) break; ok(p.falou, "conversa quando perguntam quem ele é"); vai(); break;
+    // ---- conversa: dados do jogo, propostas e pistas ----
+    case 17: { // pistas: o mapa de teste não tem missão, então o objetivo vem daqui
+      p.mem = Aprendizado{}; p.conversarTela(); Celular::Dados c; c.missao = "Na cola"; c.objetivo = "Siga o carro sem ser visto"; Assistente::Mundo m; m.cel = &c; m.missoes = 50; m.distMissao = 420; m.dx = 400; static const Guia vazio; m.guia = &vazio; const Imoveis semCasas; m.imoveis = &semCasas; std::string r[4];
+      for (int i = 0; i < 4; ++i) { if (i == 3) c.objetivo = "Leve a carga"; p.as.perguntar("me dá uma pista da missão", m, p.mem, p.mv, p.nomePalavra, p.nomeRamo); r[i] = p.as.fala; std::printf("  %s\n", p.as.fala); }
+      ok(r[0].find("Pista 1") == 0 && r[0].find("420") == std::string::npos && r[1].find("Pista 2") == 0 && r[2].find("Pista 3") == 0 && r[2].find("420 m") != std::string::npos && r[2].find("leste") != std::string::npos, "três pistas da missão, cada uma mais clara"); ok(r[3].find("Pista 1") == 0, "objetivo novo recomeça as pistas"); vai(); } break;
+    case 18: { // uma pergunta por vez: { pergunta, o que tem de aparecer na resposta, proposta esperada }
+      static const struct { const char *q, *tem; int prop; } P[] = {{"Quanto dinheiro eu tenho?", "R$", 0}, {"Onde fica o hospital?", "ospital", -1}, {"não", "não mexi", 0}, {"Onde fica o parque da uva", "Parque da Uva", Assistente::GPS_GUIA}, {"deixa pra lá", "não mexi", 0}, {"Que casa eu consigo comprar?", "R$", 0}, {"Quanto eu devo?", "dev", 0}, {"Como ganho dinheiro?", "Programar", -1}, {"O que tem de novo?", "Ubora", 0}, {"Que horas são?", "dia", 0}, {"Qual mundo é melhor?", "feliz", 0}, {"O que aconteceu na Jundiaí do futuro?", "do futuro", 0}, {"E se acabar a gasolina?", "gasolina", Assistente::TESTAR}, {"sim", "Mudei a regra", 0}, {"Quem é o Prado?", "Prado", 0}, {"Qual a capital da França?", "não conheço", 0}, {"O que você aprendeu?", "padrões", 0}, {"O que falta para você evoluir?", "Estagiário", 0}};
+      constexpr int N = int(sizeof P / sizeof P[0]);
+      if (!feito) { feito = true; dm = dinheiro; manda(P[k2].q); break; }
+      if (t < 0.15f) break;
+      const bool certo = std::strstr(p.as.fala, P[k2].tem) && (P[k2].prop < 0 || p.as.proposta == P[k2].prop) && dinheiro == dm; if (!certo || std::getenv("ATJ_VERBOSO")) std::printf("  \"%s\" -> %s (proposta %d)\n", P[k2].q, p.as.fala, p.as.proposta); erros += !certo;
+      if (k2 == 3) fotoDe("proposta"); if (k2 == 13) { ok(p.mv.tem(p.mv.mundos[0], Multiverso::SEM_GASOLINA) && p.mv.mundos[0].testando == Multiverso::SEM_GASOLINA, "com o sim, muda a regra do mundo e mede"); }
+      t = 0; feito = false; if (++k2 == N) { ok(erros == 0, "responde com os dados do jogo e não gasta sem o sim"); vai(); } } break;
+    case 19: { // aprende uma palavra do jogador
+      auto &e = p.encomendas; int c = -1; for (std::size_t i = 0; i < e.size(); ++i) if (e[i].cliente == "Barbeiro Tião") c = int(i); bool ap = false;
+      for (int v = 0; v < 2; ++v) { p.encomendaDe(c); manda("um aplicativo para celular com caderninho"); for (int i = 0; i < 200 && p.tela == Programador::PENSANDO; ++i) p.update(0.05f); p.corrigir(); manda("com agenda de horários"); for (int i = 0; i < 200 && p.tela == Programador::PENSANDO; ++i) p.update(0.05f); }
+      p.encomendaDe(c); manda("um aplicativo para celular com caderninho"); for (int i = 0; i < 200 && p.tela == Programador::PENSANDO; ++i) p.update(0.05f); ap = p.nTem == p.nPrecisa; ok(ap && p.mem.vocabulario() == 1, "aprende sozinho uma palavra do jogador"); vai(); } break;
+    case 20: { // muitas páginas: os padrões aparecem sem ninguém escrever
+      int maior = 0; for (int n = 0; n < 60; ++n) { p.encomenda(); manda(cabe(99, true).c_str()); for (int i = 0; i < 200 && p.tela == Programador::PENSANDO; ++i) p.update(0.05f); if (p.nTem != p.nPrecisa) { ++maior; std::printf("  %s: %s\n", p.atual()->cliente.c_str(), p.atual()->pedido.c_str()); } p.entregar(); p.update(0.f); }
+      int certos = 0, tot = 0; for (int a = 0; a < int(p.ramos.size()); ++a) for (int b = 0; b < int(p.palavras.size()); ++b) if (p.mem.sabe(a, b)) { ++tot; certos += p.ramos[std::size_t(a)].gosta[std::size_t(b)] >= 0.45f; }
+      std::printf("  60 páginas: %d padrões, %d batem com o gosto escondido, %d visitantes, fase %d\n", tot, certos, p.mem.visitantes, p.as.fase); ok(maior == 0, "clientes sorteados: dá para atender todos"); ok(tot >= 10 && certos * 10 >= tot * 8, "descobre os padrões dos clientes"); ok(p.as.fase >= Assistente::PROFESSOR && p.as.fase < Assistente::SINGULARIDADE, "evolui, mas ainda não é a singularidade"); p.aprendiTela(); vai(); } break;
+    case 21: if (t < 0.4f) break; fotoDe("aprendeu"); vai(); break;
+    case 22: p.mundosTela(); p.mundo = 1; vai(); break;
+    case 23: if (t > 1.2f && !feito) { feito = true; p.mundo = k3; fotoDe(TextFormat("mundo-%d", k3)); break; } if (feito) { if (++k3 == int(p.mv.mundos.size())) vai(); else { p.mundo = k3; t = 0; feito = false; } } break;
+    case 24: { // o Cláudio testa as regras sozinho até tirar todas as conclusões duas vezes
+      p.mundo = 0; for (int r = 0; r < Multiverso::REGRAS; ++r) if (p.mv.tem(p.mv.mundos[0], r)) p.mv.mudar(0, r); for (int i = 0; i < 20; ++i) p.mv.dia(); p.experimentar = true; const int regras = p.mv.mundos[0].regras; int dias = 0; while (p.tela == Programador::MUNDOS && dias < 600) { p.update(1.01f); ++dias; }
+      for (int r = 0; r < Multiverso::REGRAS; ++r) { const auto &e = p.mv.aprendeu[std::size_t(r)]; std::printf("  %-28s x%d  humor %+.0f dinheiro %+.0f ar %+.0f transito %+.0f movimento %+.0f\n", p.mv.regras[std::size_t(r)].c_str(), e.vezes, double(e.media(0)), double(e.media(1)), double(e.media(2)), double(e.media(3)), double(e.media(4))); }
+      const auto &A = p.mv.aprendeu; ok(A[Multiverso::SEM_CARRO].media(Multiverso::AR) > 5 && A[Multiverso::SO_CHUVA].media(Multiverso::HUMOR) < 0 && A[Multiverso::FESTA].media(Multiverso::HUMOR) > 0, "as conclusões medidas fazem sentido"); ok(p.mv.mundos[0].regras == regras, "ele desfaz o que mudou para testar");
+      std::printf("  singularidade em %d dias simulados\n", dias); ok(p.as.fase == Assistente::SINGULARIDADE && p.tela == Programador::FINAL, "chega à singularidade"); vai(); } break;
+    case 25: for (int i = 0; i < 13 && t < 0.5f; ++i) p.update(1.f); if (t < 0.6f) break; fotoDe("singularidade"); vai(); break;
+    case 26: { const std::string b = p.salvo(); Programador z; ok(b.find(' ') == std::string::npos && b.size() < 3900, "tudo o que aprendeu cabe no jogo salvo"); std::printf("  %d letras\n", int(b.size())); z = p; z.mem = Aprendizado{}; z.as.fase = 0; for (auto &e : z.mv.aprendeu) e = {}; z.abrirSalvo(b); ok(z.mem.padroes() == p.mem.padroes() && z.mem.vocabulario() == p.mem.vocabulario() && z.as.fase == p.as.fase && z.mv.conclusoes(2) == p.mv.conclusoes(2) && z.mv.mundos[2].dias == p.mv.mundos[2].dias, "e volta igual"); z.abrirSalvo("12:3:4"); ok(z.pontos == 12 && z.projetos == 3, "jogo salvo antigo continua abrindo"); p.inicio(); vai(); } break;
+    case 27: if (t < 0.4f) break; fotoDe("inicio2"); vai(); break;
     default: fim = true; break;
     }
   }
   bool aquece() const { return ligado; }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }
 private:
-  int passo = 0, falhas = 0, k = 0; float t = 0, m0 = 0, h0 = 0, tFoto = 0; bool feito = false, tirou = false;
+  int passo = 0, falhas = 0, k = 0, k2 = 0, k3 = 0, erros = 0;float dm = 0; float t = 0, m0 = 0, h0 = 0, tFoto = 0; bool feito = false, tirou = false;
 };
