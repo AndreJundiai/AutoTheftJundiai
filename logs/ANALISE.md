@@ -1550,3 +1550,4 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Testes novos:** `bairro_corrida` e `bairro_programador`. Foto: `coletados/2026-12-30-ubora-claudio.jpg`.
 - **Continua:** gente presa numa esquina na semente 2 (30 a 38 s), defeito antigo; na semente 1 da perseguição, carro passou por pessoa 2,5 vezes por minuto (teto 2). O teste publicado usa a semente padrão, que passa. Parado por carro largado na rua, o Versonão espera 8 s e passa encostando.
 - **Não testado:** celular de verdade; as outras cidades de viagem.
+- **Windows:** a primeira publicação (v105) não compilou no Windows por `__builtin_popcountll`; trocado por `std::popcount`.

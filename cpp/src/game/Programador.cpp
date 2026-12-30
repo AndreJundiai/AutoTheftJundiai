@@ -2,6 +2,7 @@
 #include "game/Guia.hpp"
 #include "raylib.h"
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -61,7 +62,7 @@ void Programador::abrir() { if (niveis.empty()) return; tela = INICIO; nLinhas =
 
 void Programador::encomenda() {
   const Encomenda *e = atual(); if (!e) return;
-  tela = ENCOMENDA; emEncomenda = true; tentativa = 0; tem = 0; nTem = 0; testou = false; nLinhas = 0; prompt[0] = 0; nPrecisa = __builtin_popcountll(e->precisa);
+  tela = ENCOMENDA; emEncomenda = true; tentativa = 0; tem = 0; nTem = 0; testou = false; nLinhas = 0; prompt[0] = 0; nPrecisa = std::popcount(e->precisa);
   diz(CLIENTE, "%s: \"%s\"", e->cliente.c_str(), e->pedido.c_str()); diz(FRACO, "Paga até R$ %.0f. Conte ao Cláudio o que fazer.", double(std::round(valorCheio() * (1.f + bonusTeste))));
 }
 
@@ -92,7 +93,7 @@ bool Programador::entender(const char *t, Pedido &p) const {
 void Programador::enviar() {
   if ((tela != ENCOMENDA && tela != CRIAR) || !prompt[0]) return;
   diz(EU, "> %s", prompt); falou = false; tela = PENSANDO; passo = 0; t = 0; ++tentativa;
-  if (emEncomenda) { tem |= achar(prompt); nTem = __builtin_popcountll(tem & atual()->precisa); std::size_t k = 0; while (k < palavras.size() && palavras[k].id != "testes") ++k; testou = k < palavras.size() && (tem >> k & 1); }
+  if (emEncomenda) { tem |= achar(prompt); nTem = std::popcount(tem & atual()->precisa); std::size_t k = 0; while (k < palavras.size() && palavras[k].id != "testes") ++k; testou = k < palavras.size() && (tem >> k & 1); }
 }
 
 void Programador::corrigir() { if (!podeCorrigir()) return; prompt[0] = 0; tela = emEncomenda ? ENCOMENDA : CRIAR; }
@@ -129,7 +130,7 @@ const char *Programador::conversa(const char *txt) const { char q[MAX_PROMPT + 8
 void Programador::etapa(int k) {
   int partes = 0; const bool simples = !emEncomenda && (criar.tipo == LIMPAR || criar.tipo == CHUVA || criar.tipo == SOL), errei = std::strlen(prompt) % 3 != 0; // nem todo trabalho sai com erro
   if (simples && k > 0) { if (k == 2) diz(OK, "+ %s", criacoes[std::size_t(criar.tipo)].texto.c_str()); return; }
-  if (emEncomenda) partes = __builtin_popcountll(tem); else partes = criar.quantos;
+  if (emEncomenda) partes = std::popcount(tem); else partes = criar.quantos;
   switch (k) {
   case 0: diz(FRACO, "· Lendo o que você escreveu…"); break;
   case 1: if (emEncomenda) diz(CLAUDIO, "Plano: 1) montar a base  2) fazer %d parte%s  3) %s", partes, partes == 1 ? "" : "s", testou ? "testar tudo" : "entregar"); else diz(CLAUDIO, "Plano: 1) modelar  2) pôr na cena %s  3) testar", partes == 1 ? "a peça" : TextFormat("as %d peças", partes)); break;
