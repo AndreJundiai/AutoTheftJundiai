@@ -19,3 +19,6 @@ mocap/
 *.blend1
 cpp/build-linux/
 cpp/build-es/
+
+# grafo do Graphify: refeito em segundos no início da sessão (.claude/hooks/graphify-inicio.sh)
+graphify-out/
