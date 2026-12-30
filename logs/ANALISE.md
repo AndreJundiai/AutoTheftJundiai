@@ -1644,3 +1644,4 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Texto corrigido:** a aprovação dizia "liberada para sempre", mas uma queda forte tira a aeronave.
 - **Testes:** `bairro_aeroporto` (grátis, não cobra, terceira paga, salvo lembra) e `bairro_rota` (ida em aula, volta com a própria aeronave).
 - **Foto:** `coletados/rodada82-aula-gratis.jpg`.
+- **Bateria completa:** 97 de 97 em 1228.20 sec.
