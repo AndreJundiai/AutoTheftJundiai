@@ -27,6 +27,7 @@ struct AjusteCarro {
   float volanteRapidez = 6.f; // 1/s
   float esterco = 34.f, estercoRapido = 9.f; // graus das rodas da frente parado e a 35 m/s
   float derrapaExtra = 2.5f;   // graus de esterço além do que o pneu segura na velocidade (mais que isto o carro virava pião)
+  float curvaPesado = 0.5f, pesado = 5000.f; // ônibus: parte da curva que ele aguenta sem tombar; kg a partir dos quais vale
   float curvaMax = 9.f;       // m/s² de curva que o pneu segura no seco
   float traseira = 1.2f;     // aderência lateral das rodas de trás em relação às da frente: a traseira não ultrapassa a frente
   float maoTraseira = 0.42f;  // freio de mão: quanto sobra da aderência lateral das rodas de trás (a traseira sai)
@@ -87,6 +88,8 @@ public:
   void consertar() { for (float &d : dano) d = 0; }
   /** `longe`: versão simples do modelo (mapa de sombra, carro distante). */
   void draw(Physics &phys, const Material &mat, bool longe = false) const;
+  /** Tira do mundo (não colide nem gasta física) ou devolve: os de serviço só existem durante o trabalho. */
+  void noMundo(Physics &phys, bool sim);
   /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
   void teleport(Physics &phys, float x, float y, float z, float heading);
   /** Se caiu abaixo do relevo (o bloco do mapa ainda não chegou), volta para cima dele com a mesma velocidade. */
@@ -118,7 +121,7 @@ public:
   void erguer(Physics &phys);
   bool tombada = false;
   float bateu() { const float b = pancada; pancada = 0; return b; }
-  bool freando = false;
+  bool freando = false, fora = false; // fora: tirado do mundo
   /** Quantas rodas o veículo tem (moto: 0 = frente, 1 = trás). */
   /** Roda `i` no chão: ponto no piso desenhado, velocidade do carro ali e quanto a borracha desliza (m/s). Falso = no ar. */
   bool deslize(Physics &phys, unsigned i, Vector3 &ponto, Vector3 &vel, float &desliza) const;

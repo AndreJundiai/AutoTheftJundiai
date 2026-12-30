@@ -1562,3 +1562,13 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Jogo salvo:** 443 letras no teste; o formato antigo continua abrindo.
 - **Limite:** é aprendizado pequeno, por contagem e medição. Fora do jogo, ele diz que não conhece.
 - **Nome:** a pedido do dono, "Cláudio Code" virou **Craudinho Códi** em todas as telas e falas (v108); `publicacao.test.mjs` confere. O arquivo continua `claudio.json`.
+
+## Rodada 76 — 2026-12-30 — Trabalhos de ônibus e ambulância
+
+- **Pedido:** resto da etapa 5 do roteiro, "Trabalhos: táxi, entregador, ônibus, guincho e ambulância".
+- **Veículos de serviço:** o ônibus e a ambulância só entram no mundo quando o trabalho começa, na rua larga mais perto e com a luz verde em cima. Saem quando o jogador acaba e se afasta. Fora do trabalho não gastam física (`Vehicle::noMundo`).
+- **Física:** peso baixo, freio na medida do peso e curva limitada no ônibus. Medido: 21 m/s em 12 s, para de 50 km/h em menos de 3 s, no máximo 1° de inclinação na curva.
+- **Linha de ônibus:** pontos em rua larga, com gente esperando na calçada, porta, passageiros e horário. No teste: 1.357 m, 8 pontos, 23 pessoas, R$ 193.
+- **Ambulância:** chamado, paciente, sirene e hospital. No teste: R$ 94.
+- **Lista do celular:** os trabalhos liberados vêm primeiro.
+- **Limite:** o teste salta de ponto em ponto. Ele não mede se o horário é justo para quem dirige.

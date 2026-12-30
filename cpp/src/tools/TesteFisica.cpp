@@ -67,6 +67,21 @@ template <class F> void testePulo(F &&confere) {
   for (int k = 0; k < 90; ++k) { const float y = j.position().y; const bool agora = !pediu && k > 30 && y < 0.3f; passo(agora ? pula : nada); pediu |= agora; if (pediu && k > 62) segundo = std::max(segundo, j.position().y); }
   confere(pediu && segundo > 0.6f, "andre", "botao apertado antes do pouso pula (m)", segundo);
 }
+/** Ônibus e ambulância (dirigidos só no trabalho do celular): andam, freiam, fazem curva sem tombar e saem do mundo e voltam. */
+template <class F> void testeServico(F &&confere) {
+  std::printf("onibus e ambulancia no plano\n");
+  Physics p; JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(900.f, 0.5f, 900.f)), JPH::RVec3(0, -0.5f, 0), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC);
+  s.mFriction = ATRITO_CHAO; p.bodies().CreateAndAddBody(s, JPH::EActivation::DontActivate);
+  for (const CarType t : {CarType::ONIBUS, CarType::AMBULANCIA}) {
+    const char *nome = carSpec(t).nome; const bool pesado = t == CarType::ONIBUS; Vehicle v; v.create(p, JPH::RVec3(0, 1.2f, 0), 0, t, WHITE);
+    v.noMundo(p, false); for (int k = 0; k < 10; ++k) p.step(DT); v.noMundo(p, true);
+    Curva c = manobra(p, v, 0, {1, 0, 0, 0}, 12); confere(c.vfim > (pesado ? 11.f : 20.f), nome, "velocidade apos 12 s (m/s)", c.vfim);
+    c = manobra(p, v, 14, {0, 0, 1, 0}, 3); confere(c.vfim < 1.f, nome, "freia de 50 km/h em 3 s (m/s)", c.vfim);
+    for (float v0 : {5.f, 10.f, 16.f}) { c = manobra(p, v, v0, {0.4f, 1, 0, 0}, 3); confere(c.inclina < 14.f && c.derrapa < 18.f, nome, "curva sem tombar (graus)", c.inclina); confere(-c.giro > (pesado ? 500.f : 1500.f) / (v0 + 10.f), nome, "faz a curva em 3 s (graus)", -c.giro); }
+    c = manobra(p, v, 0, {0, 0, 1, 0}, 5); confere(c.vmin < -1.f && c.vmin > -10.f, nome, "re (m/s)", c.vmin);
+    v.noMundo(p, false);
+  }
+}
 template <class F> void testeCurvas(F &&confere) {
   std::printf("curvas, re e freio de mao no plano\n");
   Physics p;
@@ -217,7 +232,7 @@ int testeFisica() {
       confere(inclina > 0.7f, nome, "continuou de pe", inclina);
     }
   }
-  testeCurvas(confere); testePulo(confere); testeCamera(confere);
+  testeCurvas(confere); testeServico(confere); testePulo(confere); testeCamera(confere);
   { // telas rápidas: a física anda a 60 Hz; o que se vê tem de andar por igual em cada quadro (Vehicle::suavizar)
     std::printf("movimento por quadro a 16 m/s (maior diferenca para o quadro ideal, em %%)\n");
     Physics p; laje(p, 0, 0, 0, 400, 0);

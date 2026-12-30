@@ -167,6 +167,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <span>
 #include <string>
 #include <array>
 
@@ -567,7 +568,8 @@ int main(int argc, char **argv) {
   Memoria::etapa("carros");
   ModelosCarro::carregar(arquivo("models/carros", ATJ_MISSOES).c_str(), fog.sh);
   Vehicle carros[N_CARROS];
-  Vehicle *cars[N_CARROS];
+  Vehicle servico[2]; // ônibus e ambulância: só entram no mundo durante o trabalho do celular (um por vez, no lugar N_CARROS de `todos`)
+  Vehicle *todos[N_CARROS + 1]{}; std::span<Vehicle *> cars(todos, N_CARROS);
   // vaga do carro i numa rua que começa em `roadPos` (também usada ao desembarcar numa cidade)
   const auto vagaDoCarro = [&](int i, Vector3 roadPos, float roadH, float &x, float &z, float &rumo) {
     const float fx = std::sin(roadH), fz = std::cos(roadH);
@@ -591,8 +593,9 @@ int main(int argc, char **argv) {
     float x, z, rumo; vagaDoCarro(i, roadPos, roadH, x, z, rumo);
     const float y = (usaMapa ? mapa->height(x, z) : 0.f) + 1.0f;
     carros[i].create(phys, RVec3(x, y, z), rumo, tipos[i], cores[i]);
-    cars[i] = &carros[i];
+    todos[i] = &carros[i];
   }
+  for (int i = 0; i < 2; ++i) { servico[i].create(phys, RVec3(roadPos.x, (usaMapa ? mapa->height(roadPos.x, roadPos.z) : 0.f) + 60.f, roadPos.z), 0, i ? CarType::AMBULANCIA : CarType::ONIBUS, WHITE); servico[i].noMundo(phys, false); }
   Vehicle &car = carros[teste && std::getenv("ATJ_VEICULO") ? std::clamp(std::atoi(std::getenv("ATJ_VEICULO")), 0, N_CARROS - 1) : 0]; // o do roteiro de teste (7 = moto)
   Vehicle *ultimoCarro = nullptr; // o último que dirigiu: é ele que a garagem traz de volta
   EnterExit ee; bool naMoto = false; // naMoto: último veículo era moto (textos)
@@ -925,6 +928,25 @@ int main(int argc, char **argv) {
   };
   const auto rotuloCel = [&](const char *t, float s = 5.f) { std::snprintf(toast, sizeof toast, "%s", t); toastT = s; };
   const auto trazer = [&](Vehicle *v) { Vector3 rp; float rh; const Vector3 p = player.position(); if (!v || !mapa || !mapa->nearestRoad(p.x + std::sin(rig.yaw + PI) * 9.f, p.z + std::cos(rig.yaw + PI) * 9.f, rp, rh)) return false; v->consertar(); transito.limpar(phys, rp.x, rp.z, 6.f); v->teleport(phys, rp.x, mapa->height(rp.x, rp.z) + 0.8f, rp.z, rh + PI); return true; };
+  /** Põe na rua, perto do jogador, o veículo que o trabalho empresta. */
+  const auto trazerServico = [&](CarType tipo) {
+    if (ee.carro && deServico(ee.carro->type)) return ee.carro->type == tipo;
+    Vector3 rp; float rh; const Vector3 p = player.position(); const float a = rig.yaw + PI; Vehicle *v = &servico[tipo == CarType::AMBULANCIA];
+    for (int k = 0; k < 24; ++k) { // procura trecho largo em volta: ônibus não cabe em viela
+      const float g = a + (k & 1 ? -0.6f : 0.6f) * float((k % 6 + 1) / 2), r = 10.f + 9.f * float(k / 6); if (!mapa || !mapa->nearestRoad(p.x + std::sin(g) * r, p.z + std::cos(g) * r, rp, rh)) continue;
+      float tt; const int e = grafo.nearestEdge(rp.x, rp.z, tt, 12.f); if (k < 18 && (e < 0 || grafo.edges[std::size_t(e)].w < 5.5f)) continue;
+      const float hl = carSpec(tipo).halfL; bool livre = std::hypot(rp.x - p.x, rp.z - p.z) > hl + 1.5f; for (int i = 0; i < N_CARROS; ++i) { const Vector3 o = carros[i].position(phys); livre &= std::hypot(o.x - rp.x, o.z - rp.z) > hl + 3.5f; } if (!livre) continue;
+      if (cars.size() > N_CARROS) cars[N_CARROS]->noMundo(phys, false);
+      transito.limpar(phys, rp.x, rp.z, hl + 4.f); v->noMundo(phys, true); v->consertar(); v->teleport(phys, rp.x, mapa->height(rp.x, rp.z) + 0.8f, rp.z, rh + PI); todos[N_CARROS] = v; cars = {todos, std::size_t(N_CARROS) + 1}; return true;
+    }
+    return false;
+  };
+  /** Acabou o trabalho: o veículo sai do mundo quando o jogador já desceu e se afastou (ou na hora, com `ja`). */
+  const auto guardarServico = [&](bool ja) {
+    if (cars.size() <= N_CARROS || cars[N_CARROS] == ee.carro) return; const Vector3 q = cars[N_CARROS]->position(phys), p = player.position();
+    if (!ja && (std::hypot(q.x - p.x, q.z - p.z) < 45.f || (trab.atual >= 0 && Trabalhos::pede(trab.lista[std::size_t(trab.atual)].tipo) == cars[N_CARROS]->type))) return;
+    cars[N_CARROS]->noMundo(phys, false); cars = {todos, std::size_t(N_CARROS)};
+  };
   // sai do carro da corrida para a calçada mais perto (à direita, se não há calçada mapeada)
   const auto sairDaCarona = [&] {
     if (ee.estado != Estado::CARONA) return; const int i = carona.carro(); Vector3 p = player.position();
@@ -939,7 +961,7 @@ int main(int argc, char **argv) {
     cidade = viagem.aqui() >= 0 ? viagem.cidade() : nullptr; if (cidade) mapa->setCidade(cidade); // na volta, os blocos de lá ainda saem da memória: ver `liberar`
     lugaresIdx.setCidade(cidade); culto.fora = amb.semVenda = cidade != nullptr; temMissoes = missoesProntas && !cidade; temCaso = casoPronto && !cidade;
     aero.mudar(!cidade ? std::string() : cidade->receita().aeroportos.empty() ? cidade->receita().nome : cidade->receita().aeroportos[0].nome, phys, portas);
-    gpsCel = false; gpsLugar = -1; frota.esquecer(); trazido = nullptr; ultimoCarro = nullptr; carroDoRadio = nullptr; bairroAntes = nullptr; caderno.marcado = -1; taxi.on = false; trab.parar(); sairDaCarona(); carona.cancelar(transito); policia.encerrar(procurado, transito, phys); casaX = casaZ = 0;
+    gpsCel = false; gpsLugar = -1; frota.esquecer(); trazido = nullptr; ultimoCarro = nullptr; carroDoRadio = nullptr; bairroAntes = nullptr; caderno.marcado = -1; taxi.on = false; trab.parar(); guardarServico(true); sairDaCarona(); carona.cancelar(transito); policia.encerrar(procurado, transito, phys); casaX = casaZ = 0;
     float x = 0, z = 0; if (cidade) { const Vector2 q = cidade->chegada(); x = q.x; z = q.y; } else if (!lugaresIdx.aeroporto(x, z)) { x = emCasa.aeroX; z = emCasa.aeroZ; } // sem o lugar do aeroporto: o de onde saiu, ou o começo do jogo
     if (cidade) { amb.comprada = false; amb.ancorar(x, z); std::snprintf(rua, sizeof rua, "%s", cidade->receita().nome.c_str()); }
     else {
@@ -996,6 +1018,10 @@ int main(int argc, char **argv) {
       if (cidade || v >= int(trab.lista.size()) || !comercio.liberado(trab.lista[std::size_t(v)].missao)) break;
       if (taxi.on) taxi.toggle(false, bus);
       gpsCel = false; trab.comecar(v); cel.aberto = false;
+      if (const CarType t = Trabalhos::pede(trab.lista[std::size_t(v)].tipo); deServico(t)) {
+        if (ee.estado != Estado::APE && !(ee.carro && ee.carro->type == t)) { trab.parar("Desça do carro para pegar o veículo do serviço"); break; }
+        if (ee.estado == Estado::APE) { if (trazerServico(t)) rotuloCel(t == CarType::ONIBUS ? "O ônibus está na rua larga mais perto, na luz verde. Entre nele para começar" : "A ambulância está na rua, na luz verde. Entre nela para começar", 6.f); else trab.parar("Vá para perto de uma rua larga e tente de novo"); }
+      }
       if (trab.lista[std::size_t(v)].tipo == Trabalhos::GUINCHO && ee.estado == Estado::APE) for (int i = 0; i < N_CARROS; ++i) if (tipos[i] == CarType::PICAPE) { const Vector3 q = carros[i].position(phys), p = player.position(); if (std::hypot(q.x - p.x, q.z - p.z) > 25.f && trazer(&carros[i])) rotuloCel("O Zé deixou a picape do seu lado. Entre nela para começar", 6.f); break; }
       break;
     case Celular::PEDIR_CARRO: if (v >= 0 && v < dc.nDestinos) {
@@ -1111,7 +1137,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotIgreja.ligado) {
       rotIgreja.quadro(dt, simT, in, rig.yaw, dinheiro, hora, player, salas, painel, trans, portas, amb, culto, procurado, *mapa); if (rotIgreja.rastro) { rotIgreja.rastro = false; player.contatos(phys); }
     } else if (testeMapa && rotShop.ligado) {
-      rotShop.quadro(dt, simT, in, vivo, shopping, *mapa, procurado.level, {cars, ee, bus, transito});
+      rotShop.quadro(dt, simT, in, vivo, shopping, *mapa, procurado.level, {todos, ee, bus, transito});
     } else if (testeMapa && rotConv.ligado) {
       rotConv.quadro(dt, simT, in, rig.yaw, player, interiores, convivio, procurado, *mapa);
     } else if (testeMapa && rotCasas.ligado) {
@@ -1121,7 +1147,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotCarona.ligado) {
       rotCarona.quadro(dt, simT, in, dinheiro, player, ee, carona, cel, transito, trans, *mapa, grafo); if (rotCarona.acao) { usarCelular(Celular::Acao(rotCarona.acao), rotCarona.valor); rotCarona.acao = 0; }
     } else if (testeMapa && rotTrab.ligado) {
-      rotTrab.quadro(dt, simT, dinheiro, player, ee, bus, phys, carros[2], trab, cel, transito, grafo, ter, *mapa); if (rotTrab.pede >= -1) { usarCelular(Celular::TRABALHO, rotTrab.pede); rotTrab.pede = -2; }
+      rotTrab.frota = cars; rotTrab.quadro(dt, simT, dinheiro, player, ee, bus, phys, carros[2], trab, cel, transito, grafo, ter, *mapa); if (rotTrab.pede >= -1) { usarCelular(Celular::TRABALHO, rotTrab.pede); rotTrab.pede = -2; }
     } else if (testeMapa && rotImo.ligado) {
       rotImo.quadro(dt, simT, in, rig.yaw, dinheiro, dia, player, imoveis, amb, salas, painel, cel, trans, portas, *mapa);
     } else if (testeMapa && rotPri.ligado) {
@@ -1151,7 +1177,7 @@ int main(int argc, char **argv) {
       if (lojas.partidaX == 0.f) { const auto p = player.position(); lojas.partidaX = float(p.x); lojas.partidaZ = float(p.z); }
       if (lojas.ir(simT, *mapa, calcadas.refazendo(), guia, lugaresIdx)) { player.teleport(RVec3(lojas.px, mapa->height(lojas.px, lojas.pz) + 0.3f, lojas.pz)); }
     } else if (lugares.ligado) { // entra andando num lugar de cada tipo e usa a ação
-      lugares.quadro(dt, in, yaw, player, ee, bus, phys, *mapa, interiores, {dinheiro, vida, hora, dia, dialogo, cars, lugaresIdx, guia, temCaso && moradores.pronto, moradores.contadas, npcs, painel, economia, comercio, estilo});
+      lugares.quadro(dt, in, yaw, player, ee, bus, phys, *mapa, interiores, {dinheiro, vida, hora, dia, dialogo, todos, lugaresIdx, guia, temCaso && moradores.pronto, moradores.contadas, npcs, painel, economia, comercio, estilo});
     } else if (teste && !testeMissoes) {
       static const bool pega = std::getenv("ATJ_PEGA") != nullptr; // teste: em vez do veículo estacionado, pega um igual que está passando no trânsito
       if (ee.carro && mapa) { const Vector3 p = ee.carro->position(phys); maxAlto = std::max(maxAlto, p.y - mapa->height(p.x, p.z)); }
@@ -1390,7 +1416,7 @@ int main(int argc, char **argv) {
       if ((tShopping -= dt) <= 0) { tShopping = 1.f; shopping.achar(*mapa, phys); }
       shopping.update(dt, in, vivo, ee.estado == Estado::APE && !trans.ativa(), procurado.level, qualidade == 0 || ritmo.nivel() >= 3 ? 26 : Salas::N, cel.aberto || rotShop.celular, qualidade >= 2 ? 720 : 360);
       { int dirige = -1; if (ee.estado == Estado::DIRIGINDO) for (int k = 0; k < N_CARROS; ++k) if (cars[k] == ee.carro) dirige = k;
-        shopping.estacionar(dt, vivo, cars, N_CARROS, dirige, cam.position, qualidade == 0 || ritmo.nivel() >= 3); if (painel.aberto() && painel.dono == CentroCompras::P_ELEVADOR && !teste && !toque.on) EnableCursor();
+        shopping.estacionar(dt, vivo, todos, N_CARROS, dirige, cam.position, qualidade == 0 || ritmo.nivel() >= 3); if (painel.aberto() && painel.dono == CentroCompras::P_ELEVADOR && !teste && !toque.on) EnableCursor();
         if (shopping.pedeTaxi) { shopping.pedeTaxi = false; for (int k = 0; k < int(cel.contatos.size()); ++k) if (cel.contatos[std::size_t(k)].faz == Celular::TAXI) { usarCelular(Celular::LIGAR, k); break; } } }
       if (shopping.estrela) { procurado.impor(std::max(procurado.level, shopping.estrela)); procurado.ux = player.position().x; procurado.uz = player.position().z; shopping.estrela = 0; }
       if (static const char *q = teste ? std::getenv("ATJ_SHOPPING") : nullptr; q) for (const auto &l : shopping.lugar) if (l.ok) { float a[3] = {0, 3, 0.1f}; std::sscanf(q, "%f,%f,%f", a, a + 1, a + 2); const Vector3 k = l.f.p(a[0], a[1], l.y + a[2]); player.teleport(RVec3(k.x, k.y, k.z)); q = nullptr; break; } // teste: começa lá dentro (u,v,altura)
@@ -1583,8 +1609,8 @@ int main(int argc, char **argv) {
       in.pressE = false;
     }
     if (in.pressE && ee.estado == Estado::DIRIGINDO && !trans.ativa() && shopping.patio().acaoNoCarro(vivo)) { in.pressE = false; if (painel.aberto() && !teste && !toque.on) EnableCursor(); } // na cancela o E é do tíquete
-    ee.update(phys, player, cars, N_CARROS, in.pressE, dt, bus);
-    if (ee.estado == Estado::DIRIGINDO) ultimoCarro = ee.carro;
+    ee.update(phys, player, cars.data(), int(cars.size()), in.pressE, dt, bus);
+    if (ee.estado == Estado::DIRIGINDO && !deServico(ee.carro->type)) ultimoCarro = ee.carro;
 
     Perfil::marca(Perfil::ENTRADA);
     // ---- comandos para o carro ou para o jogador, e física em passo fixo ----
@@ -1611,7 +1637,7 @@ int main(int argc, char **argv) {
       if (ee.estado == Estado::APE && !tombo.ativo()) { foot.pular = pulo; foot.agachar = agacha; foot.golpe = soco; player.emSala = !salas.cidadeVive(); player.updateFoot(phys, foot, STEP); pulo = agacha = false; soco = 0; }
       for (Vehicle *v : cars) v->antesDoPasso(phys);
       if (mapa) { // o que vai ser atingido se solta a tempo: carro do trânsito sai da faixa, placa sai do chão
-        Batedor bat[N_CARROS + Traffic::N]; int nb = 0;
+        Batedor bat[N_CARROS + 1 + Traffic::N]; int nb = 0;
         for (Vehicle *v : cars) if (const JPH::Vec3 q = phys.bodies().GetLinearVelocity(v->body); q.LengthSq() > 0.25f) { const Vector3 c = v->position(phys), f = v->forward(phys); const float l = std::hypot(f.x, f.z) + 1e-4f; const CarSpec &e = carSpec(v->type); bat[nb++] = {{c.x, c.z, f.x / l, f.z / l, e.halfW, e.halfL}, q.GetX(), q.GetZ(), v == ee.carro}; }
         const int nt = transito.batedores(phys, bat + nb, Traffic::N);
         if (nb + nt > 0) { transito.antesDoPasso(phys, bat, nb + nt, STEP); objetos.antesDoPasso(phys, *mapa, bat, nb + nt, STEP, bus); }
@@ -1658,7 +1684,7 @@ int main(int argc, char **argv) {
     }
     if (mapa) { // tambores: o que pega fogo, o que estoura e quem sente
       float calor = 0; objetos.forEachFogo([&](int k, Vector3 q) { explosoes.fogo(k, q); calor = std::max(calor, 1.f - Vector3Distance(q, foco) / 22.f); }); Som::fogo(calor);
-      const Detonacao::Mundo md{phys, *mapa, ter, objetos, transito, pedestres, policia, pets, percepcao, explosoes, faiscas, procurado, bus, cars, N_CARROS};
+      const Detonacao::Mundo md{phys, *mapa, ter, objetos, transito, pedestres, policia, pets, percepcao, explosoes, faiscas, procurado, bus, cars.data(), int(cars.size())};
       Vector3 onde; bool culpa; for (int n = 0; n < 3 && objetos.tirarEstouro(phys, onde, culpa); ++n) {
         const Vector3 peito{foco.x, foco.y + (ee.estado == Estado::APE ? 1.f : 0.f), foco.z}; const bool obra = pedreira.viva() && pedreira.dentro(onde.x, onde.z); /* carga na pedreira não é crime */ if (obra) { pedreira.cavar({onde.x, onde.y - 0.6f, onde.z}, pedreira.ajuste.carga); explosoes.rocha(onde); objetos.lascar(phys, onde, 10, 8.f); }
         const int antes = detonacao.derrubados; const float s = detonacao.explodir(md, onde, culpa && !obra, peito); if (obra && culpa && detonacao.derrubados > antes) procurado.add(1); /* ferir um trabalhador é */ const float d = Vector3Distance(onde, peito); rig.bater(std::max(0.f, 20.f * (1.f - d / 60.f)));
@@ -1698,6 +1724,7 @@ int main(int argc, char **argv) {
       const bool fora = salas.cidadeVive(); // dentro de um ambiente embaixo da cidade ela espera; numa sala no lugar real, segue viva
       if (mapa && fora) {
         acontecimentos.update(noticias, phys, transito, grafo, ter, foco.x, foco.z, dt);
+        if (cars.size() > N_CARROS) { Vehicle &v = *cars[N_CARROS]; const Vector3 p = v.position(phys); if (&v != ee.carro) v.medirPiso(alturaAsfalto, &piso); v.assentar(dt); v.resgatar(phys, mapa->height(p.x, p.z)); }
         for (int k = 0; k < N_CARROS; ++k) { // os carros do jogador assentam no asfalto desenhado
           static int vez = 0;
           if (k == 0) { vez = (vez + 1) % N_CARROS; carros[vez].medirPiso(alturaAsfalto, &piso); if (ee.carro) ee.carro->medirPiso(alturaAsfalto, &piso); } // e o que está em uso, em todo quadro
@@ -1710,7 +1737,7 @@ int main(int argc, char **argv) {
         if (medida.ligado) pedestres.limite = medida.gente;
         sinais.quadro(simT);
         transito.gente = &pedestres;
-        static Caixa2D estacionados[N_CARROS + Objetos::N]; int nEst = 0; // carros do jogador largados na rua e objetos caídos: motoristas e pedestres desviam
+        static Caixa2D estacionados[N_CARROS + 1 + Objetos::N]; int nEst = 0; // carros do jogador largados na rua e objetos caídos: motoristas e pedestres desviam
         for (const Vehicle *v : cars) if (!(dirigindo && v == ee.carro)) { const Vector3 c = v->position(phys); if (std::hypot(c.x - foco.x, c.z - foco.z) > 200.f) continue; const Vector3 f = v->forward(phys); const float l = std::hypot(f.x, f.z) + 1e-4f; const CarSpec &e = carSpec(v->type); estacionados[nEst++] = {c.x, c.z, f.x / l, f.z / l, e.halfW, e.halfL}; }
         transito.nPesados = pedestres.nPesados = nEst; objetos.forEachCaido([&](float x, float z, float r) { estacionados[nEst++] = {x, z, 0, 1, r, r}; });
         if (pedreira.viva()) { const Cava &c = pedreira.onde(); peoes.chao(pedreira.topos(), pedreira.versao(), c.x - Cava::MEIO, c.z - Cava::MEIO); peoes.limparCoisas(); objetos.forEachCaido([&](float x, float z, float r) { if (peoes.cobre(x, z)) peoes.coisa(x, z, r); }); pedreira.forEachPedra([&](float x, float z, float r) { peoes.coisa(x, z, r); }); peoes.update(dt); objetos.forEachFogo([&](int, Vector3 q) { pedestres.perigo(q, 14.f); }); }
@@ -1869,6 +1896,7 @@ int main(int argc, char **argv) {
         if (dirigindo) { q.carro = ee.carro->type; q.carroPos = ee.carro->position(phys); q.frente = ee.carro->forward(phys); }
         const float ganho = trab.update(dt, q, grafo, ter, *mapa, lugaresIdx, guia, bus); if (ganho > 0) { dinheiro += ganho; salvarJogo(); }
       }
+      guardarServico(false);
       if (const char *s = trab.tirarAviso()) rotuloCel(s, 6.f);
       // missões: contexto → motor (Lua só nas transições) → comandos de volta
       if (temMissoes && !hosp.ocupado() && !pena.ocupado()) {
@@ -2002,7 +2030,7 @@ int main(int argc, char **argv) {
         maxDist = std::max(maxDist, Vector3Distance(alvo, carStart));
       }
       rig.dentro = dirigindo && rig.modo == CameraRig::DENTRO;
-      rig.porte = dirigindo && duasRodas(ee.carro->type) ? 0.68f : 1.f;
+      rig.porte = dirigindo && duasRodas(ee.carro->type) ? 0.68f : dirigindo && ee.carro->type == CarType::ONIBUS ? 1.75f : 1.f;
       if (rig.dentro) { if (in.lookYaw != 0 || in.lookPitch != 0) rig.ocioso = 0; rig.updateDentro(dt, ee.carro->banco(phys), vCarro); }
       else rig.update(dt, dirigindo || deCarona, alvo, dirigindo ? ee.carro->forward(phys) : deCarona ? Vector3{std::sin(player.heading), 0, std::cos(player.heading)} : Vector3{0, 0, 1}, vCarro, in.lookYaw != 0 || in.lookPitch != 0, phys,
                  usaMapa && !salas.ativa() && !shopping.naGaragem(alvo) ? +[](const void *m, float x, float z) { return static_cast<const Streamer *>(m)->height(x, z); } : nullptr, mapa.get());
@@ -2407,7 +2435,8 @@ int main(int argc, char **argv) {
       if (const int i = carona.carro(); i >= 0 && !carona.dentro()) seta(transito.x[std::size_t(i)], transito.y[std::size_t(i)] + 1.8f, transito.z[std::size_t(i)], Color{255, 212, 0, 255}); // o carro que vem buscar
       float bx, bz; bool tem = temMissoes && verMarcador && missoes.marcador(bx, bz);
       Color bc{255, 212, 0, 110};
-      if (trab.marcador(bx, bz)) { tem = true; bc = Color{90, 225, 150, 110}; } // o trabalho que ele escolheu vem antes da missão
+      if (trab.atual >= 0 && cars.size() > N_CARROS && cars[N_CARROS] != ee.carro) { const Vector3 v = cars[N_CARROS]->position(phys); bx = v.x; bz = v.z; tem = true; bc = Color{90, 225, 150, 110}; } // o veículo do serviço, até entrar nele
+      else if (trab.marcador(bx, bz)) { tem = true; bc = Color{90, 225, 150, 110}; } // o trabalho que ele escolheu vem antes da missão
       if (gpsCel) { tem = true; bx = gpsX; bz = gpsZ; bc = Color{255, 140, 26, 110}; } // o que o jogador marcou no celular vem primeiro
       if (!tem && taxi.marcador(bx, bz)) { tem = true; bc = Color{255, 240, 120, 110}; }
       if (!tem && aero.marcador(bx, bz)) { tem = true; bc = Color{110, 190, 255, 110}; }
@@ -2567,7 +2596,7 @@ int main(int argc, char **argv) {
 
     // ---- som (só números atômicos para a thread de áudio) ----
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
-                menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0 || shopping.patio().buzina > 0),
+                menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, ee.estado == Estado::DIRIGINDO && trab.sirene() && ee.carro->type == CarType::AMBULANCIA ? 6.f : socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0 || shopping.patio().buzina > 0),
                 ee.carro && duasRodas(ee.carro->type));
     Som::mata(naMata); Som::helice(policia.helice(foco.x, foco.z));
     Som::ambiente(ee.estado == Estado::DIRIGINDO ? 0.f : player.speed, tc.night > 0.5f);

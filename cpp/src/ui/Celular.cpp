@@ -123,8 +123,8 @@ void Celular::montar(const Dados &d) {
   case TRABALHOS: // bicos: tocar começa; com um em andamento, o primeiro botão encerra
     if (d.trabalhando >= 0) linha(TRABALHO, -1, "Encerrar o trabalho", d.linhaTrabalho, "", VERM); else linha(NADA, 0, "Escolha um trabalho", "O caminho aparece no mapa e na coluna de luz.");
     if (*d.programador && d.trabalhando < 0) linha(NOTEBOOK, 0, "Programador", d.programador, "", {188, 104, 50, 255});
-    for (int k = 0; k < d.nTrabalhos; ++k) {
-      const Trabalho &g = d.trabalho[std::size_t(k)]; if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "%s", g.texto);
+    for (int fechados = 0; fechados < 2; ++fechados) for (int k = 0; k < d.nTrabalhos; ++k) { // primeiro os que já dá para fazer
+      const Trabalho &g = d.trabalho[std::size_t(k)]; if ((*g.falta != 0) != (fechados == 1)) continue; if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "%s", g.texto);
       linha(TRABALHO, k, g.nome, b, g.marca, k == d.trabalhando ? VERDE : AZUL, !*g.falta && k != d.trabalhando);
     } break;
   case CORRIDA: // carro por aplicativo: tocar no destino chama

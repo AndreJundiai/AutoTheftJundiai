@@ -11,6 +11,8 @@ enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
 /** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); ônibus, caminhão, viatura, ambulância e trator são do trânsito ou das missões. */
 constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO || t == CarType::MOTO; }
+/** Do serviço: o jogador só dirige no trabalho do celular (linha de ônibus, ambulância). */
+constexpr bool deServico(CarType t) { return t == CarType::ONIBUS || t == CarType::AMBULANCIA; }
 /** Duas rodas: outra física (deita na curva), sem portas e com o piloto à vista. */
 constexpr bool duasRodas(CarType t) { return t == CarType::MOTO; }
 /** Sem cabine: quem dirige está sempre à vista. */

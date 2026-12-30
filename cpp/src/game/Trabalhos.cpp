@@ -15,7 +15,7 @@
 namespace {
 constexpr const char *MEDALHA[4] = {"", "bronze", "prata", "ouro"};
 constexpr CarType QUEBRADOS[] = {CarType::SEDAN, CarType::HATCH, CarType::SUV}; constexpr Color CORES[] = {{120, 40, 44, 255}, {70, 92, 120, 255}, {196, 192, 180, 255}};
-constexpr float LARGURA_MIN = 3.f, ENGATE = 0.35f; // m: rua mais estreita da corrida; folga entre a picape e o carro puxado
+constexpr float LARGURA_MIN = 3.f, LARGURA_ONIBUS = 5.5f, ENGATE = 0.35f; // m: rua mais estreita da corrida e da linha; folga entre a picape e o carro puxado
 }
 
 bool Trabalhos::carregar(const std::string &arquivo) {
@@ -25,7 +25,7 @@ bool Trabalhos::carregar(const std::string &arquivo) {
     std::vector<Dados> n;
     for (const auto &q : j.at("trabalhos")) {
       Dados d; d.id = q.at("id"); d.nome = q.at("nome"); d.texto = q.at("texto"); d.missao = q.value("missao", ""); d.lugar = q.value("lugar", ""); const std::string t = q.at("tipo");
-      d.tipo = t == "guincho" ? GUINCHO : t == "corrida" ? CORRIDA : t == "trilha" ? TRILHA : ENTREGA; d.pontos = std::clamp(q.value("pontos", 0), 0, MAX_PONTOS);
+      d.tipo = t == "guincho" ? GUINCHO : t == "corrida" ? CORRIDA : t == "trilha" ? TRILHA : t == "onibus" ? ONIBUS : t == "ambulancia" ? AMBULANCIA : ENTREGA; d.porPessoa = q.value("porPessoa", 0.f); d.pontos = std::clamp(q.value("pontos", 0), 0, MAX_PONTOS);
       d.base = q.value("base", 0.f); d.porKm = q.value("porKm", 0.f); d.bonus = q.value("bonus", 0.f); d.vel = std::max(0.5f, q.value("vel", 8.f)); d.folga = q.value("folga", 30.f); d.passo = std::max(20.f, q.value("passo", 90.f)); d.raio = q.value("raio", 12.f); d.ate = q.value("ateLargada", 700.f); d.repete = q.value("repete", 1.f);
       if (d.tipo == CORRIDA) { d.kmh = q.at("kmh").get<std::array<float, 3>>(); d.premio = q.at("premio").get<std::array<float, 3>>(); }
       n.push_back(std::move(d));
@@ -37,7 +37,7 @@ bool Trabalhos::carregar(const std::string &arquivo) {
 
 void Trabalhos::comecar(int i) {
   if (i < 0 || i >= int(lista.size())) return;
-  atual = i; const Dados &d = lista[std::size_t(i)]; etapa = d.tipo == CORRIDA || d.tipo == TRILHA ? IR : PROCURA; ponto = nPontos = 0; engatado = false; espera = 0.6f; ax = az = 0; partida = -1; buf[0] = 0;
+  atual = i; const Dados &d = lista[std::size_t(i)]; etapa = d.tipo == CORRIDA || d.tipo == TRILHA ? IR : PROCURA; ponto = nPontos = 0; engatado = false; aBordo = levados = esperando = 0; espera = 0.6f; ax = az = 0; partida = -1; buf[0] = 0;
   avisar("%s: %s", d.nome.c_str(), d.texto.c_str());
 }
 void Trabalhos::parar(const char *porque) { if (atual < 0) return; if (*porque) avisar("%s", porque); atual = -1; etapa = PARADO; engatado = false; buf[0] = 0; nPontos = 0; }
@@ -70,7 +70,7 @@ float Trabalhos::caminho(RoadGraph &g, int no, bool grava, float passo) {
   for (int i = n - 1; i > 0; --i) {
     const auto &A = g.nodes[std::size_t(via[i])], &B = g.nodes[std::size_t(via[i - 1])]; const float L = std::hypot(B.x - A.x, B.z - A.z); float w = 0;
     for (std::uint32_t k = A.first; k < A.first + A.count; ++k) { const auto &e = g.edges[g.adj[k]]; if (int(e.a == std::uint32_t(via[i]) ? e.b : e.a) == via[i - 1]) w = std::max(w, e.w); }
-    if (w < LARGURA_MIN) return 0;
+    if (w < (lista[std::size_t(atual)].tipo == ONIBUS ? LARGURA_ONIBUS : LARGURA_MIN)) return 0;
     if (grava) for (float s = falta; s <= L || i == 1; s += passo) { // o último ponto é o fim do caminho
       const bool fim = s > L; const float u = fim || L < 1e-3f ? 1.f : s / L; if (nPontos < MAX_PONTOS) pts[std::size_t(nPontos++)] = {A.x + (B.x - A.x) * u, A.z + (B.z - A.z) * u}; if (fim) break;
     }
@@ -81,11 +81,12 @@ float Trabalhos::caminho(RoadGraph &g, int no, bool grava, float passo) {
 
 float Trabalhos::update(float dt, const Quadro &q, RoadGraph &g, const Terrain &ter, const Streamer &mapa, const PlacesIndex &pi, const Guia &guia, EventBus<> &bus) {
   if (atual < 0) return 0;
-  Dados &d = lista[std::size_t(atual)]; const bool guincho = d.tipo == GUINCHO, picape = q.dirigindo && q.carro == CarType::PICAPE; const char *nome = d.nome.c_str();
+  Dados &d = lista[std::size_t(atual)]; const bool guincho = d.tipo == GUINCHO, socorro = d.tipo == AMBULANCIA, picape = q.dirigindo && q.carro == CarType::PICAPE; const CarType certo = pede(d.tipo); const bool falta = certo != CarType::COUNT && !(q.dirigindo && q.carro == certo); const char *qual = d.tipo == ONIBUS ? "o ônibus" : socorro ? "a ambulância" : "a picape"; const char *nome = d.nome.c_str();
   if (engatado && q.dirigindo && picape) puxar(q, g, ter);
   switch (etapa) {
   case PROCURA: {
-    if (guincho && !picape) { std::snprintf(buf, sizeof buf, "%s: entre numa picape para começar", nome); return 0; }
+    if (falta) { std::snprintf(buf, sizeof buf, guincho ? "%s: entre numa picape para começar" : "%s: entre n%s para começar", nome, qual); return 0; }
+    if (d.tipo == ONIBUS) { std::snprintf(buf, sizeof buf, "%s: esperando a próxima linha...", nome); if ((espera -= dt) > 0 || g.empty()) return 0; ax = q.x; az = q.z; partida = g.nearestNode(ax, az); versao = g.version; tentativa = 0; comprimento = 0; melhorNo = -1; etapa = MONTAR; return 0; }
     std::snprintf(buf, sizeof buf, "%s: esperando um chamado...", nome); if ((espera -= dt) > 0 || g.empty()) return 0; espera = 0.5f;
     const float a = frand() * 2 * PI, r = 130.f + frand() * 260.f; float tt, cx, cz, cr; const float px = q.x + std::cos(a) * r, pz = q.z + std::sin(a) * r; if (!mapa.ready(px, pz)) return 0;
     if (guincho) { // o carro quebrado fica encostado no meio-fio
@@ -96,22 +97,23 @@ float Trabalhos::update(float dt, const Quadro &q, RoadGraph &g, const Terrain &
     ay = ter.height(ax, az) + (guincho ? g.elevacaoRodas(ter, ax, az) : g.elevacao(ax, az)); if (std::hypot(ax - q.x, az - q.z) < 60.f) return 0;
     int esc = -1, n = 0; for (int i = 0; i < int(guia.lugares.size()); ++i) { float x, z; if (!pi.get(i, x, z)) continue; if (const float m = std::hypot(x - ax, z - az); m > 450.f && m < 2400.f && frand() < 1.f / float(++n)) { esc = i; bx = x; bz = z; } }
     if (esc < 0) { std::snprintf(buf, sizeof buf, "%s: nenhum chamado por aqui. Vá para perto do Centro", nome); return 0; }
+    if (socorro) { float perto = 1e9f; esc = -1; for (int i = 0; i < int(guia.lugares.size()); ++i) { float x, z; if (guia.lugares[std::size_t(i)].placa1 != "HOSPITAL" || !pi.get(i, x, z)) continue; if (const float m = std::hypot(x - ax, z - az); m > 250.f && m < perto) { perto = m; esc = i; bx = x; bz = z; } } if (esc < 0) return 0; }
     destino = guia.lugares[std::size_t(esc)].nome.c_str(); etapa = BUSCAR; tempo = 0; batidas = 0; return 0; }
   case BUSCAR: {
-    const float m = std::hypot(ax - q.x, az - q.z); if (guincho && !picape) { std::snprintf(buf, sizeof buf, "%s: volte para a picape", nome); return 0; }
-    std::snprintf(buf, sizeof buf, guincho ? "%s: pare perto do carro quebrado (%.0f m)" : "%s: busque o pacote com quem acena (%.0f m)", nome, double(m));
+    const float m = std::hypot(ax - q.x, az - q.z); if (falta) { std::snprintf(buf, sizeof buf, "%s: volte para %s", nome, qual); return 0; }
+    std::snprintf(buf, sizeof buf, guincho ? "%s: pare perto do carro quebrado (%.0f m)" : socorro ? "%s: busque o paciente que acena (%.0f m)" : "%s: busque o pacote com quem acena (%.0f m)", nome, double(m));
     if (m < (guincho ? 8.5f : q.dirigindo ? 7.f : 3.f) && std::fabs(q.vel) < 1.6f) {
-      if ((tempo += dt) < (guincho ? 2.f : 0.6f)) { if (guincho) std::snprintf(buf, sizeof buf, "%s: engatando o carro...", nome); return 0; }
+      if ((tempo += dt) < (guincho ? 2.f : socorro ? 3.f : 0.6f)) { if (socorro) std::snprintf(buf, sizeof buf, "%s: ajudando o paciente a subir...", nome); if (guincho) std::snprintf(buf, sizeof buf, "%s: engatando o carro...", nome); return 0; }
       metros = std::hypot(bx - ax, bz - az); prazo = d.folga + metros * 1.35f / d.vel; tempo = 0; batidas = 0; etapa = LEVAR; Som::batida(0.08f);
       if (guincho) { engatado = true; reboqueX = ax; reboqueZ = az; puxar(q, g, ter); }
     } else tempo = 0;
     return 0; }
   case LEVAR: {
     tempo += dt; const float m = std::hypot(bx - q.x, bz - q.z); const int s = int(std::fmax(0.f, prazo - tempo));
-    if (guincho && !picape) { std::snprintf(buf, sizeof buf, "%s: volte para a picape, o carro está engatado · %d s", nome, s); return 0; }
+    if (falta) { std::snprintf(buf, sizeof buf, guincho ? "%s: volte para %s, o carro está engatado · %d s" : "%s: volte para %s, o paciente está lá · %d s", nome, qual, s); return 0; }
     std::snprintf(buf, sizeof buf, "%s: leve até %s (%.0f m) · %d s%s", nome, destino, double(m), s, batidas ? " · bateu" : "");
-    if (tempo > prazo * 2.5f) { engatado = false; etapa = PROCURA; espera = 3; avisar("%s: demorou demais e o cliente desistiu", nome); return 0; }
-    if (m < 20.f && std::fabs(q.vel) < 2.5f) {
+    if (tempo > prazo * 2.5f) { engatado = false; etapa = PROCURA; espera = 3; avisar(socorro ? "%s: demorou demais. Outra ambulância levou o paciente" : "%s: demorou demais e o cliente desistiu", nome); return 0; }
+    if (m < (socorro ? 32.f : 20.f) && std::fabs(q.vel) < 2.5f) {
       if (q.procurado > 0) { std::snprintf(buf, sizeof buf, "%s: despiste a polícia antes de entregar", nome); return 0; }
       engatado = false; etapa = PROCURA; espera = 4; return pagar(d, d.base + metros * 0.001f * d.porKm, bus);
     }
@@ -136,18 +138,22 @@ float Trabalhos::update(float dt, const Quadro &q, RoadGraph &g, const Terrain &
       prazo = d.folga + comprimento * 1.3f / d.vel; tempo = 0; ponto = 0; batidas = 0; etapa = PROVA; return 0;
     }
     if (g.version != versao) { versao = g.version; partida = g.nearestNode(ax, az); tentativa = 0; comprimento = 0; melhorNo = -1; return 0; } // chegou rua nova: os números dos cruzamentos mudaram
+    if (d.tipo == ONIBUS && falta) { etapa = PROCURA; espera = 1; return 0; }
     if (tentativa < 24) { // uma direção por quadro: fica a que rende o caminho de carro mais comprido
       const float a = 2 * PI * float(tentativa % 8) / 8.f, r = 750.f - 200.f * float(tentativa / 8); ++tentativa; const float x = ax + std::sin(a) * r, z = az + std::cos(a) * r; if (!mapa.ready(x, z)) return 0;
-      float tt; const int e = g.nearestEdge(x, z, tt, 220.f); if (e < 0 || g.edges[std::size_t(e)].w < LARGURA_MIN) return 0; const int no = int(g.edges[std::size_t(e)].a);
+      float tt; const int e = g.nearestEdge(x, z, tt, 220.f); if (e < 0 || g.edges[std::size_t(e)].w < (d.tipo == ONIBUS ? LARGURA_ONIBUS : LARGURA_MIN)) return 0; const int no = int(g.edges[std::size_t(e)].a);
       if (const float m = caminho(g, no, false, d.passo); m > comprimento && m < d.passo * float(MAX_PONTOS - 1)) { comprimento = m; melhorNo = no; } return 0;
     }
+    if (d.tipo == ONIBUS && (melhorNo < 0 || comprimento < 300.f)) { etapa = PROCURA; espera = 3; avisar("%s: esta rua é estreita para a linha. Vá para uma avenida", nome); return 0; }
     if (melhorNo < 0 || comprimento < 300.f) { parar("Não há estrada livre para a corrida agora. Tente de novo"); return 0; }
-    comprimento = caminho(g, melhorNo, true, d.passo); ponto = 0; tempo = -3.5f; etapa = LARGADA; return 0;
+    comprimento = caminho(g, melhorNo, true, d.passo); ponto = 0; if (d.tipo == ONIBUS) { tempo = espera = 0; batidas = aBordo = levados = 0; prazo = d.folga + comprimento / d.vel + 7.f * float(nPontos); etapa = PROVA; chamarPonto(g, ter); avisar("%s: %d pontos pela frente. Pare perto de quem espera", nome, nPontos); return 0; }
+    tempo = -3.5f; etapa = LARGADA; return 0;
   case LARGADA:
     tempo += dt; if (std::hypot(ax - q.x, az - q.z) > 20.f || !q.dirigindo) { tempo = -3.5f; std::snprintf(buf, sizeof buf, "%s: queimou a largada, volte para o começo", nome); if (std::hypot(ax - q.x, az - q.z) > 90.f) etapa = IR; else if (q.dirigindo && std::fabs(q.vel) < 1.f && std::hypot(ax - q.x, az - q.z) < 20.f) tempo = -3.5f; return 0; }
     if (tempo < 0) { std::snprintf(buf, sizeof buf, "%s: %.1f km · larga em %d", nome, double(comprimento) * 0.001, int(std::ceil(-tempo))); return 0; }
     tempo = 0; etapa = PROVA; bus.push({Ev::Chegou}); avisar("%s", "Valendo!"); return 0;
   case PROVA: {
+    if (d.tipo == ONIBUS) return linhaDeOnibus(dt, q, d, g, ter, bus);
     tempo += dt; const auto &p = pts[std::size_t(ponto)]; const float m = std::hypot(p.x - q.x, p.y - q.z); const bool corre = d.tipo == CORRIDA;
     if (corre) std::snprintf(buf, sizeof buf, "%s: ponto %d de %d (%.0f m) · %.1f s", nome, ponto + 1, nPontos, double(m), double(tempo)); else std::snprintf(buf, sizeof buf, "%s: lixo %d de %d (%.0f m) · %d s", nome, ponto + 1, nPontos, double(m), int(std::fmax(0.f, prazo - tempo)));
     if (tempo > (corre ? comprimento / d.kmh[0] * 3.6f * 2.5f : prazo * 2.f)) { parar(corre ? "Tempo esgotado. A largada continua no mesmo lugar" : "Escureceu e a Inês fechou a trilha. Tente outro dia"); return 0; }
@@ -164,11 +170,29 @@ float Trabalhos::update(float dt, const Quadro &q, RoadGraph &g, const Terrain &
   }
 }
 
+void Trabalhos::chamarPonto(const RoadGraph &g, const Terrain &ter) {
+  const Vector2 p = pts[std::size_t(ponto)]; const bool ultimo = ponto + 1 >= nPontos; esperando = ultimo ? 0 : 1 + int(frand() * 4.99f);
+  if (!g.naCalcada(p.x, p.y, 25.f, ax, az, ayaw)) { ax = p.x; az = p.y; ayaw = 0; esperando = 0; } ay = ter.height(ax, az) + g.elevacao(ax, az);
+}
+/** Um ponto por vez: parar perto, esperar a porta, seguir. No último, todos descem e a viagem é paga. */
+float Trabalhos::linhaDeOnibus(float dt, const Quadro &q, Dados &d, const RoadGraph &g, const Terrain &ter, EventBus<> &bus) {
+  tempo += dt; const char *nome = d.nome.c_str(); const Vector2 p = pts[std::size_t(ponto)]; const float m = std::min(std::hypot(p.x - q.x, p.y - q.z), std::hypot(ax - q.x, az - q.z)); const int s = int(std::fmax(0.f, prazo - tempo));
+  if (tempo > prazo * 2.5f) { parar("A linha atrasou demais e outro motorista assumiu"); return 0; }
+  if (!q.dirigindo || q.carro != CarType::ONIBUS) { espera = 0; std::snprintf(buf, sizeof buf, "%s: volte para o ônibus, %d a bordo · %d s", nome, aBordo, s); return 0; }
+  std::snprintf(buf, sizeof buf, "%s: ponto %d de %d (%.0f m) · %d a bordo · %d s", nome, ponto + 1, nPontos, double(m), aBordo, s);
+  if (m > d.raio || std::fabs(q.vel) > 0.9f) { espera = 0; return 0; }
+  std::snprintf(buf, sizeof buf, "%s: porta aberta, espere...", nome); if ((espera += dt) < 2.2f) return 0; espera = 0; Som::batida(0.08f);
+  const bool ultimo = ponto + 1 >= nPontos; const int descem = ultimo ? aBordo : int(frand() * 0.6f * float(aBordo)); aBordo += esperando - descem; levados += esperando; ++ponto;
+  if (!ultimo) { avisar("Subiram %d, desceram %d", esperando, descem); chamarPonto(g, ter); return 0; }
+  etapa = PROCURA; espera = 5; return pagar(d, d.base + d.porPessoa * float(levados), bus);
+}
+
 void Trabalhos::desenhar(const Peds &peds, const Material &mat, float simT, bool sombra) const {
   if (atual < 0) return; const Dados &d = lista[std::size_t(atual)];
   if (d.tipo == GUINCHO && (etapa == BUSCAR || engatado)) { if (engatado) ModelosCarro::desenharParado(QUEBRADOS[modelo], CORES[modelo], mat, reboqueX, reboqueY, reboqueZ, reboqueYaw, sombra); else ModelosCarro::desenharParado(QUEBRADOS[modelo], CORES[modelo], mat, ax, ay, az, ayaw, sombra); }
   if (sombra) return;
-  if (d.tipo == ENTREGA && etapa == BUSCAR) peds.drawStatic(mat, ax, ay, az, ayaw, 7, simT); // o cliente acena
+  if (d.tipo == ONIBUS && etapa == PROVA) for (int k = 0; k < std::min(esperando, 3); ++k) { const float s = 0.9f * float(k - 1); peds.drawStatic(mat, ax + std::cos(ayaw) * s, ay, az - std::sin(ayaw) * s, ayaw, 3 + ponto * 3 + k); }
+  if ((d.tipo == ENTREGA || d.tipo == AMBULANCIA) && etapa == BUSCAR) peds.drawStatic(mat, ax, ay, az, ayaw, 7, simT); // o cliente acena
 }
 
 std::string Trabalhos::salvo() const {

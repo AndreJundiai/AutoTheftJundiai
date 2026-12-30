@@ -37,7 +37,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   cs.AddShape(Vec3(0, s.bottom + hb, 0), Quat::sIdentity(), new JPH::BoxShape(Vec3(larg, hb, s.halfL)));
   const float hc = (s.roof - s.belt) * 0.5f, zc = (s.cabRearBot + s.cabFrontBot) * 0.5f, lc = (s.cabFrontBot - s.cabRearBot) * 0.5f;
   cs.AddShape(Vec3(0, s.belt + hc, zc), Quat::sIdentity(), new JPH::BoxShape(Vec3(larg * 0.85f, hc, lc)));
-  JPH::RefConst<JPH::Shape> shape = JPH::OffsetCenterOfMassShapeSettings(Vec3(0, -0.35f, 0), cs.Create().Get()).Create().Get();
+  JPH::RefConst<JPH::Shape> shape = JPH::OffsetCenterOfMassShapeSettings(Vec3(0, s.massKg > AJUSTE_CARRO.pesado ? -1.05f : -0.35f, 0), cs.Create().Get()).Create().Get();
   JPH::BodyCreationSettings bs(shape, pos, Quat::sRotation(Vec3::sAxisY(), heading), JPH::EMotionType::Dynamic, Layer::MOVING);
   bs.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
   bs.mMassPropertiesOverride.mMass = s.massKg;
@@ -47,7 +47,8 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   JPH::VehicleConstraintSettings vs;
   vs.mMaxPitchRollAngle = JPH::DegreesToRadians(60.f);
   const float wy = s.bottom + 0.38f; // ponto de fixação da suspensão
-  const Vec3 pos4[4] = {{s.wheelX, wy, s.wheelZ}, {-s.wheelX, wy, s.wheelZ}, {s.wheelX, wy, -s.wheelZ}, {-s.wheelX, wy, -s.wheelZ}}; // 0,1 frente · 2,3 trás
+  const float zt = s.rodaTras != 0 ? s.rodaTras : -s.wheelZ, forte = std::max(1.f, s.massKg / 2100.f); // freio na medida do peso
+  const Vec3 pos4[4] = {{s.wheelX, wy, s.wheelZ}, {-s.wheelX, wy, s.wheelZ}, {s.wheelX, wy, zt}, {-s.wheelX, wy, zt}}; // 0,1 frente · 2,3 trás
   for (int i = 0; i < int(nRodas()); ++i) {
     auto *w = new JPH::WheelSettingsWV;
     if (moto) { // garfo e balança: uma roda no meio de cada eixo
@@ -67,7 +68,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
     w->mSuspensionMinLength = 0.20f; w->mSuspensionMaxLength = 0.42f;
     w->mSuspensionSpring.mFrequency = AJUSTE_CARRO.molaHz; w->mSuspensionSpring.mDamping = AJUSTE_CARRO.molaAmort;
     w->mMaxSteerAngle = i < 2 ? JPH::DegreesToRadians(AJUSTE_CARRO.esterco) : 0.f;
-    w->mMaxHandBrakeTorque = i < 2 ? 0.f : 4000.f; // freio de mão só atrás
+    w->mMaxHandBrakeTorque = i < 2 ? 0.f : 4000.f * forte; w->mMaxBrakeTorque *= forte; // freio de mão só atrás
     vs.mWheels.push_back(w);
   }
   JPH::WheeledVehicleControllerSettings *ctl;
@@ -100,6 +101,12 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   for (unsigned i = 0; i < nRodas(); ++i) freioDeFabrica[i] = static_cast<const JPH::WheelSettingsWV *>(vc->GetWheel(i)->GetSettings())->mMaxBrakeTorque;
   phys.sys.AddConstraint(vc);
   phys.sys.AddStepListener(vc);
+}
+
+void Vehicle::noMundo(Physics &phys, bool sim) {
+  if (sim == !fora) return; fora = !sim;
+  if (sim) { phys.bodies().AddBody(body, JPH::EActivation::Activate); phys.sys.AddConstraint(vc); phys.sys.AddStepListener(vc); }
+  else { phys.sys.RemoveStepListener(vc); phys.sys.RemoveConstraint(vc); phys.bodies().RemoveBody(body); }
 }
 
 void Vehicle::equipar(Physics &, const Pecas &p) {
@@ -145,7 +152,7 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   float curso = 1.f;
   if (!duasRodas(type)) { // carro: até onde o pneu segura nesta velocidade, mais um pouco (na moto, quem limita é a inclinação)
     const CarSpec &s = carSpec(type); const float entreEixos = s.wheelZ - (s.rodaTras != 0 ? s.rodaTras : -s.wheelZ);
-    const float pneu = std::atan(entreEixos * aj.curvaMax * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista * pecas.pneus / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
+    const float pneu = std::atan(entreEixos * aj.curvaMax * (s.massKg > aj.pesado ? aj.curvaPesado : 1.f) * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista * pecas.pneus / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
     curso = std::min({1.f, 1.f + (aj.estercoRapido / aj.esterco - 1.f) * std::min(1.f, va / 35.f), pneu / aj.esterco});
   } else {
     const CarSpec &s = carSpec(type); const AjusteMoto &am = AJUSTE_MOTO; // esterço que faz a moto deitar o quanto pedimos: v²/(g·R) = tan(inclinação)
