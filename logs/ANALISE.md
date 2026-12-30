@@ -1621,3 +1621,16 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Limites:** os carros ainda andam por cima da água. Nas cidades de viagem a água tem a aparência nova, mas não dá para nadar. O desempenho em celular de verdade não foi medido.
 - **Fotos:** `coletados/rodada80-agua-antes-depois.jpg` (à esquerda, antes), `coletados/rodada80-nado.jpg` e `coletados/rodada80-nado-celular.jpg`.
 - **Bateria completa:** 95 de 95 em 1.482 s.
+
+## Rodada 81 — 2026-12-30 — Voar pelo Brasil, queda de verdade, notícias e cemitério
+
+- **Pedido:** avião e helicóptero no aeroporto para voar por Jundiaí ou pelo Brasil; se cair de verdade, o prédio é destruído e o prejuízo fica; as notícias mostram; o personagem se salva por milagre; cemitério com as vítimas, com respeito.
+- **Rota (`game/Aeroporto`):** no ar, acima de 60 m, a tecla V ou o botão ROTA abre as cidades do Brasil. Paga-se combustível, a cena é com a própria aeronave e a chegada é voando. Só uma cidade existe por vez, então não há voo contínuo entre elas.
+- **Queda (`game/Quedas`, `map/Escombros`):** o prédio comum vira escombro e fica assim no jogo salvo. Sai dinheiro e o que faltar vira dívida; a aeronave se perde. O personagem aparece na calçada com pouca vida. Pouso duro só cobra conserto.
+- **Não caem:** Empório, igreja, hospital, escola, shoppings, aeroporto, lugares de missão, lugares onde se entra, casas do jogador e prédios com mais de 6.000 m².
+- **Notícias:** TV e rádio com voz e imagem do dia, recado no celular e total do prejuízo no Banco.
+- **Cemitério (`game/Cemiterio`, `map/Jazigos`):** despedida no dia seguinte, das 9h às 13h; depois terra, flores murchas, lápide, grama e pedra antiga. O corpo nunca aparece. Dá para ler a lápide e deixar flores; lá não se bate em ninguém. Vítimas todas adultas e fictícias.
+- **Achados e corrigidos:** a grama do cemitério passava por cima dos pés, porque era desenhada em pedaços de 30 m (agora 8 m); o comando de rota se perdia antes de chegar ao aeroporto; o aviso mostrava prejuízo R$ 0 quando a estrutura aguentava.
+- **Mudança de regra pedida:** a queda forte não leva mais ao hospital. A conferência do teste do aeroporto passou a exigir o milagre e a perda da aeronave.
+- **Testes:** `bairro_queda` e `bairro_rota` (Porto Alegre, ida e volta), em 1280x720 e com toque. As outras cidades não foram testadas.
+- **Fotos:** `coletados/rodada81-queda.jpg`, `coletados/rodada81-cemiterio.jpg` e `coletados/rodada81-voo-brasil.jpg`.

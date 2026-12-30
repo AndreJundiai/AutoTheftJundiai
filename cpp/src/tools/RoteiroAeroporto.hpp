@@ -55,7 +55,7 @@ struct RoteiroAeroporto {
       if (t > 9.f) { ok(ee.estado == Estado::DIRIGINDO && ee.carro->type == CarType::TAXI && !a.taxista, "taxista: táxi na porta e taxímetro ligado"); if (ee.estado != Estado::DIRIGINDO || a.taxista) std::printf("  estado %d, carro %d, a %.1f m da vaga\n", int(ee.estado), ee.carro ? int(ee.carro->type) : -1, double(std::hypot(pl.position().x - g.x, pl.position().z - g.z))); foi = foi2 = false; if (ee.estado == Estado::DIRIGINDO) in.pressE = true; vai(22); } break; }
     case 22: if (t > 4.f) { ok(ee.estado == Estado::APE, "sair do táxi"); vai(19); } break;
     case 19: w.level = 0; if (inicio() || m.pending() > 0) { daNave(0); if (t > 1.f) t = 1.f; } if (t > 1.6f && !feito) { feito = true; in.pressE = true; } if (a.voo.ativo) { a.voo.noChao = false; a.voo.p.y += 70.f; a.voo.vel = 40.f; vai(20); } break;
-    case 20: if (a.voo.ativo) in.fwd = -1; else if (hosp.estado != Hospital::FORA) { ok(ee.estado == Estado::APE, "queda forte leva ao hospital"); fim = true; } break;
+    case 20: if (a.voo.ativo) in.fwd = -1; else if (t > 1.5f) { ok(ee.estado == Estado::APE && vida > 0 && vida < 20.f && hosp.estado == Hospital::FORA, "queda forte: sai vivo por milagre, a pé e machucado"); ok(a.queda.forte && !(a.liberado & 1), "queda forte: a aeronave se perde"); fim = true; } break;
     }
   }
   bool aquece() const { return (passo == 1 && t > 5.f) || passo == 2 || ((passo == 3 || passo == 13) && t > 0.9f) || (passo == 8 && t > 12.6f) || passo == 5 || passo == 7 || (passo == 9 && t > 10.f && t < 12.f) || quente || (passo == 14 && fase == 2 && !foi) || (passo == 17 && t > 5.f && t < 9.f); }

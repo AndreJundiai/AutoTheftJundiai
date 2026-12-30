@@ -338,7 +338,7 @@ int main(int argc, char **argv) {
   Aeroporto aero; if (aero.carregar(arquivo("aeroporto.json", ATJ_MISSOES))) { aero.lugarNoIndice = lugaresIdx.nomear(aero.procurarNomes()); lugaresIdx.pistaDe(aero.lugarNoIndice); }
   lugaresIdx.publicos(&interiores.catalogo());
   Carona carona; carona.carregar(arquivo("celular.json", ATJ_MISSOES)); char missaoCarona[90] = "";
-  Quedas quedas; quedas.carregar(arquivo("quedas.json", ATJ_MISSOES)); Cemiterio cemiterio; cemiterio.lugarNoIndice = lugaresIdx.nomear(quedas.nomesCemiterio()); int ultimoEnterro = 0, ruinaVista = -1; Vector3 ondaQueda{}; bool temOnda = false;
+  Quedas quedas; quedas.carregar(arquivo("quedas.json", ATJ_MISSOES)); Cemiterio cemiterio; cemiterio.lugarNoIndice = lugaresIdx.nomear(quedas.nomesCemiterio()); bool lembrouQueda = false; int ultimoEnterro = 0, ruinaVista = -1; Vector3 ondaQueda{}; bool temOnda = false;
   Programador prog; prog.carregar(arquivo("claudio.json", ATJ_MISSOES)); Notebook notebook; Passatempos bar; bar.carregar(arquivo("economia.json", ATJ_MISSOES)); Colecao colecao; colecao.carregar(arquivo("economia.json", ATJ_MISSOES), guia); EventosRua eventos; eventos.carregar(arquivo("economia.json", ATJ_MISSOES), arquivo("radio", ATJ_MISSOES) + "/"); Evolucao evolui; Treino treino; int treinosHoje = 0, diaTreino = -1; Lazer lazer; lazer.carregar(arquivo("economia.json", ATJ_MISSOES)); colecao.criar(fog.sh); eventos.criar(fog.sh, phys); lazer.criar(fog.sh); char oficioTxt[110] = "";
   Trabalhos trab; trab.carregar(arquivo("trabalhos.json", ATJ_MISSOES));
   Imoveis imoveis; if (imoveis.carregar(arquivo("imoveis.json", ATJ_MISSOES))) imoveis.procurarRuas(lugaresIdx);
@@ -1790,6 +1790,7 @@ int main(int argc, char **argv) {
       if (const float k = quedas.update(dt, foco, *mapa, explosoes); k > 0) rig.bater(k); cemiterio.update(dt, vivo, *mapa, lugaresIdx, quedas, cidade != nullptr);
       if (const int d = quedas.aoLado(foco.x, foco.z); d >= 0 && !quedas.ardendo() && ee.estado != Estado::VOANDO) { if (ruinaVista != d) { ruinaVista = d; char b[110]; std::snprintf(b, sizeof b, "Aqui havia um prédio. A queda do dia %d levou tudo.", d); vivo.avisar(b, 5.f); } } else if (d < 0) ruinaVista = -1;
     }
+    if (!lembrouQueda) { lembrouQueda = true; if (const int k = quedas.total() - 1; k >= 0 && !cidade && quedas.queda(k).cidade == 0 && dia - quedas.queda(k).dia <= 3) jornal.anotar(Noticiario::QUEDA); } // jogo aberto: a queda recente continua no jornal
     if (dia != ultimoEnterro && hora >= Cemiterio::INICIO) { // o dia da despedida: notícia e recado
       ultimoEnterro = dia; int k = 0; for (int i = 0; i < quedas.mortos(); ++i) k += quedas.vitima(i).dia + 1 == dia;
       if (k && !cidade) { jornal.anotar(Noticiario::ENTERRO); char t[200]; std::snprintf(t, sizeof t, k > 1 ? "Hoje, das 9h às 13h, a cidade se despede das %d vítimas da queda. O cemitério está no GPS." : "Hoje, das 9h às 13h, a cidade se despede da vítima da queda. O cemitério está no GPS.", k); cel.receber("Jornal da Terra", t, dia, hora); }

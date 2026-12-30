@@ -369,6 +369,8 @@ A cidade se escolhe **dentro do aeroporto**: balcão de check-in, "Outras cidade
 
 - **Voo:** a cidade é criada durante o voo (mínimo de 15 s), com a barra ligada às etapas prontas. Só pousa com ela pronta; se não ficar, o avião volta e o dinheiro é devolvido.
 - **Preço** (`preco` em `data/viagem.json`): base + valor por km, cobrado no portão. `distanciaKm` de cada receita vem de `tools/cidades/distancia.py`; rode depois do `gerar.py`.
+- **Na própria aeronave:** no ar, acima de 60 m, V ou o botão ROTA leva a outra cidade do Brasil, pagando combustível; a chegada é voando.
+- **Queda (`game/Quedas`, números em `data/quedas.json`):** prédio comum vira ruína permanente, o prejuízo é cobrado e o personagem se salva. Lugares de missão e de entrar aguentam. As vítimas são sepultadas no cemitério (`game/Cemiterio`).
 - **Procurado pela polícia não embarca.** Casa, carros e história esperam em Jundiaí. O salvo guarda cidade, passagem e volta grátis; ao reabrir, o jogo começa no aeroporto daquela cidade.
 - **No mapa:** avião branco em disco azul, com a distância, no minimapa e no celular (`Minimapa::aviao`); no mapa de partida, marcador e botão "Aeroporto". O lugar vem de `PlacesIndex::aeroporto`, em tempo de execução.
 - **Teste da viagem inteira:** `ATJ_PASSAGEM_TESTE=porto-alegre ./atj --teste-mapa 900 <pasta>` (ctest `viagem_passagem`).
