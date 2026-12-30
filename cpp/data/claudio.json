@@ -1,0 +1,91 @@
+{
+  "_como_editar": "Profissão de programador (game/Programador). As respostas do Cláudio Code são feitas aqui, por palavras-chave: não há internet nem IA de verdade. 'chaves' sem acento e em minúsculas; vale o começo da palavra. 'precisa' = palavras que o prompt tem de ter. Clientes fictícios e adultos.",
+  "niveis": [
+    {"nome": "Estagiário", "pontos": 0, "ganho": 1.0},
+    {"nome": "Júnior", "pontos": 10, "ganho": 1.3},
+    {"nome": "Pleno", "pontos": 28, "ganho": 1.7},
+    {"nome": "Sênior", "pontos": 60, "ganho": 2.2}
+  ],
+  "bonusTeste": 0.2,
+  "semTeste": 0.75,
+  "descontoPorTentativa": 0.1,
+  "horasPorServico": 1.0,
+  "segundosPensando": 3.6,
+  "palavras": [
+    {"id": "site", "grupo": "oque", "texto": "um site", "chaves": ["site", "pagina", "loja virtual"]},
+    {"id": "app", "grupo": "oque", "texto": "um aplicativo", "chaves": ["aplicativo", "app "]},
+    {"id": "jogo", "grupo": "oque", "texto": "um joguinho", "chaves": ["jogo", "joguinho", "game"]},
+    {"id": "robo_msg", "grupo": "oque", "texto": "um atendente automático", "chaves": ["atendente", "robo de mensagem", "chatbot", "bot "]},
+    {"id": "planilha", "grupo": "oque", "texto": "um controle de caixa", "chaves": ["controle de caixa", "planilha", "caixa", "financeiro"]},
+    {"id": "cardapio", "grupo": "detalhe", "texto": "com cardápio", "chaves": ["cardapio", "menu"]},
+    {"id": "preco", "grupo": "detalhe", "texto": "com os preços", "chaves": ["preco", "valores"]},
+    {"id": "mapa", "grupo": "detalhe", "texto": "com mapa de como chegar", "chaves": ["mapa", "como chegar", "endereco"]},
+    {"id": "agenda", "grupo": "detalhe", "texto": "com agenda de horários", "chaves": ["agenda", "horario", "marcar"]},
+    {"id": "fotos", "grupo": "detalhe", "texto": "com fotos", "chaves": ["foto", "imagem", "galeria"]},
+    {"id": "pagamento", "grupo": "detalhe", "texto": "com pagamento", "chaves": ["pagamento", "pagar", "cartao"]},
+    {"id": "estoque", "grupo": "detalhe", "texto": "com controle de estoque", "chaves": ["estoque"]},
+    {"id": "aviso", "grupo": "detalhe", "texto": "que avisa o cliente", "chaves": ["avisa", "aviso", "notifica", "lembrete"]},
+    {"id": "placar", "grupo": "detalhe", "texto": "com placar", "chaves": ["placar", "pontos", "ranking"]},
+    {"id": "busca", "grupo": "detalhe", "texto": "com busca", "chaves": ["busca", "procurar", "pesquisa"]},
+    {"id": "roxo", "grupo": "estilo", "texto": "na cor roxa", "chaves": ["roxo", "roxa", "uva"]},
+    {"id": "azul", "grupo": "estilo", "texto": "na cor azul", "chaves": ["azul"]},
+    {"id": "verde", "grupo": "estilo", "texto": "na cor verde", "chaves": ["verde"]},
+    {"id": "simples", "grupo": "estilo", "texto": "simples de usar", "chaves": ["simples", "facil", "letra grande"]},
+    {"id": "divertido", "grupo": "estilo", "texto": "divertido", "chaves": ["divertido", "alegre", "engracado"]},
+    {"id": "celular", "grupo": "estilo", "texto": "que funcione no celular", "chaves": ["celular", "telefone"]},
+    {"id": "testes", "grupo": "cuidado", "texto": "teste antes de entregar", "chaves": ["test"]}
+  ],
+  "encomendas": [
+    {"cliente": "Padaria do bairro", "pedido": "Preciso de uma página para mostrar o que tem de café da manhã e quanto custa cada coisa.", "paga": 45, "precisa": ["site", "cardapio", "preco"]},
+    {"cliente": "Barbeiro Tião", "pedido": "Os clientes chegam todos juntos! Quero que marquem hora pelo celular.", "paga": 50, "precisa": ["app", "agenda", "celular"]},
+    {"cliente": "Vinícola da Rota da Uva", "pedido": "Uma página bonita, roxa como a uva, com imagens do parreiral e o caminho até aqui.", "paga": 60, "precisa": ["site", "roxo", "fotos", "mapa"]},
+    {"cliente": "Dona Cida, das marmitas", "pedido": "Me perco nas contas. Quero anotar o que entra e o que sai, mas bem simples, com letra grande.", "paga": 50, "precisa": ["planilha", "simples"]},
+    {"cliente": "Oficina Boa Rota", "pedido": "Quero que o cliente seja avisado sozinho quando o carro ficar pronto.", "paga": 55, "precisa": ["robo_msg", "aviso"]},
+    {"cliente": "Turma do futebol", "pedido": "Um joguinho de pênalti para a festa do time, divertido e marcando os pontos.", "paga": 65, "precisa": ["jogo", "divertido", "placar"]},
+    {"cliente": "Mercadinho da esquina", "pedido": "Nunca sei o que está acabando na prateleira. E queria achar o produto pelo nome.", "paga": 70, "precisa": ["app", "estoque", "busca"]},
+    {"cliente": "Pet shop da avenida", "pedido": "Banho e tosa com hora marcada, e lembrar o dono na véspera. Tudo no azul da loja.", "paga": 75, "precisa": ["app", "agenda", "aviso", "azul"]},
+    {"cliente": "Floricultura", "pedido": "Vender buquê pela internet: imagens, valores e já cobrar. O verde é a nossa cor.", "paga": 85, "precisa": ["site", "fotos", "preco", "pagamento", "verde"]},
+    {"cliente": "Lanchonete do terminal", "pedido": "Um atendente que responda sozinho o que tem para comer e quanto é.", "paga": 65, "precisa": ["robo_msg", "cardapio", "preco"]},
+    {"cliente": "Feira livre", "pedido": "Uma página para achar cada barraca, saber como chegar, e que abra bem no telefone.", "paga": 70, "precisa": ["site", "busca", "mapa", "celular"]},
+    {"cliente": "Clube da terceira idade", "pedido": "Um jogo da memória fácil, no aparelho deles, com retratos dos bailes.", "paga": 80, "precisa": ["jogo", "simples", "celular", "fotos"]}
+  ],
+  "criacoes": [
+    {"id": "rampa", "texto": "uma rampa", "chaves": ["rampa"]},
+    {"id": "bloco", "texto": "um bloco", "chaves": ["bloco", "cubo", "caixa"]},
+    {"id": "torre", "texto": "uma torre", "chaves": ["torre", "predio"]},
+    {"id": "bola", "texto": "uma bola", "chaves": ["bola"]},
+    {"id": "letreiro", "texto": "um letreiro escrito RESENHA", "chaves": ["letreiro", "placa", "escrito"]},
+    {"id": "robo", "texto": "um robô que dança", "chaves": ["robo", "danc"]},
+    {"id": "palco", "texto": "um palco", "chaves": ["palco", "show"]},
+    {"id": "disco", "texto": "um disco voador", "chaves": ["disco voador", "nave", "ovni"]},
+    {"id": "fogos", "texto": "fogos de artifício", "chaves": ["fogos", "rojao"]},
+    {"id": "estatua", "texto": "uma estátua dourada", "chaves": ["estatua"]},
+    {"id": "fonte", "texto": "uma fonte de água", "chaves": ["fonte", "chafariz"]},
+    {"id": "chuva", "texto": "faça chover", "chaves": ["chover", "chuva"]},
+    {"id": "sol", "texto": "abra o sol", "chaves": ["sol "]},
+    {"id": "limpar", "texto": "apague tudo que eu criei", "chaves": ["apag", "limp", "remov"]}
+  ],
+  "cores": [
+    {"texto": "vermelho", "valor": "d83434", "chaves": ["vermelh"]},
+    {"texto": "azul", "valor": "2f6fe0", "chaves": ["azul"]},
+    {"texto": "verde", "valor": "2fae5a", "chaves": ["verde"]},
+    {"texto": "amarelo", "valor": "f2c21e", "chaves": ["amarel"]},
+    {"texto": "roxo", "valor": "8a45c8", "chaves": ["rox"]},
+    {"texto": "rosa", "valor": "ec6aa8", "chaves": ["rosa"]},
+    {"texto": "laranja", "valor": "ee7a22", "chaves": ["laranja"]},
+    {"texto": "branco", "valor": "f2f2f2", "chaves": ["branc"]},
+    {"texto": "preto", "valor": "26262a", "chaves": ["pret"]},
+    {"texto": "dourado", "valor": "d9a92c", "chaves": ["dourad", "ouro"]}
+  ],
+  "tamanhos": [
+    {"texto": "pequeno", "valor": 0.6, "chaves": ["pequen", "mini"]},
+    {"texto": "grande", "valor": 1.6, "chaves": ["grande"]},
+    {"texto": "gigante", "valor": 2.4, "chaves": ["gigante", "enorme"]}
+  ],
+  "quantidades": [
+    {"texto": "dois", "valor": 2, "chaves": ["dois ", "duas ", "2 "]},
+    {"texto": "três", "valor": 3, "chaves": ["tres ", "3 "]},
+    {"texto": "quatro", "valor": 4, "chaves": ["quatro", "4 "]},
+    {"texto": "cinco", "valor": 5, "chaves": ["cinco", "muit", "varios", "varias", "5 "]}
+  ]
+}

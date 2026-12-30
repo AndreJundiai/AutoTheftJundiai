@@ -108,6 +108,13 @@ public:
   /** Missões: põe um carro de roteiro na rua perto de (x,z), indo até o nó `dest` (pelo A*) a `v` m/s, já virado para lá.
    *  `educado`: freia para o jogador (comboio); os outros não param. Quem cuida dele é game/Frota. Devolve o índice ou -1. */
   int spawnAlvo(Physics &phys, RoadGraph &g, const Terrain &ter, float x, float z, int dest, CarType tipo = CarType::ESPORTIVO, int cor = 0, float v = 14.f, bool educado = false);
+  /** Corrida por aplicativo: leva o carro i até a rua mais perto de (x,z), dirigindo como os outros (sinal, vez, pedestre). `para`: o ponto da rua onde parar.
+   *  Chamar de novo quando a malha muda (o caminho é refeito com as ruas que existem agora). */
+  bool guiar(RoadGraph &g, int i, float x, float z, Vector2 &para);
+  /** Volta a ser um carro comum do trânsito. */
+  void soltar(int i);
+  int passageiro = -1; // modelo do jogador (Multidao), para sentá-lo no banco da frente do carro `comJogador`
+  int comJogador = -1; // carro em que o jogador vai de passageiro: não freia para ele
   void removeAlvo(Physics &phys, int i) { if (i >= 0 && i < N) { alvo[i] = false; despawn(phys, i); } }
   /** Carro civil mais perto de (x,z) até `raio` m (para roubar com E), ou -1. Viatura e alvo de missão não contam. */
   int civilPerto(float x, float z, float raio) const;
@@ -133,6 +140,9 @@ public:
   void roubar(Physics &phys, int i) { if (i >= 0 && i < N && act[i]) despawn(phys, i); }
   // ---- componentes (arrays por carro) ----
   std::array<bool, N> act{}, cop{}, alvo{}, freio{}, educado{}; // alvo: carro de missão · freio: a missão manda parar · educado: carro de missão que freia para o jogador
+  std::array<bool, N> guiado{}; // alvo que segue o trânsito como todo mundo até `dest`
+  std::array<int, N> ruaFim{}; // rua do ponto de parada do guiado, -1 = nenhuma
+  std::array<float, N> guiaX{}, guiaZ{}; std::array<Vector2, N> guiaPara{}; // último lugar pedido a guiar() e onde o carro para
   std::array<float, N> vAlvo{}; // m/s do carro de missão
   std::array<int, N> edge{}, dir{}, mesh{}, pathLen{}, pathPos{}, dest{};
   std::array<float, N> t{}, speed{}, x{}, z{}, y{}, yaw{}, pitch{}, wheelRot{}, repath{}, hitCD{};

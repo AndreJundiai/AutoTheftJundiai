@@ -47,7 +47,9 @@ struct AjusteTransito {
   float rodasAte = 70.f;    // m da câmera: mais longe que isso, as rodas não são desenhadas
   float rodasSombraAte = 30.f; // m da câmera: rodas na sombra só bem perto
   float suavePos = 0.35f;   // fração por quadro a 60 Hz: troca de faixa nas esquinas
+  float ultimoGuiado = 8.f; // s: o carro da corrida por aplicativo abre caminho antes dos outros (tem gente esperando)
   float suaveRumo = 0.25f;  // fração por quadro a 60 Hz: giro do carro
+  float giroPorMetro = 0.8f, giroParado = 0.3f; // rad por metro andado e rad/s com o carro parado: ninguém gira no lugar
   float motoristaAte = 26.f, motoqueiroAte = 80.f; // m da câmera: gente ao volante; piloto da moto (moto sem piloto se nota)
   float folga = 1.3f;       // m entre para-choques parado
   float freada = 4.5f;      // m/s²: freada confortável (sinal, pedestre)

@@ -9,7 +9,7 @@
  *   DIRIGINDO ──E com o carro devagar──▶ SAINDO (abre, levanta e fecha) ──▶ APE (do lado livre: esquerda, senão direita)
  * Recusas viram eventos (EntradaRecusada / SaidaBloqueada); o HUD e o áudio só escutam o barramento.
  */
-enum class Estado { APE, ENTRANDO, DIRIGINDO, SAINDO, VOANDO /* na aeronave (game/Aeroporto) */ };
+enum class Estado { APE, ENTRANDO, DIRIGINDO, SAINDO, VOANDO /* na aeronave (game/Aeroporto) */, CARONA /* passageiro da corrida (game/Carona) */ };
 
 struct EnterExitTuning {
   float raioPorta = 3.4f;      // m de qualquer porta da frente para poder entrar (no celular é difícil acertar)

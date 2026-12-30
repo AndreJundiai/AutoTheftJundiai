@@ -60,6 +60,10 @@ TIPOS = {
                   topo=[(-2.25, 0.02), (-2.21, 0.20), (-2.13, 0.40), (-1.95, 0.45), (-1.48, 0.475), (-0.74, 0.80), (-0.35, 0.865), (0.10, 0.86), (0.36, 0.80), (1.08, 0.395), (1.55, 0.335), (1.95, 0.225), (2.14, 0.10), (2.22, -0.04), (2.25, -0.12)],
                   cintura=[(-2.25, 0.0), (-2.05, 0.36), (-1.4, 0.375), (0.2, 0.325), (1.1, 0.30), (1.7, 0.235), (2.1, 0.06), (2.25, -0.14)],
                   janelas=[(-1.18, -0.93), (-0.88, -0.10), (-0.02, 0.92)], portas=[(-0.98, -0.055), (-0.045, 0.98)]),
+    'versonao': dict(W=0.89, L=2.36, base=-0.30, teto=0.93, rR=0.32, rX=0.79, rZ=1.42, rw=0.62,  # o sedã do aplicativo: comprido, teto alto em arco e traseira caída
+                  topo=[(-2.36, 0.04), (-2.32, 0.24), (-2.24, 0.45), (-2.06, 0.51), (-1.68, 0.55), (-0.96, 0.85), (-0.45, 0.93), (0.05, 0.925), (0.38, 0.86), (1.16, 0.43), (1.62, 0.36), (2.02, 0.24), (2.22, 0.11), (2.32, -0.04), (2.36, -0.12)],
+                  cintura=[(-2.36, 0.0), (-2.16, 0.41), (-1.5, 0.43), (0.2, 0.355), (1.15, 0.32), (1.75, 0.245), (2.18, 0.06), (2.36, -0.14)],
+                  janelas=[(-1.36, -1.04), (-0.99, -0.13), (-0.05, 0.98)], portas=[(-1.10, -0.085), (-0.075, 1.03)]),
     'hatch': dict(W=0.85, L=1.95, base=-0.30, teto=0.90, rR=0.31, rX=0.76, rZ=1.25, rw=0.62,
                   topo=[(-1.95, 0.02), (-1.92, 0.25), (-1.88, 0.45), (-1.55, 0.83), (-1.2, 0.88), (-0.4, 0.905), (0.05, 0.89), (0.30, 0.82), (0.96, 0.42), (1.30, 0.355), (1.66, 0.24), (1.84, 0.10), (1.92, -0.04), (1.95, -0.12)],
                   cintura=[(-1.95, 0.0), (-1.82, 0.38), (-1.1, 0.40), (0.1, 0.335), (0.95, 0.30), (1.4, 0.235), (1.8, 0.06), (1.95, -0.14)],
@@ -584,7 +588,7 @@ def corpo(nome, perto):
                 zm = a + 0.13 if b > 0 or len(t['portas']) == 1 else a + 0.12
                 ym = F.em('cintura', zm) - 0.075
                 x = F.em('larg', zm) * 0.985
-                caixa(bm, L, (s * (x + 0.012), ym, zm + 0.02), (0.014, 0.014, 0.085), 'cromado' if nome in ('sedan', 'suv', 'taxi') else 'pintura_escura', 0.010)
+                caixa(bm, L, (s * (x + 0.012), ym, zm + 0.02), (0.014, 0.014, 0.085), 'cromado' if nome in ('sedan', 'suv', 'taxi', 'versonao') else 'pintura_escura', 0.010)
             if t.get('correr'):  # furgão: porta de correr e trilho
                 a, b = t['correr']
                 fresta([(a, t['base'] + 0.13), (b, t['base'] + 0.13), (b, 1.16), (a, 1.16)], (2, 1), lado(s))
@@ -594,7 +598,7 @@ def corpo(nome, perto):
         cima = lambda f: f.normal.y > 0.35 and f[L] == ID['pintura']
         zf = C - 0.30
         fresta([(-F.em('borda', zc) * 0.93, zc), (F.em('borda', zc) * 0.93, zc), (F.em('borda', zf) * 0.95, zf), (-F.em('borda', zf) * 0.95, zf)], (0, 2), cima)
-        if nome in ('sedan', 'taxi', 'esportivo'):
+        if nome in ('sedan', 'taxi', 'esportivo', 'versonao'):
             za, zb = T[va][0] - 0.03, -C + 0.14
             fresta([(-F.em('borda', za) * 0.93, za), (F.em('borda', za) * 0.93, za), (F.em('borda', zb) * 0.95, zb), (-F.em('borda', zb) * 0.95, zb)], (0, 2), cima)
         elif t.get('alto'):
@@ -1220,7 +1224,7 @@ def main():
             f.write(nome + ' ' + ' '.join('%.3f' % v for p in juntas(nome) for v in p) + '\n')
 
 
-TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto', 'trator')
+TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto', 'trator', 'versonao')
 
 if __name__ == '__main__':
     main()

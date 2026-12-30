@@ -1,4 +1,5 @@
 #pragma once
+#include "ai/Traffic.hpp"
 #include "core/Entrada.hpp"
 #include "game/CentroCompras.hpp"
 #include "game/EnterExit.hpp"
@@ -14,7 +15,7 @@
 struct RoteiroShopping {
   bool ligado = false, fim = false, pronta = false, celular = false /* faz de conta que o celular está aceso */; int escolha = 0; char foto[40] = ""; const char *qual = "";
   void comecar(const char *q) { ligado = q != nullptr; qual = q ? q : ""; Q = !std::strcmp(qual, "aqui") || !std::strcmp(qual, "andares") || !std::strcmp(qual, "garagem") || !std::strcmp(qual, "fichas") ? 0 : 1; }
-  struct Garagem { Vehicle *const *cars; EnterExit &ee; EventBus<> &bus; };
+  struct Garagem { Vehicle *const *cars; EnterExit &ee; EventBus<> &bus; Traffic &transito; };
   void quadro(float dt, float simT, FrameInput &in, Vivo &v, CentroCompras &c, const Streamer &m, int estrelas, const Garagem &g) {
     if (simT < 3.f || fim) return; t += dt; total += dt; tela = tela || (v.trans.ativa() && !esperaTela);
     if (!v.trans.ativa()) esperaTela = false;
@@ -223,7 +224,7 @@ private:
   template <class B, class D> void garagem(float dt, FrameInput &in, Vivo &v, CentroCompras &c, const CentroCompras::Lugar &l, int estrelas, const Garagem &g, B &&anda, D &&ate) {
     Estacionamento &e = c.patios[Q]; const Patio *p = e.mapa(); if (!p || !p->coberto) { if (t > 20.f) { ok(false, "o shopping tem garagem"); fim = true; } return; }
     Vehicle &k = *g.cars[0]; float a, w; const Vector3 pc = k.position(v.phys); p->local(pc.x, pc.z, a, w); const float vel = std::fabs(k.speed(v.phys)), C = p->cancela; const bool comeco = visto != passo; visto = passo; const auto E = [&](float q) { if (!feito && t > q) { feito = true; in.pressE = true; } }; const auto qj = c.local(int(Q), v.player.position());
-    const auto poe = [&](float pa, float pw, float dw) { const Vector3 q = p->p(pa, pw, p->alto(pa, std::max(0.f, pw)) + 0.8f); k.teleport(v.phys, q.x, q.y, q.z, p->rumo(0, dw)); g.ee.forcar(v.player, &k, g.bus); v.camYaw = p->rumo(0, dw) + PI; };
+    const auto poe = [&](float pa, float pw, float dw) { const Vector3 q = p->p(pa, pw, p->alto(pa, std::max(0.f, pw)) + 0.8f); g.transito.limpar(v.phys, q.x, q.z, 45.f); /* o carro surge no meio da rua: ninguém pode estar chegando nela */ k.teleport(v.phys, q.x, q.y, q.z, p->rumo(0, dw)); g.ee.forcar(v.player, &k, g.bus); v.camYaw = p->rumo(0, dw) + PI; };
     const auto mira = [&](float alvoA) { const Vector3 f = k.forward(v.phys); const float fa = f.x * p->f.ex + f.z * p->f.ez, fw = -(f.x * p->f.ix + f.z * p->f.iz), quer = std::clamp((alvoA - a) * 0.25f, -0.4f, 0.4f) - fa, y = p->rumo(0, 1), esq = std::cos(y) * p->f.ex - std::sin(y) * p->f.ez; in.side = std::clamp(-quer * esq * (fw > 0 ? 1.f : -1.f) * 2.f, -1.f, 1.f); }; // como quem dirige: endireita na pista
     const auto vaiAPe = [&](const Patio::Ponto &q) { v.player.teleport(JPH::RVec3(q.x, q.y + 0.1f, q.z)); v.player.speed = 0; };
     switch (passo) {

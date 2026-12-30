@@ -11,8 +11,9 @@ namespace {
 constexpr Color FUNDO{18, 22, 30, 255}, VERDE{34, 116, 82, 255}, AZUL{44, 88, 150, 255}, VERM{168, 46, 46, 255}, CINZA{52, 60, 76, 255}, AMARELO{255, 212, 0, 255}, CLARO{226, 230, 236, 255}, FRACO{160, 168, 180, 255};
 struct App { const char *nome; int tela; Color c; };
 constexpr App APPS[] = {{"Mapa e GPS", Celular::MAPA, {40, 128, 96, 255}}, {"Contatos", Celular::CONTATOS, {60, 100, 176, 255}}, {"Banco", Celular::BANCO, {120, 84, 170, 255}}, {"Câmera", Celular::CAMERA, {86, 92, 104, 255}},
-                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}, {"Imóveis", Celular::IMOVEIS, {64, 122, 60, 255}}, {"Trabalhos", Celular::TRABALHOS, {176, 98, 34, 255}}};
-constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios", "Imóveis", "Trabalhos"};
+                        {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}, {"Imóveis", Celular::IMOVEIS, {64, 122, 60, 255}}, {"Trabalhos", Celular::TRABALHOS, {176, 98, 34, 255}},
+                        {"Ubora", Celular::CORRIDA, {22, 24, 28, 255}}, {"Cláudio Code", Celular::CLAUDIO, {188, 104, 50, 255}}};
+constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios", "Imóveis", "Trabalhos", "Ubora"};
 /** Desenho de cada aplicativo, só com formas simples. */
 void icone(int t, float x, float y, float s) {
   const Color w = WHITE;
@@ -26,6 +27,13 @@ void icone(int t, float x, float y, float s) {
   case Celular::NEGOCIOS: DrawRectangleRec({x - s * 0.32f, y - s * 0.04f, s * 0.64f, s * 0.38f}, w); for (int k = 0; k < 4; ++k) DrawRectangleRounded({x - s * 0.38f + float(k) * s * 0.19f, y - s * 0.3f, s * 0.17f, s * 0.28f}, 0.5f, 6, k % 2 ? Color{255, 196, 210, 255} : w); DrawRectangleRec({x - s * 0.08f, y + s * 0.08f, s * 0.16f, s * 0.26f}, APPS[7].c); break; // toldo e porta
   case Celular::IMOVEIS: Hud::tri({x - s * 0.4f, y}, {x + s * 0.4f, y}, {x, y - s * 0.38f}, w); DrawRectangleRec({x - s * 0.27f, y - s * 0.02f, s * 0.54f, s * 0.36f}, w); DrawRectangleRec({x - s * 0.07f, y + s * 0.1f, s * 0.14f, s * 0.24f}, APPS[8].c); break; // casa
   case Celular::TRABALHOS: DrawRectangleRounded({x - s * 0.36f, y - s * 0.14f, s * 0.72f, s * 0.46f}, 0.24f, 6, w); DrawRectangleRoundedLinesEx({x - s * 0.14f, y - s * 0.27f, s * 0.28f, s * 0.14f}, 0.4f, 6, s * 0.06f, w); DrawRectangleRec({x - s * 0.36f, y + s * 0.04f, s * 0.72f, s * 0.05f}, APPS[9].c); DrawRectangleRec({x - s * 0.06f, y, s * 0.12f, s * 0.13f}, APPS[9].c); break; // maleta
+  case Celular::CLAUDIO: // notebook aberto com o sinal de "digite aqui"
+    DrawRectangleRounded({x - s * 0.32f, y - s * 0.28f, s * 0.64f, s * 0.44f}, 0.14f, 6, w); DrawRectangleRec({x - s * 0.26f, y - s * 0.22f, s * 0.52f, s * 0.32f}, Color{24, 27, 36, 255}); DrawRectangleRounded({x - s * 0.40f, y + s * 0.19f, s * 0.80f, s * 0.09f}, 0.8f, 6, w);
+    Hud::tri({x - s * 0.18f, y - s * 0.14f}, {x - s * 0.18f, y + s * 0.02f}, {x - s * 0.05f, y - s * 0.06f}, AMARELO); DrawRectangleRec({x + s * 0.01f, y, s * 0.17f, s * 0.045f}, AMARELO); break;
+  case Celular::CORRIDA: // um carro de lado com a seta de "bora"
+    DrawRectangleRounded({x - s * 0.38f, y + s * 0.02f, s * 0.76f, s * 0.2f}, 0.6f, 6, w); DrawRectangleRounded({x - s * 0.2f, y - s * 0.12f, s * 0.38f, s * 0.2f}, 0.6f, 6, w);
+    for (int k = -1; k <= 1; k += 2) { DrawCircleV({x + float(k) * s * 0.2f, y + s * 0.23f}, s * 0.1f, AMARELO); DrawCircleV({x + float(k) * s * 0.2f, y + s * 0.23f}, s * 0.045f, w); }
+    Hud::tri({x - s * 0.02f, y - s * 0.38f}, {x - s * 0.02f, y - s * 0.18f}, {x + s * 0.18f, y - s * 0.28f}, AMARELO); DrawRectangleRec({x - s * 0.2f, y - s * 0.31f, s * 0.2f, s * 0.06f}, AMARELO); break;
   default: DrawRectangleRounded({x - s * 0.32f, y - s * 0.28f, s * 0.64f, s * 0.6f}, 0.2f, 6, w); DrawRectangleRec({x - s * 0.32f, y - s * 0.14f, s * 0.64f, s * 0.05f}, APPS[6].c); for (int k = 0; k < 3; ++k) DrawRectangleRec({x - s * 0.22f + float(k) * s * 0.17f, y + s * 0.02f, s * 0.1f, s * 0.1f}, APPS[6].c); break;
   }
 }
@@ -70,7 +78,7 @@ void Celular::linha(int acao, int valor, const char *a, const char *b, const cha
 void Celular::montar(const Dados &d) {
   n = 0; char b[200], q[40];
   switch (tela) {
-  case INICIO: for (const App &a : APPS) linha(ABRIR, a.tela, a.nome, "", "", a.c); break;
+  case INICIO: for (const App &a : APPS) linha(a.tela == CLAUDIO ? NOTEBOOK : ABRIR, a.tela, a.nome, "", "", a.c); break;
   case MAPA:
     if (d.gps) { std::snprintf(b, sizeof b, "Rota marcada: %s", d.gpsNome); linha(GPS_LIMPA, 0, "Desligar o GPS", b, "", VERM); }
     for (int k = 0; k < d.nDestinos; ++k) { const Destino &o = d.destino[std::size_t(k)]; const float m = std::hypot(o.x - d.x, o.z - d.z); if (m < 1000) std::snprintf(q, sizeof q, "%.0f m", double(m)); else std::snprintf(q, sizeof q, "%.1f km", double(m) * 0.001); linha(GPS, k, o.nome, "", q, VERDE); }
@@ -114,10 +122,19 @@ void Celular::montar(const Dados &d) {
     } break;
   case TRABALHOS: // bicos: tocar começa; com um em andamento, o primeiro botão encerra
     if (d.trabalhando >= 0) linha(TRABALHO, -1, "Encerrar o trabalho", d.linhaTrabalho, "", VERM); else linha(NADA, 0, "Escolha um trabalho", "O caminho aparece no mapa e na coluna de luz.");
+    if (*d.programador && d.trabalhando < 0) linha(NOTEBOOK, 0, "Programador", d.programador, "", {188, 104, 50, 255});
     for (int k = 0; k < d.nTrabalhos; ++k) {
       const Trabalho &g = d.trabalho[std::size_t(k)]; if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "%s", g.texto);
       linha(TRABALHO, k, g.nome, b, g.marca, k == d.trabalhando ? VERDE : AZUL, !*g.falta && k != d.trabalhando);
     } break;
+  case CORRIDA: // carro por aplicativo: tocar no destino chama
+    if (*d.linhaCorrida) { linha(NADA, 0, "Corrida em andamento", d.linhaCorrida); linha(LARGAR_CARRO, 0, d.naCorrida ? "Descer aqui" : "Cancelar a corrida", d.naCorrida ? "Paga só o que andou" : "Sem custo enquanto você não entrou", "", VERM); break; }
+    linha(NADA, 0, "Para onde vamos?", "Um Versonão vem buscar você. O preço já sai fechado e você paga na chegada.");
+    for (int k = 0; k < d.nDestinos; ++k) {
+      const Destino &o = d.destino[std::size_t(k)]; const float m = std::hypot(o.x - d.x, o.z - d.z); if (m < 120.f) continue; // dá para ir a pé
+      std::snprintf(b, sizeof b, d.dinheiro >= o.preco ? "%.1f km" : "%.1f km · dinheiro insuficiente", double(m) * 0.001); std::snprintf(q, sizeof q, "R$ %.0f", double(o.preco)); linha(PEDIR_CARRO, k, o.nome, b, q, AZUL, d.dinheiro >= o.preco);
+    }
+    linha(NADA, 0, "Outro lugar?", "Escolha no Guia da cidade ou no GPS: ele aparece nesta lista."); break;
   case AGENDA:
     linha(NADA, 0, *d.missao ? d.missao : "Sem missão agora", d.objetivo, "Missão");
     linha(NADA, 0, d.proximoCulto, "Próximo culto", "Igreja"); for (const char *c : d.culto) if (*c) linha(NADA, 0, c, "Todos os dias");

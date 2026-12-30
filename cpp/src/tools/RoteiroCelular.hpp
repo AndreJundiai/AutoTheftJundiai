@@ -20,7 +20,7 @@ struct RoteiroCelular {
     t += dt;
     if (passo < Celular::N_TELAS) { // uma foto de cada tela
       if (t <= dt) { if (passo == 0) { divida = 180.f; dinheiro = 400.f; c.receber("Mãe", "Não esquece do pão, filho!", 1, 9.5f); } c.abrir(passo); return; }
-      if (t > 0.5f && !pronta) { static const char *const N[] = {"inicio", "mapa", "contatos", "banco", "camera", "mensagens", "emergencia", "agenda", "negocios", "imoveis", "trabalhos"}; std::snprintf(foto, sizeof foto, "celular-%s.png", N[passo]); pronta = true; if (passo != Celular::CAMERA && passo != Celular::INICIO) nota(c.linhas() > 0, N[passo]); proximo(); }
+      if (t > 0.5f && !pronta) { static const char *const N[] = {"inicio", "mapa", "contatos", "banco", "camera", "mensagens", "emergencia", "agenda", "negocios", "imoveis", "trabalhos", "corrida"}; std::snprintf(foto, sizeof foto, "celular-%s.png", N[passo]); pronta = true; if (passo != Celular::CAMERA && passo != Celular::INICIO) nota(c.linhas() > 0, N[passo]); proximo(); }
       return;
     }
     switch (passo - Celular::N_TELAS + 9) { // 9: o primeiro passo depois das fotos das telas

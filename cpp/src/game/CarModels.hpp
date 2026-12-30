@@ -7,7 +7,7 @@
  * Uma malha por tipo, compartilhada por todos os carros: a cor da pintura entra na hora do desenho (sem cópia por cor).
  * Cada tipo tem uma versão de perto e uma de longe. As medidas abaixo valem para a física e para o script.
  */
-enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, TRATOR, COUNT };
+enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, TRATOR, VERSONAO /* sedã do aplicativo de corridas */, COUNT };
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
 /** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); ônibus, caminhão, viatura, ambulância e trator são do trânsito ou das missões. */
 constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO || t == CarType::MOTO; }
