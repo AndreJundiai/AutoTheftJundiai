@@ -8,7 +8,7 @@
 #include "game/Multiverso.hpp"
 #include "ui/Celular.hpp"
 /**
- * CONVERSA COM O CLÁUDIO sobre o jogo: ele responde com os dados que o jogo já tem (lugares, casas, trabalhos, missão, dinheiro, mundos simulados), então
+ * CONVERSA COM O CRAUDINHO sobre o jogo: ele responde com os dados que o jogo já tem (lugares, casas, trabalhos, missão, dinheiro, mundos simulados), então
  * tudo que entrar no jogo ele passa a saber. Nas missões dá só pistas, cada vez mais claras se perguntarem de novo, e nunca a resposta. O que mexe na
  * partida (GPS, corrida, dívida, trabalho) ele propõe e só faz depois do "sim". Assunto de fora do jogo: ele diz que não conhece.
  */
@@ -21,7 +21,7 @@ public:
   struct Mundo { const Celular::Dados *cel = nullptr; const Guia *guia = nullptr; const Imoveis *imoveis = nullptr; int missao = 0, missoes = 0; float distMissao = -1 /* m; -1 = sem luz no mapa */, dx = 0, dz = 0, fome = 100; bool chuva = false, viajando = false; };
   bool carregar(const nlohmann::json &j);
   /** Resposta em `fala`; se propôs algo, `proposta` espera o "sim". */ void perguntar(const char *txt, const Mundo &m, const Aprendizado &mem, Multiverso &mv, const std::vector<std::string> &palavras, const std::vector<std::string> &ramos);
-  /** Fase do Cláudio, pelo que ele aprendeu nesta partida (nunca volta). */ void crescer(const Aprendizado &mem, const Multiverso &mv);
+  /** Fase do Craudinho, pelo que ele aprendeu nesta partida (nunca volta). */ void crescer(const Aprendizado &mem, const Multiverso &mv);
   /** O que falta para a próxima fase. */ void falta(const Aprendizado &mem, const Multiverso &mv, char *out, std::size_t cap) const;
   int quantosAssuntos() const;
   std::string salvo() const; void abrir(const char *s);

@@ -30,10 +30,10 @@ struct RoteiroProgramador {
       bool todas = true; for (std::size_t k = 0; k < p.encomendas.size(); ++k) { unsigned long long r = 0; for (std::size_t i = 0; i < p.palavras.size(); ++i) if (p.encomendas[k].precisa >> i & 1) r |= p.achar(p.palavras[i].texto.c_str()); todas = todas && (r & p.encomendas[k].precisa) == p.encomendas[k].precisa; } ok(todas && p.encomendas.size() >= 10, "toda encomenda dá para resolver com os botões");
       todas = true; for (std::size_t i = 0; i < p.criacoes.size(); ++i) { Programador::Pedido d; if (!p.entender(p.criacoes[i].texto.c_str(), d) || d.tipo != int(i)) { todas = false; std::printf("  nao entendeu: %s\n", p.criacoes[i].texto.c_str()); } } ok(todas, "cada botão de criar é entendido como a coisa certa");
       cel.abrir(Celular::INICIO); vai(); } break;
-    case 1: if (t > 0.8f && !feito) { feito = true; ok(cel.tem(Celular::NOTEBOOK), "o celular tem o Cláudio Code"); fotoDe("celular"); break; } if (feito) { acao = Celular::NOTEBOOK; vai(); } break;
+    case 1: if (t > 0.8f && !feito) { feito = true; ok(cel.tem(Celular::NOTEBOOK), "o celular tem o Craudinho Códi"); fotoDe("celular"); break; } if (feito) { acao = Celular::NOTEBOOK; vai(); } break;
     case 2: if (t < 0.6f) break; ok(p.aberto() && !cel.aberto, "o notebook abre"); fotoDe("inicio"); vai(); break;
     case 3: m0 = dinheiro; h0 = hora; p.encomenda(); manda(cabe(2, false).c_str()); vai(); break;
-    case 4: if (t > 1.6f && !feito) { feito = true; ok(p.tela == Programador::PENSANDO, "o Cláudio pensa antes de responder"); fotoDe("pensando"); break; } if (p.tela != Programador::RESPOSTA) break; ok(p.nTem == 2 && p.nPrecisa > 2 && p.podeCorrigir() && !p.testou, "percebe o que faltou no pedido"); fotoDe("faltou"); passo = 40; break;
+    case 4: if (t > 1.6f && !feito) { feito = true; ok(p.tela == Programador::PENSANDO, "o Craudinho pensa antes de responder"); fotoDe("pensando"); break; } if (p.tela != Programador::RESPOSTA) break; ok(p.nTem == 2 && p.nPrecisa > 2 && p.podeCorrigir() && !p.testou, "percebe o que faltou no pedido"); fotoDe("faltou"); passo = 40; break;
     case 40: p.corrigir(); passo = 4; vai(); break; // depois da foto
     case 5: if (t < 0.4f) break; p.escrever(cabe(99, true).c_str()); fotoDe("escrevendo"); vai(); break;
     case 6: p.enviar(); vai(); break;
@@ -78,7 +78,7 @@ struct RoteiroProgramador {
     case 21: if (t < 0.4f) break; fotoDe("aprendeu"); vai(); break;
     case 22: p.mundosTela(); p.mundo = 1; vai(); break;
     case 23: if (t > 1.2f && !feito) { feito = true; p.mundo = k3; fotoDe(TextFormat("mundo-%d", k3)); break; } if (feito) { if (++k3 == int(p.mv.mundos.size())) vai(); else { p.mundo = k3; t = 0; feito = false; } } break;
-    case 24: { // o Cláudio testa as regras sozinho até tirar todas as conclusões duas vezes
+    case 24: { // o Craudinho testa as regras sozinho até tirar todas as conclusões duas vezes
       p.mundo = 0; for (int r = 0; r < Multiverso::REGRAS; ++r) if (p.mv.tem(p.mv.mundos[0], r)) p.mv.mudar(0, r); for (int i = 0; i < 20; ++i) p.mv.dia(); p.experimentar = true; const int regras = p.mv.mundos[0].regras; int dias = 0; while (p.tela == Programador::MUNDOS && dias < 600) { p.update(1.01f); ++dias; }
       for (int r = 0; r < Multiverso::REGRAS; ++r) { const auto &e = p.mv.aprendeu[std::size_t(r)]; std::printf("  %-28s x%d  humor %+.0f dinheiro %+.0f ar %+.0f transito %+.0f movimento %+.0f\n", p.mv.regras[std::size_t(r)].c_str(), e.vezes, double(e.media(0)), double(e.media(1)), double(e.media(2)), double(e.media(3)), double(e.media(4))); }
       const auto &A = p.mv.aprendeu; ok(A[Multiverso::SEM_CARRO].media(Multiverso::AR) > 5 && A[Multiverso::SO_CHUVA].media(Multiverso::HUMOR) < 0 && A[Multiverso::FESTA].media(Multiverso::HUMOR) > 0, "as conclusões medidas fazem sentido"); ok(p.mv.mundos[0].regras == regras, "ele desfaz o que mudou para testar");

@@ -14,6 +14,11 @@ test('nenhum nome antigo ou de outro jogo nos textos do jogo', () => {
   for (const f of textos) assert.doesNotMatch(ler(f).replace(/br\.jundiai\.autotheft|autotheft-save-v1/g, ''), ANTIGO, f);
 });
 
+test('o programador do notebook usa o nome de paródia escolhido pelo dono', () => {
+  for (const f of ['cpp/data/claudio.json', 'cpp/src/ui/Celular.cpp', 'cpp/src/ui/Notebook.cpp', 'cpp/src/game/Programador.cpp']) assert.doesNotMatch(ler(f), /cl[áa]ud(io|e) code/i, f);
+  assert.match(ler('cpp/src/ui/Celular.cpp'), /Craudinho Códi/);
+});
+
 test('nenhuma marca real nos textos', () => {
   // cpp/data/fofoca/nomes.json lista palavras que servem para RECONHECER o ramo no mapa; elas nunca aparecem na tela
   for (const f of lista('cpp/data/').filter((x) => /\.(json|lua)$/.test(x) && !x.endsWith('nomes.json'))) assert.doesNotMatch(ler(f), MARCAS, f);

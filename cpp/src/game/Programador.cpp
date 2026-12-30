@@ -60,7 +60,7 @@ void Programador::conversarTela() { tela = CONVERSA; emEncomenda = false; nLinha
 void Programador::mundosTela() { tela = MUNDOS; emEncomenda = false; nLinhas = 0; prompt[0] = 0; tDia = folga = 0; aviso[0] = 0; }
 void Programador::aprendiTela() { tela = APRENDI; emEncomenda = false; nLinhas = 0; prompt[0] = 0; }
 
-/** Depois das encomendas escritas à mão: cliente novo, com o gosto escondido do ramo dele. Quem descobre o padrão é o Cláudio (e o jogador). */
+/** Depois das encomendas escritas à mão: cliente novo, com o gosto escondido do ramo dele. Quem descobre o padrão é o Craudinho (e o jogador). */
 void Programador::sortear() {
   if (ramos.empty() || vez < int(encomendas.size())) return;
   const int r = int(sorte(vez, 1) * float(ramos.size())) % int(ramos.size()); const Ramo &R = ramos[std::size_t(r)]; Encomenda e; e.ramo = r; e.cliente = R.clientes[std::size_t(int(sorte(vez, 2) * float(R.clientes.size()))) % R.clientes.size()];
@@ -75,12 +75,12 @@ void Programador::sortear() {
 void Programador::encomenda() {
   const Encomenda *e = atual(); if (!e) return;
   tela = ENCOMENDA; emEncomenda = true; tentativa = 0; tem = 0; nTem = 0; testou = false; nLinhas = 0; prompt[0] = 0; nPrecisa = std::popcount(e->precisa);
-  diz(CLIENTE, "%s: \"%s\"", e->cliente.c_str(), e->pedido.c_str()); diz(FRACO, "Paga até R$ %.0f. Conte ao Cláudio o que fazer.", double(std::round(valorCheio() * (1.f + bonusTeste)))); nDesc = 0;
+  diz(CLIENTE, "%s: \"%s\"", e->cliente.c_str(), e->pedido.c_str()); diz(FRACO, "Paga até R$ %.0f. Conte ao Craudinho o que fazer.", double(std::round(valorCheio() * (1.f + bonusTeste)))); nDesc = 0;
   int qual = -1; for (int k = 0; k < int(palavras.size()); ++k) if (mem.sabe(e->ramo, k) && (qual < 0 || mem.certeza(e->ramo, k) > mem.certeza(e->ramo, qual))) qual = k; // o que ele já aprendeu desse tipo de cliente
-  if (qual >= 0) diz(CLAUDIO, "Cláudio: Das %d páginas que fiz para %s, %d precisavam de \"%s\". Veja se é o caso deste.", mem.feitos[std::size_t(e->ramo)], ramos[std::size_t(e->ramo)].nome.c_str(), mem.viu[std::size_t(e->ramo)][std::size_t(qual)], palavras[std::size_t(qual)].texto.c_str());
+  if (qual >= 0) diz(CLAUDIO, "Craudinho: Das %d páginas que fiz para %s, %d precisavam de \"%s\". Veja se é o caso deste.", mem.feitos[std::size_t(e->ramo)], ramos[std::size_t(e->ramo)].nome.c_str(), mem.viu[std::size_t(e->ramo)][std::size_t(qual)], palavras[std::size_t(qual)].texto.c_str());
 }
 
-void Programador::criarLivre() { tela = CRIAR; emEncomenda = false; tentativa = 0; nLinhas = 0; prompt[0] = 0; diz(CLAUDIO, "Oi, André! Sou o Cláudio. Diga o que imaginar, com cor, tamanho e quantos, e eu simulo."); diz(FRACO, "Exemplo: três blocos azuis gigantes"); }
+void Programador::criarLivre() { tela = CRIAR; emEncomenda = false; tentativa = 0; nLinhas = 0; prompt[0] = 0; diz(CLAUDIO, "Oi, André! Sou o Craudinho. Diga o que imaginar, com cor, tamanho e quantos, e eu simulo."); diz(FRACO, "Exemplo: três blocos azuis gigantes"); }
 
 void Programador::escrever(const char *t) { const std::size_t n = std::strlen(prompt), m = std::strlen(t); if (n + m + 1 < sizeof prompt) std::memcpy(prompt + n, t, m + 1); }
 void Programador::palavra(const char *t) { if (prompt[0]) { const std::size_t n = std::strlen(prompt); if (prompt[n - 1] != ' ') escrever(" "); } escrever(t); }
@@ -127,12 +127,12 @@ void Programador::corrigir() { if (!podeCorrigir()) return; prompt[0] = 0; tela 
 void Programador::responderEncomenda() {
   const Encomenda &e = *atual(); const unsigned long long falta = e.precisa & ~tem;
   if (falta) {
-    diz(CLAUDIO, "Cláudio: Fiz com o que você contou, mas ficou faltando coisa que o cliente pediu.");
+    diz(CLAUDIO, "Craudinho: Fiz com o que você contou, mas ficou faltando coisa que o cliente pediu.");
     int k = 0; while (!(falta >> k & 1)) ++k; const std::string &g = palavras[std::size_t(k)].grupo; // dá a pista, não a resposta
     diz(FRACO, g == "oque" ? "Pista: que tipo de coisa ele quer: site, aplicativo, jogo…?" : g == "estilo" ? "Pista: releia o jeito que ele quer: cor, facilidade, onde vai usar." : "Pista: releia o pedido, tem uma função que você não citou.");
     if (nTem * 2 < nPrecisa) diz(RUIM, "O cliente não aceita assim: está muito longe do pedido.");
-  } else if (!testou) diz(CLAUDIO, "Cláudio: Pronto, está tudo aí! Mas não testei, porque você não pediu. Entrego assim mesmo?");
-  else diz(OK, "Cláudio: Pronto! Está do jeito que o cliente pediu e passou nos testes. Só não testei num aparelho de verdade.");
+  } else if (!testou) diz(CLAUDIO, "Craudinho: Pronto, está tudo aí! Mas não testei, porque você não pediu. Entrego assim mesmo?");
+  else diz(OK, "Craudinho: Pronto! Está do jeito que o cliente pediu e passou nos testes. Só não testei num aparelho de verdade.");
 }
 
 void Programador::entregar() {
@@ -151,18 +151,18 @@ void Programador::visitar() {
   for (int v = 0; v < VISITANTES; ++v) { bool sai = false; for (std::size_t k = 0; k < palavras.size() && !sai; ++k) if (palavras[k].grupo != "oque" && R.gosta[k] > 0 && !(tem >> k & 1) && sorte(vez * 64 + v, int(k)) < R.gosta[k] * 0.55f) { ++falta[k]; sai = true; } ficou += !sai; }
   int pior = 0; for (int k = 1; k < 64; ++k) if (falta[std::size_t(k)] > falta[std::size_t(pior)]) pior = k;
   const float extra = std::round(valorCheio() * BONUS_VISITA * float(ficou) / float(VISITANTES)); ganho += extra; mem.visitantes += VISITANTES; const int sabia = mem.padroes();
-  diz(CLAUDIO, "Cláudio: Simulei %d visitantes: %d ficaram e %d desistiram.", VISITANTES, ficou, VISITANTES - ficou); if (falta[std::size_t(pior)] >= 4) diz(FRACO, "%d saíram porque queriam a página \"%s\". Anotei para a próxima.", falta[std::size_t(pior)], palavras[std::size_t(pior)].texto.c_str());
-  mem.fez(e.ramo, e.precisa, falta[std::size_t(pior)] >= 8 ? pior : -1); if (mem.padroes() > sabia) diz(OK, "Cláudio: Descobri um padrão novo sobre %s!", R.nome.c_str());
+  diz(CLAUDIO, "Craudinho: Simulei %d visitantes: %d ficaram e %d desistiram.", VISITANTES, ficou, VISITANTES - ficou); if (falta[std::size_t(pior)] >= 4) diz(FRACO, "%d saíram porque queriam a página \"%s\". Anotei para a próxima.", falta[std::size_t(pior)], palavras[std::size_t(pior)].texto.c_str());
+  mem.fez(e.ramo, e.precisa, falta[std::size_t(pior)] >= 8 ? pior : -1); if (mem.padroes() > sabia) diz(OK, "Craudinho: Descobri um padrão novo sobre %s!", R.nome.c_str());
 }
-void Programador::cresceu() { const int antes = as.fase; as.crescer(mem, mv); if (as.fase == antes) return; if (as.fase == Assistente::SINGULARIDADE) { tela = FINAL; tDia = 0; experimentar = false; } else { diz(OK, "O Cláudio evoluiu: agora é %s!", as.nomeFase[std::size_t(as.fase)].c_str()); std::snprintf(aviso, sizeof aviso, "O Cláudio evoluiu: agora é %s!", as.nomeFase[std::size_t(as.fase)].c_str()); } }
+void Programador::cresceu() { const int antes = as.fase; as.crescer(mem, mv); if (as.fase == antes) return; if (as.fase == Assistente::SINGULARIDADE) { tela = FINAL; tDia = 0; experimentar = false; } else { diz(OK, "O Craudinho evoluiu: agora é %s!", as.nomeFase[std::size_t(as.fase)].c_str()); std::snprintf(aviso, sizeof aviso, "O Craudinho evoluiu: agora é %s!", as.nomeFase[std::size_t(as.fase)].c_str()); } }
 void Programador::conversar(const Assistente::Mundo &m) {
-  as.perguntar(pergunta, m, mem, mv, nomePalavra, nomeRamo); const char *c = !as.entendeu ? conversa(pergunta) : nullptr; diz(CLAUDIO, "Cláudio: %s", c ? c + (c[0] == '!') : as.fala);
+  as.perguntar(pergunta, m, mem, mv, nomePalavra, nomeRamo); const char *c = !as.entendeu ? conversa(pergunta) : nullptr; diz(CLAUDIO, "Craudinho: %s", c ? c + (c[0] == '!') : as.fala);
   if (as.acao == Assistente::TESTAR) { mundo = as.valor / 100; mv.mudar(mundo, as.valor % 100); as.acao = Assistente::NADA; }
   cresceu();
 }
 void Programador::mudarRegra(int r) { mv.mudar(mundo, r); std::snprintf(aviso, sizeof aviso, "%s: %s. Medindo o que muda…", mv.regras[std::size_t(r)].c_str(), mv.tem(mv.mundos[std::size_t(mundo)], r) ? "ligado" : "desligado"); }
 
-void Programador::responder(const char *txt, bool certo) { diz(certo ? OK : RUIM, "Cláudio: %s", txt); }
+void Programador::responder(const char *txt, bool certo) { diz(certo ? OK : RUIM, "Craudinho: %s", txt); }
 
 bool Programador::pediu(const char *id) const { for (std::size_t k = 0; k < palavras.size(); ++k) if (palavras[k].id == id) return tem >> k & 1; return false; }
 
@@ -187,7 +187,7 @@ Programador::Evento Programador::update(float dt) {
   if (guardado != NADA) { const Evento e = guardado; guardado = NADA; return e; }
   if (tela == MUNDOS) { // um dia lá a cada segundo aqui
     constexpr float DIA = 1.f; if ((tDia += dt) < DIA) return NADA;
-    tDia = 0; const Multiverso::Mundo &w = mv.mundos[std::size_t(mundo)]; if (experimentar && w.testando < 0 && (folga += 1.f) > 6.f) { folga = 0; const int r = mv.duvida(); mv.mudar(mundo, r, true); std::snprintf(aviso, sizeof aviso, "O Cláudio está testando: %s \"%s\" por %d dias.", mv.tem(w, r) ? "ligou" : "desligou", mv.regras[std::size_t(r)].c_str(), Multiverso::TESTE); }
+    tDia = 0; const Multiverso::Mundo &w = mv.mundos[std::size_t(mundo)]; if (experimentar && w.testando < 0 && (folga += 1.f) > 6.f) { folga = 0; const int r = mv.duvida(); mv.mudar(mundo, r, true); std::snprintf(aviso, sizeof aviso, "O Craudinho está testando: %s \"%s\" por %d dias.", mv.tem(w, r) ? "ligou" : "desligou", mv.regras[std::size_t(r)].c_str(), Multiverso::TESTE); }
     if (mv.dia()) { const int r = mv.concluiu, k = mv.maiorEfeito(r); const float v = mv.aprendeu[std::size_t(r)].media(k); std::snprintf(aviso, sizeof aviso, "Conclusão: %s, %s %s uns %.0f pontos (medi %d vez%s).", mv.seRegra[std::size_t(r)].c_str(), mv.medidas[std::size_t(k)].c_str(), v > 0 ? "sobe" : "cai", double(std::fabs(v)), mv.aprendeu[std::size_t(r)].vezes, mv.aprendeu[std::size_t(r)].vezes > 1 ? "es" : ""); cresceu(); }
     return NADA;
   }
@@ -200,7 +200,7 @@ Programador::Evento Programador::update(float dt) {
     if (!sei || (!emEncomenda && conversa(prompt) && conversa(prompt)[0] == '!')) {
       if (t < 0.9f) return NADA;
       const char *c = conversa(prompt); tela = RESPOSTA;
-      if (c) diz(CLAUDIO, "Cláudio: %s", c[0] == '!' ? c + 1 : c); else if (emEncomenda) diz(CLAUDIO, "Cláudio: Não achei no seu texto nada do que o cliente quer. Me conta que tipo de programa é e o que ele precisa ter?"); else responder("Isso eu não sei simular ainda. Tente uma das palavras da lista, como rampa, bola ou letreiro.", false);
+      if (c) diz(CLAUDIO, "Craudinho: %s", c[0] == '!' ? c + 1 : c); else if (emEncomenda) diz(CLAUDIO, "Craudinho: Não achei no seu texto nada do que o cliente quer. Me conta que tipo de programa é e o que ele precisa ter?"); else responder("Isso eu não sei simular ainda. Tente uma das palavras da lista, como rampa, bola ou letreiro.", false);
       if (emEncomenda) --tentativa; else falou = true;
       return NADA;
     }

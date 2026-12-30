@@ -1561,3 +1561,4 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Fases:** Estagiário, Programador, Professor, Explorador e Singularidade. No teste, a última chegou com 61 páginas e 260 dias simulados.
 - **Jogo salvo:** 443 letras no teste; o formato antigo continua abrindo.
 - **Limite:** é aprendizado pequeno, por contagem e medição. Fora do jogo, ele diz que não conhece.
+- **Nome:** a pedido do dono, "Cláudio Code" virou **Craudinho Códi** em todas as telas e falas (v108); `publicacao.test.mjs` confere. O arquivo continua `claudio.json`.

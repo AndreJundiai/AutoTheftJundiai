@@ -2,7 +2,7 @@
 #include "raylib.h"
 #include <array>
 /**
- * SIMULADOR DO CLÁUDIO CODE: a janela do notebook onde o projeto livre (game/Programador) roda. Uma cena 3D pequena, desenhada numa textura, com o que o
+ * SIMULADOR DO CRAUDINHO CÓDI: a janela do notebook onde o projeto livre (game/Programador) roda. Uma cena 3D pequena, desenhada numa textura, com o que o
  * jogador pediu: rampa com carrinho, bloco, torre, bola, letreiro, robô, palco, disco voador, fogos, estátua, fonte, chuva e sol. Nada disso existe na cidade:
  * é só a simulação na tela. Até MAX coisas; malhas e textura feitas na primeira vez que o notebook abre.
  */

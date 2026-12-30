@@ -77,7 +77,7 @@ void Multiverso::contar(const Mundo &, const Fato &f, char *out, std::size_t cap
   const std::string &t = fatos[std::size_t(f.qual)].texto; const std::size_t p = t.find("{nome}"); if (p == std::string::npos) std::snprintf(out, cap, "%s", t.c_str()); else std::snprintf(out, cap, "%.*s%s%s", int(p), t.c_str(), nomes[std::size_t(f.quem)].c_str(), t.c_str() + p + 6);
 }
 
-// Guarda só o que o jogador e o Cláudio mudaram: as regras, os dias e as conclusões. Os moradores são refeitos dia a dia ao abrir.
+// Guarda só o que o jogador e o Craudinho mudaram: as regras, os dias e as conclusões. Os moradores são refeitos dia a dia ao abrir.
 std::string Multiverso::salvo() const {
   std::string s; char b[80]; for (const Mundo &w : mundos) { std::snprintf(b, sizeof b, "%d,%d/", w.cobaia ? w.regras ^ (1 << w.testando) : w.regras, w.dias); s += b; }
   s += ';'; for (const Efeito &e : aprendeu) { std::snprintf(b, sizeof b, "%d", e.vezes); s += b; for (float v : e.soma) { std::snprintf(b, sizeof b, ",%.0f", double(v)); s += b; } s += '/'; }

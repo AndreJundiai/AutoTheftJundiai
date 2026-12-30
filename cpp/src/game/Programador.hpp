@@ -9,10 +9,10 @@
 #include "game/Aprendizado.hpp"
 #include "game/Multiverso.hpp"
 /**
- * PROFISSÃO DE PROGRAMADOR: no notebook, o André escreve prompts para o Cláudio Code (personagem do jogo). Dois usos:
+ * PROFISSÃO DE PROGRAMADOR: no notebook, o André escreve prompts para o Craudinho Códi (personagem do jogo). Dois usos:
  *  - ENCOMENDA: o cliente conta o que quer com as palavras dele; o prompt precisa traduzir isso. Faltou coisa, o cliente recusa ou paga menos; dá para
  *    corrigir com outro prompt. Pedir para testar evita o erro que aparece depois da entrega. Serviço bem feito sobe de nível e paga melhor.
- *  - PROJETO LIVRE: a cena pedida roda no simulador do notebook (ui/Simulador). O Cláudio programa: não faz nada aparecer na cidade.
+ *  - PROJETO LIVRE: a cena pedida roda no simulador do notebook (ui/Simulador). O Craudinho programa: não faz nada aparecer na cidade.
  * APRENDER: cada página entregue vira experiência (game/Aprendizado); acabadas as encomendas escritas à mão, os clientes são sorteados do gosto escondido do ramo.
  * CONVERSA (game/Assistente), MULTIVERSO (game/Multiverso) e a evolução dele, do estágio até a singularidade.
  * Ele trabalha à vista: lê, planeja, faz por partes dizendo quanto falta, testa, acha o próprio erro, corrige e avisa o que não testou.
@@ -42,7 +42,7 @@ public:
   /** Liga ou desliga uma regra no mundo aberto. */ void mudarRegra(int r);
   void escrever(const char *t); void palavra(const char *t); void apagar(bool tudo);
   void enviar();
-  /** Entrega o que o Cláudio fez (só com a resposta na tela e pelo menos metade do pedido atendido). */
+  /** Entrega o que o Craudinho fez (só com a resposta na tela e pelo menos metade do pedido atendido). */
   bool podeEntregar() const { return tela == RESPOSTA && emEncomenda && nTem * 2 >= nPrecisa; }
   bool podeCorrigir() const { return tela == RESPOSTA && (!emEncomenda || (tentativa < MAX_TENTATIVAS && (nTem < nPrecisa || !testou))); }
   void corrigir(); void entregar();

@@ -1,7 +1,7 @@
 #pragma once
 #include "game/Programador.hpp"
 #include "render/Hud.hpp"
-/** Desenhos do Cláudio no notebook: a Jundiaí simulada vista de cima, as medidas dela, o que ele aprendeu e a tela da singularidade. Não aloca. */
+/** Desenhos do Craudinho no notebook: a Jundiaí simulada vista de cima, as medidas dela, o que ele aprendeu e a tela da singularidade. Não aloca. */
 namespace Mundos {
 /** A cidade do mundo aberto: quarteirões, árvores, chuva, festa e cada morador indo e voltando do jeito que escolheu naquele dia. */
 void cidade(const Multiverso &mv, int qual, const Hud::Fontes &f, Rectangle r, float t);

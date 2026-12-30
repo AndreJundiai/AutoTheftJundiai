@@ -3,7 +3,7 @@
 #include "render/Hud.hpp"
 #include "ui/Simulador.hpp"
 /**
- * NOTEBOOK DO PROGRAMADOR: a conversa com o Cláudio Code à esquerda e as palavras para montar o prompt à direita (toque ou mouse). Dá para digitar no
+ * NOTEBOOK DO PROGRAMADOR: a conversa com o Craudinho Códi à esquerda e as palavras para montar o prompt à direita (toque ou mouse). Dá para digitar no
  * teclado do computador ou no teclado da tela. Só tela e entrada: as regras são de game/Programador. Nada aloca com o jogo rodando.
  */
 class Notebook {

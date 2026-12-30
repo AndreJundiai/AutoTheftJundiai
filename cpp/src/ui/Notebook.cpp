@@ -67,9 +67,9 @@ void Notebook::desenhar(const Programador &p, const Hud::Fontes &f, float W, flo
   const bool pe = H > W; const float marg = 8, topo = 44, e = std::clamp(std::min(W, H) / 380.f, 1.f, 1.45f); // em pé: conversa em cima, botões embaixo
   const bool escreve = p.tela == Programador::ENCOMENDA || p.tela == Programador::CRIAR || p.tela == Programador::CONVERSA;
   DrawRectangleRec({0, 0, W, topo - 4}, Color{24, 27, 36, 255}); DrawRectangleRounded({marg + 2, 10, 20, 20}, 0.4f, 6, LARANJA); Hud::texto(f.bold, "C", marg + 7.5f, 11, 15, WHITE, false);
-  Hud::texto(f.bold, "Cláudio Code", marg + 30, 9, 18, WHITE, false);
+  Hud::texto(f.bold, "Craudinho Códi", marg + 30, 9, 18, WHITE, false);
   if (!p.niveis.empty()) { const int nv = p.nivel(); const bool fim = nv + 1 >= int(p.niveis.size()); const char *s = fim ? TextFormat("%s · %d projetos", p.niveis[std::size_t(nv)].nome.c_str(), p.projetos) : TextFormat("%s · %d de %d pontos · %d projetos", p.niveis[std::size_t(nv)].nome.c_str(), p.pontos, p.niveis[std::size_t(nv) + 1].pontos, p.projetos);
-    const float x0 = marg + 146, w = Hud::largura(f.reg, s, 13); if (x0 + w < W - 56) Hud::texto(f.reg, s, W - 58 - w, 12, 13, Color{190, 198, 210, 255}, false); }
+    const float x0 = marg + 168, w = Hud::largura(f.reg, s, 13); if (x0 + w < W - 56) Hud::texto(f.reg, s, W - 58 - w, 12, 13, Color{190, 198, 210, 255}, false); }
   if (p.tela == Programador::FINAL) { Mundos::singularidade(p, f, W, H, p.noFinal()); botao(f, {W * 0.5f - 90, H - 54, 180, 44}, "Voltar ao trabalho", B_INICIO, LARANJA, 16); return; }
   Rectangle con = pe ? Rectangle{marg, topo, W - 2 * marg, (H - topo) * 0.42f} : Rectangle{marg, topo, W * 0.5f - 1.5f * marg, H - topo - marg}, lad = pe ? Rectangle{marg, con.y + con.height + marg, W - 2 * marg, H - con.y - con.height - 2 * marg} : Rectangle{W * 0.5f + marg * 0.5f, topo, W * 0.5f - 1.5f * marg, H - topo - marg};
   // ---- o programa rodando ----
@@ -98,13 +98,13 @@ void Notebook::desenhar(const Programador &p, const Hud::Fontes &f, float W, flo
   botao(f, {W - 48, 0, 48, topo - 4}, "X", B_FECHAR, CINZA, 18);
   const float hb = 46.f * std::min(e, 1.2f), vao = 6;
   if (p.tela == Programador::INICIO) {
-    if (!p.nLinhas) Hud::quebrar(f.reg, "Você é programador. Conte ao Cláudio, com as suas palavras, o que precisa ser feito. Quanto melhor o pedido, melhor fica o programa.", con.x + 10, con.y + 12, larg, 15.f * e, Color{206, 212, 222, 255}); 
+    if (!p.nLinhas) Hud::quebrar(f.reg, "Você é programador. Conte ao Craudinho, com as suas palavras, o que precisa ser feito. Quanto melhor o pedido, melhor fica o programa.", con.x + 10, con.y + 12, larg, 15.f * e, Color{206, 212, 222, 255}); 
     float yb = lad.y; const auto grande = [&](const char *a, const char *b, int id, Color c) { const Rectangle r{lad.x, yb, lad.width, std::min(hb * 1.45f, (lad.height - 4 * vao) / 5.f)}; botao(f, r, "", id, c); const auto cabe = [&](const Font &q, const char *s, float tm) { const float w = Hud::largura(q, s, tm); return w > r.width - 24 ? tm * (r.width - 24) / w : tm; }; Hud::texto(f.bold, a, r.x + 14, r.y + 8, cabe(f.bold, a, 17.f * e), WHITE, false); Hud::texto(f.reg, b, r.x + 14, r.y + 12 + 18.f * e, cabe(f.reg, b, 12.5f * e), Color{226, 232, 240, 230}, false); yb += r.height + vao; };
     const auto *a = p.atual(); if (a) grande("Pegar uma encomenda", TextFormat("%s · até R$ %.0f", a->cliente.c_str(), double(p.valorCheio() * 1.2f)), B_ENCOMENDA, VERDE);
-    grande("Conversar com o Cláudio", "Cidade, dinheiro, casas e pistas da missão", B_CONVERSA, LARANJA);
+    grande("Conversar com o Craudinho", "Cidade, dinheiro, casas e pistas da missão", B_CONVERSA, LARANJA);
     grande("Multiverso", TextFormat("%d Jundiaís simuladas vivendo aqui", int(p.mv.mundos.size())), B_MUNDOS, Color{104, 66, 140, 255});
-    grande("O que o Cláudio aprendeu", TextFormat("%s · %d padrões · %d conclusões", p.as.nomeFase[std::size_t(p.as.fase)].c_str(), p.mem.padroes(), p.mv.conclusoes()), B_APRENDI, CINZA);
-    grande("Projeto livre", "O Cláudio programa e roda na simulação", B_CRIAR, AZUL); return;
+    grande("O que o Craudinho aprendeu", TextFormat("%s · %d padrões · %d conclusões", p.as.nomeFase[std::size_t(p.as.fase)].c_str(), p.mem.padroes(), p.mv.conclusoes()), B_APRENDI, CINZA);
+    grande("Projeto livre", "O Craudinho programa e roda na simulação", B_CRIAR, AZUL); return;
   }
   if (p.tela == Programador::RESPOSTA) {
     float yb = lad.y; const auto linha = [&](const char *s, int id, Color c, bool at = true) { botao(f, {lad.x, yb, lad.width, hb}, s, id, c, 16.f * std::min(e, 1.2f), at); yb += hb + vao; };
@@ -138,11 +138,11 @@ void Notebook::mundos(const Programador &p, const Hud::Fontes &f, Rectangle con,
   const auto linha = [&](const char *s, Color c) { const float h = Hud::quebrar(f.reg, s, 0, 0, L, 12.5f * e, WHITE, false); if (y + h > fim) return; Hud::quebrar(f.reg, s, d.x + 10, y, L, 12.5f * e, c); y += h + 3; };
   if (p.aviso[0]) linha(p.aviso, Color{236, 170, 110, 255}); else linha(w.sobre.c_str(), Color{190, 198, 210, 255});
   for (int k = w.nFatos - 1; k >= 0; --k) { p.mv.contar(w, w.fatos[std::size_t(k)], b, sizeof b); linha(TextFormat("Dia %d: %s.", w.fatos[std::size_t(k)].dia, b), k == w.nFatos - 1 ? WHITE : Color{160, 168, 182, 255}); }
-  // mundos, medidas, regras e o que o Cláudio faz sozinho
+  // mundos, medidas, regras e o que o Craudinho faz sozinho
   const float c3 = (lad.width - 2 * vao) / 3.f; for (int k = 0; k < int(p.mv.mundos.size()); ++k) { const char *n = p.mv.mundos[std::size_t(k)].nome.c_str(); if (std::strncmp(n, "Jundiaí ", 9) == 0) n += 9; botao(f, {lad.x + float(k % 3) * (c3 + vao), lad.y + float(k / 3) * (hb * 0.85f + vao), c3, hb * 0.85f}, n, B_MUNDO + k, k == p.mundo ? LARANJA : CINZA, 13.f * e); }
   float yb = lad.y + 2 * (hb * 0.85f + vao) + 2; const float resto = lad.y + lad.height - yb, em = std::min(e, resto / 270.f); yb += Mundos::medidas(p.mv, p.mundo, f, lad.x + 4, yb, lad.width - 8, em) + 3;
   const float c2 = (lad.width - vao) * 0.5f, hr = (lad.y + lad.height - yb - 4 * vao) / 5.f; for (int k = 0; k < Multiverso::REGRAS; ++k) { const bool on = p.mv.tem(w, k); botao(f, {lad.x + float(k % 2) * (c2 + vao), yb + float(k / 2) * (hr + vao), c2, hr}, TextFormat("%s: %s", p.mv.regras[std::size_t(k)].c_str(), on ? "SIM" : "não"), B_REGRA + k, w.testando == k ? LARANJA : on ? VERDE : CINZA, 13.f * e); }
-  botao(f, {lad.x + c2 + vao, yb + 3 * (hr + vao), c2, hr}, p.experimentar ? "Parar os testes dele" : "Deixar o Cláudio testar", B_TESTAR, p.experimentar ? VERM : AZUL, 13.f * e);
+  botao(f, {lad.x + c2 + vao, yb + 3 * (hr + vao), c2, hr}, p.experimentar ? "Parar os testes dele" : "Deixar o Craudinho testar", B_TESTAR, p.experimentar ? VERM : AZUL, 13.f * e);
   botao(f, {lad.x, yb + 4 * (hr + vao), lad.width, hr}, "Voltar ao início", B_INICIO, CINZA, 14.f * e);
 }
 

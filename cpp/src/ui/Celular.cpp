@@ -12,7 +12,7 @@ constexpr Color FUNDO{18, 22, 30, 255}, VERDE{34, 116, 82, 255}, AZUL{44, 88, 15
 struct App { const char *nome; int tela; Color c; };
 constexpr App APPS[] = {{"Mapa e GPS", Celular::MAPA, {40, 128, 96, 255}}, {"Contatos", Celular::CONTATOS, {60, 100, 176, 255}}, {"Banco", Celular::BANCO, {120, 84, 170, 255}}, {"Câmera", Celular::CAMERA, {86, 92, 104, 255}},
                         {"Mensagens", Celular::MENSAGENS, {36, 140, 150, 255}}, {"Emergência", Celular::EMERGENCIA, {178, 50, 50, 255}}, {"Agenda", Celular::AGENDA, {190, 120, 30, 255}}, {"Negócios", Celular::NEGOCIOS, {150, 62, 96, 255}}, {"Imóveis", Celular::IMOVEIS, {64, 122, 60, 255}}, {"Trabalhos", Celular::TRABALHOS, {176, 98, 34, 255}},
-                        {"Ubora", Celular::CORRIDA, {22, 24, 28, 255}}, {"Cláudio Code", Celular::CLAUDIO, {188, 104, 50, 255}}};
+                        {"Ubora", Celular::CORRIDA, {22, 24, 28, 255}}, {"Craudinho Códi", Celular::CLAUDIO, {188, 104, 50, 255}}};
 constexpr const char *NOMES[] = {"Celular", "Mapa e GPS", "Contatos", "Banco", "Câmera", "Mensagens", "Emergência", "Agenda", "Negócios", "Imóveis", "Trabalhos", "Ubora"};
 /** Desenho de cada aplicativo, só com formas simples. */
 void icone(int t, float x, float y, float s) {

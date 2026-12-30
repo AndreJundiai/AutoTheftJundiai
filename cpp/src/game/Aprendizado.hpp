@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <string>
 /**
- * O QUE O CLÁUDIO APRENDE com as páginas que faz: nada aqui é escrito por quem fez o jogo. Ele conta o que cada tipo de cliente (ramo) pediu e o que os
+ * O QUE O CRAUDINHO APRENDE com as páginas que faz: nada aqui é escrito por quem fez o jogo. Ele conta o que cada tipo de cliente (ramo) pediu e o que os
  * visitantes procuraram e não acharam; quando a conta se repete, vira padrão. Também aprende palavras do jogador: a palavra que ele não entendeu e que,
  * na correção, veio junto do que faltava. Tudo em vetores fixos; nada aloca (só `salvo`, ao gravar o jogo).
  */

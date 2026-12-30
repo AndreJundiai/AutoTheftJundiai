@@ -1,5 +1,5 @@
 {
-  "_como_editar": "Profissão de programador (game/Programador). As respostas do Cláudio Code são feitas aqui, por palavras-chave: não há internet nem IA de verdade. 'chaves' sem acento e em minúsculas; vale o começo da palavra. Em 'conversas', a resposta que começa com '!' vale mesmo quando o pedido foi entendido. 'precisa' = palavras que o prompt tem de ter. Clientes fictícios e adultos.",
+  "_como_editar": "Profissão de programador (game/Programador). As respostas do Craudinho Códi são feitas aqui, por palavras-chave: não há internet nem IA de verdade. 'chaves' sem acento e em minúsculas; vale o começo da palavra. Em 'conversas', a resposta que começa com '!' vale mesmo quando o pedido foi entendido. 'precisa' = palavras que o prompt tem de ter. Clientes fictícios e adultos.",
   "niveis": [
     {"nome": "Estagiário", "pontos": 0, "ganho": 1.0},
     {"nome": "Júnior", "pontos": 10, "ganho": 1.3},
@@ -13,7 +13,7 @@
   "segundosPensando": 6.0,
   "conversas": [
     {"chaves": ["na rua", "de verdade", "na vida real", "dinheiro", "me da um", "me de um", "arma "], "resposta": "!Isso não dá: eu escrevo programas, não faço coisa surgir na cidade. Simulo aqui, quer?"},
-    {"chaves": ["quem e voce", "quem voce", "o que voce faz", "seu nome"], "resposta": "Sou o Cláudio Code, o programador que vive neste notebook. Leio, planejo, programo, testo e conto o que ficou faltando."},
+    {"chaves": ["quem e voce", "quem voce", "o que voce faz", "seu nome"], "resposta": "Sou o Craudinho Códi, o programador que vive neste notebook. Leio, planejo, programo, testo e conto o que ficou faltando."},
     {"chaves": ["quanto tempo", "demora", "quanto falta", "porcentagem"], "resposta": "O último serviço levou uns 6 segundos, então o próximo deve levar isso também. Quando não tenho medida, eu digo que não sei."},
     {"chaves": ["testou", "funciona mesmo", "ta funcionando"], "resposta": "Testei só na simulação. Num aparelho de verdade eu não testei, e prefiro avisar."},
     {"chaves": ["continua", "continue", "segue", "pode ir"], "resposta": "Continuo, sim! Só me diz qual é a próxima parte."},
@@ -107,7 +107,7 @@
     {"id": "comercio", "nome": "quem tem loja", "clientes": ["Papelaria Central", "Loja de tecidos", "Depósito de construção", "Sebo de livros", "Casa de sementes"], "gosta": {"site": 0.6, "app": 0.4, "busca": 0.8, "estoque": 0.65, "preco": 0.65, "pagamento": 0.5, "verde": 0.15}}
   ],
   "falas": {"site": "Quero aparecer na internet", "app": "Quero uma coisa para o cliente instalar e usar", "jogo": "Quero uma brincadeira de computador para a turma", "robo_msg": "Queria algo que respondesse as mensagens sozinho", "planilha": "Preciso anotar o que entra e o que sai", "cardapio": "todo mundo pergunta o que tem para comer", "preco": "vivem querendo saber quanto custa", "mapa": "ninguém acerta o caminho até aqui", "agenda": "chega gente toda ao mesmo tempo", "fotos": "tem que dar para ver como é", "pagamento": "quero receber já por ali", "estoque": "nunca sei o que está acabando", "aviso": "o pessoal esquece, tem que lembrar um por um", "placar": "precisa mostrar quem está ganhando", "busca": "é tanta coisa que ninguém acha nada", "roxo": "no tom da uva", "azul": "no tom do céu", "verde": "no tom das folhas", "simples": "sem complicação", "divertido": "que faça rir", "celular": "que abra no aparelho de bolso"},
-  "comuns": ["com","que","uma","uns","meu","sua","seu","por","dos","das","nos","nas","ele","ela","sem","tem","ter","ser","bem","dar","vai","quero", "para", "fazer", "faca", "crie", "criar", "favor", "cliente", "preciso", "coisa", "tudo", "mais", "muito", "onde", "como", "essa", "esse", "este", "esta", "isso", "tambem", "teste", "antes", "entregar", "depois", "entao", "agora", "seja", "tenha", "pelo", "pela", "dele", "dela", "deles", "programa", "bonito", "bonita", "claudio"],
+  "comuns": ["com","que","uma","uns","meu","sua","seu","por","dos","das","nos","nas","ele","ela","sem","tem","ter","ser","bem","dar","vai","quero", "para", "fazer", "faca", "crie", "criar", "favor", "cliente", "preciso", "coisa", "tudo", "mais", "muito", "onde", "como", "essa", "esse", "este", "esta", "isso", "tambem", "teste", "antes", "entregar", "depois", "entao", "agora", "seja", "tenha", "pelo", "pela", "dele", "dela", "deles", "programa", "bonito", "bonita","claudio","craudinho"],
   "conversa": {
     "fases": [
       {"nome": "Estagiário", "sobre": "Erro bastante e aprendo com cada página que a gente entrega."},
