@@ -1652,3 +1652,13 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Mudou:** saiu a cena de viagem da própria aeronave. O jogador fica no comando o tempo todo: a cidade é criada durante o voo, as nuvens fecham, o mundo troca lá dentro e elas abrem com a outra cidade à frente (`Aeroporto::seguirRota`, `chegouNoAr`, `desenharNuvens`). Vale na ida, na volta e na aula.
 - **Cuidados:** nas nuvens a aeronave não bate em nada; pousar, sair ou cair antes delas cancela a rota e devolve o combustível; com polícia atrás as nuvens esperam. Os carros aparecem perto de onde o jogador desce.
 - **Testes:** só compilado (gcc e clang), a pedido do dono, que vai testar jogando. O `bairro_rota` foi adaptado ao voo novo, mas não foi rodado aqui.
+
+## Rodada 84 — 2026-12-30 — Etapa 7a: rádio e gramado
+
+- **Rádio:** sexta estação, Rádio Coreto da Praça (samba e MPB), com 3 músicas compostas por `tools/radio/compor.py`, e 8 propagandas inventadas que rodam por todas as estações (`propagandas` em `estacoes.json`). A pasta do rádio foi de 8,8 para 12 MB.
+- **Gramado de dois verdes:** o registro da etapa 5b dizia que eram duas áreas do mapa na mesma altura. Não era: o relevo (malha de 4 m) furava a grama (triângulos de até 30 m). O desenho do relevo agora desce embaixo do gramado e a grama tem pedaços de até 5 m. A física não mudou, nem o lugar das árvores.
+- **Pista do parque:** era feita em pedaços compridos e sumia debaixo da grama nas lombadas; agora acompanha o chão.
+- **Medido (mesma vista, Parque da Uva):** 299 para 332 mil triângulos (+11%); cena de 77,2 para 79,7 ms sem placa de vídeo.
+- **Tela estreita:** o texto dos atalhos do rádio ficava por cima do nome da estação.
+- **Testes:** 17 dos ligados ao que mudou, todos aprovados; clang sem erro. A bateria inteira fica com o GitHub. O som não foi ouvido: aqui não há aparelho de som.
+- **Foto (antes em cima, depois embaixo):** `coletados/rodada84-gramado.jpg`.

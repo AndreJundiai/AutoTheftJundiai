@@ -249,6 +249,7 @@ struct ChunkBuilder::Obra {
   std::vector<Calcada> calcadas;                                      // ruas que ganham calçada + árvores
   std::vector<Vector3> vazios;                                        // áreas reservadas (x, raio, z): estufa, canteiros e terminal não têm árvore em cima
   Semente sem;                                                        // o que muda com o número do mundo
+  std::vector<Poly> gramados;                                         // áreas verdes desenhadas por cima do relevo (ver urbanizar)
   std::vector<Vector3> arvoresParque;                                 // árvores sorteadas nos parques
   std::vector<RoadPiece> pistas;  // pistas do bloco E dos vizinhos até 80 m da borda: calçada não atravessa rua de outro bloco
   bool dentroPredio(float x, float z) const { return qualPredio(x, z) != nullptr; }
@@ -1156,6 +1157,13 @@ void ChunkBuilder::urbanizar(ChunkData &c, const Obra &o) {
   constexpr int NT = ChunkData::GRID; constexpr float SPT = ChunkData::SIZE / float(NT - 1); // a malha do relevo passa por baixo das ruas (só o desenho: a física não muda)
   std::vector<std::uint8_t> vala(std::size_t(NT) * NT, 0);
   for (int j = 0; j < NT; ++j) for (int i = 0; i < NT; ++i) vala[std::size_t(j) * NT + std::size_t(i)] = o.naPista(c.x0 + float(i) * SPT, c.z0 + float(j) * SPT, 0.f);
+  // Gramado: os triângulos dele são maiores que os do relevo, que furava a grama em faixas de outro verde. O desenho do relevo desce embaixo dela: pouco na beira, mais no miolo.
+  constexpr float MIOLO = 0.7f; std::vector<std::uint8_t> verde(std::size_t(NT) * NT, 0);
+  for (const Obra::Poly &q : o.gramados) {
+    const int i0 = std::max(0, int((q.x0 - c.x0) / SPT)), i1 = std::min(NT - 1, int((q.x1 - c.x0) / SPT) + 1), j0 = std::max(0, int((q.z0 - c.z0) / SPT)), j1 = std::min(NT - 1, int((q.z1 - c.z0) / SPT) + 1);
+    for (int j = j0; j <= j1; ++j) for (int i = i0; i <= i1; ++i) { std::uint8_t &e = verde[std::size_t(j) * NT + std::size_t(i)]; const float x = c.x0 + float(i) * SPT, z = c.z0 + float(j) * SPT; if (!e && q.dentro(x, z) && !o.dentroPredio(x, z)) e = 1; }
+  }
+  const auto miolo = [&](int i, int j) { for (int b = j - 1; b <= j + 1; ++b) for (int a = i - 1; a <= i + 1; ++a) if (a >= 0 && b >= 0 && a < NT && b < NT && !verde[std::size_t(b) * NT + std::size_t(a)]) return false; return true; };
   for (std::size_t v = 0; v < T.verts(); ++v) {
     const float fx = std::clamp((T.pos[v * 3] - c.x0) / SP, 0.f, float(N - 1)), fz = std::clamp((T.pos[v * 3 + 2] - c.z0) / SP, 0.f, float(N - 1));
     const int i = std::min(int(fx), N - 2), j = std::min(int(fz), N - 2); const float a = fx - float(i), b = fz - float(j);
@@ -1165,6 +1173,7 @@ void ChunkBuilder::urbanizar(ChunkData &c, const Obra &o) {
     const int ti = std::clamp(int(std::lround((T.pos[v * 3] - c.x0) / SPT)), 0, NT - 1), tj = std::clamp(int(std::lround((T.pos[v * 3 + 2] - c.z0) / SPT)), 0, NT - 1);
     if (vala[std::size_t(tj) * NT + std::size_t(ti)]) T.pos[v * 3 + 1] -= Obra::VALA;
     else if (!o.lagos.empty() && o.naAgua(T.pos[v * 3], T.pos[v * 3 + 2])) { const float f = ter.lagos.leito(T.pos[v * 3], T.pos[v * 3 + 2]); T.pos[v * 3 + 1] -= f > 0 ? f : Obra::LEITO; }
+    else if (verde[std::size_t(tj) * NT + std::size_t(ti)]) T.pos[v * 3 + 1] -= miolo(ti, tj) ? MIOLO : Obra::VALA;
   }
 }
 
@@ -1801,6 +1810,7 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         if (!viagem && q && k.find("pool") == std::string::npos && k.find("fountain") == std::string::npos && q->x1 > c.x0 && q->x0 < x1 && q->z1 > c.z0 && q->z0 < z1) { std::vector<Vector2> v; v.reserve(poly.size()); for (const Tri::P &p : poly) v.push_back({p.x, p.z}); c.lagos.push_back(std::move(v)); } }
       tris.clear();
       if (!Tri::earcut(poly, tris)) continue;
+      if (!water) { Obra::Poly q{1e9f, 1e9f, -1e9f, -1e9f, poly}; for (const Tri::P &p : poly) { q.x0 = std::min(q.x0, p.x); q.z0 = std::min(q.z0, p.z); q.x1 = std::max(q.x1, p.x); q.z1 = std::max(q.z1, p.z); } if (q.x1 > c.x0 && q.x0 < x1 && q.z1 > c.z0 && q.z0 < z1) o.gramados.push_back(std::move(q)); }
       for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {
         stack.push_back({poly[tris[i]], poly[tris[i + 1]], poly[tris[i + 2]]});
         while (!stack.empty()) { // divide em 4 até os lados terem no máximo 30 m
@@ -1840,6 +1850,9 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
           } else if (water) { // o parâmetro do vértice leva a distância da margem até o shader (render/Agua): 1 + m/12
             const auto n0 = c.areas.inf.size(); c.areas.tri(A, C, B, col); int k = 0;
             for (const Vector3 &v : {A, C, B}) c.areas.inf[n0 + std::size_t(k++) * 2 + 1] = 1.f + (viagem ? 1.f : std::clamp(ter.lagos.margem(v.x, v.z), 0.f, 24.f) / 12.f);
+          } else if (const int n = mata ? 1 : std::clamp(int(std::ceil(std::sqrt(maior2) / 5.f)), 1, 6); n > 1) { // gramado: até 5 m, para acompanhar o relevo e não cobrir a pista do parque (as árvores continuam sorteadas pelo triângulo grande)
+            const auto no = [&](int i, int j) { const float u = float(i) / float(n), v = float(j) / float(n); const Tri::P q{t.a.x + (t.b.x - t.a.x) * u + (t.c.x - t.a.x) * v, t.a.z + (t.b.z - t.a.z) * u + (t.c.z - t.a.z) * v}; return alto(q, o.naPista(q.x, q.z, 0.2f)); };
+            for (int i = 0; i < n; ++i) for (int j = 0; i + j < n; ++j) { c.areas.tri(no(i, j), no(i, j + 1), no(i + 1, j), col); if (i + j + 1 < n) c.areas.tri(no(i + 1, j), no(i, j + 1), no(i + 1, j + 1), col); }
           } else c.areas.tri(A, C, B, col); // anti-horário → invertido = para cima
           if (!water) { // árvores espalhadas: ~1 a cada 220 m² (mata: 1 a cada 60 m²)
             const float ar = std::fabs((t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.c.x - t.a.x) * (t.b.z - t.a.z)) * 0.5f;

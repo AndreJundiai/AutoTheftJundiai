@@ -9,14 +9,16 @@
 bool Radio::carregar(const std::string &p) {
   pasta = p + "/"; std::ifstream f(pasta + "estacoes.json"); if (!f) return false;
   const auto j = nlohmann::json::parse(f, nullptr, false); if (j.is_discarded() || !j.contains("estacoes")) { TraceLog(LOG_WARNING, "RJ: radio: estacoes.json com erro de escrita"); return false; }
-  est.clear();
+  est.clear(); struct Anuncio { std::string nome, arquivo; }; std::vector<Anuncio> anuncios; // rodam por todas as estações: cada uma começa onde a outra parou
+  if (const auto a = j.find("propagandas"); a != j.end()) for (const auto &q : *a) anuncios.push_back({q.value("nome", ""), "propaganda_" + std::to_string(anuncios.size() + 1) + ".ogg"});
+  std::size_t vez = 0; const auto anuncio = [&]() -> const Anuncio * { return anuncios.empty() ? nullptr : &anuncios[vez++ % anuncios.size()]; };
   for (const auto &q : j["estacoes"]) {
     Estacao e; e.id = q.value("id", ""); e.nome = q.value("nome", "Rádio"); e.freq = q.value("freq", ""); e.genero = q.value("genero", ""); e.link = q.value("link", "");
     const auto poe = [&](const std::string &tit, const std::string &art, const std::string &arq) { Parte a{tit, art, arq, Tocador::duracao(pasta + arq), 0}; if (a.dur > 0.5f) { e.total += a.dur; e.grade.push_back(std::move(a)); } else TraceLog(LOG_WARNING, "RJ: radio: nao abri %s", arq.c_str()); };
     poe(e.nome, "vinheta", "slogan_" + e.id + ".ogg");
     if (q.value("noticias", false)) {
-      for (int k = 0; k < 6; ++k) { e.grade.push_back({k == 2 ? "Previsão do tempo" : "Notícias da hora", e.nome, "", NOTICIA, k == 2 ? 2 : 1}); e.total += NOTICIA; if (k == 3) for (const auto &m : q["faixas"]) poe(m.value("titulo", ""), m.value("artista", ""), m.value("arquivo", "")); }
-    } else { int i = 0; for (const auto &m : q["faixas"]) { poe(m.value("titulo", ""), m.value("artista", ""), m.value("arquivo", "")); if (const int n = int(q["falas"].size()); n > 0) poe("Locutor", e.nome, "fala_" + e.id + std::to_string(i % n + 1) + ".ogg"); ++i; } }
+      for (int k = 0; k < 6; ++k) { e.grade.push_back({k == 2 ? "Previsão do tempo" : "Notícias da hora", e.nome, "", NOTICIA, k == 2 ? 2 : 1}); e.total += NOTICIA; if (k == 1 || k == 4) if (const Anuncio *a = anuncio()) poe(a->nome, "propaganda", a->arquivo); if (k == 3) for (const auto &m : q["faixas"]) poe(m.value("titulo", ""), m.value("artista", ""), m.value("arquivo", "")); }
+    } else { int i = 0; for (const auto &m : q["faixas"]) { poe(m.value("titulo", ""), m.value("artista", ""), m.value("arquivo", "")); if (const int n = int(q["falas"].size()); n > 0) poe("Locutor", e.nome, "fala_" + e.id + std::to_string(i % n + 1) + ".ogg"); if (const Anuncio *a = i % 3 != 2 ? anuncio() : nullptr) poe(a->nome, "propaganda", a->arquivo); ++i; } }
     e.comeca = float(est.size()) * 61.f; if (!e.grade.empty()) est.push_back(std::move(e));
   }
   TraceLog(LOG_INFO, "RJ: radio: %d estacoes", int(est.size())); return !est.empty();
@@ -88,5 +90,5 @@ void Radio::desenhar(const Hud::Fontes &f, float W, int apertado, bool toque) co
   if (!ligada) std::snprintf(b, sizeof b, "rádio desligado"); else if (tMostra > 0 && tMostra < 4.1f && int(vol * 10.f + 0.5f) != 7) std::snprintf(b, sizeof b, "%s · volume %d", e.genero.c_str(), int(vol * 10.f + 0.5f)); else if (!q) b[0] = 0; else std::snprintf(b, sizeof b, "%s · %s", q->titulo.c_str(), q->artista.c_str());
   float s = 15; const float la = Hud::largura(f.bold, a, s); if (la > tw) s *= tw / la; Hud::texto(f.bold, a, tx + (tw - Hud::largura(f.bold, a, s)) * 0.5f, ty, s, am, false);
   s = 13; const float lb = Hud::largura(f.reg, b, s); if (lb > tw) s *= tw / lb; Hud::texto(f.reg, b, tx + (tw - Hud::largura(f.reg, b, s)) * 0.5f, ty + (estreita ? 17.f : 20.f), s, Color{226, 230, 236, 255}, false);
-  if (!toque) Hud::texto(f.reg, "R troca   B liga   , .  volume", x + w * 0.5f - Hud::largura(f.reg, "R troca   B liga   , .  volume", 11) * 0.5f, r[0].y + ALTO + 2, 11, Color{255, 255, 255, 150});
+  if (!toque && !estreita) Hud::texto(f.reg, "R troca   B liga   , .  volume", x + w * 0.5f - Hud::largura(f.reg, "R troca   B liga   , .  volume", 11) * 0.5f, r[0].y + ALTO + 2, 11, Color{255, 255, 255, 150});
 }

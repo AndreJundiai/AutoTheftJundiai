@@ -285,6 +285,36 @@ def gospel(seed, bpm, tom, prog, seis=False, forte=True):
     return f.fecha({'cama': 0.7, 'piano': 0.8, 'orgao': 0.5, 'baixo': 0.55, 'bat': 0.7, 'coro': 1.0}, {'coro': 1.2, 'piano': 0.6, 'bat': 0.3})
 
 
+def samba(seed, bpm, tom, prog, manso=False):
+    """Samba (e MPB, quando `manso`): violão na síncope, surdo no segundo tempo, tamborim e pandeiro; piano ou cavaquinho na melodia."""
+    R = np.random.RandomState(seed); f = Fita(bpm, 40, tom, MAIOR); A, B = melodia(R, f, prog, (0, 7)), melodia(R, f, prog[::-1], (3, 10))
+    for parte, nome in enumerate(FORMA):
+        cheio = nome == 'refrao'
+        for c in range(4):
+            b = (parte * 4 + c) * 16; raiz = (prog[::-1] if cheio else prog)[c % len(prog)] if nome != 'fim' or c < 3 else 0; ac = f.acorde(raiz, 0, sete=True)
+            for q in (0, 3, 6, 10, 13) if not manso else (0, 3, 7, 10):  # a mão direita do violão: baixo e acorde fora do tempo
+                for i, m in enumerate(ac): f.poe('violao', b + q, corda(m, 0.42 if not manso else 0.7, 0.45, 0.6), 0.32 if q else 0.24, i * 0.007)
+            for q, g in ((0, 0), (6, 0), (8, 4), (14, 4)): f.poe('baixo', b + q, baixo(f.grau(raiz + g, -2), 1.9 * f.p), 0.9 if q in (0, 8) else 0.55)
+            if nome == 'fim' and c == 3: continue
+            for q in range(0, 16, 1 if not manso else 2): f.poe('bat', b + q, pandeiro(), 1.0 if q % 4 == 3 else 0.45)
+            if nome != 'intro' or c > 1:
+                f.poe('bat', b + 8, bumbo(), 0.85 if not manso else 0.5); f.poe('bat', b, bumbo(), 0.32)
+                if not manso:
+                    for q in (0, 2, 5, 7, 9, 12, 14): f.poe('bat', b + q, atabaque(q % 5 != 0), 0.42 if cheio else 0.28)
+                if cheio and c == 3:
+                    for q in (10, 12, 14, 15): f.poe('bat', b + q, caixa(), 0.4)
+        b = parte * 64
+        for q, g, d in (B if cheio else A):
+            dur = max(0.2, d * f.p * 0.95)
+            if cheio:
+                f.poe('voz', b + q, coro(f.grau(g, 0), dur, 'a'));
+                if not manso: f.poe('cavaco', b + q, corda(f.grau(g, 1), 0.35, 1.0, 0.45), 0.6)
+            elif nome in ('intro', 'ponte'): f.poe('piano' if manso else 'cavaco', b + q, piano(f.grau(g, 1), dur) if manso else corda(f.grau(g, 1), max(0.3, dur), 1.0, 0.6))
+            elif nome == 'verso': f.poe('voz', b + q, coro(f.grau(g, 0), dur, 'o'), 0.75)
+            elif q < 32: f.poe('piano', b + q, piano(f.grau(g, 1), dur), 0.8)
+    return f.fecha({'violao': 0.9, 'baixo': 0.6, 'bat': 0.75, 'voz': 0.95, 'cavaco': 0.8, 'piano': 0.8}, {'voz': 0.8, 'piano': 0.5, 'cavaco': 0.4})
+
+
 def noticias():
     """Trilha de fundo do jornal da rádio: pulsa sem atrapalhar a voz."""
     f = Fita(112, 24, 57, MENOR)
@@ -300,7 +330,7 @@ def noticias():
 
 def vinheta(estilo):
     """Quatro compassos curtos para o locutor falar o nome da rádio em cima."""
-    f = Fita({'funk': 130, 'sertanejo': 104, 'rock': 138, 'gospel': 84, 'noticias': 120}[estilo], 2, {'funk': 57, 'sertanejo': 60, 'rock': 52, 'gospel': 60, 'noticias': 57}[estilo], MENOR if estilo in ('funk', 'rock', 'noticias') else MAIOR)
+    f = Fita({'funk': 130, 'sertanejo': 104, 'rock': 138, 'gospel': 84, 'samba': 100, 'noticias': 120}[estilo], 2, {'funk': 57, 'sertanejo': 60, 'rock': 52, 'gospel': 60, 'samba': 62, 'noticias': 57}[estilo], MENOR if estilo in ('funk', 'rock', 'noticias') else MAIOR)
     subida = [0, 2, 4, 7, 9, 7, 4, 7]
     for i, g in enumerate(subida):
         q = i * 2; m = f.grau(g, 0)
@@ -308,6 +338,7 @@ def vinheta(estilo):
         elif estilo == 'sertanejo': f.poe('a', q, sanfona(m, 2 * f.p)); f.poe('a', q, sanfona(f.grau(g + 2, 0), 2 * f.p), 0.8)
         elif estilo == 'rock': f.poe('a', q, guitarra((m - 12, m - 5), 2 * f.p))
         elif estilo == 'gospel': f.poe('a', q, piano(m, 4 * f.p))
+        elif estilo == 'samba': f.poe('a', q, corda(m + 12, 0.4, 1.0, 0.5)); f.poe('b', q, pandeiro(), 1.2); f.poe('b', q + 1, atabaque(i % 2 == 0), 0.5)
         else: f.poe('a', q, corda(m + 12, 0.4, 1.0, 0.6))
     for q in (0, 4, 8, 12, 16): f.poe('b', q, bumbo())
     for q in (4, 12): f.poe('b', q, caixa() if estilo != 'funk' else palma())
@@ -354,11 +385,12 @@ def locucoes(pasta):
     def diz(t, v):
         a, sr = k.create(t, voice=vozes[v], speed=1.08, lang='pt-br'); a = np.asarray(a, float).ravel(); f = np.nonzero(np.abs(a) > 0.012)[0]; a = a[max(0, f[0] - 400): f[-1] + 1200]; n = int(len(a) * SR / sr)
         a = passa(np.interp(np.arange(n) * sr / SR, np.arange(len(a)), a), 110, 9500); a = a + 0.5 * passa(a, 2500, 9500, 1); return np.tanh(a / np.sqrt((a ** 2).mean()) * 0.21) * 0.95
-    out = {}; est = json.load(open(os.path.join(SAIDA, 'estacoes.json'), encoding='utf-8'))['estacoes']; nt = json.load(open(os.path.join(SAIDA, 'noticias.json'), encoding='utf-8'))
+    out = {}; tudo = json.load(open(os.path.join(SAIDA, 'estacoes.json'), encoding='utf-8')); est = tudo['estacoes']; nt = json.load(open(os.path.join(SAIDA, 'noticias.json'), encoding='utf-8'))
     fundo = noticias()
     for e in est:
         out['slogan_' + e['id']] = lambda e=e: mistura(diz(e['slogan'], e['voz']), vinheta(e['id']), sobe=0.16)
-        for i, t in enumerate(e['falas']): out['fala_%s%d' % (e['id'], i + 1)] = lambda e=e, t=t: mistura(diz(t, e['voz']), {'funk': lambda: vinheta('funk'), 'sertanejo': lambda: sertanejo(29, 92, 59, [0, 4, 4, 0], moda=True), 'rock': lambda: vinheta('rock'), 'gospel': lambda: gospel(41, 88, 57, [0, 5, 3, 4], seis=True, forte=False)}[e['id']](), sobe=0.07)
+        for i, t in enumerate(e['falas']): out['fala_%s%d' % (e['id'], i + 1)] = lambda e=e, t=t: mistura(diz(t, e['voz']), {'funk': lambda: vinheta('funk'), 'sertanejo': lambda: sertanejo(29, 92, 59, [0, 4, 4, 0], moda=True), 'rock': lambda: vinheta('rock'), 'gospel': lambda: gospel(41, 88, 57, [0, 5, 3, 4], seis=True, forte=False), 'samba': lambda: samba(21, 74, 60, [0, 3, 1, 4], manso=True)}[e['id']](), sobe=0.07)
+    for i, a in enumerate(tudo.get('propagandas', [])): out['propaganda_%d' % (i + 1)] = lambda a=a, i=i: mistura(diz(a['texto'], a['voz']), [shopping, lambda: vinheta('samba'), lambda: vinheta('sertanejo')][i % 3](), sobe=0.09)
     todas = [('acao_' + c, t) for c, t in nt['acoes'].items()] + [('leve_%d' % (i + 1), t) for i, t in enumerate(nt['leves'])] + [('tempo_' + c, t) for c, t in nt['tempo'].items()]
     for i, (n, t) in enumerate(todas): out['noticia_' + n] = lambda t=t, i=i: mistura(diz(t, 'f' if i % 2 else 's'), fundo, dur=NOTICIA)
     ig = json.load(open(os.path.join(SAIDA, '..', 'igreja.json'), encoding='utf-8'))['falas'] # vozes do culto, sem trilha (a banda toca no jogo)
@@ -394,7 +426,8 @@ def main():
         'sertanejo1': lambda: sertanejo(5, 112, 62, [0, 4, 5, 3]), 'sertanejo2': lambda: sertanejo(17, 118, 57, [0, 3, 4, 0], seis=True), 'sertanejo3': lambda: sertanejo(29, 92, 59, [0, 4, 4, 0], moda=True),
         'rock1': lambda: rock(3, 142, 52, [0, 5, 2, 6]), 'rock2': lambda: rock(13, 118, 50, [0, 6, 5, 4]), 'rock3': lambda: rock(31, 96, 52, [0, 3, 5, 6], meio=True),
         'gospel1': lambda: gospel(7, 76, 60, [0, 4, 5, 3]), 'gospel2': lambda: gospel(19, 100, 62, [3, 4, 0, 5]), 'gospel3': lambda: gospel(41, 88, 57, [0, 5, 3, 4], seis=True, forte=False),
-        'noticias': noticias, 'shopping': shopping, **{'vinheta_' + e: (lambda e=e: vinheta(e)) for e in ('funk', 'sertanejo', 'rock', 'gospel', 'noticias')}}
+        'samba1': lambda: samba(9, 100, 62, [0, 5, 1, 4]), 'samba2': lambda: samba(21, 74, 60, [0, 3, 1, 4], manso=True), 'samba3': lambda: samba(43, 108, 57, [0, 4, 5, 3]),
+        'noticias': noticias, 'shopping': shopping, **{'vinheta_' + e: (lambda e=e: vinheta(e)) for e in ('funk', 'sertanejo', 'rock', 'gospel', 'samba', 'noticias')}}
     if pasta: obras.update(locucoes(pasta))
     import soundfile as sf
     os.makedirs(SAIDA, exist_ok=True)

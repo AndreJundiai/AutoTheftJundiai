@@ -17,8 +17,23 @@
       "slogan": "Rádio Louvor da Serra, cento e cinco vírgula um. Uma palavra de paz para o seu dia.",
       "falas": ["Que o seu caminho seja de paz. Fique com mais um louvor.", "Se o dia está pesado, respire fundo. Você não está sozinho.", "Obrigada pela sua companhia. Deus abençoe a sua casa e a sua família."],
       "faixas": [ {"titulo": "Luz da Manhã", "artista": "Coral da Serra", "arquivo": "gospel1.ogg"}, {"titulo": "Mãos Levantadas", "artista": "Ministério Raiz Forte", "arquivo": "gospel2.ogg"}, {"titulo": "Descanso", "artista": "Coral da Serra", "arquivo": "gospel3.ogg"} ] },
+    { "id": "samba", "nome": "Rádio Coreto da Praça", "freq": "92,1", "genero": "Samba e MPB", "voz": "f", "vinheta": "vinheta_samba.ogg",
+      "slogan": "Rádio Coreto da Praça, noventa e dois vírgula um. Samba, prosa e café coado.",
+      "falas": ["Arrasta a cadeira para a calçada, que a tarde está bonita na serra.", "Essa é para quem está na fila do pão, com paciência e bom humor.", "Domingo tem roda na praça. Leve o pandeiro e a boa vontade."],
+      "faixas": [ {"titulo": "Coreto Cheio", "artista": "Turma do Coador", "arquivo": "samba1.ogg"}, {"titulo": "Janela para a Serra", "artista": "Lia do Vinhedo", "arquivo": "samba2.ogg"}, {"titulo": "Fila do Pão", "artista": "Turma do Coador", "arquivo": "samba3.ogg"} ] },
     { "id": "noticias", "nome": "Rádio Jornal da Terra", "freq": "94,9", "genero": "Notícias", "voz": "f", "vinheta": "vinheta_noticias.ogg",
       "slogan": "Rádio Jornal da Terra, noventa e quatro vírgula nove. O que acontece na cidade, a gente conta.",
       "falas": [], "faixas": [ {"titulo": "Intervalo", "artista": "Jornal da Terra", "arquivo": "noticias.ogg"} ], "noticias": true }
+  ],
+  "_propagandas": "Tocam entre as músicas de todas as estações, uma depois da outra. Tudo inventado: nada de marca real.",
+  "propagandas": [
+    {"nome": "Colchões Deita e Fica", "voz": "m", "texto": "Colchões Deita e Fica! O senhor deita para experimentar e só levanta na segunda-feira. Deita e Fica: o vendedor também dorme em serviço."},
+    {"nome": "Auto Escola Devagarinho", "voz": "f", "texto": "Auto Escola Devagarinho. Nossos alunos nunca levaram multa por velocidade. Já por atrapalhar o trânsito, a gente está conversando."},
+    {"nome": "Pastelaria Vento Bom", "voz": "s", "texto": "Pastelaria Vento Bom: o maior pastel da cidade! Recheio? Procure com carinho, que ele está lá dentro."},
+    {"nome": "Academia Amanhã Eu Vou", "voz": "m", "texto": "Academia Amanhã Eu Vou! Plano anual com desconto para quem promete, jura e não aparece. Você já é quase um atleta."},
+    {"nome": "Seguros Vai Que Cai", "voz": "f", "texto": "Seguros Vai Que Cai. Cobrimos batida, enchente e até avião no telhado. Leia as letrinhas. Todas as quarenta páginas."},
+    {"nome": "Imobiliária Cantinho", "voz": "f", "texto": "Imobiliária Cantinho apresenta: apartamento compacto, com tudo à mão. Da cama você frita o ovo, abre a porta e escova os dentes."},
+    {"nome": "Adega do Nono Tonico", "voz": "s", "texto": "Adega do Nono Tonico. O vinho é da casa, a uva é da casa, e a sogra também. Beba com calma, e nunca antes de dirigir."},
+    {"nome": "Craudinho Códi", "voz": "m", "texto": "Precisa de um programa? Chame quem usa o Craudinho Códi! Faz rápido, pede desculpa bonito e ainda explica o que fez."}
   ]
 }

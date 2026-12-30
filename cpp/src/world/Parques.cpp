@@ -236,10 +236,13 @@ bool montar(const CatalogoParques &cat, const Terrain &ter, const std::vector<Ve
     const float L = std::hypot(b.x - a.x, b.y - a.y);
     if (L < 0.01f) continue;
     const float nx = -(b.y - a.y) / L * 1.3f, nz = (b.x - a.x) / L * 1.3f;
-    auto P = [&](float x, float z) { return Vector3{x, ter.height(x, z) + 0.09f, z}; };
-    const Vector3 q0 = P(a.x - nx, a.y - nz), q1 = P(a.x + nx, a.y + nz), q2 = P(b.x + nx, b.y + nz), q3 = P(b.x - nx, b.y - nz);
-    const Vector3 baixo{(q0.x + q2.x) * 0.5f, std::min(q0.y, q2.y) - 5.f, (q0.z + q2.z) * 0.5f};
-    m.quadOut(q0, q1, q2, q3, cat.pista, baixo);
+    auto P = [&](float x, float z) { return Vector3{x, ter.height(x, z) + 0.11f, z}; };
+    const int passos = std::max(1, int(std::ceil(L / 2.5f))); // pedaços curtos: num só, a pista cortava a lombada e sumia debaixo da grama
+    for (int k = 0; k < passos; ++k) {
+      const float u = float(k) / float(passos), v = float(k + 1) / float(passos), ax = a.x + (b.x - a.x) * u, az = a.y + (b.y - a.y) * u, bx = a.x + (b.x - a.x) * v, bz = a.y + (b.y - a.y) * v;
+      const Vector3 q0 = P(ax - nx, az - nz), q1 = P(ax + nx, az + nz), q2 = P(bx + nx, bz + nz), q3 = P(bx - nx, bz - nz);
+      m.quadOut(q0, q1, q2, q3, cat.pista, {(q0.x + q2.x) * 0.5f, std::min(q0.y, q2.y) - 5.f, (q0.z + q2.z) * 0.5f});
+    }
   }
   // ---- bancos (lado de dentro, virados para a pista) e postes (lado de fora) ----
   info.nBancos = 0;
