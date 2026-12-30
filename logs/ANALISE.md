@@ -1620,3 +1620,4 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Teste (`bairro_nado`):** 15 conferências com os comandos do jogador. Passou em 1280x720, 844x390 com toque, 1024x768 à noite e na versão leve.
 - **Limites:** os carros ainda andam por cima da água. Nas cidades de viagem a água tem a aparência nova, mas não dá para nadar. O desempenho em celular de verdade não foi medido.
 - **Fotos:** `coletados/rodada80-agua-antes-depois.jpg` (à esquerda, antes), `coletados/rodada80-nado.jpg` e `coletados/rodada80-nado-celular.jpg`.
+- **Bateria completa:** 95 de 95 em 1.482 s.
