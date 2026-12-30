@@ -16,7 +16,7 @@ float Treino::bola() const { return 0.5f - 0.5f * std::cos(t * PI * float(REPS) 
 void Treino::aperta() { if (!ligado() || usou || rep >= REPS) return; usou = true; boa = std::fabs(bola() - 0.78f) < verde(); pontos += boa; brilho = 0.5f; Som::golpe(boa ? 0.12f : 0.04f); }
 void Treino::update(float dt) { if (!ligado()) return; t += dt; brilho = std::max(0.f, brilho - dt); if (const int r = int(t * float(REPS) / DURA); r != rep) { rep = std::min(r, REPS); usou = false; } }
 void Treino::hud(const Hud::Fontes &f, float W, float H) const {
-  if (!ligado()) return; const float w = std::min(300.f, W * 0.46f), x = (W - w) * 0.5f, y = H * 0.16f; char c[64]; DrawRectangleRounded({x - 12, y - 30, w + 24, 88}, 0.16f, 6, Color{8, 10, 18, 200});
+  if (!ligado()) return; const float w = std::min(300.f, W * 0.46f), x = (W - w) * 0.5f, y = std::max(H * 0.2f, 134.f) /* abaixo do nome do lugar */; char c[64]; DrawRectangleRounded({x - 12, y - 30, w + 24, 88}, 0.16f, 6, Color{8, 10, 18, 200});
   std::snprintf(c, sizeof c, "%s · %d de %d", tipo ? "Pesos" : "Esteira", std::min(rep + 1, REPS), REPS); Hud::textoCentro(f.bold, c, W * 0.5f, y - 24, 16, Color{255, 204, 84, 255}); DrawRectangleRounded({x, y, w, 22}, 0.5f, 6, Color{70, 78, 96, 255});
   DrawRectangleRec({x + w * (0.78f - verde()), y, w * 2.f * verde(), 22}, Color{70, 190, 100, 255}); DrawCircleV({x + w * bola(), y + 11}, 12, brilho > 0 ? boa ? Color{160, 255, 170, 255} : Color{255, 120, 100, 255} : WHITE);
   std::snprintf(c, sizeof c, "E no verde · %d certas", pontos); Hud::textoCentro(f.reg, c, W * 0.5f, y + 32, 15, WHITE);

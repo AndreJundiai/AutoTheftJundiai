@@ -1594,3 +1594,15 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Falha na bateria completa (90 de 91) e correção:** o teste dos pênaltis marcava 0 gols. Ele mirava com um relógio próprio, um quadro atrasado em relação ao do jogo; com 3 quadros por segundo isso jogava a bola para fora. Agora ele lê a mesma mira que aparece na tela (`Lazer::ladoEm`, `alturaEm`) e exige três gols, em vez de dois. Cinco rodadas seguidas: 5 gols em todas. O jogo não mudou.
 - **Publicação 111 falhou e o site caiu por cerca de 25 minutos:** uma conta de `Lazer.cpp` virava número de precisão dupla; o compilador do Linux só aceitava calado, os do navegador e do Android recusam. Corrigido, e agora `-Werror=narrowing` faz a compilação daqui reprovar o mesmo erro. A versão 110 voltou ao ar reexecutando a última publicação boa.
 - **Causa de o site cair junto:** o GitHub Pages está configurado para publicar também a branch crua a cada envio; o jogo compilado só entra por cima no fim. O dono precisa trocar a origem para "GitHub Actions" em Settings → Pages.
+
+## Rodada 79 — 2026-12-30 — Evolução, academia, coleção, eventos de rua e regiões
+
+- **Pedido:** itens 3 e 4 da etapa 5 ("Fôlego, força, direção, moto e respeito sobem com o uso", "Academia com minijogo", "50 colecionáveis", "Eventos de rua", "Cada região com gente, carros, som e movimento próprios").
+- **Evolução (`game/Evolucao`):** cinco atributos de 0 a 100 que sobem com o uso, no aplicativo Evolução do celular. A vantagem é pequena: no máximo +10% na disparada, +35% no golpe, +6% no pneu e +10% no pagamento. Comer demais ou de menos muda a largura do corpo em até 8% e o fôlego.
+- **Academia:** esteira (fôlego) e pesos (força) nas duas academias dos shoppings; aperta E com a bolinha no verde. A partir do terceiro treino do dia rende um quinto.
+- **Coleção (`game/Colecao`):** 50 cachos dourados em 21 lugares, na calçada ou na trilha; R$ 15 cada e R$ 1.500 no fim.
+- **Eventos (`game/EventosRua`):** batida, assalto, blitz, feira (7h às 13h) e show (18h às 23h), um por vez.
+- **Regiões (`world/Regioes`):** Centro, Vila Arens, shoppings, parques, caminho da uva e serra mudam a chance de cada carro e de cada tipo de pessoa, o movimento e o som da mata. Nunca passa do limite da qualidade escolhida.
+- **Achados e corrigidos:** a Galeria Fernanda Milani não é achada no mapa (os dois cachos dela foram para a Estação e o Mercadão); faltava a plateia dos pesos e, por isso, os shoppings não abriam; avisos cobriam balões e cartões.
+- **Testes:** `bairro_evolucao`, `bairro_eventos` e `bairro_colecao`; `bairro_shopping-atividades` passou a treinar com pesos.
+- **Limite:** o teste salta de lugar em lugar. Ele não mede se achar os 50 cachos é divertido nem se a evolução é rápida demais.
