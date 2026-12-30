@@ -75,11 +75,11 @@ private:
   template <class Ok, class Vai, class Voa, class Foto> void rota(FrameInput &in, Cena &c, Ok &ok, Vai &vai, Voa &voa, Foto &fotoDe) {
     Aeroporto &a = c.aero; const Vector3 p = c.pl.position();
     switch (passo) {
-    case 0: if (t < 2.f || c.mapa.pending() > 0) break; a.liberado = 3; c.dinheiro = 5000.f; voa(Aeronaves::HELICOPTERO, {p.x, c.mapa.height(p.x, p.z) + 100.f, p.z}, 0, 10.f); vai(); break;
-    case 1: in.fwd = 0.6f; if (t < 1.f) break; ok(a.rota, "no ar, a rota para outra cidade fica livre"); in.camera = true; vai(); break;
+    case 0: if (t < 2.f || c.mapa.pending() > 0) break; a.liberado = 0; a.aula = true; c.dinheiro = 5000.f; voa(Aeronaves::HELICOPTERO, {p.x, c.mapa.height(p.x, p.z) + 100.f, p.z}, 0, 10.f); vai(); break;
+    case 1: in.fwd = 0.6f; if (t < 1.f) break; ok(a.rota, "na aula, a rota para outra cidade já fica livre"); in.camera = true; vai(); break;
     case 2: in.fwd = 0.6f; if (t < 0.3f) break; { const int k = c.tm.acharId("porto-alegre"); ok(a.listaBrasil && k >= 0, "abre a lista das cidades do Brasil"); listaOk = true; indice = k; } vai(); break;
     case 3: if (t < 0.2f) break; if (!c.pn.aberto()) break; ok(true, "confirma a rota"); escolha = 1; vai(); break;
-    case 4: if (a.viajando() && a.voo.auto_ && t > 6.f && !feito) { feito = true; ok(a.voo.tipo == Aeronaves::HELICOPTERO, "a cena é com a própria aeronave"); fotoDe("rota"); break; } if (c.tm.aqui() < 0 || c.tz.ativa() || a.viajando()) break; ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_ && a.voo.altura > 60.f, "chega voando em outra cidade"); p0 = a.voo.p; vai(); break;
+    case 4: if (a.viajando() && a.voo.auto_ && t > 6.f && !feito) { feito = true; ok(a.voo.tipo == Aeronaves::HELICOPTERO, "a cena é com a própria aeronave"); fotoDe("rota"); break; } if (c.tm.aqui() < 0 || c.tz.ativa() || a.viajando()) break; ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_ && a.voo.altura > 60.f, "chega voando em outra cidade"); ok(a.aula, "a aula continua lá");  a.aula = false; a.liberado = 3; p0 = a.voo.p; vai(); break;
     case 5: in.fwd = 1; if (t > 6.f && !feito) { feito = true; fotoDe("cidade"); break; } if (t < 10.f) break; std::printf("  andou %.0f m\n", double(Vector3Distance(p0, a.voo.p))); ok(Vector3Distance(p0, a.voo.p) > 150.f && a.voo.ativo, "e pode sobrevoar"); in.camera = true; vai(); break;
     case 6: if (t < 0.4f) break; ok(c.pn.aberto(), "de lá, a rota é para Jundiaí"); escolha = 1; vai(); break;
     case 7: if (c.tm.aqui() >= 0 || c.tz.ativa() || a.viajando()) break; ok(c.ee.estado == Estado::VOANDO && a.voo.ativo && !a.voo.auto_, "volta voando para Jundiaí"); vai(); break;

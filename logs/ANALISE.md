@@ -1636,3 +1636,11 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Fotos:** `coletados/rodada81-queda.jpg`, `coletados/rodada81-cemiterio.jpg` e `coletados/rodada81-voo-brasil.jpg`.
 - **Primeira bateria completa: 93 de 97.** (1) Defeito real: a janela da lápide tinha o mesmo número da do manobrista do shopping; pagar o manobrista não trazia o carro. (2) Defeito real: o mapa dizia "pronto" com o último bloco ainda entrando (`Streamer::pending`). (3) Teste da igreja: o personagem saía, mas um carro parado ocupava o ponto exato exigido; agora vale cruzar a porta até a calçada. (4) Teste do raspão: outra pessoa entrava na frente e era trombada de frente; o teste mede a distância do toque e tenta com outra pessoa.
 - **Segunda bateria completa: 96 de 97 em 1.221 s.** Sobrou a perseguição: uma viatura que voltava de uma batida endireitava girando quase parada (0,50 por minuto, teto 0,20). É defeito antigo, da volta à faixa, que a sorte do sorteio escondia. Agora a lataria só vira conforme o carro anda também nesse estado: 0,00. Depois desse ajuste rodaram os 21 testes de pessoas, trânsito, polícia, queda e rota, todos aprovados; os outros 76 tinham passado logo antes dele.
+
+## Rodada 82 — 2026-12-30 — Aulas de voo grátis e rota durante a aula
+
+- **Pedido:** "A 2 primeiras aulaz sao gratuitas e eu piloto e voar pelo Brasil é possivel tb".
+- **Mudou:** as duas primeiras aulas são grátis, em qualquer aeronave (`aulas_gratis` em `data/aeroporto.json`); a contagem vai no jogo salvo junto das licenças, e o salvo antigo continua abrindo. Durante a aula também dá para usar ROTA; a aula continua na outra cidade e vale o pouso lá.
+- **Texto corrigido:** a aprovação dizia "liberada para sempre", mas uma queda forte tira a aeronave.
+- **Testes:** `bairro_aeroporto` (grátis, não cobra, terceira paga, salvo lembra) e `bairro_rota` (ida em aula, volta com a própria aeronave).
+- **Foto:** `coletados/rodada82-aula-gratis.jpg`.

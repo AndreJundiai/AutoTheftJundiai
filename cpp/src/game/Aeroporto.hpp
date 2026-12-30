@@ -63,11 +63,15 @@ public:
   Vector3 vagaDoTaxi(float &yaw) const { yaw = l.yaw + PI * 0.5f; const float z = l.calcada + 2.7f, u = -1.5f; return {l.x + std::cos(l.yaw) * u + std::sin(l.yaw) * z, l.y, l.z - std::sin(l.yaw) * u + std::cos(l.yaw) * z}; }
   // salvo
   int liberado = 0 /* 1 avião, 2 helicóptero */, passagem = -1; const char *nomePassagem() const;
+  int aulas = 0, aulasGratis = 2; // aulas de voo já feitas (conta até as grátis, que são de qualquer aeronave)
+  float precoAula() const { return aulas < aulasGratis ? 0.f : pAula; }
+  /** Licenças e aulas num número só, para o jogo salvo (arquivo de antes: só licenças). */
+  int vooSalvo() const { return liberado | aulas << 4; } void abrirVoo(int q) { liberado = q & 3; aulas = std::clamp(q >> 4, 0, 99); }
   void horaDoVoo(const Vivo &v, int k, int &h, int &min) const { const int t = (int((float(v.dia) * 24.f + v.hora) * 60.f) / cada + 1 + k) * cada; h = t / 60 % 24; min = t % 60; }
   int trabalho = SEM, entregues = 0, cargas = 0, viagens = 0, avisos = 0; float pistaT = 0; bool aula = false; // avisos: invasões da pista
   bool emprestado = false; // uma missão empresta as aeronaves do hangar (o jogo diz a cada quadro)
   bool livre(int k) const { return emprestado || (liberado >> k & 1); }
-  const std::string &missaoLibera() const { return missaoAviao; } // concluída, o avião fica liberado para sempre
+  const std::string &missaoLibera() const { return missaoAviao; } // concluída, o avião fica liberado
   Choque queda; bool trocouRoupa = false, caiu = false; // o jogo lê e limpa
   bool revistado = false, carregando = false; int alvo = -1;
 private:
