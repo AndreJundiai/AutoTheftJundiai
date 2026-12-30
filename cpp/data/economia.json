@@ -3,6 +3,16 @@
   "fome": { "horas": 36, "aviso": 30, "perdaPorHora": 4, "vidaMinima": 30, "restoDoSono": 20 },
   "pena": { "estrelas": 5, "dias": 10, "diasRendido": 6, "advogado": 1500, "comAdvogado": 0.3, "comDefensor": 0.7, "horasPorSegundo": 30 },
   "passatempos": { "ficha": 4, "premio": 20 },
+  "colecao": { "premio": 15, "premioFinal": 1500, "lugares": [
+    { "id": "catedral", "n": 2 }, { "id": "solar", "n": 2 }, { "id": "polytheama", "n": 2 }, { "id": "pinacoteca", "n": 2 }, { "id": "fepasa", "n": 3 }, { "id": "argos", "n": 2 },
+    { "id": "parque-cidade", "n": 3 }, { "id": "parque-uva", "n": 3 }, { "id": "rota-vinho", "n": 3 }, { "id": "serra-japi", "n": 3 }, { "id": "jardim-botanico", "n": 3 }, { "id": "ponte-torta", "n": 2 }, { "id": "paco", "n": 2 },
+    { "id": "estacao", "n": 3 }, { "id": "mercadao", "n": 3 }, { "id": "jundiai-shopping", "n": 2 }, { "id": "maxi-shopping", "n": 2 }, { "id": "jayme-cintra", "n": 2 }, { "id": "terminal-vila-arens", "n": 2 }, { "id": "sesc", "n": 2 }, { "id": "terminal-central", "n": 2 } ] },
+  "eventos": { "cada": 150, "premioFuga": 80, "multa": 50, "limiteBlitz": 40, "pastel": 8, "gorjeta": 5, "falas": {
+    "batida": ["Você não viu a seta?", "Que seta? Estava apagada!", "Já liguei para o seguro.", "Foi só a lataria, calma.", "Minha preferencial!"],
+    "assalto": ["Socorro! Levaram minha bolsa!", "Foi aquele carro ali!", "Alguém chama a polícia!"],
+    "blitz": ["Boa tarde. Documento, por favor.", "Devagar aí na frente!", "Pode seguir. Boa viagem.", "Farol aceso, muito bem."],
+    "feira": ["Olha a uva! Uva de Jundiaí!", "Moça bonita não paga, mas também não leva!", "Três por dez, freguês!", "Esse caqui está doce?", "Pastel de queijo saindo!", "Leva mais uma bacia que eu faço desconto."],
+    "show": ["Toca aquela!", "Essa eu sei a letra!", "Que noite boa!", "Mais uma! Mais uma!", "A banda é daqui de Jundiaí mesmo."] } },
   "lazer": { "pescaPorKg": 8, "peixesPorDia": 10, "premioPenaltis": 20 },
   "conserto": 80,
   "pintura": 60,

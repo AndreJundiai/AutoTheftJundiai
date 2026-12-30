@@ -97,7 +97,7 @@ void EventosRua::update(float dt, const Quadro &q, Vivo &v, Traffic &tr, RoadGra
     if (std::fabs(q.vel) * 3.6f > limite + 4.f) { etapa = 2; const float m = std::min(multa, std::max(0.f, v.dinheiro)); v.dinheiro -= m; char b[120]; std::snprintf(b, sizeof b, "Passou correndo na blitz: multa de R$ %.0f", double(m)); v.avisar(b, 5.f); Som::apito(); v.salvar = true; }
     else if (d < 9.f) { etapa = 1; ++feitos; ++respeito; v.avisar("Policial: \"Documento em dia. Boa viagem!\"", 4.f); } }
   if (tipo == SHOW) { const float k = std::clamp(1.f - d / 85.f, 0.f, 1.f); volume += (k * k * 0.55f - volume) * std::min(1.f, dt * 2.f); som.update(dt, volume, std::clamp(d / 110.f, 0.f, 0.8f)); }
-  if ((tFala -= dt) <= 0) { tFala = 4.2f + 2.f * acaso(); const auto &F = falas[tipo]; if (n > 0 && !F.empty()) { int b = -1; const int de = int(sorte() % unsigned(n)); for (int k = 0; k < n && b < 0; ++k) { const int i = (de + k) % n; if (distancia(q.p, gente[std::size_t(i)].x, gente[std::size_t(i)].z) < 22.f && gente[std::size_t(i)].gesto != Gesto::CANTA) b = i; } if (b >= 0) { const Pessoa &p = gente[std::size_t(b)]; baloes.falar(3600 + b, F[std::size_t(sorte()) % F.size()].c_str(), p.x, p.y, p.z, 3.4f); } } }
+  if (v.avisoT <= 0 && (tFala -= dt) <= 0) { tFala = 4.2f + 2.f * acaso(); const auto &F = falas[tipo]; if (n > 0 && !F.empty()) { int b = -1; const int de = int(sorte() % unsigned(n)); for (int k = 0; k < n && b < 0; ++k) { const int i = (de + k) % n; if (distancia(q.p, gente[std::size_t(i)].x, gente[std::size_t(i)].z) < 22.f && gente[std::size_t(i)].gesto != Gesto::CANTA) b = i; } if (b >= 0) { const Pessoa &p = gente[std::size_t(b)]; baloes.falar(3600 + b, F[std::size_t(sorte()) % F.size()].c_str(), p.x, p.y, p.z, 3.4f); } } }
   const bool acabou = tipo == FEIRA ? v.hora >= 14.f || v.hora < 6.f : tipo == SHOW ? v.hora < 17.f && v.hora >= 1.f : (etapa > 0 || t > 150.f); if (d > SOME + (tipo == ASSALTO ? 60.f : 0.f) || (acabou && t > 8.f && d > 90.f)) { parar(v.phys, tr); espera = std::max(espera, cada * (0.7f + 0.6f * acaso())); }
 }
 const char *EventosRua::dica(float px, float pz) const {
@@ -107,9 +107,9 @@ const char *EventosRua::dica(float px, float pz) const {
 }
 bool EventosRua::aperta(Vivo &v) {
   const Vector3 p = v.player.position(); if (!dica(p.x, p.z)) return false; char b[120];
-  if (tipo == BATIDA) { etapa = 1; ++feitos; ++respeito; for (int k = 0; k < std::min(n, 2); ++k) gente[std::size_t(k)].gesto = Gesto::NADA; baloes.falar(3600, "Tem razão. O seguro resolve. Obrigado!", gente[0].x, gente[0].y, gente[0].z, 4.f); v.avisar("Você acalmou os dois. O guincho já vem", 4.f); tFala = 60.f; return true; }
+  if (tipo == BATIDA) { etapa = 1; ++feitos; ++respeito; for (int k = 0; k < std::min(n, 2); ++k) gente[std::size_t(k)].gesto = Gesto::NADA; baloes.falar(3600, "Tem razão. O seguro resolve. Obrigado!", gente[0].x, gente[0].y, gente[0].z, 8.f); v.avisar("Você acalmou os dois. O guincho já vem", 4.f); tFala = 60.f; return true; }
   const float custo = tipo == FEIRA ? pastel : gorjeta; if (v.dinheiro < custo) { v.avisar("Dinheiro insuficiente.", 3.f); return true; } v.dinheiro -= custo; Som::dinheiro(false); v.salvar = true; ++feitos;
-  if (tipo == FEIRA) { v.comer(35.f, 10.f); std::snprintf(b, sizeof b, "Pastel de feira quentinho: R$ %.0f", double(custo)); } else { ++respeito; etapa = 1; baloes.falar(3600, "Valeu, Jundiaí! Essa é para você!", gente[0].x, gente[0].y, gente[0].z, 4.f); std::snprintf(b, sizeof b, "A banda agradeceu a gorjeta de R$ %.0f", double(custo)); } v.avisar(b, 4.f); return true;
+  if (tipo == FEIRA) { v.comer(35.f, 10.f); std::snprintf(b, sizeof b, "Pastel de feira quentinho: R$ %.0f", double(custo)); } else { ++respeito; etapa = 1; baloes.falar(3600, "Valeu, Jundiaí! Essa é para você!", gente[0].x, gente[0].y, gente[0].z, 8.f); std::snprintf(b, sizeof b, "A banda agradeceu a gorjeta de R$ %.0f", double(custo)); } v.avisar(b, 4.f); return true;
 }
 void EventosRua::desenhar(Multidao &md, Vector3 olho) const {
   if (tipo == NENHUM) return; const Matrix m = MatrixMultiply(MatrixRotateY(rumo), MatrixTranslate(x, y, z));

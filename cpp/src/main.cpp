@@ -2610,7 +2610,7 @@ int main(int argc, char **argv) {
       if (mapa && !salas.ativa() && !naCena) depura.tela(fontes.bold, pedestres, transito, policia, procurado, cam, gUi, uiW(), uiH());
       if (salas.ativa()) salas.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       else if (shopping.dentro) shopping.gente.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
-      else if (!naCena && !falaPorCima) { eventos.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH()); (interiores.atual() ? convivio.baloes : vidaRua.baloes).desenhar(fontes.bold, cam, gUi, uiW(), uiH()); }
+      else if (!naCena && !falaPorCima) { if (toastT <= 0) /* o aviso verde e o balão caem no mesmo lugar da tela */ eventos.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH()); (interiores.atual() ? convivio.baloes : vidaRua.baloes).desenhar(fontes.bold, cam, gUi, uiW(), uiH()); }
       if (shopping.patio().ok() && !shopping.dentro && !salas.ativa()) shopping.patio().baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH()); // além dos da rua: o pátio existe o tempo todo, mesmo com o jogador longe dele
       if (temCaso && !naCena && !caderno.aberto() && !salas.ativa()) caderno.nomes(moradores, fontes, cam, gUi, uiW(), uiH());
       if (!naCena) reacao.desenhar(fontes, uiW(), uiH(), Plataforma::celular(), efeitosReduzidos);
