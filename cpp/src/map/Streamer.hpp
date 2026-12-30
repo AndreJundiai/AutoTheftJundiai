@@ -68,6 +68,8 @@ public:
   float opaca() const { return distLonge; }
   /** Distâncias de desenho derivadas da névoa (do ponto mais perto da célula à câmera): nada além da névoa opaca;
    *  árvores e postes até FRACAO_PROPS dela (lá a névoa já cobre ~85%: somem sem "estalo"). */
+  /** Está dentro de um lago ou represa? (falso fora dos blocos carregados) */
+  bool naAgua(float x, float z) const;
   /** Está debaixo da mata da serra? (falso fora dos blocos carregados) */
   bool naMata(float x, float z) const;
   /** Procura o terreno da pedreira (thread de fundo; baixa ruas, prédios e áreas dos blocos candidatos). */
@@ -161,7 +163,7 @@ private:
     std::vector<PlaceInfo> places;
     std::vector<InteriorInfo> interiores;
     std::vector<ParqueInfo> parques;
-    std::vector<LetreiroInfo> letreiros;
+    std::vector<LetreiroInfo> letreiros; std::vector<std::vector<Vector2>> lagos;
     std::vector<Vector3> luzes, troncos, arvoresMata; std::vector<Vector4> barreiras; std::vector<Solto> soltos; std::vector<std::array<float, 6>> macicos; std::vector<Horizonte::Parede> paredes;
     std::vector<PontoOnibus> pontosOnibus;
     std::vector<ShoppingInfo> shoppings;

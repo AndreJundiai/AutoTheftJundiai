@@ -3,6 +3,7 @@
   "fome": { "horas": 36, "aviso": 30, "perdaPorHora": 4, "vidaMinima": 30, "restoDoSono": 20 },
   "pena": { "estrelas": 5, "dias": 10, "diasRendido": 6, "advogado": 1500, "comAdvogado": 0.3, "comDefensor": 0.7, "horasPorSegundo": 30 },
   "passatempos": { "ficha": 4, "premio": 20 },
+  "lazer": { "pescaPorKg": 8, "peixesPorDia": 10, "premioPenaltis": 20 },
   "conserto": 80,
   "pintura": 60,
   "pecas": [

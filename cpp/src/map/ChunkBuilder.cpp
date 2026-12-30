@@ -1717,6 +1717,8 @@ void ChunkBuilder::buildAreas(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       }
       if (viagem) { float ax0 = 1e9f, ax1 = -1e9f, az0 = 1e9f, az1 = -1e9f; for (const Tri::P &p : poly) { ax0 = std::min(ax0, p.x); ax1 = std::max(ax1, p.x); az0 = std::min(az0, p.z); az1 = std::max(az1, p.z); } if (ax1 < c.x0 || ax0 > x1 || az1 < c.z0 || az0 > z1) continue; }
       if (water && !viagem) { Obra::Poly q{1e9f, 1e9f, -1e9f, -1e9f, poly}; for (const Tri::P &p : poly) { q.x0 = std::min(q.x0, p.x); q.z0 = std::min(q.z0, p.z); q.x1 = std::max(q.x1, p.x); q.z1 = std::max(q.z1, p.z); } o.lagos.push_back(std::move(q)); }
+      if (water && std::fabs(Tri::area(poly)) > 700.f) { const MVT::Value *cl = L.prop(f, "class"); const std::string k = cl && cl->kind == MVT::Value::STR ? cl->s : ""; const Obra::Poly *q = o.lagos.empty() ? nullptr : &o.lagos.back();
+        if (!viagem && q && k.find("pool") == std::string::npos && k.find("fountain") == std::string::npos && q->x1 > c.x0 && q->x0 < x1 && q->z1 > c.z0 && q->z0 < z1) { std::vector<Vector2> v; v.reserve(poly.size()); for (const Tri::P &p : poly) v.push_back({p.x, p.z}); c.lagos.push_back(std::move(v)); } }
       tris.clear();
       if (!Tri::earcut(poly, tris)) continue;
       for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {

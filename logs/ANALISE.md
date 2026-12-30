@@ -1582,3 +1582,12 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Achado e corrigido:** uma bola podia passar rente à boca da caçapa e sair da mesa.
 - **Teste (`bairro_passatempos`):** 200 partidas de truco e 12 de sinuca simuladas, ficha, prêmio, placar salvo e fotos em três telas.
 - **Limite:** o teste não mede se o Zeca é difícil demais para uma pessoa.
+
+## Rodada 78 — 2026-12-30 — Pesca no lago e pênaltis no parque
+
+- **Pedido:** os outros dois minijogos da etapa 5 ("futebol, sinuca, truco e pesca no lago").
+- **Pesca (`game/Lazer`):** na beira de qualquer lago do mapa, a pé, o botão E lança a linha. Quando a boia afunda, E puxa; segurar para trás recolhe e soltar alivia a linha. O peixe volta para a água e o clube paga pelo peso, até dez por dia (`economia.json`).
+- **Futebol:** cinco pênaltis num gol montado no gramado livre do parque. O jogo procura sozinho um lugar sem árvore, pista, rua ou água.
+- **Lagos:** o bloco do mapa agora guarda o contorno dos lagos com mais de 700 m² (piscina e fonte ficam de fora).
+- **Teste (`bairro_lazer`):** cinco cobranças no Parque da Uva e pescaria no lago do Parque da Cidade, com os mesmos comandos do jogador, em três telas.
+- **Visto e não mexido:** faixas de dois verdes piscam no gramado do parque, onde duas áreas do mapa ficam na mesma altura. Fica para a etapa gráfica.

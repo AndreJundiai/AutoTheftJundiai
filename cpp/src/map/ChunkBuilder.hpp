@@ -77,6 +77,7 @@ struct ChunkData {
   float msMontagem = 0; // tempo da montagem na thread (log)
   std::vector<PlaceInfo> places;
   std::vector<LetreiroInfo> letreiros;
+  std::vector<std::vector<Vector2>> lagos; // contorno dos lagos que tocam o bloco (sem piscina nem fonte): beira de pescar
   std::vector<Vector3> troncos;         // árvores e postes: x, raio (m), z (a câmera das conversas desvia)
   std::vector<Vector3> arvoresMata;     // árvores da serra (x, raio, z): fora de `troncos` porque são milhares e nenhuma calçada passa por elas
   std::vector<Vector4> barreiras;       // paredes, bancos, muros e abrigos em cima das calçadas: segmento x,z → x,z na altura da cintura (ai/NavCalcadas desvia)

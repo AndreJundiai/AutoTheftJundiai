@@ -127,7 +127,7 @@ void Streamer::integrar() {
     novo.places = std::move(c.places);
     novo.interiores = std::move(c.interiores);
     novo.parques = std::move(c.parques);
-    novo.letreiros = std::move(c.letreiros); novo.shoppings = std::move(c.shoppings); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.paredes = std::move(c.paredes); novo.pontosOnibus = std::move(c.pontosOnibus);
+    novo.letreiros = std::move(c.letreiros); novo.lagos = std::move(c.lagos); novo.shoppings = std::move(c.shoppings); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.paredes = std::move(c.paredes); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.mata = std::move(c.mata);
     novo.pieces = std::move(c.roadPieces);
     novo.nomesRuas = std::move(c.nomesRuas);
@@ -145,6 +145,15 @@ void Streamer::integrar() {
     break;
   }
   }
+}
+
+bool Streamer::naAgua(float x, float z) const {
+  const int cx = int(std::floor(x / ChunkData::SIZE)), cz = int(std::floor(z / ChunkData::SIZE));
+  for (const Live &l : live) if (l.cx == cx && l.cz == cz) for (const auto &p : l.lagos) {
+    bool d = false; for (std::size_t i = 0, n = p.size(), j = n - 1; i < n; j = i++) if ((p[i].y > z) != (p[j].y > z) && x < (p[j].x - p[i].x) * (z - p[i].y) / (p[j].y - p[i].y) + p[i].x) d = !d;
+    if (d) return true;
+  }
+  return false;
 }
 
 bool Streamer::naMata(float x, float z) const {
