@@ -1572,3 +1572,13 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Ambulância:** chamado, paciente, sirene e hospital. No teste: R$ 94.
 - **Lista do celular:** os trabalhos liberados vêm primeiro.
 - **Limite:** o teste salta de ponto em ponto. Ele não mede se o horário é justo para quem dirige.
+
+## Rodada 77 — 2026-12-30 — Sinuca e truco no bar
+
+- **Pedido:** minijogos da etapa 5 do roteiro ("futebol, sinuca, truco e pesca no lago"). Esta parte traz sinuca e truco.
+- **Onde:** dentro de qualquer bar, longe do balcão, o botão E abre os passatempos. Ficha e prêmio em `economia.json`; o prêmio sai uma vez por dia em cada jogo.
+- **Sinuca (`game/Sinuca`):** quatro lisas, quatro listradas e a preta. Linha de mira, força por arrasto ou por dois toques. O Zeca melhora conforme você ganha.
+- **Truco (`game/Truco`):** paulista de dois, com vira, manilhas, seis, nove, doze e mão de onze. Ele só olha as próprias cartas e a mesa, e às vezes blefa.
+- **Achado e corrigido:** uma bola podia passar rente à boca da caçapa e sair da mesa.
+- **Teste (`bairro_passatempos`):** 200 partidas de truco e 12 de sinuca simuladas, ficha, prêmio, placar salvo e fotos em três telas.
+- **Limite:** o teste não mede se o Zeca é difícil demais para uma pessoa.
