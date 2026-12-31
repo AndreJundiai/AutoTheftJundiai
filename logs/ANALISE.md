@@ -1753,4 +1753,14 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Erro meu na v125:** `Streamer::nearestRoad` devolve de propósito a faixa esquerda do trecho, e quem chama vira o carro (`+ PI`). O inspetor não virava, e tomei isso por contramão do jogo. A "correção" pôs do lado errado os carros do começo, da oficina e entregues, e deixou a moto do começo na frente do trânsito.
 - **Quem achou:** `bairro_objetos` e `roteiro_mapa_real`, no GitHub. Desfeito no jogo, corrigido no robô e explicado no comentário da função. `bairro_objetos` passou em 10 de 10 sementes.
 - **Relatório do inspetor:** `cpp/inspetor.sh` termina com "o que precisa melhorar" e "o que precisa acrescentar"; as listas ficam em `logs/INSPETOR.md`, e os itens são implementados depois de cada rodada.
-- **Em aberto:** `npcs-longo-*` ainda reprova por motorista parado atrás de viatura (limite de 80 s mantido).
+- **Em aberto:** `npcs-longo-*` ainda reprova por motorista parado atrás de viatura (limite de 80 s mantido); resolvido na Rodada 93.
+
+## Rodada 93 — 2026-12-31 — Primeiros itens das listas do inspetor
+
+- **Mão única de verdade:** o sentido vem do próprio mapa (`access_restrictions` do Overture ou `oneway`), em rodovias e ruas (`RoadPiece::unica`, `RoadGraph::Edge::unica`, sempre de a para b). O trânsito nasce e vira no sentido certo, o caminho dos carros evita a contramão (custo 8x, só usada se não houver outro jeito) e não há meia-volta nela. A pintura troca o eixo amarelo pela divisória branca. Carros estacionados e entregues saem no sentido permitido.
+- **Duas faixas na rodovia:** os mais ligeiros e a viatura com pressa usam a da esquerda, com a vaga livre; ônibus e caminhão ficam à direita.
+- **Contramão medida** (inspetor, 3 pontos de rodovia, 3 visitas em cada, só observando): 0 s em 2.842 s de carros vistos. Média na rodovia de 80 a 97 km/h. Com o robô dirigindo, 23 s em 2.232 s.
+- **Polícia na rodovia:** a viatura em perseguição corre 15% mais que o fluxo (velocidade pretendida de 120 km/h, não medida numa perseguição; antes, 61 em qualquer via). Nas ruas comuns continua a 61.
+- **Fila atrás da viatura parada:** quem vem atrás agora a contorna, como a um carro estacionado. Maior parada na semente do teste: 103, 113 e 81 s (com 1, 20 e 50 pessoas) antes; agora os três passam. Em mais 12 corridas (6 sementes com 20 e 6 com 50), de 24 a 60 s. Limite de 80 s mantido.
+- **Testes ajustados, sem mudar limites:** o robô de `roteiro_mapa_real` entra pela porta mais perto (a rua da partida é de mão única, e a do motorista ficou do outro lado; o jogo aceita as duas); `bairro_objetos` escolhe um trecho de pista vazio (o caixote chutado caía sobre o cone do caso anterior). Novo caso em `--teste-dados`: carro respeita a mão única e quem anda a pé não.
+- **Foto:** `logs/coletados/rodada93-mao-unica.jpg`.

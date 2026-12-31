@@ -43,6 +43,16 @@ void roadStyle(const std::string &cls, float &w, int &rank, bool &car) {
   w = 0; rank = 0; car = false;
 }
 
+/** Sentido da rua no mapa: 0 = duas mãos, 1 = só no sentido do desenho, -1 = só no contrário. (Overture: proibição por sentido, sem condição de veículo; OpenMapTiles: `oneway`.) */
+int maoUnica(const MVT::Layer &L, const MVT::Feature &f) {
+  if (const MVT::Value *a = L.prop(f, "access_restrictions"); a && a->kind == MVT::Value::STR) {
+    if (a->s.find(R"({"access_type":"denied","when":{"heading":"backward"}})") != std::string::npos) return 1;
+    if (a->s.find(R"({"access_type":"denied","when":{"heading":"forward"}})") != std::string::npos) return -1;
+  }
+  const MVT::Value *o = L.prop(f, "oneway");
+  return o && o->kind == MVT::Value::NUM ? (o->d > 0) - (o->d < 0) : 0;
+}
+
 /** Copia para o fim de `a` os vértices de `b` a partir do vértice `v0`. */
 void anexarDesde(MeshData &a, const MeshData &b, std::size_t v0) {
   auto poe = [v0](auto &d, const auto &o, int k) { d.insert(d.end(), o.begin() + std::ptrdiff_t(v0) * k, o.end()); };
@@ -1236,6 +1246,8 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
     const float lift = car ? 0.10f + rank * 0.015f + float(nRua++ % 7) * 0.01f : 0.04f;
     const int flag = !car ? 0 : rank >= 3 ? 2 : rank >= 1 ? 1 : 0;
     int nomeIdx = -1;
+    const int mao = car ? maoUnica(L, f) : 0;
+    const auto trecho = [&](const Vector3 &a, const Vector3 &b) { return mao < 0 ? RoadPiece{b.x, b.z, a.x, a.z, w, nomeIdx, lift, true} : RoadPiece{a.x, a.z, b.x, b.z, w, nomeIdx, lift, mao > 0}; };
     if (car) if (const MVT::Value *nv = L.prop(f, "@name"); nv && nv->kind == MVT::Value::STR && !nv->s.empty()) {
       for (std::size_t k = 0; k < c.nomesRuas.size() && nomeIdx < 0; ++k) if (c.nomesRuas[k] == nv->s) nomeIdx = int(k);
       if (nomeIdx < 0) { nomeIdx = int(c.nomesRuas.size()); c.nomesRuas.push_back(nv->s); }
@@ -1248,15 +1260,15 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
         const Vector3 &p = pts[i], &q = pts[i + 1];
         const float mx = (p.x + q.x) * 0.5f, mz = (p.z + q.z) * 0.5f;
-        if (car && std::max(p.x, q.x) >= c.x0 - 80 && std::min(p.x, q.x) < x1 + 80 && std::max(p.z, q.z) >= c.z0 - 80 && std::min(p.z, q.z) < z1 + 80) o.pistas.push_back({p.x, p.z, q.x, q.z, w, nomeIdx, lift});
+        if (car && std::max(p.x, q.x) >= c.x0 - 80 && std::min(p.x, q.x) < x1 + 80 && std::max(p.z, q.z) >= c.z0 - 80 && std::min(p.z, q.z) < z1 + 80) o.pistas.push_back(trecho(p, q));
         if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue; // cada trecho pertence a um bloco só
         const float dx = q.x - p.x, dz = q.z - p.z, len = std::sqrt(dx * dx + dz * dz);
         if (len < 0.05f) continue;
         const float ux = dx / len, uz = dz / len, nx = -uz * w * 0.5f, nz = ux * w * 0.5f;
-        if (car) c.roadPieces.push_back({p.x, p.z, q.x, q.z, w, nomeIdx, lift});
+        if (car) c.roadPieces.push_back(trecho(p, q));
         const bool zA = esqA && i == 0 && len > 16, zB = esqB && i + 2 == pts.size() && len > 16;
         if (car && rank >= 1 && rank <= 4) o.calcadas.push_back({p.x, p.z, q.x, q.z, w, flag == 2, nRua, lift, zA, zB});
-        R.mat = mat; R.param = float(flag + (zA ? 4 : 0) + (zB ? 8 : 0) + 16 * int(len));
+        R.mat = mat; R.param = float((mao && flag ? 3 : flag) + (zA ? 4 : 0) + (zB ? 8 : 0) + 16 * int(len));
         R.alpha = (unsigned char)std::min(255.f, w * 10.f);
         // emenda em ESQUADRIA com o trecho vizinho da mesma rua: as duas fitas dividem a mesma borda. (Esticar cada uma
         // por cima da outra deixava dois asfaltos na mesma altura, com faixas diferentes, "piscando" ao longe.)

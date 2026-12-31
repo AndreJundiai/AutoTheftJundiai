@@ -172,7 +172,8 @@ void main() {
       float longe = clamp(w.y * 0.6, 0.0, 1.0), zona = step(7.5, fl) * step(len - 7.4, uv.y) * step(uv.y, len - 4.6);
       if (mod(fl, 8.0) > 3.5) zona = max(zona, step(4.6, uv.y) * step(uv.y, 7.4));
       float eixo, branca = faixa(d, larg * 0.5 - 0.35, larg * 0.5 - 0.22, w.x);
-      if (flag > 1.5) { eixo = faixa(d, 0.06, 0.18, w.x); branca = max(branca, faixa(d, larg * 0.25 - 0.07, larg * 0.25 + 0.07, w.x) * mix(step(0.5, fract(uv.y / 6.0)), 0.5, longe)); }
+      if (flag > 2.5) { eixo = 0.0; branca = max(branca, faixa(d, -0.07, 0.07, w.x) * mix(step(0.5, fract(uv.y / 6.0)), 0.5, longe)); }
+      else if (flag > 1.5) { eixo = faixa(d, 0.06, 0.18, w.x); branca = max(branca, faixa(d, larg * 0.25 - 0.07, larg * 0.25 + 0.07, w.x) * mix(step(0.5, fract(uv.y / 6.0)), 0.5, longe)); }
       else eixo = faixa(d, -0.07, 0.07, w.x) * mix(step(0.45, fract(uv.y / 8.0)), 0.55, longe);
       float z = faixa(mod(uv.x, 0.9), 0.45, 0.9, w.x) * step(0.35, uv.x) * step(uv.x, larg - 0.35);
       c = mix(c, vec3(0.72, 0.54, 0.11), eixo * (1.0 - zona)); c = mix(c, vec3(0.70), mix(branca, z, zona));

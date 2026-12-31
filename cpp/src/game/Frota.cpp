@@ -57,7 +57,7 @@ bool Frota::pontoLigado(RoadGraph &g, int no, float vx, float vz, float &x, floa
     float tt; const int e = g.nearestEdge(cx, cz, tt, 60.f); if (e < 0) continue;
     const RoadGraph::Edge E = g.edges[std::size_t(e)]; const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b];
     const float px = A.x + (B.x - A.x) * tt / E.len, pz = A.z + (B.z - A.z) * tt / E.len; if (std::hypot(px - vx, pz - vz) < raio * 0.6f) continue;
-    const int n = g.astar(int(E.a), no, caminho.data(), int(caminho.size()), 3000); if (n <= 0) continue;
+    const int n = g.astar(int(E.a), no, caminho.data(), int(caminho.size()), 3000, true); if (n <= 0) continue;
     float m = a == 0.f ? 0.f : 15.f; // empate: onde foi pedido
     for (int i = 1; i < n; ++i) { const RoadGraph::Node &P = g.nodes[std::size_t(caminho[std::size_t(i)])], &Q = g.nodes[std::size_t(caminho[std::size_t(i - 1)])]; m += std::hypot(P.x - Q.x, P.z - Q.z); }
     if (m < melhor) { melhor = m; achou = true; x = px; z = pz; }

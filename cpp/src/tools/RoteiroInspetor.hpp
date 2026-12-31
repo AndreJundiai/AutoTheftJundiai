@@ -86,6 +86,7 @@ struct RoteiroInspetor {
   int resumo() const {
     std::printf("INSPETOR|paradas %d|sem lugar no mapa %d|km de carro %.2f|km a pe %.2f|minutos olhando %.1f|ruas varridas km %.1f\n", feitas, semMapa, metros / 1000, metrosPe / 1000, tOlhou / 60, varrido / 1000);
     for (int k = 0; k < 4; ++k) if (viaT[k] > 0) std::printf("VELOCIDADE|%s|media %.0f km/h|maior %.0f km/h|%.0f s de carros vistos\n", k == 0 ? "rodovia" : k == 1 ? "via expressa" : k == 2 ? "avenida" : "rua", 3.6 * viaV[k] / viaT[k], 3.6 * double(viaMax[k]), viaT[k]);
+    std::printf("MAO UNICA|%.0f s de carros vistos|%.1f s na contramao\n", unicaT, contraT);
     for (int k = 0; k < N_TIPOS; ++k) std::printf("TOTAL|%s|%d|%.1f\n", NOMES[k], vezes[k], seg[k]);
     return (ligado && !fim) || (ligado && !feitas);
   }
@@ -97,6 +98,7 @@ private:
   static constexpr std::size_t NP = std::size_t(Peds::N), NC = std::size_t(Traffic::N);
   int parte = 0, partes = 1, parada = 0, passo = 0, feitas = 0, semMapa = 0, res = 0, forcado = 0; char nome[64] = "";
   float fx = 0, fz = 0, t = 0, px = 0, pz = 0, cx = 0, cz = 0, base = 0, preso = 0, tAr = 0, tChao = 0, tRe = 0, tE = 0, rumoPe = 0, tDesvio = 0, lado = 1, quieto = 4, ultX = 0, ultZ = 0; bool apertou = false; Vehicle *carro = nullptr; Vector3 ante{}, antePe{};
+  double unicaT = 0, contraT = 0; // s de carros vistos em rua de mão única, e quantos na contramão
   double viaT[4]{}, viaV[4]{}; float viaMax[4]{};
   double metros = 0, metrosPe = 0, tOlhou = 0, varrido = 0, seg[N_TIPOS]{}; int vezes[N_TIPOS]{}, fotos[N_TIPOS]{};
   struct Visto { int tipo; float x, z; }; std::array<Visto, 512> visto{}; int nVisto = 0;
@@ -216,7 +218,7 @@ private:
     }
     for (std::size_t i = 0; i < NC; ++i) {
       if (!tr.act[i] || tr.cena[i] || std::hypot(tr.x[i] - p.x, tr.z[i] - p.z) > 90.f) { cAr[i] = cParou[i] = cJunto[i] = cPar[i] = 0; continue; }
-      if (!tr.parado[i] && !tr.cop[i] && tr.edge[i] >= 0 && std::size_t(tr.edge[i]) < g.edges.size()) { const float w = g.edges[std::size_t(tr.edge[i])].w; const int v = w >= 13 ? 0 : w >= 11.5f ? 1 : w >= 8 ? 2 : 3; viaT[v] += double(dt); viaV[v] += double(tr.speed[i] * dt); viaMax[v] = std::max(viaMax[v], tr.speed[i]); }
+      if (!tr.parado[i] && !tr.cop[i] && tr.edge[i] >= 0 && std::size_t(tr.edge[i]) < g.edges.size()) { const float w = g.edges[std::size_t(tr.edge[i])].w; const int v = w >= 13 ? 0 : w >= 11.5f ? 1 : w >= 8 ? 2 : 3; viaT[v] += double(dt); viaV[v] += double(tr.speed[i] * dt); viaMax[v] = std::max(viaMax[v], tr.speed[i]); if (g.edges[std::size_t(tr.edge[i])].unica) { unicaT += double(dt); if (tr.dir[i] < 0) contraT += double(dt); } }
       const Vector3 q{tr.x[i], tr.y[i], tr.z[i]}; const float alt = q.y - chao(g, ter, q.x, q.z);
       cAr[i] = std::fabs(alt) > 0.9f ? cAr[i] + dt : 0; if (cAr[i] > 0.7f) { std::snprintf(d, sizeof d, "%.1f m %s, tipo %d", double(std::fabs(alt)), alt > 0 ? "acima" : "abaixo", int(tr.type[i])); anotar(TRANSITO_FLUTUA, q, m, double(dt), d); }
       const float s = std::sin(tr.yaw[i]), c = std::cos(tr.yaw[i]), l = carSpec(tr.type[i]).halfL * 0.85f; const bool par = !Percepcao::livre(phys, {q.x - s * l, chao(g, ter, q.x - s * l, q.z - c * l) + 1.0f, q.z - c * l}, {q.x + s * l, chao(g, ter, q.x + s * l, q.z + c * l) + 1.0f, q.z + c * l});

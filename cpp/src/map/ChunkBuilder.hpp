@@ -29,7 +29,7 @@
 #include <vector>
 
 /** Trecho de rua de carro (malha viária do trânsito e posição dos carros). */
-struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; float piso = 0.15f; }; // piso: m do asfalto desenhado acima do relevo · nome: índice em ChunkData::nomesRuas
+struct RoadPiece { float ax, az, bx, bz, w; int nome = -1; float piso = 0.15f; bool unica = false; }; // unica: mão única, no sentido a → b (vem do mapa) · piso: m do asfalto desenhado acima do relevo · nome: índice em ChunkData::nomesRuas
 /** Lugar com nome do mapa (Overture places): Guia, táxi, NPCs e missões. `lugar` = índice no Guia ou -1. */
 struct PlaceInfo { float x, z; int lugar; std::string nome, categoria; bool interior = false; std::string real; bool naPorta = false; }; // naPorta: placa do Guia levada para a porta do prédio aberto; // nome: o da placa (fictício, map/Nomes); real: o do mapa, sem acento, só para saber o que é o lugar · interior: o prédio dele é explorável (world/Interiores)
 class Guia;

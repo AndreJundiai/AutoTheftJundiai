@@ -13,11 +13,11 @@ class Terrain;
 class RoadGraph {
 public:
   struct Node { float x, z; std::uint32_t first, count; }; // arestas em adj[first .. first+count)
-  struct Edge { std::uint32_t a, b; float len, w, piso; }; // piso: altura do asfalto desenhado acima do relevo
+  struct Edge { std::uint32_t a, b; float len, w, piso; bool unica = false; }; // unica: mão única, de a para b · piso: altura do asfalto desenhado acima do relevo
   std::vector<Node> nodes;
   std::vector<Edge> edges;
   std::vector<std::uint8_t> beco; // por aresta: faz parte de uma rua sem saída (até BECO m do fundo)
-  static constexpr float BECO = 260.f;
+  static constexpr float BECO = 260.f, CONTRAMAO = 8.f;
   std::vector<std::uint32_t> adj; // índices de aresta por nó
 
   /** Reconstrói a partir de trechos (pode alocar: chamar só em quadro de carregamento). */
@@ -41,8 +41,9 @@ public:
   /**
    * A* de `from` até `to` (nós), no máximo `maxIt` iterações. Escreve o caminho (nós) em `out` (capacidade fixa,
    * do fim para o começo) e devolve o tamanho; 0 se não achou. Sem alocação.
+   * `carro`: respeita a mão única (na contramão só se não houver outro jeito: o trecho conta CONTRAMAO vezes).
    */
-  int astar(int from, int to, int *out, int outCap, int maxIt = 6000);
+  int astar(int from, int to, int *out, int outCap, int maxIt = 6000, bool carro = false);
   std::uint32_t version = 0; // muda a cada rebuild (quem guarda índices sabe que precisa reencaixar)
 private:
   // grade espacial: células de 50 m → lista de nós

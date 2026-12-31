@@ -303,8 +303,9 @@ bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading, float
       const float L = std::sqrt(L2);
       // ponto na faixa ESQUERDA do trecho a -> b: na mão certa (Brasil), quem recebe aponta o carro para `heading` + PI
       const float rx = -dz / L, rz = dx / L, off = r.w * 0.25f;
-      pos = {qx - rx * off, 0, qz - rz * off};
-      heading = std::atan2(dx, dz); if (largura) *largura = r.w;
+      const float s = r.unica ? -1.f : 1.f; // mão única: como se o trecho fosse b -> a, para o carro sair no sentido permitido
+      pos = {qx - rx * off * s, 0, qz - rz * off * s};
+      heading = std::atan2(dx * s, dz * s); if (largura) *largura = r.w;
     }
   }
   if (found) pos.y = ter.height(pos.x, pos.z);

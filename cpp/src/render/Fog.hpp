@@ -428,8 +428,9 @@ void main() {
     refl = 0.10; brilho = 0.18; asp = 0.72 + 0.16 * vnoise(P.xz * 0.7 + 3.0);
     float a = uv.x / w, d = abs(a - 0.5);
     if (flag > 0.5) {
-      float cc, lane = 0.0;
-      if (flag > 1.5) {
+      float cc = 0.0, lane = 0.0;
+      if (flag > 2.5) lane = aas(d * w, 0.07) * aas(0.5, fract(uv.y / 6.0)); // mão única: só a divisória branca tracejada
+      else if (flag > 1.5) {
         cc = aas(abs(d * w - 0.12), 0.06);                                  // eixo amarelo duplo contínuo
         lane = aas(abs(d - 0.25) * w, 0.07) * aas(0.5, fract(uv.y / 6.0)); // divisória branca tracejada (14 cm de largura)
       } else cc = aas(d * w, 0.07) * aas(0.45, fract(uv.y / 8.0));         // eixo amarelo tracejado

@@ -55,7 +55,9 @@ struct RoteiroObjetos {
         if (bicho < 0) return;
         const auto q = std::size_t(bicho); alvo = {bi.x[q] + 1.2f, m.height(bi.x[q] + 1.2f, bi.z[q]), bi.z[q]}; rumo = 0; pl.teleport(JPH::RVec3(alvo.x, alvo.y + 0.3f, alvo.z - 14.f));
       } else {
-        float h; if (!m.nearestRoad(c.x + 6.f, c.z, alvo, h) || !m.ready(alvo.x, alvo.z)) return;
+        float h = 0; bool vaga = false; // trecho sem veículo parado na frente: o caixote chutado contra um carro quebra no primeiro chute
+        for (int q = 0; q < 12 && !vaga; ++q) vaga = m.nearestRoad(c.x + 6.f + 14.f * float(q % 2 ? -(q + 1) / 2 : q / 2), c.z, alvo, h) && m.ready(alvo.x, alvo.z) && semVeiculo(p, m, alvo, h);
+        if (!vaga) return;
         rumo = h; alvo.y = m.height(alvo.x, alvo.z); pl.teleport(JPH::RVec3(alvo.x - std::sin(rumo) * 1.15f, alvo.y + 0.1f, alvo.z - std::cos(rumo) * 1.15f));
       }
       emp0 = tr.empurroes; t = 0; feito = 0; e0 = det.total; vida = 100; proc = Wanted{}; q0 = ob.quebrados; d0 = ob.despedacados; k = -1; return;
@@ -75,7 +77,7 @@ struct RoteiroObjetos {
     }
     if ((caso == CONE && em(1.4f)) || (caso == PILHA && em(1.4f))) feito += ob.golpear(p, m, pl.position(), rumo, 3, bus);
     if (caso == TAMBOR && em(4.f)) pl.teleport(JPH::RVec3(alvo.x - std::sin(rumo) * 14.f, m.height(alvo.x - std::sin(rumo) * 14.f, alvo.z - std::cos(rumo) * 14.f) + 0.3f, alvo.z - std::cos(rumo) * 14.f)); // saiu correndo
-    if ((caso == CHUTES || caso == TAMBOR) && (em(1.4f) || em(3.f))) { if (em(3.f) && ob.solto(k)) { const Vector3 o = ob.posicao(p, k); pl.teleport(JPH::RVec3(o.x - std::sin(rumo) * 1.1f, o.y + 0.1f, o.z - std::cos(rumo) * 1.1f)); } feito += ob.golpear(p, m, pl.position(), rumo, 3, bus); }
+    if ((caso == CHUTES || caso == TAMBOR) && (em(1.4f) || em(3.f))) { if (em(3.f) && ob.solto(k)) { const Vector3 o = ob.posicao(p, k); if (caso == CHUTES) std::printf("  depois do 1º chute: caixote em %.1f %.1f, a %.1f m de onde nasceu\n", double(o.x), double(o.z), double(Vector3Distance(o, alvo))); pl.teleport(JPH::RVec3(o.x - std::sin(rumo) * 1.1f, o.y + 0.1f, o.z - std::cos(rumo) * 1.1f)); } feito += ob.golpear(p, m, pl.position(), rumo, 3, bus); }
     if (caso == RESERVA && t > 0.5f && t < 5.f) for (int i = 0; i < 2; ++i) { const float g = float(n++) * 2.4f; ob.por(p, m, n % 3 ? Mobiliario::CAIXA : Mobiliario::BARRIL, {alvo.x + std::sin(g) * 2.5f, alvo.y + 6.f, alvo.z + std::cos(g) * 2.5f}, g, bus); }
     if ((caso == DESVIA || caso == TRANSITO) && t > 0.6f && quem >= 0) { // de quanto em quanto ele anda, e se encosta no caixote
       if (caso == DESVIA && caminho <= 5.f && pe.state[std::size_t(quem)] == Peds::PARADO && outras < 3) { // parou para conversar: não mede desvio; recomeça com outra pessoa
@@ -95,7 +97,7 @@ struct RoteiroObjetos {
     pronta0 = pronta;
     if (t < (caso == TRANSITO ? 20.f : caso == DESVIA ? 14.f : boom ? 10.f : 6.f) && !(caso == TRANSITO && passou && t > 3.f)) return;
     const int que = ob.quebrados - q0, des = ob.despedacados - d0; const float anda = ob.solto(k) ? Vector3Distance(ob.posicao(p, k), alvo) : 0.f;
-    char txt[160]; std::snprintf(txt, sizeof txt, "soltos %d · despedaçados %d · andou %.1f m · corpos %d de %d · pedaços até %d de %d", que, des, double(anda), mais, Objetos::N, cacos, Objetos::CACOS);
+    char txt[160]; std::snprintf(txt, sizeof txt, "golpes %d · soltos %d · despedaçados %d · andou %.1f m · corpos %d de %d · pedaços até %d de %d", feito, que, des, double(anda), mais, Objetos::N, cacos, Objetos::CACOS);
     const float vc = std::hypot(carro.position(p).x - alvo.x, carro.position(p).z - alvo.z);
     const bool ok = caso == ALTA ? des == 1 : caso == BAIXA ? des == 0 && ob.solto(k) : caso == CONE ? feito == 1 && anda > 1.f && anda < 15.f : caso == CHUTES ? feito == 2 && des == 1
       : caso == PILHA ? feito == 1 && que >= 2 : caso == TAMBOR ? feito == 2 && det.total > e0 && proc.pendente + proc.level > 0 : caso == GENTE ? det.derrubados > der0 && Vector3Distance(carro2.position(p), pos2) > 0.4f && proc.pendente + proc.level == 0 : caso == BICHO ? det.total > e0 && bi.act[std::size_t(bicho)] : caso == CARRO ? que >= 2 && des >= 1 && vc < 60.f : caso == DESVIA ? dentro < 0.2f && caminho > 5.f && preso < 5.f : caso == TRANSITO ? passou && preso < 6.f && (anda < 0.5f || tr.empurroes > emp0) /* passou ao lado ou, sem espaço, empurrou devagar */ : mais <= Objetos::N && cacos <= Objetos::CACOS && des > 20;
@@ -106,6 +108,14 @@ struct RoteiroObjetos {
   const RoadGraph *g_ = nullptr; // ruas (para achar um trecho reto)
   int resumo() const { const bool b = bons == N_CASOS && aloc == 0; std::printf("alocacoes no sistema dentro do laco: %llu\n%s\n", (unsigned long long)aloc, b ? "APROVADO" : "REPROVADO"); return b ? 0 : 1; }
 private:
+  /** Nada na pista até 9 m à frente (nem 2 m atrás) de `a`, no rumo `h`: veículo parado ou objeto que outro caso deixou. */
+  static bool semVeiculo(Physics &p, const Streamer &m, Vector3 a, float h) {
+    const float s = std::sin(h), c = std::cos(h), x0 = a.x - s * 2.f, z0 = a.z - c * 2.f, x1 = a.x + s * 9.f, z1 = a.z + c * 9.f, y0 = m.height(x0, z0), y1 = m.height(x1, z1);
+    for (float alto : {0.35f, 0.8f}) for (float l : {-0.5f, 0.f, 0.5f}) {
+      const JPH::RRayCast raio(JPH::RVec3(x0 + c * l, y0 + alto, z0 - s * l), JPH::Vec3(x1 - x0, y1 - y0, z1 - z0)); JPH::RayCastResult r; if (p.sys.GetNarrowPhaseQuery().CastRay(raio, r)) return false;
+    }
+    return true;
+  }
   /** Rua livre à frente dele: 26 m sem trânsito (numa fila, quem encontra o caixote é o primeiro) e 34 m sem os carros que os casos anteriores largaram. */
   static bool pistaLivre(const Traffic &tr, int i, Vector3 a, Vector3 b) {
     const auto q = std::size_t(i); const float fx = std::sin(tr.yaw[q]), fz = std::cos(tr.yaw[q]);

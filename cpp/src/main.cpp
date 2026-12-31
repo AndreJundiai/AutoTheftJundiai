@@ -1275,9 +1275,10 @@ int main(int argc, char **argv) {
       if (pega && ee.estado == Estado::APE && !entrou) {
         int m = -1; for (int i = 0; i < Traffic::N && m < 0; ++i) if (transito.act[std::size_t(i)] && !transito.cop[std::size_t(i)] && transito.type[std::size_t(i)] == car.type) m = i;
         if (scriptE == 0 && m >= 0 && simT > 1.f) { const std::size_t k = std::size_t(m); player.teleport(RVec3(transito.x[k] + 1.2f, transito.y[k], transito.z[k])); in.pressE = true; scriptE = 1; }
-      } else if (ee.estado == Estado::APE && !entrou) { // anda até a porta do motorista e aperta E
+      } else if (ee.estado == Estado::APE && !entrou) { // anda até a porta da frente mais perto e aperta E
         const Vector3 p = player.position(), c = car.position(phys), r = car.right(phys);
-        const Vector3 door = {c.x + r.x * 1.6f, 0, c.z + r.z * 1.6f}, d = {door.x - p.x, 0, door.z - p.z};
+        const float ld = (p.x - c.x) * r.x + (p.z - c.z) * r.z < 0 ? -1.6f : 1.6f; // a porta do lado dele: em rua de mão única o carro pode estar com a do motorista para o outro lado
+        const Vector3 door = {c.x + r.x * ld, 0, c.z + r.z * ld}, d = {door.x - p.x, 0, door.z - p.z};
         const float L = std::sqrt(d.x * d.x + d.z * d.z);
         const float cy = std::cos(yaw), sy = std::sin(yaw); // mundo → comandos relativos à câmera
         if (L > 1.2f && simT > scriptStart) { in.fwd = -(d.x * sy + d.z * cy) / L; in.side = (d.x * cy - d.z * sy) / L; }

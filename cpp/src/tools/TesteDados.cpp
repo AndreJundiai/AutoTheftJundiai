@@ -65,6 +65,9 @@ int testeDados() {
     conf("malha viária: arestas", g.edges.size() == 12, long(g.edges.size()));
     int cam[16]; const int n = g.astar(g.nearestNode(0, 0), g.nearestNode(200, 200), cam, 16);
     conf("A*: nós no caminho curto", n == 5, n);
+    for (RoadPiece &p : r) if (p.az == 0 && p.bz == 0) p.unica = true; // a rua de cima só vai para o leste
+    g.build({&r}); const int ida = g.astar(g.nearestNode(0, 0), g.nearestNode(200, 0), cam, 16, 6000, true), volta = g.astar(g.nearestNode(200, 0), g.nearestNode(0, 0), cam, 16, 6000, true), aPe = g.astar(g.nearestNode(200, 0), g.nearestNode(0, 0), cam, 16);
+    conf("mão única: carro vai reto e volta pela rua de baixo; a pé, reto", ida == 3 && volta == 5 && aPe == 3, volta);
   }
   { // qualidade automática: desce no aparelho lento, sobe com folga, desiste se não ajuda
     auto rodar = [](Ritmo &q, float dt, float seg) { for (float t = 0; t < seg; t += dt) q.quadro(dt); };

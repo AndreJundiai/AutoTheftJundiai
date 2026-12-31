@@ -85,6 +85,7 @@ public:
   // ---- pedidos da polícia (game/Policia) ----
   int viaturas = 1; bool alerta = false, polVisto = false, chamada = false; /* vai até (polX, polZ) sem perseguir ninguém */ float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
   std::array<bool, N> chegou{}; // a viatura está no ponto da rua mais perto de (polX, polZ): os policiais descem ali
+  std::array<float, N> pista{};               // m a somar à faixa da direita: 0 ou a faixa da esquerda da rodovia de mão única
   std::array<float, N> cede{};                // m para a direita da faixa: dando passagem (viatura: negativo, pelo meio da rua)
   std::array<float, N> re{}; int res = 0;     // s dando ré depois de ficar presa · quantas vezes (teste)
   float buzinando = 0;                        // s: algum motorista preso atrás do jogador está buzinando perto

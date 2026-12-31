@@ -66,7 +66,7 @@ void Trabalhos::puxar(const Quadro &q, const RoadGraph &g, const Terrain &ter) {
 }
 
 float Trabalhos::caminho(RoadGraph &g, int no, bool grava, float passo) {
-  int via[900]; const int n = g.astar(partida, no, via, 900, 8000); if (n < 3) return 0; float m = 0, falta = passo; nPontos = grava ? 0 : nPontos;
+  int via[900]; const int n = g.astar(partida, no, via, 900, 8000, true); if (n < 3) return 0; float m = 0, falta = passo; nPontos = grava ? 0 : nPontos;
   for (int i = n - 1; i > 0; --i) {
     const auto &A = g.nodes[std::size_t(via[i])], &B = g.nodes[std::size_t(via[i - 1])]; const float L = std::hypot(B.x - A.x, B.z - A.z); float w = 0;
     for (std::uint32_t k = A.first; k < A.first + A.count; ++k) { const auto &e = g.edges[g.adj[k]]; if (int(e.a == std::uint32_t(via[i]) ? e.b : e.a) == via[i - 1]) w = std::max(w, e.w); }

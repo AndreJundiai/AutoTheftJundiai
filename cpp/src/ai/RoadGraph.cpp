@@ -24,7 +24,7 @@ void RoadGraph::build(const std::vector<const std::vector<RoadPiece> *> &pieces)
   for (const auto *list : pieces) for (const RoadPiece &p : *list) {
     const std::uint32_t a = node(p.ax, p.az), b = node(p.bx, p.bz);
     if (a == b) continue;
-    edges.push_back({a, b, std::hypot(p.bx - p.ax, p.bz - p.az), p.w, p.piso});
+    edges.push_back({a, b, std::hypot(p.bx - p.ax, p.bz - p.az), p.w, p.piso, p.unica});
   }
   // adjacência (CSR): conta, prefixo, preenche
   for (const Edge &e : edges) { ++nodes[e.a].count; ++nodes[e.b].count; }
@@ -155,7 +155,7 @@ bool RoadGraph::naCalcada(float x, float z, float maxDist, float &ox, float &oz,
   return melhor > 0.6f;
 }
 
-int RoadGraph::astar(int from, int to, int *out, int outCap, int maxIt) {
+int RoadGraph::astar(int from, int to, int *out, int outCap, int maxIt, bool carro) {
   if (from < 0 || to < 0 || nodes.empty()) return 0;
   if (++curStamp == 0) { std::fill(stamp.begin(), stamp.end(), 0); curStamp = 1; }
   heap.clear(); // capacidade já reservada no build: não aloca
@@ -178,7 +178,7 @@ int RoadGraph::astar(int from, int to, int *out, int outCap, int maxIt) {
     for (std::uint32_t k = N.first; k < N.first + N.count; ++k) {
       const Edge &e = edges[adj[k]];
       const std::uint32_t o = e.a == cur ? e.b : e.a;
-      const float g = gScore[cur] + e.len;
+      const float g = gScore[cur] + (carro && e.unica && e.b == cur ? e.len * CONTRAMAO : e.len);
       if (stamp[o] != curStamp || g < gScore[o]) {
         stamp[o] = curStamp; gScore[o] = g; cameFrom[o] = int(cur);
         if (heap.size() < heap.capacity()) { heap.push_back({g + h(o), o}); std::push_heap(heap.begin(), heap.end(), less); }
