@@ -169,18 +169,20 @@ void desenhar(const Ctx &c) {
       Hud::textoCentro(FR, final == 1 ? "A cidade é de todo mundo. Modo livre: continue explorando Jundiaí" : final == 2 ? "A empresa é sua. Modo livre: continue explorando Jundiaí" : "Modo livre: continue explorando Jundiaí", W / 2.f, 306, 16, LIGHTGRAY);
     }
   }
+  // celular: os cartões de baixo ficam entre o joystick e os botões
+  const ToqueUi::FaixaLivre fx = ToqueUi::faixaLivre(H - 230.f, H - 64.f); const float cxLivre = (fx.x0 + fx.x1) / 2.f, larLivre = fx.x1 - fx.x0;
   // cartão da direita: ligação da missão ou curiosidade do Guia
   if (temMissoes && missoes.ligacaoT > 0) {
-    const float cw = cel ? std::fmin(420.f, W * 0.42f) : 360.f, tt = cel ? 14.f : 16.f, th = Hud::quebrar(FR, missoes.ligacaoTexto(), 0, 0, cw - 32, tt, WHITE, false);
-    const float x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - (th + 44) : 118.f + desceRadio;
+    const float cw = cel ? std::fmin(420.f, larLivre) : 360.f, tt = cel ? 14.f : 16.f, th = Hud::quebrar(FR, missoes.ligacaoTexto(), 0, 0, cw - 32, tt, WHITE, false);
+    const float x = cel ? cxLivre - cw / 2 : W - cw - 18, y = cel ? H - 64 - (th + 44) : 118.f + desceRadio;
     Hud::cartao(x, y, cw, th + (cel ? 44 : 50), 210);
     Hud::texto(FB, TextFormat("Ligação · %s", missoes.ligacaoDe()), x + 16, y + 10, cel ? 15 : 18, Color{125, 230, 110, 255}, false);
     Hud::quebrar(FR, missoes.ligacaoTexto(), x + 16, y + (cel ? 32 : 36), cw - 32, tt, Color{235, 235, 235, 255});
   } else if (cardT > 0 && cardLugar >= 0) {
     const auto &Lg = guia.lugares[std::size_t(cardLugar)];
     const char *rod = TextFormat("(%d/%d lugares de Jundiaí visitados)", nVisitados, int(guia.lugares.size()));
-    const float cw = cel ? std::fmin(420.f, W * 0.42f) : 330.f, t1 = Hud::quebrar(FB, Lg.nome.c_str(), 0, 0, cw - 54, 18, WHITE, false), t2 = Hud::quebrar(FR, Lg.texto.c_str(), 0, 0, cw - 32, 15, WHITE, false);
-    const float ch = t1 + t2 + 46, x = cel ? W / 2.f - cw / 2 : W - cw - 18, y = cel ? H - 64 - ch : 118.f + desceRadio;
+    const float cw = cel ? std::fmin(420.f, larLivre) : 330.f, t1 = Hud::quebrar(FB, Lg.nome.c_str(), 0, 0, cw - 54, 18, WHITE, false), t2 = Hud::quebrar(FR, Lg.texto.c_str(), 0, 0, cw - 32, 15, WHITE, false);
+    const float ch = t1 + t2 + 46, x = cel ? cxLivre - cw / 2 : W - cw - 18, y = cel ? H - 64 - ch : 118.f + desceRadio;
     Hud::cartao(x, y, cw, ch, 215);
     DrawCircleV({x + 22, y + 20}, 6.5f, Color{226, 60, 52, 255}); Hud::tri({x + 16.5f, y + 22}, {x + 22, y + 31}, {x + 27.5f, y + 22}, Color{226, 60, 52, 255}); DrawCircleV({x + 22, y + 20}, 2.4f, WHITE);
     Hud::quebrar(FB, Lg.nome.c_str(), x + 38, y + 10, cw - 54, 18, Color{125, 230, 110, 255});
@@ -190,16 +192,17 @@ void desenhar(const Ctx &c) {
   // legenda: conversa durante a direção (embaixo, no centro)
   if (temMissoes) if (const Dialogo *d = missoes.legenda()) {
     const Fala &f = d->atual(); const char *quem = missoes.nomeDe(f.quem);
-    const float tl = cel ? 15.f : 19.f, tn = cel ? 13.f : 15.f, wl = std::fmin(W * (cel ? 0.44f : 0.5f), 640.f), hl = Hud::quebrar(FR, f.texto.c_str(), 0, 0, wl - 28, tl, WHITE, false) + tn + 16;
+    const float tl = cel ? 15.f : 19.f, tn = cel ? 13.f : 15.f, wl = cel ? std::fmin(larLivre, 480.f) : std::fmin(W * 0.5f, 640.f), xl = cel ? cxLivre : W / 2.f, hl = Hud::quebrar(FR, f.texto.c_str(), 0, 0, wl - 28, tl, WHITE, false) + tn + 16;
     const float yl = cel ? H - 64 - hl : H - 172 - hl;
-    Hud::cartao(W / 2.f - wl / 2, yl, wl, hl, 170);
-    Hud::texto(FB, quem, W / 2.f - wl / 2 + 14, yl + 7, tn, f.quem < 0 ? Color{125, 210, 255, 255} : Color{255, 212, 0, 255}, false);
-    Hud::quebrar(FR, f.texto.c_str(), W / 2.f - wl / 2 + 14, yl + 9 + tn, wl - 28, tl, RAYWHITE);
+    Hud::cartao(xl - wl / 2, yl, wl, hl, 170);
+    Hud::texto(FB, quem, xl - wl / 2 + 14, yl + 7, tn, f.quem < 0 ? Color{125, 210, 255, 255} : Color{255, 212, 0, 255}, false);
+    Hud::quebrar(FR, f.texto.c_str(), xl - wl / 2 + 14, yl + 9 + tn, wl - 28, tl, RAYWHITE);
   }
   // aviso rápido (baixo, centro)
   if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão
-    const float lw = std::fmin(W * 0.56f, Hud::largura(FB, toast, 18)), ty = c.lugarDentro ? H * (cardT > 0 || (temMissoes && missoes.ligacaoT > 0) ? 0.3f /* embaixo está o cartão */ : 0.74f) : std::fmax(H * 0.18f, yEsq + 4); // dentro de um lugar, embaixo: no alto ficam o nome dele e as falas
-    Hud::quebrar(FB, toast, W / 2.f - lw / 2, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
+    const float ty = c.lugarDentro ? H * (cardT > 0 || (temMissoes && missoes.ligacaoT > 0) ? 0.3f /* embaixo está o cartão */ : 0.74f) : std::fmax(H * 0.18f, yEsq + 4);
+    const ToqueUi::FaixaLivre ft = ToqueUi::faixaLivre(ty, ty + 48.f); const float lw = std::fmin(std::fmin(W * 0.56f, ft.x1 - ft.x0), Hud::largura(FB, toast, 18)), xt = std::fmax(ft.x0, std::fmin(W / 2.f - lw / 2, ft.x1 - lw)); // dentro de um lugar, embaixo: no alto ficam o nome dele e as falas
+    Hud::quebrar(FB, toast, xt, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
   else if (toastT > 0 && toast[0]) { const float lw = Hud::largura(FR, toast, 18) + 36; const float xt = std::fmax(W / 2.f - lw / 2, std::fmin(240.f, W - lw - 12.f)); /* janela pequena: não fica atrás do minimapa */ Hud::cartao(xt, H - 150, lw, 36, 200); Hud::texto(FR, toast, xt + 18, H - 142, 18, Color{150, 240, 130, 255}, false); }
   // diálogo com NPC / convite para falar
   if (dialogoT > 0) {

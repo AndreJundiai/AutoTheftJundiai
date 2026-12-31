@@ -24,6 +24,13 @@ BotoesToque botoes() {
   b.cel = comNotas ? Vector2{b.notas.x, b.notas.y - 2 * b.rT - 10} : b.notas; // em cima do NOTAS (ou no lugar dele): celular do personagem
   return b;
 }
+FaixaLivre faixaLivre(float y0, float y1) {
+  const BotoesToque b = botoes(); const float folga = 8.f; FaixaLivre f{folga, uiW() - folga};
+  const auto corta = [&](Vector2 c, float r) { if (c.y + r > y0 && c.y - r < y1) f.x1 = std::fmin(f.x1, c.x - r - folga); };
+  corta(b.e, b.rE); corta(b.freio, b.rM); corta(b.buzina, b.rM); corta(b.taxi, b.rM); corta(b.guia, b.rT); corta(b.camera, b.rT); corta(b.pausa, b.rT); corta(b.cel, b.rT); if (comNotas) corta(b.notas, b.rT);
+  if (y1 > uiH() - 160.f) f.x0 = 160.f + folga; // base do joystick
+  return f;
+}
 static bool dentro(Vector2 p, Vector2 c, float r) { const float dx = p.x - c.x, dy = p.y - c.y; return dx * dx + dy * dy <= (r + 6) * (r + 6); }
 /** Zona morta de um eixo, reescalada (a saída ainda vai de 0 a ±1). */
 static float eixo(float v, float zona) {

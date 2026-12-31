@@ -1702,3 +1702,12 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Não conferido:** celular de verdade; Avenida Nove de Julho por foto.
 - **Foto:** `coletados/rodada87-fachadas-roupas.jpg`.
 - **Testes aqui:** 28 dos ligados ao que mudou (27 aprovados de primeira; `bairro_briga` depois da correção dos animais, mais 18 sementes), clang sem erro. O resto fica com o GitHub.
+
+## Rodada 88 — 2026-12-31 — Site sem cair a cada envio, textos longe dos botões e peças na ladeira
+
+- **Site fora do ar:** o Pages está em "Deploy from a branch", e cada push trocava o jogo pelos arquivos do repositório até a montagem acabar (~20 min). O trabalho `manter` (`pages.yml`) recoloca a última versão boa assim que essa troca termina. A solução definitiva é mudar a fonte para "GitHub Actions" nas configurações.
+- **Celular:** a ligação ficava embaixo do ABAIXA e o aviso do alto embaixo do CELULAR. Os cartões do centro agora usam a faixa livre entre o joystick e os botões (`ToqueUi::faixaLivre`).
+- **Peça que atravessava o chão (`world/Objetos`):** numa ladeira, a peça derrubada começava com um canto enterrado e caía para debaixo do mapa. Agora sobe até a base ficar livre. Achado repetindo `bairro_objetos` com outras sementes (5 de 66).
+- **`bairro_objetos`:** o motorista medido podia ser um carro que a cidade parou para encenar um acidente; o teste troca de carro. Os limites são os mesmos. O teste passou a registrar onde e por que alguém parou.
+- **Em aberto:** a falha da v121 no GitHub (pedestre parado 8,6 s) não se repetiu aqui em mais de 60 sementes; o registro novo dirá a causa se voltar. O carro ao lado do tambor andou menos que o esperado em 1 de 30 sementes.
+- **Foto:** `coletados/rodada88-textos-e-botoes.jpg`.

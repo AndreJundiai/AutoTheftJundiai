@@ -65,7 +65,11 @@ void Objetos::soltar(Physics &p, Streamer &mapa, int k, float vel, EventBus<> &b
     if (l.Succeeded()) { JPH::MassProperties m = l.GetBody().GetShape()->GetMassProperties(); m.ScaleToMass(f.massa); l.GetBody().GetMotionProperties()->SetMassProperties(JPH::EAllowedDOFs::All, m); } }
   p.bodies().SetLinearAndAngularVelocity(v.id, Vec3::sZero(), Vec3::sZero());
   v.uso = CAIDO; v.doJogador = false; v.vida = 100; v.pavio = 0; v.estoura = false; v.vel = {}; ++quebrados; mapa.arrancar(v.x, v.z);
-  { float hw = 0.3f, hl = 0.3f, h, d; Mobiliario::colisor(Mobiliario::Peca(v.peca), hw, hl, h, d); v.raio = std::max(hw, hl); }
+  { float hw = 0.3f, hl = 0.3f, h, d; Mobiliario::colisor(Mobiliario::Peca(v.peca), hw, hl, h, d); v.raio = std::max(hw, hl);
+    // na ladeira, o canto de cima da base começa enterrado e a peça atravessaria o chão: sobe até a base ficar livre
+    const RVec3 q = p.bodies().GetPosition(v.id); const float y0 = float(q.GetY()); float sobe = 0;
+    for (int c = 0; c < 4; ++c) { const float a = c & 1 ? hw : -hw, b = c & 2 ? hl : -hl; sobe = std::max(sobe, mapa.height(v.x + v.fz * a + v.fx * b, v.z - v.fx * a + v.fz * b) + 0.03f - y0); }
+    if (sobe > 0 && sobe < 0.8f) p.bodies().SetPosition(v.id, RVec3(q.GetX(), y0 + sobe, q.GetZ()), JPH::EActivation::Activate); }
   bus.push({Ev::Quebrou, vel, float(v.peca)});
   if (f.solta >= 1.f) return;
   const float y = float(p.bodies().GetPosition(v.id).GetY());
