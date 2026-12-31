@@ -155,7 +155,7 @@ public:
   /** Espera o bloco de (px, pz) ficar pronto (tela de carregamento). */
   bool loadBlocking(float px, float pz, float timeoutS);
   /** Ponto de rua mais perto (para pôr o carro na rua). */
-  bool nearestRoad(float x, float z, Vector3 &pos, float &heading) const;
+  bool nearestRoad(float x, float z, Vector3 &pos, float &heading, float *largura = nullptr) const;
   /** Nome da rua mais perto (até 25 m) ou nullptr. O texto vive enquanto o bloco estiver carregado. */
   const char *nomeRua(float x, float z) const;
   float height(float x, float z) const { return ter.height(x, z); }

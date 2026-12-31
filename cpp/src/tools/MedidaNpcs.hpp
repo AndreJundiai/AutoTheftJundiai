@@ -73,6 +73,8 @@ struct MedidaNpcs {
     linha("viatura atravessou parede", paredeC, 6, "");
     linha("maior parada de um carro sem motivo", double(maiorParada), 80., "s");
     linha("tiros com civil ou colega na linha", tirosEmGente, 0, "");
+    if (fluxoT > 0) std::printf("  fluidez: %.1f carros à volta, %.1f km/h de média, parados %.0f%% do tempo (sinal %.0f · vez na esquina %.0f · gente %.0f · obstáculo %.0f · atrás de outro %.0f · outro %.0f), mais de 12 s parados: %.0f%%\n", fluxoT / t, 3.6 * fluxoV / fluxoT, 100 * (paradoT[0] + paradoT[1] + paradoT[2] + paradoT[3] + paradoT[4] + paradoT[5]) / fluxoT,
+      100 * paradoT[0] / fluxoT, 100 * paradoT[1] / fluxoT, 100 * paradoT[2] / fluxoT, 100 * paradoT[3] / fluxoT, 100 * paradoT[4] / fluxoT, 100 * paradoT[5] / fluxoT, 100 * longaT / fluxoT);
     std::printf("  tiros da policia: %d · trânsito: %d rés, %d retornos, %d passaram encostando (%d à vista) · memoria: %.1f MB aos 45 s, %.1f MB no fim\n", tiros, re, ret, ult, vis, rss0, rss1);
     if (cena == LONGO) linha("memoria que cresceu", rss1 - rss0, 40., "MB");
     std::printf("%s\n", fim && !ruins ? "APROVADO" : "REPROVADO");
@@ -80,6 +82,7 @@ struct MedidaNpcs {
   }
 
 private:
+  double fluxoT = 0, fluxoV = 0, longaT = 0, paradoT[6]{};
   enum Cena { MULTIDAO, TIROTEIO, PERSEGUICAO, TRAVADO, LONGO } cena = MULTIDAO;
   static double rss() {
     double r = 0;
@@ -156,6 +159,9 @@ private:
       { const float q = std::exp(-dt); giraC[i] = giraC[i] * q + std::fabs(std::remainder(tr.rumoVisto(int(i)) - ayC[i], 2 * PI)); andouC[i] = andouC[i] * q + std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]); ayC[i] = tr.rumoVisto(int(i)); // último segundo: quanto girou e quanto andou
         if (giraC[i] > 1.4f && andouC[i] < 1.2f && tr.fis[i] != Traffic::SOLTO) { ++piao; giraC[i] = 0; std::printf("  carro %d girou no lugar em (%.1f, %.1f): rumo %.2f, via %d, trecho %.1f de comprimento\n", int(i), double(tr.x[i]), double(tr.z[i]), double(tr.rumoVisto(int(i))), tr.edge[i], double(tr.t[i])); } }
       const float d = std::hypot(tr.x[i] - cam.x, tr.z[i] - cam.z); if (d > 110.f) { parou[i] = 0; continue; }
+      if (!tr.cop[i] && !tr.parado[i] && !tr.cena[i]) { // fluidez: quanto do tempo os carros à volta ficam parados, e por quê
+        fluxoT += dt; fluxoV += tr.speed[i] * dt; if (tr.speed[i] < 0.5f) { const int m = tr.vermelho[i] ? 0 : tr.cruzando[i] ? 1 : tr.esperaGente[i] > 0.05f ? 2 : tr.barrado[i] ? 3 : tr.naFrente[i] >= 0 ? 4 : 5; paradoT[m] += dt; if (parou[i] > 12.f) longaT += dt; static const bool diz = std::getenv("ATJ_FLUXO"); if (diz && m != 0 && m != 4 && std::fmod(t, 0.5f) < dt) { const int o = tr.noQue[i]; if (o >= 1000 && o < 2000 && o - 1000 < tr.nObst) { const Caixa2D &b = tr.obst[o - 1000]; std::printf("FOB %.0f %.0f %.2f %.2f %d\n", double(b.x), double(b.z), double(b.hw), double(b.hl), int(tr.type[i])); } else std::printf("FOC %d %s\n", m, o < 0 ? "livre" : o < 1000 ? "carro" : "gente"); if (parou[i] > 25.f && o >= 2000 && tr.gente) { const std::size_t g = std::size_t(o - 2000); const Peds &q = *tr.gente; std::printf("GEN %d ped %d estado %d (%.1f, %.1f) vel %.2f guiado %d\n", int(i), int(g), int(q.state[g]), double(q.x[g]), double(q.z[g]), double(q.speed[g]), int(q.guiado[g])); } std::printf("FLX %d %d %.0f %.0f %.1f %d %d %d %d\n", int(i), m, double(tr.x[i]), double(tr.z[i]), double(parou[i]), int(tr.type[i]), tr.fis[i], int(tr.manobra[i]), tr.porque[i]); } }
+      }
       if (tr.parado[i] || tr.cop[i] || tr.speed[i] > 0.5f || tr.fis[i] == Traffic::AVARIADO) parou[i] = 0; else if (parou[i] += dt; parou[i] > maiorParada) { maiorParada = parou[i]; if (maiorParada > 40.f && std::fmod(maiorParada, 10.f) < dt) std::printf("  carro %d parado ha %.0f s em (%.1f, %.1f), vermelho %d, passa %.1f, gente %.1f, imovel %.1f, via %d fis %d, na frente %d, camera a %.0f m, aos %.0f s\n", int(i), double(maiorParada), double(tr.x[i]), double(tr.z[i]), int(tr.vermelho[i]), double(tr.passa[i]), double(tr.esperaGente[i]), double(tr.imovel[i]), int(tr.edge[i]), int(tr.fis[i]), tr.naFrente[i], double(d), double(t)); }
       if (tr.cop[i] && std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]) < 3.f && std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]) > 0.01f && barra(phys, {cx[i], cy[i], cz[i]}, {tr.x[i], tr.y[i], tr.z[i]}, 0.6f)) { ++paredeC; if (paredeC <= 5) std::printf("  parede: viatura %d direto %d em (%.1f, %.1f)\n", int(i), int(tr.direto[i]), double(tr.x[i]), double(tr.z[i])); }
       const auto cx2 = [&](std::size_t k) { const CarSpec &s = carSpec(tr.type[k]); return Caixa2D{tr.x[k], tr.z[k], std::sin(tr.yaw[k]), std::cos(tr.yaw[k]), s.halfW * 0.92f, s.halfL * 0.95f}; };

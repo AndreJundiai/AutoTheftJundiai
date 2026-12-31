@@ -60,7 +60,7 @@ struct RoteiroTrabalhos {
     }
   }
   std::span<Vehicle *> frota; // os do jogador e, no fim, o de serviço (quando há)
-  Vehicle *extra() const { return frota.size() > 8 ? frota[8] : nullptr; }
+  Vehicle *extra() const { for (Vehicle *v : frota) if (deServico(v->type)) return v; return nullptr; }
   bool aquece() const { return ligado; }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }
 private:

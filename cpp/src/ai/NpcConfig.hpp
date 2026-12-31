@@ -63,6 +63,7 @@ struct AjusteTransito {
   float passagem = 0.9f, passagemDe = 45.f, meioDaRua = 1.5f; // sirene atrás ou vindo: m que os carros chegam para a direita, a partir de que distância; m que a viatura vai para o meio
   float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar (desvia; depois, dá ré)
   float cansaVez = 6.f, cansaSaida = 10.f; // s parado na esquina: depois disso não espera mais a vez, nem a saída esvaziar
+  float raspa = 0.12f, raspaMais = 0.6f, cansaRaspar = 2.f; // m que as pontas de dois carros em rumos diferentes podem se sobrepor na esquina; com s parado por isso, mais
   float insiste = 8.f, vInsiste = 1.f; // s e m/s avançando devagar entre pessoas que não saem da frente (nunca entra nelas)
   float folgaMuro = 0.25f;  // m entre o carro e um prédio do mapa que avança sobre a pista
   float empurraDe = 2.5f, vEmpurra = 2.2f; // s parado atrás de um objeto caído leve até empurrá-lo, e a que velocidade (m/s)

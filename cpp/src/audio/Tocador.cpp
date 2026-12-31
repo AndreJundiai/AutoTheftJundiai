@@ -23,7 +23,7 @@ float Tocador::duracao(const std::string &arquivo) {
 
 bool Tocador::abrir(const char *pasta, const char *arquivo, float de, bool repete) {
   char c[512]; std::snprintf(c, sizeof c, "%s%s", pasta, arquivo); fechar(); if (!IsAudioDeviceReady() || !Plataforma::existe(c)) return false;
-  SetAudioStreamBufferSizeDefault(8192); m = LoadMusicStream(c); SetAudioStreamBufferSizeDefault(1024); // folga: o arquivo só é lido uma vez por quadro
+  SetAudioStreamBufferSizeDefault(16384); m = LoadMusicStream(c); SetAudioStreamBufferSizeDefault(1024); // folga: o arquivo só é lido uma vez por quadro
   if (!IsMusicValid(m)) return false;
   m.looping = repete; for (int i = 0; i < VAGAS && vaga < 0; ++i) if (!usada[i]) { usada[i] = true; vaga = i; for (float &q : memo[i]) q = 0; corte[i] = 1.f; }
   if (vaga >= 0) AttachAudioStreamProcessor(m.stream, FILTRO[vaga]);

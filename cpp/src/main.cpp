@@ -597,7 +597,7 @@ int main(int argc, char **argv) {
     // a rua faz curva: cada carro vai para a vaga livre mais perto ATRÁS do primeiro (que aponta para −f), na pista e fora do
     // prédio; só se faltar rua atrás é que vai para a frente — lá a fila fecharia a saída dele
     bool achou = i == 0 || i >= I_MOTO || !usaMapa;
-    if (i >= I_MOTO) { const float tras = i == I_MOTO ? 4.2f : i == I_BICI ? -3.4f : 11.5f; const Vector3 c = carros[0].position(phys), f = carros[0].forward(phys); x = c.x - f.x * tras - f.z * 2.1f; z = c.z - f.z * tras + f.x * 2.1f; rumo = std::atan2(f.x, f.z); }
+    if (i >= I_MOTO) { const float tras = i == I_MOTO ? 4.2f : i == I_BICI ? -3.4f : 11.5f; const Vector3 c = carros[0].position(phys), f = carros[0].forward(phys); const float fora = !usaMapa ? 2.1f : i == I_BICI ? 1.9f : 0.f; x = c.x - f.x * tras - f.z * fora; z = c.z - f.z * tras + f.x * fora; rumo = std::atan2(f.x, f.z); }
     for (float lado7 : {7.5f, -7.5f})
       for (int k = 1; k <= 16 && !achou; ++k) {
         Vector3 rp; float rh;
@@ -607,6 +607,14 @@ int main(int argc, char **argv) {
         for (int q = 0; q < i; ++q) { const Vector3 o = carros[q].position(phys); livre &= std::hypot(o.x - rp.x, o.z - rp.z) > 6.5f; }
         if (livre) { x = rp.x; z = rp.z; rumo = rh + PI; achou = true; }
       }
+    // no meio da faixa eles prendiam o trânsito do bairro inteiro: cada um fica numa vaga do Empório ou encostado no meio-fio
+    if (usaMapa && i > 0 && i < I_MOTO && dom.pronto() && std::hypot(roadPos.x - domPose.x, roadPos.z - domPose.z) < 60.f)
+      for (int k = 0; k < Emporio::VAGAS; ++k) {
+        float vx, vz, vr, rh; Vector3 rp; dom.vaga(k, vx, vz, vr); if (mapa->nearestRoad(vx, vz, rp, rh) && std::hypot(rp.x - vx, rp.z - vz) < 8.f) continue; // rua do mapa cortando o pátio
+        bool livre = true; for (int q = 0; q < i; ++q) { const Vector3 o = carros[q].position(phys); livre &= std::hypot(o.x - vx, o.z - vz) > 2.f; }
+        if (livre) { x = vx; z = vz; rumo = vr; return; }
+      }
+    if (Vector3 rp; usaMapa && i < I_MOTO) if (float rh, w = 0; mapa->nearestRoad(x, z, rp, rh, &w)) { const float falta = std::max(0.f, w * 0.25f - carSpec(tipos[i]).halfW - 0.12f); x = rp.x + std::cos(rh) * falta; z = rp.z - std::sin(rh) * falta; rumo = rh + PI; }
   };
   for (int i = 0; i < N_CARROS; ++i) {
     float x, z, rumo; vagaDoCarro(i, roadPos, roadH, x, z, rumo);
@@ -895,6 +903,7 @@ int main(int argc, char **argv) {
       if (!la && amb.tirarDenuncia()) { procurado.impor(std::max(procurado.level, 1)); procurado.ux = p.x; procurado.uz = p.z; vivo.avisar("O morador chamou a polícia!", 5.f); }
     }
   };
+  Som::entrando();
   if (mapa) mapa->setOrcamento(Streamer::ORCAMENTO_JOGO); // daqui em diante os blocos chegam aos poucos
   // testes de comportamento: a simulação espera o mapa e as calçadas em vez de correr à frente deles (rodada repetível e sem espera cega)
   const bool semDesenho = teste && std::getenv("ATJ_SEM_DESENHO") != nullptr; const int desenhaCada = teste && std::getenv("ATJ_DESENHA_CADA") ? std::max(1, std::atoi(std::getenv("ATJ_DESENHA_CADA"))) : 1;
@@ -1180,6 +1189,7 @@ int main(int argc, char **argv) {
     } else if (testeMapa && rotConv.ligado) {
       rotConv.quadro(dt, simT, in, rig.yaw, player, interiores, convivio, procurado, *mapa);
     } else if (testeMapa && rotCasas.ligado) {
+      if (!salas.ativa()) transito.limpar(phys, player.position().x, player.position().z, 9.f); // o roteiro o larga no meio da rua: sem atropelo
       rotCasas.quadro(dt, simT, in, rig.yaw, vida, dinheiro, hora, dia, player, salas, painel, trans, portas, amb, procurado, *mapa, [&](int i) { const Vector3 a = cars[i]->position(phys), b = player.position(); return std::hypot(a.x - b.x, a.z - b.z); });
     } else if (testeMapa && rotCol.ligado) {
       rotCol.quadro(dt, simT, in, rig.yaw, player, colecao, guia, lugaresIdx, *mapa, dinheiro, regioes, transito);
@@ -2729,6 +2739,7 @@ int main(int argc, char **argv) {
     Perfil::marca(Perfil::TELA);
 
     // ---- som (só números atômicos para a thread de áudio) ----
+    Som::quadro(GetFrameTime());
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
                 menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, ee.estado == Estado::DIRIGINDO && trab.sirene() && ee.carro->type == CarType::AMBULANCIA ? 6.f : socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0 || shopping.patio().buzina > 0),
                 ee.carro ? timbreDe(ee.carro->type) : Som::Timbre{});

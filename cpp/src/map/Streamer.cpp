@@ -290,7 +290,7 @@ bool Streamer::loadBlocking(float px, float pz, float timeoutS) {
   return true;
 }
 
-bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading) const {
+bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading, float *largura) const {
   float best = 1e18f; bool found = false;
   for (const Live &l : live) for (const RoadPiece &r : l.pieces) {
     if (r.w < 6.5f) continue; // rua de verdade (não acesso de serviço)
@@ -304,7 +304,7 @@ bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading) const
       // mão direita (Brasil): desloca 1/4 da largura para a direita do sentido do trecho
       const float rx = -dz / L, rz = dx / L, off = r.w * 0.25f;
       pos = {qx - rx * off, 0, qz - rz * off};
-      heading = std::atan2(dx, dz);
+      heading = std::atan2(dx, dz); if (largura) *largura = r.w;
     }
   }
   if (found) pos.y = ter.height(pos.x, pos.z);

@@ -40,6 +40,9 @@ public:
   static constexpr int N_CORES = 11; // cores de carroceria (ai/Traffic.cpp, CORES)
   static constexpr int N = 38, MAX_POLICE = 4, PATH = 96;
   /** Quantos carros civis no máximo (celular: menos; a polícia e o alvo de missão não contam). */
+  std::array<int, N> porque{}; // quem segura cada carro (o `quem` da última conta): −2 jogador, −3 pedestre, −4 obstáculo, k carro — só para a medida
+  mutable int esbarrou = -1; // em quem o último `encostou` bateu: carro k, 1000 + obstáculo, 2000 + pedestre (medida)
+  std::array<int, N> noQue{};
   int limite = N;
   const float *frotaAqui = nullptr; // por CarType: quanto cada um aparece mais ou menos nesta região (world/Regioes)
   void init(Physics &phys);

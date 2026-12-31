@@ -105,6 +105,12 @@ if(UNIX)
 endif()
 # a textura do Nathan é JPEG; o raylib 6 vem com JPG desligado por padrão
 target_compile_definitions(raylib PRIVATE SUPPORT_FILEFORMAT_JPG=1)
+# folga do som: com os 10 ms de fábrica, qualquer quadro pesado (entrada no jogo) picotava. No navegador o som é misturado na thread da página: precisa de mais
+if(EMSCRIPTEN)
+  target_compile_definitions(raylib PRIVATE AUDIO_DEVICE_PERIOD_SIZE_IN_FRAMES=4096)
+else()
+  target_compile_definitions(raylib PRIVATE AUDIO_DEVICE_PERIOD_SIZE_IN_FRAMES=1024)
+endif()
 
 set(ATJ_SRC
   src/main.cpp

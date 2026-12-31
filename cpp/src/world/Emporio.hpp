@@ -85,6 +85,13 @@ public:
   void caixa(float &x, float &z) const { pose.mundo(7.4f, -6.7f, x, z); }
   void porta(float &x, float &z) const { pose.mundo(0, 2.5f, x, z); }
   void inicio(float &x, float &z) const { pose.mundo(-2, DomCfg::SET - 9.5f, x, z); }
+  /** Vagas dos dois estacionamentos (2 pátios × 2 fileiras de 12, costas com costas): meio da vaga, piso e rumo do carro. Da mais perto da porta para a mais longe. */
+  static constexpr int VAGAS = 96;
+  void vaga(int k, float &x, float &z, float &rumo) const {
+    const int col = k / 8, r = k % 8; const float lado = r & 1 ? -1.f : 1.f, fila = float((r >> 1) & 1), fundo = float(r >> 2);
+    const float perto = lado > 0 ? DomCfg::W / 2 : -DomCfg::W / 2 - 4; // beira do pátio junto da loja
+    pose.mundo(perto + lado * (0.06f + 2.49f * (float(col) + 0.5f)), -21.f * fundo - 2.5f - 5.f * fila, x, z); rumo = pose.h + (fila > 0 ? PI : 0.f);
+  }
   /** Lâmpadas da marquise que iluminam a calçada à noite; devolve quantas. */
   int lampadas(Vector3 *v) const { int n = 0; for (float x : {-20.f, -4.f, 4.f, 20.f}) { v[n].y = pose.y + 3.f; pose.mundo(x, 2.2f, v[n].x, v[n].z); ++n; } return n; }
   /** Giro (yaw da câmera) para o André começar olhando a fachada. */

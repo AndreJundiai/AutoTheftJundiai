@@ -315,6 +315,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if ((empurra[i] -= dt) <= 0 && travado[i] > ajuste.empurraDe && nObst > nPesados && !chase) { empurra[i] = 4.f; ++empurroes; }
     if (!encosta) for (int k = 0; k < obstaculos(i); ++k) { const Caixa2D &o = obst[k]; const float c = std::fabs(o.fx * fx + o.fz * fz); test(o.x, o.z, o.hl * c + o.hw * (1.f - c), o.hw * c + o.hl * (1.f - c) + 0.15f, -4); } // -4: não sai sozinho
     if (barrado[i] && quem == -1) quem = -4;
+    porque[i] = quem;
     if (lateral > 0 && !fixo) target = std::min(target, 4.f); // devagar, enquanto ela passa
     if (fixo) target = std::min(target, ajuste.desvio);
     if (empurra[i] > 0) target = std::min(target, ajuste.vEmpurra);
@@ -449,6 +450,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     // a carroceria nunca entra em outra: o passo que encostaria é desfeito
     barrado[i] = encostou(i, antes, encosta); // no último recurso passa por carro, nunca por gente
+    noQue[i] = barrado[i] ? esbarrou : -1;
     if (barrado[i]) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; atraso[i] = atraso0; pitch[i] = pitch0; if (edge[i] == e0) t[i] = std::min(t0, t[i]); else t[i] = 0; speed[i] = 0; }
     // corpo cinemático acompanha (o Jolt calcula a velocidade: colisão de verdade com o carro do jogador)
     phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
@@ -464,9 +466,11 @@ bool Traffic::naMinhaFrente(int i, int k) const {
 bool Traffic::encostou(int i, const Caixa2D &antes, bool soGente) const {
   const Caixa2D eu = caixa(i);
   const auto entra = [&](const Caixa2D &o, float min) { if (std::fabs(o.x - eu.x) + std::fabs(o.z - eu.z) > 18.f) return false; const float f = Caixa2D::folga(eu, o); return f < min && f < Caixa2D::folga(antes, o) - 1e-4f; }; // afastar-se de quem já está encostado pode
-  for (int k = 0; k < N; ++k) if (k != i && act[k] && !(soGente && !naMinhaFrente(i, k)) && entra(caixa(k), 0.06f)) return true;
-  if (!soGente) for (int k = 0; k < obstaculos(i); ++k) if (entra(obst[k], 0.06f)) return true;
-  if (gente && speed[i] < NPC_CONFIG.corpo.derruba) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && gente->state[k] != Peds::NALOJA && entra({gente->x[k], gente->z[k], 0, 1, 0.24f, 0.24f}, 0.02f)) return true; // devagar, para na hora; correndo, é atropelamento (ai/Peds)
+  // de lado (cruzando a esquina ou vindo na outra mão) a ponta da lataria pode raspar de leve: exigir folga ali travava os dois para sempre
+  const float deLado = imovel[i] > ajuste.cansaRaspar ? -ajuste.raspaMais : -ajuste.raspa;
+  for (int k = 0; k < N; ++k) if (k != i && act[k] && !(soGente && !naMinhaFrente(i, k)) && entra(caixa(k), !cop[i] && fis[k] == NA_FAIXA && !parado[k] && std::sin(yaw[k]) * eu.fx + std::cos(yaw[k]) * eu.fz < 0.8f ? deLado : 0.06f)) { esbarrou = k; return true; }
+  if (!soGente) for (int k = 0; k < obstaculos(i); ++k) if (entra(obst[k], 0.06f)) { esbarrou = 1000 + k; return true; }
+  if (gente && speed[i] < NPC_CONFIG.corpo.derruba) for (std::size_t k = 0; k < std::size_t(Peds::N); ++k) if (gente->act[k] && gente->state[k] != Peds::NALOJA && entra({gente->x[k], gente->z[k], 0, 1, 0.24f, 0.24f}, 0.02f)) { esbarrou = 2000 + int(k); return true; } // devagar, para na hora; correndo, é atropelamento (ai/Peds)
   return false;
 }
 

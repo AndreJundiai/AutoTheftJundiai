@@ -214,5 +214,12 @@ void fogo(float forca) { aFogo = std::fmin(1.f, forca); }
 void trovao(float forca) { aTrovao = forca; }
 void transito(float forca, float vel) { aTransito = forca; aTransVel = vel; }
 void mata(float forca) { aMata = forca; }
-void ligar(bool sim) { if (ok) SetMasterVolume(sim ? 1.f : 0.f); }
+namespace { bool quer = true; float abre = 1, esperou = 0, firme = 0; }
+void ligar(bool sim) { quer = sim; if (ok) SetMasterVolume(sim ? abre * abre : 0.f); }
+void entrando() { abre = esperou = firme = 0; ligar(quer); }
+void quadro(float dt) {
+  if (abre >= 1) return;
+  esperou += dt; firme = dt < 0.07f ? firme + dt : 0.f; // engasgo do carregamento: recomeça a contar
+  if (firme > 0.6f || esperou > 5.f) { abre = std::fmin(1.f, abre + std::fmin(dt, 0.05f) / 1.5f); if (ok) SetMasterVolume(quer ? abre * abre : 0.f); }
+}
 }

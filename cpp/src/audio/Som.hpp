@@ -57,5 +57,8 @@ void chuva(float forca);
 void trovao(float forca);
 /** Carros passando por perto: `forca` 0..1 (distância) e `vel` do mais audível, em m/s. */
 void transito(float forca, float vel);
+/** Entrou na cidade: fica mudo enquanto o carregamento engasga e abre aos poucos quando os quadros firmam (`quadro` a cada quadro). */
+void entrando();
+void quadro(float dt);
 void ligar(bool sim);
 }
