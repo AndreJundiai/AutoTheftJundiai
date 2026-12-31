@@ -10,7 +10,7 @@
 --   ir_ate      { lugar | distancia, prazo, raio, carga, a_pe }
 --                                                     chegar num lugar (Guia ou ponto de jogo) ou num ponto da rua a
 --                                                     `distancia` m; carga = dano máximo (carga frágil); a_pe = sem carro
---   comprar     { lugar, custo }                      entrar na loja a pé e pagar no caixa (tecla E)
+--   comprar     { lugar, custo, pega = ponto do balcão onde se pega antes de pagar }                      entrar na loja a pé e pagar no caixa (tecla E)
 --   esperar     { segundos }                          pausa curta (diálogo)
 --   corrida     { pontos = {lugares...}, prazo, rivais } passar por todos os pontos, em ordem; rivais = quantos carros disputam (até 4);
 --                                                     freia = o rival para de propósito antes da chegada
@@ -124,7 +124,7 @@ missoes = {
     diario = "Fiz as compras da mãe no Empório da Resenha. Ela disse que o Zé andava me procurando, com cara de quem aprontou.",
     ligacao = { de = "Mãe", texto = "André, passa no Empório da Resenha aqui na Rua do Retiro e compra pão, leite e café, por favor! Eu te espero na rua de baixo." },
     etapas = {
-      { tipo = "comprar", lugar = "caixa", custo = 30.30, da = "sacola", texto = "Entre no Empório da Resenha, pegue as compras e pague no caixa" },
+      { tipo = "comprar", lugar = "caixa", pega = "padaria", custo = 30.30, da = "sacola", texto = "Entre no Empório da Resenha, pegue as compras e pague no caixa" },
       { tipo = "falar", com = "mae", distancia = 140, tira = true, texto = "Leve a sacola até a sua mãe",
         falas = {
           { "mae", "Até que enfim, filho! Achei que tinha ido buscar o café lá na roça.", "acenar" },

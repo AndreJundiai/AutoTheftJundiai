@@ -85,6 +85,10 @@ public:
   void caixa(float &x, float &z) const { pose.mundo(7.4f, -6.7f, x, z); }
   void porta(float &x, float &z) const { pose.mundo(0, 2.5f, x, z); }
   void inicio(float &x, float &z) const { pose.mundo(-2, DomCfg::SET - 9.5f, x, z); }
+  /** Pracinha (à esquerda da entrada) e mesas da frente (à direita), em metros locais. */
+  static constexpr float PRACA_X = -29.f, PRACA_Z = 3.7f, MESA_X = 19.f, MESA_VAO = 4.2f, MESA_Z = 5.1f; static constexpr int MESAS = 4;
+  /** Balcão do pão: onde o cliente fica. */
+  void padaria(float &x, float &z) const { pose.mundo(-23.5f, -42.85f, x, z); }
   /** Vagas dos dois estacionamentos (2 pátios × 2 fileiras de 12, costas com costas): meio da vaga, piso e rumo do carro. Da mais perto da porta para a mais longe. */
   static constexpr int VAGAS = 96;
   void vaga(int k, float &x, float &z, float &rumo) const {

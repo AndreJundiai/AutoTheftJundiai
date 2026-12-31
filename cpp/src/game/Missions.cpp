@@ -130,6 +130,7 @@ bool Missions::pos(int lugar, float &x, float &z) const {
 }
 
 bool Missions::destino(float &x, float &z) const {
+  if (cur.tipo == COMPRAR && !pegou && !cur.pega.empty()) for (const Ponto &p : pontos) if (p.id == cur.pega && !std::isnan(p.x)) { x = p.x; z = p.z; return true; }
   if (cur.temPonto) { x = cur.ptX; z = cur.ptZ; return true; }
   return !cur.lugares.empty() && pos(cur.lugares[0], x, z);
 }
@@ -201,7 +202,7 @@ void Missions::lerEtapa() {
   cur.texto = str("texto"); cur.carro = str("carro"); if (cur.carro.empty()) cur.carro = str("veiculo"); // perseguir e seguir escrevem `veiculo`
   cur.prazo = num("prazo", 0); cur.raio = num("raio", 18); cur.segundos = num("segundos", 3); cur.carga = num("carga", 0);
   cur.estrelas = int(num("estrelas", 0)); cur.corridas = int(num("corridas", 1));
-  cur.distancia = num("distancia", 0); cur.custo = num("custo", 0);
+  cur.distancia = num("distancia", 0); cur.custo = num("custo", 0); cur.pega = str("pega");
   lua_getfield(L, -1, "a_pe"); cur.aPe = lua_toboolean(L, -1); lua_pop(L, 1);
   if (cur.tipo == COMPRAR && cur.raio == 18) cur.raio = 3.5f;
   auto flag = [&](const char *k) { lua_getfield(L, -1, k); const bool v = lua_toboolean(L, -1); lua_pop(L, 1); return v; };
@@ -283,7 +284,7 @@ void Missions::startEtapa(MissionCmd &cmd, EventBus<> &bus) {
   if (cur.tipo == ENTRAR) dano = 0; // a carga começa inteira quando se entra no carro
   if (cur.tipo == TAXI) corridas0 = -1;          // marca na primeira atualização
   if (cur.tipo == NADA) { concluirEtapa(cmd, bus); return; }
-  conversa.parar(); falou = false; nPegos = 0; pego.fill(false);
+  conversa.parar(); pegou = false; pagando = 0; falou = false; nPegos = 0; pego.fill(false);
   if (!cur.conversa.empty() && cur.tipo != VOO) { textoLegenda = cur.conversa; legendas.iniciar(textoLegenda, true); }
   if (cur.distancia > 0 && naRua() && pontoNaRua) cur.temPonto = pontoNaRua(pontoUd, ultX, ultZ, cur.distancia, cur.ptX, cur.ptZ);
   bus.push({Ev::MissaoEtapa, float(si)});
@@ -557,12 +558,21 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str()); break; }
     const float d = std::hypot(x - c.px, z - c.pz);
     if (c.dirigindo) { std::snprintf(objBuf, sizeof objBuf, "Saia do carro e entre na loja · %.0f m", d); break; }
+    if (pagando > 0) { // o caixa passa as compras, o jogador entrega o dinheiro e leva a sacola
+      cmd.travar = true; cmd.usouE = c.e; std::snprintf(objBuf, sizeof objBuf, "Passando as compras no caixa...");
+      if ((pagando -= dt) <= 0) { bus.push({Ev::Chegou}); concluirEtapa(cmd, bus); }
+      break;
+    }
+    if (!pegou && !cur.pega.empty()) { // primeiro, a mercadoria no balcão
+      if (d < 2.6f) { std::snprintf(objBuf, sizeof objBuf, "[E] Pegar o pão, o leite e o café"); if (c.e) { cmd.usouE = true; cmd.gesto = 1; cmd.gestoX = x; cmd.gestoZ = z; pegou = true; } }
+      else std::snprintf(objBuf, sizeof objBuf, "Pegue o pão na padaria, no fundo do Empório da Resenha · %.0f m", d);
+      break;
+    }
     if (d < cur.raio && c.dinheiro < cur.custo) std::snprintf(objBuf, sizeof objBuf, "Faltam R$ %.2f: faça uma corrida de táxi e volte", double(cur.custo - c.dinheiro));
     else if (d < cur.raio) {
       std::snprintf(objBuf, sizeof objBuf, "[E] Pagar as compras no caixa (R$ %.2f)", double(cur.custo));
       if (c.e) {
-        cmd.usouE = true; cmd.dinheiro -= cur.custo; cmd.aviso = "Comprou pão francês, leite e café";
-        bus.push({Ev::Chegou}); concluirEtapa(cmd, bus);
+        cmd.usouE = true; cmd.dinheiro -= cur.custo; cmd.aviso = "Comprou pão francês, leite e café"; cmd.gesto = 2; cmd.gestoX = x; cmd.gestoZ = z; pagando = 4.f;
       }
     } else std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m", cur.texto.c_str(), d);
     break;

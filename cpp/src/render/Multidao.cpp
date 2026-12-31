@@ -497,6 +497,12 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     rot[COXA_D] = QuaternionMultiply(qc, rot[COXA_D]); rot[COXA_D + 1] = QuaternionMultiply(qj, rot[COXA_D + 1]); rot[COXA_D + 2] = QuaternionMultiply(qj, rot[COXA_D + 2]);
     inclina = -0.22f * sobe; chute = -1;
   }
+  if (estica >= 0) { // a mão sai do corpo, chega ao balcão, para um instante e volta
+    const float u = std::min(1.f, estica), k = std::clamp(std::min(u, 1.f - u) * 3.2f, 0.f, 1.f), q = k * k * (3 - 2 * k); const Vector3 rep45 = Vector3Normalize({-1, -1, 0});
+    rot[BRACO_D] = QuaternionSlerp(rot[BRACO_D], QuaternionFromVector3ToVector3(rep45, Vector3Normalize({-0.16f, -0.52f, 0.84f})), q);
+    const Quaternion ante = QuaternionFromVector3ToVector3(rep45, Vector3Normalize({0.05f, 0.06f, 1.f})); rot[BRACO_D + 1] = QuaternionSlerp(rot[BRACO_D + 1], ante, q); rot[MAO_D] = QuaternionSlerp(rot[MAO_D], ante, q);
+    inclina += 0.16f * q; estica = -1;
+  }
   const bool pedalando = pedala >= 0;
   if (pedalando) { // cada pé segue o seu pedal: a coxa e a canela são achadas pelo triângulo quadril–joelho–tornozelo
     const Vector3 banco = ModelosCarro::banco(CarType::BICICLETA); const float inv1 = 1.f / escala[t];

@@ -24,6 +24,7 @@ public:
   int pega = NADA;          // da próxima pessoa desenhada (volta a NADA sozinho)
   float pedala = -1;        // rad: a próxima pessoa PILOTANDO está numa bicicleta com a pedivela neste giro: pernas nos pedais e sem capacete (volta a -1 sozinho)
   float chute = -1;         // 0..1: a próxima pessoa desenhada está dando um chute com a direita (volta a -1 sozinho)
+  float estica = -1;        // 0..1: a próxima pessoa estende a mão direita para pegar ou entregar algo na altura do balcão e recolhe (volta a -1 sozinho)
   float cabisbaixo = 0;     // rad: a próxima pessoa olha para baixo (oração) ou para o alto (negativo)
   bool joelhos = false;     // a próxima pessoa está ajoelhada (com o clipe PARADO)
   bool trabalhando = false; // com DUAS_MAOS ou TOCAR: os braços se mexem (varrer, dedilhar)
@@ -85,8 +86,8 @@ public:
   void desenharNoBanco(int tipo, Clipe clipe, float fase, const Matrix &base, int id = -1);
 
   // ---- controlador de animação ----
-  static constexpr int MAX_ID = 140; // as 12 últimas são dos atores do cinema (ui/Cinema)
-  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 50, ID_JOGADOR = 70, ID_LIVRE = 71 }; // quem usa quais ids
+  static constexpr int MAX_ID = 176; // de 128 a 139 são dos atores do cinema (ui/Cinema)
+  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 50, ID_JOGADOR = 70, ID_LIVRE = 71, ID_EMPORIO = 140 }; // quem usa quais ids
   static constexpr float MISTURA = 0.25f; // s: transição entre dois clipes
   /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */
   float (*chao)(void *, float, float) = nullptr; void *chaoUd = nullptr;

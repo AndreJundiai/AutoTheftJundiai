@@ -288,6 +288,26 @@ bool Emporio::build(const DomPose &p, Physics &phys, const Shader &fog, const Fo
       o.cor(x, y + 0.52f, z, 0.4f, 0.006f, 0.27f, hex(0x9aa0a6), TODAS); o.cor(x - 0.46f, y + 1.02f, z, 0.022f, 0.022f, 0.3f, VERMELHO, TODAS);
     }
     colisor(12.3f, 1.15f, 1.75f, 0.32f); }
+  // ---- pracinha: piso de pedra, canteiro com árvore, bancos de frente um para o outro e postes ----
+  { constexpr float X = PRACA_X, Z = PRACA_Z; const Color ripa = hex(0x8a5a34), ferro = hex(0x2e3236);
+    o.liso(Mat::PEDRA, X, 0.06f, Z, 5.6f, 0.05f, 2.75f, hex(0xd8cdb8), 4);
+    o.liso(Mat::PEDRA, X, 0.3f, Z, 1.15f, 0.22f, 1.15f, branco, TODAS); o.cor(X, 0.54f, Z, 1.2f, 0.03f, 1.2f, hex(0xa39c90), TODAS); o.cor(X, 0.57f, Z, 1.0f, 0.02f, 1.0f, hex(0x4a3a2a), 4); colisor(X, Z, 1.2f, 1.2f);
+    for (int k = 0; k < 4; ++k) { const float ax = k & 1 ? 0.95f : -0.95f; if (k < 2) o.folhas({X + (ax > 0 ? 0.1f : -0.95f), 0.95f, Z - 0.9f}, {1, 0, 0}, {0, 0, 1}, 0.85f, 1.8f, {0, 1, 0}, 0.3f, folha, unsigned(81 + k)); }
+    for (float l : {-1.f, 1.f}) for (float b : {-1.05f, 1.05f}) { // quatro bancos com encosto
+      const float x = X + l * 3.1f; for (int k = 0; k < 4; ++k) o.cor(x + l * (0.12f - 0.13f * float(k)) , 0.52f, Z + b, 0.05f, 0.025f, 0.85f, ripa, TODAS);
+      for (int k = 0; k < 3; ++k) o.cor(x + l * 0.27f, 0.68f + 0.14f * float(k), Z + b, 0.02f, 0.05f, 0.85f, ripa, TODAS);
+      for (float d : {-0.7f, 0.7f}) { o.cor(x - l * 0.03f, 0.3f, Z + b + d, 0.22f, 0.2f, 0.03f, ferro, TODAS); o.cor(x + l * 0.29f, 0.62f, Z + b + d, 0.02f, 0.4f, 0.03f, ferro, TODAS); }
+      colisor(x + l * 0.08f, Z + b, 0.26f, 0.85f);
+    }
+    for (float l : {-5.f, 5.f}) { o.cor(X + l, 1.6f, Z + 2.3f, 0.05f, 1.5f, 0.05f, ferro, TODAS); o.cor(X + l, 0.2f, Z + 2.3f, 0.13f, 0.12f, 0.13f, ferro, TODAS); o.liso(Mat::POSTE_LUZ, X + l, 3.25f, Z + 2.3f, 0.16f, 0.2f, 0.16f, hex(0xfff2d2), TODAS); o.cor(X + l, 3.49f, Z + 2.3f, 0.2f, 0.04f, 0.2f, ferro, TODAS); colisor(X + l, Z + 2.3f, 0.1f, 0.1f); } }
+  // ---- mesas com guarda-sol do lado direito da entrada ----
+  for (int k = 0; k < MESAS; ++k) { const float x = MESA_X + MESA_VAO * float(k), z = MESA_Z; const Color pano = k & 1 ? hex(0xf4efe2) : VERMELHO, madeira = hex(0x9a6a3c), ferro = hex(0x2e3236);
+    o.cor(x, 0.82f, z, 0.36f, 0.02f, 0.36f, madeira, TODAS); o.cor(x, 0.45f, z, 0.03f, 0.36f, 0.03f, ferro, 0x33); o.cor(x, 0.12f, z, 0.24f, 0.02f, 0.24f, ferro, TODAS); o.cor(x, 1.6f, z, 0.022f, 0.8f, 0.022f, hex(0xe8e2d4), 0x33);
+    for (float l : {-0.14f, 0.16f}) { o.cor(x + l, 0.88f, z + l * 0.6f, 0.035f, 0.045f, 0.035f, hex(0xf6f4ee), TODAS); } o.cor(x + 0.04f, 0.85f, z - 0.17f, 0.1f, 0.015f, 0.1f, hex(0xf6f4ee), TODAS); o.cor(x + 0.04f, 0.88f, z - 0.17f, 0.05f, 0.02f, 0.04f, hex(0xcf9550), TODAS); // xícaras e pão de queijo
+    for (float l : {-1.f, 1.f}) { const float cx = x + l * 0.78f; o.cor(cx, 0.52f, z, 0.2f, 0.02f, 0.2f, madeira, TODAS); o.cor(cx + l * 0.19f, 0.78f, z, 0.015f, 0.16f, 0.2f, madeira, TODAS); for (float a : {-0.17f, 0.17f}) for (float b : {-0.17f, 0.17f}) o.cor(cx + a, 0.3f, z + b, 0.015f, 0.21f, 0.015f, ferro, 0x33); }
+    { const float R = 1.25f, y0 = 2.28f, y1 = 2.62f; for (int q = 0; q < 8; ++q) { const float a0 = float(q) * PI / 4, a1 = float(q + 1) * PI / 4; const Vector3 q0 = o.W(x + std::cos(a0) * R, y0, z + std::sin(a0) * R), q1 = o.W(x + std::cos(a1) * R, y0, z + std::sin(a1) * R), topo = o.W(x, y1, z); const Color c = q & 1 ? hex(0xf4efe2) : pano;
+        const Vector2 t{(BRANCO.x + 16) / float(A), (BRANCO.y + 16) / float(A)}; mFora.triUV(q0, q1, topo, t, t, t, c); mFora.triUV(q1, q0, topo, t, t, t, c); } }
+    colisor(x, z, 0.4f, 0.4f); }
   // estacionamentos laterais
   const float lots[2] = {-W / 2 - LOT / 2 - 4, W / 2 + LOT / 2};
   for (float lx : lots) {
@@ -302,6 +322,8 @@ bool Emporio::build(const DomPose &p, Physics &phys, const Shader &fog, const Fo
     MeshData descarte; int ip = 0;
     for (float px : palmX) for (float pz : palmZ) { const Vector3 q = o.W(px, 0, pz); Cenario::palmeira({mFora, descarte}, q.x, q.y, q.z, 1.1f, 0.12f + 0.035f * float(ip++)); }
     for (std::size_t v = v0; v < mFora.uv.size() / 2; ++v) { mFora.uv[v * 2] = (BRANCO.x + 16) / A; mFora.uv[v * 2 + 1] = (BRANCO.y + 16) / A; } // esta malha usa o atlas: aponta para o branco
+    Cenario::arvore({mFora, descarte}, o.W(PRACA_X, 0, PRACA_Z).x, pose.y + 0.5f, o.W(PRACA_X, 0, PRACA_Z).z, 0.62f, 0.35f, true);
+    for (std::size_t v = v0; v < mFora.uv.size() / 2; ++v) { mFora.uv[v * 2] = (BRANCO.x + 16) / A; mFora.uv[v * 2 + 1] = (BRANCO.y + 16) / A; }
     mFora.mat = mat0; mFora.param = param0; }
   // paredes como colisão (frente com o vão da porta)
   const float t2 = T / 2;
@@ -337,6 +359,10 @@ bool Emporio::build(const DomPose &p, Physics &phys, const Shader &fog, const Fo
   // padaria, açougue e geladeiras de bebidas
   o.cor(-26, 0.55f, -44, 8, 0.55f, 0.6f, hex(0xf4f4f2)); o.cor(14, 0.55f, -46, 8, 0.55f, 0.6f, hex(0xf4f4f2));
   colisor(-26, -44, 8, 0.6f); colisor(14, -46, 8, 0.6f);
+  { const Color crosta[4] = {hex(0xcf9448), hex(0xb87a36), hex(0xdcaa62), hex(0xa86a30)}; unsigned r = 31; // pães: cestos no balcão e estante atrás do padeiro
+    for (float x = -33; x <= -19.5f; x += 1.5f) { if (std::fabs(x + 23.5f) < 0.7f) continue; o.cor(x, 1.16f, -44, 0.55f, 0.06f, 0.4f, hex(0x9a7444), TODAS); for (int i = 0; i < 14; ++i) o.cor(x + (rf(r) - 0.5f) * 0.9f, 1.24f + rf(r) * 0.1f, -44 + (rf(r) - 0.5f) * 0.6f, 0.05f, 0.045f, 0.11f, crosta[i & 3], TODAS); }
+    o.cor(-26, 1.2f, -D + 0.75f, 8, 1.2f, 0.06f, hex(0x7a5532), TODAS); for (int n = 0; n < 4; ++n) { const float y = 0.5f + 0.5f * float(n); o.cor(-26, y, -D + 1.05f, 8, 0.02f, 0.28f, hex(0x9a7444), TODAS); for (float x = -33.6f; x < -18.4f; x += 0.42f) o.cor(x, y + 0.09f, -D + 1.05f, 0.13f, 0.07f + 0.02f * rf(r), 0.2f, crosta[(int(x * 10) + n) & 3], TODAS); }
+    colisor(-26, -D + 0.95f, 8, 0.35f); }
   o.cor(19, 1.2f, -D + 1.1f, 15, 1.2f, 0.45f, hex(0x9cc8e6));
   for (float x = 4.5f; x < 34; x += 2.5f) o.cor(x, 1.2f, -D + 1.54f, 0.04f, 1.2f, 0.02f, hex(0x5c6b78), 16);
   colisor(19, -D + 1.1f, 15, 0.45f);

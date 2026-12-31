@@ -183,6 +183,7 @@ set(ATJ_SRC
   src/game/Interiores.cpp
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp
+  src/game/EmporioVivo.cpp
   src/game/Socorro.cpp
   src/game/Fofoca.cpp
   src/game/Moradores.cpp

@@ -46,6 +46,8 @@ struct MissionCmd {
   bool removerTodos = false;
   int traz = -1;               // CarType de um veículo do jogador para estacionar perto dele
   bool usouE = false;          // a missão usou o E deste quadro (não entra em carro nem fala com NPC)
+  float gestoX = 0, gestoZ = 0; // onde fica o balcão desse gesto
+  int gesto = 0;               // 1 pegar no balcão, 2 pagar: começa neste quadro (o jogador estende a mão)
   bool travar = false;         // conversa com cena: o jogador fica parado
   const char *aviso = nullptr; // texto curto para o HUD (ex.: compra paga)
 };
@@ -143,7 +145,9 @@ public:
   const char *ligacaoDe() const { return ligDe.c_str(); }
   const char *ligacaoTexto() const { return ligTx.c_str(); }
   float ligacaoT = 0;              // segundos restantes da caixa de ligação
-  bool marcador(float &x, float &z) const; // destino atual (GPS)
+  bool marcador(float &x, float &z) const;
+  /** Já pegou a mercadoria no balcão e ainda não terminou de pagar? */
+  bool comMercadoria() const { return iniciada && cur.tipo == COMPRAR && pegou; }
   bool terminou() const { return fim; }
   static constexpr float TELA_FINAL_S = 40.f;
   bool telaFinal() const { return fim && telaFinalT > 0; } // os números da partida, por um tempo; depois a tela fica livre
@@ -169,6 +173,7 @@ private:
   struct Etapa {
     Tipo tipo = NADA; std::string texto, carro; std::vector<int> lugares; float prazo = 0, raio = 18, segundos = 0, carga = 0;
     int estrelas = 0, corridas = 0; std::vector<std::string> opcoes;
+    std::string pega; // comprar: ponto do balcão onde se pega a mercadoria antes de ir ao caixa
     float distancia = 0, custo = 0; bool aPe = false;   // ponto a N m pela rua · preço da compra · só a pé
     bool temPonto = false; float ptX = 0, ptZ = 0;      // ponto sorteado na rua (distancia)
     bool fixo = false; float rumo = 0;                  // falar/coletar: posição final já achada na calçada
@@ -224,6 +229,7 @@ private:
   std::vector<std::string> ids, antigos;
   Dialogo conversa, legendas;
   std::vector<Fala> textoLegenda; // cópia: a legenda continua mesmo se a etapa acabar antes
+  bool pegou = false; float pagando = 0; // comprar: já pegou no balcão · s que faltam da cena do caixa
   bool falou = false;
   float encX = 0, encZ = 0, encRumo = 0; // último encontro (etapa seguinte com `aqui = true`)
   int passageiro = -1;

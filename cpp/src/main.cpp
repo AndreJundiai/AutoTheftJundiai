@@ -147,6 +147,7 @@
 #include "game/Evolucao.hpp"
 #include "game/Lazer.hpp"
 #include "game/ParqueVivo.hpp"
+#include "game/EmporioVivo.hpp"
 #include "game/Socorro.hpp"
 #include "tools/RoteiroAtropelo.hpp"
 #include "tools/RoteiroBatidas.hpp"
@@ -563,6 +564,9 @@ int main(int argc, char **argv) {
     if (dom.build(domPose, phys, fog.sh, fd)) luzes.nFixa = dom.lampadas(luzes.fixa);
     UnloadFont(fd);
   }
+  EmporioVivo emporioVivo; // clientes, caixas, padeiro, pracinha e os carros nas vagas
+  const auto vagaBoa = +[](void *u, float x, float z) { Vector3 p; float r; return !static_cast<Streamer *>(u)->nearestRoad(x, z, p, r) || std::hypot(p.x - x, p.z - z) >= 8.f; }; // a rua do mapa não corta a vaga
+  if (dom.pronto()) emporioVivo.iniciar(dom, phys, vagaBoa, mapa.get());
   float domX = 0, domZ = 0;
   if (dom.pronto()) { float lx, lz; domPose.mundo(0, DomCfg::SET, lx, lz); domX = lx; domZ = lz; } // rua em frente à porta
   const bool noEndereco = usaMapa && !inicioPadrao; // partida escolhida no mapa de partida
@@ -610,7 +614,7 @@ int main(int argc, char **argv) {
     // no meio da faixa eles prendiam o trânsito do bairro inteiro: cada um fica numa vaga do Empório ou encostado no meio-fio
     if (usaMapa && i > 0 && i < I_MOTO && dom.pronto() && std::hypot(roadPos.x - domPose.x, roadPos.z - domPose.z) < 60.f)
       for (int k = 0; k < Emporio::VAGAS; ++k) {
-        float vx, vz, vr, rh; Vector3 rp; dom.vaga(k, vx, vz, vr); if (mapa->nearestRoad(vx, vz, rp, rh) && std::hypot(rp.x - vx, rp.z - vz) < 8.f) continue; // rua do mapa cortando o pátio
+        float vx, vz, vr; dom.vaga(k, vx, vz, vr); if (emporioVivo.ocupada(k) || !vagaBoa(mapa.get(), vx, vz)) continue;
         bool livre = true; for (int q = 0; q < i; ++q) { const Vector3 o = carros[q].position(phys); livre &= std::hypot(o.x - vx, o.z - vz) > 2.f; }
         if (livre) { x = vx; z = vz; rumo = vr; return; }
       }
@@ -638,7 +642,7 @@ int main(int argc, char **argv) {
   {
     float cx = pStart.x, cz = pStart.z, px2 = pStart.x, pz2 = pStart.z;
     if (dom.pronto()) { dom.caixa(cx, cz); dom.porta(px2, pz2); }
-    missoes.definirPonto("caixa", cx, cz); missoes.definirPonto("dom", px2, pz2); missoes.definirPonto("casa", pStart.x, pStart.z); missoes.definirPonto("aeroporto", NAN, NAN); // o aeroporto só tem lugar depois que o mapa chega
+    missoes.definirPonto("caixa", cx, cz); { float bx = NAN, bz = NAN; if (dom.pronto()) dom.padaria(bx, bz); missoes.definirPonto("padaria", bx, bz); } missoes.definirPonto("dom", px2, pz2); missoes.definirPonto("casa", pStart.x, pStart.z); missoes.definirPonto("aeroporto", NAN, NAN); // o aeroporto só tem lugar depois que o mapa chega
     missoes.pontoUd = &grafo;
     missoes.pontoNaRua = [](void *ud, float x, float z, float dist, float &ox, float &oz) {
       const RoadGraph &g = *static_cast<const RoadGraph *>(ud);
@@ -660,6 +664,7 @@ int main(int argc, char **argv) {
   Peds pedestres; pedestres.init();
   Corpos corpos; corpos.init(phys); pedestres.corpos = &corpos; pedestres.fisica = &phys; Tombo tombo; RoteiroTombos tombos; tombos.ligado = std::getenv("ATJ_TOMBOS") != nullptr; RoteiroObjetos rotObj; rotObj.ligado = std::getenv("ATJ_OBJETOS") != nullptr; RoteiroPedreira rotPed; rotPed.ligado = teste && std::getenv("ATJ_PEDREIRA") != nullptr; RoteiroMovimento movimento; movimento.ligado = std::getenv("ATJ_MOVIMENTO") != nullptr; // atropelados em alta velocidade: física
   Socorro socorro;
+  int balcao = 0; float balcaoT = 0, balcaoRumo = 0; // pegando (1) ou pagando (2) no balcão do Empório: s que faltam e para onde ele olha
   Pets pets; float carinhoT = 0; // gatos, cachorros e pombos: ninguém consegue machucá-los
   RoteiroBriga briga; briga.ligado = teste && std::getenv("ATJ_BRIGA");
   int iHosp = -1; for (std::size_t k = 0; k < guia.lugares.size() && iHosp < 0; ++k) if (guia.lugares[k].placa1 == "HOSPITAL") iHosp = int(k);
@@ -1517,7 +1522,7 @@ int main(int argc, char **argv) {
     }
     amb.update(dt, in, vivo); if (pedeSalvar) { pedeSalvar = false; salvarJogo(); }
     if (trans.ativa() || policia.rendido() || hosp.ocupado() || pena.ocupado()) { in = FrameInput{}; tecla = 0; }
-    if (temMissoes && missoes.cena()) { in.fwd = in.side = 0; in.pressE = false; } // na conversa da história o jogador fica parado (o E passa a fala)
+    if (temMissoes && (missoes.cena() || balcaoT > 0)) { in.fwd = in.side = 0; in.pressE = false; } // na conversa da história o jogador fica parado (o E passa a fala)
     // E perto de um NPC com nome (a pé e sem porta de carro perto): conversa em vez de entrar no carro
     // E na frente do balcão/caixa eletrônico de um prédio explorável: compra (ou saque) antes de tudo
     if (ee.estado == Estado::APE && (in.golpe || in.chutar || in.empurrar) && !salas.ativa() && convivio.golpe(interiores)) in.golpe = in.chutar = in.empurrar = false; // templo: ninguém bate em ninguém
@@ -1649,7 +1654,8 @@ int main(int argc, char **argv) {
       else if ((te == 10 || (te == 1 && missoes.pedeAPe())) && meu) in.pressE = true; // sai do carro: esta etapa é a pé
       else if ((te == 10 || (te == 1 && missoes.pedeAPe())) && ee.estado == Estado::APE) { // vai a pé até o ponto (e paga no caixa)
         float mx, mz;
-        if (missoes.marcador(mx, mz)) { player.teleport(RVec3(mx + 0.5f, mapa->height(mx, mz) + 0.4f, mz + 0.5f)); segurarT = 0.5f; if (te == 10) eQuadro = true; }
+        if (balcaoT > 0) { fotoEtapa = balcaoT > 0.9f && balcaoT - dt <= 0.9f; rig.yaw = balcaoRumo + 2.2f; } // no balcão: espera o gesto acabar (e fotografa)
+        else if (missoes.marcador(mx, mz)) { player.teleport(RVec3(mx + (te == 10 ? 0.f : 0.5f), mapa->height(mx, mz) + 0.4f, mz + (te == 10 ? 0.f : 0.5f))); segurarT = 0.5f; if (te == 10) eQuadro = true; }
       }
       else if (te == 3 && (etapaT < 3.f || semDefesa)) {} // os rivais aparecem
       else if ((te == 1 || te == 3) && meu) { float mx, mz; if (missoes.marcador(mx, mz)) { const float f = missoes.raioChegada() > 100.f ? missoes.raioChegada() * 0.65f : 3.f; levar(mx + f, mz + f, 0); } }
@@ -2019,7 +2025,7 @@ int main(int argc, char **argv) {
         bichos.update(dt, foco.x, foco.z, dirigindo ? std::fabs(cv) : player.speed, dirigindo, hora < 6.f || hora > 18.5f, *mapa);
         if (dentro && alt > 860.f && !avisouSerra) { avisouSerra = true; std::snprintf(toast, sizeof toast, "Serra do Japi, área protegida: fique na trilha, não leve nada e não dê comida aos bichos"); toastT = 9.f; }
       }
-      if (mapa) { interiores.hora = hora; interiores.update(dt, foco.x, foco.z, *mapa); parques.update(dt, foco.x, foco.z, hora, *mapa); }
+      if (mapa) { interiores.hora = hora; interiores.update(dt, foco.x, foco.z, *mapa); parques.update(dt, foco.x, foco.z, hora, *mapa); emporioVivo.update(dt, hora, foco); }
       // táxi
       const bool noTaxi = dirigindo && ee.carro->type == CarType::TAXI;
       if (teclaT) { if (!taxi.on && noTaxi) trab.parar(); taxi.toggle(noTaxi, bus); }
@@ -2046,6 +2052,9 @@ int main(int argc, char **argv) {
         if (missoes.cena()) { player.heading = elenco.rumoDoJogador(cp, player.heading); player.speed = 0; }
         if (cmd.setProcurado >= 0) { procurado = Wanted{}; procurado.impor(cmd.setProcurado); }
         dinheiro += cmd.dinheiro;
+        if (cmd.gesto) { balcao = cmd.gesto; balcaoT = cmd.gesto == 1 ? 1.7f : 3.6f; const float gr = balcao == 1 ? domPose.h + PI : domPose.h + PI * 0.5f; balcaoRumo = gr; } // de frente para o balcão do pão ou para a esteira do caixa
+        balcaoT = std::max(0.f, balcaoT - dt); player.estica = -1;
+        if (balcaoT > 0 && ee.estado == Estado::APE && !tombo.ativo()) { player.speed = 0; player.heading += std::remainder(balcaoRumo - player.heading, 2 * PI) * std::min(1.f, dt * 9.f); player.estica = balcao == 1 ? 1.f - balcaoT / 1.7f : std::clamp((2.4f - balcaoT) / 1.6f, -1.f, 1.f); if (player.estica < 0 || player.estica >= 1) player.estica = -1; }
         if (cmd.aviso) { std::snprintf(toast, sizeof toast, "%s · R$ %.2f", cmd.aviso, double(-cmd.dinheiro)); toastT = 4; }
         if (cmd.removerTodos) trazido = nullptr;
         if (cmd.traz >= 0) trazido = estacionarPerto(CarType(cmd.traz), cp);
@@ -2306,6 +2315,9 @@ int main(int argc, char **argv) {
         mapa->forEachPontoOnibus([&](const PontoOnibus &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d < bd) { bd = d; v[0] = q.x + std::sin(q.yaw) * 5.5f + std::cos(q.yaw) * 2.5f; v[1] = q.z + std::cos(q.yaw) * 5.5f - std::sin(q.yaw) * 2.5f; v[2] = 1.8f; v[3] = q.yaw * RAD2DEG + 180.f + 22.f; v[4] = -5.f; nv = 5; } });
         if (nv == 5) { Log::info("RJ: ponto de onibus a %.0f m", double(bd)); for (int k = 0; k < 90; ++k) vidaRua.update(0.05f, pedestres, mapa.get(), grafo, procurado, hora, v[0], v[1], 0, true, 0, false); }
       }
+      if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "emporio", 7) == 0 && dom.pronto()) { // "emporio,x,z,altura,paraX,paraZ,paraAltura": metros a partir da porta do Empório
+        float a = 0, b = 20, h = 4, c = 0, d = 0, i = 1.5f; std::sscanf(e, "emporio,%f,%f,%f,%f,%f,%f", &a, &b, &h, &c, &d, &i); domPose.mundo(a, b, cam.position.x, cam.position.z); domPose.mundo(c, d, cam.target.x, cam.target.z); cam.position.y = domPose.y + h; cam.target.y = domPose.y + i;
+      }
       if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "shopping", 8) == 0 && mapa) { // "shopping,frente,lado,altura[,inclinação]": metros a partir da entrada do shopping mais perto, olhando para ela
         float fr = 45.f, la = 12.f, al = 8.f, inc = 0.f, bd = 1e9f; std::sscanf(e, "shopping,%f,%f,%f,%f", &fr, &la, &al, &inc);
         mapa->forEachShopping([&](const ShoppingInfo &q) { const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d > bd) return; bd = d;
@@ -2497,7 +2509,7 @@ int main(int argc, char **argv) {
     const auto desenharSala = [&] {
       const auto chao = multidao.chao; multidao.chao = nullptr; luzDentro(true, 1.f); salas.fresta = {!camNaSala, vaoSala.f, 0, vaoSala.meia, vaoSala.y0, vaoSala.y1};
       { if (Planta::ehCasa(salas.tipo())) amb.desenharFolha(Ambientes::casaDe(salas.tipo()), salas.aberta); salas.desenhar(cam, fontes.bold, telaDaSala()); aero.desenharDentro(salas, &multidao); } const Vector3 cb = player.position();
-      if (ee.estado == Estado::APE && vJog > -0.7f && !vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) { player.draw(dtJog); dtJog = 0; }
+      if (ee.estado == Estado::APE && vJog > -0.7f && !vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) { player.draw(dtJog); dtJog = 0; if (temMissoes && missoes.comMercadoria() && ee.estado == Estado::APE && (balcaoT <= 0 || (balcao == 1 ? balcaoT < 0.85f : balcaoT > 1.6f))) emporioVivo.naMao(multidao, carMat, EmporioVivo::PAO, player.heading); }
       luzDentro(false, 1.f); multidao.chao = chao;
     };
     const bool jogNaRua = !salas.ativa() || vJog < 0.7f; // no meio da porta ele aparece dos dois lados, cada metade cortada pelo lacre
@@ -2560,6 +2572,7 @@ int main(int argc, char **argv) {
     npcs.draw(pedestres, carMat);
     interiores.draw(pedestres, carMat, npcs, cam.position);
     if (mapa) parques.draw(pedestres, carMat, *mapa, cam.position);
+    if (!semRua) emporioVivo.draw(multidao, pedestres.acessorios, carMat, cam.position, balcaoT > 0 && balcao == 2);
     if (mapa && !semRua && !cidade) { cemiterio.desenhar(cam.position, quedas, vivo.relogio(), multidao); colecao.desenhar(cam.position); eventos.desenhar(multidao, cam.position); }
     if (mapa && !semRua) lazer.desenhar(multidao, player, *mapa, cam.position);
     if (mapa) vidaRua.draw(pedestres, *mapa, cam.position);

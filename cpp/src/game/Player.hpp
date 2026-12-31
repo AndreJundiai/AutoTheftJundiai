@@ -69,6 +69,7 @@ public:
   void suavizar(float k);
   float heading = 0, speed = 0;
   bool visible = true;
+  float estica = -1;  // 0..1: estendendo a mão para pegar ou pagar no balcão
   float largo = 1.f; // corpo mais magro ou mais cheio (game/Evolucao)
   float agua = 0; // m de água onde ele está (Lagos::fundura; quem preenche é o laço, a cada quadro)
   bool nadando() const { return agua > 1.05f; }
