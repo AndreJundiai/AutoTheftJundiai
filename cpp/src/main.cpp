@@ -1654,7 +1654,7 @@ int main(int argc, char **argv) {
       else if ((te == 10 || (te == 1 && missoes.pedeAPe())) && meu) in.pressE = true; // sai do carro: esta etapa é a pé
       else if ((te == 10 || (te == 1 && missoes.pedeAPe())) && ee.estado == Estado::APE) { // vai a pé até o ponto (e paga no caixa)
         float mx, mz;
-        if (balcaoT > 0) { fotoEtapa = balcaoT > 0.9f && balcaoT - dt <= 0.9f; rig.yaw = balcaoRumo + 2.2f; } // no balcão: espera o gesto acabar (e fotografa)
+        if (balcaoT > 0) { fotoEtapa = balcaoT > 0.9f && balcaoT - dt <= 0.9f; rig.yaw = balcaoRumo + (balcao == 1 ? 2.2f : -2.2f); } // no balcão: espera o gesto acabar (e fotografa)
         else if (missoes.marcador(mx, mz)) { player.teleport(RVec3(mx + (te == 10 ? 0.f : 0.5f), mapa->height(mx, mz) + 0.4f, mz + (te == 10 ? 0.f : 0.5f))); segurarT = 0.5f; if (te == 10) eQuadro = true; }
       }
       else if (te == 3 && (etapaT < 3.f || semDefesa)) {} // os rivais aparecem
@@ -2800,7 +2800,7 @@ int main(int argc, char **argv) {
     if (lojas.ligado && lojas.pronta) { screenshot(saida, lojas.foto); fotoNoQuadro = true; }
     if (roteiroCaso.ligado && roteiroCaso.pronta) { screenshot(saida, roteiroCaso.foto); roteiroCaso.pronta = false; fotoNoQuadro = true; }
     if (lugares.pronta) { screenshot(saida, lugares.foto); lugares.pronta = false; fotoNoQuadro = true; }
-    if (fotoEtapa) { screenshot(saida, TextFormat("etapa-%02d-%d.png", missoes.missao() + 1, missoes.etapa())); fotoNoQuadro = true; }
+    if (fotoEtapa) { screenshot(saida, TextFormat(balcaoT > 0 ? "etapa-%02d-%d-balcao%d.png" : "etapa-%02d-%d.png", missoes.missao() + 1, missoes.etapa(), balcao)); fotoNoQuadro = true; }
     if (fotoAviao) { screenshot(saida, TextFormat("aviao-%d.png", fotoAviao)); fotoAviao = 0; fotoNoQuadro = true; }
     if (testeMissoes && missoes.cena()) { // uma foto por fala de cada conversa da história
       static int fm = -1, fe = -1, fl = -1; const Dialogo &d = *missoes.cena();

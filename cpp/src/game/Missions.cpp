@@ -339,7 +339,7 @@ void Missions::onEvent(const Event &e, MissionCmd &cmd) {
 const char *Missions::titulo() const { return fim ? "FIM - Resenha Jundiai" : tit.c_str(); }
 
 bool Missions::marcador(float &x, float &z) const {
-  if (!iniciada || pausa > 0) return false;
+  if (!iniciada || pausa > 0 || pagando > 0) return false;
   if ((cur.tipo == IR || cur.tipo == COMPRAR) && destino(x, z)) return true;
   if (cur.tipo == CORRIDA && ponto < int(cur.lugares.size())) return pos(cur.lugares[std::size_t(ponto)], x, z);
   if (cur.tipo == PERSEGUIR || cur.tipo == ESCOLTAR) return destino(x, z);
