@@ -124,6 +124,10 @@ void VidaRua::update(float dt, Peds &p, const Streamer *mapa, const RoadGraph &g
       continue;
     }
     pediu[k] = false;
+    if (const bool f = p.state[k] == Peds::FUGINDO; f != fugia[k]) { // parou de correr: recupera o fôlego e vira para ver se passou
+      fugia[k] = f; const float r = frand(), ox = p.deOndeX(i) - p.x[k], oz = p.deOndeZ(i) - p.z[k];
+      if (!f && p.state[k] == Peds::ANDANDO && !p.guiado[k] && p.naCalcada(i) && std::hypot(ox, oz) < 90.f && r < NPC_CONFIG.olhaAtras) p.parar(i, r < 0.5f ? Multidao::OLHAR : Multidao::ESPERA, 1.8f + 4.f * r, std::atan2(ox, oz));
+    }
     baloes.mover(i, p.x[k], p.y[k], p.z[k]);
     if (voz) voz->mover(i, {p.x[k], p.y[k] + 1.6f, p.z[k]});
     const float dx = p.x[k] - px, dz = p.z[k] - pz, d = std::sqrt(dx * dx + dz * dz), frente = (dx * fx + dz * fz) / (d + 1e-3f);
@@ -278,13 +282,17 @@ void VidaRua::reagir(int i, const Percebido &e, Peds &p, bool temCrime) {
   calma[k] = 11.f + 4.f * r; const bool maos = !p.ocupado(i), liga = temCrime && maos && tLigou <= 0 && d > 5.f;
   const auto filma = [&](float seg) { p.parar(i, maos ? Multidao::TELEFONE : Multidao::OLHAR, seg, rumo); if (maos) { ++filmando; grita(FILMA); } };
   const auto telefona = [&] { p.parar(i, Multidao::LIGACAO, 7.f, rumo); tLigou = 8.f; }; // a fala e o efeito vêm de game/Policia, que escolhe quem já está ligando
+  const auto &C = NPC_CONFIG; // curiosos: vão ver de perto, cada um de um lado, e uns filmam
+  const auto junta = [&] { return maos && j != Peds::FOGE && d > C.curiosoDe && d < C.curiosoAte && frand() < C.curioso && p.irAte(i, e.x - (e.x - p.x[k]) / d * C.curiosoPerto + (r - 0.5f) * 3.f, e.z - (e.z - p.z[k]) / d * C.curiosoPerto + (frand() - 0.5f) * 3.f, r < 0.35f ? Multidao::TELEFONE : r < 0.6f ? Multidao::APONTAR : Multidao::OLHAR, 5.f + 6.f * r); };
   switch (e.tipo) {
   case Est::BATIDA:
     if (d < 5.f) { p.assustar(i, e.x, e.z, 1.8f + r); grita(SUSTO); }
+    else if (junta()) grita(BATIDA);
     else { p.parar(i, r < 0.6f ? Multidao::APONTAR : Multidao::OLHAR, 3.f + 4.f * r, rumo); grita(BATIDA); }
     return;
   case Est::CORPO:
     if (j == Peds::FOGE || d < 3.f) { p.assustar(i, e.x, e.z, 3.f + 2.f * r); grita(GRITO); }
+    else if (junta()) grita(SUSTO);
     else { p.parar(i, r < 0.5f ? Multidao::APONTAR : Multidao::OLHAR, 3.f + 4.f * r, rumo); grita(GRITO); }
     return;
   case Est::ATROPELO:

@@ -120,6 +120,7 @@ struct NpcConfig {
   float paredeAbafa = 0.45f;            // o som atrás da parede chega a esta fração da distância
   float reacaoDe = 0.2f, reacaoAte = 0.8f; // s entre perceber e reagir (distraído fica perto do máximo)
   int raiosPorQuadro = 8;               // testes de parede por quadro, para todos juntos
+  float olhaAtras = 0.75f, curioso = 0.35f, curiosoDe = 9.f, curiosoAte = 30.f, curiosoPerto = 4.5f; // chance de olhar para trás depois de fugir; de ir ver de perto uma batida ou alguém caído (entre tantos m, parando a tantos)
   float refaz = 0.3f;                   // s até tentar de novo o que não percebeu
   float lembraCrime = 25.f;             // s em que ainda serve de testemunha
   /** Por acontecimento: até onde se ouve (0 = só vendo), gravidade (0 a 1) e quantos segundos dá para notar. */

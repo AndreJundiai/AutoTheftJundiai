@@ -383,7 +383,7 @@ void Multidao::desenharSolto(int t, const Quaternion *rM, Vector3 q, float x, fl
   for (int b = 0; b < OSSOS; ++b) rot[b] = QuaternionMultiply(volta, rM[b]);
   pos[0] = Vector3Scale(Vector3RotateByQuaternion({q.x - x, q.y - y, q.z - z}, volta), 1.f / e);
   if (id >= 0 && id < MAX_ID) {
-    Mem &m = mem[id]; m.tipo = t; m.c = N_CLIPES; m.x = x; m.z = z; m.mist = 1; m.ik = 0; m.cabeca = 0; m.pega = NADA;
+    Mem &m = mem[id]; m.tipo = t; m.c = N_CLIPES; m.x = x; m.z = z; m.mist = 1; m.ik = 0; m.cabeca = 0; m.pega = NADA; m.guarda = 0;
     m.vista[0] = rot[0]; for (int b = 1; b < OSSOS; ++b) m.vista[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
     m.vistaQuadril = pos[0];
   }
@@ -393,6 +393,26 @@ void Multidao::desenharSolto(int t, const Quaternion *rM, Vector3 q, float x, fl
   const float dx = q.x - olho.x, dy = q.y - olho.y, dz = q.z - olho.z;
   ultimo = MatrixMultiply(MatrixMultiply(MatrixScale(e, e, e), MatrixRotateY(yaw)), MatrixTranslate(x, y, z)); pega = NADA;
   enviar(t, dx * dx + dy * dy + dz * dz < detalheAte * detalheAte, ultimo);
+}
+
+float Multidao::abrir(Mem *e, int t, Clipe c, int id, float x, float z) const {
+  if (!e || !leva(id)) return 0;
+  const bool calmo = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
+  const float quer = !molhando(id) ? 0.f : calmo ? 1.f : 0.45f; // correndo ou brigando, vai fechado na mão
+  if (e->guarda < 0 || e->tipo != t || std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f) return e->guarda = quer; // chegou agora, já com ele
+  return e->guarda += std::clamp(quer - e->guarda, -dtQuadro / 1.6f, dtQuadro / 2.2f);
+}
+
+/** Guarda-chuva na mão direita: sai da bolsa (até 0,3), sobe fechado (até 0,65) e o pano abre. */
+void Multidao::sombrinhaNaMao(float g, int id, const Matrix &corpo) {
+  const auto S = [](float a, float b, float x) { const float u = std::clamp((x - a) / (b - a), 0.f, 1.f); return u * u * (3 - 2 * u); };
+  const float sai = S(0.12f, 0.32f, g), sobe = S(0.40f, 0.66f, g), u = S(0.66f, 0.96f, g), pano = 0.10f + 0.90f * u + 0.10f * std::sin(u * PI); // passa um pouco do ponto e assenta
+  static constexpr Color CORES[5] = {{28, 30, 36, 255}, {150, 28, 34, 255}, {34, 62, 118, 255}, {60, 60, 64, 255}, {196, 150, 40, 255}};
+  fim(); matFone.maps[MATERIAL_MAP_DIFFUSE].color = CORES[(id * 3) % 5];
+  const float tamY = (2.1f - 1.1f * u) * (0.25f + 0.75f * sai), base = (0.10f - 0.62f * 2.1f) * (1.f - u) * (0.25f + 0.75f * sai); // fechado: o pano desce pelo cabo até perto da mão
+  const Matrix forma = MatrixMultiply(MatrixMultiply(MatrixScale(pano, tamY, pano), MatrixTranslate(0, base, 0)), MatrixRotateX(2.25f * (1.f - sobe))); // fechado: fino, mais curto e apontado para o chão
+  DrawMesh(guardaChuva, matFone, MatrixMultiply(MatrixMultiply(forma, MatrixTranslate(pos[MAO_D].x + 0.02f, pos[MAO_D].y + 0.05f * sobe, pos[MAO_D].z + 0.04f)), corpo));
+  matFone.maps[MATERIAL_MAP_DIFFUSE].color = WHITE; comecar();
 }
 
 Matrix Multidao::naJunta(int o) const { return MatrixMultiply(MatrixMultiply(QuaternionToMatrix(rot[o]), MatrixTranslate(pos[o].x, pos[o].y, pos[o].z)), ultimo); }
@@ -407,6 +427,8 @@ void Multidao::posarBracos(int p, bool anda, float fase, int id) {
   struct Braco { Vector3 cima, baixo; }; struct Jeito { bool d, e; Braco D, E; };
   static constexpr Jeito J[N_PEGAS] = {
     {},
+    {true, false, {{0.02f, -0.94f, 0.30f}, {0.80f, -0.44f, 0.42f}}, {}},                                            // mão direita na bolsa, do lado esquerdo da cintura
+    {false, true, {}, {{0.50f, 0.42f, 0.62f}, {-0.70f, 0.66f, -0.10f}}},                                            // mão esquerda cobrindo a cabeça
     {true, false, {{-0.22f, -0.93f, 0.28f}, {0.28f, 0.62f, 0.72f}}, {}},                                            // guarda-chuva na frente do peito
     {true, true, {{-0.30f, -0.90f, 0.22f}, {0.30f, -0.62f, 0.72f}}, {{0.34f, -0.80f, 0.44f}, {-0.62f, 0.10f, 0.78f}}}, // vassoura: direita embaixo, esquerda em cima
     {true, false, {{-0.20f, -0.97f, 0.10f}, {-0.08f, -0.86f, 0.50f}}, {}},                                          // bengala
@@ -481,9 +503,9 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const float nado = std::clamp((molha - 0.85f) * 5.f, 0.f, 1.f); y -= molha;
   amostra(anims[g][clipe[g][c]], fase, rot, pos[0]);
   pos[0].y -= chaoClipe[g][c];
+  const float guarda = abrir(e, t, c, id, x, z);
   const bool livreBraco = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
-  const int segura = pega != NADA ? (livreBraco || (c == SENTAR && pega >= MAOS_JUNTAS) ? pega : int(NADA)) : comGuardaChuva(id, c) ? int(SOMBRINHA) : int(NADA);
-  const bool sombrinha = segura == SOMBRINHA;
+  const int segura = pega != NADA ? (livreBraco || (c == SENTAR && pega >= MAOS_JUNTAS) ? pega : int(NADA)) : !livreBraco ? int(NADA) : guarda > 0.42f ? int(SOMBRINHA) : guarda > 0 ? int(NA_BOLSA) : id >= ID_PEDESTRE && id < ID_ELENCO && !leva(id) && id % 2 && molhando(id) && c == ANDAR ? int(PROTEGE) : int(NADA);
   if (segura != NADA) posarBracos(segura, c == ANDAR, fase, id);
   pega = NADA; const float baixa = cabisbaixo; const bool ajoelhado = joelhos; cabisbaixo = 0; joelhos = false;
   if (baixa != 0) { const Quaternion qb = QuaternionFromAxisAngle({1, 0, 0}, baixa); rot[PESCOCO] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, baixa * 0.5f), rot[PESCOCO]); rot[CABECA] = QuaternionMultiply(qb, rot[CABECA]); }
@@ -520,7 +542,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   Quaternion loc[OSSOS]; loc[0] = rot[0];
   for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
   if (e) {
-    if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f || e->tipo != t) { *e = Mem{}; e->tipo = t; e->agua = molha; } // outra pessoa na mesma vaga (ou teleporte)
+    if (std::fabs(e->x - x) + std::fabs(e->z - z) > 3.f || e->tipo != t) { *e = Mem{}; e->tipo = t; e->agua = molha; e->guarda = guarda; } // outra pessoa na mesma vaga (ou teleporte)
     else if (e->c != c || e->pega != segura) {
       // Troca de clipe: guarda a diferença entre a pose que está na tela e a do clipe novo, e a diferença some aos poucos. O clipe novo já
       // toca inteiro por baixo; se outra troca vier no meio, parte-se de novo do que está na tela. Nunca há dois clipes disputando os ossos.
@@ -577,14 +599,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     DrawMesh(capacete, matFone, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixTranslate(0, 0.105f, 0.02f), QuaternionToMatrix(rot[CABECA])), MatrixTranslate(pos[CABECA].x, pos[CABECA].y, pos[CABECA].z)), corpo));
     comecar();
   }
-  if (sombrinha) {
-    fim();
-    static constexpr Color CORES[5] = {{28, 30, 36, 255}, {150, 28, 34, 255}, {34, 62, 118, 255}, {60, 60, 64, 255}, {196, 150, 40, 255}};
-    matFone.maps[MATERIAL_MAP_DIFFUSE].color = CORES[(id * 3) % 5];
-    DrawMesh(guardaChuva, matFone, MatrixMultiply(MatrixTranslate(pos[MAO_D].x + 0.02f, pos[MAO_D].y + 0.05f, pos[MAO_D].z + 0.04f), corpo));
-    matFone.maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
-    comecar();
-  }
+  if (guarda > 0.14f && !assento) sombrinhaNaMao(guarda, id, corpo);
   if (perto && (c == TELEFONE || c == LIGACAO) && (!e || e->mist > 0.6f)) { // aparelho na palma da mão direita
     fim();
     constexpr float R = 0.70710678f; // repouso: braço a 45°; y = ao longo da mão, z = para fora da palma

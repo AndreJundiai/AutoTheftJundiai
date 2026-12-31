@@ -18,7 +18,7 @@ public:
   static constexpr int MAX_TIPOS = 60;
   static constexpr int FIXO = 1 << 20; // variante FIXO + k = exatamente o modelo k
   /** Jeito de segurar um objeto: posição dos braços por cima do clipe (só andando ou parado). SOMBRINHA é o guarda-chuva. */
-  enum Pega : int { NADA, SOMBRINHA, DUAS_MAOS, APOIO, GUIA, EMPURRA, TOCAR, PESO, PESOS,
+  enum Pega : int { NADA, NA_BOLSA /* tirando ou guardando o guarda-chuva */, PROTEGE /* mão por cima da cabeça, sem guarda-chuva */, SOMBRINHA, DUAS_MAOS, APOIO, GUIA, EMPURRA, TOCAR, PESO, PESOS,
     MAOS_JUNTAS /* daqui em diante valem também para quem está sentado */, MAOS_ALTAS, MAO_ALTA, MICROFONE, PALMAS, TECLAS, BAQUETAS, N_PEGAS };
   float largura = 1;        // da próxima pessoa desenhada: mais magra ou mais cheia (volta a 1 sozinho)
   int pega = NADA;          // da próxima pessoa desenhada (volta a NADA sozinho)
@@ -86,8 +86,8 @@ public:
   void desenharNoBanco(int tipo, Clipe clipe, float fase, const Matrix &base, int id = -1);
 
   // ---- controlador de animação ----
-  static constexpr int MAX_ID = 176; // de 128 a 139 são dos atores do cinema (ui/Cinema)
-  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 50, ID_JOGADOR = 70, ID_LIVRE = 71, ID_EMPORIO = 140 }; // quem usa quais ids
+  static constexpr int MAX_ID = 177; // de 128 a 139 são dos atores do cinema (ui/Cinema)
+  enum Faixa : int { ID_PEDESTRE = 0, ID_ELENCO = 50, ID_JOGADOR = 70, ID_LIVRE = 71, ID_EMPORIO = 140, ID_DONO = 176 }; // quem usa quais ids
   static constexpr float MISTURA = 0.25f; // s: transição entre dois clipes
   /** Altura do relevo desenhado em (x,z): os pés se adaptam à ladeira (IK). Nulo = chão plano. */
   float (*chao)(void *, float, float) = nullptr; void *chaoUd = nullptr;
@@ -115,7 +115,7 @@ private:
   static constexpr int N_MATRIZES = OSSOS + 4; // + os auxiliares da torção: braço e antebraço, esquerdo e direito (o shader tem 24)
   /** Memória de animação de uma pessoa: só ela usa. `vista` = pose que está na tela; `dif` = o que falta sumir da pose anterior. */
   struct Mem {
-    Clipe c = PARADO; int tipo = -1, pega = 0;
+    Clipe c = PARADO; int tipo = -1, pega = 0; float guarda = -1; // guarda-chuva: 0 guardado, 0,45 fechado na mão, 1 aberto (-1 = ainda sem medida)
     float dura = MISTURA; // s da mistura em curso (mais longa ao sair do corpo solto)
     float mist = 1, cabeca = 0, ik = -1, x = 1e9f, z = 0;
     float agua = -1 /* ainda sem medida */, nada = 0, braco = 0; // m dentro da água · 0 boiando, 1 nadando de frente · braçadas
@@ -130,7 +130,10 @@ private:
   void nadar(float k, float corre, float fase, float fundo, float e);
   const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco
   Mesh capacete{}, guardaChuva{};
-  bool comGuardaChuva(int id, Clipe c) const { return chuva > 0.15f && id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6 && (c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR); }
+  static bool leva(int id) { return id >= ID_PEDESTRE && id < ID_ELENCO && (id * 7) % 10 < 6; } // quem saiu de casa com guarda-chuva
+  bool molhando(int id) const { return chuva > 0.08f + 0.022f * float((id * 13) % 10); } // cada um abre no seu tempo, conforme a chuva aperta
+  float abrir(Mem *e, int t, Clipe c, int id, float x, float z) const; // anda a fase do guarda-chuva
+  void sombrinhaNaMao(float g, int id, const Matrix &corpo);
   Vector3 quadrilDeitado[2]{}; // fim do clipe DEITAR (homem, mulher)
   void enviar(int t, bool perto, const Matrix &corpo);
 public:

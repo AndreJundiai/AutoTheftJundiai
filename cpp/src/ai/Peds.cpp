@@ -551,7 +551,7 @@ void Peds::balancar(int i, float dt) { // mola amortecida: sai do lugar e volta 
   mola(balX[k], vBalX[k]); mola(balZ[k], vBalZ[k]); mola(balG[k], vBalG[k]);
 }
 
-int Peds::expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, float vx, float vz, float yw, int var) {
+int Peds::expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, float vx, float vz, float yw, int var, AoSair como, Vector3 ladrao) {
   int i = -1; float melhor = 25.f;
   for (int k = 0; k < N && i < 0; ++k) if (!act[k]) i = k;
   if (i < 0) for (int k = 0; k < N; ++k) if (!guiado[k] && obra[k] < 0 && !socorrido[k] && state[k] == ANDANDO && podeSumir(k)) if (const float d = std::hypot(x[k] - px, z[k] - pz); d > melhor) { melhor = d; i = k; }
@@ -562,7 +562,9 @@ int Peds::expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, f
   speed[i] = NPC_CONFIG.andaMin + frand() * NPC_CONFIG.andaVar; phase[i] = timer[i] = pulo[i] = tropeco[i] = esquivaCD[i] = acum[i] = medo[i] = semSair[i] = 0; refX[i] = 1e9f; calma[i] = 0; ag[i] = -1; nascer(i);
   x[i] = px; z[i] = pz; yaw[i] = yw; piso[i] = pisoAlvo[i] = g.elevacaoRodas(ter, px, pz); y[i] = ter.height(px, pz) + piso[i];
   if (acessorios) acessorios->esquecer(i);
-  cair(i, true, px - vx, pz - vz); briga[i] = jeito(i) == REVIDA; batX[i] = px; batZ[i] = pz; distVoo[i] = 0; ++expulsos; ultExpulso = i;
+  ++expulsos; ultExpulso = i; const Jeito j = jeito(i);
+  if (como == CORRE || (como == CONFORME && (j == FOGE || j == PEDE_AJUDA))) { esbarrar(i); assustar(i, ladrao.x, ladrao.z, 9.f); return i; } // sai tropeçando e corre
+  cair(i, true, px - vx, pz - vz); briga[i] = j == REVIDA; batX[i] = px; batZ[i] = pz; distVoo[i] = 0;
   lancarCorpo(i, ter, {vx, 0.3f, vz});
   return i;
 }

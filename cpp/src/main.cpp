@@ -712,7 +712,7 @@ int main(int argc, char **argv) {
     transito.ajuste.detalheAte = qualidade == 0 ? 6.f : qualidade == 1 ? (Plataforma::celular() ? 9.f : 13.f) : qualidade == 2 ? 20.f : 36.f; // modelos detalhados só perto da câmera
     transito.ajuste.meioAte = qualidade == 0 ? 12.f : qualidade == 1 ? (Plataforma::celular() ? 20.f : 30.f) : qualidade == 2 ? 46.f : 80.f; // e os de meia distância até aqui; depois, os de longe
     transito.ajuste.rodasAte = qualidade == 0 ? 38.f : 70.f; transito.ajuste.motoqueiroAte = qualidade == 0 ? 50.f : 80.f; // roda é um desenho a mais cada: de longe, no aparelho fraco, não se nota
-    limPedestres = pedestres.limite = qualidade == 0 ? 18 : qualidade == 1 ? 28 : 40;
+    limPedestres = pedestres.limite = qualidade == 0 ? 22 : qualidade == 1 ? 36 : 50;
     multidao.detalheAte = qualidade == 0 ? 7.f : qualidade == 1 ? (Plataforma::celular() ? 10.f : 14.f) : qualidade == 2 ? 18.f : 26.f;
   };
   aplicarQualidade();
@@ -770,6 +770,7 @@ int main(int argc, char **argv) {
   bool temSerra = false; Serra serra; Bichos bichos; float naMata = 0, neblina = 0; bool avisouSerra = false; // a serra no horizonte, os bichos e a mata em volta (0..1)
   if (mapa) { if (!std::getenv("ATJ_SEM_SERRA") && !cidade) { serra.iniciar(proj); temSerra = true; } bichos.criar(fog.sh); pets.criar(fog.sh); }
   if (const char *ch = std::getenv("ATJ_CHUVA")) clima.fixar(float(std::atof(ch))); else if (teste) clima.fixar(0.f); // testes: tempo seco, sempre igual
+  const char *chuvaAos = teste ? std::getenv("ATJ_CHUVA_AOS") : nullptr; // capturas: começa a chover neste segundo e para 14 s depois
   CameraRig rig;
   rig.iniciar(dom.pronto() ? dom.giroOlhandoLoja() : roadH + PI * 0.5f);
   Camera3D &cam = rig.cam;
@@ -1583,13 +1584,8 @@ int main(int argc, char **argv) {
           if (v.type == transito.type[std::size_t(ti)]) {
             v.teleport(phys, transito.x[std::size_t(ti)], transito.y[std::size_t(ti)] + 0.4f, transito.z[std::size_t(ti)], transito.yaw[std::size_t(ti)]);
             v.cor = transito.cor(ti); for (std::size_t q = 0; q < 4; ++q) v.dano[q] = transito.dano[std::size_t(ti)][q];
-            percepcao.emitir(Est::ROUBO, {transito.x[std::size_t(ti)], transito.y[std::size_t(ti)], transito.z[std::size_t(ti)]}, -1, true); { // quem dirigia sai pela porta e continua na rua: antes sumia junto com o carro
-              const auto q = std::size_t(ti); const float fx = std::sin(transito.yaw[q]), fz = std::cos(transito.yaw[q]), ld = (pp.x - transito.x[q]) * fz - (pp.z - transito.z[q]) * fx >= 0 ? 1.f : -1.f; const CarSpec &cs = carSpec(transito.type[q]);
-              const auto sair = [&](float s, float tras) { const float l = (cs.halfW + 0.75f) * s, ox = transito.x[q] + fz * l - fx * tras, oz = transito.z[q] - fx * l - fz * tras, cy = transito.y[q] + 0.9f;
-                return Percepcao::livre(phys, {transito.x[q] + fz * (cs.halfW + 0.1f) * s - fx * tras, cy, transito.z[q] - fx * (cs.halfW + 0.1f) * s - fz * tras}, {ox, cy, oz}) ? pedestres.expulsar(grafo, ter, ox, oz, fz * s * 1.5f - fx * 0.4f, -fx * s * 1.5f - fz * 0.4f, std::atan2(fz * s, -fx * s), transito.motorista(ti)) : -1; };
-              int dono = sair(ld, 1.1f); if (dono < 0) dono = sair(-ld, 0.f);
-              if (dono >= 0) vidaRua.reclamar(dono, pedestres);
-            }
+            percepcao.emitir(Est::ROUBO, {transito.x[std::size_t(ti)], transito.y[std::size_t(ti)], transito.z[std::size_t(ti)]}, -1, true);
+            ee.comDono(&v, transito.motorista(ti)); // quem dirigia continua no banco: sai pela porta em EnterExit
             transito.roubar(phys, ti); procurado.add(1);
             portaPerto = true;
             break;
@@ -1723,6 +1719,11 @@ int main(int argc, char **argv) {
     }
     if (in.pressE && ee.estado == Estado::DIRIGINDO && !trans.ativa() && shopping.patio().acaoNoCarro(vivo)) { in.pressE = false; if (painel.aberto() && !teste && !toque.on) EnableCursor(); } // na cancela o E é do tíquete
     ee.update(phys, player, cars.data(), int(cars.size()), in.pressE, dt, bus);
+    if (ee.dono.saiu) { // já do lado de fora: agora é um pedestre, com o mesmo corpo e no mesmo lugar
+      const auto &d = ee.dono; const Vector3 pj = player.position();
+      if (const int i = mapa ? pedestres.expulsar(grafo, ter, d.p.x, d.p.z, d.vel.x, d.vel.z, d.yaw, d.variante, d.modo == EnterExit::Dono::TOMBA ? Peds::CAI : d.modo == EnterExit::Dono::FOGE ? Peds::CORRE : Peds::CONFORME, {pj.x, pj.y, pj.z}) : -1; i >= 0) vidaRua.reclamar(i, pedestres);
+      ee.soltarDono();
+    }
     if (ee.estado == Estado::DIRIGINDO && !deServico(ee.carro->type)) ultimoCarro = ee.carro;
 
     Perfil::marca(Perfil::ENTRADA);
@@ -1869,7 +1870,7 @@ int main(int argc, char **argv) {
         // movimento da cidade pela hora: cheio no começo e no fim do expediente, quase vazio de madrugada
         const float mov = hora < 5.f ? 0.25f : hora < 7.f ? 0.25f + (hora - 5.f) * 0.375f : hora < 20.f ? 1.f : hora < 23.f ? 1.f - (hora - 20.f) * 0.2f : 0.35f;
         if (regioes.update(dt, cp.x, cp.z, lugaresIdx, cidade != nullptr || medida.ligado)) { const Regioes::Regiao *aqui = regioes.aqui(); transito.frotaAqui = aqui ? aqui->frota.data() : nullptr; if (aqui) tiposRua.aqui = aqui->tipos; else tiposRua.aqui.fill(1.f); } // cada região com seus carros e sua gente
-        transito.limite = std::max(4, int(float(limTransito) * mov * regioes.carros)); pedestres.limite = std::max(4, int(float(limPedestres) * mov * regioes.gente * (1.f - 0.45f * clima.chuva()) * (temCaso ? 0.5f + 0.005f * moradores.jogo.confianca : 1.f)));
+        transito.limite = std::max(4, int(float(limTransito) * mov * regioes.carros)); pedestres.limite = std::max(4, int(float(limPedestres) * mov * regioes.gente * (1.f - 0.25f * clima.chuva()) * (temCaso ? 0.5f + 0.005f * moradores.jogo.confianca : 1.f)));
         if (medida.ligado) pedestres.limite = medida.gente;
         sinais.quadro(simT);
         transito.gente = &pedestres;
@@ -2053,7 +2054,7 @@ int main(int argc, char **argv) {
         if (cmd.setProcurado >= 0) { procurado = Wanted{}; procurado.impor(cmd.setProcurado); }
         dinheiro += cmd.dinheiro;
         if (cmd.gesto) { balcao = cmd.gesto; balcaoT = cmd.gesto == 1 ? 1.7f : 3.6f; const float gr = balcao == 1 ? domPose.h + PI : domPose.h + PI * 0.5f; balcaoRumo = gr; } // de frente para o balcão do pão ou para a esteira do caixa
-        balcaoT = std::max(0.f, balcaoT - dt); player.estica = -1;
+        balcaoT = std::max(0.f, balcaoT - dt); player.estica = ee.puxando();
         if (balcaoT > 0 && ee.estado == Estado::APE && !tombo.ativo()) { player.speed = 0; player.heading += std::remainder(balcaoRumo - player.heading, 2 * PI) * std::min(1.f, dt * 9.f); player.estica = balcao == 1 ? 1.f - balcaoT / 1.7f : std::clamp((2.4f - balcaoT) / 1.6f, -1.f, 1.f); if (player.estica < 0 || player.estica >= 1) player.estica = -1; }
         if (cmd.aviso) { std::snprintf(toast, sizeof toast, "%s · R$ %.2f", cmd.aviso, double(-cmd.dinheiro)); toastT = 4; }
         if (cmd.removerTodos) trazido = nullptr;
@@ -2402,6 +2403,7 @@ int main(int argc, char **argv) {
     const bool vendoTv = salas.ativa() && amb.camera(cam, salas);
     static float fovAntes = 0; if (shopping.telaPropria()) { if (fovAntes <= 0) fovAntes = cam.fovy; shopping.camera(cam); } else if (fovAntes > 0) { cam.fovy = fovAntes; fovAntes = 0; } // da poltrona
     if (lazer.ocupado() && mapa) lazer.camera(cam, player, *mapa);
+    if (chuvaAos) { const float u = simT - float(std::atof(chuvaAos)); clima.fixar(0.9f * std::clamp(std::min(u / 4.f, (18.f - u) / 4.f), 0.f, 1.f)); }
     vidaRua.chuva = clima.chuva();
     voz.update(cam.position, Vector3Subtract(cam.target, cam.position)); // quem ouve é a câmera
     Fog::frame(fog, cam.position);
@@ -2562,6 +2564,13 @@ int main(int argc, char **argv) {
       if (duasRodas(ee.carro->type)) multidao.desenharNoBanco(player.tipoModelo(), Multidao::PILOTAR, std::fmod(simT / 3.f, 1.f), ee.carro->banco(phys));
       else multidao.desenharNoBanco(player.tipoModelo(), Multidao::DIRIGIR, std::clamp(0.5f + 0.5f * ee.carro->volante, 0.02f, 0.98f), ee.carro->banco(phys));
       multidao.fim(); player.desenharCabeca();
+    }
+    if (const auto &d = ee.dono; d.variante >= 0 && d.de && multidao.pronto()) { // quem está sendo tirado do carro
+      const int tp = multidao.tipo(d.variante); const float yp = d.p.y + (mapa ? alturaPiso(&piso, d.p.x, d.p.z) - mapa->height(d.p.x, d.p.z) : 0.f) * d.k; multidao.comecar();
+      if (d.modo == EnterExit::Dono::TOMBA) multidao.desenharNoBanco(tp, Multidao::PILOTAR, 0.3f, d.de->banco(phys), Multidao::ID_DONO);
+      else if (d.fase >= 0.97f) multidao.desenharNoBanco(tp, Multidao::DIRIGIR, 0.5f, d.de->banco(phys));
+      else multidao.desenhar(tp, Multidao::ENTRAR, d.fase, d.p.x, yp, d.p.z, d.yaw, Multidao::ID_DONO);
+      multidao.fim();
     }
     if (!semRua) sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);
     gente.comecar(cam.position);

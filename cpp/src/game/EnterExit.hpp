@@ -17,6 +17,7 @@ struct EnterExitTuning {
   float velMaxSair = 3.0f;     // m/s para sair
   float vAndar = 3.0f, andarMax = 0.8f; // m/s até a porta; s no máximo
   float tempoMontar = 0.55f, tempoApear = 0.45f; // s: moto não tem porta
+  float puxar = 1.05f, puxarMoto = 0.35f; // s: abrir a porta e tirar quem dirigia; tombar o piloto da moto
   float tempoSentar = 1.0f, tempoSair = 0.9f; // s: abrir a porta e sentar; levantar e fechar
 };
 
@@ -30,6 +31,19 @@ public:
   bool noAssento() const { return estado == Estado::DIRIGINDO || (carro && duasRodas(carro->type) && (estado == Estado::ENTRANDO || estado == Estado::SAINDO) && montado); }
   /** Jogado para fora numa batida (moto): fica a pé onde estava, sem animação de saída. */
   void ejetar(Physics &phys, Player &pl, EventBus<> &bus);
+  /** Quem dirigia o carro tomado do trânsito: fica no banco até a porta abrir, sai por ela e só então vira pedestre (`saiu`). */
+  struct Dono {
+    enum Modo : int { PUXADO, FOGE, TOMBA }; // pela mão do jogador; sozinho pela outra porta; piloto da moto
+    int variante = -1; Modo modo = PUXADO; Vehicle *de = nullptr;
+    bool saiu = false;            // já está do lado de fora: a rua assume a pessoa (e chama soltarDono)
+    float k = 0, fase = 1, lado = 1, yaw = 0; // 0 no banco .. 1 em pé do lado de fora
+    Vector3 p{}, vel{};           // pés e velocidade com que deixa o carro
+  } dono;
+  /** O jogador vai entrar em `v`, que tem `variante` ao volante: chamar antes de `update` com E apertado. */
+  void comDono(Vehicle *v, int variante) { dono = {}; dono.de = v; dono.variante = variante; }
+  void soltarDono() { dono = {}; }
+  /** 0..1 enquanto o jogador estende o braço para tirar o motorista; -1 fora disso. */
+  float puxando() const { return estado == Estado::ENTRANDO && dono.variante >= 0 && dono.modo != Dono::FOGE && t > tAndar ? std::fmin(1.f, (t - tAndar) / tPuxa) : -1.f; }
   Vehicle *carro = nullptr; // carro em que está (ou entrando/saindo)
   /** Coloca o jogador direto dentro do carro (testes). */
   void forcar(Player &pl, Vehicle *v, EventBus<> &bus) { carro = v; estado = Estado::DIRIGINDO; pl.visible = false; pl.clipeForcado = -1; bus.push({Ev::EntrouNoCarro}); }
@@ -37,7 +51,8 @@ private:
   float t = 0;
   Vector3 de{}, para{}; // trajeto da animação de entrar/sair
   bool montado = false; // moto: já passou a perna
-  float ladoEntrada = 1, tAndar = 0;
+  float ladoEntrada = 1, tAndar = 0, tPuxa = 0;
+  void tirarDono(Physics &phys, const Player &pl);
   void sentar(Physics &phys, Player &pl, float k); // k: 0 em pé na porta .. 1 sentado
   static Vector3 portaMotorista(Physics &phys, const Vehicle &v, float lado);
   bool livre(Physics &phys, const Vehicle &v, Vector3 p) const;

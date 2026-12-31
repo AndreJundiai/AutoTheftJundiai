@@ -73,6 +73,7 @@ private:
   std::vector<std::string> falas[N_TEMAS];
   std::array<float, MAX_P> irrita{}, encostou{}; // esbarrões seguidos (somem com o tempo) · s até contar outro contato
   std::array<float, MAX_P> calma{}; // s até o pedestre poder reagir de novo
+  std::array<bool, MAX_P> fugia{}; // correndo de alguma coisa: quando para, olha para trás antes de seguir a vida
   std::array<bool, MAX_P> pediu{}; // já fez o pedido no balcão
   std::array<int, MAX_P> par{};     // com quem conversa (-1 = ninguém)
   std::array<float, MAX_P> parada{}; // s até a pessoa de um tipo (gari, carteiro…) parar para fazer o que faz

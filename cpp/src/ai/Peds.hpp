@@ -95,6 +95,9 @@ public:
   void perigo(Vector3 c, float raio);
   /** Assusta o pedestre i: sai correndo de (x,z) por `seg` segundos. */
   void assustar(int i, float deX, float deZ, float seg);
+  /** De onde a pessoa i fugiu (ou para onde correu) por último. */
+  float deOndeX(int i) const { return fogeX[std::size_t(i)]; }
+  float deOndeZ(int i) const { return fogeZ[std::size_t(i)]; }
   /** Vai (correndo) até perto de (px,pz) pela calçada e lá fica `seg` s com o gesto, virado para o ponto. Devolve se aceitou. */
   bool irAte(int i, float px, float pz, int clipe, float seg);
   /** Arremessado e ainda no chão (só a ambulância resolve)? */
@@ -137,7 +140,8 @@ public:
   void encostar(int i, float px, float pz, float vx, float vz);
   /** Quem dirigia o veículo levado pelo jogador: vai ao chão do lado da porta, levanta, reclama (ou parte para cima) e volta para a calçada.
    *  `var`: o modelo que estava ao volante. Devolve o pedestre ou -1 (ninguém pôde sair de cena para dar a vaga). */
-  int expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, float vx, float vz, float yw, int var);
+  enum AoSair : int { CAI, CORRE, CONFORME }; // tombou da moto; saiu sozinho; foi puxado: cai quem enfrenta ou implora, os outros tropeçam e correm
+  int expulsar(const RoadGraph &g, const Terrain &ter, float px, float pz, float vx, float vz, float yw, int var, AoSair como, Vector3 ladrao);
   void atropelarAPe(int i, const Terrain &ter, float px, float pz, float vx, float vz);
   /** Pedestre de pé mais perto de (px,pz), a menos de `raio` (ou -1). */
   int perto(float px, float pz, float raio) const;
