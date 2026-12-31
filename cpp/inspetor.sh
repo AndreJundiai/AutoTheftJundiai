@@ -16,4 +16,8 @@ cd "$sai" && {
   echo "== achados por tipo (lugares, segundos)"; grep -ah '^TOTAL|' ./*.log | awk -F'|' '{a[$2]+=$3; b[$2]+=$4} END {for (k in a) printf "%-34s %4d %8.1f\n", k, a[k], b[k]}' | sort -k2 -nr
   echo "== missoes que nao terminaram"; grep -L APROVADO missoes*.log 2>/dev/null
   echo "== cada achado: tipo|x|z|parada|rua|detalhe|foto"; grep -ah '^ACHADO|' ./*.log | cut -d'|' -f2- | sort -u
+  echo; echo "== O QUE PRECISA MELHORAR (tirado desta rodada, do mais visto para o menos)"
+  grep -ah '^TOTAL|' ./*.log | awk -F'|' '{a[$2]+=$3} END {for (k in a) if (a[k] > 0) printf "%d|%s\n", a[k], k}' | sort -t'|' -k1 -nr | while IFS='|' read -r n k; do
+    printf -- '- %s: %d lugar(es), por exemplo %s\n' "$(tr _ ' ' <<< "$k")" "$n" "$(grep -ah "^ACHADO|$k|" ./*.log | head -1 | awk -F'|' '{print $6 " (" $5 ")"}')"; done
+  echo; echo "== PENDENCIAS E O QUE PRECISA ACRESCENTAR (lista mantida em logs/INSPETOR.md: atualizar a cada rodada)"; cat "$aqui/../logs/INSPETOR.md"
 } | tee "$sai/relatorio.txt"

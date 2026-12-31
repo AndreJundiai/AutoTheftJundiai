@@ -1747,3 +1747,10 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Em aberto:** motorista logo atrás de viatura parada em ocorrência passa de 80 s em 1 de 6 sementes de `longo:20` e 1 de 6 de `longo:50`; o limite do teste continua o mesmo, então ele pode reprovar por isso. Cinco lugares ainda com parede na rua (dois são as ruas que cruzam o JundiAQUI), seis ladeiras acima de 35%, calçadas com poste ou muro no caminho, rodovia com as duas pistas em mão dupla.
 - **Não conferido:** outras cidades, celular de verdade, som e FPS em placa de vídeo.
 - **Foto:** `coletados/rodada91-inspetor.jpg`.
+
+## Rodada 92 — 2026-12-31 — Conserto da v125: carros entregues do lado certo da rua
+
+- **Erro meu na v125:** `Streamer::nearestRoad` devolve de propósito a faixa esquerda do trecho, e quem chama vira o carro (`+ PI`). O inspetor não virava, e tomei isso por contramão do jogo. A "correção" pôs do lado errado os carros do começo, da oficina e entregues, e deixou a moto do começo na frente do trânsito.
+- **Quem achou:** `bairro_objetos` e `roteiro_mapa_real`, no GitHub. Desfeito no jogo, corrigido no robô e explicado no comentário da função. `bairro_objetos` passou em 10 de 10 sementes.
+- **Relatório do inspetor:** `cpp/inspetor.sh` termina com "o que precisa melhorar" e "o que precisa acrescentar"; as listas ficam em `logs/INSPETOR.md`, e os itens são implementados depois de cada rodada.
+- **Em aberto:** `npcs-longo-*` ainda reprova por motorista parado atrás de viatura (limite de 80 s mantido).

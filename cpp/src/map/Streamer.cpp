@@ -301,9 +301,9 @@ bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading, float
     if (d < best) {
       best = d; found = true;
       const float L = std::sqrt(L2);
-      // mão direita (Brasil): desloca 1/4 da largura para a direita do sentido do trecho
+      // ponto na faixa ESQUERDA do trecho a -> b: na mão certa (Brasil), quem recebe aponta o carro para `heading` + PI
       const float rx = -dz / L, rz = dx / L, off = r.w * 0.25f;
-      pos = {qx + rx * off, 0, qz + rz * off};
+      pos = {qx - rx * off, 0, qz - rz * off};
       heading = std::atan2(dx, dz); if (largura) *largura = r.w;
     }
   }

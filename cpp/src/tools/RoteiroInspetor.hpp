@@ -45,6 +45,7 @@ struct RoteiroInspetor {
       if (std::hypot(p.x - px, p.z - pz) > 3.f || !pronto) pl.teleport(JPH::RVec3(px, m.height(px, pz) + 1.2f, pz));
       if (!(pronto && t > 2.f) && t < 90.f) return;
       Vector3 r; float h = 0; if (!m.nearestRoad(px, pz, r, h) || std::hypot(r.x - px, r.z - pz) > 250.f) { anotar(SEM_RUA, {px, m.height(px, pz), pz}, m, 0, "nenhuma rua perto"); fechar(m); ++parada; vai(0); return; }
+      h += PI; // o ponto é da faixa esquerda do trecho: na mão certa, o carro aponta para o outro sentido
       carro = &carros[(parada / partes) % nCarros]; carro->erguer(phys); carro->teleport(phys, r.x, m.height(r.x, r.z) + 0.9f, r.z, h); cx = r.x; cz = r.z; varrer(phys, g, ter, m, r);
       if (std::getenv("ATJ_INSPETOR_PARADO")) { const float s = 14.f; carro->teleport(phys, r.x + std::cos(h) * 40.f, m.height(r.x + std::cos(h) * 40.f, r.z - std::sin(h) * 40.f) + 1.f, r.z - std::sin(h) * 40.f, h); fx = r.x - std::cos(h) * s; fz = r.z + std::sin(h) * s; vai(6); return; }
       vai(2); } break;
