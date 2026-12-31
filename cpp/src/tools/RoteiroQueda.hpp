@@ -48,8 +48,8 @@ struct RoteiroQueda {
     case 7: if (t < 1.f || c.mapa.refazendo() || c.mapa.pending() > 0) break; ok(!dePe(c), "jogo salvo aberto: continua no chão"); longeX = p.x; longeZ = p.z; por(p.x + 3300.f, p.z); vai(); break;
     case 8: if (t < 3.f || c.mapa.pending() > 0) break; por(longeX, longeZ); vai(); break;
     case 9: if (t < 3.f || c.mapa.pending() > 0) break; ok(!dePe(c), "foi embora e voltou: continua no chão"); vai(); break;
-    case 10: { // o que não cai
-      const PredioAlvo *f = nullptr; for (int r = 1; r < 150 && !f; ++r) for (int k = 0; k < 40 && !f; ++k) { const float x = p.x + std::sin(0.157f * float(k)) * 6.f * float(r), z = p.z + std::cos(0.157f * float(k)) * 6.f * float(r); if (const PredioAlvo *a = c.mapa.predioPerto(x, z, 0.1f); a && a->firme) f = a; }
+    case 10: { // o que não cai (sem prédio comum encostado: a hélice pegaria no vizinho)
+      const PredioAlvo *f = nullptr; for (int r = 1; r < 150 && !f; ++r) for (int k = 0; k < 40 && !f; ++k) { const float x = p.x + std::sin(0.157f * float(k)) * 6.f * float(r), z = p.z + std::cos(0.157f * float(k)) * 6.f * float(r); if (const PredioAlvo *a = c.mapa.predioPerto(x, z, 0.1f); a && a->firme && sozinho(c, *a)) f = a; }
       if (!f) { ok(false, "há um lugar protegido por perto"); vai(); break; } const int antes = c.q.predios(); const Vector2 pf = f->ponto; voa(Aeronaves::HELICOPTERO, {pf.x, f->topo + 2.2f, pf.y}, 0, 0); c.aero.voo.vy = -14.f; pre = antes; c.vida = 100.f; vai(); break; }
     case 11: if (c.aero.voo.ativo && t < 20.f) break; std::printf("  %d prédio(s), %d queda(s), voando %d\n", c.q.predios(), c.q.total(), int(c.aero.voo.ativo)); ok(c.q.predios() == pre && c.q.total() == 2, "lugar protegido aguenta a pancada"); ok(c.vida > 0, "e ele se salva de novo"); if (!c.cem.onde(c.idx, cx, cz)) { ok(false, "o cemitério está no mapa"); fim = true; break; } c.dia = c.q.vitima(0).dia + 1; c.hora = 9.6f; por(cx, cz); vai(); break;
     case 12: c.hora = 9.6f; if (t < 3.f || c.mapa.pending() > 0) break; if (!c.cem.achou()) { por(cx, cz); if (t < 40.f) break; } ok(c.cem.achou(), "o cemitério tem a quadra dos sepultados"); if (!c.cem.achou()) { std::printf("  lugar em %.0f, %.0f\n", double(cx), double(cz)); fim = true; break; } std::printf("  quadra a %.0f m do ponto do mapa, %d fileiras\n", double(std::hypot(c.cem.quadra().x - cx, c.cem.quadra().z - cz)), c.cem.quadra().linhas); vai(); break;
@@ -60,6 +60,11 @@ struct RoteiroQueda {
   bool olhando() const { return pronta || (ligado && temCam); }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }
 private:
+  /** Nenhum outro prédio a 6 m do ponto em que o helicóptero vai cair. */
+  static bool sozinho(const Cena &c, const PredioAlvo &a) {
+    for (int k = 0; k < 16; ++k) for (const float r : {3.f, 6.f}) { const PredioAlvo *v = c.mapa.predioPerto(a.ponto.x + std::sin(0.3927f * float(k)) * r, a.ponto.y + std::cos(0.3927f * float(k)) * r, 0.1f); if (v && v != &a && !v->firme) return false; }
+    return true;
+  }
   bool dePe(Cena &c) const { return c.mapa.predioPerto(alvoP.ponto.x, alvoP.ponto.y, 0.1f) != nullptr; }
   template <class Ok, class Vai, class Foto, class Por, class Olha> void cemiterio(FrameInput &in, Cena &c, Ok &ok, Vai &vai, Foto &fotoDe, Por &por, Olha &olha) {
     const CampoSanto &q = c.cem.quadra(); const float s = std::sin(q.yaw), k = std::cos(q.yaw); float x, z; q.cova(0, x, z); const float y = c.mapa.height(x, z); const Vector3 a{x + s * 1.2f, y + 0.5f, z + k * 1.2f}; const Quedas::Vitima &v = c.q.vitima(0);

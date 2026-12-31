@@ -1,5 +1,6 @@
 #pragma once
 #include "ai/Peds.hpp"
+#include "ai/Percepcao.hpp"
 #include "ai/Traffic.hpp"
 #include "game/Socorro.hpp"
 #include "game/Vehicle.hpp"
@@ -17,6 +18,12 @@ struct RoteiroAtropelo {
   static constexpr int PASSADAS = 20;
   bool ligado = false, fim = false; float v = 0; char foto[48] = "";
   Vector3 camAlvo{}, camOlho{};
+  /** Sem parede nem poste nos 9 m à frente (o corpo não pode bater em nada: mede-se só o choque). */
+  static bool aberto(const Peds &p, std::size_t k, const Physics &phys, const Streamer &mapa) {
+    const float x = p.x[k] + std::sin(p.yaw[k]) * 9.f, z = p.z[k] + std::cos(p.yaw[k]) * 9.f, lx = std::cos(p.yaw[k]) * 0.5f, lz = -std::sin(p.yaw[k]) * 0.5f;
+    for (const float s : {-1.f, 0.f, 1.f}) if (!Percepcao::livre(phys, {p.x[k] + lx * s + std::sin(p.yaw[k]) * 0.6f, p.y[k] + 0.9f, p.z[k] + lz * s + std::cos(p.yaw[k]) * 0.6f}, {x + lx * s, mapa.height(x, z) + 0.9f, z + lz * s})) return false;
+    return true;
+  }
   void quadro(float dt, float simT, Peds &p, const Socorro &soc, const Traffic &tr, Vehicle &carro, Physics &phys, const Streamer &mapa) {
     if (simT < 3.f) { v = 0; return; }
     t += dt; pronta = false;
@@ -33,7 +40,7 @@ struct RoteiroAtropelo {
     if (alvo < 0) { // escolhe quem está andando na calçada, longe de outra gente
       if (passo == 0) { chance = p.ajuste.chancePular; distr = p.ajuste.chanceDistraido; p.ajuste.chancePular = p.ajuste.chanceDistraido = -1.f; }
       for (int i = (ult + 1) % Peds::N, n = 0; n < Peds::N; ++n, i = (i + 1) % Peds::N)
-        if (const auto k = std::size_t(i); p.act[k] && p.state[k] == Peds::ANDANDO && !p.corredor[k]) { alvo = i; break; }
+        if (const auto k = std::size_t(i); p.act[k] && p.state[k] == Peds::ANDANDO && !p.corredor[k] && (passo > 2 || t > 8.f || aberto(p, k, phys, mapa))) { alvo = i; break; }
       if (alvo < 0) { v = 0; return; }
       ult = alvo; const auto k = std::size_t(alvo); rumo = p.yaw[k]; vel = passo < 3 ? VEL[passo] : 10.f; ande = -(vel * 1.6f + 3.f); t = 0; bateu = false; px = p.x[k]; pz = p.z[k];
       if (passo > 3) p.state[k] = Peds::ANDANDO;

@@ -1786,3 +1786,12 @@ Medido com `cpp/inspetor.sh cidade` (81 a 82 km de ruas varridas por rodada), an
 - **Testes:** 21 de 21 (missões 1 a 16, mapa real, shoppings, hospital, casas, corrida, trabalhos, batidas, tombos, NPCs). As missões 17 a 50 e a viagem ficaram para o GitHub.
 - **Não medido:** quadros por segundo em aparelho de verdade.
 - **Foto:** `logs/coletados/rodada94-passageiros-moto.jpg`.
+
+## Rodada 95 — 2026-12-31 — Três testes que a v128 reprovou no GitHub
+
+Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se repetiram aqui e foram isolados desligando uma mudança por vez:
+
+- **`bairro_shopping-andares` (defeito do jogo, corrigido):** quem chegava ao shopping era espalhado por todos os andares, e a ala em volta do jogador podia ficar com 2 visitantes (14 pessoas; o teste pede 17). Agora a chegada procura primeiro o andar do jogador, sempre fora da vista. Com 16 sementes: 17 a 27 pessoas em 15; na 7, um carro atropelou o robô antes da porta e ele não soube voltar à rampa.
+- **`bairro_queda` (alvo do teste):** o helicóptero encostou no prédio comum colado ao protegido, que era estreito, e o comum caiu, como deve. O teste agora escolhe um protegido sem vizinho comum a 6 m.
+- **`bairro_atropelo` (alvo do teste):** a pessoa sorteada estava junto de um obstáculo e o corpo parou em 1,7 m. O teste agora escolhe quem tem 9 m livres à frente. Com 6 sementes, antes dessa troca, 6 de 6 passaram com e sem a suavização das ladeiras.
+- Nenhum limite foi mudado. Passaram aqui os 16 testes de shopping, queda, rota e atropelo; depois do último ajuste da ala, só o de andares foi repetido.
