@@ -1,4 +1,5 @@
 #include "game/Missions.hpp"
+#include "game/Dificuldade.hpp"
 #include "game/CarModels.hpp"
 #include "raylib.h"
 #include "game/Guia.hpp"
@@ -200,7 +201,7 @@ void Missions::lerEtapa() {
   cur.tipo = tipo == "entrar_carro" ? ENTRAR : tipo == "ir_ate" ? IR : tipo == "esperar" ? ESPERAR : tipo == "corrida" ? CORRIDA : tipo == "perseguir" ? PERSEGUIR
            : tipo == "fugir" ? FUGIR : tipo == "taxi" ? TAXI : tipo == "escolha" ? ESCOLHA : tipo == "fim" ? FIM : tipo == "comprar" ? COMPRAR : tipo == "falar" ? FALAR : tipo == "coletar" ? COLETAR : tipo == "seguir" ? SEGUIR : tipo == "escoltar" ? ESCOLTAR : tipo == "despistar" ? DESPISTAR : tipo == "voo" ? VOO : NADA;
   cur.texto = str("texto"); cur.carro = str("carro"); if (cur.carro.empty()) cur.carro = str("veiculo"); // perseguir e seguir escrevem `veiculo`
-  cur.prazo = num("prazo", 0); cur.raio = num("raio", 18); cur.segundos = num("segundos", 3); cur.carga = num("carga", 0);
+  cur.prazo = num("prazo", 0) * Dificuldade::atual().prazo; cur.raio = num("raio", 18); cur.segundos = num("segundos", 3); cur.carga = num("carga", 0);
   cur.estrelas = int(num("estrelas", 0)); cur.corridas = int(num("corridas", 1));
   cur.distancia = num("distancia", 0); cur.custo = num("custo", 0); cur.pega = str("pega");
   lua_getfield(L, -1, "a_pe"); cur.aPe = lua_toboolean(L, -1); lua_pop(L, 1);

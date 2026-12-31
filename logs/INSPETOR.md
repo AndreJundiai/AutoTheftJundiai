@@ -8,6 +8,7 @@ Atualizado a cada rodada de `cpp/inspetor.sh` (pedido do dono). Tirar o que foi 
 2. Carros que se encostam em cruzamento cheio (5 lugares) e carro do trânsito que raspa em parede (7 lugares, 10 s ao todo).
 3. Rampa de entrada de loja que avança sobre o asfalto (vista em foto, na Rua Barão de Jundiaí).
 4. Carro do trânsito desenhado acima do chão num ponto da Rua Professor Dario de Queiroz.
+5. Polícia que às vezes não consegue prender quem se rende (semente 3 do teste).
 
 ## O que precisa acrescentar
 1. Estradas de terra: o mapa tem essa classe de via e o jogo ainda não a desenha.

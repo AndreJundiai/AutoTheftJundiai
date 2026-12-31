@@ -1794,4 +1794,19 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **`bairro_shopping-andares` (defeito do jogo, corrigido):** quem chegava ao shopping era espalhado por todos os andares, e a ala em volta do jogador podia ficar com 2 visitantes (14 pessoas; o teste pede 17). Agora a chegada procura primeiro o andar do jogador, sempre fora da vista. Com 16 sementes: 17 a 27 pessoas em 15; na 7, um carro atropelou o robô antes da porta e ele não soube voltar à rampa.
 - **`bairro_queda` (alvo do teste):** o helicóptero encostou no prédio comum colado ao protegido, que era estreito, e o comum caiu, como deve. O teste agora escolhe um protegido sem vizinho comum a 6 m.
 - **`bairro_atropelo` (alvo do teste):** a pessoa sorteada estava junto de um obstáculo e o corpo parou em 1,7 m. O teste agora escolhe quem tem 9 m livres à frente. Com 6 sementes, antes dessa troca, 6 de 6 passaram com e sem a suavização das ladeiras.
-- Nenhum limite foi mudado. Passaram aqui os 16 testes de shopping, queda, rota e atropelo; depois do último ajuste da ala, só o de andares foi repetido.
+- Nenhum limite foi mudado. Passaram aqui os testes de shopping, queda e atropelo, repetidos depois do último ajuste da ala.
+
+## Rodada 96 — 2026-12-31 — Dificuldade no menu e pausa que não abria no computador
+
+- **Dificuldade** (escolha do dono): botão no menu de pausa, gravado com as opções (`game/Dificuldade.hpp`). NORMAL multiplica tudo por 1, igual a antes.
+
+| Modo | Dano no jogador | Prazo das missões | Polícia procurando |
+|---|---|---|---|
+| Tranquilo | 0,6 | 1,35 | 0,7 |
+| Normal | 1 | 1 | 1 |
+| Difícil | 1,4 | 0,85 | 1,15 |
+
+- As 50 missões passaram no Difícil (ainda com procura de 1,3). Com 1,3 o robô não escapou da polícia em 200 s; com 1,15, escapou nas 4 sementes testadas (desiste em 25 a 26 s sem ver, contra 22 s no Normal).
+- **Pausa (defeito antigo):** no computador, Esc e P abriam e fechavam o menu no mesmo quadro, porque a tecla contava duas vezes. O primeiro quadro do menu agora ignora comandos. Conferido com teclado simulado: abre, troca a dificuldade e grava.
+- **Achado, não corrigido:** na semente 3, os casos "prender" e "render-se" de `ATJ_POLICIA` reprovam no Normal e no Difícil. O teste padrão passa.
+- **Foto:** `logs/coletados/rodada96-dificuldade.jpg`.

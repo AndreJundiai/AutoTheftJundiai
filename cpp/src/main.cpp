@@ -159,6 +159,7 @@
 #include "world/Pedreira.hpp"
 #include "tools/RoteiroMovimento.hpp"
 #include "game/Tombo.hpp"
+#include "game/Dificuldade.hpp"
 #include "physics/Raspao.hpp"
 #include "world/Faiscas.hpp"
 #include "world/Pneus.hpp"
@@ -232,13 +233,13 @@ static bool efeitosReduzidos = false; // opção do menu: menos tremor de câmer
 static int mundoN = 1; // número do mundo (map/Semente): sempre o 1; ATJ_MUNDO troca nos testes
 static void lerOpcoes(int &escolha, bool &som) {
   if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "r")) {
-    int q = escolha, s = som ? 1 : 0, m = 1, e = 0;
-    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d", &q, &s, &m, &e) >= 1) { efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
+    int q = escolha, s = som ? 1 : 0, m = 1, e = 0, d = Dificuldade::NORMAL;
+    if (std::fscanf(f, "qualidade=%d som=%d marcador=%d reduzido=%d dificuldade=%d", &q, &s, &m, &e, &d) >= 1) { Dificuldade::escolher(d); efeitosReduzidos = e != 0; verMarcador = m != 0; escolha = std::clamp(q, -1, 3); som = s != 0; }
     std::fclose(f);
   }
 }
 static void gravarOpcoes(int escolha, bool som) {
-  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0); std::fclose(f); }
+  if (FILE *f = std::fopen(arquivoOpcoes().c_str(), "w")) { std::fprintf(f, "qualidade=%d som=%d marcador=%d reduzido=%d dificuldade=%d\n", escolha, som ? 1 : 0, verMarcador ? 1 : 0, efeitosReduzidos ? 1 : 0, Dificuldade::escolhido); std::fclose(f); }
 }
 
 static void screenshot(const char *dir, const char *name) {
@@ -276,7 +277,7 @@ int main(int argc, char **argv) {
   // ATJ_LEVE=1 força o baixo e ATJ_LEVE=0 o alto (testes e comparação).
   // sem escolha no menu (AUTOMÁTICO), o ponto de partida vem do aparelho (platform/Aparelho) e o jogo desce se não aguentar.
   int escolha = -1; bool somLigado = true; // -1 = automático
-  lerOpcoes(escolha, somLigado); if (teste) mundoN = 1;
+  lerOpcoes(escolha, somLigado); if (teste) { mundoN = 1; const char *d = std::getenv("ATJ_DIFICULDADE"); Dificuldade::escolher(d ? std::atoi(d) : Dificuldade::NORMAL); }
   if (const char *n = std::getenv("ATJ_MUNDO")) mundoN = std::clamp(std::atoi(n), 1, Semente::MAX);
   if (const char *lv = std::getenv("ATJ_LEVE")) escolha = lv[0] != '0' ? 0 : 2;
   if (const char *q = std::getenv("ATJ_QUALIDADE")) escolha = std::clamp(std::atoi(q), -1, 3); // 0 baixo, 1 médio, 2 alto, 3 ultra
@@ -1133,7 +1134,7 @@ int main(int argc, char **argv) {
         if (ad == Diario::Acao::VOLTAR) diario.aberto = false;
         continue;
       }
-      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Controle::menu(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", efeitosReduzidos ? "REDUZIDO" : "NORMAL", podeSair,
+      const Pausa::Acao ac = Pausa::quadro(pausa, fontes, uiW(), uiH(), gUi, Controle::menu(), nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", efeitosReduzidos ? "REDUZIDO" : "NORMAL", Dificuldade::atual().nome, podeSair,
                                            Controle::ligado() >= 0 ? "A pular · B abaixar · X soco · Y entrar e falar · RT correr/acelerar · LT frear · LB Guia · RB táxi · cruz cima: celular · R3 câmera · cruz: opções" : toque.on ? nullptr : "WASD mover · Shift correr · Espaço freio e pulo · E entrar e falar · C abaixar · X soco · V câmera · G Guia · M celular · T táxi · H buzina");
       EndMode2D(); EndDrawing();
       if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 3 && temMissoes) Diario::abrir(diario, missoes); if (q == 4) screenshot(demo, "pausa.png"); if (q == 5) { if (!std::getenv("ATJ_CUSTO")) { trocarQualidade(); aplicarQualidade(); } pausar(false); PainelEfeitos::abrir(comparar); } } // captura: abre, troca a qualidade e volta
@@ -1142,6 +1143,7 @@ int main(int argc, char **argv) {
       if (ac == Pausa::Acao::QUALIDADE) { trocarQualidade(); aplicarQualidade(); ritmo = Ritmo{}; }
       if (ac == Pausa::Acao::COMPARAR) { pausar(false); EnableCursor(); Som::ligar(false); PainelEfeitos::abrir(comparar); }
       if (ac == Pausa::Acao::SOM) { somLigado = !somLigado; Som::ligar(somLigado); gravarOpcoes(escolha, somLigado); }
+      if (ac == Pausa::Acao::DIFICULDADE) { Dificuldade::proximo(); gravarOpcoes(escolha, somLigado); }
       if (ac == Pausa::Acao::EFEITOS) { efeitosReduzidos = !efeitosReduzidos; gravarOpcoes(escolha, somLigado); }
       if (ac == Pausa::Acao::SAIR) sair = true;
       continue;
@@ -1828,12 +1830,12 @@ int main(int argc, char **argv) {
       if (voou) { voou = false; ee.ejetar(phys, player, bus); const float lx = std::cos(player.heading) * 2.6f, lz = -std::sin(player.heading) * 2.6f; tombo.derrubar(player, corpos, multidao, {velBatida.x * 0.45f - lx, 3.2f, velBatida.z * 0.45f - lz}); } // moto acima de 40 km/h: o piloto passa por cima do guidão e cai para um lado; a moto, para o outro
     } else raspando = 0;
     if (ee.estado == Estado::APE && !tombo.ativo() && mapa) { // a pé: queda de alto e carro do trânsito que não conseguiu parar
-      if (const float h = player.caiuDe(); h > 4.f) { vida -= std::min(90.f, (h - 4.f) * 10.f + 5.f); hosp.machucou(Hospital::QUEDA, h); Som::batida(0.35f); rig.bater(8.f); if (h > 5.f) tombo.derrubar(player, corpos, multidao, {std::sin(player.heading), -0.5f, std::cos(player.heading)}); }
+      if (const float h = player.caiuDe(); h > 4.f) { vida -= std::min(90.f, (h - 4.f) * 10.f + 5.f) * Dificuldade::atual().dano; hosp.machucou(Hospital::QUEDA, h); Som::batida(0.35f); rig.bater(8.f); if (h > 5.f) tombo.derrubar(player, corpos, multidao, {std::sin(player.heading), -0.5f, std::cos(player.heading)}); }
       const Vector3 p = player.position();
       if (const int i = transito.atinge(p.x, p.z, 0.35f, 3.f); i >= 0 && !tombo.protegido() && std::fabs(transito.y[std::size_t(i)] - p.y) < 2.5f) { // a altura conta: as salas ficam embaixo da rua
         const auto k = std::size_t(i); const float v = transito.speed[k];
         Log::info("RJ: jogador atropelado a %.0f km/h (carro %d, %s%s%s)", double(v * 3.6f), i, transito.cop[k] ? "viatura " : "", transito.fuga[k] ? "em fuga " : "", transito.fis[k] == Traffic::SOLTO ? "solto pela batida" : "na faixa");
-        vida -= std::clamp((v - 2.f) * 4.f, 4.f, 70.f); hosp.machucou(Hospital::ATROPELADO, v); Som::batida(std::min(1.f, v / 14.f)); rig.bater(v);
+        vida -= std::clamp((v - 2.f) * 4.f, 4.f, 70.f) * Dificuldade::atual().dano; hosp.machucou(Hospital::ATROPELADO, v); Som::batida(std::min(1.f, v / 14.f)); rig.bater(v);
         tombo.derrubar(player, corpos, multidao, {std::sin(transito.yaw[k]) * v * 0.9f, std::min(3.5f, v * 0.25f), std::cos(transito.yaw[k]) * v * 0.9f});
       }
     }
@@ -1854,7 +1856,7 @@ int main(int argc, char **argv) {
         const Vector3 peito{foco.x, foco.y + (ee.estado == Estado::APE ? 1.f : 0.f), foco.z}; const bool obra = pedreira.viva() && pedreira.dentro(onde.x, onde.z); /* carga na pedreira não é crime */ if (obra) { pedreira.cavar({onde.x, onde.y - 0.6f, onde.z}, pedreira.ajuste.carga); explosoes.rocha(onde); objetos.lascar(phys, onde, 10, 8.f); }
         const int antes = detonacao.derrubados; const float s = detonacao.explodir(md, onde, culpa && !obra, peito); if (obra && culpa && detonacao.derrubados > antes) procurado.add(1); /* ferir um trabalhador é */ const float d = Vector3Distance(onde, peito); rig.bater(std::max(0.f, 20.f * (1.f - d / 60.f)));
         if (s <= 0 || salas.ativa() || hosp.ocupado()) continue;
-        vida -= detonacao.ajuste.danoJogador * s * (ee.estado == Estado::DIRIGINDO ? 0.35f : s); hosp.machucou(Hospital::EXPLOSAO, 26.f * s);
+        vida -= Dificuldade::atual().dano * detonacao.ajuste.danoJogador * s * (ee.estado == Estado::DIRIGINDO ? 0.35f : s); hosp.machucou(Hospital::EXPLOSAO, 26.f * s);
         if (ee.estado == Estado::APE && !tombo.ativo() && s > 0.25f) { const float v = 8.f * s / std::max(0.5f, d); tombo.derrubar(player, corpos, multidao, {(peito.x - onde.x) * v, 2.f + 3.f * s, (peito.z - onde.z) * v}); }
       }
     }
@@ -1948,7 +1950,7 @@ int main(int argc, char **argv) {
       }
       // ---- fim da perseguição: advertência, prisão (delegacia, multa) ou fuga ----
       { static bool rendido = false; if (rendido && !policia.rendido() && !trans.ativa() && !tombo.ativo()) player.clipeForcado = -1; rendido = policia.rendido(); } // desistiu de se render: levanta
-      if (const float d = policia.tirarDano(); d > 0) { vida -= d; hosp.machucou(Hospital::TIRO, 1.f); rig.bater(5.f); }
+      if (const float d = policia.tirarDano(); d > 0) { vida -= d * Dificuldade::atual().dano; hosp.machucou(Hospital::TIRO, 1.f); rig.bater(5.f); }
       if (const Policia::Fim f = policia.tirarFim(); f == Policia::DESISTIU) bus.push({Ev::PoliciaPerdeu});
       else if (f == Policia::ADVERTIDO) { pagar(float(policia.multa())); bus.push({Ev::Advertido, float(policia.multa())}); }
       else if (f != Policia::NENHUM) {
@@ -2034,7 +2036,7 @@ int main(int argc, char **argv) {
       // NPCs com nome nos lugares por perto (nascer monta textos: quadro de troca)
       if (mapa && npcs.update(dt, foco.x, foco.z, *mapa, grafo, ter)) mapa->busy = true;
       if (const int g = player.golpeou(); g && fora) { pets.susto(foco.x, foco.z, 7.f); if (policia.golpear(foco.x, foco.z, player.heading, g, procurado, bus)) { Som::golpe(0.7f); rig.bater(3.f); } else if (pedestres.golpear(foco.x, foco.z, player.heading, g, ter, procurado, bus) >= 0) { Som::golpe(g == Player::CHUTE ? 0.9f : g == Player::EMPURRAO ? 0.35f : 0.65f); rig.bater(g == Player::CHUTE ? 5.f : 2.5f); } else if (mapa && objetos.golpear(phys, *mapa, player.position(), player.heading, g, bus)) { Som::batida(0.18f); rig.bater(2.f); } else if (Vector3 q; pedreira.golpear(phys, player.position(), player.heading, g == Player::SOCO && foot.agachar ? int(Player::CHUTE) : g, q) /* abaixado, cava para baixo: no toque só há BATER */) { Som::batida(0.3f); rig.bater(3.f); objetos.lascar(phys, {q.x, q.y + 0.2f, q.z}, 3, 2.6f); faiscas.soltar(q, {-std::sin(player.heading), 0.5f, -std::cos(player.heading)}, 3.f, 4, false); } }
-      if (const float d = pedestres.tirarDano(); d > 0 && ee.estado == Estado::APE && !tombo.ativo()) { vida -= d; hosp.machucou(Hospital::BRIGA, d); Som::golpe(0.8f); rig.bater(4.f); }
+      if (const float d = pedestres.tirarDano(); d > 0 && ee.estado == Estado::APE && !tombo.ativo()) { vida -= d * Dificuldade::atual().dano; hosp.machucou(Hospital::BRIGA, d); Som::golpe(0.8f); rig.bater(4.f); }
       if (mapa && fora) {
         const float yj = dirigindo ? std::atan2(ee.carro->forward(phys).x, ee.carro->forward(phys).z) : player.heading;
         vidaRua.update(dt, pedestres, mapa.get(), grafo, procurado, hora, cp.x, cp.z, yj, dirigindo || naCarona, dirigindo ? std::fabs(cv) : naCarona ? vCarona : player.speed, dirigindo && !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina));
@@ -2155,7 +2157,7 @@ int main(int argc, char **argv) {
       socorro.evento(e, pedestres);
       if (temCaso) { moradores.evento(e); if (e.type == Ev::Atropelou) moradores.viramAtropelo(foco.x, foco.z); }
       if (e.type == Ev::Batida) ++batidas.batidas;
-      if (e.type == Ev::Batida) { taxi.batida(); if (ee.estado == Estado::DIRIGINDO) { trab.batida(e.a); evolui.bateu(); } vida -= std::clamp((e.a - 5.f) * 2.2f, 0.f, 45.f); hosp.machucou(Hospital::BATIDA, e.a); } // batida forte machuca
+      if (e.type == Ev::Batida) { taxi.batida(); if (ee.estado == Estado::DIRIGINDO) { trab.batida(e.a); evolui.bateu(); } vida -= std::clamp((e.a - 5.f) * 2.2f, 0.f, 45.f) * Dificuldade::atual().dano; hosp.machucou(Hospital::BATIDA, e.a); } // batida forte machuca
       switch (e.type) {
       case Ev::Golpe: case Ev::Derrubou: case Ev::AtropeloRua: return;
       case Ev::Quebrou: if (e.a > 0.5f) Som::batida(std::clamp(e.a / 28.f, 0.12f, 0.6f)); return;

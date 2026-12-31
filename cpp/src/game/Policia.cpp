@@ -1,4 +1,5 @@
 #include "game/Policia.hpp"
+#include "game/Dificuldade.hpp"
 #include "ai/Percepcao.hpp"
 #include "ai/Peds.hpp"
 #include "ai/RoadGraph.hpp"
@@ -60,7 +61,7 @@ void Policia::crime(float dt, Wanted &w, const Jogador &j, Peds &pe, VidaRua &ru
     if (fugindo) { fugindo = false; pe.parar(testemunha, Multidao::LIGACAO, tLiga + 1.f, pe.yaw[k]); }
     if ((tLiga -= dt) > 0) return;
     ++denuncias; w.level = std::min(5, w.level + w.pendente); w.pendente = 0; w.ux = crimeX; w.uz = crimeZ; testemunha = -1;
-    if (estado == PATRULHA || estado == PROCURAR) { estado = INVESTIGAR; busca = ajuste.busca[w.level] + ajuste.chegar; }
+    if (estado == PATRULHA || estado == PROCURAR) { estado = INVESTIGAR; busca = ajuste.busca[w.level] * Dificuldade::atual().busca + ajuste.chegar; }
     return;
   }
   if (tPend == 0) { crimeX = j.x; crimeZ = j.z; }
@@ -222,7 +223,7 @@ void Policia::update(float dt, Wanted &w, const Jogador &j, Traffic &tr, Peds &p
   if (g.empty()) return;
   gente = &pe;
   hostil = std::max(0.f, hostil - dt); for (Tiro &s : tiro) s.t -= dt;
-  if (w.level > 0 && estado == PATRULHA) { estado = INVESTIGAR; tVisto = 0; busca = ajuste.busca[w.level] + ajuste.chegar; w.ux = j.x; w.uz = j.z; } // estrela dada por missão
+  if (w.level > 0 && estado == PATRULHA) { estado = INVESTIGAR; tVisto = 0; busca = ajuste.busca[w.level] * Dificuldade::atual().busca + ajuste.chegar; w.ux = j.x; w.uz = j.z; } // estrela dada por missão
   if ((tOlha -= dt) <= 0) { tOlha = 0.2f; const bool antes = visto; visto = olhar(j, tr, phys, ter); if (visto && !antes && w.level > 0) Som::apito(); if (visto && std::hypot(w.ux - j.x, w.uz - j.z) < 40.f) disfarce = disfarce && !visto; }
   estrelas = w.level; crime(dt, w, j, pe, rua); estrelas = w.level;
   tr.viaturas = std::max(1, ajuste.viaturas[w.level]); if (w.level == 0) tr.viaturas = ajuste.viaturas[0]; tr.polVisto = visto;
@@ -232,7 +233,7 @@ void Policia::update(float dt, Wanted &w, const Jogador &j, Traffic &tr, Peds &p
   }
   tr.chamada = tCham > 0; tr.alerta = w.level > 0 || tr.chamada;
   if (w.level > 0) {
-    if (visto) { w.ux = j.x; w.uz = j.z; tVisto = 0; carroVisto = j.carro; busca = ajuste.busca[w.level]; estado = w.level >= 3 ? CERCAR : PERSEGUIR; disfarce = false; }
+    if (visto) { w.ux = j.x; w.uz = j.z; tVisto = 0; carroVisto = j.carro; busca = ajuste.busca[w.level] * Dificuldade::atual().busca; estado = w.level >= 3 ? CERCAR : PERSEGUIR; disfarce = false; }
     else {
       tVisto += dt; if (!j.aPe && j.carro != carroVisto && estado == PROCURAR && !disfarce) disfarce = true; // trocou de carro sem ninguém ver
       if (tVisto > 1.5f && estado != INVESTIGAR) estado = PROCURAR;
