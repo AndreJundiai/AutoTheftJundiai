@@ -1,6 +1,10 @@
 #pragma once
 #include "core/Entrada.hpp"
+#include "game/EnterExit.hpp"
+#include "game/LagoVivo.hpp"
 #include "game/Player.hpp"
+#include "game/Vehicle.hpp"
+#include "render/Multidao.hpp"
 #include "game/Lazer.hpp"
 #include "map/Streamer.hpp"
 #include "map/Terrain.hpp"
@@ -12,6 +16,7 @@
  * andando com os comandos do jogador, nada devagar e forte até cansar, cai de alto na água, tenta pular e bater, e volta para a grama. Fotos: nado-*.png.
  */
 struct RoteiroNado {
+  Physics *fis = nullptr; Vehicle *carro = nullptr; EnterExit *ee = nullptr; EventBus<> *bus = nullptr; const LagoVivo *vivo = nullptr; const Multidao *md = nullptr;
   bool ligado = false, fim = false, pronta = false, temCam = false; char foto[32] = ""; Vector3 olho{}, alvo{};
   template <class Lugar> void quadro(float dt, float simT, FrameInput &in, float &yaw, float vida, Player &pl, const Lazer &l, const Streamer &m, const Terrain &ter, Lugar &&lugar) {
     if (simT < 3.f || fim || pronta) return;
@@ -43,11 +48,23 @@ struct RoteiroNado {
     case 8: in.pular = t < 0.3f; in.golpe = t > 0.3f && t < 0.5f; alto = std::max(t < dt * 1.5f ? -1e9f : alto, p.y); if (t < 2.f) break; ok(alto < m.height(p.x, p.z) + 0.15f && !pl.batendo(), "na água funda não pula nem bate"); ok(!l.dica() && !l.temAgua, "sem dica de pescar dentro da água"); lado(3.f, 0.9f); fotoDe("boiando"); vai(); break;
     case 9: temCam = false; if (t < 0.3f) break; if (!feito) { feito = true; por(p.x, p.z, 13.f); break; } if (t > 4.5f) { ok(vida >= vida0 - 0.01f && pl.nadando(), "cair de 13 m na água não machuca"); por(mx + dx * 6.f, mz + dz * 6.f, 0.1f); vai(); } break;
     case 10: anda(-dx, -dz); if (pl.agua == 0 && t > 1.f) { ok(!pl.nadando(), "sai da água andando pela margem"); in.fwd = 0; vai(); } break;
-    default: anda(-dx, -dz); if (t > 1.2f) { ok(pl.speed > pl.ajuste.andar - 0.3f, "no seco volta ao passo normal"); fotoDe("saiu"); fim = true; } }
+    case 11: anda(-dx, -dz); if (t > 1.2f) { ok(pl.speed > pl.ajuste.andar - 0.3f, "no seco volta ao passo normal"); fotoDe("saiu"); vai(); } break;
+    // ---- gente tem corpo: tenta passar por dentro de um pescador da margem ----
+    case 12: { Vector3 q; int k = 20; while (k < 25 && !vivo->pontoDeFoto(k, q)) ++k; if (k == 25) { if (t > 20.f) { ok(false, "há pescador na margem"); vai(); } break; }
+      gx = q.x; gz = q.z; por(gx - dx * 2.2f, gz - dz * 2.2f, 0.1f); menor = 1e9f; vai(); } break;
+    case 13: if (t < 0.7f) break; yaw = std::atan2(-(gx - p.x), -(gz - p.z)); in.fwd = 1; menor = std::min(menor, std::hypot(gx - p.x, gz - p.z)); if (t < 1.9f) break;
+      ok(pl.encostado > 0 && menor > 0.28f, "não atravessa a pessoa que está na frente"); std::printf("  chegou a %.2f m do centro dela\n", double(menor)); vai(); break;
+    // ---- carro na água: segura, afunda, afoga, o motorista sai nadando e o carro volta à margem ----
+    case 14: { const float r = std::atan2(dx, dz), x = mx - dx * 9.f, z = mz - dz * 9.f; if (!feito) { feito = true; carro->teleport(*fis, x, m.height(x, z) + 0.8f, z, r); ee->forcar(pl, carro, *bus); } if (t > 2.f) vai(); } break;
+    case 15: { const Vector3 c = carro->position(*fis); in.fwd = 1; const float v = std::fabs(carro->speed(*fis)); maior = std::max(maior, v); temCam = true; alvo = c; olho = {c.x + dx * 6.f - dz * 3.f, c.y + 2.2f, c.z + dz * 6.f + dx * 3.f};
+      if (!carro->afogado() || carro->tAgua < 5.f) break; if (!feito) { feito = true; ok(v < 0.8f && maior > 2.f, "a água segura o carro e o motor afoga"); ok(carro->afunda > 0.5f, "ele afunda"); std::printf("  chegou a %.1f m/s, parou e afundou %.2f m\n", double(maior), double(carro->afunda)); fotoDe("carro"); break; } vai(); } break;
+    case 16: if (ee->estado == Estado::DIRIGINDO) { in.pressE = std::fmod(t, 1.f) < dt * 1.5f; break; } if (ee->estado != Estado::APE || t < 3.f) break; if (pl.agua <= 0) { if (t > 8.f) { ok(false, "o motorista sai para a água"); vai(); } break; } ok(true, "o motorista sai para a água"); fotoDe("saiucarro"); vai(); break;
+    case 17: { temCam = false; if (!feito) { feito = true; por(mx - dx * 30.f, mz - dz * 30.f, 0.2f); } const Vector3 c = carro->position(*fis); if (carro->afogado() && t < 20.f) break; if (t < 2.f) break; ok(!carro->afogado() && ter.lagos.margem(c.x, c.z) < 0, "o guincho devolve o carro ao seco"); fim = true; } break;
+    default: fim = true;}
   }
   /** Quadros que precisam ser desenhados mesmo no teste sem desenho: a pose do nado se forma aos poucos na tela. */
-  bool olhando() const { return pronta || (ligado && ((passo == 3 && pl0 > 0.1f && !feito) || (passo == 4 && t > 2.f) || passo == 5 || (passo == 6 && t > 1.2f && t < 2.1f) || (passo == 8 && t > 1.2f))); }
+  bool olhando() const { return pronta || (ligado && ((passo == 3 && pl0 > 0.1f && !feito) || (passo == 4 && t > 2.f) || passo == 5 || (passo == 12 || passo == 13) || (passo == 6 && t > 1.2f && t < 2.1f) || (passo == 8 && t > 1.2f))); }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }
 private:
-  float pl0 = 0; int passo = 0, falhas = 0; float t = 0, lx = 0, lz = 0, mx = 0, mz = 0, dx = 0, dz = 1, raso = 9, vida0 = 0, alto = 0; bool feito = false;
+  float pl0 = 0; int passo = 0, falhas = 0; float t = 0, lx = 0, lz = 0, mx = 0, mz = 0, dx = 0, dz = 1, raso = 9, vida0 = 0, alto = 0, gx = 0, gz = 0, menor = 1e9f, maior = 0; bool feito = false;
 };

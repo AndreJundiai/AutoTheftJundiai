@@ -1711,3 +1711,16 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **`bairro_objetos`:** o motorista medido podia ser um carro que a cidade parou para encenar um acidente; o teste troca de carro. Os limites são os mesmos. O teste passou a registrar onde e por que alguém parou.
 - **Em aberto:** a falha da v121 no GitHub (pedestre parado 8,6 s) não se repetiu aqui em mais de 60 sementes; o registro novo dirá a causa se voltar. O carro ao lado do tambor andou menos que o esperado em 1 de 30 sementes.
 - **Foto:** `coletados/rodada88-textos-e-botoes.jpg`.
+
+## Rodada 89 — 2026-12-31 — Carros e pessoas respeitam a física
+
+- **Carro dentro de carro (`ai/Traffic`, `ai/TrafficManobra::recuar`):** dois carros de ruas diferentes se trancavam na esquina e, depois de um tempo, um atravessava o outro e os dois seguiam juntos. Agora o que cansou primeiro dá ré em linha reta, sem encostar em nada, e espera o outro sair. No último recurso ele só passa de raspão, e quem está encostado conta como "o da frente". Antes, nas sementes 1 a 6 (`multidao:50`, 100 s): 33,7 / 33,6 / 37,7 / 1,0 / 27,0 / 0,0 s por minuto. Depois: 0,0 / 3,5 / 0,0 / 2,3 / 5,2 / 0,0. O trânsito continua no mesmo ritmo: 14,3 para 14,7 km/h. O teto do teste desceu de 130 para 40.
+- **Carro que passa por dentro de gente (`ai/Peds::contatoTransito`):** quem tropeçava ficava livre para ser atravessado. A lataria agora empurra a pessoa para o lado; se o carro vem por cima, ela cai. Uma ocorrência em 9 simulações de 100 s (sementes 1 a 6: média de 0,4 para 0,2 por minuto).
+- **O jogador não atravessa ninguém (`Multidao::firme`, `Player`):** vale para rua, lojas, Empório, lago e shopping. Ele escorrega em volta; se fecharem a passagem por mais de 1,2 s, passa de lado.
+- **Carro no lago (`Vehicle::molhar`):** andava em cima da água. Agora a água segura, ele afunda até as janelas e o motor afoga; o motorista sai nadando e, quando se afasta, o guincho deixa o carro no último lugar seco, sem custo.
+- **Animações (`Multidao::gesticular`):** cada um conversa do seu jeito (mão, força do gesto), quem espera concorda com a cabeça, o encostão torce o corpo para um lado, na queda braços e pernas procuram apoio e na luta há ginga. Provas de osso e de salto (`animacao_1` a `3`) aprovadas.
+- **Avenida Nove de Julho:** conferida por foto em dois trechos: fachadas diferentes lado a lado.
+- **Testes:** `bairro_nado` ganhou o pescador que não se atravessa e o carro no lago. Em `bairro_igreja`, um carro parado na calçada fechava a linha reta do robô: agora ele contorna, com a mesma exigência.
+- **Desempenho (sem placa de vídeo, 480×270, leve, 2 medidas de cada; antes = v122):** física 0,61 para 0,64 ms, pessoas e trânsito 0,25 para 0,26 ms, cena 26,0 para 26,7 ms: dentro da variação. Na qualidade média a medida não terminou no tempo. FPS em celular e computador de verdade: não medido.
+- **Limites conhecidos:** carros ainda se encostam por alguns segundos em cruzamento cheio; passageiro e cliente sentados não têm corpo; o carro no lago só foi testado no Parque da Cidade.
+- **Foto:** `coletados/rodada89-fisica.jpg`.

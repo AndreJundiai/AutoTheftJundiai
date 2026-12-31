@@ -156,6 +156,7 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
     if (va <= aj.parado) mao = 1.f;
   }
   if (in.estacionado) { solto = fwd = 0; brk = mao = 1.f; }
+  if (afogou) fwd = 0;
   if (const float m = carSpec(type).vMax * (pecas.motor > 1.f ? 1.f + (pecas.motor - 1.f) * 0.4f : 1.f); m > 0 && fwd > 0) fwd *= std::clamp((m - vz) / (0.3f * m), 0.f, 1.f); // perto do limite para de empurrar
   if (pedalada(type) && in.throttle > 0 && vz > 0) pedal = std::fmod(pedal + vz * dt * 1.4f, 2 * PI); // só gira pedalando: solto, o pé descansa
   freando = in.brake > 0 && fwd >= 0 && brk > 0.1f;
@@ -231,7 +232,7 @@ void Vehicle::draw(Physics &, const Material &mat, bool longe) const {
   if (fora) return; const float maior = carSpec(type).escalaTras;
   ModelosCarro::desenharCorpo(type, cor, mat, noPiso(), longe, pose());
   for (unsigned i = 0; i < nRodas(); ++i) {
-    Matrix r = toRlMatrix(visivel() * vc->GetWheelLocalTransform(i, Vec3::sAxisY(), Vec3::sAxisX())); r.m13 += pisoRoda[i];
+    Matrix r = toRlMatrix(visivel() * vc->GetWheelLocalTransform(i, Vec3::sAxisY(), Vec3::sAxisX())); r.m13 += pisoRoda[i] - afunda;
     if (i > 1 && maior != 1.f) r = MatrixMultiply(MatrixScale(maior, maior, maior), r);
     ModelosCarro::desenharRoda(type, mat, r, longe);
   }
@@ -252,7 +253,7 @@ Matrix Vehicle::noPiso() const { // altura média das rodas + a inclinação ent
   const bool moto = duasRodas(type);
   const float frente = moto ? p[0] : (p[0] + p[1]) * 0.5f, tras = moto ? p[1] : (p[2] + p[3]) * 0.5f;
   Matrix m = toRlMatrix(visivel());
-  m.m13 += (frente + tras) * 0.5f; m.m9 += (frente - tras) / eixos;
+  m.m13 += (frente + tras) * 0.5f - afunda; m.m9 += (frente - tras) / eixos;
   if (!moto) m.m1 += (p[0] + p[2] - p[1] - p[3]) * 0.25f / s.wheelX;
   return m;
 }
@@ -264,6 +265,16 @@ void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) 
   bi.SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
   firmar(phys);
   vAntes = Vec3::sZero(); somaTranco = tTranco = pancada = 0; // teleporte não é batida
+  afunda = tAgua = 0; afogou = false;
+}
+
+void Vehicle::molhar(Physics &phys, float fundo, float dt) {
+  const float ate = std::min(fundo, carSpec(type).halfW > 1.f ? 1.35f : AJUSTE_CARRO.aguaAfunda); afunda += std::clamp(ate - afunda, -1.2f * dt, 0.7f * dt);
+  if (fundo <= 0) { if (afunda < 0.05f) afogou = false; tAgua = 0; return; }
+  if (fundo > AJUSTE_CARRO.aguaAfoga) afogou = true;
+  tAgua = afogou ? tAgua + dt : 0.f;
+  auto &bi = phys.bodies(); Vec3 v = bi.GetLinearVelocity(body); const float k = std::exp(-AJUSTE_CARRO.aguaSegura * std::min(fundo, 1.f) * dt);
+  v.SetX(v.GetX() * k); v.SetZ(v.GetZ() * k); bi.SetLinearVelocity(body, v); vAntes = v; // a água freia, não amassa
 }
 
 void Vehicle::tombar(Physics &phys) {

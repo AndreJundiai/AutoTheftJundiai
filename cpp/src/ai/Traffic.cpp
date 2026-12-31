@@ -120,7 +120,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
 void Traffic::despawn(Physics &phys, int i) {
   act[i] = false; guiado[i] = false; enganchado[i] = 0; if (comJogador == i) comJogador = -1;
   if (fis[i] == SOLTO) phys.bodies().SetMotionType(body[i], JPH::EMotionType::Kinematic, JPH::EActivation::DontActivate);
-  fis[i] = NA_FAIXA; manobra[i] = 0; manDescansa[i] = 0; dano[i] = {}; cede[i] = vCede[i] = 0; fila[i] = direto[i] = cruzando[i] = false; tocou[i] = desvX[i] = desvZ[i] = desvY[i] = 0;
+  fis[i] = NA_FAIXA; manobra[i] = 0; recuo[i] = esperaVez[i] = 0; manDescansa[i] = 0; dano[i] = {}; cede[i] = vCede[i] = 0; fila[i] = direto[i] = cruzando[i] = false; tocou[i] = desvX[i] = desvZ[i] = desvY[i] = 0;
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(0, -500.f - i * 6, 0), JPH::Quat::sIdentity(), JPH::EActivation::DontActivate);
   phys.bodies().SetLinearAndAngularVelocity(body[i], JPH::Vec3::sZero(), JPH::Vec3::sZero()); // guardado e parado
 }
@@ -263,6 +263,8 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     if (fis[i] != NA_FAIXA && updateSolto(phys, g, ter, i, dtQuadro)) { dtAcum[i] = 0; hitCD[i] -= dtQuadro; continue; }
     if (fis[i] != NA_FAIXA) manobra[i] = 0;
+    if (fis[i] != NA_FAIXA && fis[i] != VOLTANDO) recuo[i] = 0;
+    if (recuo[i] > 0) { recuar(phys, g, ter, i, dtQuadro, px, pz); dtAcum[i] = 0; continue; }
     if (manobra[i]) { manobrar(phys, g, ter, i, dtQuadro, px, pz); dtAcum[i] = 0; continue; }
     if (parado[i]) { dtAcum[i] = 0; continue; } // encenado parado: nem IA nem física (corpo já está no lugar)
     if (!cop[i] && !alvo[i] && !cena[i] && d > ajuste.longe && (quadro + std::uint32_t(i)) % std::uint32_t(std::max(1, ajuste.passoLonge)) != 0) {
@@ -386,6 +388,9 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     re[i] = std::min(0.f, re[i] + dt);
     if (policial && re[i] == 0 && travado[i] > 2.4f && quem != -2 && dp > 14.f && t[i] > 2.f) { re[i] = 1.7f; ++res; travado[i] = ajuste.impaciencia + 0.6f; continue; }
+    if (!chase && !cena[i] && !encosta && !parado[i] && esperaVez[i] <= 0 && speed[i] < 0.2f && imovel[i] > ajuste.destranca + 0.8f * float((i * 5) % 4) && naFrente[i] < 0 && !vermelho[i] && quem != -3 && quem != -2) { // trancado na esquina com quem vem de outra rua: dá ré e deixa o outro sair
+      const bool trancado = (barrado[i] && noQue[i] >= 0 && noQue[i] < 1000) || quem >= 0; if (trancado && vagaLivre(i, x[i] - fx * 1.2f, z[i] - fz * 1.2f, fx, fz)) { recuo[i] = ajuste.recua; ++recuos; seta[i] = 0; continue; }
+    }
     if (!chase && re[i] == 0 && t[i] > 4.f && ((barrado[i] && travado[i] > 4.f) || (travado[i] > 12.f && travado[i] < 13.f) || (travado[i] > 21.f && travado[i] < 22.f)) && vagaLivre(i, x[i] - fx * 2.5f, z[i] - fz * 2.5f, fx, fz)) { re[i] = 1.4f; ++res; travado[i] += 1.f; continue; } // o motorista comum também dá ré para abrir espaço
     if (!chase && !encosta && travado[i] > ajuste.retorna && fis[i] == NA_FAIXA && falta > 6.f && t[i] > 6.f && (quem == -4 || (quem >= 0 && (parado[std::size_t(quem)] || fis[std::size_t(quem)] == AVARIADO)))) { // rua fechada: faz o retorno, se a outra mão está livre
       const float o2 = 2.f * laneOffset(E.w), qx = x[i] + fz * o2, qz = z[i] - fx * o2;
@@ -393,6 +398,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
         travado[i] = 0; cede[i] = vCede[i] = 0; comecarManobra(i); continue;
       }
     }
+    if (esperaVez[i] > 0) { esperaVez[i] -= dt; target = 0; }
     if (encosta && quem != -3) target = std::min(std::max(target, 1.8f), 2.5f);
     if (fis[i] == VOLTANDO) target = std::min(target, 4.f);
     freando[i] = target < speed[i] - 0.8f || (speed[i] < 0.3f && target < 0.3f);
@@ -460,7 +466,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
 bool Traffic::naMinhaFrente(int i, int k) const {
   const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]);
   if ((x[k] - x[i]) * fx + (z[k] - z[i]) * fz < carSpec(type[k]).halfL) return false; // ao lado ou atrás não conta: dois lado a lado se travavam para sempre
-  return std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz > 0.7f && Caixa2D::folga(caixa(i), caixa(k)) > 0.05f;
+  return std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz > 0.7f && Caixa2D::folga(caixa(i), caixa(k)) > -0.5f; // encostado de leve ainda é "atrás dele": senão, no último recurso, atravessava o carro inteiro
 }
 
 bool Traffic::encostou(int i, const Caixa2D &antes, bool soGente) const {

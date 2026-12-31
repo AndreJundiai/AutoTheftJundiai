@@ -63,7 +63,7 @@ struct AjusteTransito {
   float passagem = 0.9f, passagemDe = 45.f, meioDaRua = 1.5f; // sirene atrás ou vindo: m que os carros chegam para a direita, a partir de que distância; m que a viatura vai para o meio
   float impaciencia = 7.f;  // s travado atrás de outro carro sem motivo: dá um jeito de passar (desvia; depois, dá ré)
   float cansaVez = 6.f, cansaSaida = 10.f; // s parado na esquina: depois disso não espera mais a vez, nem a saída esvaziar
-  float raspa = 0.12f, raspaMais = 0.6f, cansaRaspar = 2.f; // m que as pontas de dois carros em rumos diferentes podem se sobrepor na esquina; com s parado por isso, mais
+  float raspa = 0.12f, raspaMais = 0.3f, cansaRaspar = 2.f; // m que as pontas de dois carros em rumos diferentes podem se sobrepor na esquina; com s parado por isso, mais
   float insiste = 8.f, vInsiste = 1.f; // s e m/s avançando devagar entre pessoas que não saem da frente (nunca entra nelas)
   float folgaMuro = 0.25f;  // m entre o carro e um prédio do mapa que avança sobre a pista
   float empurraDe = 2.5f, vEmpurra = 2.2f; // s parado atrás de um objeto caído leve até empurrá-lo, e a que velocidade (m/s)
@@ -71,7 +71,8 @@ struct AjusteTransito {
   float ultimoCaso = 18.f;  // s travado (metade para quem bateu e volta à faixa): passa devagar mesmo encostando (último recurso, para a rua nunca parar de vez)
   float retorna = 15.f;     // s travado com a rua fechada: faz o retorno
   float vManobra = 2.6f, tManobra = 26.f, descansaManobra = 20.f; // meia-volta em três tempos: m/s para a frente (de ré, 65%) · s até desistir e seguir como der
-  float saiDeCena = 34.f;   // m: carro travado só some atrás da câmera e a mais que isto (o jogador vira e ele tem de estar lá)
+  float destranca = 3.f, recua = 5.f, daVez = 3.f; // s trancado na esquina com carro de outra rua até dar ré · m de ré · s esperando o outro passar
+  float saiDeCena = 24.f;   // m: carro travado só some atrás da câmera e a mais que isto (o jogador vira e ele tem de estar lá)
   float desvio = 4.f;       // m/s ao passar por carro parado, corpo no chão ou obstáculo
   float folgaLado = 0.45f;  // m de lado ao desviar
   float vemVindo = 30.f;    // m livres na outra mão para invadir

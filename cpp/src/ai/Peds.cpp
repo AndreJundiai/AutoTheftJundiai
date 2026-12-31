@@ -582,9 +582,14 @@ bool Peds::contato(int i, float cx, float cz, float cv, const Terrain &ter, Want
 }
 
 bool Peds::contatoTransito(int i, const Terrain &ter, Wanted &w, EventBus<> &bus) {
-  if (!transito || tropeco[i] > 0 || state[i] == NALOJA) return false;
+  if (!transito || state[i] == NALOJA) return false;
   const int k = transito->atinge(x[i], z[i], 0.2f, ajuste.tropeca); if (k < 0) return false;
   const auto q = std::size_t(k); const CarSpec &s = carSpec(transito->type[q]); const float dx0 = dirX, dz0 = dirZ;
+  { // a lataria empurra: ninguém fica por dentro do carro que passa
+    const float fx = std::sin(transito->yaw[q]), fz = std::cos(transito->yaw[q]), rx = x[i] - transito->x[q], rz = z[i] - transito->z[q], lado = rx * fz - rz * fx, entra = s.halfW + 0.22f - std::fabs(lado), sg = lado >= 0 ? 1.f : -1.f, m = std::min(entra, 0.12f);
+    if (entra > 0) { const float nx = x[i] + fz * sg * m, nz = z[i] - fx * sg * m; if (ag[i] >= 0 && nav && nav->crowd) { nav->levar(ag[i], nx, nz); const dtCrowdAgent *a = nav->crowd->getAgent(ag[i]); x[i] = a->npos[0]; z[i] = a->npos[2]; } else { x[i] = nx; z[i] = nz; } }
+    if (tropeco[i] > 0 && (transito->speed[q] < ajuste.derruba || entra < ajuste.raspao + 0.2f)) return false; // já está tropeçando de lado; se o carro veio mesmo por cima, cai
+  }
   dirX = std::sin(transito->yaw[q]); dirZ = std::cos(transito->yaw[q]);
   const float rx = x[i] - transito->x[q], rz = z[i] - transito->z[q];
   const bool caiu = bater(i, transito->speed[q], rx * dirX + rz * dirZ, rx * dirZ - rz * dirX, transito->x[q], transito->z[q], s.halfL, s.halfW, false, ter, w, bus);

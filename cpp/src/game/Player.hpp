@@ -18,6 +18,7 @@ struct FootInput { float mx = 0, mz = 0; bool run = false, pular = false, deCost
  *  - o corpo gira para onde o jogador manda (não para onde a velocidade ainda aponta), rápido.
  */
 struct AjustePe {
+  float gente = 0.46f;       // m entre o centro dele e o de outra pessoa
   float andar = 3.2f;        // m/s (teclado sem Shift / joystick no meio)
   float correr = 6.0f;       // m/s (Shift / joystick perto da borda)
   float andarMin = 1.2f;     // m/s com o joystick logo depois da zona morta (como no JS: 1,2 + 2,4 × empurrão)
@@ -110,7 +111,10 @@ private:
   float animFrame = 0, scale = 1, feet = 0;
   bool yUp = true;
   float vx = 0, vz = 0, cansa = 0; bool semFolego = false;
-  Multidao *md = nullptr;
+  Multidao *md = nullptr; float espreme = 0; // s empurrando alguém que fecha a passagem
+public:
+  int encostado = 0; // passos encostado em alguém (teste)
+private:
   int tipo = -1, clipe = 0;
   float fase = 0, ocioso = 0, noAr = 0, vyMin = 0, pousando = 0, topo = 0, queda = 0, pediuPulo = 0, girou = 0, inclina = 0;
   Vector3 antes{}, visivel{}; // antes do último passo da física · neste quadro

@@ -454,6 +454,29 @@ void Multidao::andarProprio(unsigned j, Clipe c, float k) {
   for (int b = 1; b < COXA_E; ++b) gira(b, {0, 0, 1}, passo * requebro);
 }
 
+void Multidao::gesticular(unsigned j, Clipe c, float fase) {
+  const unsigned h = j * 2654435761u; const auto s = [h](int b) { return float((h >> b) & 63u) / 31.5f - 1.f; }; // -1..1
+  const auto gira = [&](int o, Vector3 eixo, float a) { rot[o] = QuaternionMultiply(QuaternionFromAxisAngle(eixo, a), rot[o]); };
+  const auto tronco = [&](Vector3 eixo, float a) { for (int b = 1; b < COXA_E; ++b) gira(b, eixo, a); };
+  const auto braco = [&](int o0, int de, Vector3 eixo, float a) { for (int o = de; o < 3; ++o) gira(o0 + o, eixo, a); }; // de = 1: só do cotovelo para baixo
+  const float t = relogio * (0.85f + 0.2f * s(3)) + s(9) * 20.f, lado = s(15) > 0 ? 1.f : -1.f;
+  if (c == CONVERSAR) { // um fala com a mão esquerda, outro com a direita; uns gesticulam muito, outros quase nada
+    const float solto = 0.35f + 0.65f * (0.5f + 0.5f * s(20)), marca = std::max(0.f, std::sin(t * 1.3f)), bate = 0.5f + 0.5f * std::sin(t * 5.2f); const int meu = lado > 0 ? BRACO_E : BRACO_D;
+    braco(meu, 0, {1, 0, 0}, -0.28f * solto * marca); braco(meu, 1, {1, 0, 0}, -0.45f * solto * marca * bate); braco(meu, 1, {0, 1, 0}, lado * 0.35f * solto * std::sin(t * 0.9f));
+    tronco({0, 1, 0}, 0.07f * solto * std::sin(t * 0.7f)); tronco({1, 0, 0}, 0.05f * solto * marca);
+    gira(CABECA, {1, 0, 0}, 0.09f * marca * std::sin(t * 4.1f)); gira(CABECA, {0, 0, 1}, 0.10f * s(24) * std::sin(t * 0.8f));
+  } else if (c == ESPERA) { // quem ouve concorda com a cabeça de vez em quando e inclina o pescoço
+    const float ouve = std::max(0.f, std::sin(t * 0.55f)); gira(CABECA, {1, 0, 0}, 0.11f * ouve * ouve * std::max(0.f, std::sin(t * 5.f))); gira(CABECA, {0, 0, 1}, 0.07f * s(24));
+  } else if (c == REAGIR) { // o encostão torce o corpo para um lado, não só para trás
+    const float k = std::sin(std::clamp(fase, 0.f, 1.f) * PI); tronco({0, 1, 0}, lado * 0.34f * k); tronco({0, 0, 1}, lado * 0.10f * k); gira(PESCOCO, {0, 1, 0}, -lado * 0.18f * k); gira(CABECA, {0, 1, 0}, -lado * 0.30f * k); // olha para quem bateu
+  } else if (c == CAIR) { // caindo, os braços procuram equilíbrio e as pernas procuram o chão
+    const float w = relogio * 9.f; braco(BRACO_E, 0, {1, 0, 0}, 0.55f * std::sin(w)); braco(BRACO_D, 0, {1, 0, 0}, 0.55f * std::sin(w + 2.4f)); braco(BRACO_E, 1, {0, 0, 1}, 0.25f * std::cos(w)); braco(BRACO_D, 1, {0, 0, 1}, -0.25f * std::cos(w + 2.4f));
+    for (int o = 0; o < 3; ++o) { gira(COXA_E + o, {1, 0, 0}, 0.30f * std::sin(w * 0.8f)); gira(COXA_D + o, {1, 0, 0}, -0.30f * std::sin(w * 0.8f)); }
+  } else if (c == LUTAR) { // ginga: ninguém fica duro na guarda
+    const float w = t * 4.4f; tronco({0, 0, 1}, 0.035f * std::sin(w)); tronco({1, 0, 0}, 0.03f * std::sin(w * 0.5f)); gira(CABECA, {1, 0, 0}, 0.05f);
+  }
+}
+
 float Multidao::curva(Mem *e, Clipe c, float yaw) {
   if (!e || dtQuadro <= 0) return 0;
   const float giro = e->rumo > 1e8f ? 0.f : difAng(yaw - e->rumo) / dtQuadro; e->rumo = yaw;
@@ -532,6 +555,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   if (t < 0 || t >= n) return;
   Model &m = mod[t];
   const int g = mulher[t];
+  if (id != ID_JOGADOR && !assento && c != SENTAR && c != ENTRAR && c != CAIR && c != DEITAR && nFirme < int(firme.size()) && std::fabs(x - eu.x) + std::fabs(z - eu.z) < 2.5f && std::fabs(y - eu.y) < 1.2f) firme[std::size_t(nFirme++)] = {x, y, z};
   const Transform *rep = m.skeleton.bindPose;
   const float dx = x - olho.x, dy = y + 1.f - olho.y, dz = z - olho.z, d2 = dx * dx + dy * dy + dz * dz;
   const bool perto = d2 < detalheAte * detalheAte;
@@ -545,6 +569,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   pos[0].y -= chaoClipe[g][c];
   const unsigned meu = std::exchange(jeito, 0u); vestir(meu, g == 1);
   if (meu && !assento && (c == ANDAR || c == CORRER || c == FUGIR || c == PARADO || c == ESPERA || c == CONVERSAR)) andarProprio(meu, c, 1.f);
+  if (perto && !assento && chute < 0) gesticular(meu ? meu : unsigned(std::max(id, 0)) + 1u, c, fase);
   const float guarda = abrir(e, t, c, id, x, z);
   const bool livreBraco = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
   const int segura = pega != NADA ? (livreBraco || (c == SENTAR && pega >= MAOS_JUNTAS) ? pega : int(NADA)) : !livreBraco ? int(NADA) : guarda > 0.42f ? int(SOMBRINHA) : guarda > 0 ? int(NA_BOLSA) : id >= ID_PEDESTRE && id < ID_ELENCO && !leva(id) && id % 2 && molhando(id) && c == ANDAR ? int(PROTEGE) : int(NADA);

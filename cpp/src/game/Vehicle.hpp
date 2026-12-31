@@ -38,6 +38,7 @@ struct AjusteCarro {
   float lento = 4.5f, freioLento = 1.6f; // m/s e m/s²: solto no plano, abaixo disto ele vai parando
   float reMax = 8.5f;          // m/s: a ré é uma marcha curta (32 km/h)
   float batidaMin = 3.2f, batidaDano = 0.055f; // m/s de tranco para amassar; dano por m/s acima disso
+  float aguaAfoga = 0.55f, aguaAfunda = 1.05f, aguaSegura = 1.9f; // m de água que afoga o motor · m que ele afunda · freada da água (por s)
 };
 inline constexpr AjusteCarro AJUSTE_CARRO{};
 
@@ -116,6 +117,10 @@ public:
   void assentar(float dt);
   float porta[2] = {0, 0}; // abertura das portas da frente (0 fechada .. 1 aberta): esquerda, direita
   float volante = 0;       // -1 esquerda .. 1 direita (suavizado: o volante e as rodas não pulam)
+  /** Água de lago ou rio, `fundo` m: segura o carro, ele afunda até as janelas e o motor afoga. */
+  void molhar(Physics &phys, float fundo, float dt);
+  bool afogado() const { return afogou; }
+  float afunda = 0; bool afogou = false; float tAgua = 0, secoX = 1e9f, secoZ = 0, secoY = 0, secoH = 0; // quanto afundou na tela · s com o motor afogado · último lugar seco
   float dano[4] = {0, 0, 0, 0}; // amassado: frente, trás, esquerda, direita (0..1)
   /** Pancada que acabou de acontecer (m/s de velocidade perdida de uma vez), entregue uma vez; 0 = nada. */
   /** Moto sem piloto depois da batida: deita e fica no chão até alguém subir (`erguer`). */

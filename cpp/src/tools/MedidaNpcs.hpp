@@ -44,7 +44,7 @@ struct MedidaNpcs {
       for (int i = 0; i < c.getAgentCount(); ++i) vivos += const_cast<dtCrowd &>(c).getAgent(i)->active;
       donos = p.agentes(); fantasmas = std::max(fantasmas, vivos - donos);
     }
-    tiros = po.tiros; ult = tr.fantasmas; vis = tr.fantasmasVistos; ret = tr.retornos; re = tr.res;  tirosEmGente = po.tirosComGente;
+    tiros = po.tiros; ult = tr.fantasmas; recuos = tr.recuos; vis = tr.fantasmasVistos; ret = tr.retornos; re = tr.res;  tirosEmGente = po.tirosComGente;
     guardar(p, tr); soma += p.active(); ++quadros;
     if (t > duracao()) { fim = true; rss1 = rss(); }
   }
@@ -69,13 +69,13 @@ struct MedidaNpcs {
     linha("troca-troca de estado", pisca / min, 5., "por min");
     linha("carros que sumiram a vista", sumiuC / min, 0.5, "por min");
     linha("carros que giraram no lugar", piao / min, 0.2, "por min");
-    linha("carros sobrepostos", juntoC / min, 130., "s por min");
+    linha("carros sobrepostos", juntoC / min, 40., "s por min");
     linha("viatura atravessou parede", paredeC, 6, "");
     linha("maior parada de um carro sem motivo", double(maiorParada), 80., "s");
     linha("tiros com civil ou colega na linha", tirosEmGente, 0, "");
     if (fluxoT > 0) std::printf("  fluidez: %.1f carros à volta, %.1f km/h de média, parados %.0f%% do tempo (sinal %.0f · vez na esquina %.0f · gente %.0f · obstáculo %.0f · atrás de outro %.0f · outro %.0f), mais de 12 s parados: %.0f%%\n", fluxoT / t, 3.6 * fluxoV / fluxoT, 100 * (paradoT[0] + paradoT[1] + paradoT[2] + paradoT[3] + paradoT[4] + paradoT[5]) / fluxoT,
       100 * paradoT[0] / fluxoT, 100 * paradoT[1] / fluxoT, 100 * paradoT[2] / fluxoT, 100 * paradoT[3] / fluxoT, 100 * paradoT[4] / fluxoT, 100 * paradoT[5] / fluxoT, 100 * longaT / fluxoT);
-    std::printf("  tiros da policia: %d · trânsito: %d rés, %d retornos, %d passaram encostando (%d à vista) · memoria: %.1f MB aos 45 s, %.1f MB no fim\n", tiros, re, ret, ult, vis, rss0, rss1);
+    std::printf("  tiros da policia: %d · trânsito: %d rés, %d retornos, %d recuos, %d passaram encostando (%d à vista) · memoria: %.1f MB aos 45 s, %.1f MB no fim\n", tiros, re, ret, recuos, ult, vis, rss0, rss1);
     if (cena == LONGO) linha("memoria que cresceu", rss1 - rss0, 40., "MB");
     std::printf("%s\n", fim && !ruins ? "APROVADO" : "REPROVADO");
     return !fim || ruins;
@@ -165,13 +165,17 @@ private:
       if (tr.parado[i] || tr.cop[i] || tr.speed[i] > 0.5f || tr.fis[i] == Traffic::AVARIADO) parou[i] = 0; else if (parou[i] += dt; parou[i] > maiorParada) { maiorParada = parou[i]; if (maiorParada > 40.f && std::fmod(maiorParada, 10.f) < dt) std::printf("  carro %d parado ha %.0f s em (%.1f, %.1f), vermelho %d, passa %.1f, gente %.1f, imovel %.1f, via %d fis %d, na frente %d, camera a %.0f m, aos %.0f s\n", int(i), double(maiorParada), double(tr.x[i]), double(tr.z[i]), int(tr.vermelho[i]), double(tr.passa[i]), double(tr.esperaGente[i]), double(tr.imovel[i]), int(tr.edge[i]), int(tr.fis[i]), tr.naFrente[i], double(d), double(t)); }
       if (tr.cop[i] && std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]) < 3.f && std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]) > 0.01f && barra(phys, {cx[i], cy[i], cz[i]}, {tr.x[i], tr.y[i], tr.z[i]}, 0.6f)) { ++paredeC; if (paredeC <= 5) std::printf("  parede: viatura %d direto %d em (%.1f, %.1f)\n", int(i), int(tr.direto[i]), double(tr.x[i]), double(tr.z[i])); }
       const auto cx2 = [&](std::size_t k) { const CarSpec &s = carSpec(tr.type[k]); return Caixa2D{tr.x[k], tr.z[k], std::sin(tr.yaw[k]), std::cos(tr.yaw[k]), s.halfW * 0.92f, s.halfL * 0.95f}; };
-      for (std::size_t k = i + 1; k < NC; ++k) if (tr.act[k] && !tr.cena[k] && !tr.cena[i] && std::fabs(tr.x[k] - tr.x[i]) + std::fabs(tr.z[k] - tr.z[i]) < 14.f && Caixa2D::folga(cx2(i), cx2(k)) < -0.25f) juntoC += double(dt);
+      for (std::size_t k = i + 1; k < NC; ++k) if (tr.act[k] && !tr.cena[k] && !tr.cena[i] && std::fabs(tr.x[k] - tr.x[i]) + std::fabs(tr.z[k] - tr.z[i]) < 14.f && Caixa2D::folga(cx2(i), cx2(k)) < -0.25f) {
+        juntoC += double(dt); static const bool diz = std::getenv("ATJ_FLUXO"); if (diz && std::fmod(t, 1.f) < dt) { // quem está dentro de quem, e em que situação
+          std::printf("JUNTO %.0f s %d-%d folga %.2f a %.0f m |", double(t), int(i), int(k), double(Caixa2D::folga(cx2(i), cx2(k))), double(d));
+          for (const std::size_t q : {i, k}) std::printf(" tipo %d v %.1f passa %.1f fis %d man %d via %d t %.1f parado %d verm %d frente %d barr %d por %d no %d cruza %d gente %.1f imovel %.1f rumo %.2f |", int(tr.type[q]), double(tr.speed[q]), double(tr.passa[q]), int(tr.fis[q]), int(tr.manobra[q]), tr.edge[q], double(tr.t[q]), int(tr.parado[q]), int(tr.vermelho[q]), tr.naFrente[q], int(tr.barrado[q]), tr.porque[q], tr.noQue[q], int(tr.cruzando[q]), double(tr.esperaGente[q]), double(tr.imovel[q]), double(tr.yaw[q]));
+          std::printf("\n"); } }
     }
   }
   static constexpr std::size_t NP = std::size_t(Peds::N), NC = std::size_t(Traffic::N);
   std::array<float, NC> giraC{}, andouC{}, ayC{};
   float t = -1, maiorPreso = 0, maiorParada = 0, tFecha = 0; bool fechou = false; int bloco[2]{-1, -1};
-  int ult = 0, vis = 0, ret = 0, re = 0, sumiu = 0, brotou = 0, fantasmas = 0, rodopios = 0, parede = 0, atravessou = 0, pisca = 0, sumiuC = 0, piao = 0, paredeC = 0, tiros = 0, tirosEmGente = 0, quadros = 0;
+  int recuos = 0, ult = 0, vis = 0, ret = 0, re = 0, sumiu = 0, brotou = 0, fantasmas = 0, rodopios = 0, parede = 0, atravessou = 0, pisca = 0, sumiuC = 0, piao = 0, paredeC = 0, tiros = 0, tirosEmGente = 0, quadros = 0;
   double costas = 0, desliza = 0, flutua = 0, junto = 0, dentroCarro = 0, juntoC = 0, soma = 0, rss0 = 0, rss1 = 0;
   std::array<bool, NP> era{}, soc{}, dentro{}; std::array<float, NP> ax{}, ay{}, az{}, aw{}, rx{}, rz{}, preso{}, gira{}, parouP{}, frio{}, tTroca{}; std::array<Peds::State, NP> est{}; std::array<int, NP> nTroca{};
   std::array<bool, NC> eraC{}, cenaC{}; std::array<float, NC> cx{}, cy{}, cz{}, parou{};

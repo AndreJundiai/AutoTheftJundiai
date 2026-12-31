@@ -81,7 +81,7 @@ public:
   std::array<bool, N> barrado{};  // o último passo encostaria em alguém e foi desfeito
   std::array<bool, N> cruzando{}; // dando a vez na esquina sem sinal
   void semente(std::uint32_t s) { rng = s; } // testes
-  int retornos = 0, fantasmas = 0, fantasmasVistos = 0;             // último recurso usado: passou encostando (teste)
+  int recuos = 0, retornos = 0, fantasmas = 0, fantasmasVistos = 0;             // último recurso usado: passou encostando (teste)
   // ---- pedidos da polícia (game/Policia) ----
   int viaturas = 1; bool alerta = false, polVisto = false, chamada = false; /* vai até (polX, polZ) sem perseguir ninguém */ float polX = 0, polZ = 0; // quantas · giroflex ligado e em perseguição · vendo o jogador · para onde vão
   std::array<bool, N> chegou{}; // a viatura está no ponto da rua mais perto de (polX, polZ): os policiais descem ali
@@ -172,6 +172,8 @@ private:
   std::array<float, N> vCede{};  // m/s de lado: a frente aponta para onde ele desvia
   /** Encaixa na rua mais perto de onde está; a diferença some aos poucos (VOLTANDO). false = sem rua perto. */
   void manobrar(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt, float px, float pz);
+  std::array<float, N> recuo{}, esperaVez{}; // m que faltam da ré para destrancar a esquina · s parado depois dela, para o outro passar
+  void recuar(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt, float px, float pz);
   bool voltarParaFaixa(RoadGraph &g, const Terrain &ter, int i, float dt);
   /** O carro saiu de `antes` e ficou como está: a carroceria entrou (mais) em outro carro, obstáculo ou pessoa? */
   bool encostou(int i, const Caixa2D &antes, bool soGente = false) const;

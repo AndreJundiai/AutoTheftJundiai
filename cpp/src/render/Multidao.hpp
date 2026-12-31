@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include "raylib.h"
 #include "render/Fog.hpp"
 /**
@@ -67,6 +68,8 @@ public:
    * mistura suave na troca de clipe e cabeça que acompanha o jogador. -1 = sem memória (figurante).
    */
   void desenhar(int tipo, Clipe clipe, float fase, float x, float y, float z, float yaw, int id = -1, float inclina = 0);
+  /** Quem foi desenhado de pé a poucos passos do jogador (`eu`) no último quadro: ele não atravessa ninguém, seja da rua, de loja, do Empório ou do lago. */
+  struct Firme { float x, y, z; }; std::array<Firme, 24> firme{}; int nFirme = 0; Vector3 eu{1e9f, 0, 0};
 
   /** Onde ficou a junta `osso` da última pessoa desenhada, com a rotação dela, no mundo: para pendurar um objeto. */
   Matrix naJunta(int osso) const;
@@ -131,6 +134,7 @@ private:
   Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
   Matrix ultimo{}; // corpo -> mundo da última pessoa desenhada
   void andarProprio(unsigned j, Clipe c, float forca); // balanço, postura e requebro de cada um
+  void gesticular(unsigned j, Clipe c, float fase); // conversa, espera, tropeço, queda e luta de cada um, por cima do clipe
   float curva(Mem *e, Clipe c, float yaw);              // quanto o corpo deita para dentro da curva (rad)
   void vestir(unsigned j, bool moca = false);                             // manda as cores da roupa para a placa
   bool vestido = false;

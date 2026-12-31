@@ -42,3 +42,21 @@ void Traffic::manobrar(Physics &phys, RoadGraph &g, const Terrain &ter, int k, f
   manobra[i] = 0; seta[i] = 0;
   if (!voltarParaFaixa(g, ter, k, dt)) { dir[i] = -dir[i]; t[i] = std::max(0.f, E.len - t[i]); }
 }
+
+/**
+ * RÉ PARA DESTRANCAR A ESQUINA: dois carros de ruas diferentes, um na frente do outro. O que cansou primeiro volta de ré em linha reta,
+ * sem encostar em nada, e espera o outro passar. Antes, depois de um tempo, um passava por dentro do outro.
+ */
+void Traffic::recuar(Physics &phys, RoadGraph &g, const Terrain &ter, int k, float dt, float px, float pz) {
+  const auto i = std::size_t(k); const CarSpec &sp = carSpec(type[i]);
+  speed[i] = std::min(speed[i] + 1.8f * dt, 1.9f); freando[i] = false; volante[i] += (0.f - volante[i]) * std::min(1.f, dt * 5.f);
+  const float a = std::min(speed[i] * dt, recuo[i]), fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), nx = x[i] - fx * a, nz = z[i] - fz * a, bx = nx - fx * (sp.halfL + 0.4f), bz = nz - fz * (sp.halfL + 0.4f);
+  const bool livre = std::hypot(px - bx, pz - bz) > 1.7f && vagaLivre(k, nx - fx * 0.25f, nz - fz * 0.25f, fx, fz) && Percepcao::livre(phys, {nx, y[i] + 0.6f, nz}, {bx, y[i] + 0.6f, bz});
+  if (livre) { x[i] = nx; z[i] = nz; recuo[i] -= a; wheelRot[i] -= a / sp.wheelR; } else recuo[i] = 0;
+  const float hF = ter.height(x[i] + fx * 1.6f, z[i] + fz * 1.6f), hB = ter.height(x[i] - fx * 1.6f, z[i] - fz * 1.6f);
+  y[i] = (hF + hB) * 0.5f + LIFT; pitch[i] = -std::atan2(hF - hB, 3.2f);
+  piso[i] += (g.elevacaoRodas(ter, x[i], z[i]) - piso[i]) * std::min(1.f, dt * 8.f);
+  phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
+  if (recuo[i] > 0.01f) return;
+  recuo[i] = 0; speed[i] = 0; imovel[i] = travado[i] = 0; esperaVez[i] = ajuste.daVez + 0.5f * float(k % 3); voltarParaFaixa(g, ter, k, dt);
+}

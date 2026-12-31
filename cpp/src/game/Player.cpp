@@ -121,7 +121,18 @@ void Player::updateFoot(Physics &phys, const FootInput &in, float dt) {
     if (el <= passo) { vx = wx; vz = wz; }
     else { vx += ex * (passo / el); vz += ez * (passo / el); }
   }
-  Vec3 v(vx + esteira.x, ch->GetLinearVelocity().GetY(), vz + esteira.z);
+  float saiX = 0, saiZ = 0;
+  if (md && !nada) { // gente tem corpo: escorrega em volta dela; se fecharam a passagem, depois de um instante pede licença e passa de lado
+    const Vector3 eu = rl(ch->GetPosition()); const float raio = espreme > 1.2f ? a.gente * 0.5f : a.gente; bool preso = false;
+    for (int i = 0; i < md->nFirme; ++i) {
+      const float px = eu.x - md->firme[std::size_t(i)].x, pz = eu.z - md->firme[std::size_t(i)].z, d = std::sqrt(px * px + pz * pz); if (d >= raio || d < 1e-3f) continue;
+      const float nx = px / d, nz = pz / d, contra = vx * nx + vz * nz, sai = std::min(1.8f, (raio - d) * 9.f);
+      if (contra < 0) { vx -= nx * contra; vz -= nz * contra; } preso |= m > 0.3f && dx * nx + dz * nz < -0.4f;
+      saiX += nx * sai; saiZ += nz * sai; ++encostado;
+    }
+    espreme = preso ? std::min(espreme + dt, 2.2f) : std::max(0.f, espreme - dt);
+  }
+  Vec3 v(vx + esteira.x + saiX, ch->GetLinearVelocity().GetY(), vz + esteira.z + saiZ);
   const bool apoiado = ch->GetGroundState() == CharacterVirtual::EGroundState::OnGround;
   const float y = float(ch->GetPosition().GetY());
   pousando = std::max(0.f, pousando - dt);

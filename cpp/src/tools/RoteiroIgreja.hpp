@@ -38,10 +38,11 @@ struct RoteiroIgreja {
     case 10: in.fwd = 1; if (t > 0.5f) { antes = s.vivos(); in.golpe = in.chutar = in.empurrar = true; if (t > 2.f) { bool todos = s.vivos() == antes; for (int i = 0; i < Salas::N; ++i) todos = todos && (!s.act[std::size_t(i)] || s.papel[std::size_t(i)] != Papel::NINGUEM); ok(todos && c.golpesBarrados > 0, "golpe não existe aqui dentro"); vai(11); } } break;
     case 11: if (t < 2.f * dt) { leva(AcaoSala::OFERTAR); dinheiro = 100; } E(0.4f); if (pn.aberto() && t > 0.8f && escolha == 0 && !foi) { foi = true; fotoDe("oferta"); depois = 2; } if (depois && !pronta && t > 1.f) { escolha = depois; depois = 0; } if (foi && t > 1.8f) { ok(std::fabs(dinheiro - 80.f) < 0.5f && c.ofertado == 20, "ofertar (escolheu R$ 20)"); hora = 12.05f; vai(12); } break;
     case 12: if (t > 22.f) { ok(s.vivos() < antes - 5, "no fim, as pessoas vão embora"); vai(13); } break;
-    case 13: if (t < 2.f * dt) { ok(w.level >= 1, "a polícia continua procurando, do lado de fora"); pl.teleport(JPH::RVec3(s.ponto(0, 4.f).x, s.de().entrada.y, s.ponto(0, 4.f).z)); }
+    case 13: { if (t < 2.f * dt) { ok(w.level >= 1, "a polícia continua procurando, do lado de fora"); pl.teleport(JPH::RVec3(s.ponto(0, 4.f).x, s.de().entrada.y, s.ponto(0, 4.f).z)); }
       if (!feito && Passagem{c.moldura()}.v(pl.position()) < 0.7f) { feito = true; fotoDe("saindo"); }
-      if (anda(0, -3.f) || Passagem{c.moldura()}.v(pl.position()) < -2.6f) { // na calçada: um carro parado ali não conta como porta fechada
-        ok(!s.ativa() && s.montada() && !telaPreta && std::fabs(pl.position().y - m.height(pl.position().x, pl.position().z)) < 1.6f, "sair andando, sem tela preta"); vai(15); } break;
+      const float lado = t < 8.f ? 0.f : std::fmod(t, 24.f) < 16.f ? 4.f : -4.f; // carro parado bem na frente: contorna por um lado e, se não der, pelo outro
+      if (anda(lado, lado != 0 && Passagem{c.moldura()}.v(pl.position()) > -1.f ? -2.f : -3.f) || Passagem{c.moldura()}.v(pl.position()) < -2.6f) { // na calçada: um carro parado ali não conta como porta fechada
+        ok(!s.ativa() && s.montada() && !telaPreta && std::fabs(pl.position().y - m.height(pl.position().x, pl.position().z)) < 1.6f, "sair andando, sem tela preta"); vai(15); } break; }
     case 15: { const Vector3 q = c.moldura().p(0, -60.f, 0); if (t < 2.f * dt) pl.teleport(JPH::RVec3(q.x, m.height(q.x, q.z) + 0.5f, q.z)); if (t > 1.f) { ok(!s.montada(), "longe da porta, a sala sai da memória"); fim = true; } } break;
     }
   }

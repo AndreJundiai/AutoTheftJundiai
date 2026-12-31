@@ -754,7 +754,7 @@ int main(int argc, char **argv) {
   RoteiroEventos rotEve; rotEve.ligado = teste && std::getenv("ATJ_EVENTOS");
   RoteiroEvolucao rotEvo; rotEvo.ligado = teste && std::getenv("ATJ_EVOLUCAO");
   RoteiroQueda rotQueda; if (const char *q = teste ? std::getenv("ATJ_QUEDA") : nullptr) rotQueda.ligado = std::atoi(q);
-  RoteiroNado rotNado; rotNado.ligado = teste && std::getenv("ATJ_NADO");
+  RoteiroNado rotNado; rotNado.ligado = teste && std::getenv("ATJ_NADO"); rotNado.fis = &phys; rotNado.carro = &carros[0]; rotNado.ee = &ee; rotNado.bus = &bus; rotNado.vivo = &lagoVivo; rotNado.md = &multidao;
   RoteiroLazer rotLazer; rotLazer.ligado = teste && std::getenv("ATJ_LAZER"); rotLazer.vivo = &lagoVivo;
   RoteiroPassatempos rotBar; rotBar.ligado = teste && std::getenv("ATJ_PASSATEMPOS");
   RoteiroProgramador rotProg; rotProg.ligado = teste && std::getenv("ATJ_PROGRAMADOR");
@@ -858,6 +858,15 @@ int main(int argc, char **argv) {
   bool pedeRoupa = false;
   int pedeCarro = -1;
   Vivo vivo{vida, dinheiro, hora, dia, player, painel, salas, portas, trans, phys, jornal, toast, sizeof toast, toastT, pedeSalvar, rig.yaw, pedeRoupa, pedeCarro, fome};
+  // carro na água: afunda e o motor afoga; depois que o jogador se afasta, o guincho o devolve ao último lugar seco (ninguém perde o carro)
+  const auto carroNaAgua = [&](Vehicle &v, float dt, float chao, Vector3 foco) {
+    const Vector3 p = v.position(phys); const float margem = ter.lagos.margem(p.x, p.z), fundo = margem > 0 && p.y - chao < 1.6f ? multidao.agua(multidao.aguaUd, p.x, chao, p.z) : 0.f; const bool antes = v.afogou, molhado = v.afunda > 0.05f;
+    if (fundo <= 0 && v.afunda <= 0 && !v.afogou) { if (margem < -4.f && p.y - chao < 1.2f) { const Vector3 f = v.forward(phys); v.secoX = p.x; v.secoY = p.y; v.secoZ = p.z; v.secoH = std::atan2(f.x, f.z); } return; }
+    v.molhar(phys, fundo, dt); if (fundo > 0.1f && !molhado) Som::agua(1.f);
+    if (v.afogou && !antes && &v == ee.carro) vivo.avisar("O carro afogou! Desça e nade até a margem.", 5.f);
+    if (v.tAgua > 8.f && &v != ee.carro && v.secoX < 1e8f && std::hypot(foco.x - p.x, foco.z - p.z) > 14.f && !(ee.estado == Estado::ENTRANDO || ee.estado == Estado::SAINDO) && std::hypot(foco.x - v.secoX, foco.z - v.secoZ) > 4.f) {
+      v.teleport(phys, v.secoX, mapa->height(v.secoX, v.secoZ) + 0.8f, v.secoZ, v.secoH); if (std::hypot(foco.x - p.x, foco.z - p.z) < 150.f) vivo.avisar("O guincho tirou seu carro da água e o deixou na margem.", 5.f); }
+  };
   Aeroporto::Mundo mundoAero{procurado, ee, guia, lugaresIdx, hosp, mapa.get()};
   const auto entrarNaSala = [&](Planta::Tipo t, float x, float y, float z, float yw) { // tela preta: monta o ambiente embaixo da porta
     fora0 = {x + std::sin(yw) * 0.8f, z + std::cos(yw) * 0.8f, yw}; tombo.cancelar(player, corpos); if (salas.noLugar()) { culto.desmontou(vivo); salas.fechar(phys); } salas.abrir(t, x, y, z, phys, qualidade == 0 ? 26 : Salas::N, amb.comMorador(t)); multidao.chao = nullptr;
@@ -1863,13 +1872,13 @@ int main(int argc, char **argv) {
       const bool fora = salas.cidadeVive(); // dentro de um ambiente embaixo da cidade ela espera; numa sala no lugar real, segue viva
       if (mapa && fora) {
         acontecimentos.update(noticias, phys, transito, grafo, ter, foco.x, foco.z, dt);
-        if (cars.size() > N_CARROS) { Vehicle &v = *cars[N_CARROS]; const Vector3 p = v.position(phys); if (&v != ee.carro) v.medirPiso(alturaAsfalto, &piso); v.assentar(dt); v.resgatar(phys, mapa->height(p.x, p.z)); }
+        if (cars.size() > N_CARROS) { Vehicle &v = *cars[N_CARROS]; const Vector3 p = v.position(phys); if (&v != ee.carro) v.medirPiso(alturaAsfalto, &piso); v.assentar(dt); v.resgatar(phys, mapa->height(p.x, p.z)); carroNaAgua(v, dt, mapa->height(p.x, p.z), foco); }
         for (int k = 0; k < N_CARROS; ++k) { // os carros do jogador assentam no asfalto desenhado
           static int vez = 0;
           if (carros[k].fora) continue;
           if (k == 0) { vez = (vez + 1) % N_CARROS; carros[vez].medirPiso(alturaAsfalto, &piso); if (ee.carro) ee.carro->medirPiso(alturaAsfalto, &piso); } // e o que está em uso, em todo quadro
           { const Vector3 p = carros[k].position(phys); float gy; const bool garagem = shopping.naGaragem(p, &gy); /* embaixo do shopping o chão é outro */ if (garagem && (&carros[k] == ee.carro || k == vez)) carros[k].medirPiso([](void *g, float x, float z) { float y = 0; const Vector3 q{x, -1e6f, z}; static_cast<CentroCompras *>(g)->naGaragem(q, &y); return y; }, &shopping);
-          carros[k].assentar(dt); carros[k].resgatar(phys, garagem ? gy : mapa->height(p.x, p.z)); }
+          carros[k].assentar(dt); carros[k].resgatar(phys, garagem ? gy : mapa->height(p.x, p.z)); if (!garagem) carroNaAgua(carros[k], dt, mapa->height(p.x, p.z), foco); }
         }
         // movimento da cidade pela hora: cheio no começo e no fim do expediente, quase vazio de madrugada
         const float mov = hora < 5.f ? 0.25f : hora < 7.f ? 0.25f + (hora - 5.f) * 0.375f : hora < 20.f ? 1.f : hora < 23.f ? 1.f - (hora - 20.f) * 0.2f : 0.35f;
@@ -2514,7 +2523,7 @@ int main(int argc, char **argv) {
     // passagem da sala no lugar real: quem é desenhado primeiro depende do lado da porta em que a câmera está (render/Passagem)
     const Passagem &vaoSala = salas.vao; int corte[4]{}; const float vJog = salas.noLugar() ? vaoSala.v(player.position()) : -99.f; const Matrix projCheia = rlGetMatrixProjection(); float dtJog = dt;
     const bool camNaSala = salas.noLugar() && salas.filtro.onde != FiltroSala::RUA && vaoSala.v(cam.position) > Passagem::PLANO, porOnde = salas.noLugar() && salas.aberta > 0.02f && (camNaSala || vaoSala.v(cam.position) < Passagem::PLANO) && vaoSala.recorte(posOn ? int(float(post.w) * post.parte) : GetRenderWidth(), posOn ? int(float(post.h) * post.parte) : GetRenderHeight(), corte);
-    const auto quadroDaGente = [&] { multidao.olho = cam.position; multidao.quadro(dt); const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; };
+    const auto quadroDaGente = [&] { multidao.olho = cam.position; multidao.nFirme = 0; multidao.eu = ee.estado == Estado::APE ? player.position() : Vector3{1e9f, 0, 0}; multidao.quadro(dt); const Vector3 c = foco; multidao.atencao = ee.estado == Estado::APE ? Vector3{c.x, c.y + 1.6f, c.z} : Vector3{0, -1e6f, 0}; };
     const auto telaDaSala = [&] { return salas.tipo() == Planta::IGREJA ? culto.imagem() : salas.tipo() == Planta::TERMINAL ? aero.imagem() : amb.imagem(); };
     const auto desenharSala = [&] {
       const auto chao = multidao.chao; multidao.chao = nullptr; luzDentro(true, 1.f); salas.fresta = {!camNaSala, vaoSala.f, 0, vaoSala.meia, vaoSala.y0, vaoSala.y1};
@@ -2526,7 +2535,7 @@ int main(int argc, char **argv) {
     if (salas.noLugar() && !soSala) quadroDaGente();
     if (porOnde && !camNaSala) { Passagem::cortar(corte); desenharSala(); Passagem::limparFundo(); Passagem::inteiro(); vaoSala.lacrar(); }
     if (porOnde && camNaSala) { Passagem::cortar(corte); rlSetMatrixProjection(vaoSala.obliqua()); }
-    const bool dentroSala = soSala; if (dentroSala) { multidao.olho = cam.position; multidao.quadro(dt); salas.desenhar(cam, fontes.bold, telaDaSala()); aero.desenharDentro(salas, &multidao); const Vector3 cb = player.position(); if (!vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) player.draw(dt); } // encostada na parede, a câmera entraria na cabeça
+    const bool dentroSala = soSala; if (dentroSala) { multidao.olho = cam.position; multidao.nFirme = 0; multidao.eu = ee.estado == Estado::APE ? player.position() : Vector3{1e9f, 0, 0}; multidao.quadro(dt); salas.desenhar(cam, fontes.bold, telaDaSala()); aero.desenharDentro(salas, &multidao); const Vector3 cb = player.position(); if (!vendoTv && Vector3Distance(cam.position, {cb.x, cb.y + 1.55f, cb.z}) > 0.75f) player.draw(dt); } // encostada na parede, a câmera entraria na cabeça
     else if (!camNaSala || porOnde) {
     if (mapa) mapa->draw(cam, fog.sh); else world.draw();
     amb.desenharPortas(cam, salas.noLugar() && salas.aberta > 0.02f ? salas.porta : -1);
