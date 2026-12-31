@@ -1724,3 +1724,13 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Desempenho (sem placa de vídeo, 480×270, leve, 2 medidas de cada; antes = v122):** física 0,61 para 0,64 ms, pessoas e trânsito 0,25 para 0,26 ms, cena 26,0 para 26,7 ms: dentro da variação. Na qualidade média a medida não terminou no tempo. FPS em celular e computador de verdade: não medido.
 - **Limites conhecidos:** carros ainda se encostam por alguns segundos em cruzamento cheio; passageiro e cliente sentados não têm corpo; o carro no lago só foi testado no Parque da Cidade.
 - **Foto:** `coletados/rodada89-fisica.jpg`.
+
+## Rodada 90 — 2026-12-31 — Pessoas mais reais e gráfico certo no navegador sem placa
+
+- **Roupa (`tools/blender/pintura.py`, `pessoas.py`):** uma conta só (`dobras`) move a malha e pinta luz e sombra: repuxa na axila, no gancho e no joelho, amontoa no cotovelo e no tornozelo, e é diferente em cada pessoa. A calça agora cai reta (abraçava a canela como meia). Saíram as ondas iguais na barra e no peito.
+- **Cor:** roupa menos viva, como a já lavada; uniforme continua forte. As cores sorteadas na rua (`Multidao::vestir`) seguem a mesma ideia. Tênis branco deixou de brilhar e tem poeira.
+- **Rosto e cabelo:** manchas naturais de pele, sombra sob nariz e queixo, vinco do nariz à boca, rugas conforme a idade, sombra de barba, branco do olho mais escuro, batom mais discreto e mechas finas.
+- **Tamanho:** triângulos iguais (até 11,2 mil perto, 1,4 mil longe); textura de quem anda na rua foi de 512 para 768. As 58 pessoas somam 33,6 MB.
+- **Navegador sem placa de vídeo:** o nome da placa vinha escondido e o jogo começava no Médio. Agora lê o nome real, começa no Baixo e desliga o filtro caro de textura. Em computador com duas placas, a página pede a mais forte.
+- **Não conferido:** celular de verdade e computador com duas placas.
+- **Foto:** `coletados/rodada90-pessoas.jpg` (em cima antes, embaixo depois).
