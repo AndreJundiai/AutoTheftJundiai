@@ -34,13 +34,15 @@ public:
   /** Quem dirigia o carro tomado do trânsito: fica no banco até a porta abrir, sai por ela e só então vira pedestre (`saiu`). */
   struct Dono {
     enum Modo : int { PUXADO, FOGE, TOMBA }; // pela mão do jogador; sozinho pela outra porta; piloto da moto
-    int variante = -1; Modo modo = PUXADO; Vehicle *de = nullptr;
+    int variante = -1, carona = -1; Modo modo = PUXADO; Vehicle *de = nullptr;
     bool saiu = false;            // já está do lado de fora: a rua assume a pessoa (e chama soltarDono)
     float k = 0, fase = 1, lado = 1, yaw = 0; // 0 no banco .. 1 em pé do lado de fora
     Vector3 p{}, vel{};           // pés e velocidade com que deixa o carro
   } dono;
+  /** Chão ao lado da porta da frente: a do motorista (lado = +1) ou a do passageiro (-1). */
+  static Vector3 portaMotorista(Physics &phys, const Vehicle &v, float lado);
   /** O jogador vai entrar em `v`, que tem `variante` ao volante: chamar antes de `update` com E apertado. */
-  void comDono(Vehicle *v, int variante) { dono = {}; dono.de = v; dono.variante = variante; }
+  void comDono(Vehicle *v, int variante, int carona = -1) { dono = {}; dono.de = v; dono.variante = variante; dono.carona = carona; } // carona: quem vai ao lado (-1 = ninguém)
   void soltarDono() { dono = {}; }
   /** 0..1 enquanto o jogador estende o braço para tirar o motorista; -1 fora disso. */
   float puxando() const { return estado == Estado::ENTRANDO && dono.variante >= 0 && dono.modo != Dono::FOGE && t > tAndar ? std::fmin(1.f, (t - tAndar) / tPuxa) : -1.f; }
@@ -54,7 +56,6 @@ private:
   float ladoEntrada = 1, tAndar = 0, tPuxa = 0;
   void tirarDono(Physics &phys, const Player &pl);
   void sentar(Physics &phys, Player &pl, float k); // k: 0 em pé na porta .. 1 sentado
-  static Vector3 portaMotorista(Physics &phys, const Vehicle &v, float lado);
   bool livre(Physics &phys, const Vehicle &v, Vector3 p) const;
 public:
   /** Distância (m) do jogador até a porta mais perto (esquerda ou direita) do carro. */

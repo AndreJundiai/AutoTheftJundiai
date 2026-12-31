@@ -291,9 +291,11 @@ bool Streamer::loadBlocking(float px, float pz, float timeoutS) {
 }
 
 bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading, float *largura) const {
+  constexpr float RUA = 6.5f, RURAL = 5.5f, LONGE = 200.f; // m: rua de verdade (não acesso de serviço) · estrada rural, que só vale quando não há rua a menos de LONGE
   float best = 1e18f; bool found = false;
+  for (const float minima : {RUA, RURAL}) { if (minima == RURAL && best < LONGE * LONGE) break;
   for (const Live &l : live) for (const RoadPiece &r : l.pieces) {
-    if (r.w < 6.5f) continue; // rua de verdade (não acesso de serviço)
+    if (r.w < minima) continue;
     const float dx = r.bx - r.ax, dz = r.bz - r.az, L2 = dx * dx + dz * dz;
     if (L2 < 1) continue;
     const float t = std::clamp(((x - r.ax) * dx + (z - r.az) * dz) / L2, 0.f, 1.f);
@@ -307,6 +309,7 @@ bool Streamer::nearestRoad(float x, float z, Vector3 &pos, float &heading, float
       pos = {qx - rx * off * s, 0, qz - rz * off * s};
       heading = std::atan2(dx * s, dz * s); if (largura) *largura = r.w;
     }
+  }
   }
   if (found) pos.y = ter.height(pos.x, pos.z);
   return found;

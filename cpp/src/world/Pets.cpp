@@ -42,9 +42,11 @@ void Pets::descarregar() {
   solta(ave); ok = false; MemFree(mat.maps); mat = {}; // o shader é o do mundo: quem descarrega é ele
 }
 
+static constexpr float RAPIDA = 11.5f; // m de largura: via expressa e rodovia
+
 bool Pets::calcada(float cx, float cz, float passo, const RoadGraph &g, float &ox, float &oz) const {
   float t; const int e = g.nearestEdge(cx, cz, t, 45.f); if (e < 0) return false;
-  const RoadGraph::Edge &E = g.edges[std::size_t(e)]; if (E.len < 8.f || E.w < 5.f) return false;
+  const RoadGraph::Edge &E = g.edges[std::size_t(e)]; if (E.len < 8.f || E.w < 5.f || E.w >= RAPIDA) return false; // beira de rodovia não é lugar de bicho
   const RoadGraph::Node &A = g.nodes[E.a], &B = g.nodes[E.b]; const float dx = (B.x - A.x) / E.len, dz = (B.z - A.z) / E.len;
   const float lado = (cx - A.x) * dz - (cz - A.z) * dx >= 0 ? 1.f : -1.f, off = (E.w * 0.5f + 1.7f) * lado, s = std::clamp(t + passo, 3.f, E.len - 3.f);
   ox = A.x + dx * s + dz * off; oz = A.z + dz * s - dx * off;

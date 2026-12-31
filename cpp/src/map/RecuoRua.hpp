@@ -49,4 +49,35 @@ inline bool afastar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pis
   const float depois = area2(limpo); if (limpo.size() < 3 || depois * antes <= 0 || std::fabs(depois) < std::fabs(antes) * SOBRA || cruzado(limpo)) return false; // não sobraria uma casa: melhor deixar
   pts = std::move(limpo); return true;
 }
+inline bool dentro(const std::vector<Vector3> &p, float x, float z) {
+  bool d = false; for (std::size_t i = 0, n = p.size(), j = n - 1; i < n; j = i++) if ((p[i].z > z) != (p[j].z > z) && x < (p[j].x - p[i].x) * (z - p[i].z) / (p[j].z - p[i].z) + p[i].x) d = !d;
+  return d;
+}
+/** Trecho [s0, s1] (m) do eixo de `r` que fica embaixo do prédio; false se não entra mais de `ENTRA` m. */
+constexpr float ENTRA = 2.f, RECUO_PONTA = 6.f;
+inline bool trechoDentro(const std::vector<Vector3> &p, const RoadPiece &r, float &s0, float &s1, float entra = ENTRA) {
+  const float L = std::hypot(r.bx - r.ax, r.bz - r.az); if (L < 0.5f) return false;
+  bool perto = false; { float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f; for (const Vector3 &q : p) { x0 = std::min(x0, q.x); z0 = std::min(z0, q.z); x1 = std::max(x1, q.x); z1 = std::max(z1, q.z); } perto = std::max(r.ax, r.bx) > x0 && std::min(r.ax, r.bx) < x1 && std::max(r.az, r.bz) > z0 && std::min(r.az, r.bz) < z1; }
+  if (!perto) return false;
+  s0 = 1e9f; s1 = -1e9f; const int n = 1 + int(L); for (int k = 0; k <= n; ++k) { const float f = float(k) / float(n); if (dentro(p, r.ax + (r.bx - r.ax) * f, r.az + (r.bz - r.az) * f)) { s0 = std::min(s0, f * L); s1 = std::max(s1, f * L); } }
+  return s1 - s0 > entra || (s1 > s0 && L <= entra + 1.f);
+}
+/** Alguma rua (não acesso de serviço) passa por dentro do prédio? */
+inline bool fecha(const std::vector<Vector3> &p, const std::vector<RoadPiece> &pistas) {
+  float a, b; for (const RoadPiece &r : pistas) if (r.w >= 6.f && trechoDentro(p, r, a, b)) return true;
+  return false;
+}
+/** Tira das ruas o que fica embaixo do prédio: ninguém dirige nem traça caminho até a parede. As sobras curtas somem. */
+inline void cortar(const std::vector<Vector3> &p, std::vector<RoadPiece> &ruas) {
+  for (std::size_t i = 0, n = ruas.size(); i < n; ++i) {
+    RoadPiece &r = ruas[i]; float s0, s1; if (!trechoDentro(p, r, s0, s1, 0.3f)) continue;
+    const float L = std::hypot(r.bx - r.ax, r.bz - r.az), a = s0 - RECUO_PONTA, b = s1 + RECUO_PONTA; const RoadPiece antes = r;
+    const auto pedaco = [&](float u, float v) { RoadPiece q = antes; q.ax = antes.ax + (antes.bx - antes.ax) * u / L; q.az = antes.az + (antes.bz - antes.az) * u / L; q.bx = antes.ax + (antes.bx - antes.ax) * v / L; q.bz = antes.az + (antes.bz - antes.az) * v / L; return q; };
+    const bool temA = a > 2.f, temB = b < L - 2.f;
+    if (temA) r = pedaco(0, a); else if (temB) r = pedaco(b, L); else r.bx = r.ax, r.bz = r.az; // comprimento 0: a malha viária ignora
+    if (temA && temB) ruas.push_back(pedaco(b, L));
+  }
+  std::erase_if(ruas, [](const RoadPiece &r) { return r.ax == r.bx && r.az == r.bz; });
+}
+constexpr float CASA = 260.f; // m²: casa menor que isto, plantada no meio da rua e sem jeito de recuar, é erro de encaixe do mapa: sai
 } // namespace RecuoRua

@@ -721,6 +721,7 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
     return m;
   };
   // cor da parede: das cinco sorteadas, a mais diferente das dos vizinhos (e com outra esquadria): nada de casas iguais lado a lado
+  std::vector<std::vector<Vector3>> tapam; // prédios que ficam em cima de uma rua: ela é cortada no fim, depois que as fachadas já escolheram a frente
   struct Tinta { float x, z; Color c; }; std::vector<Tinta> tintas;
   const auto pintar = [&](const unsigned (&paleta)[CORES], std::uint64_t seed, float x, float z2) {
     Color melhor{}; float nota = -1.f;
@@ -744,7 +745,12 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       if (pts.size() < 3) continue;
       float mx = 0, mz = 0; for (const Vector3 &p : pts) { mx += p.x; mz += p.z; }
       mx /= float(pts.size()); mz /= float(pts.size());
-      if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue; // o prédio é do bloco onde fica o centro
+      if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) { // o prédio é do bloco onde fica o centro; se cobre uma rua deste, ela é cortada aqui também
+        if (viagem) continue;
+        bool perto = false; for (const Vector3 &p : pts) perto |= p.x > c.x0 - 30 && p.x < x1 + 30 && p.z > c.z0 - 30 && p.z < z1 + 30;
+        if (perto) { RecuoRua::afastar(pts, o.pistas, false); if (RecuoRua::fecha(pts, c.roadPieces) && std::fabs(RecuoRua::area2(pts)) * 0.5f >= RecuoRua::CASA) tapam.push_back(pts); }
+        continue;
+      }
       bool dentroDeOutro = false; // pedaço desenhado por cima de um prédio aberto (hospital, catedral…): apareceria no meio do salão
       for (const Obra::Poly &q : o.predios) if (q.aberto && mx > q.x0 && mx < q.x1 && mz > q.z0 && mz < q.z1) dentroDeOutro |= q.dentro(mx, mz);
       if (dentroDeOutro) continue;
@@ -757,6 +763,10 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         Obra::Poly q{-1e9f, -1e9f, 1e9f, 1e9f, {}}; for (const Vector3 &p : pts) q.p.push_back({p.x, p.z});
         bool aberto = false; if (interiores) for (const PlaceInfo &pl : c.places) aberto |= std::hypot(pl.x - mx, pl.z - mz) < 60.f && interiores->tipoDe(pl.categoria, pl.real) >= 0 && (pl.lugar >= 0 || q.dentro(pl.x, pl.z));
         RecuoRua::afastar(pts, o.pistas, aberto);
+        if (RecuoRua::fecha(pts, o.pistas)) {
+          if (!aberto && std::fabs(RecuoRua::area2(pts)) * 0.5f < RecuoRua::CASA) continue;
+          tapam.push_back(pts);
+        }
       }
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
       float A = Tri::area(poly);
@@ -1064,6 +1074,8 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       ++c.nBuildings;
     }
   }
+  for (const std::vector<Vector3> &p : tapam) RecuoRua::cortar(p, c.roadPieces);
+  if (!tapam.empty()) TraceLog(LOG_INFO, "RJ: %d prédio(s) em cima de rua no bloco (%d,%d): rua cortada", int(tapam.size()), c.cx, c.cz);
 }
 
 // ---------------- letreiros: um por loja (até 3 por prédio), na aresta mais perto da rua, sem encavalar ----------------
@@ -1414,14 +1426,23 @@ void ChunkBuilder::posto(ChunkData &c, Obra &o, const std::vector<Vector3> &pts,
     bloco(*m, 0, 0, hl + 0.03f, hw + 0.03f, chao + 5.15f, chao + 5.35f, Color{240, 240, 236, 255}, Mat::LISO);
   }
   const int ilhas = std::max(1, int(hl * 2.f / 7.f));
+  const auto naRua = [&](float x, float z) { // a cobertura pode passar por cima de uma rua: ali não vai pilar nem bomba
+    for (const RoadPiece &r : o.pistas) {
+      if (r.w < 6.f) continue;
+      const float vx = r.bx - r.ax, vz = r.bz - r.az, l2 = vx * vx + vz * vz, t = l2 > 0 ? std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / l2, 0.f, 1.f) : 0.f;
+      if (std::hypot(x - r.ax - vx * t, z - r.az - vz * t) < r.w * 0.5f + 0.6f) return true;
+    }
+    return false;
+  };
   for (int k = 0; k < ilhas; ++k) {
     const float a = (float(k) + 0.5f) / float(ilhas) * 2.f * hl - hl; const Vector2 q = em(a, 0); const float y = ter.height(q.x, q.y);
     for (float s : {-1.f, 1.f}) { // pilar de cada lado da bomba
+      if (const Vector2 u = em(a, s * (hw - 1.2f)); naRua(u.x, u.y)) continue;
       bloco(c.props, a, s * (hw - 1.2f), 0.16f, 0.16f, y - 1.f, chao + 4.9f, Color{226, 226, 222, 255}, Mat::LISO);
       bloco(c.propsLonge, a, s * (hw - 1.2f), 0.16f, 0.16f, y - 1.f, chao + 4.9f, Color{226, 226, 222, 255}, Mat::LISO);
       const Vector2 p = em(a, s * (hw - 1.2f)); solido(o, p.x, y, p.y, ex, ez, 0.16f, 0.16f, 4.9f);
     }
-    mobiliar(c, o, Mobiliario::BOMBA, q.x, y + 0.02f, q.y, ex, ez);
+    if (!naRua(q.x, q.y)) mobiliar(c, o, Mobiliario::BOMBA, q.x, y + 0.02f, q.y, ex, ez);
     c.luzes.push_back({q.x, chao + 4.8f, q.y});
   }
   if (comTotem) { const Vector2 q = em(hl + 2.5f, hw - 1.f); if (!o.dentroPredio(q.x, q.y)) mobiliar(c, o, Mobiliario::TOTEM, q.x, ter.height(q.x, q.y), q.y, ex, ez); }

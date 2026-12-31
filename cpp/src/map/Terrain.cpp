@@ -2,11 +2,28 @@
 #include "viagem/CityGenerator.hpp"
 #include "net/Http.hpp"
 #include "raylib.h"
+#include <algorithm>
 #include <cmath>
 #include <mutex>
 #include <string>
 
 static std::int64_t keyOf(int x, int y) { return (std::int64_t(x) << 32) | std::uint32_t(y); }
+
+/** O relevo aberto tem degraus (casa e muro medidos como chão) que viravam ladeira de 40 a 50% no meio da rua. Só onde a rampa entre vizinhos
+ *  passa de `DE` a amostra vai para a média em volta (3x3, `VOLTAS` vezes); o resto da cidade fica exatamente como era. `mpp`: m por amostra. */
+static void amaciar(std::vector<float> &h, int w, int a, float mpp) {
+  constexpr float DE = 0.22f, ATE = 0.34f; constexpr int VOLTAS = 4; std::vector<float> antes;
+  for (int volta = 0; volta < VOLTAS; ++volta) {
+    antes = h;
+    for (int y = 1; y + 1 < a; ++y) for (int x = 1; x + 1 < w; ++x) {
+      const auto q = [&](int dx, int dy) { return antes[std::size_t(y + dy) * std::size_t(w) + std::size_t(x + dx)]; };
+      const float c = q(0, 0), rampa = std::max({std::fabs(q(1, 0) - c), std::fabs(q(-1, 0) - c), std::fabs(q(0, 1) - c), std::fabs(q(0, -1) - c)}) / mpp;
+      if (rampa <= DE) continue;
+      const float k = std::min(1.f, (rampa - DE) / (ATE - DE)), media = (4.f * c + 2.f * (q(1, 0) + q(-1, 0) + q(0, 1) + q(0, -1)) + q(1, 1) + q(-1, 1) + q(1, -1) + q(-1, -1)) / 16.f;
+      h[std::size_t(y) * std::size_t(w) + std::size_t(x)] = c + (media - c) * k;
+    }
+  }
+}
 
 bool Terrain::loadTile(int x, int y) {
   { std::shared_lock lk(m); if (tiles.count(keyOf(x, y))) return true; }
@@ -24,7 +41,9 @@ bool Terrain::loadTile(int x, int y) {
   auto h = std::make_shared<std::vector<float>>(std::size_t(img.width) * img.height);
   const unsigned char *px = static_cast<const unsigned char *>(img.data);
   for (std::size_t i = 0; i < h->size(); ++i) (*h)[i] = semCopa(px[i * 4] * 256.f + px[i * 4 + 1] + px[i * 4 + 2] / 256.f - 32768.f);
-  UnloadImage(img);
+  const int larg = img.width, alt = img.height; UnloadImage(img);
+  double lon, lat; proj.toLonLat(0, 0, lon, lat);
+  amaciar(*h, larg, alt, float(156543.034 * std::cos(lat * 3.14159265358979 / 180.0) / double(1 << Z)));
   std::unique_lock lk(m);
   tiles[keyOf(x, y)] = std::move(h);
   return true;

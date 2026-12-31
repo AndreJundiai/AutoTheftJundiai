@@ -57,6 +57,11 @@ public:
   void drawMotoristas(Multidao &md, const Camera3D &cam) const;
   /** Modelo de quem está ao volante do carro i (o mesmo desenhado). */
   int motorista(int i) const { return i * 5 + mesh[std::size_t(i)] * 3; }
+  /** Modelo de quem vai no banco da frente ao lado do motorista, ou -1: 4 em cada 10 carros de passeio (fixo por carro, sem estado). */
+  int carona(int i) const {
+    const auto k = std::size_t(i); if (cop[k] || type[k] > CarType::FURGAO || i == comJogador) return -1;
+    return (i * 7 + mesh[k] * 3) % 10 < 4 ? motorista(i) + 11 : -1;
+  }
   /** Vidros transparentes dos carros de perto (entre ModelosCarro::comecarVidros e fimVidros). */
   void drawVidros(const Material &mat, const Camera3D &cam) const;
   const Semaforos *sinais = nullptr;          // semáforos (nulo = sem)

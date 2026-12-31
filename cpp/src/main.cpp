@@ -1608,7 +1608,7 @@ int main(int argc, char **argv) {
             v.teleport(phys, transito.x[std::size_t(ti)], transito.y[std::size_t(ti)] + 0.4f, transito.z[std::size_t(ti)], transito.yaw[std::size_t(ti)]);
             v.cor = transito.cor(ti); for (std::size_t q = 0; q < 4; ++q) v.dano[q] = transito.dano[std::size_t(ti)][q];
             percepcao.emitir(Est::ROUBO, {transito.x[std::size_t(ti)], transito.y[std::size_t(ti)], transito.z[std::size_t(ti)]}, -1, true);
-            ee.comDono(&v, transito.motorista(ti)); // quem dirigia continua no banco: sai pela porta em EnterExit
+            ee.comDono(&v, transito.motorista(ti), transito.carona(ti)); // quem dirigia continua no banco: sai pela porta em EnterExit
             transito.roubar(phys, ti); procurado.add(1);
             portaPerto = true;
             break;
@@ -1748,6 +1748,10 @@ int main(int argc, char **argv) {
     if (ee.dono.saiu) { // já do lado de fora: agora é um pedestre, com o mesmo corpo e no mesmo lugar
       const auto &d = ee.dono; const Vector3 pj = player.position();
       if (const int i = mapa ? pedestres.expulsar(grafo, ter, d.p.x, d.p.z, d.vel.x, d.vel.z, d.yaw, d.variante, d.modo == EnterExit::Dono::TOMBA ? Peds::CAI : d.modo == EnterExit::Dono::FOGE ? Peds::CORRE : Peds::CONFORME, {pj.x, pj.y, pj.z}) : -1; i >= 0) vidaRua.reclamar(i, pedestres);
+      if (mapa && d.carona >= 0 && d.de) { // quem ia ao lado desce pela porta dele e corre; se é por ela que o jogador entra, sai um passo atrás
+        const Vector3 b = EnterExit::portaMotorista(phys, *d.de, -1), f = d.de->forward(phys), r = d.de->right(phys); const float tras = Vector3Distance(b, pj) < 1.2f ? 1.4f : 0.f;
+        pedestres.expulsar(grafo, ter, b.x - f.x * tras, b.z - f.z * tras, -r.x * 1.5f, -r.z * 1.5f, std::atan2(-r.x, -r.z), d.carona, Peds::CORRE, {pj.x, pj.y, pj.z}); if (tras == 0.f) d.de->porta[1] = 1.f;
+      }
       ee.soltarDono();
     }
     if (ee.estado == Estado::DIRIGINDO && !deServico(ee.carro->type)) ultimoCarro = ee.carro;
@@ -2601,6 +2605,7 @@ int main(int argc, char **argv) {
       if (d.modo == EnterExit::Dono::TOMBA) multidao.desenharNoBanco(tp, Multidao::PILOTAR, 0.3f, d.de->banco(phys), Multidao::ID_DONO);
       else if (d.fase >= 0.97f) multidao.desenharNoBanco(tp, Multidao::DIRIGIR, 0.5f, d.de->banco(phys));
       else multidao.desenhar(tp, Multidao::ENTRAR, d.fase, d.p.x, yp, d.p.z, d.yaw, Multidao::ID_DONO);
+      if (d.carona >= 0) multidao.desenharNoBanco(multidao.tipo(d.carona), Multidao::SENTAR, 0.3f, MatrixMultiply(MatrixTranslate(-2.f * ModelosCarro::banco(d.de->type).x, 0, 0), d.de->banco(phys)));
       multidao.fim();
     }
     if (!semRua) sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);

@@ -633,6 +633,7 @@ void Traffic::drawMotoristas(Multidao &md, const Camera3D &cam) const {
     const Matrix base = MatrixMultiply(MatrixTranslate(b.x, b.y, b.z), matriz(i));
     if (pedalada(type[i])) md.pedala = std::fmod(wheelRot[i] * 0.48f, 2 * PI);
     md.desenharNoBanco(md.tipo(motorista(i)), moto ? Multidao::PILOTAR : Multidao::DIRIGIR, moto ? std::fmod(relogio / 3.f + float(i) * 0.17f, 1.f) : std::clamp(0.5f + 0.5f * volante[i], 0.02f, 0.98f), base);
+    if (const int c = carona(i); c >= 0) md.desenharNoBanco(md.tipo(c), Multidao::SENTAR, std::fmod(relogio / 4.f + float(i) * 0.31f, 1.f), MatrixMultiply(MatrixTranslate(-b.x, b.y, b.z), matriz(i)));
     if (i == comJogador && passageiro >= 0) md.desenharNoBanco(passageiro, Multidao::SENTAR, std::fmod(relogio / 4.f, 1.f), MatrixMultiply(MatrixTranslate(-b.x, b.y, b.z), matriz(i)));
   }
   md.fim();
