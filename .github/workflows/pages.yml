@@ -52,7 +52,24 @@ jobs:
           name: site-anterior
           path: artifact.tar
           retention-days: 1
-      - uses: actions/deploy-pages@v4
+      # o GitHub às vezes não acha na hora o arquivo que acabou de guardar: tenta até 3 vezes
+      - id: volta1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: site-anterior
+      - if: steps.volta1.outcome == 'failure'
+        run: sleep 20
+      - id: volta2
+        if: steps.volta1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: site-anterior
+      - if: steps.volta2.outcome == 'failure'
+        run: sleep 60
+      - if: steps.volta2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
         with:
           artifact_name: site-anterior
 

@@ -1810,3 +1810,4 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Pausa (defeito antigo):** no computador, Esc e P abriam e fechavam o menu no mesmo quadro, porque a tecla contava duas vezes. O primeiro quadro do menu agora ignora comandos. Conferido com teclado simulado: abre, troca a dificuldade e grava.
 - **Achado, não corrigido:** na semente 3, os casos "prender" e "render-se" de `ATJ_POLICIA` reprovam no Normal e no Difícil. O teste padrão passa.
 - **Foto:** `logs/coletados/rodada96-dificuldade.jpg`.
+- **Site fora do ar por 25 min no envio da v130:** o passo que recoloca a versão anterior falhou uma vez ("No artifacts named site-anterior"), e o endereço mostrou os arquivos do repositório até a montagem acabar. O passo agora tenta até 3 vezes. A causa de fundo é o Pages em "Deploy from a branch"; com a fonte em "GitHub Actions" a troca não acontece.
