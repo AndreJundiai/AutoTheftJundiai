@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -25,6 +26,16 @@ public:
   bool ensure(float x0, float z0, float x1, float z1);
   /** Altura (m) em x,z; 0 onde o tile ainda não carregou. */
   float height(float x, float z) const;
+  /** Em quantas partes dividir a placa de asfalto a→b (meia largura `meia`): 4 onde, reta, ela ficaria longe do chão; senão 1. Quem desenha e quem anda usam a mesma conta. */
+  int dobras(float ax, float az, float bx, float bz, float meia) const {
+    const float L = std::hypot(bx - ax, bz - az); if (L < 2.f) return 1;
+    const float nx = -(bz - az) / L * meia, nz = (bx - ax) / L * meia;
+    for (const float s : {-1.f, 1.f}) {
+      const float h0a = height(ax + nx * s, az + nz * s), h1 = height(bx + nx * s, bz + nz * s);
+      for (const float t : {0.25f, 0.5f, 0.75f}) if (std::fabs(height(ax + (bx - ax) * t + nx * s, az + (bz - az) * t + nz * s) - h0a - (h1 - h0a) * t) > 0.2f) return 4;
+    }
+    return 1;
+  }
   /** Altitude (m acima do mar) da origem: altura + origem() = altitude. */
   float origem() const { return h0; }
   void setOrigin() { h0 = 0; h0 = height(0, 0); }

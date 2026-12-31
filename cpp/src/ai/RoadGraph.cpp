@@ -117,9 +117,10 @@ float RoadGraph::elevacaoRodas(const Terrain &ter, float x, float z) const {
   const float ux = (B.x - A.x) / e.len, uz = (B.z - A.z) / e.len, lado = (x - A.x) * -uz + (z - A.z) * ux, meia = e.w * 0.5f; // lado: m para a esquerda da linha do meio
   if (std::fabs(lado) >= meia) return elevacao(x, z);
   const float placas = std::max(1.f, std::ceil(e.len / 8.f)), passo = e.len / placas, s = std::min(std::floor(t / passo), placas - 1.f) * passo;
-  const float k = std::clamp((t - s) / passo, 0.f, 1.f), v = lado / meia * 0.5f + 0.5f;
   const auto canto = [&](float ao, float l) { return ter.height(A.x + ux * ao - uz * l, A.z + uz * ao + ux * l); };
-  const float ini = canto(s, -meia) * (1 - v) + canto(s, meia) * v, fim = canto(s + passo, -meia) * (1 - v) + canto(s + passo, meia) * v;
+  const float n = float(ter.dobras(A.x + ux * s, A.z + uz * s, A.x + ux * (s + passo), A.z + uz * (s + passo), meia)), pp = passo / n, s2 = s + std::min(std::floor((t - s) / pp), n - 1.f) * pp;
+  const float k = std::clamp((t - s2) / pp, 0.f, 1.f), v = lado / meia * 0.5f + 0.5f;
+  const float ini = canto(s2, -meia) * (1 - v) + canto(s2, meia) * v, fim = canto(s2 + pp, -meia) * (1 - v) + canto(s2 + pp, meia) * v;
   return std::clamp(ini + (fim - ini) * k - ter.height(x, z), -0.5f, 1.1f) + e.piso;
 }
 

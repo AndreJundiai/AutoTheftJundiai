@@ -38,7 +38,7 @@ void roadStyle(const std::string &cls, float &w, int &rank, bool &car) {
   struct R { const char *c; float w; int r; bool car; };
   static const R T[] = {{"motorway", 14, 6, true}, {"trunk", 12, 5, true}, {"primary", 10, 4, true}, {"secondary", 9, 3, true}, {"tertiary", 8, 2, true},
                         {"residential", 7, 1, true}, {"living_street", 6, 1, true}, {"unclassified", 6, 1, true}, {"unknown", 6, 1, true}, {"service", 4.5f, 0, true},
-                        {"pedestrian", 3, 0, false}, {"footway", 2.2f, 0, false}, {"sidewalk", 2.2f, 0, false}, {"path", 2, 0, false}, {"steps", 2, 0, false}, {"cycleway", 2.2f, 0, false}};
+                        {"pedestrian", 3, 0, false}, {"footway", 2.2f, 0, false}, {"sidewalk", 2.2f, 0, false}, {"path", 2, 0, false}, {"steps", 2, 0, false}, {"cycleway", 2.2f, 0, false}, {"track", 3.2f, 0, false} /* estrada de terra */};
   for (const R &r : T) if (cls == r.c) { w = r.w; rank = r.r; car = r.car; return; }
   w = 0; rank = 0; car = false;
 }
@@ -617,8 +617,8 @@ void ChunkBuilder::fachadaAberta(MeshData &M, Obra &o, const TipoInterior &t, Ve
     o.ci.insert(o.ci.end(), {k, k + 1, k + 2, k, k + 2, k + 3});
   };
   bool lateral = false;
-  if (h > 1.2f && reta > ateRua - 0.3f && ateRua > 1.9f) { // sem espaço para descer reto: patamar e rampa encostada na fachada
-    const float W = 1.6f;
+  if (((h > 1.2f && reta > ateRua - 0.3f) || h * 1.7f > ateRua - 0.3f) && h > 0.4f && ateRua > 0.75f) { // sem espaço para descer reto: patamar e rampa encostada na fachada
+    const float W = std::clamp(ateRua - 0.3f, std::min(1.1f, ateRua), 1.6f); // calçada estreita: a rampa usa o que há, sem pisar no asfalto
     for (const auto &[s, aperta] : {std::pair{1.f, false}, {-1.f, true}, {1.f, true}}) { // o lado em que a rampa cabe (aperta: mais íngreme) e que não termina na parede do vizinho
       const float livre = (s > 0 ? L - portaU : portaU) - hwP - 0.3f;
       float comp = 3.f, chaoF = chaoRua;
@@ -1251,11 +1251,12 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
       if (str(subcls, "sidewalk") || str(subcls, "crosswalk")) continue;
       roadStyle(cls->s, w, rank, car);
       if (w <= 0) continue;
-      mat = car ? Mat::ASFALTO : Mat::CALCADA;
+      mat = car ? Mat::ASFALTO : Mat::CALCADA; if (str(cls, "track")) { mat = Mat::PEDREIRA; col = {116, 114, 106, 255}; } // terra batida: o mesmo chão solto da pedreira
     }
     // caminhos de pedestre ABAIXO das ruas (onde cruzam, a rua cobre; a faixa de pedestre é pintada pelo shader da rua)
     // degraus de centímetros: o relevo inclina as fitas de modo diferente e milímetros não bastam (máx. 0,23 m < meio-fio 0,26 m)
-    const float lift = car ? 0.10f + rank * 0.015f + float(nRua++ % 7) * 0.01f : 0.04f;
+    const bool terra = !car && str(cls, "track");
+    const float lift = terra ? 0.16f : car ? 0.10f + rank * 0.015f + float(nRua++ % 7) * 0.01f : 0.04f;
     const int flag = !car ? 0 : rank >= 3 ? 2 : rank >= 1 ? 1 : 0;
     int nomeIdx = -1;
     const int mao = car ? maoUnica(L, f) : 0;
@@ -1297,17 +1298,19 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         const float ponta0 = m0 ? 0.f : i == 0 && car && grau[chave(p.x, p.z)] == 2 ? 0.4f : w * 0.5f, ponta1 = m1 ? 0.f : i + 2 == pts.size() && car && grau[chave(q.x, q.z)] == 2 ? 0.4f : w * 0.5f;
         // pedaços de até 8 m (o relevo deforma cada vértice)
         const int steps = std::max(1, int(std::ceil(len / 8.f)));
-        for (int s = 0; s < steps; ++s) {
-          const float t0 = (s == 0 ? -ponta0 / len : float(s) / steps), t1 = (s == steps - 1 ? 1 + ponta1 / len : float(s + 1) / steps);
+        for (int s = 0; s < steps; ++s) { const float i0 = float(s) / float(steps), i1 = float(s + 1) / float(steps); const int dob = terra ? 4 : ter.dobras(p.x + dx * i0, p.z + dz * i0, p.x + dx * i1, p.z + dz * i1, w * 0.5f);
+        for (int e = 0; e < dob; ++e) {
+          const bool pri = s == 0 && e == 0, ult = s == steps - 1 && e == dob - 1;
+          const float t0 = pri ? -ponta0 / len : i0 + (i1 - i0) * float(e) / float(dob), t1 = ult ? 1 + ponta1 / len : i0 + (i1 - i0) * float(e + 1) / float(dob);
           const float ax = p.x + dx * t0, az = p.z + dz * t0, bx = p.x + dx * t1, bz = p.z + dz * t1;
-          const float ox = s == 0 ? e0x : nx, oz = s == 0 ? e0z : nz, px = s == steps - 1 ? e1x : nx, pz = s == steps - 1 ? e1z : nz;
+          const float ox = pri ? e0x : nx, oz = pri ? e0z : nz, px = ult ? e1x : nx, pz = ult ? e1z : nz;
           const Vector3 A{ax + ox, ter.height(ax + ox, az + oz) + lift, az + oz}, B{ax - ox, ter.height(ax - ox, az - oz) + lift, az - oz};
           const Vector3 C{bx - px, ter.height(bx - px, bz - pz) + lift, bz - pz}, D{bx + px, ter.height(bx + px, bz + pz) + lift, bz + pz};
           // uv: x = metros através (A/D de um lado = 0, B/C do outro = w), y = metros ao longo desde p
           const Vector2 tA{0, t0 * len}, tB{w, t0 * len}, tC{w, t1 * len}, tD{0, t1 * len};
           const float cy = (B.z - A.z) * (C.x - A.x) - (B.x - A.x) * (C.z - A.z);
           if (cy > 0) R.quadUV(A, B, C, D, tA, tB, tC, tD, col); else R.quadUV(A, D, C, B, tA, tD, tC, tB, col);
-        }
+        } }
       }
       ++c.nRoads;
     }

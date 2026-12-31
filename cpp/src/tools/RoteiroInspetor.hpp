@@ -219,8 +219,8 @@ private:
     for (std::size_t i = 0; i < NC; ++i) {
       if (!tr.act[i] || tr.cena[i] || std::hypot(tr.x[i] - p.x, tr.z[i] - p.z) > 90.f) { cAr[i] = cParou[i] = cJunto[i] = cPar[i] = 0; continue; }
       if (!tr.parado[i] && !tr.cop[i] && tr.edge[i] >= 0 && std::size_t(tr.edge[i]) < g.edges.size()) { const float w = g.edges[std::size_t(tr.edge[i])].w; const int v = w >= 13 ? 0 : w >= 11.5f ? 1 : w >= 8 ? 2 : 3; viaT[v] += double(dt); viaV[v] += double(tr.speed[i] * dt); viaMax[v] = std::max(viaMax[v], tr.speed[i]); if (g.edges[std::size_t(tr.edge[i])].unica) { unicaT += double(dt); if (tr.dir[i] < 0) contraT += double(dt); } }
-      const Vector3 q{tr.x[i], tr.y[i], tr.z[i]}; const float alt = q.y - chao(g, ter, q.x, q.z);
-      cAr[i] = std::fabs(alt) > 0.9f ? cAr[i] + dt : 0; if (cAr[i] > 0.7f) { std::snprintf(d, sizeof d, "%.1f m %s, tipo %d", double(std::fabs(alt)), alt > 0 ? "acima" : "abaixo", int(tr.type[i])); anotar(TRANSITO_FLUTUA, q, m, double(dt), d); }
+      const Vector3 q{tr.x[i], tr.y[i], tr.z[i]}; const float alt = q.y - Traffic::LIFT + tr.piso[i] - chao(g, ter, q.x, q.z); // a altura das rodas como são desenhadas
+      cAr[i] = std::fabs(alt) > 0.35f ? cAr[i] + dt : 0; if (cAr[i] > 0.7f) { std::snprintf(d, sizeof d, "%.1f m %s, tipo %d", double(std::fabs(alt)), alt > 0 ? "acima" : "abaixo", int(tr.type[i])); anotar(TRANSITO_FLUTUA, q, m, double(dt), d); }
       const float s = std::sin(tr.yaw[i]), c = std::cos(tr.yaw[i]), l = carSpec(tr.type[i]).halfL * 0.85f; const bool par = !Percepcao::livre(phys, {q.x - s * l, chao(g, ter, q.x - s * l, q.z - c * l) + 1.0f, q.z - c * l}, {q.x + s * l, chao(g, ter, q.x + s * l, q.z + c * l) + 1.0f, q.z + c * l});
       cPar[i] = par ? cPar[i] + dt : 0; if (cPar[i] > 0.5f) { std::snprintf(d, sizeof d, "tipo %d, %s", int(tr.type[i]), tr.parado[i] ? "estacionado" : "andando"); anotar(TRANSITO_PAREDE, q, m, double(dt), d); }
       cParou[i] = tr.parado[i] || tr.vermelho[i] || tr.cop[i] || tr.speed[i] > 0.5f || tr.fis[i] == Traffic::AVARIADO ? 0 : cParou[i] + dt; if (cParou[i] > 25.f) anotar(TRANSITO_PARADO, q, m, double(dt), "mais de 25 s");
