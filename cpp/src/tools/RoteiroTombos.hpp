@@ -34,7 +34,11 @@ struct RoteiroTombos {
         x -= std::sin(rumo) * 8; z -= std::cos(rumo) * 8; moto.consertar(); moto.teleport(p, x, m.height(x, z) + 0.6f, z, rumo); if (ee.estado != Estado::DIRIGINDO) ee.forcar(pl, &moto, bus);
         p.bodies().SetLinearVelocity(moto.body, JPH::Vec3(std::sin(rumo) * 14, 0, std::cos(rumo) * 14));
       } else {
-        for (int i = 0; i < Peds::N && alvo < 0; ++i) if (const auto k = std::size_t(i); pe.act[k] && pe.state[k] == Peds::ANDANDO && !pe.guiado[k] && !pe.corredor[k] && m.ready(pe.x[k], pe.z[k])) alvo = i;
+        for (int i = 0; i < Peds::N && alvo < 0; ++i) if (const auto k = std::size_t(i); pe.act[k] && pe.state[k] == Peds::ANDANDO && !pe.guiado[k] && !pe.corredor[k] && m.ready(pe.x[k], pe.z[k])) { // com a rua cheia, o caminho até a pessoa tem de estar livre: senão ele rela noutra antes
+          const float ax = pe.x[k] - std::sin(pe.yaw[k]) * 1.75f, az = pe.z[k] - std::cos(pe.yaw[k]) * 1.75f; bool so = true;
+          for (int o = 0; o < Peds::N && so; ++o) if (const auto h = std::size_t(o); o != i && pe.act[h]) so = std::hypot(pe.x[h] - ax, pe.z[h] - az) > 5.f;
+          if (so) alvo = i;
+        }
         if (alvo < 0) return;
         const auto k = std::size_t(alvo); pl.teleport(JPH::RVec3(pe.x[k] - std::sin(pe.yaw[k]) * 3.5f, pe.y[k] + 0.2f, pe.z[k] - std::cos(pe.yaw[k]) * 3.5f));
       }

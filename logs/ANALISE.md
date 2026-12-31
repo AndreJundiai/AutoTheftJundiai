@@ -1675,3 +1675,17 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Limite conhecido:** o pedestre que sai do meio dos carros pode passar rente ou por dentro de um deles.
 - **Testes:** fisica, dados, animacao, roteiro_*, bairro (casas, trabalhos, centro, npcs-rapido) e missões 1 a 4 aprovados aqui; clang sem erro. O resto fica com o GitHub.
 - **Foto:** `coletados/rodada85-emporio.jpg`.
+
+## Rodada 86 — 2026-12-31 — Lago do Parque da Cidade vivo, motorista tirado do carro, reações e mais gente
+
+- **Lago do Parque da Cidade (`game/LagoVivo`):** 11 barcos passeando com adultos a bordo (cisne, pedalinho, barco a remo, veleiro), píer onde se pode andar, quiosque com coletes, barcos amarrados, pescadores, bancos, rodinhas de conversa, gente caminhando e correndo e patos. De noite e na chuva os barcos ficam no píer. O contorno sai do lago do mapa quando o jogador chega; nenhuma coordenada fica no código.
+- **Tirar o motorista:** a porta abre, o personagem puxa e o dono sai do banco para o chão; conforme o jeito dele, cai, sai tropeçando ou obedece.
+- **Reações:** quem para de fugir olha para trás; curiosos chegam perto de uma batida ou de alguém caído, olham, apontam ou filmam.
+- **Guarda-chuva:** a pessoa leva a mão à bolsa, tira o guarda-chuva fechado e só então abre; parte dela não tem e cobre a cabeça com a mão.
+- **Mais gente:** limite por qualidade de 18/28/40 para 22/36/50; a chuva tira 25% das pessoas da rua (era 45%).
+- **Falha no GitHub na v119 (`missoes_sem_defesa_22-23`):** com as vagas novas do Empório, o furgão da missão 22 começava no fundo do estacionamento. Os perseguidores só andam pela rua, e o robô desse teste não sai do lugar: ninguém ganhava. O teste agora começa na rua; a exigência é a mesma.
+- **`bairro_tombos`:** com mais gente na rua, o jogador do teste relava de lado noutra pessoa antes da escolhida. O teste escolhe alguém com o caminho livre; continua exigindo que caia.
+- **Limite conhecido:** quem fica parado fora da rua durante um despiste não é alcançado pelos perseguidores.
+- **Medido (sem placa de vídeo, 640×360, leve):** cena no lago com e sem a vida nova: diferença menor que a variação entre medidas (36,7 a 60,6 ms com; 37,4 a 63,6 ms sem). Trânsito com mais gente, 8 sementes: 13,7 km/h de média, 31% do tempo parados, 3,1% por mais de 12 s, nenhum indicador fora do teto.
+- **Testes aqui:** 24 dos ligados ao que mudou (tombos depois de corrigido), clang sem erro. O resto fica com o GitHub. Celular de verdade: não testado.
+- **Foto:** `coletados/rodada86-lago.jpg`.
