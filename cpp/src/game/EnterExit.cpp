@@ -22,7 +22,8 @@ Vector3 EnterExit::portaMotorista(Physics &phys, const Vehicle &v, float lado) {
     const float n = std::fmax(0.01f, std::hypot(f.x, f.z)), lx = f.z / n, lz = -f.x / n;
     return {c.x + lx * lado * 0.62f - f.x * 0.2f, c.y - 0.1f, c.z + lz * lado * 0.62f - f.z * 0.2f};
   }
-  return {c.x + r.x * lado * (v.halfW() + 0.7f) + f.x * 0.3f, c.y - 0.1f, c.z + r.z * lado * (v.halfW() + 0.7f) + f.z * 0.3f}; // altura do carro (relevo)
+  const float z = carSpec(v.type).halfL > 3.f ? ModelosCarro::banco(v.type).z : 0.3f; // caminhão e ônibus: a porta fica lá na frente
+  return {c.x + r.x * lado * (v.halfW() + 0.7f) + f.x * z, c.y - 0.1f, c.z + r.z * lado * (v.halfW() + 0.7f) + f.z * z}; // altura do carro (relevo)
 }
 
 // o lugar para sair está livre? raio do centro do carro até o ponto (ignorando o próprio carro)

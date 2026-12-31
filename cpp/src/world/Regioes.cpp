@@ -9,9 +9,9 @@
 
 bool Regioes::carregar(const std::string &arq, const Guia &g, const TiposRua &tr) {
   lista.clear(); std::ifstream a(arq); if (!a) return false; const auto j = nlohmann::json::parse(a, nullptr, false); if (!j.is_object() || !j.contains("regioes") || !j["regioes"].is_array()) return false;
-  constexpr const char *CARRO[] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto"}; // na ordem de CarType
+  constexpr const char *CARRO[] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto", "trator", "versonao", "bicicleta"}; // na ordem de CarType
   for (const auto &r : j["regioes"]) {
-    Regiao o; o.id = r.value("id", ""); o.nome = r.value("nome", ""); o.gente = std::clamp(r.value("gente", 1.f), 0.1f, 1.f); o.carros = std::clamp(r.value("carros", 1.f), 0.1f, 1.f); o.mata = std::clamp(r.value("mata", 0.f), 0.f, 1.f); o.frota.fill(1.f); o.tipos.fill(1.f);
+    Regiao o; o.id = r.value("id", ""); o.nome = r.value("nome", ""); o.gente = std::clamp(r.value("gente", 1.f), 0.1f, 1.f); o.carros = std::clamp(r.value("carros", 1.f), 0.1f, 1.f); o.mata = std::clamp(r.value("mata", 0.f), 0.f, 1.f); o.frota.fill(1.f); o.frota[std::size_t(CarType::TRATOR)] = 0; o.tipos.fill(1.f);
     if (r.contains("frota")) for (const auto &[k, v] : r["frota"].items()) { bool achou = false; for (std::size_t c = 0; c < std::size(CARRO); ++c) if (k == CARRO[c]) { o.frota[c] = std::max(0.f, v.get<float>()); achou = true; } if (!achou) { std::printf("regioes: carro desconhecido em %s: %s\n", o.id.c_str(), k.c_str()); return false; } }
     if (r.contains("pessoas")) for (const auto &[k, v] : r["pessoas"].items()) for (int t2 = 0; t2 < tr.n(); ++t2) if (tr[t2].id == k) o.tipos[std::size_t(t2)] = std::max(0.f, v.get<float>());
     if (r.contains("lugares")) for (const auto &[k, v] : r["lugares"].items()) { int i = -1; for (int q = 0; q < int(g.lugares.size()); ++q) if (g.lugares[std::size_t(q)].id == k) i = q; if (i < 0) { std::printf("regioes: lugar desconhecido em %s: %s\n", o.id.c_str(), k.c_str()); return false; } o.onde.push_back({i, v.get<float>()}); }

@@ -76,8 +76,8 @@ std::string Economia::salvo() const { // "1;<8×4 níveis>;<dia de cada negócio
 
 void Economia::abrir(const std::string &t) {
   niveis_ = {}; std::fill(dias_.begin(), dias_.end(), 0);
-  constexpr std::size_t N = std::size_t(VEICULOS) * PECAS;
-  if (t.rfind("1;", 0) != 0 || t.size() < 3 + N || t[2 + N] != ';') return;
+  if (t.rfind("1;", 0) != 0) return; const std::size_t fim0 = t.find(';', 2); if (fim0 == std::string::npos) return;
+  const std::size_t N = fim0 - 2; if (N % PECAS || N > std::size_t(VEICULOS) * PECAS) return; // jogo salvo com menos veículos: os novos vêm sem peças
   for (std::size_t i = 0; i < N; ++i) if (t[2 + i] < '0' || t[2 + i] > '0' + NIVEIS) return;
   for (std::size_t i = 0; i < N; ++i) niveis_[i / PECAS][i % PECAS] = t[2 + i] - '0';
   const char *p = t.c_str() + 3 + N;

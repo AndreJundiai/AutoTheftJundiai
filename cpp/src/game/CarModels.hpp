@@ -7,16 +7,20 @@
  * Uma malha por tipo, compartilhada por todos os carros: a cor da pintura entra na hora do desenho (sem cópia por cor).
  * Cada tipo tem uma versão de perto e uma de longe. As medidas abaixo valem para a física e para o script.
  */
-enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, TRATOR, VERSONAO /* sedã do aplicativo de corridas */, COUNT };
+enum class CarType { SEDAN, HATCH, PICAPE, TAXI, ESPORTIVO, SUV, FURGAO, VIATURA, AMBULANCIA, ONIBUS, CAMINHAO, MOTO, TRATOR, VERSONAO /* sedã do aplicativo de corridas */, BICICLETA, COUNT };
 constexpr int N_TIPOS_CARRO = int(CarType::COUNT);
-/** Os que o jogador pode dirigir (têm física de 4 rodas ajustada); ônibus, caminhão, viatura, ambulância e trator são do trânsito ou das missões. */
-constexpr bool dirigivel(CarType t) { return t <= CarType::FURGAO || t == CarType::MOTO; }
+/** Carros de passeio e a moto: andam todos na mesma faixa de velocidade e curva (tools/TesteFisica). */
+constexpr bool dePasseio(CarType t) { return t <= CarType::FURGAO || t == CarType::MOTO; }
+/** Os que o jogador pode pegar na rua e guardar na garagem; ônibus e ambulância só no trabalho, viatura nunca. */
+constexpr bool dirigivel(CarType t) { return dePasseio(t) || t == CarType::CAMINHAO || t == CarType::TRATOR || t == CarType::BICICLETA; }
 /** Do serviço: o jogador só dirige no trabalho do celular (linha de ônibus, ambulância). */
 constexpr bool deServico(CarType t) { return t == CarType::ONIBUS || t == CarType::AMBULANCIA; }
 /** Duas rodas: outra física (deita na curva), sem portas e com o piloto à vista. */
-constexpr bool duasRodas(CarType t) { return t == CarType::MOTO; }
+constexpr bool duasRodas(CarType t) { return t == CarType::MOTO || t == CarType::BICICLETA; }
+/** Sem motor: anda com o pedal. */
+constexpr bool pedalada(CarType t) { return t == CarType::BICICLETA; }
 /** Sem cabine: quem dirige está sempre à vista. */
-constexpr bool aberto(CarType t) { return t == CarType::MOTO || t == CarType::TRATOR; }
+constexpr bool aberto(CarType t) { return duasRodas(t) || t == CarType::TRATOR; }
 
 struct CarSpec {
   const char *nome;
@@ -29,8 +33,11 @@ struct CarSpec {
   float torque;              // N·m no motor
   float rodaTras = 0;        // z das rodas de trás quando não é simétrico (0 = -wheelZ)
   float escalaTras = 1;      // tamanho da roda de trás em relação à da frente (trator)
+  float vMax = 0;            // m/s em que o motor (ou a perna) para de empurrar; 0 = só o ar segura
 };
 const CarSpec &carSpec(CarType t);
+/** Alto e pesado (ônibus, caminhão, trator): peso baixo na física e curva mais aberta, para não tombar. */
+inline bool altoDemais(CarType t) { const CarSpec &s = carSpec(t); return s.massKg > 5000.f || s.escalaTras > 1.f; }
 
 namespace ModelosCarro {
 /** O que se mexe num carro: portas da frente (0..1), volante (-1 esquerda .. 1 direita) e luzes. */
@@ -52,6 +59,9 @@ void desenharVidros(CarType t, const Material &mat, const Matrix &m, const Pose 
 void fimVidros();
 /** Uma roda (eixo = Y local). */
 void desenharRoda(CarType t, const Material &mat, const Matrix &m, bool longe);
+/** Pedivela da bicicleta (coroa, braços e pedais) girada `giro` rad; PEDAL: centro e braço, no espaço dela. */
+void desenharPedivela(const Material &mat, const Matrix &m, float giro);
+inline constexpr Vector3 PEDAL{0, -0.27f, -0.02f}; inline constexpr float BRACO_PEDAL = 0.165f;
 /** Carro inteiro parado, com as rodas no chão em (x, y, z). */
 void desenharParado(CarType t, Color cor, const Material &mat, float x, float y, float z, float yaw, bool longe);
 }

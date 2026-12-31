@@ -11,7 +11,7 @@
  */
 class Economia {
 public:
-  static constexpr int NIVEIS = 3, VEICULOS = 8;
+  static constexpr int NIVEIS = 3, VEICULOS = 11;
   enum Peca { MOTOR, FREIOS, PNEUS, LATARIA, PECAS };
   struct DadosPeca { std::string id, nome, missao; std::array<float, NIVEIS> preco{}, fator{}; };
   struct Negocio { std::string id, nome, missao; float preco = 0, renda = 0, base = 0; };  // base: preço sem o efeito das escolhas

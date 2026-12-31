@@ -27,7 +27,7 @@ struct AjusteCarro {
   float volanteRapidez = 6.f; // 1/s
   float esterco = 34.f, estercoRapido = 9.f; // graus das rodas da frente parado e a 35 m/s
   float derrapaExtra = 2.5f;   // graus de esterço além do que o pneu segura na velocidade (mais que isto o carro virava pião)
-  float curvaPesado = 0.5f, pesado = 5000.f; // ônibus: parte da curva que ele aguenta sem tombar; kg a partir dos quais vale
+  float curvaPesado = 0.5f;    // ônibus, caminhão e trator (altoDemais): parte da curva que eles aguentam sem tombar
   float curvaMax = 9.f;       // m/s² de curva que o pneu segura no seco
   float traseira = 1.2f;     // aderência lateral das rodas de trás em relação às da frente: a traseira não ultrapassa a frente
   float maoTraseira = 0.42f;  // freio de mão: quanto sobra da aderência lateral das rodas de trás (a traseira sai)
@@ -90,6 +90,8 @@ public:
   void draw(Physics &phys, const Material &mat, bool longe = false) const;
   /** Tira do mundo (não colide nem gasta física) ou devolve: os de serviço só existem durante o trabalho. */
   void noMundo(Physics &phys, bool sim);
+  /** Guarda na garagem: sai do mundo e vai para longe, onde nenhuma distância o alcança; `teleport` o traz de volta. */
+  void guardar(Physics &phys);
   /** Põe o carro parado em (x,y,z) virado para `heading` (testes, reaparecer). */
   void teleport(Physics &phys, float x, float y, float z, float heading);
   /** Se caiu abaixo do relevo (o bloco do mapa ainda não chegou), volta para cima dele com a mesma velocidade. */
@@ -127,6 +129,7 @@ public:
   bool deslize(Physics &phys, unsigned i, Vector3 &ponto, Vector3 &vel, float &desliza) const;
   float giroRoda(unsigned i) const; // m/s na borda do pneu (testes)
   unsigned nRodas() const { return duasRodas(type) ? 2u : 4u; }
+  float pedal = 0;         // bicicleta: giro da pedivela (rad)
   int seta = 0;            // -1 esquerda, 1 direita (pisca)
   Color cor = WHITE; // pintura (o carro roubado do trânsito passa a cor dele para cá)
 private:

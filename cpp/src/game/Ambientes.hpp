@@ -41,7 +41,7 @@ public:
   bool comprada = false, semVenda = false; // semVenda: em outra cidade não há casa à venda
   /** Apartamento do Centro: comprado, liberado pela história, o que falta fazer e perto de onde ele fica (o jogo acha no mapa). */
   struct Centro { bool comprado = false, livre = false, tem = false; float x = 0, z = 0; char falta[96] = ""; } centro;
-  std::array<const char *, 8> veiculo{}; // nomes na lista da garagem, na ordem dos veículos do jogo
+  std::array<const char *, 11> veiculo{}; // nomes na lista da garagem, na ordem dos veículos do jogo
   void criar(const Shader &mundo);
   void descarregar();
   /** Centro das casas: onde o jogo começou, ou o que está no jogo salvo. */

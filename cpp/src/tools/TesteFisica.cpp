@@ -69,16 +69,23 @@ template <class F> void testePulo(F &&confere) {
 }
 /** Ônibus e ambulância (dirigidos só no trabalho do celular): andam, freiam, fazem curva sem tombar e saem do mundo e voltam. */
 template <class F> void testeServico(F &&confere) {
-  std::printf("onibus e ambulancia no plano\n");
+  std::printf("onibus, ambulancia, caminhao, trator e bicicleta no plano\n");
   Physics p; JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(900.f, 0.5f, 900.f)), JPH::RVec3(0, -0.5f, 0), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC);
   s.mFriction = ATRITO_CHAO; p.bodies().CreateAndAddBody(s, JPH::EActivation::DontActivate);
-  for (const CarType t : {CarType::ONIBUS, CarType::AMBULANCIA}) {
-    const char *nome = carSpec(t).nome; const bool pesado = t == CarType::ONIBUS; Vehicle v; v.create(p, JPH::RVec3(0, 1.2f, 0), 0, t, WHITE);
+  for (const CarType t : {CarType::ONIBUS, CarType::AMBULANCIA, CarType::CAMINHAO, CarType::TRATOR, CarType::BICICLETA}) {
+    const char *nome = carSpec(t).nome; const bool lento = t == CarType::TRATOR || t == CarType::BICICLETA, pesado = t != CarType::AMBULANCIA; Vehicle v; v.create(p, JPH::RVec3(0, 1.2f, 0), 0, t, WHITE);
     v.noMundo(p, false); for (int k = 0; k < 10; ++k) p.step(DT); v.noMundo(p, true);
-    Curva c = manobra(p, v, 0, {1, 0, 0, 0}, 12); confere(c.vfim > (pesado ? 11.f : 20.f), nome, "velocidade apos 12 s (m/s)", c.vfim);
+    Curva c = manobra(p, v, 0, {1, 0, 0, 0}, 12); confere(c.vfim > (lento ? 6.5f : pesado ? 11.f : 20.f) && (!lento || c.vfim < 11.5f), nome, "velocidade apos 12 s (m/s)", c.vfim);
     c = manobra(p, v, 14, {0, 0, 1, 0}, 3); confere(c.vfim < 1.f, nome, "freia de 50 km/h em 3 s (m/s)", c.vfim);
-    for (float v0 : {5.f, 10.f, 16.f}) { c = manobra(p, v, v0, {0.4f, 1, 0, 0}, 3); confere(c.inclina < 14.f && c.derrapa < 18.f, nome, "curva sem tombar (graus)", c.inclina); confere(-c.giro > (pesado ? 500.f : 1500.f) / (v0 + 10.f), nome, "faz a curva em 3 s (graus)", -c.giro); }
+    for (float v0 : {5.f, 10.f, 16.f}) { if (lento && v0 > 11.f) continue; c = manobra(p, v, v0, {0.4f, 1, 0, 0}, 3); confere(c.inclina < (duasRodas(t) ? 45.f : 14.f) && c.derrapa < 18.f, nome, "curva sem tombar (graus)", c.inclina); confere(-c.giro > (pesado ? 500.f : 1500.f) / (v0 + 10.f), nome, "faz a curva em 3 s (graus)", -c.giro); }
     c = manobra(p, v, 0, {0, 0, 1, 0}, 5); confere(c.vmin < -1.f && c.vmin > -10.f, nome, "re (m/s)", c.vmin);
+    if (!deServico(t)) { // ladeira de 15 graus: parado não escorrega e sobe devagar
+      Physics q; laje(q, 0, 0, 0, 160, 15.f); Vehicle w; const JPH::Quat naRampa = JPH::Quat::sRotation(JPH::Vec3::sAxisX(), -15.f * DEG2RAD); w.create(q, JPH::RVec3(0, 1.f, 0), 0, t, WHITE); q.bodies().SetRotation(w.body, naRampa, JPH::EActivation::Activate);
+      const auto roda = [&](float seg, DriveInput in) { for (int k = 0; k < int(seg / DT); ++k) { w.drive(q, in, DT); q.step(DT); w.suavizar(q, 1); } };
+      roda(1.5f, {}); const Vector3 a = w.position(q); roda(4.f, {}); confere(Vector3Distance(a, w.position(q)) < 0.2f, nome, "ladeira: escorregou parado (m)", Vector3Distance(a, w.position(q)));
+      roda(4.f, {1, 0, 0, 0}); confere(w.speed(q) > 1.5f, nome, "ladeira: sobe (m/s)", w.speed(q));
+      w.guardar(q); w.drive(q, {1, 0, 0, 0}, DT); q.step(DT); w.suavizar(q, 1); confere(w.fora && w.position(q).x > 1e4f, nome, "guardado fica longe (m)", w.position(q).x); w.teleport(q, 0, 1.f, -60, 0); confere(!w.fora, nome, "volta da garagem", 1);
+    }
     v.noMundo(p, false);
   }
 }
@@ -88,7 +95,7 @@ template <class F> void testeCurvas(F &&confere) {
   JPH::BodyCreationSettings s(new JPH::BoxShape(JPH::Vec3(900.f, 0.5f, 900.f)), JPH::RVec3(0, -0.5f, 0), JPH::Quat::sIdentity(), JPH::EMotionType::Static, Layer::STATIC);
   s.mFriction = ATRITO_CHAO; p.bodies().CreateAndAddBody(s, JPH::EActivation::DontActivate);
   for (int t = 0; t < N_TIPOS_CARRO; ++t) {
-    if (!dirigivel(CarType(t))) continue;
+    if (!dePasseio(CarType(t))) continue;
     const char *nome = carSpec(CarType(t)).nome; const bool moto = duasRodas(CarType(t));
     Vehicle v; v.create(p, JPH::RVec3(0, 0.8f, 0), 0, CarType(t), WHITE);
     for (float v0 : {5.f, 12.f, 20.f, 30.f}) {
@@ -170,7 +177,7 @@ int testeFisica() {
     const float h = std::tan(g * DEG2RAD), cg = std::cos(g * DEG2RAD);
     laje(p, 0, 0, -100, 200, 0); laje(p, 0, 30 * h, 30, 60 / cg, g); laje(p, 0, 60 * h, 110, 100, 0);
     for (int t = 0; t < N_TIPOS_CARRO; ++t) {
-      if (!dirigivel(CarType(t))) continue;
+      if (!dePasseio(CarType(t))) continue;
       const char *nome = carSpec(CarType(t)).nome;
       Vehicle v; v.create(p, JPH::RVec3(0, 1, -20), 0, CarType(t), WHITE);
       const JPH::Quat naRampa = JPH::Quat::sRotation(JPH::Vec3::sAxisX(), -g * DEG2RAD);
@@ -215,7 +222,7 @@ int testeFisica() {
     std::printf("pecas da oficina (original x nivel maximo)\n"); Economia e; e.carregar(ATJ_MISSOES "/economia.json");
     Physics p; laje(p, 0, 0, 0, 600, 0); float rico = 1e6f; for (int k = 0; k < Economia::PECAS; ++k) for (int n = 0; n < Economia::NIVEIS; ++n) e.melhorar(0, Economia::Peca(k), rico, true);
     for (int t = 0; t < N_TIPOS_CARRO; ++t) {
-      if (!dirigivel(CarType(t))) continue;
+      if (!dePasseio(CarType(t))) continue;
       const char *nome = carSpec(CarType(t)).nome; float arranca[2]{}, freia[2]{}, amassa[2]{}, inclina = 1;
       for (int m = 0; m < 2; ++m) {
         Vehicle v; v.create(p, JPH::RVec3(0, 1, -280), 0, CarType(t), WHITE); // um veículo novo por medição: nada sobra da anterior

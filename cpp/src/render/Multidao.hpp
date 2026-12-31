@@ -22,6 +22,7 @@ public:
     MAOS_JUNTAS /* daqui em diante valem também para quem está sentado */, MAOS_ALTAS, MAO_ALTA, MICROFONE, PALMAS, TECLAS, BAQUETAS, N_PEGAS };
   float largura = 1;        // da próxima pessoa desenhada: mais magra ou mais cheia (volta a 1 sozinho)
   int pega = NADA;          // da próxima pessoa desenhada (volta a NADA sozinho)
+  float pedala = -1;        // rad: a próxima pessoa PILOTANDO está numa bicicleta com a pedivela neste giro: pernas nos pedais e sem capacete (volta a -1 sozinho)
   float chute = -1;         // 0..1: a próxima pessoa desenhada está dando um chute com a direita (volta a -1 sozinho)
   float cabisbaixo = 0;     // rad: a próxima pessoa olha para baixo (oração) ou para o alto (negativo)
   bool joelhos = false;     // a próxima pessoa está ajoelhada (com o clipe PARADO)

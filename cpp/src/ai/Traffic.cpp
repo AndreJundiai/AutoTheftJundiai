@@ -47,9 +47,9 @@ Color Traffic::cor(int i) const { return cop[i] ? Color{235, 235, 238, 255} : ty
 // frota: muito carro de passeio, bastante moto, alguns ônibus e caminhões (pesos em %)
 CarType Traffic::sortearTipo() {
   static constexpr struct { CarType t; int peso; } FROTA[] = {{CarType::HATCH, 24}, {CarType::SEDAN, 15}, {CarType::SUV, 13}, {CarType::PICAPE, 9}, {CarType::TAXI, 5}, {CarType::ESPORTIVO, 3},
-    {CarType::FURGAO, 6}, {CarType::MOTO, 14}, {CarType::ONIBUS, 5}, {CarType::CAMINHAO, 4}, {CarType::AMBULANCIA, 1}, {CarType::VIATURA, 1}};
+    {CarType::FURGAO, 6}, {CarType::MOTO, 14}, {CarType::ONIBUS, 5}, {CarType::CAMINHAO, 4}, {CarType::AMBULANCIA, 1}, {CarType::VIATURA, 1}, {CarType::BICICLETA, 3}, {CarType::TRATOR, 1}}; // trator: só nas regiões que pedem (data/)
   static const char *so = std::getenv("ATJ_FROTA"); if (so) return CarType(std::atoi(so) % N_TIPOS_CARRO); // capturas: um tipo só
-  const auto peso = [&](const auto &f) { return float(f.peso) * (frotaAqui ? frotaAqui[std::size_t(f.t)] : 1.f); }; float soma = 0; for (const auto &f : FROTA) soma += peso(f);
+  const auto peso = [&](const auto &f) { return float(f.peso) * (frotaAqui ? frotaAqui[std::size_t(f.t)] : f.t == CarType::TRATOR ? 0.f : 1.f); }; float soma = 0; for (const auto &f : FROTA) soma += peso(f);
   float k = frand() * 0.9999f * soma; for (const auto &f : FROTA) if ((k -= peso(f)) < 0) return f.t;
   return CarType::HATCH;
 }
@@ -293,7 +293,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (encosta) lateral = 0; // passa pela própria faixa, não de frente para os outros
     { const float passo = std::min((0.35f + 0.4f * speed[i]), 1.6f) * dt, q = std::clamp(lateral - cede[i], -passo, passo); cede[i] += q; vCede[i] += (q / std::max(dt, 1e-3f) * std::min(1.f, speed[i]) - vCede[i]) * std::min(1.f, dt * 5.f); }
     const bool pesado = type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO || type[i] == CarType::TRATOR;
-    const float pressa = pesado ? 0.8f : type[i] == CarType::MOTO ? 1.12f : 0.86f + 0.032f * float((i * 7 + mesh[i]) % 10); // cada motorista tem o seu jeito
+    const float pressa = pedalada(type[i]) ? 0.48f : type[i] == CarType::TRATOR ? 0.55f : pesado ? 0.8f : type[i] == CarType::MOTO ? 1.12f : 0.86f + 0.032f * float((i * 7 + mesh[i]) % 10); // cada motorista tem o seu jeito
     float target = alvo[i] && !guiado[i] ? vAlvo[i] : fuga[i] ? 15.f : chase ? 17.f : (E.w >= 10 ? 13.f : E.w >= 8 ? 11.f : 8.5f) * pressa * ajuste.cautela;
     // o que está à frente: outros carros, o jogador e pedestres na pista (medido entre os para-choques)
     const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), alcance = 9.f + speed[i] * 1.3f, perto = (alcance + sp.halfL + 8.f) * 1.42f;
@@ -539,8 +539,8 @@ bool Traffic::contornar(int i, float largura, bool forcando, float &lado, bool &
 Matrix Traffic::matriz(int i) const { // o asfalto é desenhado acima do chão da física
   if (fis[i] == SOLTO || fis[i] == AVARIADO) return MatrixMultiply(QuaternionToMatrix(rotF[i]), MatrixTranslate(x[i], y[i] + piso[i], z[i]));
   const Matrix giro = MatrixMultiply(MatrixRotateX(pitch[i]), MatrixRotateY(rumoVisto(i)));
-  Matrix m = MatrixMultiply(type[i] == CarType::MOTO && !cop[i] ? MatrixMultiply(MatrixRotateZ(volante[i] * std::min(0.5f, speed[i] * 0.06f)), giro) : giro, MatrixTranslate(x[i], y[i] + piso[i], z[i])); // a moto deita na curva
-  m.m9 += inclF[i]; if (type[i] != CarType::MOTO) m.m1 += inclL[i]; // acompanha a inclinação do asfalto desenhado (poucos graus)
+  Matrix m = MatrixMultiply(duasRodas(type[i]) && !cop[i] ? MatrixMultiply(MatrixRotateZ(volante[i] * std::min(0.5f, speed[i] * 0.06f)), giro) : giro, MatrixTranslate(x[i], y[i] + piso[i], z[i])); // a moto deita na curva
+  m.m9 += inclF[i]; if (!duasRodas(type[i])) m.m1 += inclL[i]; // acompanha a inclinação do asfalto desenhado (poucos graus)
   return m;
 }
 
@@ -566,6 +566,7 @@ void Traffic::desenharCarro(int i, const Material &mat, int detalhe, bool rodas,
       ModelosCarro::desenharRoda(ty, mat, MatrixMultiply(MatrixMultiply(r, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f + (e - 1.f) * s.wheelR, k < 2 ? s.wheelZ : zt)), M), detalhe != ModelosCarro::PERTO);
     }
   }
+  if (pedalada(ty) && rodas) ModelosCarro::desenharPedivela(mat, M, std::fmod(wheelRot[i] * 0.48f, 2 * PI));
   if (giroflex && (cop[i] || ty == CarType::VIATURA || ty == CarType::AMBULANCIA)) { // giroflex: vermelho e azul alternando; apagado em ronda
     const bool ligado = (cop[i] && (alerta || parado[i] || persegue[i] >= 0)) || ty == CarType::AMBULANCIA; const float yb = s.roof + 0.08f;
     DrawMesh(ligado && flash ? sirenR : sirenOff, mat, MatrixMultiply(MatrixTranslate(-0.3f, yb, -0.2f), M));
@@ -604,10 +605,11 @@ void Traffic::drawMotoristas(Multidao &md, const Camera3D &cam) const {
   const float m2 = ajuste.motoqueiroAte * ajuste.motoqueiroAte, cAte = std::min(ajuste.motoristaAte, std::max(ajuste.detalheAte, ajuste.meioAte)), c2 = cAte * cAte; // enquanto o vidro for transparente
   md.comecar();
   for (int i = 0; i < N; ++i) {
-    float d2; const bool moto = type[i] == CarType::MOTO, avista = aberto(type[i]);
+    float d2; const bool moto = duasRodas(type[i]), avista = aberto(type[i]);
     if (!act[i] || (parado[i] && !cop[i]) || !visivel(i, cam, d2) || d2 > (avista ? m2 : c2)) continue; // no acidente, o motorista desceu
     const Vector3 b = ModelosCarro::banco(type[i]);
     const Matrix base = MatrixMultiply(MatrixTranslate(b.x, b.y, b.z), matriz(i));
+    if (pedalada(type[i])) md.pedala = std::fmod(wheelRot[i] * 0.48f, 2 * PI);
     md.desenharNoBanco(md.tipo(motorista(i)), moto ? Multidao::PILOTAR : Multidao::DIRIGIR, moto ? std::fmod(relogio / 3.f + float(i) * 0.17f, 1.f) : std::clamp(0.5f + 0.5f * volante[i], 0.02f, 0.98f), base);
     if (i == comJogador && passageiro >= 0) md.desenharNoBanco(passageiro, Multidao::SENTAR, std::fmod(relogio / 4.f, 1.f), MatrixMultiply(MatrixTranslate(-b.x, b.y, b.z), matriz(i)));
   }

@@ -338,6 +338,14 @@ set_tests_properties(roteiro_entrar_sair PROPERTIES ENVIRONMENT "ATJ_DESENHA_CAD
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-moto)
 add_test(NAME roteiro_moto COMMAND atj --teste 16 ${CMAKE_BINARY_DIR}/teste-moto)
 set_tests_properties(roteiro_moto PROPERTIES ENVIRONMENT "ATJ_VEICULO=7;ATJ_DESENHA_CADA=8")
+# bicicleta, caminhão e trator: subir, andar, fazer curva, frear e descer
+foreach(v "8;bicicleta" "9;caminhao" "10;trator")
+  list(GET v 0 i)
+  list(GET v 1 nome)
+  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-${nome})
+  add_test(NAME roteiro_${nome} COMMAND atj --teste 20 ${CMAKE_BINARY_DIR}/teste-${nome})
+  set_tests_properties(roteiro_${nome} PROPERTIES ENVIRONMENT "ATJ_VEICULO=${i};ATJ_DESENHA_CADA=8")
+endforeach()
 # o mesmo roteiro no MAPA REAL de Jundiaí (blocos em threads, relevo, ruas, prédios); usa o cache depois da 1ª vez
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/teste-mapa)
 add_test(NAME roteiro_mapa_real COMMAND atj --teste-mapa 32 ${CMAKE_BINARY_DIR}/teste-mapa)

@@ -1,5 +1,6 @@
 #include "game/Vehicle.hpp"
 #include "raymath.h"
+#include <limits>
 #include <algorithm>
 #include <cmath>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -33,11 +34,12 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   // colisão: carroceria + cabine (duas caixas), centro de massa baixo (não capota fácil)
   JPH::StaticCompoundShapeSettings cs;
   const bool moto = duasRodas(t); const AjusteMoto &am = AJUSTE_MOTO;
+  const float porPeso = s.massKg / carSpec(CarType::MOTO).massKg; // a bicicleta usa as contas da moto na medida do peso dela
   const float hb = (s.belt - s.bottom) * 0.5f, larg = moto ? am.meiaLargura : s.halfW;
   cs.AddShape(Vec3(0, s.bottom + hb, 0), Quat::sIdentity(), new JPH::BoxShape(Vec3(larg, hb, s.halfL)));
   const float hc = (s.roof - s.belt) * 0.5f, zc = (s.cabRearBot + s.cabFrontBot) * 0.5f, lc = (s.cabFrontBot - s.cabRearBot) * 0.5f;
   cs.AddShape(Vec3(0, s.belt + hc, zc), Quat::sIdentity(), new JPH::BoxShape(Vec3(larg * 0.85f, hc, lc)));
-  JPH::RefConst<JPH::Shape> shape = JPH::OffsetCenterOfMassShapeSettings(Vec3(0, s.massKg > AJUSTE_CARRO.pesado ? -1.05f : -0.35f, 0), cs.Create().Get()).Create().Get();
+  JPH::RefConst<JPH::Shape> shape = JPH::OffsetCenterOfMassShapeSettings(Vec3(0, altoDemais(t) ? (s.massKg > 5000.f ? -1.05f : -0.7f) : -0.35f, 0), cs.Create().Get()).Create().Get();
   JPH::BodyCreationSettings bs(shape, pos, Quat::sRotation(Vec3::sAxisY(), heading), JPH::EMotionType::Dynamic, Layer::MOVING);
   bs.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
   bs.mMassPropertiesOverride.mMass = s.massKg;
@@ -58,13 +60,14 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
       w->mSuspensionMinLength = 0.20f; w->mSuspensionMaxLength = 0.42f;
       w->mSuspensionSpring.mFrequency = 1.9f; w->mSuspensionSpring.mDamping = AJUSTE_CARRO.molaAmort;
       w->mMaxSteerAngle = frente ? JPH::DegreesToRadians(am.esterco) : 0.f;
-      w->mMaxBrakeTorque = frente ? am.freioFrente : am.freioTras;
-      w->mMaxHandBrakeTorque = frente ? 0.f : am.freioMao;
+      w->mMaxBrakeTorque = (frente ? am.freioFrente : am.freioTras) * porPeso;
+      w->mMaxHandBrakeTorque = frente ? 0.f : am.freioMao * porPeso;
       vs.mWheels.push_back(w);
       continue;
     }
-    w->mPosition = pos4[i];
-    w->mRadius = s.wheelR; w->mWidth = 0.22f;
+    const float maior = i < 2 ? 1.f : s.escalaTras; // trator: a roda de trás é maior e o eixo dela, mais alto
+    w->mPosition = pos4[i] + Vec3(0, (maior - 1.f) * s.wheelR, 0);
+    w->mRadius = s.wheelR * maior; w->mWidth = 0.22f;
     w->mSuspensionMinLength = 0.20f; w->mSuspensionMaxLength = 0.42f;
     w->mSuspensionSpring.mFrequency = AJUSTE_CARRO.molaHz; w->mSuspensionSpring.mDamping = AJUSTE_CARRO.molaAmort;
     w->mMaxSteerAngle = i < 2 ? JPH::DegreesToRadians(AJUSTE_CARRO.esterco) : 0.f;
@@ -74,8 +77,8 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   JPH::WheeledVehicleControllerSettings *ctl;
   if (moto) {
     auto *m = new JPH::MotorcycleControllerSettings;
-    m->mMaxLeanAngle = JPH::DegreesToRadians(am.deita); m->mLeanSpringConstant = am.mola; m->mLeanSpringDamping = am.amort;
-    m->mEngine.mMinRPM = 1000.f; m->mEngine.mMaxRPM = 9000.f; m->mEngine.mInertia = am.motorInercia; m->mEngine.mAngularDamping = am.motorAtrito;
+    m->mMaxLeanAngle = JPH::DegreesToRadians(am.deita); m->mLeanSpringConstant = am.mola * porPeso; m->mLeanSpringDamping = am.amort * porPeso;
+    m->mEngine.mMinRPM = 1000.f; m->mEngine.mMaxRPM = 9000.f; m->mEngine.mInertia = am.motorInercia * (pedalada(t) ? 0.2f : 1.f); m->mEngine.mAngularDamping = am.motorAtrito;
     m->mTransmission.mShiftDownRPM = 2500.f; m->mTransmission.mShiftUpRPM = 7500.f;
     m->mTransmission.mGearRatios = {2.27f, 1.63f, 1.3f, 1.09f, 0.96f}; m->mTransmission.mReverseGearRatios = {-3.f};
     m->mTransmission.mClutchStrength = 2.f;
@@ -88,6 +91,10 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   ctl->mDifferentials.resize(1);
   if (moto) { ctl->mDifferentials[0].mLeftWheel = -1; ctl->mDifferentials[0].mRightWheel = 1; ctl->mDifferentials[0].mDifferentialRatio = 4.8f; } // corrente na roda de trás
   else { ctl->mDifferentials[0].mLeftWheel = 3; ctl->mDifferentials[0].mRightWheel = 2; } // tração traseira
+  if (s.escalaTras > 1.f) { // trator: tração nas quatro, para subir terra sem patinar
+    ctl->mDifferentials.push_back(ctl->mDifferentials[0]); ctl->mDifferentials[1].mLeftWheel = 1; ctl->mDifferentials[1].mRightWheel = 0;
+    ctl->mDifferentials[0].mDifferentialRatio *= s.escalaTras; ctl->mDifferentials[0].mEngineTorqueRatio = 0.6f; ctl->mDifferentials[1].mEngineTorqueRatio = 0.4f; ctl->mDifferentialLimitedSlipRatio = std::numeric_limits<float>::max(); // cada eixo na rotação da roda dele
+  }
   vs.mController = ctl;
   JPH::Body *b = phys.sys.GetBodyLockInterfaceNoLock().TryGetBody(body);
   vc = new JPH::VehicleConstraint(*b, vs);
@@ -109,6 +116,11 @@ void Vehicle::noMundo(Physics &phys, bool sim) {
   else { phys.sys.RemoveStepListener(vc); phys.sys.RemoveConstraint(vc); phys.bodies().RemoveBody(body); }
 }
 
+void Vehicle::guardar(Physics &phys) {
+  phys.bodies().SetPositionAndRotation(body, RVec3(3e4f, 0, 3e4f), Quat::sIdentity(), JPH::EActivation::DontActivate); phys.bodies().SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
+  noMundo(phys, false); firmar(phys);
+}
+
 void Vehicle::equipar(Physics &, const Pecas &p) {
   pecas = p; auto *ctl = static_cast<JPH::WheeledVehicleController *>(vc->GetController()); ctl->GetEngine().mMaxTorque = carSpec(type).torque * (duasRodas(type) ? 1.f + (p.motor - 1.f) * AJUSTE_MOTO.pecaMotor : p.motor);
   // cada roda tem os próprios dados, criados em `create` só para este veículo: mudar aqui não mexe nos outros
@@ -116,6 +128,7 @@ void Vehicle::equipar(Physics &, const Pecas &p) {
 }
 
 void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
+  if (fora) return;
   auto *ctl = static_cast<JPH::WheeledVehicleController *>(vc->GetController());
   auto &bi = phys.bodies();
   const AjusteCarro &aj = AJUSTE_CARRO;
@@ -143,6 +156,8 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
     if (va <= aj.parado) mao = 1.f;
   }
   if (in.estacionado) { solto = fwd = 0; brk = mao = 1.f; }
+  if (const float m = carSpec(type).vMax * (pecas.motor > 1.f ? 1.f + (pecas.motor - 1.f) * 0.4f : 1.f); m > 0 && fwd > 0) fwd *= std::clamp((m - vz) / (0.3f * m), 0.f, 1.f); // perto do limite para de empurrar
+  if (pedalada(type) && in.throttle > 0 && vz > 0) pedal = std::fmod(pedal + vz * dt * 1.4f, 2 * PI); // só gira pedalando: solto, o pé descansa
   freando = in.brake > 0 && fwd >= 0 && brk > 0.1f;
   // freio de mão andando: a traseira perde aderência de lado e a recupera aos poucos
   if (!duasRodas(type) && in.handbrake > 0 && vz > 4.f && !in.estacionado) solta = 1.f; else solta = std::max(0.f, solta - dt / aj.maoVolta);
@@ -152,7 +167,7 @@ void Vehicle::drive(Physics &phys, const DriveInput &in, float dt) {
   float curso = 1.f;
   if (!duasRodas(type)) { // carro: até onde o pneu segura nesta velocidade, mais um pouco (na moto, quem limita é a inclinação)
     const CarSpec &s = carSpec(type); const float entreEixos = s.wheelZ - (s.rodaTras != 0 ? s.rodaTras : -s.wheelZ);
-    const float pneu = std::atan(entreEixos * aj.curvaMax * (s.massKg > aj.pesado ? aj.curvaPesado : 1.f) * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista * pecas.pneus / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
+    const float pneu = std::atan(entreEixos * aj.curvaMax * (altoDemais(type) ? aj.curvaPesado : 1.f) * (vz < 0 ? aj.curvaRe : 1.f) * aderenciaPista * pecas.pneus / std::max(1.f, va * va)) * JPH::RadiansToDegrees(1.f) + aj.derrapaExtra + aj.maoEsterco * solta;
     curso = std::min({1.f, 1.f + (aj.estercoRapido / aj.esterco - 1.f) * std::min(1.f, va / 35.f), pneu / aj.esterco});
   } else {
     const CarSpec &s = carSpec(type); const AjusteMoto &am = AJUSTE_MOTO; // esterço que faz a moto deitar o quanto pedimos: v²/(g·R) = tan(inclinação)
@@ -213,11 +228,14 @@ Vector3 Vehicle::right(Physics &) const { return toRl(rotV.RotateAxisX()); }
 float Vehicle::speed(Physics &phys) const { return phys.bodies().GetLinearVelocity(body).Dot(phys.bodies().GetRotation(body).RotateAxisZ()); }
 
 void Vehicle::draw(Physics &, const Material &mat, bool longe) const {
+  if (fora) return; const float maior = carSpec(type).escalaTras;
   ModelosCarro::desenharCorpo(type, cor, mat, noPiso(), longe, pose());
   for (unsigned i = 0; i < nRodas(); ++i) {
     Matrix r = toRlMatrix(visivel() * vc->GetWheelLocalTransform(i, Vec3::sAxisY(), Vec3::sAxisX())); r.m13 += pisoRoda[i];
+    if (i > 1 && maior != 1.f) r = MatrixMultiply(MatrixScale(maior, maior, maior), r);
     ModelosCarro::desenharRoda(type, mat, r, longe);
   }
+  if (pedalada(type) && !longe) ModelosCarro::desenharPedivela(mat, noPiso(), pedal);
 }
 
 void Vehicle::medirPiso(Altura altura, void *u) {
@@ -240,6 +258,7 @@ Matrix Vehicle::noPiso() const { // altura média das rodas + a inclinação ent
 }
 
 void Vehicle::teleport(Physics &phys, float x, float y, float z, float heading) {
+  if (fora) noMundo(phys, true);
   auto &bi = phys.bodies();
   bi.SetPositionAndRotation(body, RVec3(x, y, z), Quat::sRotation(Vec3::sAxisY(), heading), JPH::EActivation::Activate);
   bi.SetLinearAndAngularVelocity(body, Vec3::sZero(), Vec3::sZero());
@@ -261,6 +280,7 @@ void Vehicle::erguer(Physics &phys) {
 }
 
 void Vehicle::resgatar(Physics &phys, float chao) {
+  if (fora) return;
   auto &bi = phys.bodies(); RVec3 p = bi.GetPosition(body);
   if (float(p.GetY()) > chao - 2.5f) return;
   p.SetY(chao + 0.8f); bi.SetPosition(body, p, JPH::EActivation::Activate);
@@ -286,4 +306,4 @@ bool Vehicle::deslize(Physics &phys, unsigned i, Vector3 &ponto, Vector3 &vel, f
   desliza = std::sqrt(lon * lon + lat * lat);
   return true;
 }
-float Vehicle::giroRoda(unsigned i) const { return vc->GetWheel(i)->GetAngularVelocity() * carSpec(type).wheelR; }
+float Vehicle::giroRoda(unsigned i) const { return vc->GetWheel(i)->GetAngularVelocity() * carSpec(type).wheelR * (i > 1 ? carSpec(type).escalaTras : 1.f); }

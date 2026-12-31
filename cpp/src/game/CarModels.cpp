@@ -1,4 +1,5 @@
 #include "game/CarModels.hpp"
+#include "render/MeshData.hpp"
 #include "meshoptimizer.h"
 #include "raymath.h"
 #include "platform/Memoria.hpp"
@@ -19,13 +20,15 @@ const CarSpec SPECS[] = {{"sedã",      0.90f, 2.25f, -0.30f, 0.30f, 0.86f, -1.1
                          {"viatura",   0.90f, 2.25f, -0.30f, 0.30f, 0.86f, -1.15f, -0.75f, 0.45f, 1.00f, 0.80f, 0.33f, 0.80f, 1.40f, 1400, 520},
                          {"ambulância", 0.98f, 2.55f, -0.27f, 0.40f, 1.35f, -2.50f, -2.45f, 1.25f, 1.75f, 0.95f, 0.36f, 0.88f, 1.70f, 2300, 620},
                          {"ônibus",    1.25f, 5.60f, -0.13f, 0.80f, 2.55f, -5.50f, -5.45f, 5.20f, 5.50f, 0.95f, 0.50f, 1.06f, 3.15f, 11000, 4300, -2.75f},
-                         {"caminhão",  1.10f, 3.45f, -0.21f, 0.80f, 2.55f, -3.30f, -3.30f, 3.00f, 3.40f, 0.95f, 0.42f, 0.88f, 2.35f, 7000, 1200, -1.75f},
+                         {"caminhão",  1.10f, 3.45f, -0.21f, 0.80f, 2.55f, -3.30f, -3.30f, 3.00f, 3.40f, 0.95f, 0.42f, 0.88f, 2.35f, 7000, 3900, -1.75f, 1.f, 26.f},
                          {"moto",      0.38f, 1.00f, -0.33f, 0.30f, 0.60f, -0.90f, -0.80f, 0.30f, 0.50f, 0.50f, 0.30f, 0.00f, 0.65f, 215, 75},
-                         {"trator",    0.95f, 1.75f, -0.21f, 0.60f, 2.06f, -1.30f, -1.30f, 0.25f, 0.30f, 0.65f, 0.42f, 0.72f, 1.10f, 2600, 700, -0.85f, 1.7f},
-                         {"Versonão",  0.89f, 2.36f, -0.30f, 0.32f, 0.93f, -1.32f, -0.80f, 0.48f, 1.12f, 0.82f, 0.32f, 0.79f, 1.42f, 1150, 380}};
+                         {"trator",    0.95f, 1.75f, -0.21f, 0.60f, 2.06f, -1.30f, -1.30f, 0.25f, 0.30f, 0.65f, 0.42f, 0.72f, 1.10f, 2600, 900, -0.85f, 1.7f, 10.5f},
+                         {"Versonão",  0.89f, 2.36f, -0.30f, 0.32f, 0.93f, -1.32f, -0.80f, 0.48f, 1.12f, 0.82f, 0.32f, 0.79f, 1.42f, 1150, 380},
+                         {"bicicleta", 0.30f, 0.88f, -0.24f, 0.30f, 0.60f, -0.80f, -0.70f, 0.30f, 0.45f, 0.50f, 0.34f, 0.00f, 0.53f, 90, 14, 0, 1.f, 9.f}};
 static_assert(sizeof(SPECS) / sizeof(SPECS[0]) == N_TIPOS_CARRO, "um CarSpec por CarType");
 Mesh corpo[N_TIPOS_CARRO][3]{}, vidros[N_TIPOS_CARRO]{}, roda[N_TIPOS_CARRO][2]{}; // [tipo][ModelosCarro::Detalhe]
-constexpr const char *ARQUIVO[N_TIPOS_CARRO] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto", "trator", "versonao"};
+constexpr const char *ARQUIVO[N_TIPOS_CARRO] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto", "trator", "versonao", "bicicleta"};
+Mesh pedivela{};
 struct Juntas { Vector3 dobra, volante, quadril; } juntas[N_TIPOS_CARRO]{};
 Shader sh{};
 int locPecas = -1, locDobra = -1, locVolante = -1, locLuzes = -1, locDano = -1, locMeia = -1;
@@ -94,6 +97,15 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
     } else TraceLog(LOG_ERROR, "RJ: carros: %s não abriu (esperava 5 malhas, vieram %d)", arq, m.meshCount);
     UnloadModel(m);
   }
+  { // pedivela: coroa, dois braços opostos e os pedais (o da direita, x < 0, começa para cima)
+    MeshData p; const auto caixa = [&](Vector3 c, Vector3 h, Color cor) {
+      const Vector3 q[8] = {{c.x - h.x, c.y - h.y, c.z - h.z}, {c.x + h.x, c.y - h.y, c.z - h.z}, {c.x + h.x, c.y + h.y, c.z - h.z}, {c.x - h.x, c.y + h.y, c.z - h.z}, {c.x - h.x, c.y - h.y, c.z + h.z}, {c.x + h.x, c.y - h.y, c.z + h.z}, {c.x + h.x, c.y + h.y, c.z + h.z}, {c.x - h.x, c.y + h.y, c.z + h.z}};
+      constexpr int F[6][4] = {{4, 5, 6, 7}, {1, 0, 3, 2}, {5, 1, 2, 6}, {0, 4, 7, 3}, {7, 6, 2, 3}, {0, 1, 5, 4}}; for (const auto &f : F) p.quadOut(q[f[0]], q[f[1]], q[f[2]], q[f[3]], cor, c); };
+    constexpr float R = BRACO_PEDAL; const Color aco{176, 180, 186, 255}, preto{34, 34, 38, 255}; p.param = -1; caixa({}, {0.075f, 0.014f, 0.014f}, aco);
+    for (const float s : {1.f, -1.f}) { caixa({-0.072f * s, 0.5f * R * s, 0}, {0.008f, 0.5f * R, 0.012f}, aco); caixa({-0.125f * s, R * s, 0}, {0.045f, 0.013f, 0.026f}, preto); }
+    constexpr int L = 14; for (int k = 0; k < L; ++k) { const float a = 2 * PI * float(k) / L, b = 2 * PI * float(k + 1) / L; const Vector3 u{-0.052f, 0.085f * std::cos(a), 0.085f * std::sin(a)}, w{-0.052f, 0.085f * std::cos(b), 0.085f * std::sin(b)}, o{-0.052f, 0, 0}; p.tri(o, u, w, aco); p.tri(o, w, u, aco); }
+    pedivela = p.upload();
+  }
   char arq[512]; std::snprintf(arq, sizeof arq, "%s/carros.txt", pasta); // juntas de cada modelo (mesma origem do .glb)
   if (std::FILE *f = std::fopen(arq, "r")) {
     char linha[256], nome[32]; Juntas j;
@@ -110,6 +122,7 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
 Vector3 ModelosCarro::banco(CarType t) { return juntas[int(t)].quadril; }
 
 void ModelosCarro::descarregar() {
+  if (pedivela.vboId) UnloadMesh(pedivela); pedivela = Mesh{};
   for (Mesh &v : vidros) { if (v.vboId) UnloadMesh(v); v = Mesh{}; }
   for (int t = 0; t < N_TIPOS_CARRO; ++t) if (corpo[t][2].vboId) { UnloadMesh(corpo[t][2]); corpo[t][2] = Mesh{}; } // só o índice é dele: os vértices são de corpo[t][0]
   for (int t = 0; t < N_TIPOS_CARRO; ++t)
@@ -145,7 +158,10 @@ void ModelosCarro::desenharRoda(CarType t, const Material &mat, const Matrix &m,
   if (r.vboId) DrawMesh(r, mat, m);
 }
 
+void ModelosCarro::desenharPedivela(const Material &mat, const Matrix &m, float giro) { if (pedivela.vboId) DrawMesh(pedivela, mat, MatrixMultiply(MatrixMultiply(MatrixRotateX(giro), MatrixTranslate(PEDAL.x, PEDAL.y, PEDAL.z)), m)); }
+
 void ModelosCarro::desenharParado(CarType t, Color cor, const Material &mat, float x, float y, float z, float yaw, bool longe) {
   const CarSpec &s = carSpec(t); const Matrix M = MatrixMultiply(MatrixRotateY(yaw), MatrixTranslate(x, y + s.wheelR - s.bottom - 0.08f, z)), g = MatrixRotateZ(PI * 0.5f); desenharCorpo(t, cor, mat, M, longe);
-  for (int k = 0; k < 4; ++k) desenharRoda(t, mat, MatrixMultiply(MatrixMultiply(g, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f, k < 2 ? s.wheelZ : s.rodaTras != 0 ? s.rodaTras : -s.wheelZ)), M), longe);
+  if (pedalada(t)) desenharPedivela(mat, M, 0.6f);
+  for (int k = 0; k < 4; k += s.wheelX < 0.1f ? 2 : 1) desenharRoda(t, mat, MatrixMultiply(MatrixMultiply(k < 2 || s.escalaTras == 1.f ? g : MatrixMultiply(MatrixScale(s.escalaTras, s.escalaTras, s.escalaTras), g), MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f + (k < 2 ? 0.f : (s.escalaTras - 1.f) * s.wheelR), k < 2 ? s.wheelZ : s.rodaTras != 0 ? s.rodaTras : -s.wheelZ)), M), longe);
 }

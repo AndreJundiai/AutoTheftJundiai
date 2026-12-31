@@ -9,7 +9,15 @@ namespace Som {
 void init();
 void shutdown();
 /** Todo quadro: vel (m/s, 0 a pé), acelerador 0..1, dirigindo, distância da viatura mais perto em perseguição (m, <0 = nenhuma), buzina. */
-void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, bool moto = false);
+/** Voz do motor de cada veículo (tabela em game/Timbres.hpp). */
+struct Timbre {
+  float agudo = 1;     // rotação: 1 = carro; moto gira mais alto, caminhão e trator mais baixo
+  float diesel = 0;    // 0..1: batida seca do motor a diesel
+  float marcha = 28;   // km/h por marcha
+  float volume = 1;    // 0 = sem motor
+  bool corrente = false; // bicicleta: catraca quando não pedala e campainha no lugar da buzina
+};
+void update(float vel, float acel, bool dirigindo, float sirene, bool buzina, const Timbre &t = {});
 void batida(float intensidade); // 0..1
 /** Golpe no corpo: soco, chute, empurrão (0..1). */
 void golpe(float forca);

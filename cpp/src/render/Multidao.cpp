@@ -1,4 +1,5 @@
 #include "render/Multidao.hpp"
+#include "game/CarModels.hpp"
 #include "platform/Memoria.hpp"
 #include "render/MeshData.hpp"
 #include "render/ModeloGltf.hpp"
@@ -496,6 +497,19 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     rot[COXA_D] = QuaternionMultiply(qc, rot[COXA_D]); rot[COXA_D + 1] = QuaternionMultiply(qj, rot[COXA_D + 1]); rot[COXA_D + 2] = QuaternionMultiply(qj, rot[COXA_D + 2]);
     inclina = -0.22f * sobe; chute = -1;
   }
+  const bool pedalando = pedala >= 0;
+  if (pedalando) { // cada pé segue o seu pedal: a coxa e a canela são achadas pelo triângulo quadril–joelho–tornozelo
+    const Vector3 banco = ModelosCarro::banco(CarType::BICICLETA); const float inv1 = 1.f / escala[t];
+    for (int s = 0; s < 2; ++s) {
+      const int k = s ? COXA_D : COXA_E; const float a = pedala + (s ? 0.f : PI), l1 = Vector3Distance(rep[k].translation, rep[k + 1].translation), l2 = Vector3Distance(rep[k + 1].translation, rep[k + 2].translation);
+      const Vector3 q = Vector3RotateByQuaternion(Vector3Subtract(rep[k].translation, rep[0].translation), rot[0]); // articulação da coxa a partir do quadril
+      const float y1 = (ModelosCarro::PEDAL.y + ModelosCarro::BRACO_PEDAL * std::cos(a) + 0.10f - banco.y) * inv1 - q.y, z1 = (ModelosCarro::PEDAL.z + ModelosCarro::BRACO_PEDAL * std::sin(a) - 0.09f - banco.z) * inv1 - q.z;
+      const float d = std::clamp(std::hypot(y1, z1), std::fabs(l1 - l2) + 0.02f, l1 + l2 - 0.004f), rumo = std::atan2(z1, -y1), coxa = rumo + std::acos(std::clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1.f, 1.f));
+      const float canela = std::atan2(std::sin(rumo) * d - std::sin(coxa) * l1, std::cos(rumo) * d - std::cos(coxa) * l1);
+      rot[k] = QuaternionFromAxisAngle({1, 0, 0}, -coxa); rot[k + 1] = QuaternionFromAxisAngle({1, 0, 0}, -canela); rot[k + 2] = QuaternionFromAxisAngle({1, 0, 0}, 0.16f + 0.14f * std::sin(a));
+    }
+    pedala = -1;
+  }
   // Tudo que mistura poses trabalha com a rotação de cada osso EM RELAÇÃO AO PAI: misturar rotações globais dobra cotovelo e joelho ao contrário
   Quaternion loc[OSSOS]; loc[0] = rot[0];
   for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
@@ -552,7 +566,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
                                : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
   enviar(t, perto, corpo); ultimo = corpo;
-  if (c == PILOTAR) { // capacete preso à cabeça
+  if (c == PILOTAR && !pedalando) { // capacete preso à cabeça
     fim();
     DrawMesh(capacete, matFone, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixTranslate(0, 0.105f, 0.02f), QuaternionToMatrix(rot[CABECA])), MatrixTranslate(pos[CABECA].x, pos[CABECA].y, pos[CABECA].z)), corpo));
     comecar();

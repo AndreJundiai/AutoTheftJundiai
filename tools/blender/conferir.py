@@ -6,7 +6,7 @@ import struct
 import sys
 
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
-CARROS = ['sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'moto', 'viatura', 'ambulancia', 'caminhao', 'onibus', 'trator', 'versonao']
+CARROS = ['sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'moto', 'viatura', 'ambulancia', 'caminhao', 'onibus', 'trator', 'versonao', 'bicicleta']
 RUA = ['semaforo', 'banco', 'lixeira', 'orelhao', 'hidrante', 'placa_pare', 'placa_40', 'placa_60', 'placa_pedestre', 'bueiro', 'boca_lobo', 'lombada', 'rampa', 'jardineira',
        'bicicletario', 'bomba', 'totem', 'caixa', 'barril', 'barril_fogo', 'cone', 'tabua', 'caco', 'caixa_dagua', 'antena', 'ar_condicionado', 'portao',
        'vassoura', 'bengala', 'sacola', 'maleta', 'mochila', 'mochila_entrega', 'bolsa', 'capacete_obra', 'violao', 'carrinho', 'cachorro', 'cachorro_pata', 'cachorro_rabo']

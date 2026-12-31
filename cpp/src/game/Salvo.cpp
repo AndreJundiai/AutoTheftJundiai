@@ -21,7 +21,7 @@ static bool lerDe(const std::string &arquivo, Dados &d) {
   if (const char *q = std::strstr(txt, " voo=")) std::sscanf(q + 5, "%d,%d", &n.voo, &n.passagem);
   if (const char *q = std::strstr(txt, " hosp=")) n.hospital = float(std::atof(q + 6));
   if (const char *q = std::strstr(txt, " fome=")) n.fome = float(std::atof(q + 6));
-  if (char v[260] = ""; const char *q = std::strstr(txt, " veiculos=")) if (std::sscanf(q + 10, "%259s", v) == 1) n.veiculos = v;
+  if (char v[420] = ""; const char *q = std::strstr(txt, " veiculos=")) if (std::sscanf(q + 10, "%419s", v) == 1) n.veiculos = v;
   if (char v[160] = ""; const char *q = std::strstr(txt, " viagem=")) if (std::sscanf(q + 8, "%159s", v) == 1) n.viagem = v;
   if (char v[48] = ""; const char *q = std::strstr(txt, " visual=")) if (std::sscanf(q + 8, "%47s", v) == 1) n.visual = v;
   if (char v[160] = ""; const char *q = std::strstr(txt, " economia=")) if (std::sscanf(q + 10, "%159s", v) == 1) n.economia = v;

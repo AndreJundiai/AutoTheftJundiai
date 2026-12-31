@@ -138,6 +138,7 @@
 #include "ui/Abertura.hpp"
 #include "ui/Creditos.hpp"
 #include "game/Taxi.hpp"
+#include "game/Timbres.hpp"
 #include "game/Trabalhos.hpp"
 #include "game/NamedNpcs.hpp"
 #include "game/Interiores.hpp"
@@ -578,9 +579,11 @@ int main(int argc, char **argv) {
   const float pY = usaMapa ? mapa->height(pStart.x, pStart.z) + 0.3f : 0.1f;
   player.create(phys, RVec3(pStart.x, pY, pStart.z));
   // fila de carros estacionados ao longo da rua: um de cada modelo
-  constexpr int N_CARROS = 8, I_MOTO = 7; // a moto fica logo atrás do primeiro carro, junto do meio-fio
-  const CarType tipos[N_CARROS] = {CarType::SEDAN, CarType::TAXI, CarType::PICAPE, CarType::HATCH, CarType::ESPORTIVO, CarType::SUV, CarType::FURGAO, CarType::MOTO};
-  const Color cores[] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {236, 196, 40, 255}, {20, 20, 22, 255}, {150, 152, 158, 255}, {242, 242, 242, 255}, {206, 30, 34, 255}};
+  constexpr int N_CARROS = 11, I_MOTO = 7, I_BICI = 8; // a moto fica logo atrás do primeiro carro, junto do meio-fio
+  const CarType tipos[N_CARROS] = {CarType::SEDAN, CarType::TAXI, CarType::PICAPE, CarType::HATCH, CarType::ESPORTIVO, CarType::SUV, CarType::FURGAO, CarType::MOTO, CarType::BICICLETA, CarType::CAMINHAO, CarType::TRATOR};
+  static const int veiculoTeste = teste && std::getenv("ATJ_VEICULO") ? std::clamp(std::atoi(std::getenv("ATJ_VEICULO")), 0, N_CARROS - 1) : 0;
+  const auto naGaragem = [&](int i) { return i > I_BICI && i != veiculoTeste; }; // caminhão e trator começam guardados: vêm da garagem ou de quem está dirigindo um na rua
+  const Color cores[] = {{196, 28, 32, 255}, {242, 242, 242, 255}, {40, 72, 120, 255}, {236, 196, 40, 255}, {20, 20, 22, 255}, {150, 152, 158, 255}, {242, 242, 242, 255}, {206, 30, 34, 255}, {24, 116, 96, 255}, {198, 92, 30, 255}, {186, 34, 28, 255}};
   Memoria::etapa("carros");
   ModelosCarro::carregar(arquivo("models/carros", ATJ_MISSOES).c_str(), fog.sh);
   Vehicle carros[N_CARROS];
@@ -593,8 +596,8 @@ int main(int argc, char **argv) {
     x = roadPos.x + fx * atras; z = roadPos.z + fz * atras; rumo = roadH + PI; // nearestRoad devolve o lado esquerdo do trecho: na mão certa, o carro aponta para o outro sentido
     // a rua faz curva: cada carro vai para a vaga livre mais perto ATRÁS do primeiro (que aponta para −f), na pista e fora do
     // prédio; só se faltar rua atrás é que vai para a frente — lá a fila fecharia a saída dele
-    bool achou = i == 0 || i == I_MOTO || !usaMapa;
-    if (i == I_MOTO) { const Vector3 c = carros[0].position(phys), f = carros[0].forward(phys); x = c.x - f.x * 4.2f - f.z * 2.1f; z = c.z - f.z * 4.2f + f.x * 2.1f; rumo = std::atan2(f.x, f.z); }
+    bool achou = i == 0 || i >= I_MOTO || !usaMapa;
+    if (i >= I_MOTO) { const float tras = i == I_MOTO ? 4.2f : i == I_BICI ? -3.4f : 11.5f; const Vector3 c = carros[0].position(phys), f = carros[0].forward(phys); x = c.x - f.x * tras - f.z * 2.1f; z = c.z - f.z * tras + f.x * 2.1f; rumo = std::atan2(f.x, f.z); }
     for (float lado7 : {7.5f, -7.5f})
       for (int k = 1; k <= 16 && !achou; ++k) {
         Vector3 rp; float rh;
@@ -608,13 +611,13 @@ int main(int argc, char **argv) {
   for (int i = 0; i < N_CARROS; ++i) {
     float x, z, rumo; vagaDoCarro(i, roadPos, roadH, x, z, rumo);
     const float y = (usaMapa ? mapa->height(x, z) : 0.f) + 1.0f;
-    carros[i].create(phys, RVec3(x, y, z), rumo, tipos[i], cores[i]);
+    carros[i].create(phys, RVec3(x, y, z), rumo, tipos[i], cores[i]); if (naGaragem(i)) carros[i].guardar(phys);
     todos[i] = &carros[i];
   }
   for (int i = 0; i < 2; ++i) { servico[i].create(phys, RVec3(roadPos.x, (usaMapa ? mapa->height(roadPos.x, roadPos.z) : 0.f) + 60.f, roadPos.z), 0, i ? CarType::AMBULANCIA : CarType::ONIBUS, WHITE); servico[i].noMundo(phys, false); }
-  Vehicle &car = carros[teste && std::getenv("ATJ_VEICULO") ? std::clamp(std::atoi(std::getenv("ATJ_VEICULO")), 0, N_CARROS - 1) : 0]; // o do roteiro de teste (7 = moto)
+  Vehicle &car = carros[veiculoTeste]; // o do roteiro de teste (7 = moto, 8 = bicicleta, 9 = caminhão, 10 = trator)
   Vehicle *ultimoCarro = nullptr; // o último que dirigiu: é ele que a garagem traz de volta
-  EnterExit ee; bool naMoto = false; // naMoto: último veículo era moto (textos)
+  EnterExit ee; bool naMoto = false, naBici = false; // naMoto: último veículo era moto (textos)
   EventBus<> bus;
   // ---- fase 3: malha viária, trânsito + polícia, pedestres, procurado ----
   RoadGraph grafo; std::uint32_t grafoVer = ~0u;
@@ -822,8 +825,8 @@ int main(int argc, char **argv) {
   // jogo salvo: na conclusão de missão, na pausa, ao sair e a cada 15 s se o dinheiro, a missão ou os lugares mudaram
   Salvo::Relogio relogioSalvo; Salvo::Dados ultimoSalvo;
   // o que fica guardado em Jundiaí enquanto o jogador está em outra cidade: a casa dele e os veículos, onde e como estavam
-  struct EmCasa { bool tem = false, comprada = false; float x = 0, z = 0; int ultimo = -1; Vector3 p[N_CARROS]{}; float giro[N_CARROS]{}; Color cor[N_CARROS]{}; std::array<std::array<float, 4>, N_CARROS> dano{}; bool semLugar = false; float aeroX = 0, aeroZ = 0; } emCasa;
-  const auto guardarCarros = [&] { emCasa.tem = true; emCasa.ultimo = ultimoCarro ? int(ultimoCarro - carros) : -1; for (int i = 0; i < N_CARROS; ++i) { const Vector3 f = carros[i].forward(phys); emCasa.p[i] = carros[i].position(phys); emCasa.giro[i] = std::atan2(f.x, f.z); emCasa.cor[i] = carros[i].cor; std::copy_n(carros[i].dano, 4, emCasa.dano[std::size_t(i)].begin()); } };
+  struct EmCasa { bool tem = false, comprada = false; float x = 0, z = 0; int ultimo = -1; Vector3 p[N_CARROS]{}; float giro[N_CARROS]{}; Color cor[N_CARROS]{}; std::array<std::array<float, 4>, N_CARROS> dano{}; std::array<bool, N_CARROS> fora{}; bool semLugar = false; float aeroX = 0, aeroZ = 0; } emCasa;
+  const auto guardarCarros = [&] { emCasa.tem = true; emCasa.ultimo = ultimoCarro ? int(ultimoCarro - carros) : -1; for (int i = 0; i < N_CARROS; ++i) { const Vector3 f = carros[i].forward(phys); emCasa.p[i] = carros[i].position(phys); emCasa.giro[i] = std::atan2(f.x, f.z); emCasa.fora[std::size_t(i)] = carros[i].fora; emCasa.cor[i] = carros[i].cor; std::copy_n(carros[i].dano, 4, emCasa.dano[std::size_t(i)].begin()); } };
   if (cidade) { guardarCarros(); emCasa.semLugar = true; emCasa.comprada = casaSalva.casa; emCasa.x = casaSalva.casaX; emCasa.z = casaSalva.casaZ; }
   Pena pena; pena.aj = economia.pena;
   Fome fome; fome.aj = economia.fome; fome.comecar(float(dia) * 24.f + hora, casaSalva.fome); if (const char *q = teste ? std::getenv("ATJ_FOME") : nullptr) fome.nivel = float(std::atof(q)); // fotos do aviso de fome
@@ -831,7 +834,7 @@ int main(int argc, char **argv) {
     if (teste || !missoesProntas) return;
     Salvo::Dados d; d.missao = missoes.missao(); d.dinheiro = dinheiro + viagem.pagoNoVoo(); d.viagem = viagem.salvo(); d.economia = economia.salvo(); d.shopping = shopping.salvo(); d.visual = estilo.salvo(); d.divida = divida; d.dia = dia; d.hora = hora; d.estacao = radio.atual; d.voo = aero.vooSalvo(); d.passagem = aero.passagem; d.volume = int(radio.vol * 10.f + 0.5f); d.radio = radio.ligada; d.casa = cidade ? emCasa.comprada : amb.comprada; d.casaCentro = amb.centro.comprado; d.imoveis = imoveis.salvo(); d.trabalhos = trab.salvo(); d.oficio = prog.salvo(); d.passatempos = bar.salvo() + lazer.salvo(); d.evolucao = evolui.salvo() + colecao.salvo(); d.quedas = quedas.salvo(); if (d.casa) { d.casaX = cidade ? emCasa.x : amb.ancoraX(); d.casaZ = cidade ? emCasa.z : amb.ancoraZ(); } d.id = d.missao >= missoes.total() ? "fim" : missoes.id(d.missao);
     d.decisoes = missoes.decisoes(); d.hospital = std::min(divHosp, divida); d.fome = std::round(fome.nivel);
-    { char v[256]; int n = std::snprintf(v, sizeof v, "%d", emCasa.tem ? emCasa.ultimo : ultimoCarro ? int(ultimoCarro - carros) : -1); for (int i = 0; i < N_CARROS; ++i) { const Color c = emCasa.tem ? emCasa.cor[i] : carros[i].cor; const float *a = emCasa.tem ? emCasa.dano[std::size_t(i)].data() : carros[i].dano; n += std::snprintf(v + n, sizeof v - std::size_t(n), ";%02x%02x%02x:%d:%d:%d:%d", c.r, c.g, c.b, int(a[0] * 100.f), int(a[1] * 100.f), int(a[2] * 100.f), int(a[3] * 100.f)); } d.veiculos = v; }
+    { char v[400]; int n = std::snprintf(v, sizeof v, "%d", emCasa.tem ? emCasa.ultimo : ultimoCarro ? int(ultimoCarro - carros) : -1); for (int i = 0; i < N_CARROS; ++i) { const Color c = emCasa.tem ? emCasa.cor[i] : carros[i].cor; const float *a = emCasa.tem ? emCasa.dano[std::size_t(i)].data() : carros[i].dano; n += std::snprintf(v + n, sizeof v - std::size_t(n), ";%02x%02x%02x:%d:%d:%d:%d", c.r, c.g, c.b, int(a[0] * 100.f), int(a[1] * 100.f), int(a[2] * 100.f), int(a[3] * 100.f)); } d.veiculos = v; }
     for (int i = 0; i < 64; ++i) if (visitado[std::size_t(i)]) d.visitados |= 1ull << i;
     if (!(d == ultimoSalvo) && Salvo::gravar(arquivoSave(), d)) ultimoSalvo = d;
   };
@@ -1030,6 +1033,7 @@ int main(int argc, char **argv) {
     faltaCarros = false; const bool deCasa = !cidade && emCasa.tem && !emCasa.semLugar; Vector3 rp{}; float rh = 0; if (!deCasa && !mapa->nearestRoad(player.position().x, player.position().z, rp, rh)) return;
     if (!deCasa) transito.limpar(phys, rp.x, rp.z, 70.f);
     for (int i = 0; i < N_CARROS; ++i) {
+      if (deCasa ? emCasa.fora[std::size_t(i)] : naGaragem(i)) { carros[i].guardar(phys); if (deCasa) { carros[i].cor = emCasa.cor[i]; std::copy_n(emCasa.dano[std::size_t(i)].begin(), 4, carros[i].dano); } continue; }
       float x, z, giro; if (deCasa) { x = emCasa.p[i].x; z = emCasa.p[i].z; giro = emCasa.giro[i]; } else vagaDoCarro(i, rp, rh, x, z, giro);
       carros[i].consertar(); if (!cidade && emCasa.tem) { carros[i].cor = emCasa.cor[i]; std::copy_n(emCasa.dano[std::size_t(i)].begin(), 4, carros[i].dano); } else carros[i].cor = cores[i];
       carros[i].teleport(phys, x, deCasa ? emCasa.p[i].y + 0.3f : mapa->height(x, z) + 0.8f, z, giro);
@@ -1449,7 +1453,7 @@ int main(int argc, char **argv) {
     } else if (in.pressE && ee.estado == Estado::APE && !trans.ativa() && cemiterio.aperta(vivo, quedas)) { in.pressE = false; if (!teste && !toque.on) EnableCursor();
     } else if (in.pressE && ee.estado == Estado::APE && !trans.ativa()) if (const int k = portas.perto(player.position().x, player.position().z); k >= 0) { if (amb.porta(portas.p[std::size_t(k)], vivo)) { if (!teste && !toque.on) EnableCursor(); } else if (salas.noLugar() && salas.porta == k) { salas.pedeAbrir = true; } else if (!Planta::ehCasa(portas.p[std::size_t(k)].tipo)) { portaAlvo = k; trans.iniciar(Transicao::PORTA, "", 0.28f, 0.25f); } in.pressE = false; }
     { // rádio do carro: teclas e toque; fora do carro o som vem de onde ele ficou
-      const bool dirige = ee.estado == Estado::DIRIGINDO && !salas.ativa(); if (dirige) carroDoRadio = ee.carro;
+      const bool dirige = ee.estado == Estado::DIRIGINDO && !salas.ativa() && !pedalada(ee.carro->type); if (dirige) carroDoRadio = ee.carro;
       int b = toque.radio; toque.radio = 0; if (rotRadio.aperta) { b = rotRadio.aperta; rotRadio.aperta = 0; }
       if (dirige && !teste && !guiaAberto && !caderno.aberto()) b = IsKeyPressed(KEY_R) ? Radio::PROXIMA : IsKeyPressed(KEY_B) ? Radio::LIGA : IsKeyPressed(KEY_COMMA) ? Radio::MENOS : IsKeyPressed(KEY_PERIOD) ? Radio::MAIS : b;
       if (dirige && b) radio.apertar(b);
@@ -1841,6 +1845,7 @@ int main(int argc, char **argv) {
         if (cars.size() > N_CARROS) { Vehicle &v = *cars[N_CARROS]; const Vector3 p = v.position(phys); if (&v != ee.carro) v.medirPiso(alturaAsfalto, &piso); v.assentar(dt); v.resgatar(phys, mapa->height(p.x, p.z)); }
         for (int k = 0; k < N_CARROS; ++k) { // os carros do jogador assentam no asfalto desenhado
           static int vez = 0;
+          if (carros[k].fora) continue;
           if (k == 0) { vez = (vez + 1) % N_CARROS; carros[vez].medirPiso(alturaAsfalto, &piso); if (ee.carro) ee.carro->medirPiso(alturaAsfalto, &piso); } // e o que está em uso, em todo quadro
           { const Vector3 p = carros[k].position(phys); float gy; const bool garagem = shopping.naGaragem(p, &gy); /* embaixo do shopping o chão é outro */ if (garagem && (&carros[k] == ee.carro || k == vez)) carros[k].medirPiso([](void *g, float x, float z) { float y = 0; const Vector3 q{x, -1e6f, z}; static_cast<CentroCompras *>(g)->naGaragem(q, &y); return y; }, &shopping);
           carros[k].assentar(dt); carros[k].resgatar(phys, garagem ? gy : mapa->height(p.x, p.z)); }
@@ -2120,8 +2125,8 @@ int main(int argc, char **argv) {
       case Ev::CorridaOk: std::snprintf(toast, sizeof toast, "Corrida de táxi: R$ %.2f%s", e.a, e.b > 0 ? " (com gorjeta)" : ""); break;
       case Ev::LugarVisitado: case Ev::Tropecou: return;
       case Ev::SocorroChegou: std::snprintf(toast, sizeof toast, "A ambulância chegou"); break;
-      case Ev::EntrouNoCarro: naMoto = ee.carro && duasRodas(ee.carro->type); std::snprintf(toast, sizeof toast, ee.carro && duasRodas(ee.carro->type) ? "Subiu na moto (W acelera, S freia, Espaço freio de trás)" : "Entrou no carro (W acelera, S freia/ré, Espaço freio de mão)"); entrou = true; break;
-      case Ev::SaiuDoCarro: std::snprintf(toast, sizeof toast, e.a > 0 ? "Você voou da moto!" : naMoto ? "Desceu da moto" : "Saiu do carro"); saiu = true; break;
+      case Ev::EntrouNoCarro: naMoto = ee.carro && duasRodas(ee.carro->type); naBici = ee.carro && pedalada(ee.carro->type); std::snprintf(toast, sizeof toast, ee.carro && pedalada(ee.carro->type) ? "Subiu na bicicleta (W pedala, S freia, H toca a campainha)" : ee.carro && ee.carro->type == CarType::CAMINHAO ? "Entrou no caminhão: pesado, demora para frear" : ee.carro && ee.carro->type == CarType::TRATOR ? "Subiu no trator: devagar e forte" : ee.carro && duasRodas(ee.carro->type) ? "Subiu na moto (W acelera, S freia, Espaço freio de trás)" : "Entrou no carro (W acelera, S freia/ré, Espaço freio de mão)"); entrou = true; break;
+      case Ev::SaiuDoCarro: std::snprintf(toast, sizeof toast, e.a > 0 ? (naBici ? "Você caiu da bicicleta!" : "Você voou da moto!") : naBici ? "Desceu da bicicleta" : naMoto ? "Desceu da moto" : "Saiu do veículo"); saiu = true; break;
       case Ev::EntradaRecusada: std::snprintf(toast, sizeof toast, "Carro andando rápido demais para entrar (%.0f km/h)", e.a * 3.6f); break;
       case Ev::SaidaBloqueada: std::snprintf(toast, sizeof toast, e.a < 0 ? "Sem espaço para sair dos dois lados" : naMoto ? "Pare a moto para descer" : "Pare o carro para sair"); break;
       case Ev::Batida: Som::batida(std::fmin(1.f, e.a / 15.f)); std::snprintf(toast, sizeof toast, e.b > 0 ? "Bateu na viatura! Procurado +1" : "Batida a %.0f km/h", e.a * 3.6f); break;
@@ -2149,7 +2154,7 @@ int main(int argc, char **argv) {
         maxDist = std::max(maxDist, Vector3Distance(alvo, carStart));
       }
       rig.dentro = dirigindo && rig.modo == CameraRig::DENTRO;
-      rig.porte = dirigindo && duasRodas(ee.carro->type) ? 0.68f : dirigindo && ee.carro->type == CarType::ONIBUS ? 1.75f : 1.f;
+      rig.porte = dirigindo && duasRodas(ee.carro->type) ? 0.68f : dirigindo && ee.carro->type == CarType::ONIBUS ? 1.75f : dirigindo && ee.carro->type == CarType::CAMINHAO ? 1.5f : dirigindo && ee.carro->type == CarType::TRATOR ? 1.2f : 1.f;
       if (rig.dentro) { if (in.lookYaw != 0 || in.lookPitch != 0) rig.ocioso = 0; rig.updateDentro(dt, ee.carro->banco(phys), vCarro); }
       else rig.update(dt, dirigindo || deCarona, alvo, dirigindo ? ee.carro->forward(phys) : deCarona ? Vector3{std::sin(player.heading), 0, std::cos(player.heading)} : Vector3{0, 0, 1}, vCarro, in.lookYaw != 0 || in.lookPitch != 0, phys,
                  usaMapa && !salas.ativa() && !shopping.naGaragem(alvo) ? +[](const void *m, float x, float z) { return static_cast<const Streamer *>(m)->height(x, z); } : nullptr, mapa.get());
@@ -2531,6 +2536,7 @@ int main(int argc, char **argv) {
     if (!semRua) transito.drawMotoristas(multidao, cam);
     if (ee.carro && ee.noAssento() && !(naCabine && duasRodas(ee.carro->type)) && multidao.pronto() && player.tipoModelo() >= 0) { // André ao volante ou pilotando a moto (na visão do piloto, a câmera fica dentro da cabeça: não desenha)
       multidao.comecar();
+      if (pedalada(ee.carro->type)) multidao.pedala = ee.carro->pedal;
       if (duasRodas(ee.carro->type)) multidao.desenharNoBanco(player.tipoModelo(), Multidao::PILOTAR, std::fmod(simT / 3.f, 1.f), ee.carro->banco(phys));
       else multidao.desenharNoBanco(player.tipoModelo(), Multidao::DIRIGIR, std::clamp(0.5f + 0.5f * ee.carro->volante, 0.02f, 0.98f), ee.carro->banco(phys));
       multidao.fim(); player.desenharCabeca();
@@ -2681,7 +2687,7 @@ int main(int argc, char **argv) {
       if (!aero.voo.auto_ && !shopping.telaPropria() && !lazer.ocupado()) HudJogo::desenhar(hc); // na poltrona, só o filme e a legenda
       cemiterio.hud(fontes, uiW(), uiH(), quedas);
       if (!naCena || aero.voo.auto_) aero.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
-      if (!naCena && !guiaAberto && ee.estado == Estado::DIRIGINDO) radio.desenhar(fontes, uiW(), toque.tRadio, toque.on || Plataforma::celular());
+      if (!naCena && !guiaAberto && ee.estado == Estado::DIRIGINDO && !pedalada(ee.carro->type)) radio.desenhar(fontes, uiW(), toque.tRadio, toque.on || Plataforma::celular());
       if (!naCena && falaPorCima && !salas.ativa()) (interiores.atual() ? convivio.baloes : vidaRua.baloes).desenhar(fontes.bold, cam, gUi, uiW(), uiH());
       if (temCaso && !naCena && !guiaAberto) { const bool cel = Plataforma::celular(); caderno.cartao(moradores, fontes, foco.x, foco.z, 14, !temMissoes ? 14.f : cel ? 128.f : 92.f, cel ? 210.f : 300.f); }
       CenaReal::desenharCartao(noticias, foco.x, foco.z, fontes, uiW(), uiH());
@@ -2725,7 +2731,7 @@ int main(int argc, char **argv) {
     // ---- som (só números atômicos para a thread de áudio) ----
     Som::update(ee.estado == Estado::DIRIGINDO ? ee.carro->speed(phys) : 0.f, std::max(0.f, in.fwd), ee.estado == Estado::DIRIGINDO,
                 menorSirene(procurado.level > 0 ? transito.nearestPolice(foco.x, foco.z) : -1.f, ee.estado == Estado::DIRIGINDO && trab.sirene() && ee.carro->type == CarType::AMBULANCIA ? 6.f : socorro.sirene(transito, foco.x, foco.z)), !teste && (IsKeyDown(KEY_H) || pad.buzina || toque.buzina || transito.buzinando > 0 || shopping.patio().buzina > 0),
-                ee.carro && duasRodas(ee.carro->type));
+                ee.carro ? timbreDe(ee.carro->type) : Som::Timbre{});
     Som::mata(std::max(naMata, salas.cidadeVive() && !shopping.dentro ? regioes.mata : 0.f)); Som::helice(policia.helice(foco.x, foco.z));
     Som::ambiente(ee.estado == Estado::DIRIGINDO || player.agua > 0.1f ? 0.f : player.speed, tc.night > 0.5f);
 
@@ -2871,7 +2877,9 @@ int main(int argc, char **argv) {
     if (testeMapa) std::printf("vida na rua: %d conversas entre pedestres, %d reações ao jogador, %d no celular, %d entraram em lojas\n", vidaRua.conversas, vidaRua.reacoes, vidaRua.celulares, vidaRua.visitas);
     if (testeMapa) std::printf("trânsito (máx): %d · pedestres (máx): %d · viaturas na perseguição: %d · viatura mais perto: %.0f m\n", maxTransito, maxPedestres, maxPolicia, minDistPolicia);
     if (testeMapa) std::printf("mapa real carregado: %s\n", mapaOk ? "sim" : "NAO");
-    code = (entrou && saiu && maxDist > 10 && maxSpeed > 40 && maxAlto < 6 && allocLoop == 0 && mapaOk && vidaOk) ? 0 : 1;
+    float ligeiro = carSpec(car.type).vMax > 0 ? std::min(40.f, carSpec(car.type).vMax * 3.6f * 0.65f) : 40.f; // bicicleta e trator nunca chegam a 40 km/h
+    if (carSpec(car.type).massKg > 5000) ligeiro = 28.f; // o caminhão tem só 5 s de pista no roteiro
+    code = (entrou && saiu && maxDist > 10 && maxSpeed > ligeiro && maxAlto < 6 && allocLoop == 0 && mapaOk && vidaOk) ? 0 : 1;
     if (testeMissoes) {
       std::printf("missões: %d/%d concluídas · terminou o jogo: %s · lugares do Guia achados: %d/%d · corridas de táxi: %d · dinheiro: R$ %.0f\n",
                   missoes.missao(), missoes.total(), missoes.terminou() ? "sim" : "NAO", lugaresIdx.found(), int(guia.lugares.size()), taxi.corridas, dinheiro);

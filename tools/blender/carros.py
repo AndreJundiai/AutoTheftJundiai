@@ -963,6 +963,62 @@ def moto(nome, perto):
     return bm, None, L
 
 
+def bicicleta(nome, perto):
+    """Bicicleta de passeio: quadro pintado, garfo, guidão, selim, para-lamas e bagageiro. Rodas e pedivela (que giram) são do jogo."""
+    bm = bmesh.new()
+    L = bm.faces.layers.int.new('peca')
+    parte = bm.faces.layers.int.new('parte')
+    n = 8 if perto else 4
+    b = 0.012 if perto else 0
+    yR, zR, bb = -0.21, 0.53, (0, -0.27, -0.02)  # eixo das rodas (chão em -0,55) e centro do pedal
+    alto, baixo, selim = (0, 0.36, 0.36), (0, 0.19, 0.415), (0, 0.17, -0.165)
+    for a, c, e in ((alto, selim, 0.017), (baixo, bb, 0.020), (selim, bb, 0.017), (alto, baixo, 0.023)):  # quadro em triângulo
+        tubo(bm, L, [a, c], e, 'pintura', n)
+    for s in (1, -1):
+        tubo(bm, L, [(s * 0.020, 0.15, selim[2] - 0.01), (s * 0.055, yR, -zR)], 0.010, 'pintura', n)
+        tubo(bm, L, [(s * 0.030, bb[1], bb[2] - 0.04), (s * 0.055, yR, -zR)], 0.011, 'pintura', n)
+        tubo(bm, L, [(s * 0.035, 0.17, 0.425), (s * 0.052, 0.02, 0.465), (s * 0.052, yR, zR)], 0.013, 'cromado', n)
+        tubo(bm, L, [(0, 0.45, 0.345), (s * 0.17, 0.49, 0.36), (s * 0.27, 0.50, 0.31), (s * 0.34, 0.50, 0.23)], 0.012, 'cromado', n)
+        tubo(bm, L, [(s * 0.285, 0.50, 0.295), (s * 0.35, 0.50, 0.22)], 0.019, 'borracha', n)
+        tubo(bm, L, [(s * 0.25, 0.485, 0.36), (s * 0.33, 0.475, 0.28)], 0.006, 'metal', 4)
+        tubo(bm, L, [(s * 0.055, yR + 0.03, -zR), (s * 0.075, 0.185, -zR - 0.10)], 0.006, 'cromado', 4)
+        tubo(bm, L, [(s * 0.075, 0.190, -0.22), (s * 0.075, 0.190, -0.78)], 0.007, 'cromado', 4)
+    for k in range(4):
+        tubo(bm, L, [(0.075, 0.190, -0.30 - 0.15 * k), (-0.075, 0.190, -0.30 - 0.15 * k)], 0.006, 'cromado', 4)
+    tubo(bm, L, [alto, (0, 0.46, 0.335)], 0.014, 'cromado', n)
+    tubo(bm, L, [selim, (0, 0.27, -0.195)], 0.014, 'cromado', n)
+    caixa(bm, L, (0, 0.285, -0.255), (0.085, 0.028, 0.075), 'estofado', 0.02 if perto else 0, 0, 2)
+    caixa(bm, L, (0, 0.285, -0.150), (0.032, 0.022, 0.085), 'estofado', 0.014 if perto else 0, 0, 2)
+    for z, a0, m in ((zR, -0.25, 5), (-zR, 0.55, 6)):  # para-lamas em arco
+        for k in range(m):
+            a = a0 + (k - (m - 1) / 2) * 0.36
+            inclinada(bm, L, (0, yR + 0.372 * math.cos(a), z - 0.372 * math.sin(a)), (0.032, 0.004, 0.069), 'pintura', -a)
+    caixa(bm, L, (0, 0.36, 0.415), (0.035, 0.032, 0.03), 'plastico', b)
+    caixa(bm, L, (0, 0.36, 0.447), (0.027, 0.025, 0.004), 'farol')
+    caixa(bm, L, (0, 0.185, -0.795), (0.040, 0.020, 0.012), 'lanterna')
+    caixa(bm, L, (0.12, 0.515, 0.36), (0.022, 0.018, 0.022), 'cromado', b)  # campainha
+    marca_luzes(bm, L, parte)
+    return bm, None, L
+
+
+def roda_fina(raio, larg, perto):
+    """Roda de bicicleta (eixo em Y): pneu e aro finos, cubo e raios; dá para ver através."""
+    bm = bmesh.new()
+    L = bm.faces.layers.int.new('peca')
+    n = 28 if perto else 14
+    volta = lambda r, y, k: (r * math.cos(2 * math.pi * k / n), y, r * math.sin(2 * math.pi * k / n))
+    tubo(bm, L, [volta(raio - larg / 2, 0, k) for k in range(n + 1)], larg / 2, 'borracha', 6 if perto else 4)
+    tubo(bm, L, [volta(raio - larg * 1.25, 0, k) for k in range(n + 1)], larg * 0.36, 'cromado', 5 if perto else 3)
+    tubo(bm, L, [(0, -0.045, 0), (0, 0.045, 0)], 0.020, 'cromado', 8 if perto else 4)
+    m = 18 if perto else 8
+    for k in range(m):
+        a = 2 * math.pi * k / m
+        d = 0.35 if k % 4 < 2 else -0.35
+        s = 0.035 if k % 2 else -0.035
+        tubo(bm, L, [(0.018 * math.cos(a + d), s, 0.018 * math.sin(a + d)), ((raio - larg * 1.3) * math.cos(a), 0, (raio - larg * 1.3) * math.sin(a))], 0.0022 if perto else 0.004, 'cromado', 3)
+    return bm, L
+
+
 def trator(nome, perto):
     """Trator de sítio: capô estreito, para-lamas grandes, banco aberto, arco com toldo e caixas de uva atrás. As rodas (as de trás maiores) são do jogo."""
     bm = bmesh.new()
@@ -1021,6 +1077,7 @@ PESADOS = {
                                           cintura=[(-0.92, 0.15), (-0.89, 0.82), (0.72, 0.80), (0.87, 0.60), (0.92, 0.05)]),
                      zc=2.55, rR=0.42, rW=0.26, cy=-0.13, rZs=(2.35, -1.75), bau=(-3.35, 1.50), juntas=((1.0, 0, 3.3), (0.46, 1.06, 2.98), (0.46, 0.70, 2.58))),
     'moto': dict(faz=moto, t=dict(base=-0.30), rR=0.30, rW=0.10, cy=-0.25, rZs=(0.65, -0.65), juntas=((0, 0, 0), (0, 0.50, 0.30), (0, 0.42, -0.22))),
+    'bicicleta': dict(faz=bicicleta, t=dict(base=-0.30), rR=0.34, rW=0.042, cy=-0.21, rZs=(0.53, -0.53), juntas=((0, 0, 0), (0, 0.50, 0.30), (0, 0.41, -0.22))),
     'trator': dict(faz=trator, t=dict(base=-0.21), rR=0.42, rW=0.24, cy=-0.13, rZs=(1.10, -0.85), juntas=((0, 0, 0), (0, 1.06, -0.06), (0, 0.80, -0.86))),
 }
 
@@ -1211,7 +1268,7 @@ def main():
                 conta.append(len(i))
                 g.no(True, mesh=g.malha({'opaco': 'corpo_perto', 'vidros': 'vidros_perto', None: 'corpo_longe'}[so], a, i))
         for perto in (True, False):
-            bm, L = roda(P['rR'] if P else t['rR'], P['rW'] if P else 0.22, perto, nome in ('esportivo', 'moto'))
+            bm, L = roda_fina(P['rR'], P['rW'], perto) if nome == 'bicicleta' else roda(P['rR'] if P else t['rR'], P['rW'] if P else 0.22, perto, nome in ('esportivo', 'moto'))
             a, i = finaliza(bm, L, None, 32, ao=False)
             conta.append(len(i))
             g.no(True, mesh=g.malha('roda_perto' if perto else 'roda_longe', a, i))
@@ -1224,7 +1281,7 @@ def main():
             f.write(nome + ' ' + ' '.join('%.3f' % v for p in juntas(nome) for v in p) + '\n')
 
 
-TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto', 'trator', 'versonao')
+TODOS = ('sedan', 'hatch', 'picape', 'taxi', 'esportivo', 'suv', 'furgao', 'viatura', 'ambulancia', 'onibus', 'caminhao', 'moto', 'trator', 'versonao', 'bicicleta')
 
 if __name__ == '__main__':
     main()
