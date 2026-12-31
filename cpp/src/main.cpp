@@ -2572,7 +2572,7 @@ int main(int argc, char **argv) {
     npcs.draw(pedestres, carMat);
     interiores.draw(pedestres, carMat, npcs, cam.position);
     if (mapa) parques.draw(pedestres, carMat, *mapa, cam.position);
-    if (!semRua) emporioVivo.draw(multidao, pedestres.acessorios, carMat, cam.position, balcaoT > 0 && balcao == 2);
+    static const bool semVida = teste && std::getenv("ATJ_SEM_VIDA"); if (!semRua && !semVida) emporioVivo.draw(multidao, pedestres.acessorios, carMat, cam.position, balcaoT > 0 && balcao == 2);
     if (mapa && !semRua && !cidade) { cemiterio.desenhar(cam.position, quedas, vivo.relogio(), multidao); colecao.desenhar(cam.position); eventos.desenhar(multidao, cam.position); }
     if (mapa && !semRua) lazer.desenhar(multidao, player, *mapa, cam.position);
     if (mapa) vidaRua.draw(pedestres, *mapa, cam.position);

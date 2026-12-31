@@ -1662,3 +1662,16 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Tela estreita:** o texto dos atalhos do rádio ficava por cima do nome da estação.
 - **Testes:** 17 dos ligados ao que mudou, todos aprovados; clang sem erro. A bateria inteira fica com o GitHub. O som não foi ouvido: aqui não há aparelho de som.
 - **Foto (antes em cima, depois embaixo):** `coletados/rodada84-gramado.jpg`.
+
+## Rodada 85 — 2026-12-31 — Etapa 7b, trânsito, som da entrada e Empório vivo
+
+- **Veículos novos para dirigir:** bicicleta (pés nos pedais, sem rádio), caminhão e trator (tração nas quatro). Cada um com peso, som e velocidade próprios. Jogos salvos antigos continuam valendo.
+- **Trator que não andava às vezes:** a tração dianteira era copiada de uma memória já liberada; o resultado mudava a cada partida. Corrigido: 6 execuções seguidas iguais.
+- **Som picotando na entrada:** o bloco de som era de 10 ms, e os primeiros quadros pesados o interrompiam. Bloco maior, reserva maior da música e volume que só abre quando os quadros ficam estáveis. **Não foi ouvido:** aqui não há aparelho de som.
+- **Trânsito travado, quatro causas:** (1) os carros do jogador nasciam estacionados no meio da faixa; (2) dois carros em rumos diferentes exigiam folga na esquina e travavam os dois; (3) pedestre cercado por carros ficava parado na rua para sempre; (4) a faixa de pedestre conta como calçada, e ele "chegava" no mesmo lugar.
+- **Medido no trânsito (150 s, 40 pessoas, 17 h):** antes, 3 sementes: 9,2 km/h de média, 47% do tempo parados, 7,7% parados por mais de 12 s. Depois, 9 sementes: 14,1 km/h, 30% e 2,9%. Nenhum indicador fora do teto.
+- **Empório da Resenha vivo:** carros nas vagas, pracinha com árvore e bancos, mesas com guarda-sol, clientes que pegam cesta, escolhem, pagam e voltam com a sacola, caixas e padeiro de uniforme, padaria com pães. Missão 1: pega o pão no balcão e paga no caixa, com a mão estendida.
+- **Custo do Empório (sem placa de vídeo, 640×360, qualidade leve):** 11,5 ms a mais por quadro na primeira versão; de 3,9 a 4,6 ms depois de cortar o que está fora da câmera ou longe.
+- **Limite conhecido:** o pedestre que sai do meio dos carros pode passar rente ou por dentro de um deles.
+- **Testes:** fisica, dados, animacao, roteiro_*, bairro (casas, trabalhos, centro, npcs-rapido) e missões 1 a 4 aprovados aqui; clang sem erro. O resto fica com o GitHub.
+- **Foto:** `coletados/rodada85-emporio.jpg`.

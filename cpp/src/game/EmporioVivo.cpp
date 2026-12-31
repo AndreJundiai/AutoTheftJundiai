@@ -1,6 +1,7 @@
 #include "game/EmporioVivo.hpp"
 #include "physics/Physics.hpp"
 #include "render/Formas.hpp"
+#include "render/Frustum.hpp"
 #include "render/Acessorios.hpp"
 #include "render/Multidao.hpp"
 #include "raymath.h"
@@ -91,13 +92,15 @@ void EmporioVivo::naMao(const Multidao &md, const Material &mat, int o, float ya
 
 void EmporioVivo::draw(Multidao &md, Acessorios *ac, const Material &mat, Vector3 cam, bool jogadorPagando) const {
   if (!pose.ok || std::hypot(cam.x - pose.x, cam.z - pose.z) > 260.f) return;
+  Frustum olhar; olhar.daCameraAtual(); const float ate = md.detalheAte > 10.f ? 60.f : 38.f; // m: gente (menos no celular fraco)
+  const auto naTela = [&](float x, float z, float r) { return olhar.contem(BoundingBox{{x - r, pose.y - 0.3f, z - r}, {x + r, pose.y + 2.3f, z + r}}); };
   for (int i = 0; i < nCarros; ++i) {
     const Carro &c = carro[std::size_t(i)]; const float dx = c.x - cam.x, dz = c.z - cam.z, d2 = dx * dx + dz * dz;
-    if (d2 < 170.f * 170.f) ModelosCarro::desenharParado(c.tipo, c.cor, mat, c.x, c.y, c.z, c.yaw, d2 > 20.f * 20.f);
+    if (d2 < 140.f * 140.f && naTela(c.x, c.z, 2.6f)) ModelosCarro::desenharParado(c.tipo, c.cor, mat, c.x, c.y, c.z, c.yaw, d2 > 13.f * 13.f);
   }
   if (!perto || !md.pronto()) return;
   struct Item { Vector3 p; float yaw; int o; }; std::array<Item, MAX_CLI> maos; int nMaos = 0; // os objetos saem depois: a pessoa liga o esqueleto na placa
-  const auto longe = [&](float x, float z) { return (x - cam.x) * (x - cam.x) + (z - cam.z) * (z - cam.z) > 75.f * 75.f; };
+  const auto longe = [&](float x, float z) { return (x - cam.x) * (x - cam.x) + (z - cam.z) * (z - cam.z) > ate * ate || !naTela(x, z, 0.7f); };
   bool pagando[CAIXAS] = {jogadorPagando};
   md.comecar();
   for (int i = 0; i < nCli; ++i) {

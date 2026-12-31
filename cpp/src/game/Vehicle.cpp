@@ -92,7 +92,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   if (moto) { ctl->mDifferentials[0].mLeftWheel = -1; ctl->mDifferentials[0].mRightWheel = 1; ctl->mDifferentials[0].mDifferentialRatio = 4.8f; } // corrente na roda de trás
   else { ctl->mDifferentials[0].mLeftWheel = 3; ctl->mDifferentials[0].mRightWheel = 2; } // tração traseira
   if (s.escalaTras > 1.f) { // trator: tração nas quatro, para subir terra sem patinar
-    ctl->mDifferentials.push_back(ctl->mDifferentials[0]); ctl->mDifferentials[1].mLeftWheel = 1; ctl->mDifferentials[1].mRightWheel = 0;
+    const JPH::VehicleDifferentialSettings tras = ctl->mDifferentials[0]; ctl->mDifferentials.push_back(tras); /* cópia antes: a lista muda de lugar ao crescer */ ctl->mDifferentials[1].mLeftWheel = 1; ctl->mDifferentials[1].mRightWheel = 0;
     ctl->mDifferentials[0].mDifferentialRatio *= s.escalaTras; ctl->mDifferentials[0].mEngineTorqueRatio = 0.6f; ctl->mDifferentials[1].mEngineTorqueRatio = 0.4f; ctl->mDifferentialLimitedSlipRatio = std::numeric_limits<float>::max(); // cada eixo na rotação da roda dele
   }
   vs.mController = ctl;
