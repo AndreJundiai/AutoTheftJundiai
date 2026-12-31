@@ -1725,7 +1725,17 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Limites conhecidos:** carros ainda se encostam por alguns segundos em cruzamento cheio; passageiro e cliente sentados não têm corpo; o carro no lago só foi testado no Parque da Cidade.
 - **Foto:** `coletados/rodada89-fisica.jpg`.
 
-## Rodada 90 — 2026-12-31 — Inspetor que percorre a cidade e rodovias em velocidade de rodovia
+## Rodada 90 — 2026-12-31 — Pessoas mais reais e gráfico certo no navegador sem placa
+
+- **Roupa (`tools/blender/pintura.py`, `pessoas.py`):** uma conta só (`dobras`) move a malha e pinta luz e sombra: repuxa na axila, no gancho e no joelho, amontoa no cotovelo e no tornozelo, e é diferente em cada pessoa. A calça agora cai reta (abraçava a canela como meia). Saíram as ondas iguais na barra e no peito.
+- **Cor:** roupa menos viva, como a já lavada; uniforme continua forte. As cores sorteadas na rua (`Multidao::vestir`) seguem a mesma ideia. Tênis branco deixou de brilhar e tem poeira.
+- **Rosto e cabelo:** manchas naturais de pele, sombra sob nariz e queixo, vinco do nariz à boca, rugas conforme a idade, sombra de barba, branco do olho mais escuro, batom mais discreto e mechas finas.
+- **Tamanho:** triângulos iguais (até 11,2 mil perto, 1,4 mil longe); textura de quem anda na rua foi de 512 para 768. As 58 pessoas somam 33,6 MB.
+- **Navegador sem placa de vídeo:** o nome da placa vinha escondido e o jogo começava no Médio. Agora lê o nome real, começa no Baixo e desliga o filtro caro de textura. Em computador com duas placas, a página pede a mais forte.
+- **Não conferido:** celular de verdade e computador com duas placas.
+- **Foto:** `coletados/rodada90-pessoas.jpg` (em cima antes, embaixo depois).
+
+## Rodada 91 — 2026-12-31 — Inspetor que percorre a cidade e rodovias em velocidade de rodovia
 
 - **Inspetor (`cpp/inspetor.sh`, `tools/RoteiroInspetor`):** três robôs passam por 45 pontos (22 bairros e 23 lugares) com os comandos do jogador: entram em 11 tipos de veículo, dirigem, descem, andam, correm e pulam. Outros observam as missões. Cada defeito sai com lugar, rua e foto. O robô é levado de um ponto ao outro; não dirige a cidade inteira sem parar.
 - **Cobertura:** 81,7 km de ruas varridos, 9,9 km de carro, 3,9 km a pé e 35 min de rua observada; mais três histórias completas (50/50) com 116 min observados. O hospital foi conferido por `bairro_hospital`.
@@ -1736,4 +1746,4 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Carro parado mais de um minuto (`TrafficManobra::recuar`):** com parede atrás, a ré não andava mas zerava a espera, e o último recurso nunca chegava. Era a falha de `npcs-longo-50` da v123.
 - **Em aberto:** motorista logo atrás de viatura parada em ocorrência passa de 80 s em 1 de 6 sementes de `longo:20` e 1 de 6 de `longo:50`; o limite do teste continua o mesmo, então ele pode reprovar por isso. Cinco lugares ainda com parede na rua (dois são as ruas que cruzam o JundiAQUI), seis ladeiras acima de 35%, calçadas com poste ou muro no caminho, rodovia com as duas pistas em mão dupla.
 - **Não conferido:** outras cidades, celular de verdade, som e FPS em placa de vídeo.
-- **Foto:** `coletados/rodada90-inspetor.jpg`.
+- **Foto:** `coletados/rodada91-inspetor.jpg`.

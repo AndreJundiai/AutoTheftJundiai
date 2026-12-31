@@ -10,13 +10,14 @@ import json
 import math
 import os
 import sys
+import zlib
 
 import bpy
 import bmesh
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from PIL import Image
+from PIL import Image, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clipes  # noqa: E402
@@ -106,6 +107,7 @@ def monta(q):
     cab = X[[c for f, i in zip(fs, ilha) if i == 1 for c, _ in f]]
     med['topo'] = cab[:, 1].max()
     quadril = J[O['Coxa_E'], 1]
+    med['semente'] = (zlib.crc32(q.get('nome', '').encode()) % 97) * 0.31
     med['cintura'] = cintura = quadril + (0.045 if fem else 0.030)
     comp = [np.linalg.norm(J[O['Antebraco_E']] - J[O['Braco_E']]), np.linalg.norm(J[O['Mao_E']] - J[O['Antebraco_E']])]
     omb = J[O['Braco_E']]
@@ -281,6 +283,8 @@ def monta(q):
                 fo = np.where((b <= 0.05), fo * (1 - 0.45 * np.exp(-((y - J[1, 1] - 0.03) / 0.07) ** 2)), fo)
         else:
             fo = folga * (0.55 + 0.65 * suave(cintura, bain, y) * (0 if justo else 1) + 0.1)
+            if not justo:  # perna reta: o pano cai do joelho e da coxa, não abraça a canela
+                fo = fo + (0.004 if fem else 0.007) * suave(cintura - 0.06, cintura - 0.25, y) + (0.006 if fem else 0.013) * suave(J[O['Canela_E'], 1] + 0.05, J[O['Pe_E'], 1] + 0.06, y)
         P = P + N * fo[:, None]
         for _ in range(3 if justo else 10):
             Q = media(P)
@@ -292,7 +296,7 @@ def monta(q):
         cot = np.linalg.norm(np.stack([ax, y], 1) - J[O['Antebraco_E'], :2], axis=1)
         dob = np.exp(-(cot / 0.08) ** 2) * (parte == CAMISA) + np.exp(-((y - J[O['Canela_E'], 1]) / 0.09) ** 2) * (parte == CALCA) + 0.8 * np.exp(-((y - (bain or 0) - 0.03) / 0.05) ** 2) * (parte == CALCA)
         if not justo:
-            P += N * ((ruido(P0 * [1, 0.4, 1], 0.020, 13) - 0.45) * (0.0035 + 0.007 * dob) * (folga / 0.014))[:, None]
+            P += N * ((T.dobras(P, parte, med) - 0.40) * (0.0065 + 0.0055 * dob) * min(1.3, folga / 0.012))[:, None]
         minimo = 0.004 if justo else 0.006
         for i in range(len(vs)):  # nunca atravessa a pele
             c, n, _, d = pele.find_nearest(Vector(P[i]))
@@ -713,7 +717,7 @@ def gera(nome, q, saida):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     fem = bool(q.get('mulher'))
     J, _ = H.esqueleto(fem)
-    bm, L, med, (lP, lU, lU0, lW, lO, lA) = monta(q)
+    bm, L, med, (lP, lU, lU0, lW, lO, lA) = monta({**q, 'nome': nome})
     bmesh.ops.triangulate(bm, faces=bm.faces)
     # peças à parte entram no mesmo bmesh, mas numa malha própria (não passam pela redução de perto)
     bx = bmesh.new()
@@ -753,8 +757,8 @@ def gera(nome, q, saida):
         todos_f += [[v.index + o for v in f.verts] for f in b.faces]
     arv = BVHTree.FromPolygons(todos_v, todos_f)
     dirs = []
-    for k in range(20):
-        y = (k + 0.5) / 20 * 1.5 - 0.5
+    for k in range(48):
+        y = (k + 0.5) / 48 * 1.5 - 0.5
         r, a = math.sqrt(1 - min(1, y * y)), k * 2.399963
         dirs.append(Vector((r * math.cos(a), y, r * math.sin(a))))
     A, UV, TR, PA = [], [], [], []
@@ -798,9 +802,9 @@ def gera(nome, q, saida):
         atl[novo], parte[novo] = a[novo], p
         tem |= t
     img = Image.fromarray(T.pinta(q, med, atl, tem, parte))
-    lado = 1024 if not nome.startswith(('multidao', 'tipo_')) else 512
+    lado = 1024 if not nome.startswith(('multidao', 'tipo_')) else 768
     buf = io.BytesIO()
-    img.resize((lado, lado), Image.LANCZOS).save(buf, 'JPEG', quality=88)
+    img.resize((lado, lado), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 70, 2)).save(buf, 'JPEG', quality=88)
 
     # ---- redução e normais tiradas da malha cheia ----
     arvN = [BVHTree.FromBMesh(bm), BVHTree.FromBMesh(bx)]

@@ -82,7 +82,11 @@ int testeDados() {
                           {"notebook com video integrado", {Tipo::PC, 8, 4, "Mesa Intel(R) UHD Graphics 620 (KBL GT2)"}, 1}, {"PC sem placa", {Tipo::PC, 16, 8, "llvmpipe (LLVM 17)"}, 0},
                           {"celular de 3 GB", {Tipo::CELULAR, 2.8f, 8, "PowerVR Rogue GE8320"}, 0}, {"celular de 4 GB, Adreno 506", {Tipo::CELULAR, 3.7f, 8, "Adreno (TM) 506"}, 0},
                           {"celular de 6 GB, Adreno 619", {Tipo::CELULAR, 5.6f, 8, "Adreno (TM) 619"}, 0}, {"celular de 8 GB, Adreno 730", {Tipo::CELULAR, 7.4f, 8, "Adreno (TM) 730"}, 1}, {"celular de 4 GB, Mali-G57", {Tipo::CELULAR, 3.7f, 8, "Mali-G57"}, 0},
-                          {"navegador que nao conta nada", {Tipo::NAVEGADOR, 0, 0, "WebKit WebGL"}, 1}, {"navegador de celular", {Tipo::NAVEGADOR, 4, 8, "WebKit WebGL", true}, 0}, {"navegador com 2 GB", {Tipo::NAVEGADOR, 2, 8, "WebKit WebGL"}, 0}};
+                          {"navegador que nao conta nada", {Tipo::NAVEGADOR, 0, 0, "WebKit WebGL"}, 1}, {"navegador de celular", {Tipo::NAVEGADOR, 4, 8, "WebKit WebGL", true}, 0}, {"navegador com 2 GB", {Tipo::NAVEGADOR, 2, 8, "WebKit WebGL"}, 0},
+                          {"navegador sem placa", {Tipo::NAVEGADOR, 8, 4, "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"}, 0},
+                          {"navegador sem placa, Windows", {Tipo::NAVEGADOR, 8, 4, "ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)"}, 0},
+                          {"navegador com placa", {Tipo::NAVEGADOR, 8, 12, "ANGLE (NVIDIA, NVIDIA GeForce GTX 1060 6GB (0x00001C03) Direct3D11 vs_5_0 ps_5_0, D3D11)"}, 1},
+                          {"navegador de celular forte", {Tipo::NAVEGADOR, 8, 8, "ANGLE (Qualcomm, Adreno (TM) 730, OpenGL ES 3.2)", true}, 0}};
     for (const Caso &c : casos) { const int q = Aparelho::qualidadeInicial(c.f); conf((std::string("qualidade: ") + c.nome).c_str(), q == c.q, q); }
     Ritmo r; int k = 0; while (!r.esgotado() && k < 100000) { r.quadro(r.nivel() == Ritmo::NIVEIS - 1 ? 0.030f : 0.040f); ++k; } // melhora ao descer, mas não chega
     conf("ritmo: pede qualidade menor quando nada basta", r.esgotado() && r.nivel() == Ritmo::NIVEIS - 1, k);

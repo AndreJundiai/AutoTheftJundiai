@@ -427,9 +427,10 @@ Vector3 Multidao::mao(bool direita) const {
 /** Cores da roupa: tom de cima e de baixo, com o brilho do tecido original (listra e xadrez continuam). O shader deixa pele, cabelo e sapato como são. */
 void Multidao::vestir(unsigned j, bool moca) {
   if (soPose || (j == 0 && !vestido)) return;
-  static constexpr float TOM[][3] = {{0.86f, 0.30f, 0.28f}, {0.28f, 0.44f, 0.80f}, {0.30f, 0.62f, 0.42f}, {0.92f, 0.72f, 0.30f}, {0.58f, 0.40f, 0.70f}, {0.90f, 0.52f, 0.30f}, {0.34f, 0.66f, 0.70f}, {0.86f, 0.52f, 0.62f},
-                                     {0.62f, 0.52f, 0.40f}, {0.55f, 0.58f, 0.62f}, {0.44f, 0.52f, 0.32f}, {0.80f, 0.78f, 0.72f}};
-  static constexpr float CALCA[][3] = {{0.36f, 0.46f, 0.66f}, {0.52f, 0.50f, 0.48f}, {0.66f, 0.56f, 0.42f}, {0.42f, 0.40f, 0.44f}, {0.46f, 0.50f, 0.38f}, {0.40f, 0.52f, 0.60f}};
+  // cores de roupa usada, nenhuma viva como tinta (as da ficha passam pela mesma ideia em pintura.usada)
+  static constexpr float TOM[][3] = {{0.70f, 0.33f, 0.32f}, {0.31f, 0.41f, 0.65f}, {0.34f, 0.55f, 0.42f}, {0.81f, 0.68f, 0.40f}, {0.52f, 0.40f, 0.60f}, {0.76f, 0.51f, 0.37f}, {0.38f, 0.59f, 0.62f}, {0.74f, 0.52f, 0.59f},
+                                     {0.56f, 0.49f, 0.41f}, {0.52f, 0.54f, 0.57f}, {0.42f, 0.48f, 0.34f}, {0.75f, 0.73f, 0.69f}};
+  static constexpr float CALCA[][3] = {{0.36f, 0.43f, 0.58f}, {0.49f, 0.47f, 0.46f}, {0.60f, 0.53f, 0.42f}, {0.39f, 0.38f, 0.41f}, {0.44f, 0.47f, 0.38f}, {0.39f, 0.48f, 0.54f}};
   const unsigned h = j * 2654435761u; const float *a = TOM[(h >> 7) % std::size(TOM)], *b = CALCA[(h >> 17) % std::size(CALCA)];
   // w = -1 liga a troca; x e y = quanto cada peça muda (algumas ficam na cor do modelo)
   const float liga[4] = {j == 0 ? 0.f : (h >> 23) % 5 == 0 ? 0.f : 0.85f, j == 0 ? 0.f : (h >> 26) % 3 == 0 ? 0.f : 0.75f, moca ? 0.835f : 0.885f /* barra da camisa (m) */, j == 0 ? 0.f : -1.f};
