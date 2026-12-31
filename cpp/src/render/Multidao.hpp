@@ -27,6 +27,8 @@ public:
   float remada = 0;         // REMAR: 1 = braços esticados à frente, -1 = remo puxado até o corpo
   float estica = -1;        // 0..1: a próxima pessoa estende a mão direita para pegar ou entregar algo na altura do balcão e recolhe (volta a -1 sozinho)
   float cabisbaixo = 0;     // rad: a próxima pessoa olha para baixo (oração) ou para o alto (negativo)
+  /** Da próxima pessoa: 0 = roupa e andar do modelo; outro número = cores de roupa e jeito de andar próprios, sempre iguais para o mesmo número. Dois com o mesmo rosto não parecem a mesma pessoa. */
+  unsigned jeito = 0;
   bool joelhos = false;     // a próxima pessoa está ajoelhada (com o clipe PARADO)
   bool trabalhando = false; // com DUAS_MAOS ou TOCAR: os braços se mexem (varrer, dedilhar)
   enum Clipe : int { PARADO, ANDAR, CORRER, ACENAR, SENTAR, APONTAR, COMEMORAR, EMPURRAR, PULAR, TORCER,
@@ -118,6 +120,7 @@ private:
   struct Mem {
     Clipe c = PARADO; int tipo = -1, pega = 0; float guarda = -1; // guarda-chuva: 0 guardado, 0,45 fechado na mão, 1 aberto (-1 = ainda sem medida)
     float dura = MISTURA; // s da mistura em curso (mais longa ao sair do corpo solto)
+    float rumo = 1e9f, tomba = 0; // direção do quadro anterior e inclinação lateral na curva
     float mist = 1, cabeca = 0, ik = -1, x = 1e9f, z = 0;
     float agua = -1 /* ainda sem medida */, nada = 0, braco = 0; // m dentro da água · 0 boiando, 1 nadando de frente · braçadas
     Quaternion vista[OSSOS], dif[OSSOS]; Vector3 vistaQuadril{}, difQuadril{};
@@ -127,6 +130,10 @@ private:
   float passo[2][N_CLIPES]{}, chaoClipe[2][N_CLIPES]{};
   Quaternion rot[OSSOS]{}; Vector3 pos[OSSOS]{}; // pose em montagem (espaço do modelo)
   Matrix ultimo{}; // corpo -> mundo da última pessoa desenhada
+  void andarProprio(unsigned j, Clipe c, float forca); // balanço, postura e requebro de cada um
+  float curva(Mem *e, Clipe c, float yaw);              // quanto o corpo deita para dentro da curva (rad)
+  void vestir(unsigned j, bool moca = false);                             // manda as cores da roupa para a placa
+  bool vestido = false;
   void posarBracos(int pega, bool anda, float fase, int id);
   void nadar(float k, float corre, float fase, float fundo, float e);
   const Matrix *assento = nullptr; // desenho em andamento vem de desenharNoBanco

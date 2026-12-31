@@ -223,7 +223,7 @@ void LagoVivo::draw(Multidao &md, const Material &mat, Vector3 cam) {
   if (!md.pronto()) { tinta = antes; return; }
   std::array<Matrix, MAX_PESCA> varas; int nV = 0; md.comecar();
   for (int i = 0; i < nS; ++i) { const Assento &a = sentado[std::size_t(i)]; md.pega = a.pose; md.remada = a.fase; md.desenharNoBanco(md.tipo(a.tipo), Multidao::SENTAR, 0.5f, a.m); ++nGente; }
-  const auto pessoa = [&](int var, Multidao::Clipe c, float fase, float x, float y, float z, float yaw) { if (dist2(x, z) > ateGente * ateGente || !naTela(x, y, z, 0.7f, 2.2f)) return false; md.desenhar(md.tipo(var), c, fase, x, y, z, yaw); ++nGente; return true; };
+  const auto pessoa = [&](int var, Multidao::Clipe c, float fase, float x, float y, float z, float yaw) { if (dist2(x, z) > ateGente * ateGente || !naTela(x, y, z, 0.7f, 2.2f)) return false; md.jeito = 901u + unsigned(var) * 13u; md.desenhar(md.tipo(var), c, fase, x, y, z, yaw); ++nGente; return true; };
   const float cheio = std::clamp(std::min(hora - 5.5f, 21.f - hora), 0.15f, 1.f) * (1.f - 0.7f * std::min(1.f, chuva * 1.5f));
   for (int i = 0; i < nBanco; ++i) { const Lugar &g = banco[std::size_t(i)]; if (parte(mistura(unsigned(i) + 77u)) > cheio) continue;
     for (int k = 0; k < g.n; ++k) { const float l = g.n > 1 ? (k ? 0.42f : -0.42f) : 0.1f; pessoa(int(mistura(unsigned(i * 3 + k) + 500u) % 97u), Multidao::SENTAR, 0.5f, g.x + std::cos(g.yaw) * l, g.y, g.z - std::sin(g.yaw) * l, g.yaw); } }

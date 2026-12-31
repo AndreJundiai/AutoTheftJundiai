@@ -75,6 +75,30 @@ void platibanda(Cenario::Dupla d, const std::vector<Vector3> &pts, float mat, fl
   }
 }
 
+void frontao(Cenario::Dupla d, const Vector3 &a, const Vector3 &b, float L, float mat, float top, Color parede, int tipo, float alto) {
+  const Face F = face(a, b, L); constexpr float BASE = 0.42f, FORA = 0.07f, DENTRO = -0.14f; const Color tampa = vezes(parede, 1.12f);
+  const auto perfil = [&](float s) { const float k = std::fabs(s * 2.f - 1.f); // 0 no meio, 1 nas pontas
+    switch (tipo) { case 0: return k < 0.46f ? 1.f : 0.f; case 1: return k < 0.28f ? 1.f : k < 0.62f ? 0.5f : 0.f; case 2: return 1.f - k; case 3: return k < 0.72f ? std::sqrt(1.f - k * k / 0.5184f) * 0.75f + 0.25f : 0.f;
+      default: return k < 0.30f ? 1.f : 0.5f + 0.5f * std::cos((k - 0.30f) / 0.70f * 3.14159265f); } };
+  static constexpr float RETO[] = {0.27f, 0.73f}, DEGRAU[] = {0.19f, 0.36f, 0.64f, 0.81f}, PONTA[] = {0.f, 0.5f, 1.f}; float corte[13]; int n = 0;
+  if (tipo == 0) for (const float q : RETO) corte[n++] = q; else if (tipo == 1) for (const float q : DEGRAU) corte[n++] = q; else if (tipo == 2) for (const float q : PONTA) corte[n++] = q;
+  else { const float de = tipo == 3 ? 0.14f : 0.f; for (int k = 0; k <= 12; ++k) corte[n++] = de + (1.f - 2.f * de) * float(k) / 12.f; }
+  for (int k = 0; k + 1 < n; ++k) {
+    const float s0 = corte[k], s1 = corte[k + 1], h0 = alto * perfil(s0 + 1e-3f), h1 = alto * perfil(s1 - 1e-3f), u0 = L * s0, u1 = L * s1, y = top + BASE;
+    for (MeshData *m : {&d.perto, &d.longe}) {
+      m->mat = mat; m->param = 99.f; // mesma massa da parede, sem janela (como a platibanda)
+      m->quadUV(F.p(u0, FORA, y), F.p(u1, FORA, y), F.p(u1, FORA, y + h1), F.p(u0, FORA, y + h0), {u0 - L - 1.f, 2.6f}, {u1 - L - 1.f, 2.6f}, {u1 - L - 1.f, 2.6f + h1}, {u0 - L - 1.f, 2.6f + h0}, parede);
+      m->mat = Mat::LISO; m->param = 0;
+      m->quad(F.p(u0, FORA + 0.05f, y + h0 + 0.07f), F.p(u1, FORA + 0.05f, y + h1 + 0.07f), F.p(u1, DENTRO, y + h1 + 0.07f), F.p(u0, DENTRO, y + h0 + 0.07f), tampa);
+      m->quad(F.p(u1, DENTRO, y), F.p(u0, DENTRO, y), F.p(u0, DENTRO, y + h0 + 0.07f), F.p(u1, DENTRO, y + h1 + 0.07f), vezes(parede, 0.72f));
+    }
+    d.perto.quad(F.p(u0, FORA + 0.05f, y + h0 - 0.05f), F.p(u1, FORA + 0.05f, y + h1 - 0.05f), F.p(u1, FORA + 0.05f, y + h1 + 0.07f), F.p(u0, FORA + 0.05f, y + h0 + 0.07f), tampa); // pingadeira
+    const float antes = k ? alto * perfil(s0 - 1e-3f) : 0.f, depois = k + 2 < n ? alto * perfil(s1 + 1e-3f) : 0.f; // lados dos degraus
+    if (h0 > antes + 0.05f) d.perto.quad(F.p(u0, DENTRO, y + antes), F.p(u0, FORA, y + antes), F.p(u0, FORA, y + h0), F.p(u0, DENTRO, y + h0), vezes(parede, 0.9f));
+    if (h1 > depois + 0.05f) d.perto.quad(F.p(u1, FORA, y + depois), F.p(u1, DENTRO, y + depois), F.p(u1, DENTRO, y + h1), F.p(u1, FORA, y + h1), vezes(parede, 0.9f));
+  }
+}
+
 void relevo(Cenario::Dupla d, const std::vector<Vector3> &pts, const std::vector<Trecho> &tr, bool loja, int andares, float top, Color parede, Porta porta) {
   if (!Cenario::comRamos) return; // Baixo: só o desenho do shader
   MeshData &m = d.perto; m.mat = Mat::LISO; m.param = 0;

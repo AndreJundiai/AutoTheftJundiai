@@ -82,6 +82,18 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     if (std::fmod(t, 1.f) > dt) return; // tenta uma vez por segundo
     // nasce na rua, longe e fora da frente da câmera; depois de muita demora, na esquina mais perto
     const bool demorou = tentativa > 0;
+    if (demorou) { // a rua de antes não anda: nasce no trecho mais perto da vítima, fora da vista (atrás da câmera ou a mais de 60 m)
+      float melhor = 1e9f, mx = 0, mz = 0; const float cl = std::hypot(camF.x, camF.z) + 1e-4f;
+      for (int k = 0; k < 40; ++k) {
+        const float a = float(k) * 0.785398f + float(tentativa) * 0.4f, r = 26.f + 16.f * float(k / 8); float tt; const int e = g.nearestEdge(vx + std::sin(a) * r, vz + std::cos(a) * r, tt, 30.f);
+        if (e < 0) continue;
+        const float nx = vx + std::sin(a) * r, nz = vz + std::cos(a) * r, dx = nx - foco.x, dz = nz - foco.z, dj = std::hypot(dx, dz);
+        if (dj < 24.f || (dj < 60.f && (dx * camF.x + dz * camF.z) / cl > -0.1f * dj)) continue;
+        bool livre = true; for (int j = 0; j < Traffic::N && livre; ++j) livre = !tr.act[std::size_t(j)] || std::hypot(tr.x[std::size_t(j)] - nx, tr.z[std::size_t(j)] - nz) > 12.f; // não em cima da fila
+        if (const float nota = r + (livre ? 0.f : 40.f); nota < melhor) { melhor = nota; mx = nx; mz = nz; }
+      }
+      if (melhor < 1e8f) carro = tr.spawnFuga(phys, g, ter, mx, mz, g.nearestNode(vx, vz), CarType::AMBULANCIA);
+    }
     for (int k = 0; k < 12 && carro < 0; ++k) {
       const float a = std::atan2(-camF.x, -camF.z) + (float(k) - 5.5f) * 0.22f, r = demorou ? 45.f : ajuste.nasceDe + (ajuste.nasceAte - ajuste.nasceDe) * float((k * 5) % 12) / 11.f;
       const float nx = foco.x + std::sin(a) * r, nz = foco.z + std::cos(a) * r;
@@ -95,7 +107,7 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     tr.dest[c] = g.nearestNode(vx, vz);
     const float d = std::hypot(tr.x[c] - vx, tr.z[c] - vz), dj = std::hypot(tr.x[c] - foco.x, tr.z[c] - foco.z);
     maisPerto = std::min(maisPerto, d); parada = tr.speed[c] < 1.f ? parada + dt : std::max(0.f, parada - dt);
-    const bool chegou = d < ajuste.paraA || (d < 45.f && d > maisPerto + 1.5f) || (d < 45.f && dj < 9.f) || (d < 45.f && tr.speed[c] < 0.5f && t > 4.f) || (tentativa > 1 && d < 80.f && t > 12.f); // na terceira, descem onde ela parar
+    const bool chegou = d < ajuste.paraA || (d < 45.f && d > maisPerto + 1.5f) || (d < 45.f && dj < 9.f) || (d < 45.f && tr.speed[c] < 0.5f && t > 4.f) || (tentativa > 0 && d < 80.f && (parada > 4.f || t > 20.f)) || (tentativa > 1 && d < 130.f && parada > 6.f); // na fila que não anda, a equipe desce e vai correndo
     if (chegou) {
       tr.parado[c] = true; tr.speed[c] = 0; tr.freando[c] = true; fase = INDO; t = 0;
       for (int k = 0; k < 2; ++k) { // descem pelos lados da cabine
@@ -109,7 +121,8 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
   }
   case INDO: { // um para a cabeça, outro para os pés
     const float yw = vit < 0 ? 0.f : p.yaw[std::size_t(vit)], hx = std::sin(yw), hz = std::cos(yw);
-    const bool a = ir(0, vx - hx * 0.9f + hz * 0.7f, vz - hz * 0.9f - hx * 0.7f, ajuste.vPasso, dt, ter, g), b = ir(1, vx + hx * 0.5f + hz * 0.7f, vz + hz * 0.5f - hx * 0.7f, ajuste.vPasso, dt, ter, g);
+    const auto pressa = [&](int k) { return std::hypot(vx - sx[k], vz - sz[k]) > 12.f ? ajuste.vCorre : ajuste.vPasso; };
+    const bool a = ir(0, vx - hx * 0.9f + hz * 0.7f, vz - hz * 0.9f - hx * 0.7f, pressa(0), dt, ter, g), b = ir(1, vx + hx * 0.5f + hz * 0.7f, vz + hz * 0.5f - hx * 0.7f, pressa(1), dt, ter, g);
     andando = true;
     if (jogador && t > 45.f) { fase = PARTINDO; t = 0; andando = false; return; } // foi embora sem esperar
     if ((a && b) || t > 40.f) { fase = ATENDENDO; t = 0; andando = false; rua.falarSocorrista(dono, {sx[0], sy[0], sz[0]}); for (int k = 0; k < 2; ++k) syaw[k] = std::atan2(vx - sx[k], vz - sz[k]); }
@@ -120,9 +133,10 @@ void Socorro::update(float dt, Peds &p, Traffic &tr, Physics &phys, RoadGraph &g
     if (t >= ajuste.atende) { fase = LEVANDO; t = 0; andando = true; }
     return;
   case LEVANDO: { // o da frente puxa em direção à traseira; o de trás segue a maca
-    const bool dentro = ir(0, tx, tz, ajuste.vMaca, dt, ter, g);
+    const float vm = std::hypot(tx - sx[0], tz - sz[0]) > 18.f ? ajuste.vPasso * 1.15f : ajuste.vMaca; // longe da ambulância: passo apertado
+    const bool dentro = ir(0, tx, tz, vm, dt, ter, g);
     const float dx = sx[0] - sx[1], dz = sz[0] - sz[1], d = std::sqrt(dx * dx + dz * dz) + 1e-3f;
-    ir(1, sx[0] - dx / d * 2.f * MEIA_MACA, sz[0] - dz / d * 2.f * MEIA_MACA, ajuste.vMaca * 1.8f, dt, ter, g);
+    ir(1, sx[0] - dx / d * 2.f * MEIA_MACA, sz[0] - dz / d * 2.f * MEIA_MACA, vm * 1.8f, dt, ter, g);
     p.levar(vit, (sx[0] + sx[1]) * 0.5f, (sy[0] + sy[1]) * 0.5f + 0.78f, (sz[0] + sz[1]) * 0.5f, std::atan2(-dx, -dz));
     if (dentro || t > 60.f) {
       p.recolher(vit); bus.push({Ev::Internado, 0, float(vit)}); ++atendidos;
@@ -158,8 +172,9 @@ void Socorro::draw(const Peds &p) const {
   md.comecar();
   for (int k = 0; k < 2; ++k) {
     const int tipo = md.tipo(k * 5 + 3, k);
-    const Multidao::Clipe c = fase == ATENDENDO ? Multidao::AGACHAR : fase == LEVANDO && k == 0 ? Multidao::ANDAR : Multidao::ANDAR;
-    md.desenhar(tipo, c, fase == ATENDENDO ? 0.6f : passo[k] / md.passada(tipo, Multidao::ANDAR), sx[k], sy[k], sz[k], syaw[k], Multidao::ID_LIVRE + 40 + k);
+    const bool corre = fase == INDO && vit >= 0 && std::hypot(p.x[std::size_t(vit)] - sx[k], p.z[std::size_t(vit)] - sz[k]) > 12.f;
+    const Multidao::Clipe c = fase == ATENDENDO ? Multidao::AGACHAR : corre ? Multidao::CORRER : Multidao::ANDAR;
+    md.desenhar(tipo, c, fase == ATENDENDO ? 0.6f : passo[k] / md.passada(tipo, c), sx[k], sy[k], sz[k], syaw[k], Multidao::ID_LIVRE + 40 + k);
   }
   md.fim();
 }

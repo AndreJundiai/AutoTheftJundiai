@@ -1689,3 +1689,16 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Medido (sem placa de vídeo, 640×360, leve):** cena no lago com e sem a vida nova: diferença menor que a variação entre medidas (36,7 a 60,6 ms com; 37,4 a 63,6 ms sem). Trânsito com mais gente, 8 sementes: 13,7 km/h de média, 31% do tempo parados, 3,1% por mais de 12 s, nenhum indicador fora do teto.
 - **Testes aqui:** 24 dos ligados ao que mudou (tombos depois de corrigido), clang sem erro. O resto fica com o GitHub. Celular de verdade: não testado.
 - **Foto:** `coletados/rodada86-lago.jpg`.
+
+## Rodada 87 — 2026-12-31 — Fachadas variadas, roupa e andar próprios, ambulância que chega
+
+- **Fachadas (`map/ChunkBuilder`, `map/Fachada`, `render/Fog` e `FogLeve`):** 22 cores por paleta (eram 10); cada prédio fica com a cor mais diferente das dos vizinhos até 34 m. Acabamentos novos: azulejo, pedra em filetes, tijolinho, térreo mais escuro e reboco frisado. No Centro, parte das casas ganhou fachada antiga com frontão (reto, degraus, triangular, arco, curvo). As cidades de viagem mantêm as cores próprias.
+- **Pessoas:** mais modelos pesariam no celular (são 59, 32 MB). A variedade veio sem download: a cor da camisa e da calça muda por pessoa, sem mexer em pele, cabelo e sapato, e cada uma tem postura, balanço de braço, ombro e quadril próprios. O corpo deita para dentro da curva. Quem tem uniforme ou saiu de um carro fica com a roupa do modelo.
+- **Teste novo (`animacao_1`):** compara o mesmo corpo com e sem a troca; a roupa tem de mudar e o rosto não. Já pegou um defeito: a ponta do cabelo grisalho ficava roxa.
+- **Medido no Centro (sem placa de vídeo, 960×540; antes = v120):** qualidade leve, 219 para 227 mil triângulos, cena 36,7 para 35,8 ms; média, 477 para 497 mil, 58,5 para 59,7 ms. Uma medida de cada; a diferença fica dentro da variação.
+- **Falhas da v120 no GitHub:** (1) Windows não montava: `Terrain` declarado como struct e definido como class. (2) `bairro_briga`: a ambulância nova nascia sempre na mesma rua engarrafada, a mais de 100 m. Agora nasce no trecho livre mais perto da vítima, fora da vista, e na fila parada a equipe desce e corre. Antes, em 12 sementes: 29 a 165 s e uma que nunca chegou. Depois, em 18 sementes: 15 a 83 s, todas chegaram.
+- **Ajuste no teste da briga:** a medida do corpo parado começa aos 5 s (era 2,5 s), porque num barranco ele ainda rola. O limite de 0,6 m é o mesmo.
+- **Animais (`world/Pets`):** em 1 de 13 rodadas do teste, um animal espremido entre dois carros desviava de um para dentro do outro (4 quadros de contato). Agora ele pula para o ponto livre mais perto.
+- **Não conferido:** celular de verdade; Avenida Nove de Julho por foto.
+- **Foto:** `coletados/rodada87-fachadas-roupas.jpg`.
+- **Testes aqui:** 28 dos ligados ao que mudou (27 aprovados de primeira; `bairro_briga` depois da correção dos animais, mais 18 sementes), clang sem erro. O resto fica com o GitHub.

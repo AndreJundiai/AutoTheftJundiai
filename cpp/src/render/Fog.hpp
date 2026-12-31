@@ -43,6 +43,9 @@ void main() {
 #ifndef LEVE
   fragCorpo = uSkin > 0.5 ? vertexPosition : vec3(0.0);
 #endif
+#ifdef LEVE
+  if (uSkin > 0.5) fragInf.y = abs(vertexPosition.x) > 0.27 ? max(vertexPosition.y, 1.0) : vertexPosition.y; // altura no corpo, para a cor da roupa
+#endif
   if (uSkin > 0.5) {
     mat4 sk = vertexBoneWeights.x * boneMatrices[int(vertexBoneIndices.x)] + vertexBoneWeights.y * boneMatrices[int(vertexBoneIndices.y)]
             + vertexBoneWeights.z * boneMatrices[int(vertexBoneIndices.z)] + vertexBoneWeights.w * boneMatrices[int(vertexBoneIndices.w)];
@@ -260,6 +263,11 @@ void main() {
       r = mix(r, min(L * uRecolor.xyz, vec3(1.0)), skin * (1.0 - blueish));
       c = pow(max(r, vec3(0.0)), vec3(1.0 / 2.2));
     }
+    if (uRecolor.w < -0.5) { // roupa na cor da pessoa (render/Multidao::vestir): o brilho do tecido fica; pele, cabelo e sapato não mudam
+      float ky = abs(fragCorpo.x) > 0.27 ? max(fragCorpo.y, 1.0) : fragCorpo.y, g = c.g / max(c.r, 0.01), bz = c.b / max(c.r, 0.01), pl = smoothstep(0.52, 0.58, g) * smoothstep(0.92, 0.84, g) * smoothstep(0.86, 0.74, bz) * smoothstep(0.10, 0.16, c.r);
+      float cima = smoothstep(uRecolor.z, uRecolor.z + 0.015, ky), q = (1.0 - pl) * smoothstep(0.10, 0.13, ky) * (uRecolor.z < 0.86 ? smoothstep(1.435, 1.415, ky) : smoothstep(1.525, 1.500, ky)) * mix(uRecolor.y, uRecolor.x, cima);
+      vec3 tom = mix(uPants, uShirt, cima); c = mix(c, min(tom * (0.12 + 1.15 * dot(c, vec3(0.30, 0.59, 0.11))), vec3(1.0)), q);
+    }
     if (uEf.w > 0.5 && fragCorpo.y > 0.09 && dist < 16.0) { // roupa: dobras largas e finas, atravessadas no corpo; pele e cabelo ficam de fora
       vec3 k = fragCorpo; float g = c.g / max(c.r, 0.01), pele = step(0.16, c.r) * smoothstep(0.50, 0.58, g) * smoothstep(0.92, 0.86, g) * smoothstep(0.90, 0.82, c.b / max(c.r, 0.01));
       float forca = (1.0 - pele) * smoothstep(16.0, 9.0, dist) * smoothstep(1.46, 1.38, k.y) * (uEf.w > 1.5 ? 1.0 : 0.8);
@@ -280,9 +288,22 @@ void main() {
     float fundo = 1.0 - smoothstep(24.0, 42.0, dist); vec3 L = fundo > 0.0 ? paraDentro(V, N, P, uv) : vec3(0.0, 0.0, 1.0); vec2 rec = L.xy / L.z * fundo;
     float vg = floor(vq.g * 255.0 + 0.5), cheia = step(0.0, uv.x); // u negativo = parede cega (map/Fachada)
     float andar = step(3.2, uv.y) * step(uv.y, hTop - 0.7), tem = cheia * andar * step((id.y + 0.82) * 3.2, hTop - 0.4);
+    if (ct.z > 19.5 && ct.z < 20.5) tx = mix(vec3(1.0), tx, 0.38); // reboco velho: mancha discreta (nas tintas fortes parecia sujeira de barro)
     c = vc * tx * (0.90 + 0.14 * vnoise(uv * 0.21 + vq.rb * 9.0)); // reboco
     c = mix(c, c * vec3(0.84, 0.80, 0.74), 0.55 * smoothstep(0.45, 0.85, vnoise(uv * vec2(0.9, 0.7) + vq.gb * 31.0)) * (smoothstep(1.6, 0.2, uv.y) + 0.5 * smoothstep(hTop - 1.4, hTop, uv.y))); // encardido junto do chão e do topo
     c *= 1.0 - 0.16 * smoothstep(0.5, 0.95, vnoise(vec2(uv.x * 1.3, uv.y * 0.12) + vq.gb * 7.0)) * smoothstep(hTop - 5.0, hTop, uv.y); // escorrido de chuva
+    if (zn < 1.5) { // acabamento, sorteado pelo tom da parede: reboco · azulejo · pedra · tijolinho · duas cores · frisos
+      float ac = hl(vq.rg * 255.0 * 0.83 + 41.0), alto = zn > 0.5 ? 3.2 : 1.45, fino = clamp(max(w.x, w.y) * 24.0 - 0.25, 0.0, 1.0), medio = clamp(max(w.x, w.y) * 9.0 - 0.3, 0.0, 1.0);
+      if (ac > 0.40 && ac < 0.54) { // azulejo no pé da parede
+        vec2 az = uv / 0.20, ci = floor(az), f2 = abs(fract(az) - 0.5); float des = step(f2.x + f2.y, 0.34), junta = 1.0 - step(max(f2.x, f2.y), 0.465), na = step(uv.y, alto);
+        vec3 tom = mix(vec3(0.86, 0.87, 0.85), vc * vec3(0.52, 0.56, 0.66), mix(des, 0.42, medio)); c = mix(c, tom * (0.93 + 0.07 * hh(ci)) * (1.0 - 0.25 * junta * (1.0 - medio)), na); rug *= 1.0 - 0.8 * na;
+      } else if (ac >= 0.54 && ac < 0.67) { // pedra em filetes
+        vec2 pd = uv / vec2(0.34, 0.085); pd.x += 0.37 * floor(pd.y); float na = step(uv.y, alto), j = step(0.1, fract(pd.y)); c = mix(c, mix(vec3(0.50, 0.46, 0.40), vec3(0.72, 0.66, 0.56), mix(hh(floor(pd)), 0.5, fino)) * mix(0.55 + 0.45 * j, 0.95, fino) * (0.8 + 0.4 * tx.g), na);
+      } else if (ac >= 0.67 && ac < 0.77) { // tijolinho à vista
+        vec2 tj = uv / vec2(0.24, 0.075); tj.x += 0.5 * mod(floor(tj.y), 2.0); vec2 ft = fract(tj); float j = step(0.05, ft.x) * step(0.14, ft.y); c = mix(vec3(0.56, 0.51, 0.45), mix(vec3(0.43, 0.24, 0.18), vec3(0.55, 0.33, 0.24), mix(hh(floor(tj)), 0.5, fino)), mix(j, 0.82, fino)) * (0.88 + 0.24 * vnoise(uv * 0.4)) * (0.8 + 0.4 * tx.g);
+      } else if (ac >= 0.77 && ac < 0.89) c *= mix(vec3(1.0), uv.y < 3.2 ? vec3(0.66, 0.60, 0.56) : vec3(1.05, 1.04, 1.0), 1.0); // térreo mais escuro que o resto
+      else if (ac >= 0.89) c *= 1.0 - 0.22 * (1.0 - longe) * step(fract(uv.y / 0.40), 0.07); // reboco frisado
+    }
     vec3 dentro = mix(vec3(0.05, 0.08, 0.11), vec3(0.30, 0.38, 0.46), hh(id + 3.1));
     vec3 aceso = vec3(0.0);
     float shop = 0.0, holy = 0.0, curtain = 0.0, win = 0.0;

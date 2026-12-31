@@ -114,6 +114,27 @@ int testeAnimacao(const char *pasta, const char *pessoas, int parte) {
   }
   confere(dif.v < 0.5f, "silhueta diferente (% do corpo)", TextFormat("%.2f (%s)", double(dif.v), dif.onde));
 
+  // ---- roupa própria: muda o tecido, não muda o rosto (o corpo fica parado no mesmo clipe; só a cor é comparada) ----
+  {
+    int modelos = 0, mudou = 0; Pior rosto;
+    Camera3D frente{}; frente.position = {0, 1, 4}; frente.target = {0, 1, 0}; frente.up = {0, 1, 0}; frente.fovy = 2.2f; frente.projection = CAMERA_ORTHOGRAPHIC;
+    const RenderTexture2D folha = LoadRenderTexture(1600, 1000); Camera3D larga = frente; larga.fovy = 10.4f; larga.position = {0, 5, 12}; larga.target = {0, 5, 0};
+    BeginTextureMode(folha); ClearBackground(Color{190, 196, 204, 255}); BeginMode3D(larga); md->comecar(); md->detalheAte = 99;
+    int col = 0; for (int t = 0; t < md->tipos() && col < 14; t += 3) if (const int q = md->tipo(t * 5 + 1); q >= 0) { for (int k = 0; k < 5; ++k) { md->jeito = k ? unsigned(k * 977 + t * 31) : 0u; md->desenhar(q, M::ANDAR, 0.12f, float(col) * 1.12f - 7.3f, float(k) * 2.05f + 0.1f, 0, 0.35f); } ++col; }
+    md->fim(); EndMode3D(); EndTextureMode(); { Image f = LoadImageFromTexture(folha.texture); ImageFlipVertical(&f); ExportImage(f, TextFormat("%s/roupas.png", pasta)); UnloadImage(f); } UnloadRenderTexture(folha);
+    for (int t = 0; t < md->tipos(); t += 2) {
+      Image im[2]; for (int k = 0; k < 2; ++k) { BeginTextureMode(rt); ClearBackground(Color{255, 0, 255, 255}); BeginMode3D(frente); md->comecar(); md->jeito = k ? 1u + unsigned(t) * 31u : 0u; md->largura = 1.002f /* mesma largura nas duas */; md->desenhar(t, M::SENTAR, 0.5f, 0, 0.25f, 0, 0); md->fim(); EndMode3D(); EndTextureMode(); im[k] = LoadImageFromTexture(rt.texture); }
+      const auto *A = static_cast<const unsigned char *>(im[0].data), *B = static_cast<const unsigned char *>(im[1].data);
+      int pano = 0, alto = L; for (int y = L - 1; y >= 0; --y) for (int x = 0; x < L; ++x) if (corpo(im[0], y * L + x)) alto = std::min(alto, L - 1 - y); // linha mais alta do corpo (a imagem vem de cabeça para baixo)
+      const int fimRosto = alto + int(0.20f / 2.2f * float(L)); double soma = 0; int cont = 0;
+      for (int y = 0; y < L; ++y) for (int x = 0; x < L; ++x) { const int i = y * L + x; if (!corpo(im[0], i) || !corpo(im[1], i)) continue; const int d = std::abs(A[i * 4] - B[i * 4]) + std::abs(A[i * 4 + 1] - B[i * 4 + 1]) + std::abs(A[i * 4 + 2] - B[i * 4 + 2]);
+        if (L - 1 - y < fimRosto) { soma += d; ++cont; } else pano += d > 30; }
+      if (t == 24) for (int k = 0; k < 2; ++k) { Image c = ImageCopy(im[k]); ImageFlipVertical(&c); ExportImage(c, TextFormat("%s/roupa-%d.png", pasta, k)); UnloadImage(c); }
+      rosto.ver(float(soma / std::max(1, cont)), "rosto", t, 0); ++modelos; mudou += pano > 150; UnloadImage(im[0]); UnloadImage(im[1]);
+    }
+    confere(mudou * 10 >= modelos * 6 && rosto.v < 6.f, "a roupa muda de cor e o rosto não", TextFormat("%d de %d; rosto %.1f (%s)", mudou, modelos, double(rosto.v), rosto.onde));
+  }
+
   // ---- pele: quanto cada aresta da malha muda de tamanho em relação ao repouso ----
   std::printf("   pele: arestas que esticam mais de 1,6x e que encolhem abaixo de 0,6x na dobra (%% da malha), por clipe\n");
   {
@@ -168,6 +189,7 @@ int testeAnimacao(const char *pasta, const char *pessoas, int parte) {
         if (T >= p.troca) { p.foraDoChao = q > 0 && (semPes(REVEZA[p.k]) || (p.foraDoChao && T - p.desde < 0.25f)); p.desde = T; p.k = (p.k + 1 + (i % 3)) % int(std::size(REVEZA)); p.troca = T + 0.12f + 0.31f * float((i * 5 + p.k * 3) % 5); p.fase = 0; } // trocas rápidas, no meio da mistura também
         const auto c = M::Clipe(REVEZA[p.k]); p.fase += dt / M::duracao(c);
         const float x = float(i % 10) * 1.2f - 5.4f, z = float(i / 10) * -1.5f;
+        md->jeito = i % 2 ? 1u + unsigned(i) * 31u : 0u; // metade com o andar próprio
         md->desenhar(t, c, p.fase, x, chaoTeste(nullptr, x, z), z, 0, i);
         medir(*md, t, c, r, (!p.foraDoChao || T - p.desde >= 0.25f) && (c == M::ANDAR || c == M::PARADO || c == M::CORRER || c == M::CONVERSAR || c == M::ESPERA || c == M::AGACHAR || c == M::AGACHADO || c == M::LUTAR));
         const Matrix *o = md->ossos(t);

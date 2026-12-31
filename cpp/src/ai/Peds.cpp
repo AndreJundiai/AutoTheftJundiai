@@ -987,6 +987,7 @@ void Peds::draw(const Material &mat) const {
       if (!act[i] || oculto(i)) continue;
       const int t = multidao->tipo(variante(i)), id = Multidao::ID_PEDESTRE + i;
       const TipoRua *q = acessorios ? tipoDe(i) : nullptr;
+      if (varFixa[i] < 0) multidao->jeito = 1u + unsigned(variante(i)) * 31u; // quem tem uniforme ou saiu de um carro fica com a roupa do modelo
       if (q && q->objeto) { multidao->pega = Acessorios::pega(q->objeto); multidao->trabalhando = state[i] == PARADO; }
       desenharUm(i, t, id);
       if (q && q->objeto) { const bool chao = state[i] == CAIDO; acessorios->vestir(*multidao, q->objeto, i, x[i], y[i], z[i], yaw[i], !chao && state[i] != FUGINDO && pulo[i] <= 0 && !fora[i], chao); }

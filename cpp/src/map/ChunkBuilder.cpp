@@ -480,8 +480,9 @@ struct ChunkBuilder::Vizinhos {
 };
 
 namespace {
-constexpr unsigned PALETTE[] = {0xf1e6d0, 0xe8d9b0, 0xf4f1ea, 0xe7b99b, 0xc9dbe0, 0xd6e2c4, 0xbdb7ad, 0xf0c987, 0xe3c1c1, 0xfafafa};
-constexpr unsigned HOUSE[] = {0xf3e3c3, 0xf6d7b0, 0xe9eef0, 0xd9e8cf, 0xf2c9a8, 0xfff4dc, 0xe2d4f0, 0xcfe3ef, 0xf7e08f, 0xe8b9a3};
+constexpr int CORES = 22; // as dez primeiras são as de sempre; as outras, tintas fortes de rua antiga (ocre, terracota, anil, verde-água, vinho)
+constexpr unsigned PALETTE[CORES] = {0xf1e6d0, 0xe8d9b0, 0xf4f1ea, 0xe7b99b, 0xc9dbe0, 0xd6e2c4, 0xbdb7ad, 0xf0c987, 0xe3c1c1, 0xfafafa, 0xd9a85a, 0xc98263, 0x9dbccb, 0xa9c8b4, 0xdba49c, 0xcfc3a2, 0x8f9a9e, 0xe9d28a, 0xb98f83, 0xd2d6d4, 0x96a88c, 0xe0b48e};
+constexpr unsigned HOUSE[CORES] = {0xf3e3c3, 0xf6d7b0, 0xe9eef0, 0xd9e8cf, 0xf2c9a8, 0xfff4dc, 0xe2d4f0, 0xcfe3ef, 0xf7e08f, 0xe8b9a3, 0xdcae62, 0xcf8a6a, 0xa6c4d6, 0xaed0ba, 0xe2aaa2, 0xc9b8d6, 0xb7bcbd, 0xf0d596, 0xc79a8c, 0xf7f5f0, 0xa3b795, 0xe8bd96};
 inline Color hex(unsigned h, float k = 1.f) {
   auto c = [&](unsigned v) { const float f = float(v) * k; return (unsigned char)(f > 255 ? 255 : f); };
   return {c((h >> 16) & 255), c((h >> 8) & 255), c(h & 255), 255};
@@ -708,6 +709,17 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
     }
     return m;
   };
+  // cor da parede: das cinco sorteadas, a mais diferente das dos vizinhos (e com outra esquadria): nada de casas iguais lado a lado
+  struct Tinta { float x, z; Color c; }; std::vector<Tinta> tintas;
+  const auto pintar = [&](const unsigned (&paleta)[CORES], std::uint64_t seed, float x, float z2) {
+    Color melhor{}; float nota = -1.f;
+    for (std::uint64_t k = 0; k < 5; ++k) {
+      Color q = hex(paleta[hashU(seed + 1 + k * 101) % CORES]); q.r = (unsigned char)(q.r - hashU(seed + 7 + k) % 8); q.g = (unsigned char)(q.g - hashU(seed + 17 + k) % 8); // o tom muda um pouco: o acabamento da parede sai dele
+      float menor = 400.f; for (const Tinta &t : tintas) if (const float d = std::hypot(t.x - x, t.z - z2); d < 34.f) menor = std::min(menor, float(std::abs(int(t.c.r) - q.r) + std::abs(int(t.c.g) - q.g) + std::abs(int(t.c.b) - q.b)) + 60.f * std::fabs(Fachada::estilo(t.c) - Fachada::estilo(q)) + d * 2.f);
+      if (menor > nota) { nota = menor; melhor = q; }
+    }
+    return melhor;
+  };
   for (const MVT::Feature &f : L.features) {
     if (f.type != 3) continue;
     const MVT::Value *und = L.prop(f, "is_underground");
@@ -819,7 +831,8 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       const bool estadio = viagem && tem(tudo, {"(estadio)", "(monumento)"}), chamine = viagem && tem(tudo, {"(chamine)"}), ferro = viagem && tem(tudo, {"(ferro)"}); if (estadio || chamine || ferro) zona = MURO; // parede cega
       if (igreja) { zona = IGREJA; H = std::max(H, catedral ? 18.f : 11.f); }
       // ---- cor ----
-      const Color wall = shopping >= 0 ? Shopping::PAREDE[shopping] : estadio ? hex(0xe4e2dc) /* uma cor só: o acabamento da parede sai da cor */ : chamine ? hex(0xa8674a) : ferro ? hex(0x6e6258) : zona == IGREJA ? hex(0xf3ead2) : zona == CASA && area < 300 ? viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(HOUSE[hashU(seed + 1) % 10]) : viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : hex(PALETTE[hashU(seed + 1) % 10]);
+      const Color wall = shopping >= 0 ? Shopping::PAREDE[shopping] : estadio ? hex(0xe4e2dc) /* uma cor só: o acabamento da parede sai da cor */ : chamine ? hex(0xa8674a) : ferro ? hex(0x6e6258) : zona == IGREJA ? hex(0xf3ead2) : zona == CASA && area < 300 ? viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : pintar(HOUSE, seed, mx, mz) : viagem && !viagem->receita().cores.empty() ? viagem->receita().cores[hashU(seed + 1) % viagem->receita().cores.size()] : pintar(PALETTE, seed, mx, mz);
+      if (zona == CASA || zona == COMERCIO) tintas.push_back({mx, mz, wall});
       float gmin = 1e9f, gmax = -1e9f;
       for (Vector3 &p : pts) { p.y = ter.height(p.x, p.z); gmin = std::min(gmin, p.y); gmax = std::max(gmax, p.y); }
       const float base = gmin - 2.f, top = gmax + H;
@@ -984,7 +997,8 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       if (shopping >= 0) { const std::size_t antes = c.shoppings.size(); Shopping::fachada(dupla(c), o.cv, o.ci, pts, trechos, shopping, atePista, ter, top, ent, c); if (planta && c.shoppings.size() > antes) { c.shoppings.back().planta = std::move(planta); c.shoppings.back().f = mol; c.shoppings.back().patio = std::move(garagem); } }
       else if (!igreja) letreiros(c, {bp.x0, bp.z0, bp.x1, bp.z1}, pts, trechos, portaAresta, portaU, chaoY);
       // ---- telhado ----
-      const bool pitched = zona == CASA && floors <= 2 && !real && area > 25 && area < 320 && n <= 6 && convexo(pts);
+      const bool antiga = !viagem && Cenario::comRamos && dc < 1400.f && floors <= 2 && zona == CASA && rnd(seed, 74) < 0.42f && std::any_of(trechos.begin(), trechos.end(), [](const Fachada::Trecho &t) { return t.rua && t.L > 4.f && t.L < 18.f; }); // rua antiga do Centro: a platibanda esconde o telhado
+      const bool pitched = !antiga && zona == CASA && floors <= 2 && !real && area > 25 && area < 320 && n <= 6 && convexo(pts);
       const float kr = 0.8f + rnd(seed, 2) * 0.25f;
       if (pitched) {
         std::vector<Vector3> tp; Fachada::afastar(pts, 0.45f, tp); for (Vector3 &p : tp) p.y = top; // beiral
@@ -1008,6 +1022,9 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         }
       }
       if (!pitched && !igreja) Fachada::platibanda({c.relevo, c.propsLonge}, pts, float(1 + int(zona)), top, wall);
+      if (!pitched && !viagem && Cenario::comRamos && floors <= 3 && !real && (zona == CASA || zona == COMERCIO) && (antiga || rnd(seed, 71) < (dc < 1400.f ? 0.62f : 0.20f))) // fachada antiga: frontão virado para a rua
+        for (std::size_t i = 0; i < n; ++i) if (const float Lf = std::hypot(pts[(i + 1) % n].x - pts[i].x, pts[(i + 1) % n].z - pts[i].z); trechos[i].rua && Lf > 4.f && Lf < 18.f)
+          Fachada::frontao({c.relevo, c.propsLonge}, pts[i], pts[(i + 1) % n], Lf, float(1 + int(zona)), top, wall, int(rnd(seed, 72) * 4.999f), 0.55f + 0.7f * rnd(seed, 73));
       if (zona == CASA || zona == COMERCIO) Fachada::relevo({c.relevo, c.propsLonge}, pts, trechos, zona == COMERCIO, floors, top, wall, {portaAresta, portaU, chaoY + 3.7f});
       detalhes(c, M, pts, trechos, zona == CASA || zona == COMERCIO, pitched, floors, gmin, top, wall, seed, Vector3{mx, top, mz}, area, {portaAresta, portaU, chaoY + 3.7f});
       // ---- igreja: duas torres com pináculo na fachada (lado mais curto, com mais de 6 m) ----

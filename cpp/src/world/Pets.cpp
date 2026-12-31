@@ -128,6 +128,18 @@ void Pets::update(float dt, float px, float pz, float velJog, bool aPe, Vector3 
       const auto q = std::size_t(c); if (!tr.act[q] || std::fabs(tr.x[q] - x[k]) > 24.f || std::fabs(tr.z[q] - z[k]) > 24.f) continue;
       const CarSpec &s = carSpec(tr.type[q]); desviar(i, dt, {tr.x[q], tr.z[q], tr.yaw[q], tr.speed[q], s.halfL, s.halfW, true});
     }
+    // espremido entre dois carros, o desvio de um pode cair dentro do outro: procura em volta o ponto livre mais perto
+    const auto encosta = [&](float qx, float qz) {
+      const auto em = [&](float cx, float cz, float cy, float mc, float ml) { const float ux = qx - cx, uz = qz - cz, s = std::sin(cy), co = std::cos(cy); return std::fabs(ux * s + uz * co) < mc + 0.12f && std::fabs(ux * co - uz * s) < ml + 0.12f; };
+      if (carro.existe && em(carro.x, carro.z, carro.yaw, carro.meioC, carro.meiaL)) return true;
+      for (std::size_t q = 0; q < std::size_t(Traffic::N); ++q) if (tr.act[q] && std::fabs(tr.x[q] - qx) < 12.f && std::fabs(tr.z[q] - qz) < 12.f) { const CarSpec &s = carSpec(tr.type[q]); if (em(tr.x[q], tr.z[q], tr.yaw[q], s.halfL, s.halfW)) return true; }
+      return false; };
+    if (encosta(x[k], z[k])) {
+      bool achou = false; for (int a = 1; a <= 20 && !achou; ++a) for (int b = 0; b < 12 && !achou; ++b) {
+        const float r = float(a) * 0.35f, w = rumo[k] + float(b) * PI / 6.f, qx = x[k] + std::sin(w) * r, qz = z[k] + std::cos(w) * r;
+        if (!encosta(qx, qz)) { x[k] = alvoX[k] = qx; z[k] = alvoZ[k] = qz; achou = true; }
+      }
+    }
     y[k] = ter.height(x[k], z[k]) + g.elevacaoRodas(ter, x[k], z[k]) + alt[k];
   }
 }

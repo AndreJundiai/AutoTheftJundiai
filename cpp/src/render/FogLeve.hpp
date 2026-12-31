@@ -50,6 +50,11 @@ void main() {
       float mx = max(c.r, max(c.g, c.b)), claro = smoothstep(0.50, 0.63, mx), azul = step(c.r * 1.04, c.b) * (1.0 - claro), pele = step(c.b * 1.07, c.r) * step(0.35, mx);
       c = mix(c, uPants * (0.55 + mx), azul); c = mix(c, uShirt * (0.4 + 0.7 * mx), claro * step(c.r, c.b + 0.03)); c = mix(c, min(c * uRecolor.xyz, vec3(1.0)), pele * (1.0 - azul));
     }
+    if (uRecolor.w < -0.5) { // roupa na cor da pessoa (render/Multidao::vestir): o brilho do tecido fica; pele, cabelo e sapato não mudam
+      float ky = fragInf.y, g = c.g / max(c.r, 0.01), bz = c.b / max(c.r, 0.01), pl = smoothstep(0.52, 0.58, g) * smoothstep(0.92, 0.84, g) * smoothstep(0.86, 0.74, bz) * smoothstep(0.10, 0.16, c.r);
+      float cima = smoothstep(uRecolor.z, uRecolor.z + 0.015, ky), q = (1.0 - pl) * smoothstep(0.10, 0.13, ky) * (uRecolor.z < 0.86 ? smoothstep(1.435, 1.415, ky) : smoothstep(1.525, 1.500, ky)) * mix(uRecolor.y, uRecolor.x, cima);
+      vec3 tom = mix(uPants, uShirt, cima); c = mix(c, min(tom * (0.12 + 1.15 * dot(c, vec3(0.30, 0.59, 0.11))), vec3(1.0)), q);
+    }
     float pt = floor((fragInf.x - m) * 20.0 + 0.5);
     if (fragInf.y < -1.5) emis = c * night * 0.9;
     else if (pt > 8.5) emis = vc * 0.75;
@@ -59,6 +64,7 @@ void main() {
     float zn = m - 1.0, hTop = fragInf.y; vec2 vq = floor(vc.rg * 255.0 + 0.5);
     float vidro = 0.0, luzAcesa = 0.0;
     vec2 id = floor(uv / 3.2); id.y = max(id.y, 0.0); vec2 q = uv - id * 3.2;
+    if (ct.z > 19.5 && ct.z < 20.5) tx = mix(vec3(1.0), tx, 0.38); // reboco velho: mancha discreta
     c *= tx;
     if (zn > 5.5) { if (est < 0.30) c = tx * 0.75; c *= est > 0.72 ? 0.80 : est < 0.30 ? 0.70 : 1.0 - 0.34 * step(uv.y, 0.75); c *= 1.0 - 0.35 * step(hTop - 0.1, uv.y); } // muro
     else if (zn > 3.5 && zn < 4.5) { // pele de vidro
@@ -69,6 +75,14 @@ void main() {
       c = mix(c, mix(vec3(0.15, 0.2, 0.55), vec3(0.6, 0.12, 0.12), step(0.5, fract(uv.y * 1.3 + cx))), vidro); luzAcesa = vidro * 0.5;
     } else {
       if (zn > 2.5) c = tx * 0.41 * (0.85 + 0.15 * vc.r); // tijolo aparente
+      else { // acabamento sorteado pelo tom da parede (os mesmos de render/Fog)
+        float ac = hh(vq * 0.83 + 41.0), alto = zn > 0.5 ? 3.2 : 1.45, longe = clamp(max(w.x, w.y) * 9.0 - 0.3, 0.0, 1.0), fino = clamp(max(w.x, w.y) * 24.0 - 0.25, 0.0, 1.0);
+        if (ac > 0.40 && ac < 0.54) { if (uv.y < alto) { vec2 f2 = abs(fract(uv * 5.0) - 0.5); c = mix(vec3(0.86, 0.87, 0.85), vc.rgb * vec3(0.52, 0.56, 0.66), mix(step(f2.x + f2.y, 0.34), 0.42, longe)); } }
+        else if (ac >= 0.54 && ac < 0.67) { if (uv.y < alto) { vec2 pd = uv / vec2(0.34, 0.085); pd.x += 0.37 * floor(pd.y); c = mix(vec3(0.50, 0.46, 0.40), vec3(0.72, 0.66, 0.56), mix(hh(floor(pd)), 0.5, fino)) * mix(0.55 + 0.45 * step(0.1, fract(pd.y)), 0.95, fino); } }
+        else if (ac >= 0.67 && ac < 0.77) { vec2 tj = uv / vec2(0.24, 0.075); tj.x += 0.5 * mod(floor(tj.y), 2.0); vec2 ft = fract(tj); c = mix(vec3(0.56, 0.51, 0.45), mix(vec3(0.43, 0.24, 0.18), vec3(0.55, 0.33, 0.24), mix(hh(floor(tj)), 0.5, fino)), mix(step(0.05, ft.x) * step(0.14, ft.y), 0.82, fino)); }
+        else if (ac >= 0.77 && ac < 0.89) c *= uv.y < 3.2 ? vec3(0.66, 0.60, 0.56) : vec3(1.05, 1.04, 1.0);
+        else if (ac >= 0.89) c *= 1.0 - 0.22 * (1.0 - longe) * step(fract(uv.y / 0.40), 0.07);
+      }
       // vão (janela, porta, garagem) recuado 14 cm na parede: a vista anda com o ângulo do olhar. Módulos e medidas: map/Fachada
       vec4 J = est < 0.4 ? vec4(0.70, 2.50, 1.00, 2.55) : est < 0.7 ? vec4(0.90, 2.30, 0.12, 2.35) : vec4(0.45, 2.75, 1.05, 2.45);
       float perto = clamp(1.5 - d2 * 0.0006, 0.0, 1.0), h = hh(id + vq), tem = step((id.y + 0.82) * 3.2, hTop - 0.4), porta = 0.0, gar = 0.0, ferro = 0.0;

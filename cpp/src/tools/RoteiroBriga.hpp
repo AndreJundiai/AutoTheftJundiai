@@ -47,7 +47,7 @@ struct RoteiroBriga {
       if (t >= 2.5f && t - dt < 2.5f) { tirar(caso == MATA ? "briga-morto.png" : "briga-desmaio.png"); cx = pe.x[k]; cz = pe.z[k]; }
       if (caso == MATA) {
         levantou |= pe.act[k] && pe.morto[k] && (pe.state[k] != Peds::CAIDO || pe.vaiLevantar(alvo));
-        maca |= pe.socorrido[k] || soc.atendidos > 0; if (t > 2.5f && !maca) { andou = std::max(andou, std::hypot(pe.x[k] - cx, pe.z[k] - cz)); sumiu |= !pe.act[k]; }
+        maca |= pe.socorrido[k] || soc.atendidos > 0; if (t > 2.5f && !maca) { if (t < 5.f) { cx = pe.x[k]; cz = pe.z[k]; } /* num barranco o corpo ainda rola: a medida começa com ele parado */ andou = std::max(andou, std::hypot(pe.x[k] - cx, pe.z[k] - cz)); sumiu |= !pe.act[k]; }
         if (soc.atendidos == 0 && t < 200.f) return;
         std::printf("briga: morto não levantou: %s · andou %.2f m · sumiu na cara: %s · ambulância: %s em %.0f s\n", levantou ? "NAO" : "sim", double(andou), sumiu ? "SIM" : "não", soc.atendidos ? "levou" : "NAO CHEGOU", double(t));
         nota(!levantou && andou < 0.6f && !sumiu && soc.atendidos > 0, "morto fica no chão até a ambulância");

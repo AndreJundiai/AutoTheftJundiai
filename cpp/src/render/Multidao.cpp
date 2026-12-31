@@ -226,7 +226,7 @@ void Multidao::comecar() const {
 }
 
 void Multidao::fim() const {
-  const float zero = 0.f;
+  const float zero = 0.f; const_cast<Multidao *>(this)->vestir(0);
   SetShaderValue(fog->sh, fog->locSkin, &zero, SHADER_UNIFORM_FLOAT);
 }
 
@@ -378,6 +378,7 @@ void Multidao::deitado(int t, const Quaternion *r, Vector3 q, float &x, float &z
 }
 
 void Multidao::desenharSolto(int t, const Quaternion *rM, Vector3 q, float x, float y, float z, float yaw, int id) {
+  vestir(std::exchange(jeito, 0u), mulher[t]);
   if (t < 0 || t >= n) return;
   const Transform *rep = mod[t].skeleton.bindPose; const Quaternion volta = QuaternionFromAxisAngle({0, 1, 0}, -yaw); const float e = escala[t];
   for (int b = 0; b < OSSOS; ++b) rot[b] = QuaternionMultiply(volta, rM[b]);
@@ -423,6 +424,43 @@ Vector3 Multidao::mao(bool direita) const {
 }
 
 /** Braços na posição de quem segura alguma coisa (rotações globais a partir do repouso a 45°). +x = esquerda da pessoa, +z = frente. */
+/** Cores da roupa: tom de cima e de baixo, com o brilho do tecido original (listra e xadrez continuam). O shader deixa pele, cabelo e sapato como são. */
+void Multidao::vestir(unsigned j, bool moca) {
+  if (soPose || (j == 0 && !vestido)) return;
+  static constexpr float TOM[][3] = {{0.86f, 0.30f, 0.28f}, {0.28f, 0.44f, 0.80f}, {0.30f, 0.62f, 0.42f}, {0.92f, 0.72f, 0.30f}, {0.58f, 0.40f, 0.70f}, {0.90f, 0.52f, 0.30f}, {0.34f, 0.66f, 0.70f}, {0.86f, 0.52f, 0.62f},
+                                     {0.62f, 0.52f, 0.40f}, {0.55f, 0.58f, 0.62f}, {0.44f, 0.52f, 0.32f}, {0.80f, 0.78f, 0.72f}};
+  static constexpr float CALCA[][3] = {{0.36f, 0.46f, 0.66f}, {0.52f, 0.50f, 0.48f}, {0.66f, 0.56f, 0.42f}, {0.42f, 0.40f, 0.44f}, {0.46f, 0.50f, 0.38f}, {0.40f, 0.52f, 0.60f}};
+  const unsigned h = j * 2654435761u; const float *a = TOM[(h >> 7) % std::size(TOM)], *b = CALCA[(h >> 17) % std::size(CALCA)];
+  // w = -1 liga a troca; x e y = quanto cada peça muda (algumas ficam na cor do modelo)
+  const float liga[4] = {j == 0 ? 0.f : (h >> 23) % 5 == 0 ? 0.f : 0.85f, j == 0 ? 0.f : (h >> 26) % 3 == 0 ? 0.f : 0.75f, moca ? 0.835f : 0.885f /* barra da camisa (m) */, j == 0 ? 0.f : -1.f};
+  SetShaderValue(fog->sh, fog->locRecolor, liga, SHADER_UNIFORM_VEC4);
+  if (j != 0) { SetShaderValue(fog->sh, fog->locShirt, a, SHADER_UNIFORM_VEC3); SetShaderValue(fog->sh, fog->locPants, b, SHADER_UNIFORM_VEC3); }
+  vestido = j != 0;
+}
+
+/** Cada um anda do seu jeito: braço solto ou contido, costas retas ou curvas, ombro que gira, quadril que requebra. Tudo sai do passo da própria perna, então nunca perde o ritmo. */
+void Multidao::andarProprio(unsigned j, Clipe c, float k) {
+  const unsigned h = j * 2246822519u; const auto s = [h](int b) { return float((h >> b) & 63u) / 31.5f - 1.f; }; // -1..1
+  const auto gira = [&](int o, Vector3 eixo, float a) { rot[o] = QuaternionMultiply(QuaternionFromAxisAngle(eixo, a * k), rot[o]); };
+  const bool anda = c == ANDAR || c == CORRER || c == FUGIR; const float costas = 0.035f + 0.065f * s(2), queixo = 0.05f * s(8);
+  for (int b = 1; b < COXA_E; ++b) gira(b, {1, 0, 0}, costas * (b == 1 ? 0.5f : 1.f)); // postura
+  gira(PESCOCO, {1, 0, 0}, -costas * 0.4f); gira(CABECA, {1, 0, 0}, queixo - costas * 0.8f);
+  if (!anda) return;
+  const float e = Vector3RotateByQuaternion({0, -1, 0}, rot[COXA_E]).z, d = Vector3RotateByQuaternion({0, -1, 0}, rot[COXA_D]).z, passo = std::clamp((e - d) * 0.5f, -0.8f, 0.8f); // perna esquerda à frente: positivo
+  const float solto = (c == ANDAR ? 0.42f : 0.20f) * s(14), ombro = 0.10f + 0.10f * s(20), requebro = c == ANDAR ? 0.045f + 0.045f * s(26) : 0.02f;
+  for (int o = 0; o < 3; ++o) { gira(BRACO_E + o, {1, 0, 0}, passo * solto); gira(BRACO_D + o, {1, 0, 0}, -passo * solto); } // braço contrário à perna
+  for (int b = 2; b < COXA_E; ++b) gira(b, {0, 1, 0}, passo * ombro);  // ombro acompanha o braço
+  gira(PESCOCO, {0, 1, 0}, -passo * ombro * 0.5f); gira(CABECA, {0, 1, 0}, -passo * ombro); // a cabeça continua olhando para a frente
+  for (int b = 1; b < COXA_E; ++b) gira(b, {0, 0, 1}, passo * requebro);
+}
+
+float Multidao::curva(Mem *e, Clipe c, float yaw) {
+  if (!e || dtQuadro <= 0) return 0;
+  const float giro = e->rumo > 1e8f ? 0.f : difAng(yaw - e->rumo) / dtQuadro; e->rumo = yaw;
+  const float quer = c == CORRER || c == FUGIR ? std::clamp(giro * 0.075f, -0.20f, 0.20f) : c == ANDAR ? std::clamp(giro * 0.03f, -0.07f, 0.07f) : 0.f;
+  return e->tomba += (quer - e->tomba) * std::min(1.f, dtQuadro * 6.f);
+}
+
 void Multidao::posarBracos(int p, bool anda, float fase, int id) {
   struct Braco { Vector3 cima, baixo; }; struct Jeito { bool d, e; Braco D, E; };
   static constexpr Jeito J[N_PEGAS] = {
@@ -505,6 +543,8 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const float nado = std::clamp((molha - 0.85f) * 5.f, 0.f, 1.f); y -= molha;
   amostra(anims[g][clipe[g][c]], fase, rot, pos[0]);
   pos[0].y -= chaoClipe[g][c];
+  const unsigned meu = std::exchange(jeito, 0u); vestir(meu, g == 1);
+  if (meu && !assento && (c == ANDAR || c == CORRER || c == FUGIR || c == PARADO || c == ESPERA || c == CONVERSAR)) andarProprio(meu, c, 1.f);
   const float guarda = abrir(e, t, c, id, x, z);
   const bool livreBraco = c == ANDAR || c == PARADO || c == ESPERA || c == OLHAR || c == VIRAR;
   const int segura = pega != NADA ? (livreBraco || (c == SENTAR && pega >= MAOS_JUNTAS) ? pega : int(NADA)) : !livreBraco ? int(NADA) : guarda > 0.42f ? int(SOMBRINHA) : guarda > 0 ? int(NA_BOLSA) : id >= ID_PEDESTRE && id < ID_ELENCO && !leva(id) && id % 2 && molhando(id) && c == ANDAR ? int(PROTEGE) : int(NADA);
@@ -564,6 +604,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   rot[0] = loc[0];
   for (int b = 1; b < OSSOS; ++b) rot[b] = QuaternionMultiply(rot[PAI[b]], loc[b]);
   if (inclina != 0) for (int b = 1; b < COXA_E; ++b) rot[b] = QuaternionMultiply(QuaternionFromAxisAngle({1, 0, 0}, inclina), rot[b]); // corpo à frente (disparada, ladeira)
+  if (const float tomba = assento || nado > 0 ? 0.f : curva(e, c, yaw); std::fabs(tomba) > 1e-3f) for (int b = 1; b < COXA_E; ++b) rot[b] = QuaternionMultiply(QuaternionFromAxisAngle({0, 0, 1}, -tomba), rot[b]); // deita para dentro da curva
   if (nado > 0) {
     const float quer = c == ANDAR ? 0.86f : c == CORRER || c == FUGIR ? 1.f : 0.f; float corre = quer, volta = relogio * 0.8f;
     if (e) { e->nada += (quer - e->nada) * std::min(1.f, dtQuadro * 4.f); corre = e->nada; e->braco += dtQuadro * (0.55f + (c == ANDAR ? 0.f : quer * 0.45f)); e->braco -= 100.f * std::floor(e->braco * 0.01f); volta = e->braco; }
@@ -591,6 +632,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   }
   for (int b = 0; b < OSSOS; ++b) matrizes[b] = daPose(rot[b], pos[b], rep[b].translation);
   auxiliares(rep);
+  if (meu && std::fabs(largura - 1.f) < 1e-3f) largura = 0.95f + 0.11f * float((meu * 40503u >> 9) & 63u) / 63.f; // uns mais magros, outros mais cheios
   const float lg = std::exchange(largura, 1.f); const Matrix tam = MatrixScale(escala[t] * lg, escala[t], escala[t] * lg);
   // no banco, o quadril da pose vai exatamente para a origem do assento (vale para qualquer altura de pessoa)
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)

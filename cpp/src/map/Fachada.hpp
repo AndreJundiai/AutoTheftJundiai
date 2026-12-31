@@ -43,6 +43,8 @@ struct Porta { int aresta; float u, topo; }; // vão de um lugar explorável (-1
 void relevo(Cenario::Dupla d, const std::vector<Vector3> &pts, const std::vector<Trecho> &tr, bool loja, int andares, float top, Color parede, Porta porta);
 /** Mureta no topo da laje, com pingadeira. */
 void platibanda(Cenario::Dupla d, const std::vector<Vector3> &pts, float mat, float top, Color parede);
+/** Frontão das fachadas antigas do Centro, em cima da platibanda: 0 reto no meio, 1 em degraus, 2 triangular, 3 em arco, 4 curvo dos lados. */
+void frontao(Cenario::Dupla d, const Vector3 &a, const Vector3 &b, float L, float mat, float top, Color parede, int tipo, float alto);
 /** Contorno afastado `dist` para fora (cantos em meia-esquadria). */
 void afastar(const std::vector<Vector3> &pts, float dist, std::vector<Vector3> &out);
 /** Forro e testeira do beiral de um telhado de barro: do contorno `pts` ao contorno `fora`, na altura y. */

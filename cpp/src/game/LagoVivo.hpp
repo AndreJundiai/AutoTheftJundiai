@@ -6,7 +6,7 @@
 class Multidao;
 class Physics;
 class Streamer;
-struct Terrain;
+class Terrain;
 
 /**
  * A VIDA DO LAGO DO PARQUE DA CIDADE: pedalinhos, barcos a remo e a vela com gente dentro, píer com barcos amarrados e quiosque,

@@ -123,7 +123,7 @@ void EmporioVivo::draw(Multidao &md, Acessorios *ac, const Material &mat, Vector
     const float alvo = r + pose.h; float &g = giro[std::size_t(i)]; g += std::remainder(alvo - g, 2 * PI) * std::min(1.f, GetFrameTime() * 6.f);
     const bool cesta = k > c.pegaCesta || (k == c.pegaCesta && aqui > a.t * 0.6f), sacola = k > c.paga || (k == c.paga && aqui > a.t * 0.85f);
     md.estica = estica; if (clipe == Multidao::ANDAR && cesta) md.pega = Multidao::PESO;
-    md.desenhar(tipo, clipe, fase, x, pose.y + 0.12f, z, g, ID0 + i);
+    md.jeito = 701u + unsigned(i) * 37u; md.desenhar(tipo, clipe, fase, x, pose.y + 0.12f, z, g, ID0 + i);
     if (cesta && estica < 0) maos[std::size_t(nMaos++)] = {md.mao(true), g, sacola ? SACOLA : CESTA};
   }
   const bool noite = hora < 7.f || hora > 21.5f;
