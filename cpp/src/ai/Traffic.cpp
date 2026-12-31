@@ -410,6 +410,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     if (esperaVez[i] > 0) { esperaVez[i] = std::max(0.f, esperaVez[i] - dt); target = 0; } else esperaVez[i] = std::min(0.f, esperaVez[i] + dt); // negativo: não tenta a ré de novo já
     if (encosta && quem != -3) target = std::min(std::max(target, 1.8f), 2.5f);
+    if (encosta && juntoComOutro(i)) target = 0; // os dois se espremendo para o mesmo lado, na mesma velocidade, nunca se separavam: o de trás espera
     if (fis[i] == VOLTANDO) target = std::min(target, 4.f);
     freando[i] = target < speed[i] - 0.8f || (speed[i] < 0.3f && target < 0.3f);
     speed[i] += std::clamp(target - speed[i], (pesado ? -6.f : -9.f) * dt, (pesado ? 1.6f : type[i] == CarType::MOTO ? 4.5f : 3.f) * (chase ? 1.4f : 1.f) * dt);
@@ -503,6 +504,16 @@ bool Traffic::vagaLivre(int i, float px, float pz, float fx, float fz) const {
 bool Traffic::dentroDeAlguem(int i) const {
   const Caixa2D eu = caixa(i);
   for (int k = 0; k < N; ++k) if (k != i && act[k] && std::fabs(x[k] - x[i]) + std::fabs(z[k] - z[i]) < 18.f && Caixa2D::folga(eu, caixa(k)) < -0.05f) return true;
+  return false;
+}
+
+bool Traffic::juntoComOutro(int i) const {
+  const Caixa2D eu = caixa(i); const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]);
+  for (int k = 0; k < N; ++k) {
+    if (k == i || !act[k] || passa[k] <= 0 || std::fabs(x[k] - x[i]) + std::fabs(z[k] - z[i]) >= 18.f || std::sin(yaw[k]) * fx + std::cos(yaw[k]) * fz < 0.7f || Caixa2D::folga(eu, caixa(k)) >= -0.05f) continue;
+    const float frente = (x[k] - x[i]) * fx + (z[k] - z[i]) * fz;
+    if (frente > 0.1f || (frente > -0.1f && k < i)) return true; // lado a lado: sai primeiro o de número menor
+  }
   return false;
 }
 

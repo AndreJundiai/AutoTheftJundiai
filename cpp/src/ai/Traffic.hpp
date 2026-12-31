@@ -186,6 +186,8 @@ private:
   /** O carro saiu de `antes` e ficou como está: a carroceria entrou (mais) em outro carro, obstáculo ou pessoa? */
   bool encostou(int i, const Caixa2D &antes, bool soGente = false) const;
   bool dentroDeAlguem(int i) const;
+  /** Dentro de outro que também passa espremido, no mesmo sentido e à frente de i. */
+  bool juntoComOutro(int i) const;
   /** k vai no mesmo sentido e não está encostado em i (fila normal: espera-se por ele, nunca se passa por dentro). */
   bool naMinhaFrente(int i, int k) const;
   /** A rua para onde ele vai, logo depois da esquina, está cheia? (não entra no cruzamento para ficar parado nele) */
