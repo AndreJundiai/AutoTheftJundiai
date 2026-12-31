@@ -38,6 +38,8 @@ struct NpcCorpo {
  *    dos carros dentro da área da sombra (rodas só bem perto).
  */
 struct AjusteTransito {
+  float viaRodovia = 13.f, rodovia = 29.f, viaExpressa = 11.5f, expressa = 24.f; // m de largura a partir da qual a pista é rodovia (Anhanguera, Bandeirantes) ou via expressa, e a velocidade de cruzeiro nela (m/s)
+  float pesadoRodovia = 23.f, afastaRodovia = 45.f; // m/s: teto de ônibus e caminhão · m livres em volta de quem nasce na rodovia
   float cautela = 1.f;      // multiplica a velocidade de cruzeiro (menos na chuva)
   float longe = 110.f;      // m do jogador a partir do qual a IA roda em passo reduzido
   int passoLonge = 4;       // quadros entre duas atualizações completas de um carro longe

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdlib>
 #include "map/ChunkBuilder.hpp"
+#include "map/RecuoRua.hpp"
 #include "map/Escombros.hpp"
 #include "raymath.h"
 #include "map/Semente.hpp"
@@ -741,6 +742,11 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
         bool fora = !dom.naArea(mx, mz, 2.f);
         for (const Vector3 &p : pts) if (dom.naArea(p.x, p.z, -3.f)) fora = false;
         if (!fora) continue;
+      }
+      if (!viagem) { // parede no meio do asfalto volta para a beira da rua
+        Obra::Poly q{-1e9f, -1e9f, 1e9f, 1e9f, {}}; for (const Vector3 &p : pts) q.p.push_back({p.x, p.z});
+        bool aberto = false; if (interiores) for (const PlaceInfo &pl : c.places) aberto |= std::hypot(pl.x - mx, pl.z - mz) < 60.f && interiores->tipoDe(pl.categoria, pl.real) >= 0 && (pl.lugar >= 0 || q.dentro(pl.x, pl.z));
+        RecuoRua::afastar(pts, o.pistas, aberto);
       }
       poly.clear(); for (const Vector3 &p : pts) poly.push_back({p.x, p.z});
       float A = Tri::area(poly);

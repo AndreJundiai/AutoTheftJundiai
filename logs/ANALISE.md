@@ -1724,3 +1724,16 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Desempenho (sem placa de vídeo, 480×270, leve, 2 medidas de cada; antes = v122):** física 0,61 para 0,64 ms, pessoas e trânsito 0,25 para 0,26 ms, cena 26,0 para 26,7 ms: dentro da variação. Na qualidade média a medida não terminou no tempo. FPS em celular e computador de verdade: não medido.
 - **Limites conhecidos:** carros ainda se encostam por alguns segundos em cruzamento cheio; passageiro e cliente sentados não têm corpo; o carro no lago só foi testado no Parque da Cidade.
 - **Foto:** `coletados/rodada89-fisica.jpg`.
+
+## Rodada 90 — 2026-12-31 — Inspetor que percorre a cidade e rodovias em velocidade de rodovia
+
+- **Inspetor (`cpp/inspetor.sh`, `tools/RoteiroInspetor`):** três robôs passam por 45 pontos (22 bairros e 23 lugares) com os comandos do jogador: entram em 11 tipos de veículo, dirigem, descem, andam, correm e pulam. Outros observam as missões. Cada defeito sai com lugar, rua e foto. O robô é levado de um ponto ao outro; não dirige a cidade inteira sem parar.
+- **Cobertura:** 81,7 km de ruas varridos, 9,9 km de carro, 3,9 km a pé e 35 min de rua observada; mais três histórias completas (50/50) com 116 min observados. O hospital foi conferido por `bairro_hospital`.
+- **Antes → depois:** prédio fechando a rua 15 → 5 lugares; carro do trânsito em parede 18 lugares (106 s) → 10 (5 s); meu carro preso 5 → 2; tombou 1 → 0. O trânsito varia de uma rodada para outra: só a conta dos prédios é repetível.
+- **Prédio no meio do asfalto (`map/RecuoRua`):** o canto que invade a pista recua para a beira. Loja em que se entra só recua se fechar as duas mãos, senão perdia o salão (`bairro_convivio` pegou isso).
+- **Contramão (`Streamer::nearestRoad`):** o carro entregue, guinchado ou de missão nascia do lado errado da rua.
+- **Rodovias (`ai/Traffic::cruzeiro`, `AjusteTransito`):** teto de 13 m/s para todas as ruas virou velocidade por tipo de via. Medido no acostamento: Anhanguera média 100 km/h, Bandeirantes 98, máxima 120. Ônibus e caminhão mais devagar; na saída, freiam para a velocidade da rua.
+- **Carro parado mais de um minuto (`TrafficManobra::recuar`):** com parede atrás, a ré não andava mas zerava a espera, e o último recurso nunca chegava. Era a falha de `npcs-longo-50` da v123.
+- **Em aberto:** motorista logo atrás de viatura parada em ocorrência passa de 80 s em 1 de 6 sementes de `longo:20` e 1 de 6 de `longo:50`; o limite do teste continua o mesmo, então ele pode reprovar por isso. Cinco lugares ainda com parede na rua (dois são as ruas que cruzam o JundiAQUI), seis ladeiras acima de 35%, calçadas com poste ou muro no caminho, rodovia com as duas pistas em mão dupla.
+- **Não conferido:** outras cidades, celular de verdade, som e FPS em placa de vídeo.
+- **Foto:** `coletados/rodada90-inspetor.jpg`.

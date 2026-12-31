@@ -97,7 +97,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
     bool livre = true;
     const RoadGraph::Edge &E = g.edges[std::size_t(e)];
     const float ex = g.nodes[E.a].x + (g.nodes[E.b].x - g.nodes[E.a].x) * (tt / E.len), ez = g.nodes[E.a].z + (g.nodes[E.b].z - g.nodes[E.a].z) * (tt / E.len);
-    for (int k = 0; k < N && livre; ++k) if (act[k] && std::hypot(x[k] - ex, z[k] - ez) < 12) livre = false;
+    for (int k = 0; k < N && livre; ++k) if (act[k] && std::hypot(x[k] - ex, z[k] - ez) < (E.w >= ajuste.viaExpressa ? ajuste.afastaRodovia : 12.f)) livre = false;
     if (!livre) continue;
     // fora da vista: atrás da câmera, bem longe ou com um prédio na frente (não "brota" diante do jogador)
     const float vx = ex - px, vz = ez - pz, vl = std::sqrt(vx * vx + vz * vz);
@@ -110,6 +110,7 @@ bool Traffic::spawn(const Physics &phys, const Terrain &ter, int i, RoadGraph &g
       dir[i] = (!vai && frand() < ajuste.vemPara) == (vem > 0) ? 1 : -1; t[i] = dir[i] > 0 ? tt : E.len - tt;
     }
     speed[i] = police ? 10 : 6; type[i] = police ? CarType::VIATURA : sortearTipo();
+    if (E.w >= ajuste.viaExpressa && !police) { for (int k = 0; k < 6 && (pedalada(type[i]) || type[i] == CarType::TRATOR); ++k) type[i] = sortearTipo(); speed[i] = ajuste.pesadoRodovia * 0.9f; } // na estrada já nasce andando; bicicleta e trator, não
     if ((type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO) && E.w < 7.f) type[i] = CarType::HATCH; // rua estreita não tem ônibus
     mesh[i] = int(frand() * N_CORES) % N_CORES; pathLen[i] = 0; pathPos[i] = 0; repath[i] = 0; hitCD[i] = 0; wheelRot[i] = 0; dtAcum[i] = 0;
     return true;
@@ -296,9 +297,10 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     { const float passo = std::min((0.35f + 0.4f * speed[i]), 1.6f) * dt, q = std::clamp(lateral - cede[i], -passo, passo); cede[i] += q; vCede[i] += (q / std::max(dt, 1e-3f) * std::min(1.f, speed[i]) - vCede[i]) * std::min(1.f, dt * 5.f); }
     const bool pesado = type[i] == CarType::ONIBUS || type[i] == CarType::CAMINHAO || type[i] == CarType::TRATOR;
     const float pressa = pedalada(type[i]) ? 0.48f : type[i] == CarType::TRATOR ? 0.55f : pesado ? 0.8f : type[i] == CarType::MOTO ? 1.12f : 0.86f + 0.032f * float((i * 7 + mesh[i]) % 10); // cada motorista tem o seu jeito
-    float target = alvo[i] && !guiado[i] ? vAlvo[i] : fuga[i] ? 15.f : chase ? 17.f : (E.w >= 10 ? 13.f : E.w >= 8 ? 11.f : 8.5f) * pressa * ajuste.cautela;
+    float target = alvo[i] && !guiado[i] ? vAlvo[i] : fuga[i] ? 15.f : chase ? 17.f : cruzeiro(E.w) * pressa * ajuste.cautela;
+    const bool rapida = E.w >= ajuste.viaExpressa && !chase && !alvo[i] && !fuga[i]; if (rapida && pesado) target = std::min(target, ajuste.pesadoRodovia);
     // o que está à frente: outros carros, o jogador e pedestres na pista (medido entre os para-choques)
-    const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), alcance = 9.f + speed[i] * 1.3f, perto = (alcance + sp.halfL + 8.f) * 1.42f;
+    const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), alcance = 9.f + speed[i] * 1.3f + (speed[i] > 15.f ? (speed[i] - 15.f) * (speed[i] - 15.f) * 0.25f : 0.f), perto = (alcance + sp.halfL + 8.f) * 1.42f;
     float vao = 99; int quem = -1; // quem: -2 jogador, -3 pedestre, k carro
     auto test = [&](float ox, float oz, float meio, float lado, int id) {
       const float vx = ox - x[i], vz = oz - z[i]; if (std::fabs(vx) + std::fabs(vz) > perto) return; // descarte barato: a maioria está longe
@@ -323,6 +325,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (empurra[i] > 0) target = std::min(target, ajuste.vEmpurra);
     if (insiste[i] > 0) { insiste[i] -= dt; target = std::min(target, ajuste.vInsiste); }
     if (vao < ajuste.folga && !(insiste[i] > 0 && quem == -3 && vao > 0.05f)) target = fixo && !esperaVir && vao > 0.5f ? std::min(target, 0.9f) : 0.f; else if (vao < alcance) target = std::min(target, std::max(0.f, vao - ajuste.folga) * 1.1f + 0.4f);
+    if (speed[i] > 15.f && vao < alcance) { const float dele = quem >= 0 ? speed[std::size_t(quem)] : 0.f; target = std::min(target, std::sqrt(dele * dele + 2.f * ajuste.freada * std::max(0.f, vao - ajuste.folga))); } // na estrada, freia de longe para quem está parado
     chegou[i] = false;
     if (policial && edge[i] == polE && (cv < 0 || !polVisto)) { // na rua do alvo: freia para parar ao lado dele
       const float len = g.edges[std::size_t(polE)].len, resta = (dir[i] > 0 ? polT : len - polT) - t[i];
@@ -342,25 +345,26 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       const std::uint32_t fim = dir[i] > 0 ? E.b : E.a, ini = dir[i] > 0 ? E.a : E.b;
       const float ex = (g.nodes[fim].x - g.nodes[ini].x) / E.len, ez = (g.nodes[fim].z - g.nodes[ini].z) / E.len;
       // próxima esquina: dá seta e reduz conforme a curva (continuação da mesma rua não reduz)
-      if (falta < 30.f) {
+      if (falta < std::max(30.f, speed[i] * speed[i] / (2.f * ajuste.freada))) {
         seta[i] = 0;
         if (const int ne = nextEdge(g, i, px, pz); ne >= 0) {
           const RoadGraph::Edge &O = g.edges[std::size_t(ne)]; const RoadGraph::Node &Q = g.nodes[O.a == fim ? O.b : O.a];
           const float ox = (Q.x - g.nodes[fim].x) / O.len, oz = (Q.z - g.nodes[fim].z) / O.len, giro = ex * oz - ez * ox, reto = ex * ox + ez * oz; // giro > 0: direita
           if (std::fabs(giro) > 0.45f && g.nodes[fim].count > 2) seta[i] = giro > 0 ? 1 : -1;
           const float vCurva = reto > 0.92f ? 99.f : reto > 0.7f ? 8.f : pesado ? 3.8f : 5.2f;
-          target = std::min(target, std::sqrt(vCurva * vCurva + 2.f * ajuste.freada * std::max(0.f, falta - 5.f)));
+          target = std::min(target, std::sqrt(std::min(vCurva * vCurva, rapida ? std::pow(std::max(cruzeiro(O.w) * 1.15f, 10.f), 2.f) : 1e9f) + // saindo da rodovia, chega à rua já na velocidade dela
+                                              2.f * ajuste.freada * std::max(0.f, falta - 5.f)));
         } else { target = std::min(target, falta < sp.halfL + 8.f ? 2.f : 4.f); if (!chase && !cena[i] && falta < sp.halfL + 2.5f && d < 140.f) { comecarManobra(i); target = 0; } } // fim da rua: manobra para voltar
       } else seta[i] = 0;
       // esquina sem sinal: quem está mais perto passa primeiro; e ninguém entra nela se a saída está cheia
       cruzando[i] = false; int prox = -1;
       if (!encosta && imovel[i] < ajuste.cansaSaida && falta < ajuste.cruza && falta > sp.halfL + 0.8f && g.nodes[fim].count > 2 && (prox = nextEdge(g, i, px, pz)) >= 0 && saidaCheia(g, i, prox, fim)) { cruzando[i] = true; target = std::min(target, falta < sp.halfL + 3.f ? 0.f : std::sqrt(2.f * ajuste.freada * std::max(0.f, falta - sp.halfL - 2.6f))); }
-      if (!encosta && imovel[i] < ajuste.cansaVez && falta < ajuste.cruza && g.nodes[fim].count > 2 && (!sinais || sinais->noNo(fim) < 0) && daAVez(g, i, falta)) { cruzando[i] = true; target = std::min(target, falta < sp.halfL + 4.2f && falta > sp.halfL + 1.5f ? 0.f : std::sqrt(2.f * ajuste.freada * std::max(0.f, falta - sp.halfL - 4.f))); }
+      if (!encosta && imovel[i] < ajuste.cansaVez && falta < ajuste.cruza && !(rapida && speed[i] > 12.f) && g.nodes[fim].count > 2 && (!sinais || sinais->noNo(fim) < 0) && daAVez(g, i, falta)) { cruzando[i] = true; target = std::min(target, falta < sp.halfL + 4.2f && falta > sp.halfL + 1.5f ? 0.f : std::sqrt(2.f * ajuste.freada * std::max(0.f, falta - sp.halfL - 4.f))); }
       // semáforo: para na linha de retenção no vermelho, e no amarelo se der tempo de parar
       if (const int k = sinais ? sinais->noNo(fim) : -1; k >= 0) {
         const float linha = falta - sinais->recuo(k) - sp.halfL;
         const auto luz = sinais->luz(k, ex, ez);
-        if (linha > -1.5f && linha < 45.f && (luz == Semaforos::VERMELHO || (luz == Semaforos::AMARELO && linha > speed[i] * speed[i] / (2.f * ajuste.freada + 1.f)))) {
+        if (linha > -1.5f && linha < std::max(45.f, speed[i] * speed[i] / (1.4f * ajuste.freada)) && (luz == Semaforos::VERMELHO || (luz == Semaforos::AMARELO && linha > speed[i] * speed[i] / (2.f * ajuste.freada + 1.f)))) {
           target = std::min(target, linha < 0.4f ? 0.f : std::sqrt(2.f * ajuste.freada * 0.7f * linha)); noSinal = true;
         }
       }
@@ -388,7 +392,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     }
     re[i] = std::min(0.f, re[i] + dt);
     if (policial && re[i] == 0 && travado[i] > 2.4f && quem != -2 && dp > 14.f && t[i] > 2.f) { re[i] = 1.7f; ++res; travado[i] = ajuste.impaciencia + 0.6f; continue; }
-    if (!chase && !cena[i] && !encosta && !parado[i] && esperaVez[i] <= 0 && speed[i] < 0.2f && imovel[i] > ajuste.destranca + 0.8f * float((i * 5) % 4) && naFrente[i] < 0 && !vermelho[i] && quem != -3 && quem != -2) { // trancado na esquina com quem vem de outra rua: dá ré e deixa o outro sair
+    if (!chase && !cena[i] && !encosta && !parado[i] && esperaVez[i] == 0 && speed[i] < 0.2f && imovel[i] > ajuste.destranca + 0.8f * float((i * 5) % 4) && naFrente[i] < 0 && !vermelho[i] && quem != -3 && quem != -2) { // trancado na esquina com quem vem de outra rua: dá ré e deixa o outro sair
       const bool trancado = (barrado[i] && noQue[i] >= 0 && noQue[i] < 1000) || quem >= 0; if (trancado && vagaLivre(i, x[i] - fx * 1.2f, z[i] - fz * 1.2f, fx, fz)) { recuo[i] = ajuste.recua; ++recuos; seta[i] = 0; continue; }
     }
     if (!chase && re[i] == 0 && t[i] > 4.f && ((barrado[i] && travado[i] > 4.f) || (travado[i] > 12.f && travado[i] < 13.f) || (travado[i] > 21.f && travado[i] < 22.f)) && vagaLivre(i, x[i] - fx * 2.5f, z[i] - fz * 2.5f, fx, fz)) { re[i] = 1.4f; ++res; travado[i] += 1.f; continue; } // o motorista comum também dá ré para abrir espaço
@@ -398,7 +402,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
         travado[i] = 0; cede[i] = vCede[i] = 0; comecarManobra(i); continue;
       }
     }
-    if (esperaVez[i] > 0) { esperaVez[i] -= dt; target = 0; }
+    if (esperaVez[i] > 0) { esperaVez[i] = std::max(0.f, esperaVez[i] - dt); target = 0; } else esperaVez[i] = std::min(0.f, esperaVez[i] + dt); // negativo: não tenta a ré de novo já
     if (encosta && quem != -3) target = std::min(std::max(target, 1.8f), 2.5f);
     if (fis[i] == VOLTANDO) target = std::min(target, 4.f);
     freando[i] = target < speed[i] - 0.8f || (speed[i] < 0.3f && target < 0.3f);

@@ -91,6 +91,8 @@ public:
   /** Vai passar por (px,pz) em menos de `seg` segundos? (pedestre decidindo se atravessa) */
   bool vemCarro(float px, float pz, float seg) const;
   AjusteTransito &ajuste = NPC_CONFIG.transito;
+  /** Velocidade de cruzeiro (m/s) numa pista de `w` m de largura. */
+  float cruzeiro(float w) const { return w >= ajuste.viaRodovia ? ajuste.rodovia : w >= ajuste.viaExpressa ? ajuste.expressa : w >= 10 ? 13.f : w >= 8 ? 11.f : 8.5f; }
   /** Há prédio ou morro entre a câmera em (ax,az) e o ponto (bx,bz)? */
   bool escondido(const Physics &phys, const Terrain &ter, float ax, float az, float bx, float bz) const;
   /** Antes de cada passo da física: solta da faixa quem vai ser atingido por um veículo de `b` (ou por outro carro solto). */
@@ -172,7 +174,7 @@ private:
   std::array<float, N> vCede{};  // m/s de lado: a frente aponta para onde ele desvia
   /** Encaixa na rua mais perto de onde está; a diferença some aos poucos (VOLTANDO). false = sem rua perto. */
   void manobrar(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt, float px, float pz);
-  std::array<float, N> recuo{}, esperaVez{}; // m que faltam da ré para destrancar a esquina · s parado depois dela, para o outro passar
+  std::array<float, N> recuo{}, esperaVez{}; // m que faltam da ré para destrancar a esquina · s parado depois dela, para o outro passar (negativo: s até poder tentar a ré de novo)
   void recuar(Physics &phys, RoadGraph &g, const Terrain &ter, int i, float dt, float px, float pz);
   bool voltarParaFaixa(RoadGraph &g, const Terrain &ter, int i, float dt);
   /** O carro saiu de `antes` e ficou como está: a carroceria entrou (mais) em outro carro, obstáculo ou pessoa? */
