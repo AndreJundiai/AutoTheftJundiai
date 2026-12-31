@@ -167,6 +167,8 @@ function trazerAntigo() {
 async function iniciar() {
   let dados = TOQUE ? await baixarDados() : null;
   const canvas = document.getElementById('canvas');
+  // notebook com duas placas de vídeo: pede a mais forte (é um pedido; quem decide é o navegador). No celular só gastaria bateria.
+  if (!TOQUE) { const abrir = canvas.getContext; canvas.getContext = (tipo, opcoes) => abrir.call(canvas, tipo, { ...opcoes, powerPreference: 'high-performance' }); }
   window.Module = {
     canvas,
     wasmMemory: memoria(),

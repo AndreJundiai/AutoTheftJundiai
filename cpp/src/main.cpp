@@ -707,7 +707,7 @@ int main(int argc, char **argv) {
     if (const int res = qualidade < 2 ? Shadow::RES_CELULAR : qualidade == 3 ? Shadow::RES_ULTRA : Shadow::RES; sombra.res != res) { Shadow::unload(sombra); sombra = {}; Shadow::load(sombra, res); }
     const float ao = qualidade == 3 ? 0.85f : qualidade == 2 && !Plataforma::celular() ? 0.65f : 0.f; // oclusão de ambiente: Alto do PC e Ultra
     if (ao != post.ao) { post.ao = ao; post.w = 0; } // a textura da cena muda de tipo: refeita no próximo quadro
-    Materiais::carregar(arquivo("materiais", ATJ_MISSOES).c_str(), qualidade <= 1, std::strstr(aparelho.placa, "llvmpipe") || std::strstr(aparelho.placa, "SwiftShader") || std::strstr(aparelho.placa, "softpipe")); Cenario::comRamos = qualidade >= 1; // folhas recortadas nas árvores de perto
+    Materiais::carregar(arquivo("materiais", ATJ_MISSOES).c_str(), qualidade <= 1, Aparelho::semPlaca(aparelho)); Cenario::comRamos = qualidade >= 1; // folhas recortadas nas árvores de perto
     post.leve = qualidade == 0; // sem suavização de borda nem granulação
     pets.limite = qualidade == 0 ? 10 : Pets::N;
     limTransito = transito.limite = qualidade == 0 ? 16 : qualidade == 1 ? 26 : 32; // com 38 as ruas perto do jogador travavam; as vagas que sobram são da polícia

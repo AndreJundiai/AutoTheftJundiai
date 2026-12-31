@@ -10,11 +10,13 @@ struct Ficha {
   Tipo tipo = Tipo::PC;
   float memoriaGB = 0;   // 0 = desconhecida (iPhone e Firefox não contam ao navegador)
   int nucleos = 0;       // 0 = desconhecido
-  const char *placa = ""; // GL_RENDERER; no navegador costuma vir escondido
+  const char *placa = ""; // GL_RENDERER; no navegador, o nome verdadeiro quando ele conta
   bool toque = false;     // navegador de celular ou tablet
 };
 /** Lê o aparelho. Chamar depois de abrir a janela (o nome da placa vem do OpenGL). */
 Ficha ler();
+/** O processador desenha tudo (driver de vídeo por software)? Função pura. */
+bool semPlaca(const Ficha &f);
 /** 0 baixo · 1 médio · 2 alto. Função pura (testada em --teste-dados). */
 int qualidadeInicial(const Ficha &f);
 }

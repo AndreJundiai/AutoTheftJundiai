@@ -29,7 +29,7 @@ Escolha na tela de título, em QUALIDADE. Fica gravada. Para forçar uma: `ATJ_Q
 | Mobiliário de rua | versão simples | completo de perto | completo de perto | completo de perto |
 
 Sem escolha no menu vale **AUTO** (`platform/Aparelho`): parte de memória, núcleos e placa de vídeo. PC começa no ALTO (MÉDIO com menos de
-5,5 GB ou vídeo Intel antigo; BAIXO sem placa); celular, no aplicativo ou no navegador, começa no BAIXO (MÉDIO só com placa forte conhecida e mais de 5,5 GB); navegador do computador, no MÉDIO. Se o aparelho
+5,5 GB ou vídeo Intel antigo; BAIXO sem placa); celular começa no BAIXO (no aplicativo, MÉDIO com placa forte conhecida e mais de 5,5 GB; no navegador, sempre BAIXO); navegador do computador, no MÉDIO (BAIXO sem placa). Se o aparelho
 não der conta, `core/Ritmo` baixa a resolução, a sombra e a distância sozinho e, no AUTO, por fim a qualidade. A troca vale na hora, pela pausa.
 
 ## Medidas (2026-12-22)
