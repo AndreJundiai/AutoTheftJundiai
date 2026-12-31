@@ -1764,3 +1764,25 @@ Testes novos: `relar correndo`, `leva o carro do dono`, `leva a moto do dono` (b
 - **Fila atrás da viatura parada:** quem vem atrás agora a contorna, como a um carro estacionado. Maior parada na semente do teste: 103, 113 e 81 s (com 1, 20 e 50 pessoas) antes; agora os três passam. Em mais 12 corridas (6 sementes com 20 e 6 com 50), de 24 a 60 s. Limite de 80 s mantido.
 - **Testes ajustados, sem mudar limites:** o robô de `roteiro_mapa_real` entra pela porta mais perto (a rua da partida é de mão única, e a do motorista ficou do outro lado; o jogo aceita as duas); `bairro_objetos` escolhe um trecho de pista vazio (o caixote chutado caía sobre o cone do caso anterior). Novo caso em `--teste-dados`: carro respeita a mão única e quem anda a pé não.
 - **Foto:** `logs/coletados/rodada93-mao-unica.jpg`.
+
+## Rodada 94 — 2026-12-31 — Listas do inspetor: ruas, ladeiras, passageiros, moto e Serra
+
+Medido com `cpp/inspetor.sh cidade` (81 a 82 km de ruas varridas por rodada), antes e depois:
+
+| Item | Antes | Depois |
+|---|---|---|
+| Rua fechada por parede | 5 lugares | 0 |
+| Ladeira acima de 35% | 5 ruas | 0 |
+| Ponto do Guia sem rua perto | 1 (Serra do Japi) | 0 |
+| Pessoa presa na calçada | 14 | 16 (sem melhora) |
+
+- **Parede na rua:** a rua que passa embaixo de prédio é cortada 6 m antes da parede (`RecuoRua::cortar`), então ninguém traça caminho até lá; casa com menos de 260 m² plantada no meio da rua, sem jeito de recuar, sai. Cobertura de posto que passa sobre a rua não põe mais bomba nem pilar na pista.
+- **Ladeiras:** os degraus do relevo aberto acima de 22% são suavizados na carga (`amaciar` em `Terrain.cpp`); fora deles, o relevo não muda.
+- **Passageiros:** 4 em cada 10 carros comuns levam alguém no banco ao lado; se o carro é tomado, a pessoa sai pela porta dela.
+- **Moto caída:** deitada, as rodas não tocam o chão e ela era desenhada afundada na calçada; agora a altura sai do quadro. O inspetor ainda acusa 1 "moto abaixo do chão" (mede o centro da moto em pé); na foto do tombo ela está inteira sobre o piso.
+- **Serra do Japi:** a estrada existia no mapa, com 6 m, e o jogo só aceitava ruas de 6,5 m; a estrada rural agora vale quando não há rua a menos de 200 m.
+- **Bichos:** cachorros, gatos e pássaros não ficam mais na beira de vias de 11,5 m ou mais.
+- **Tentado e desfeito:** recuar as casas até sobrar 1,3 m de calçada. Continuaram 15 pontos presos e apareceu 1 rua fechada.
+- **Testes:** 21 de 21 (missões 1 a 16, mapa real, shoppings, hospital, casas, corrida, trabalhos, batidas, tombos, NPCs). As missões 17 a 50 e a viagem ficaram para o GitHub.
+- **Não medido:** quadros por segundo em aparelho de verdade.
+- **Foto:** `logs/coletados/rodada94-passageiros-moto.jpg`.

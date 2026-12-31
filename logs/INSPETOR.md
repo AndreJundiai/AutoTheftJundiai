@@ -1,18 +1,17 @@
 # Inspetor da cidade: o que melhorar e o que acrescentar
 
 Atualizado a cada rodada de `cpp/inspetor.sh` (pedido do dono). Tirar o que foi resolvido; pôr o que apareceu.
-Última rodada: 2026-12-31.
+Última rodada: 2026-12-31 (Rodada 94).
 
 ## O que precisa melhorar
-1. Parede na rua em 5 lugares: duas ruas dentro do JundiAQUI Shopping, uma perto do Míni Shopping, uma perto da Estação e a Rua Bartolomeu B. da Silva.
-2. Calçadas com muro, poste ou objeto barrando a passagem (14 pontos; parte é falha do robô).
-3. Ladeiras acima de 35%: Bartolomeu Lourenço (50%), Nove de Julho e Francisco Pereira Carlos Neto (41%), Fortunato Milane (39%), Vitorio Menon (38%).
-4. Carros que se encostam em cruzamento cheio; moto meio enterrada depois de cair.
+1. Calçadas com muro, poste ou objeto barrando a passagem (16 pontos; parte é falha do robô). Recuar as casas não resolveu.
+2. Carros que se encostam em cruzamento cheio (5 lugares) e carro do trânsito que raspa em parede (7 lugares, 10 s ao todo).
+3. Rampa de entrada de loja que avança sobre o asfalto (vista em foto, na Rua Barão de Jundiaí).
+4. Carro do trânsito desenhado acima do chão num ponto da Rua Professor Dario de Queiroz.
 
 ## O que precisa acrescentar
-1. Passageiros visíveis nos carros.
-2. Rua ou estrada na Serra do Japi, perto do ponto do Guia.
-3. Cachorros longe da beira da rodovia.
+1. Estradas de terra: o mapa tem essa classe de via e o jogo ainda não a desenha.
 
 ## Resolvido
+- 2026-12-31 (Rodada 94): ruas fechadas por parede, ladeiras acima de 35%, passageiros visíveis, moto caída no piso, estrada na Serra do Japi, bichos longe da rodovia.
 - 2026-12-31 (Rodada 93): mão única real, polícia mais rápida na rodovia e fila atrás da viatura parada.
