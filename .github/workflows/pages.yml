@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -18,6 +19,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Com o Pages em "Deploy from a branch", cada push troca o jogo pelos arquivos do repositório até a montagem acabar
+  # (~20 min fora do ar). Este trabalho recoloca a última versão boa assim que essa troca termina.
+  manter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    continue-on-error: true
+    environment:
+      name: github-pages
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: repos/${{ github.repository }}
+    steps:
+      - name: Esperar a troca feita pelo GitHub
+        run: |
+          for i in $(seq 1 30); do
+            s=$(gh api "$R/actions/runs?head_sha=$GITHUB_SHA&per_page=30" --jq '[.workflow_runs[]|select(.name=="pages build and deployment")][0].status // "nenhuma"')
+            echo "$s"; [ "$s" = completed ] && break
+            [ "$s" = nenhuma ] && [ "$i" -ge 6 ] && break
+            sleep 6
+          done
+      - name: Baixar a última versão boa
+        run: |
+          for id in $(gh api "$R/actions/workflows/pages.yml/runs?status=success&per_page=10" --jq '.workflow_runs[].id'); do
+            a=$(gh api "$R/actions/runs/$id/artifacts" --jq '[.artifacts[]|select(.name=="github-pages" and (.expired|not))][0].id // empty')
+            [ -n "$a" ] && break
+          done
+          [ -n "$a" ] || { echo "nenhuma versão guardada"; exit 1; }
+          gh api "$R/actions/artifacts/$a/zip" > site.zip && unzip -q site.zip && ls -la artifact.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-anterior
+          path: artifact.tar
+          retention-days: 1
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: site-anterior
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -44,9 +82,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          retention-days: 60 # o trabalho "manter" recoloca esta versão no próximo push
 
   deploy:
-    needs: build
+    needs: [build, manter]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
