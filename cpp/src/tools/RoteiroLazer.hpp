@@ -1,4 +1,5 @@
 #pragma once
+#include "game/LagoVivo.hpp"
 #include "game/Lazer.hpp"
 #include "game/Player.hpp"
 #include "map/Streamer.hpp"
@@ -10,7 +11,7 @@
  * do lago de verdade, pesca com os mesmos comandos do jogador, deixa um peixe escapar e confere pagamento, limite do dia e jogo salvo. Fotos: lazer-*.png.
  */
 struct RoteiroLazer {
-  bool ligado = false, fim = false, pronta = false; char foto[32] = "";
+  const LagoVivo *vivo = nullptr; bool ligado = false, fim = false, pronta = false; char foto[32] = "";
   template <class Lugar> void quadro(float dt, float simT, FrameInput &in, float &din, Player &pl, Lazer &l, const Streamer &m, Lugar &&lugar) {
     if (simT < 3.f || fim || pronta) return; in = FrameInput{}; t += dt; const auto vai = [&] { ++passo; t = 0; }; const auto fotoDe = [&](const char *n) { std::snprintf(foto, sizeof foto, "lazer-%s.png", n); pronta = true; };
     const auto ok = [&](bool v, const char *n) { std::printf("lazer: %-60s %s\n", n, v ? "ok" : "FALHOU"); std::fflush(stdout); falhas += !v; }; const auto por = [&](float x, float z) { pl.teleport(JPH::RVec3(x, m.height(x, z) + 0.3f, z)); };
@@ -35,7 +36,7 @@ struct RoteiroLazer {
     case 11: if (t < 1.f) break; l.pagos = l.peixesDia; din0 = din; in.pressE = true; vai(); break;
     case 12: if (l.fase != antes) { antes = l.fase; t0 = 0; } else t0 += dt; if (l.fase == Lazer::LANCA && t0 > 0.6f) in.pressE = true; if (l.fase == Lazer::FISGA && t0 > 0.3f) in.pressE = true; if (l.fase == Lazer::BRIGA) { puxa = puxa ? l.tensao < 0.72f : l.tensao < 0.35f; in.fwd = puxa ? -1.f : 0.f; }
       if (l.fase == Lazer::PEIXE && t0 > 0.4f && l.peixes > n0 + 1) { ok(din == din0, "depois do limite do dia não paga"); vai(); } break;
-    case 13: in.pressE = t < dt * 1.5f; if (t > 1.f) in.fwd = 1.f; if (!l.ocupado()) { ok(true, "andar para a frente guarda a vara"); vai(); } break;
+    case 13: in.pressE = t < dt * 1.5f; if (t > 1.f) in.fwd = 1.f; if (!l.ocupado()) { ok(true, "andar para a frente guarda a vara"); ok(vivo && vivo->pronto(), "o lago tem píer, barcos e gente"); vai(); } break;
     default: { const std::string s = l.salvo(); Lazer n; n.abrirSalvo("1:2:3;0:0:-1;" + s); ok(n.salvo() == s && s.find(' ') == std::string::npos && s.size() < 90, "recordes voltam do jogo salvo"); Lazer q; q.abrirSalvo("|x:1"); ok(q.salvo().empty(), "jogo salvo estragado começa do zero"); fim = true; } }
   }
   int resumo() const { std::printf("%s\n", !fim || falhas ? "REPROVADO" : "APROVADO"); return !fim || falhas; }

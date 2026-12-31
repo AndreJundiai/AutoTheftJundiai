@@ -444,6 +444,7 @@ void Multidao::posarBracos(int p, bool anda, float fase, int id) {
     {true, true, {{-0.30f, -0.76f, 0.58f}, {0.42f, 0.42f, 0.80f}}, {{0.30f, -0.76f, 0.58f}, {-0.42f, 0.42f, 0.80f}}},   // palmas
     {true, true, {{-0.16f, -0.93f, 0.34f}, {-0.10f, -0.12f, 0.98f}}, {{0.16f, -0.93f, 0.34f}, {0.10f, -0.12f, 0.98f}}}, // teclado
     {true, true, {{-0.26f, -0.88f, 0.40f}, {0.02f, 0.10f, 0.99f}}, {{0.26f, -0.88f, 0.40f}, {-0.02f, 0.10f, 0.99f}}},   // baquetas
+    {true, true, {{-0.16f, -0.86f, 0.40f}, {0.10f, -0.42f, 0.90f}}, {{0.16f, -0.86f, 0.40f}, {-0.10f, -0.42f, 0.90f}}},   // remos
   };
   const Jeito &j = J[p];
   Vector3 bD = j.D.baixo, bE = j.E.baixo, cD = j.D.cima, cE = j.E.cima;
@@ -454,6 +455,7 @@ void Multidao::posarBracos(int p, bool anda, float fase, int id) {
   else if (p == PALMAS) { const float s = 0.24f * (0.5f + 0.5f * std::sin(relogio * 8.8f)); bD.x += s; bE.x -= s; }
   else if (p == TECLAS) { bD.y += std::sin(t * 7.f) * 0.07f; bE.y += std::sin(t * 5.3f + 1.f) * 0.07f; bD.x += std::sin(t * 0.9f) * 0.16f; bE.x += std::sin(t * 0.7f) * 0.12f; }
   else if (p == BAQUETAS) { bD.y += 0.35f * std::fabs(std::sin(relogio * 8.8f)); bE.y += 0.35f * std::fabs(std::sin(relogio * 4.4f)); bD.x += 0.2f * std::sin(relogio * 2.2f); }
+  else if (p == REMAR) { cD.z = cE.z = 0.18f + 0.52f * remada; cD.x -= 0.10f * (1.f - remada); cE.x += 0.10f * (1.f - remada); }
   else if (p == APOIO) bD.z += passo * 0.22f;
   else if (p == PESO || p == PESOS) { cD.z += passo * 0.10f; bD.z += passo * 0.10f; cE.z -= passo * 0.10f; bE.z -= passo * 0.10f; }
   if (j.d) { constexpr Vector3 R{-0.70710678f, -0.70710678f, 0}; rot[MAO_D - 2] = QuaternionFromVector3ToVector3(R, Vector3Normalize(cD)); rot[MAO_D - 1] = rot[MAO_D] = QuaternionFromVector3ToVector3(R, Vector3Normalize(bD)); }

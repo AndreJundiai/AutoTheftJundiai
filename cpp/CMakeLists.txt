@@ -184,6 +184,7 @@ set(ATJ_SRC
   src/world/Parques.cpp
   src/game/ParqueVivo.cpp
   src/game/EmporioVivo.cpp
+  src/game/LagoVivo.cpp
   src/game/Socorro.cpp
   src/game/Fofoca.cpp
   src/game/Moradores.cpp
