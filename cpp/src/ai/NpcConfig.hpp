@@ -148,6 +148,7 @@ struct NpcConfig {
   float somePerto = 14.f, someSempre = 90.f; // m: atrás da câmera pode sumir daqui em diante; à frente, só além de `someSempre`
   float sustoSeguido = 4.f;                 // s: assustado de novo logo depois de se acalmar, foge pelo menos isto (não fica trocando de ideia)
   float folgaCarro = 0.38f, contorna = 1.3f; // m de folga ao contornar um carro parado; m/s de lado
+  float cansaCercada = 7.f; // s cercada por carros até sair andando reto para a calçada
   float tPassagem = 1.4f, vPassagem = 1.5f; // s e m/s do passo de lado de quem dá passagem a um carro
   float paredeDe = 0.6f;                    // m: parede ou poste à frente que a malha não conhece
   float simplesDe = 45.f;                   // m: daqui em diante anda sem o desvio fino dos outros

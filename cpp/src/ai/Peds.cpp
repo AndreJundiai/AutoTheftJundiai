@@ -67,7 +67,7 @@ bool Peds::spawn(int i, RoadGraph &g, const Terrain &ter, float px, float pz, Ve
     guiado[i] = false; varFixa[i] = -1; act[i] = true; state[i] = ANDANDO; edge[i] = e; dir[i] = frand() < 0.5f ? 1 : -1; side[i] = frand() < 0.5f ? 1 : -1;
     t[i] = dir[i] > 0 ? tt : g.edges[std::size_t(e)].len - tt; corredor[i] = frand() < 0.10f; speed[i] = corredor[i] ? 2.5f + frand() * 0.5f : NPC_CONFIG.andaMin + frand() * NPC_CONFIG.andaVar; phase[i] = frand() * 6;
     shirt[i] = int(frand() * 6) % 6; pants[i] = int(frand() * 4) % 4; timer[i] = 0; nascer(i); levanta[i] = false; simples[i] = novaFuga[i] = false; acum[i] = frand() * 0.5f; medo[i] = semSair[i] = 0; refX[i] = 1e9f; pulo[i] = tropeco[i] = esquivaCD[i] = 0; fora[i] = false; socorrido[i] = naMaca[i] = false;
-    ag[i] = -1; ladoCarro[i] = tLado[i] = tParede[i] = desvio[i] = tBloq[i] = tPasso[i] = 0; calma[i] = 99;
+    ag[i] = -1; ladoCarro[i] = tLado[i] = tParede[i] = desvio[i] = tBloq[i] = tPasso[i] = cercada[i] = 0; calX[i] = NAN; calma[i] = 99;
     x[i] = sx; z[i] = sz; { const RoadGraph::Edge &E = g.edges[std::size_t(e)]; yaw[i] = std::atan2(g.nodes[E.b].x - g.nodes[E.a].x, g.nodes[E.b].z - g.nodes[E.a].z) + (dir[i] > 0 ? 0.f : PI); } piso[i] = pisoAlvo[i] = 0.26f; tipo[i] = -1;
     if (acessorios) acessorios->esquecer(i);
     if (tipos) { // gari, carteiro, estudante…: conforme a hora e quem já está na rua
@@ -674,11 +674,12 @@ void Peds::updateFora(int i, const RoadGraph &g, const Terrain &ter, float dt) {
         if (melhor > 1e8f && podeSumir(i)) { largar(i); return; } // cercada e fora de vista
       }
     }
+    if (!std::isnan(calX[i])) { p[0] = calX[i]; p[2] = calZ[i]; } // a faixa também é da malha: sem isto ela "chegava" no meio da rua
     const float dx = p[0] - x[i], dz = p[2] - z[i], d = std::sqrt(dx * dx + dz * dz), v = 2.6f, k = std::min(1.f, v * dt / (d + 1e-3f));
     x[i] += dx * k; z[i] += dz * k;
     if (d > 0.05f) yaw[i] += std::remainder(std::atan2(dx, dz) - yaw[i], 2 * PI) * std::min(1.f, dt * 8.f);
     passo(i, dt, v);
-    if (d < 0.12f) { fora[i] = false; if (state[i] != FUGINDO || timer[i] <= 0) state[i] = ANDANDO; return; } // o laço o põe de volta na malha
+    if (d < 0.12f) { fora[i] = false; calX[i] = NAN; if (state[i] != FUGINDO || timer[i] <= 0) state[i] = ANDANDO; return; } // o laço o põe de volta na malha
   }
   if ((quadro + std::uint32_t(i)) % 4u == 0) pisoAlvo[i] = g.elevacaoRodas(ter, x[i], z[i]);
   piso[i] += (pisoAlvo[i] - piso[i]) * std::min(1.f, dt * 12.f); y[i] = ter.height(x[i], z[i]) + piso[i];
@@ -844,6 +845,7 @@ void Peds::semCalcada(int i) {
 void Peds::contornar(int i, float dt, float ax, float az, const RoadGraph &g) {
   const NpcConfig &C = NPC_CONFIG; const bool passagem = tPasso[i] > 0 && state[i] == ANDANDO, anda = !passagem && state[i] != PARADO && !(state[i] == BRIGANDO && lento[i]);
   tLado[i] -= dt; tParede[i] -= dt; if (state[i] != FUGINDO) calma[i] += dt;
+  cercada[i] = std::max(0.f, cercada[i] - 0.1f * dt);
   if (passagem) { // dando passagem
     tPasso[i] -= dt; const float m = C.vPassagem * dt;
     if (nav->levar(ag[i], ax + passoX[i] * m, az + passoZ[i] * m) < m * 0.3f) { passoX[i] = -passoX[i]; passoZ[i] = -passoZ[i]; tPasso[i] -= 0.1f; } // fim da passagem deste lado: vai para o outro
@@ -882,6 +884,9 @@ void Peds::contornar(int i, float dt, float ax, float az, const RoadGraph &g) {
   if (barra) { // o carro fecha a passagem e não há por onde contornar: espera parado, sem entrar nele
     nav->levar(ag[i], ax, az); const dtCrowdAgent *q = nav->crowd->getAgent(ag[i]); x[i] = q->npos[0]; z[i] = q->npos[2];
     if (leve && !passagem && !guiado[i] && (state[i] == ANDANDO || state[i] == FUGINDO)) { dir[i] = -dir[i]; tLado[i] = 0; mirar(i, g); return; } // objeto caído fecha a calçada estreita: volta por onde veio, em vez de esperar
+    if (!guiado[i] && (cercada[i] += passagem ? 2.f * dt : state[i] == ANDANDO ? 2.f : 0.f) > C.cansaCercada && transito && irParaCalcada(i, g)) { // cercada pelos carros e eles parados por causa dela: sai andando reto entre eles até a calçada
+      return;
+    }
     if (passagem) { passoX[i] = -passoX[i]; passoZ[i] = -passoZ[i]; tPasso[i] -= 0.1f; return; } // há outro carro deste lado
     if (state[i] == ANDANDO && !guiado[i]) { parar(i, Multidao::ESPERA, 2.f, std::atan2(alvoX[i] - x[i], alvoZ[i] - z[i]), true); timer[i] = 2.f + float(i % 5) * 0.3f; semSair[i] += 1.3f; } // na segunda ou terceira vez, a rota é refeita
     return;
@@ -907,9 +912,20 @@ void Peds::contornar(int i, float dt, float ax, float az, const RoadGraph &g) {
   const dtCrowdAgent *q = nav->crowd->getAgent(ag[i]); x[i] = q->npos[0]; z[i] = q->npos[2];
 }
 
+/** Quem os carros cercaram anda reto até a calçada da rua, se não houver parede no caminho. */
+bool Peds::irParaCalcada(int i, const RoadGraph &g) {
+  float rua, cx, cz; cercada[i] = 0;
+  if (!g.naCalcada(x[i], z[i], 25.f, cx, cz, rua)) return false;
+  const auto limpo = [&](float h, float ax, float az, float bx, float bz) { return Percepcao::livre(*fisica, {ax, y[i] + h, az}, {bx, y[i] + h, bz}); };
+  const float dx = cx - x[i], dz = cz - z[i], L = std::sqrt(dx * dx + dz * dz) + 1e-3f, lx = -dz / L * 0.3f, lz = dx / L * 0.3f;
+  if (fisica) for (const float h : {0.5f, 0.9f, 1.3f}) for (const float s : {-1.f, 0.f, 1.f}) if (!limpo(h, x[i] + lx * s, z[i] + lz * s, cx + lx * s, cz + lz * s)) return false; // largura dos ombros, três alturas
+  sairDaMalha(i); fora[i] = true; pulo[i] = 0; timer[i] = 0; state[i] = ANDANDO; calX[i] = cx; calZ[i] = cz; return true;
+}
+
 void Peds::darPassagem(const RoadGraph &g, float px, float pz, float raio, float fx, float fz) {
   for (int i = 0; i < N; ++i) {
     if (!act[i] || fora[i] || (state[i] != ANDANDO && (guiado[i] || state[i] != PARADO)) || std::hypot(x[i] - px, z[i] - pz) > raio) continue;
+    if (!guiado[i] && (cercada[i] += 3.f) > NPC_CONFIG.cansaCercada && irParaCalcada(i, g)) continue; // já pediram passagem e ela não achou para onde ir: anda reto até a calçada
     const float b = (z[i] - pz) * fx - (x[i] - px) * fz, s = b >= 0 ? 1.f : -1.f; tPasso[i] = NPC_CONFIG.tPassagem; passoX[i] = -fz * s; passoZ[i] = fx * s; // passo de lado, para fora da frente do carro
     tLado[i] = 0; if (guiado[i]) { ladoCarro[i] = -ladoCarro[i]; continue; } // morador da história: só o passo de lado, o rumo é dele
     state[i] = ANDANDO; timer[i] = 0; dir[i] = -dir[i]; ritmo(i, speed[i]); mirar(i, g);

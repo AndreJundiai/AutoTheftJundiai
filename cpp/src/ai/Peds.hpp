@@ -145,6 +145,7 @@ public:
   int variante(int i) const { return varFixa[std::size_t(i)] >= 0 ? varFixa[std::size_t(i)] : shirt[std::size_t(i)] * 4 + pants[std::size_t(i)] + i * 7; }
   /** Quantos agentes do Detour têm dono (teste: o resto é fantasma). */
   /** Um carro espera há tempo demais: quem está em volta deste ponto muda de rumo e sai dali. */
+  bool irParaCalcada(int i, const RoadGraph &g);
   void darPassagem(const RoadGraph &g, float px, float pz, float raio, float fx, float fz);
   /** Rota que i está seguindo: pontos no chão (modo de depuração). Devolve quantos. */
   int rota(int i, Vector3 *pontos, int max) const;
@@ -177,7 +178,7 @@ private:
   bool contatoTransito(int i, const Terrain &ter, Wanted &w, EventBus<> &bus);
   /** O carro (dirX, dirZ; meias medidas) a `v` m/s encostou em i. */
   bool bater(int i, float v, float frente, float lado, float cx, float cz, float meioL, float meioW, bool jogador, const Terrain &ter, Wanted &w, EventBus<> &bus);
-  std::array<float, N> ladoCarro{}, tLado{}, tParede{}, desvio{}, vMax{}, calma{}, tBloq{}, tPasso{}, passoX{}, passoZ{};
+  std::array<float, N> ladoCarro{}, tLado{}, tParede{}, desvio{}, vMax{}, calma{}, tBloq{}, tPasso{}, passoX{}, passoZ{}, cercada{}, calX{}, calZ{}; // calX, calZ: calçada para onde vai quem os carros cercaram (NAN: nenhuma) · cercada: há quanto tempo os carros não a deixam passar
   void nascer(int i) { vida[std::size_t(i)] = 100.f; morto[std::size_t(i)] = false; }
   /** Tira vida; morador da história nunca passa de desmaiado. true = morreu. */
   bool ferir(int i, float dano) { const auto k = std::size_t(i); vida[k] = std::max(guiado[k] ? 5.f : 0.f, vida[k] - dano); if (vida[k] > 0 || morto[k]) return false; morto[k] = true; ++mortes; return true; }
