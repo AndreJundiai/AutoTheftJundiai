@@ -58,6 +58,8 @@ private:
   void sentar(Physics &phys, Player &pl, float k); // k: 0 em pé na porta .. 1 sentado
   bool livre(Physics &phys, const Vehicle &v, Vector3 p) const;
 public:
+  /** O veículo em que o E faria o jogador entrar agora (o de porta mais perto, dentro de `raioPorta`), ou nullptr. O aviso da tela e a entrada usam a mesma conta. */
+  Vehicle *alvo(Physics &phys, Vector3 p, Vehicle *const *cars, int nCars, float *lado = nullptr) const;
   /** Distância (m) do jogador até a porta mais perto (esquerda ou direita) do carro. */
   static float distPorta(Physics &phys, const Vehicle &v, Vector3 p, float *lado = nullptr);
 };

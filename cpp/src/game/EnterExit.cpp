@@ -115,19 +115,23 @@ void EnterExit::ejetar(Physics &phys, Player &pl, EventBus<> &bus) {
   bus.push({Ev::SaiuDoCarro, 1.f}); // 1 = jogado
 }
 
+Vehicle *EnterExit::alvo(Physics &phys, Vector3 p, Vehicle *const *cars, int nCars, float *lado) const {
+  Vehicle *best = nullptr; float bd = tune.raioPorta;
+  for (int i = 0; i < nCars; ++i) {
+    float l = 1; const float d = distPorta(phys, *cars[i], p, &l); // as duas portas da frente (o relevo não conta)
+    if (d < bd) { bd = d; best = cars[i]; if (lado) *lado = l; }
+  }
+  return best;
+}
+
 void EnterExit::update(Physics &phys, Player &pl, Vehicle *const *cars, int nCars, bool pressE, float dt, EventBus<> &bus) {
   switch (estado) {
   case Estado::VOANDO: case Estado::CARONA: return;
   case Estado::APE: {
     if (!pressE) return;
     // carro mais perto da porta do motorista
-    Vehicle *best = nullptr; float bd = tune.raioPorta;
-    const Vector3 p = pl.position();
-    float bl = 1;
-    for (int i = 0; i < nCars; ++i) {
-      float lado; const float d = distPorta(phys, *cars[i], p, &lado); // as duas portas da frente (o relevo não conta)
-      if (d < bd) { bd = d; best = cars[i]; bl = lado; }
-    }
+    const Vector3 p = pl.position(); float bl = 1;
+    Vehicle *best = alvo(phys, p, cars, nCars, &bl);
     if (!best) break;
     if (std::fabs(best->speed(phys)) > tune.velMaxEntrar) { bus.push({Ev::EntradaRecusada, best->speed(phys)}); break; }
     carro = best; estado = Estado::ENTRANDO; t = 0; best->erguer(phys);

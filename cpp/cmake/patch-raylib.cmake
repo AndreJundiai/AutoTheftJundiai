@@ -74,3 +74,27 @@ if(NOT novo STREQUAL txt)
   message(STATUS "raylib: quadro no ritmo do requestAnimationFrame (patch aplicado)")
 endif()
 
+
+# Tecla rápida: apertou e soltou entre dois quadros (computador lento, aba pesada). IsKeyPressed só comparava o estado dos dois
+# quadros e perdia o aperto; a fila de teclas do próprio raylib guarda. É o mesmo cuidado que o toque e o clique já têm acima.
+set(arq "src/rcore.c")
+file(READ "${arq}" txt)
+if(NOT txt MATCHES "ATJ: tecla rápida")
+  string(REPLACE
+"        if ((CORE.Input.Keyboard.previousKeyState[key] == 0) && (CORE.Input.Keyboard.currentKeyState[key] == 1)) pressed = true;
+    }
+
+    return pressed;"
+"        if ((CORE.Input.Keyboard.previousKeyState[key] == 0) && (CORE.Input.Keyboard.currentKeyState[key] == 1)) pressed = true;
+        // ATJ: tecla rápida
+        if ((CORE.Input.Keyboard.previousKeyState[key] == 0) && (CORE.Input.Keyboard.currentKeyState[key] == 0))
+            for (int i = 0; i < CORE.Input.Keyboard.keyPressedQueueCount; i++) if (CORE.Input.Keyboard.keyPressedQueue[i] == key) pressed = true;
+    }
+
+    return pressed;" novo "${txt}")
+  if(novo STREQUAL txt)
+    message(FATAL_ERROR "raylib: o patch da tecla rápida não achou o trecho")
+  endif()
+  file(WRITE "${arq}" "${novo}")
+  message(STATUS "raylib: tecla rápida não se perde (patch aplicado)")
+endif()

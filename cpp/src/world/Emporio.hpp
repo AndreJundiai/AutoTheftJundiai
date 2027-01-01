@@ -82,7 +82,9 @@ public:
   bool pronto() const { return pose.ok && fora.meshCount > 0; }
   const DomPose &onde() const { return pose; }
   /** Pontos de jogo no mundo: caixa (onde se paga), porta e onde o André começa (com o giro da câmera). */
-  void caixa(float &x, float &z) const { pose.mundo(7.4f, -6.7f, x, z); }
+  static constexpr int CAIXAS_ABERTOS = 3; // dos 6, os que têm atendente (game/EmporioVivo)
+  /** Onde o cliente fica para pagar no caixa `k`: do lado de fora da esteira, com o pé no chão livre. */
+  void caixa(float &x, float &z, int k = 0) const { pose.mundo(7.05f + 4.2f * float(k), -6.7f, x, z); }
   void porta(float &x, float &z) const { pose.mundo(0, 2.5f, x, z); }
   void inicio(float &x, float &z) const { pose.mundo(-2, DomCfg::SET - 9.5f, x, z); }
   /** Pracinha (à esquerda da entrada) e mesas da frente (à direita), em metros locais. */

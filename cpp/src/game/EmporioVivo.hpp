@@ -29,7 +29,7 @@ public:
   int carros() const { return nCarros; }
   enum Objeto : int { NADA, CESTA, SACOLA, PAO, AVENTAL, N_OBJ };
 private:
-  static constexpr int MAX_CARROS = 26, MAX_CLI = 16, PONTOS = 15, FIXOS = 18, CAIXAS = 3;
+  static constexpr int MAX_CARROS = 26, MAX_CLI = 16, PONTOS = 15, FIXOS = 18, CAIXAS = Emporio::CAIXAS_ABERTOS;
   /** Parada do roteiro: chega em (x,z) e faz `gesto` por `t` segundos virado para `rumo` (local). */
   struct Parada { float x, z, t = 0, rumo = 0; int gesto = 0; };
   struct Cliente { std::array<Parada, PONTOS> p{}; std::array<float, PONTOS + 1> quando{}; int n = 0, tipo = 0, pegaCesta = 0, paga = 0; float v = 1.2f, folga = 0; };

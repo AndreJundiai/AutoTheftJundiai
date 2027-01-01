@@ -76,8 +76,8 @@ public:
   /** O jogador ficou dias internado: missão com prazo volta ao último ponto; as outras esperam. */
   void diasPassaram(EventBus<> &bus) { if (iniciada && !fim && pausa <= 0 && cur.prazo > 0) falhar("o prazo passou enquanto você estava internado", bus); }
   /** Ponto de jogo com nome (ex.: "caixa", "dom", "casa") que o roteiro usa como `lugar`. */
-  void definirPonto(const char *id, float x, float z);
-  struct Ponto { std::string id; float x, z; };
+  void definirPonto(const char *id, float x, float z, bool irmao = false);
+  struct Ponto { std::string id; float x, z; bool irmao = false; }; // irmao: outro caixa da mesma loja, onde também se paga
   /** Personagem da história (tabela `personagens` do roteiro): nome no diálogo e modelo 3D. */
   struct Personagem { std::string id, nome, modelo; };
   const std::vector<Personagem> &personagens() const { return elenco; }
@@ -142,6 +142,8 @@ public:
   // ---- para o HUD ----
   const char *titulo() const;
   const char *objetivo() const { return objBuf; }
+  /** "[E] Pagar…" quando o E de agora é da missão (nullptr = não é): vai para o aviso no meio da tela e passa na frente das outras ações. */
+  const char *dica() const { return acao_ ? objBuf : nullptr; }
   const char *ligacaoDe() const { return ligDe.c_str(); }
   const char *ligacaoTexto() const { return ligTx.c_str(); }
   float ligacaoT = 0;              // segundos restantes da caixa de ligação
@@ -252,7 +254,7 @@ private:
   int nMissoes = 0, mi = 0, si = 0;
   Etapa cur;
   std::string tit, ligDe, ligTx, falha;
-  char objBuf[192] = "";
+  char objBuf[192] = ""; bool acao_ = false;
   float t = 0, hold = 0, dano = 0, pausa = 0;
   int ponto = 0, corridas0 = 0;
   float telaFinalT = 0; bool fim = false, iniciada = false, falhou = false, concluir = false;

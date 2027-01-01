@@ -4,6 +4,7 @@
 #include "raylib.h"
 #include "game/Guia.hpp"
 #include "game/PlacesIndex.hpp"
+#include "render/Hud.hpp"
 #include "render/Multidao.hpp"
 #include <algorithm>
 #include <cmath>
@@ -136,9 +137,9 @@ bool Missions::destino(float &x, float &z) const {
   return !cur.lugares.empty() && pos(cur.lugares[0], x, z);
 }
 
-void Missions::definirPonto(const char *id, float x, float z) {
+void Missions::definirPonto(const char *id, float x, float z, bool irmao) {
   for (Ponto &p : pontos) if (p.id == id) { p.x = x; p.z = z; return; }
-  pontos.push_back({id, x, z});
+  pontos.push_back({id, x, z, irmao});
 }
 
 // id do roteiro → índice no Guia, ou −100−k para os pontos de jogo (caixa, dom, casa)
@@ -484,7 +485,7 @@ void Missions::atualizarTroca(const MissionCtx &c, MissionCmd &cmd, float dt, Ev
 }
 
 void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<> &bus) {
-  if (!L) return;
+  acao_ = false; if (!L) return;
   if (dinheiroPendente != 0) { cmd.dinheiro += dinheiroPendente; ganho += dinheiroPendente; dinheiroPendente = 0; } // jogo.dinheiro (o prêmio da última missão chega já com a história acabada)
   if (fim) { telaFinalT = std::max(0.f, telaFinalT - dt); return; }
   tempoTotal += dt;
@@ -520,7 +521,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
   case IR: {
     if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "%s (localizando o lugar no mapa...)", cur.texto.c_str()); t -= dt; break; }
     const float d = std::hypot(x - c.px, z - c.pz);
-    if (cur.aPe && c.dirigindo) { std::snprintf(objBuf, sizeof objBuf, "Saia do carro: esta parte é A PÉ · %.0f m%s", d, tempo); break; }
+    if (cur.aPe && c.dirigindo) { std::snprintf(objBuf, sizeof objBuf, "Saia do veículo: esta parte é A PÉ · %.0f m%s", d, tempo); break; }
     if (cur.carga > 0) std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m · carga %d%%%s", cur.texto.c_str(), d, int(100 - std::min(100.f, dano * 100.f / cur.carga)), tempo);
     else std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m%s", cur.texto.c_str(), d, tempo);
     if (cur.carga > 0 && dano >= cur.carga) { falhar("A carga quebrou", bus); break; }
@@ -557,25 +558,27 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     break;
   case COMPRAR: { // entrar na loja a pé, ir ao caixa e apertar E para pagar
     if (!destino(x, z)) { std::snprintf(objBuf, sizeof objBuf, "%s", cur.texto.c_str()); break; }
-    const float d = std::hypot(x - c.px, z - c.pz);
-    if (c.dirigindo) { std::snprintf(objBuf, sizeof objBuf, "Saia do carro e entre na loja · %.0f m", d); break; }
+    float d = std::hypot(x - c.px, z - c.pz);
+    if (pegou || cur.pega.empty()) for (const Ponto &p : pontos) if (const float q = std::hypot(p.x - c.px, p.z - c.pz); p.irmao && q < d) { d = q; x = p.x; z = p.z; } // vale qualquer caixa com atendente
+    if (c.dirigindo) { std::snprintf(objBuf, sizeof objBuf, "Saia do veículo e entre na loja · %.0f m", d); break; }
     if (pagando > 0) { // o caixa passa as compras, o jogador entrega o dinheiro e leva a sacola
       cmd.travar = true; cmd.usouE = c.e; std::snprintf(objBuf, sizeof objBuf, "Passando as compras no caixa...");
       if ((pagando -= dt) <= 0) { bus.push({Ev::Chegou}); concluirEtapa(cmd, bus); }
       break;
     }
     if (!pegou && !cur.pega.empty()) { // primeiro, a mercadoria no balcão
-      if (d < 2.6f) { std::snprintf(objBuf, sizeof objBuf, "[E] Pegar o pão, o leite e o café"); if (c.e) { cmd.usouE = true; cmd.gesto = 1; cmd.gestoX = x; cmd.gestoZ = z; pegou = true; } }
+      if (d < 3.2f) { std::snprintf(objBuf, sizeof objBuf, "[E] Pegar o pão, o leite e o café"); acao_ = true; if (c.e) { cmd.usouE = true; cmd.gesto = 1; cmd.gestoX = x; cmd.gestoZ = z; pegou = true; } }
       else std::snprintf(objBuf, sizeof objBuf, "Pegue o pão na padaria, no fundo do Empório da Resenha · %.0f m", d);
       break;
     }
-    if (d < cur.raio && c.dinheiro < cur.custo) std::snprintf(objBuf, sizeof objBuf, "Faltam R$ %.2f: faça uma corrida de táxi e volte", double(cur.custo - c.dinheiro));
+    if (d < cur.raio && c.dinheiro < cur.custo) std::snprintf(objBuf, sizeof objBuf, "Faltam %s: faça uma corrida de táxi e volte", Hud::reais(cur.custo - c.dinheiro));
     else if (d < cur.raio) {
-      std::snprintf(objBuf, sizeof objBuf, "[E] Pagar as compras no caixa (R$ %.2f)", double(cur.custo));
+      std::snprintf(objBuf, sizeof objBuf, "[E] Pagar as compras (%s)", Hud::reais(cur.custo)); acao_ = true;
       if (c.e) {
         cmd.usouE = true; cmd.dinheiro -= cur.custo; cmd.aviso = "Comprou pão francês, leite e café"; cmd.gesto = 2; cmd.gestoX = x; cmd.gestoZ = z; pagando = 4.f;
       }
-    } else std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m", cur.texto.c_str(), d);
+    } else if (pegou) std::snprintf(objBuf, sizeof objBuf, "Pague no caixa, perto da saída · %.0f m", d);
+    else std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m", cur.texto.c_str(), d);
     break;
   }
   case FALAR: {
@@ -589,7 +592,7 @@ void Missions::update(const MissionCtx &c, MissionCmd &cmd, float dt, EventBus<>
     if (d < 40.f && c.procurado > 0) { std::snprintf(objBuf, sizeof objBuf, "Despiste a polícia antes de falar com %s%s", nomeDe(cur.com), tempo); break; }
     if (c.dirigindo && cur.fixo && d < 1.4f && c.vel > 5.f) { std::snprintf(objBuf, sizeof objBuf, "Você atropelou %s", nomeDe(cur.com)); falha = objBuf; falhou = true; break; }
     if (c.voando) { std::snprintf(objBuf, sizeof objBuf, "Pouse e saia da aeronave · %s · %.0f m%s", cur.texto.c_str(), d, tempo); break; }
-    if (c.dirigindo && d < 14.f) { std::snprintf(objBuf, sizeof objBuf, "Pare e saia do carro para falar com %s", nomeDe(cur.com)); break; }
+    if (c.dirigindo && d < 14.f) { std::snprintf(objBuf, sizeof objBuf, "Pare e saia do veículo para falar com %s", nomeDe(cur.com)); break; }
     std::snprintf(objBuf, sizeof objBuf, "%s · %.0f m%s", cur.texto.c_str(), d, tempo);
     if (cur.fixo && !c.dirigindo && d < 2.4f) { falou = true; encX = x; encZ = z; encRumo = cur.rumo; conversa.iniciar(cur.falas, false); cmd.travar = true; }
     break;
