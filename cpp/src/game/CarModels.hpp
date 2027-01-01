@@ -60,6 +60,8 @@ void fimVidros();
 /** Uma roda (eixo = Y local). */
 void desenharRoda(CarType t, const Material &mat, const Matrix &m, bool longe);
 /** Pedivela da bicicleta (coroa, braços e pedais) girada `giro` rad; PEDAL: centro e braço, no espaço dela. */
+/** As rodas no lugar: `giro` rad rodados, `volante` rad das da frente. */
+void desenharRodas(CarType t, const Material &mat, const Matrix &m, float giro, float volante, bool longe);
 void desenharPedivela(const Material &mat, const Matrix &m, float giro);
 inline constexpr Vector3 PEDAL{0, -0.27f, -0.02f}; inline constexpr float BRACO_PEDAL = 0.165f;
 /** Carro inteiro parado, com as rodas no chão em (x, y, z). */

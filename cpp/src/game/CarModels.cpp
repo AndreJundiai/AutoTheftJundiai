@@ -158,6 +158,15 @@ void ModelosCarro::desenharRoda(CarType t, const Material &mat, const Matrix &m,
   if (r.vboId) DrawMesh(r, mat, m);
 }
 
+void ModelosCarro::desenharRodas(CarType t, const Material &mat, const Matrix &M, float rodou, float volante, bool longe) {
+  const CarSpec &s = carSpec(t); const Matrix giro = MatrixMultiply(MatrixRotateZ(PI * 0.5f), MatrixRotateX(rodou)), frente = MatrixMultiply(giro, MatrixRotateY(volante));
+  const float zt = s.rodaTras != 0 ? s.rodaTras : -s.wheelZ;
+  for (int k = 0; k < 4; ++k) {
+    if (s.wheelX < 0.1f && (k & 1)) continue; // moto: uma roda por eixo
+    const float e = k < 2 ? 1.f : s.escalaTras; Matrix r = k < 2 ? frente : giro; if (e != 1.f) r = MatrixMultiply(MatrixScale(e, e, e), r);
+    desenharRoda(t, mat, MatrixMultiply(MatrixMultiply(r, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f + (e - 1.f) * s.wheelR, k < 2 ? s.wheelZ : zt)), M), longe);
+  }
+}
 void ModelosCarro::desenharPedivela(const Material &mat, const Matrix &m, float giro) { if (pedivela.vboId) DrawMesh(pedivela, mat, MatrixMultiply(MatrixMultiply(MatrixRotateX(giro), MatrixTranslate(PEDAL.x, PEDAL.y, PEDAL.z)), m)); }
 
 void ModelosCarro::desenharParado(CarType t, Color cor, const Material &mat, float x, float y, float z, float yaw, bool longe) {

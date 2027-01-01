@@ -606,6 +606,11 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
     }
     pedala = -1;
   }
+  const bool aCavalo = std::exchange(montaria, false);
+  if (aCavalo) for (const int k : {COXA_E, COXA_D}) { // coxa para a frente e para fora, canela caindo junto da barriga do cavalo
+    const float l = rep[k].translation.x > 0 ? 1.f : -1.f; const Quaternion abre = QuaternionFromAxisAngle({0, 0, 1}, 0.50f * l), fecha = QuaternionFromAxisAngle({0, 0, 1}, 0.06f * l);
+    rot[k] = QuaternionMultiply(abre, QuaternionFromAxisAngle({1, 0, 0}, -0.85f)); rot[k + 1] = QuaternionMultiply(fecha, QuaternionFromAxisAngle({1, 0, 0}, 0.16f)); rot[k + 2] = QuaternionFromAxisAngle({1, 0, 0}, -0.08f);
+  }
   // Tudo que mistura poses trabalha com a rotação de cada osso EM RELAÇÃO AO PAI: misturar rotações globais dobra cotovelo e joelho ao contrário
   Quaternion loc[OSSOS]; loc[0] = rot[0];
   for (int b = 1; b < OSSOS; ++b) loc[b] = QuaternionMultiply(inv(rot[PAI[b]]), rot[b]);
@@ -664,7 +669,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const Matrix corpo = assento ? MatrixMultiply(MatrixMultiply(MatrixTranslate(-pos[0].x, -pos[0].y, -pos[0].z), tam), *assento)
                                : MatrixMultiply(MatrixMultiply(tam, MatrixRotateY(yaw)), MatrixTranslate(x, y, z));
   enviar(t, perto, corpo); ultimo = corpo;
-  if (c == PILOTAR && !pedalando) { // capacete preso à cabeça
+  if (c == PILOTAR && !pedalando && !aCavalo) { // capacete preso à cabeça
     fim();
     DrawMesh(capacete, matFone, MatrixMultiply(MatrixMultiply(MatrixMultiply(MatrixTranslate(0, 0.105f, 0.02f), QuaternionToMatrix(rot[CABECA])), MatrixTranslate(pos[CABECA].x, pos[CABECA].y, pos[CABECA].z)), corpo));
     comecar();

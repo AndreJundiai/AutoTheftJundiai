@@ -31,7 +31,7 @@ public:
   bool podeRender(const Wanted &w, const Jogador &j) const;
   void render() { rendendo = true; }
   /** O jogador ligou: a viatura vem até (x,z), sem abordar ninguém. `atendeu` acende quando ela chega. */
-  void chamar(Wanted &w, float px, float pz, float seg) { tCham = seg; atendeu = false; w.ux = px; w.uz = pz; }
+  void chamar(Wanted &w, float px, float pz, float seg) { tCham = tProrroga = seg; atendeu = false; w.ux = px; w.uz = pz; }
   bool atendeu = false; bool vindo() const { return tCham > 0; } int quemLiga() const { return testemunha; }
   /** Golpe do jogador (Player::Golpe): acerta um policial? */
   bool golpear(float px, float pz, float rumo, int golpe, Wanted &w, EventBus<> &bus);
@@ -56,7 +56,7 @@ private:
   std::array<int, MAX_BLOQ> bloq{{-1, -1}}; float bloqT = 0;
   bool visto = false, heli = false, disfarce = false, rendendo = false; float tVisto = 0, busca = 0, tOrdem = 0, tAlgema = 0, tDesce = 0, tOlha = 0, hostil = 0, tParado = 0; int valor = 0; Fim fim = NENHUM; float dano = 0;
   const Peds *gente = nullptr; // quem está na rua (linha de tiro)
-  int testemunha = -1, tentativas = 0; bool fugindo = false; float tCham = 0, tPend = 0, tLiga = 0, crimeX = 0, crimeZ = 0; const void *carroVisto = nullptr;
+  int testemunha = -1, tentativas = 0; bool fugindo = false; float tCham = 0, tProrroga = 0 /* quanto a chamada ainda espera a viatura que já está a caminho */, tPend = 0, tLiga = 0, crimeX = 0, crimeZ = 0; const void *carroVisto = nullptr;
   float heliA = 0, giro = 0, fugaOrdem = 0;
   struct Tiro { Vector3 a{}, b{}; float t = 0; }; Tiro tiro[MAX_TIRO]; int iTiro = 0;
   int mPolM = -1, mPolF = -1, mTat = -1; Mesh corpoHeli{}, helices{}; Material mat{}; bool ok = false; unsigned rng = 991;

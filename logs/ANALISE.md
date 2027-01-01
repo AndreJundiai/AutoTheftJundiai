@@ -1823,3 +1823,13 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Carro e pedestre se esperando no cruzamento:** o carro só pedia passagem a quem estava na frente; agora pede também a quem barra a virada, ao lado. No teste oficial da corrida, isso parava o carro por mais de 60 s. 14 testes de trânsito, pessoas e polícia passaram depois da mudança.
 - **Inspetor (cidade):** calçada barrada 16, carros encostados 3, carro preso 2, carro do trânsito na parede 2 (eram 7), tombou 1, moto enterrada 1.
 - **Foto:** `logs/coletados/rodada97-terra-rampa.jpg` (estradas de terra; rampa antes e depois).
+
+## Rodada 98 — 2027-01-01 — Sítios e vida nas estradas de terra
+
+- **Sítios** (`map/Sitios`): até 5 por bloco, a 150 m um do outro, na beira das estradas de terra; cerca, porteira aberta, casa com varanda, horta, galinheiro, caixa d'água e cocho. Só onde o terreno é quase plano e há poucas casas por perto. Lugares fictícios, calculados na hora: nada de dado geográfico embutido.
+- **Vida na roça** (`game/VidaRoca`): bicicleta, cavalo, trator e gente a pé nas estradas; vacas, cavalo, galinhas e 3 moradores adultos por sítio.
+- **Teste novo `bairro_roca`:** 10 sítios em volta, 1060 m andados, 0 de 33.655 amostras fora da estrada, ninguém se atravessa, a cerca segura e a porteira deixa passar.
+- **Peso:** sem alocação no laço. O desenho da roça na cena não foi isolado (a chave de comparação usada também varia o resto); FPS em placa de vídeo real: não avaliado.
+- **Viatura chamada pelo celular não atendia (defeito, reprovou na v131):** a chamada vencia em 60 s e a viatura, presa na fila, chegava aos 80 s. Agora a chamada não vence enquanto há viatura a caminho, com limite de mais 60 s. Atende aos 81 s no teste.
+- **Carro parado 92 s atrás de viatura (reprovou na v131, limite 80):** a viatura parada onde o jogador foi visto não se marcava como "chegou", e o trânsito não a contornava. Corrigido, mas a parada não se repetiu aqui nem antes da correção (30, 44 e 60 s em 3 sementes); depende do GitHub para confirmar.
+- **Foto:** `logs/coletados/rodada98-sitios.jpg`.

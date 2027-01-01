@@ -262,6 +262,11 @@ struct ChunkBuilder::Obra {
   Semente sem;                                                        // o que muda com o número do mundo
   std::vector<Poly> gramados;                                         // áreas verdes desenhadas por cima do relevo (ver urbanizar)
   std::vector<Vector3> arvoresParque;                                 // árvores sorteadas nos parques
+  std::vector<RoadPiece> terras;  // estradas de terra do bloco e da beira dos vizinhos
+  bool naTerra(float x, float z, float pad) const {
+    for (const RoadPiece &r : terras) { const float vx = r.bx - r.ax, vz = r.bz - r.az, t = std::clamp(((x - r.ax) * vx + (z - r.az) * vz) / (vx * vx + vz * vz + 1e-6f), 0.f, 1.f); if (std::hypot(x - r.ax - vx * t, z - r.az - vz * t) < r.w * 0.5f + pad) return true; }
+    return false;
+  }
   std::vector<RoadPiece> pistas;  // pistas do bloco E dos vizinhos até 80 m da borda: calçada não atravessa rua de outro bloco
   bool dentroPredio(float x, float z) const { return qualPredio(x, z) != nullptr; }
   const Poly *qualPredio(float x, float z) const {
@@ -1274,11 +1279,12 @@ void ChunkBuilder::buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, 
         const Vector3 &p = pts[i], &q = pts[i + 1];
         const float mx = (p.x + q.x) * 0.5f, mz = (p.z + q.z) * 0.5f;
         if (car && std::max(p.x, q.x) >= c.x0 - 80 && std::min(p.x, q.x) < x1 + 80 && std::max(p.z, q.z) >= c.z0 - 80 && std::min(p.z, q.z) < z1 + 80) o.pistas.push_back(trecho(p, q));
+        if (terra && mx > c.x0 - 60 && mx < x1 + 60 && mz > c.z0 - 60 && mz < z1 + 60) o.terras.push_back(trecho(p, q));
         if (mx < c.x0 || mx >= x1 || mz < c.z0 || mz >= z1) continue; // cada trecho pertence a um bloco só
         const float dx = q.x - p.x, dz = q.z - p.z, len = std::sqrt(dx * dx + dz * dz);
         if (len < 0.05f) continue;
         const float ux = dx / len, uz = dz / len, nx = -uz * w * 0.5f, nz = ux * w * 0.5f;
-        if (car) c.roadPieces.push_back(trecho(p, q));
+        if (car) c.roadPieces.push_back(trecho(p, q)); else if (terra) c.terras.push_back(trecho(p, q));
         const bool zA = esqA && i == 0 && len > 16, zB = esqB && i + 2 == pts.size() && len > 16;
         if (car && rank >= 1 && rank <= 4) o.calcadas.push_back({p.x, p.z, q.x, q.z, w, flag == 2, nRua, lift, zA, zB});
         R.mat = mat; R.param = float((mao && flag ? 3 : flag) + (zA ? 4 : 0) + (zB ? 8 : 0) + 16 * int(len));
@@ -1487,6 +1493,35 @@ void ChunkBuilder::vinhedos(ChunkData &c, Obra &o) {
   }
   if (!feitos.empty()) TraceLog(LOG_INFO, "RJ: vinhedos: %d no bloco (%.0f, %.0f)", int(feitos.size()), double(c.x0), double(c.z0));
 }
+void ChunkBuilder::sitios(ChunkData &c, Obra &o) {
+  constexpr float M = Sitios::MEIA + 1.f, F = Sitios::FUNDO + 1.f, ENTRE = 150.f, DESNIVEL = 7.f; constexpr int POR_BLOCO = 5; // m entre um e outro; m de subida dentro do terreno
+  for (const RoadPiece &r : c.terras) {
+    const float L = std::hypot(r.bx - r.ax, r.bz - r.az); if (L < 12.f) continue;
+    for (float a = std::min(L * 0.5f, 20.f); a < L && int(c.sitios.size()) < POR_BLOCO; a += 30.f) for (const float lado : {1.f, -1.f}) {
+      SitioInfo s; s.ux = (r.bx - r.ax) / L; s.uz = (r.bz - r.az) / L; s.nx = -s.uz * lado; s.nz = s.ux * lado; s.x = r.ax + s.ux * a; s.z = r.az + s.uz * a; if (lado < 0) { s.ux = -s.ux; s.uz = -s.uz; } // visto da estrada, u cresce sempre para o mesmo lado
+      bool livre = true; for (const SitioInfo &q : c.sitios) livre &= std::hypot(q.x - s.x, q.z - s.z) > ENTRE;
+      for (const float u : {-M, M}) for (const float d : {0.f, F}) { const float x = s.px(u, d), z = s.pz(u, d); livre &= x > c.x0 + 2.f && z > c.z0 + 2.f && x < c.x0 + ChunkData::SIZE - 2.f && z < c.z0 + ChunkData::SIZE - 2.f; }
+      const float mx = s.px(0, F * 0.5f), mz = s.pz(0, F * 0.5f); if (!livre) continue;
+      for (const Vector3 &v : o.vazios) livre &= std::hypot(mx - v.x, mz - v.z) > v.y + 34.f;
+      for (const PlaceInfo &p : c.places) livre &= std::hypot(mx - p.x, mz - p.z) > 45.f;
+      for (const Obra::Poly &p : o.gramados) livre &= !p.dentro(mx, mz); // praça, campo ou cemitério
+      int casas = 0; for (const Obra::Poly &p : o.predios) casas += std::hypot((p.x0 + p.x1) * 0.5f - mx, (p.z0 + p.z1) * 0.5f - mz) < 90.f; if (casas > 5) continue; // bairro, não roça
+      float lo = 1e9f, hi = -1e9f;
+      for (float u = -M; u <= M + 0.1f && livre; u += M * 0.2f) for (float d = 2.9f; d <= F + 0.1f; d += (F - 2.9f) * 0.1f) {
+        const float x = s.px(u, d), z = s.pz(u, d), h = ter.height(x, z); lo = std::min(lo, h); hi = std::max(hi, h);
+        if (hi - lo > DESNIVEL || o.naPista(x, z, 3.f) || o.dentroPredio(x, z) || o.naAgua(x, z) || o.naTerra(x, z, d > 6.f ? 2.5f : 0.9f)) { livre = false; break; }
+        if (!c.mata.empty()) { constexpr float Q = ChunkData::SIZE / float(ChunkData::MATA); livre &= c.mata[std::size_t(std::clamp(int((z - c.z0) / Q), 0, ChunkData::MATA - 1) * ChunkData::MATA + std::clamp(int((x - c.x0) / Q), 0, ChunkData::MATA - 1))] == ChunkData::SEM_MATA; } // na área protegida, não
+      }
+      if (!livre) continue;
+      float c0 = 1e9f, c1 = -1e9f; for (const float u : {-1.f, 1.f}) for (const float d : {-1.f - Sitios::VARANDA / Sitios::CASA_HD, 1.f}) { const float h = ter.height(s.px(Sitios::CASA_U + u * Sitios::CASA_HU, Sitios::CASA_D + d * Sitios::CASA_HD), s.pz(Sitios::CASA_U + u * Sitios::CASA_HU, Sitios::CASA_D + d * Sitios::CASA_HD)); c0 = std::min(c0, h); c1 = std::max(c1, h); }
+      if (c1 - c0 > 1.7f) continue; // a casa pede chão mais plano
+      s.sem = std::uint32_t(o.sem.sortear(std::uint64_t(std::int64_t(s.x * 3.f)) * 83492791u ^ std::uint64_t(std::int64_t(s.z * 3.f))));
+      s.piso = Sitios::pisoDaCasa(ter, s); Sitios::erguer(dupla(c), ter, s, [&](float x, float y, float z, float ex, float ez, float hw, float hl, float h) { solido(o, x, y, z, ex, ez, hw, hl, h); });
+      for (float u = -15.f; u <= 15.f; u += 15.f) for (float d = 10.f; d <= 38.f; d += 14.f) o.vazios.push_back({s.px(u, d), 11.f, s.pz(u, d)});
+      c.sitios.push_back(s); TraceLog(LOG_INFO, "RJ: sitio na estrada de terra em (%.0f, %.0f)", double(s.x), double(s.z));
+    }
+  }
+}
 void ChunkBuilder::terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista) {
   const std::size_t n = c.places.size();
   for (std::size_t i = 0; i < n; ++i) {
@@ -1682,7 +1717,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
     bool ocupado = o.naEntrada(t.x, t.z, 1.6f);
     for (const Vector3 &v : o.vazios) ocupado |= std::hypot(t.x - v.x, t.z - v.z) < v.y;
     if (ocupado) continue;
-    if (o.dentroPredio(t.x, t.z) || o.dentroPredio(t.x + COPA, t.z) || o.dentroPredio(t.x - COPA, t.z) || o.dentroPredio(t.x, t.z + COPA) || o.dentroPredio(t.x, t.z - COPA) || naPista(t.x, t.z, 1.5f)) continue;
+    if (o.dentroPredio(t.x, t.z) || o.dentroPredio(t.x + COPA, t.z) || o.dentroPredio(t.x - COPA, t.z) || o.dentroPredio(t.x, t.z + COPA) || o.dentroPredio(t.x, t.z - COPA) || naPista(t.x, t.z, 1.5f) || o.naTerra(t.x, t.z, 0.6f)) continue;
     const std::uint64_t sd = o.sem.sortear(std::uint64_t(std::int64_t(t.x * 7)) * 83492791u ^ std::uint64_t(std::int64_t(t.z * 7)));
     c.troncos.push_back({t.x, 0.3f, t.z});
     Cenario::arvore(dupla(c), t.x, ter.height(t.x, t.z) + 0.05f, t.z, (0.85f + 0.6f * rnd(sd, 2)) * o.sem.porte(t.x, t.z), rnd(sd, 31) < o.sem.florada(t.x, t.z) ? (std::floor(rnd(sd, 3) * 96.f) + 0.9f) / 97.f : rnd(sd, 3), false);
@@ -1695,7 +1730,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
       const float x = gx + rnd(sd, 1) * P * 0.9f, z = gz + rnd(sd, 2) * P * 0.9f;
       if (x >= c.x0 + ChunkData::SIZE || z >= c.z0 + ChunkData::SIZE) continue;
       const auto q = c.mata[std::size_t(std::min(ChunkData::MATA - 1, int((z - c.z0) / Q)) * ChunkData::MATA + std::min(ChunkData::MATA - 1, int((x - c.x0) / Q)))];
-      if (q == ChunkData::SEM_MATA || o.dentroPredio(x, z) || naPista(x, z, 1.6f)) continue;
+      if (q == ChunkData::SEM_MATA || o.dentroPredio(x, z) || naPista(x, z, 1.6f) || o.naTerra(x, z, 0.6f)) continue;
       bool clareira = false; for (const PlaceInfo &p : c.places) clareira |= std::hypot(p.x - x, p.z - z) < 9.f; // lugar com nome (o do vigia): chão livre em volta
       if (clareira) continue;
       const float y = ter.height(x, z);
@@ -2160,6 +2195,7 @@ bool ChunkBuilder::build(ChunkData &c) {
   });
   if (viagem) margemDaAgua(c, *viagem, o);
   particionar(c.relevo, Peca::PROPS, c.x0, c.z0, ChunkData::CELULAS_PROPS, c.pecas); c.relevo = {}; // antes das árvores: cada malha solta na sua vez
+  if (!viagem) sitios(c, o); // antes das árvores: reserva o terreno
   buildSidewalksAndTrees(c, o);
   urbanizar(c, o);
   std::vector<float> &cv = o.cv; std::vector<std::uint32_t> &ci = o.ci;

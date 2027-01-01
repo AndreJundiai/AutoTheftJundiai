@@ -338,7 +338,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       if (resta > 0) target = std::min(target, std::sqrt(2.f * ajuste.freada * std::max(0.f, resta - 6.f))); else if (resta > -30.f) target = 0;
       chegou[i] = resta < 9.f && resta > -34.f && speed[i] < 1.6f;
     }
-    if (policial && !polVisto && dp < 16.f) target = 0; // chegou onde ele foi visto: para e os policiais descem
+    if (policial && !polVisto && dp < 16.f) { target = 0; chegou[i] = chegou[i] || speed[i] < 1.6f; } // chegou onde ele foi visto: para e os policiais descem (e o trânsito contorna a viatura)
     else if (policial && cv < 0 && polVisto && dp < 60.f) { // a pé: para antes, não atropela; parou perto, fica
       if ((dp < 28.f || imovel[i] > 5.f) && speed[i] < 1.6f) { target = 0; chegou[i] = true; } /* presa no trânsito a uma quadra: os policiais descem e vão a pé */ else target = std::min(target, std::sqrt(2.f * ajuste.freada * std::max(0.f, dp - 11.f)));
     }
@@ -592,13 +592,7 @@ void Traffic::desenharCarro(int i, const Material &mat, int detalhe, bool rodas,
   ModelosCarro::desenharCorpo(ty, cor(i), mat, M, detalhe, poseDesenho(i));
   const CarSpec &s = carSpec(ty);
   if (rodas) {
-    const Matrix giro = MatrixMultiply(MatrixRotateZ(PI * 0.5f), MatrixRotateX(wheelRot[i])), frente = MatrixMultiply(giro, MatrixRotateY(-volante[i] * 0.5f));
-    const float zt = s.rodaTras != 0 ? s.rodaTras : -s.wheelZ;
-    for (int k = 0; k < 4; ++k) {
-      if (s.wheelX < 0.1f && (k & 1)) continue; // moto: uma roda por eixo
-      const float e = k < 2 ? 1.f : s.escalaTras; Matrix r = k < 2 ? frente : giro; if (e != 1.f) r = MatrixMultiply(MatrixScale(e, e, e), r);
-      ModelosCarro::desenharRoda(ty, mat, MatrixMultiply(MatrixMultiply(r, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f + (e - 1.f) * s.wheelR, k < 2 ? s.wheelZ : zt)), M), detalhe != ModelosCarro::PERTO);
-    }
+    ModelosCarro::desenharRodas(ty, mat, M, wheelRot[i], -volante[i] * 0.5f, detalhe != ModelosCarro::PERTO);
   }
   if (pedalada(ty) && rodas) ModelosCarro::desenharPedivela(mat, M, std::fmod(wheelRot[i] * 0.48f, 2 * PI));
   if (giroflex && (cop[i] || ty == CarType::VIATURA || ty == CarType::AMBULANCIA)) { // giroflex: vermelho e azul alternando; apagado em ronda

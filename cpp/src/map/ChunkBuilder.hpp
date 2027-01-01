@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include "map/Sitios.hpp"
 #include "render/Horizonte.hpp"
 #include "map/Fachada.hpp"
 #include "map/MVT.hpp"
@@ -94,6 +95,8 @@ struct ChunkData {
   std::vector<InteriorInfo> interiores; // prédios abertos do bloco (pontos de jogo; a malha vai em `pecas`)
   JPH::RefConst<JPH::Shape> groundShape, buildShape;
   std::vector<RoadPiece> roadPieces;
+  std::vector<RoadPiece> terras; // estradas de terra (sem trânsito de carro: game/VidaRoca anda nelas)
+  std::vector<SitioInfo> sitios; // sítios na beira delas
   std::vector<std::string> nomesRuas;
   static constexpr int MATA = 64;       // lado da grade da mata (12,5 m por quadradinho)
   enum : std::uint8_t { SEM_MATA, FLORESTA, LAJEDO };
@@ -161,6 +164,8 @@ private:
   void terminais(ChunkData &c, Obra &o, const std::function<bool(float, float, float)> &naPista);
   /** Parreirais em volta das vinícolas e adegas do mapa, onde há terreno livre (map/Marcos). */
   void vinhedos(ChunkData &c, Obra &o);
+  /** Sítios na beira das estradas de terra, onde há terreno livre (map/Sitios). */
+  void sitios(ChunkData &c, Obra &o);
   /** Mata, lajedos e córregos da serra (world/Serra cuida do horizonte): polígonos de cobertura do Overture. */
   void lerMata(ChunkData &c);
   void buildCorregos(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty);

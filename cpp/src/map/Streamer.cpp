@@ -130,7 +130,7 @@ void Streamer::integrar() {
     novo.parques = std::move(c.parques);
     novo.letreiros = std::move(c.letreiros); novo.lagos = std::move(c.lagos); novo.shoppings = std::move(c.shoppings); novo.luzes = std::move(c.luzes); novo.troncos = std::move(c.troncos); novo.arvoresMata = std::move(c.arvoresMata); novo.soltos = std::move(c.soltos); novo.barreiras = std::move(c.barreiras); novo.macicos = std::move(c.macicos); novo.paredes = std::move(c.paredes); novo.pontosOnibus = std::move(c.pontosOnibus);
     novo.mata = std::move(c.mata);
-    novo.pieces = std::move(c.roadPieces);
+    novo.pieces = std::move(c.roadPieces); novo.terras = std::move(c.terras); novo.sitios = std::move(c.sitios);
     novo.nomesRuas = std::move(c.nomesRuas);
     TraceLog(LOG_INFO, "RJ: bloco (%d,%d) montado em %.0f ms (%d pedacos, entrou em %d quadros)", c.cx, c.cz, double(c.msMontagem), int(novo.pecas.size()), quadrosEntrando);
     TraceLog(LOG_INFO, "RJ: etapa: enviado à placa: chão %d, prédios %d, árvores %d, interiores %d, longe %d, ramos %d MB", int(bytesTipo[0] >> 20), int(bytesTipo[1] >> 20), int(bytesTipo[2] >> 20), int(bytesTipo[3] >> 20), int(bytesTipo[4] >> 20), int(bytesTipo[5] >> 20));

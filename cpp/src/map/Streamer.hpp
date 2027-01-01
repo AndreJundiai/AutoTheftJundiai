@@ -141,6 +141,9 @@ public:
   /** Árvores e postes: x, raio, z. */
   template <class F> void forEachTronco(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.troncos) f(p); }
   template <class F> void forEachMacico(F &&f) const { for (const Live &l : live) for (const auto &m : l.macicos) f(m); }
+  template <class F> void forEachSitio(F &&f) const { for (const Live &l : live) for (const SitioInfo &s : l.sitios) f(s); }
+  /** Estradas de terra dos blocos carregados (game/VidaRoca monta a malha dela). */
+  void listasDeTerra(std::vector<const std::vector<RoadPiece> *> &out) const { out.clear(); for (const Live &l : live) out.push_back(&l.terras); }
   template <class F> void forEachRua(F &&f) const { for (const Live &l : live) for (const RoadPiece &r : l.pieces) f(r); }
   template <class F> void forEachLuz(F &&f) const { for (const Live &l : live) for (const Vector3 &p : l.luzes) f(p); }
   template <class F> void forEachShopping(F &&f) const { for (const Live &l : live) for (const ShoppingInfo &p : l.shoppings) f(p); }
@@ -181,7 +184,7 @@ private:
     std::vector<ShoppingInfo> shoppings;
     std::vector<std::uint8_t> mata; // ChunkData::mata
     JPH::BodyID ground, build;
-    std::vector<RoadPiece> pieces;
+    std::vector<RoadPiece> pieces, terras; std::vector<SitioInfo> sitios;
     std::vector<std::string> nomesRuas;
     int nBuildings = 0, nRoads = 0;
   };
