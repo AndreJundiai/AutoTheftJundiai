@@ -9,7 +9,7 @@
 
 void Taxi::toggle(bool noTaxi, EventBus<> &bus) {
   (void)bus;
-  if (!noTaxi) { std::snprintf(buf, sizeof buf, "Entre num taxi (carro branco com placa no teto) para trabalhar de taxista"); return; }
+  if (!noTaxi) { std::snprintf(buf, sizeof buf, "Entre num táxi (carro branco com placa no teto) para trabalhar de taxista"); return; }
   on = !on; estado = LIVRE; espera = 1.5f;
 }
 
@@ -20,11 +20,11 @@ bool Taxi::marcador(float &x, float &z) const {
 }
 
 float Taxi::update(float dt, bool noTaxi, float px, float pz, float vel, int procurado, RoadGraph &g, const Terrain &ter, const PlacesIndex &pi, const Guia &guia, EventBus<> &bus) {
-  if (!on) { if (noTaxi) std::snprintf(buf, sizeof buf, "Taxi: aperte T para ligar o taximetro"); else buf[0] = 0; return 0; }
-  if (!noTaxi) { on = false; estado = LIVRE; std::snprintf(buf, sizeof buf, "Saiu do taxi: taximetro desligado"); return 0; }
+  if (!on) { if (noTaxi) std::snprintf(buf, sizeof buf, "Táxi: aperte T para ligar o taxímetro"); else buf[0] = 0; return 0; }
+  if (!noTaxi) { on = false; estado = LIVRE; std::snprintf(buf, sizeof buf, "Saiu do táxi: taxímetro desligado"); return 0; }
   const bool band2 = false; // relógio do dia entra na fase 5 (bandeira 2 à noite)
   if (estado == LIVRE) {
-    std::snprintf(buf, sizeof buf, "Taximetro LIGADO · %d corridas · %s · procurando passageiro...", corridas, Hud::reais(ganhos));
+    std::snprintf(buf, sizeof buf, "Taxímetro LIGADO · %d corridas · %s · procurando passageiro...", corridas, Hud::reais(ganhos));
     if ((espera -= dt) > 0 || g.empty()) return 0;
     espera = 1.f;
     // passageiro na calçada, 140–420 m; destino: lugar do Guia a 500–2600 m dele
@@ -48,7 +48,7 @@ float Taxi::update(float dt, bool noTaxi, float px, float pz, float vel, int pro
   }
   if (estado == BUSCANDO) {
     const float d = std::hypot(paxX - px, paxZ - pz);
-    std::snprintf(buf, sizeof buf, "Taxi: pegue o passageiro que acena (%.0f m) e pare do lado", d);
+    std::snprintf(buf, sizeof buf, "Táxi: pegue o passageiro que acena (%.0f m) e pare do lado", d);
     if (d < tune.raioEmbarque && std::fabs(vel) < 2.2f) {
       estado = LEVANDO; t = 0; metros = 0; lx = px; lz = pz; bravo = false;
       prazo = 35.f + std::hypot(destX - paxX, destZ - paxZ) * 1.35f / 10.f;
@@ -60,8 +60,8 @@ float Taxi::update(float dt, bool noTaxi, float px, float pz, float vel, int pro
   t += dt; metros += std::hypot(px - lx, pz - lz); lx = px; lz = pz;
   const float valor = tune.bandeirada + metros / 1000.f * tune.kmJogo * (band2 ? tune.km2 : tune.km1);
   const float d = std::hypot(destX - px, destZ - pz);
-  std::snprintf(buf, sizeof buf, "Taxi: leve para %s (%.0f m) · %s · gorjeta: %d s", destNome, d, Hud::reais(valor), int(std::fmax(0.f, prazo - t)));
-  if (procurado > 0) { estado = LIVRE; espera = 3; std::snprintf(buf, sizeof buf, "Passageiro: 'Policia?! Me deixa aqui!' (desceu sem pagar)"); return 0; }
+  std::snprintf(buf, sizeof buf, "Táxi: leve para %s (%.0f m) · %s · gorjeta: %d s", destNome, d, Hud::reais(valor), int(std::fmax(0.f, prazo - t)));
+  if (procurado > 0) { estado = LIVRE; espera = 3; std::snprintf(buf, sizeof buf, "Passageiro: 'Polícia?! Me deixa aqui!' (desceu sem pagar)"); return 0; }
   if (d < tune.raioChegada && std::fabs(vel) < 2.5f) {
     const float gorjeta = !bravo && t <= prazo ? valor * tune.gorjetaMax * (1.f - t / prazo * 0.5f) : 0.f;
     const float total = valor + gorjeta;

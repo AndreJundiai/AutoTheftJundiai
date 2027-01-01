@@ -43,9 +43,13 @@ struct Ctx {
   float fome = 100; // barriga (game/Fome): a barra aparece abaixo de 50
   const char *comandos = nullptr;    // linha dos comandos, nos primeiros minutos e ao pegar um veículo (só teclado)
   const char *trabalho = ""; // serviço em andamento (game/Trabalhos)
+  const char *const *legendas = nullptr; int nLegendas = 0; // falas com voz de quem está fora da tela (sem balão visível)
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */
 void desenhar(const Ctx &c);
+/** O que o último quadro desenhou, em coordenadas do HUD (teste "nada em cima de nada"). */
+struct Caixa { const char *nome; Rectangle r; };
+const Caixa *caixas(int &n);
 /** Opção da missão em que o dedo/mouse tocou, em coordenadas do HUD (1, 2… ou 0): usa os cartões do último desenho. */
 int opcaoEm(float x, float y);
 }

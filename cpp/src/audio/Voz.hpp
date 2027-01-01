@@ -29,6 +29,8 @@ public:
   /** Quem fala andou: o som acompanha. */
   void mover(int dono, Vector3 onde);
   void calar(int dono);
+  /** As falas que estão tocando agora: texto e dono de cada canal (legendas do HUD). Devolve quantas. */
+  int tocando(const char **txt, int *dono) const { int n = 0; for (const Canal &c : ch) if (c.estado.load(std::memory_order_acquire) && c.ganho > 0) { txt[n] = c.txt; dono[n++] = c.dono; } return n; }
   /** Uma vez por quadro: posição de quem ouve (câmera) e para onde ela olha. */
   void update(Vector3 ouvido, Vector3 frente);
   /** Duração (s) da gravação, 0 se não existe. */
@@ -46,7 +48,7 @@ private:
     // da thread de áudio enquanto toca
     const std::uint8_t *dados = nullptr; std::uint32_t n = 0, k = 0; float pos = 0, passo = 1; int prev = 0, idx = 0; float a = 0, b = 0, ve = 0, vd = 0;
     // da thread do jogo
-    int dono = -1; Vector3 p{}; float ganho = 1;
+    int dono = -1; Vector3 p{}; float ganho = 1; char txt[160] = "";
   };
   void volumes(Canal &c) const;
   Canal ch[SIMULTANEAS];

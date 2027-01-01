@@ -12,6 +12,9 @@
 class Baloes {
 public:
   static constexpr int N = 6;
+  /** Donos dos balões que apareceram na tela neste quadro (todas as listas): a voz de quem ficou de fora ganha legenda no HUD. */
+  inline static int vistos[24]{}, nVistos = 0;
+  static bool naTela(int dono) { for (int i = 0; i < nVistos; ++i) if (vistos[i] == dono) return true; return false; }
   /** Mostra `texto` por `seg` segundos na cabeça em (x,y,z). `dono`: número estável de quem fala. */
   void falar(int dono, const char *texto, float x, float y, float z, float seg = 3.2f) {
     int k = -1;
@@ -40,6 +43,7 @@ public:
       const float vis = std::clamp(std::min({q.t * 4.f, (q.total - q.t) * 6.f, (28.f - d) * 0.25f}), 0.f, 1.f);
       const float tam = std::clamp(17.f - d * 0.22f, 12.f, 17.f), w = std::min(240.f, Hud::largura(f, q.txt, tam) + 1.f);
       const float h = Hud::quebrar(f, q.txt, 0, 0, w, tam, WHITE, false), x = std::clamp(s.x - w / 2, 8.f, W - w - 8.f), y = s.y - h - 22.f;
+      if (nVistos < 24) vistos[nVistos++] = q.dono;
       const auto a = (unsigned char)(235.f * vis);
       const Rectangle r{x - 10, y - 6, w + 20, h + 12};
       DrawRectangleRounded({r.x + 1.5f, r.y + 2.f, r.width, r.height}, 0.45f, 6, Color{0, 0, 0, (unsigned char)(70.f * vis)});
@@ -50,6 +54,6 @@ public:
     }
   }
 private:
-  struct B { char txt[112] = ""; float t = 0, total = 1; int dono = -1; Vector3 p{}; };
+  struct B { char txt[160] = ""; float t = 0, total = 1; int dono = -1; Vector3 p{}; };
   B b[N];
 };

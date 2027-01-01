@@ -1,4 +1,5 @@
 #include "audio/Voz.hpp"
+#include <cstdio>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -70,7 +71,7 @@ bool Voz::dizer(int dono, const char *texto, Jeito j, Vector3 onde, float ganho)
   for (Canal &c : ch) {
     if (c.estado.load(std::memory_order_acquire)) continue;
     c.dados = base + i->ini; c.n = i->n; c.k = 0; c.pos = 0; c.passo = float(taxa) / float(SAIDA) * j.afinacao; c.prev = c.idx = 0; c.a = c.b = 0;
-    c.dono = dono; c.p = onde; c.ganho = ganho; volumes(c); c.ve = c.e.load(); c.vd = c.d.load();
+    std::snprintf(c.txt, sizeof c.txt, "%s", texto); c.dono = dono; c.p = onde; c.ganho = ganho; volumes(c); c.ve = c.e.load(); c.vd = c.d.load();
     c.estado.store(1, std::memory_order_release); ++tocadas;
     return true;
   }
