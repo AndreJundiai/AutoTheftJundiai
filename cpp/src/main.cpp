@@ -1317,7 +1317,7 @@ int main(int argc, char **argv) {
       if (mapa) rotNado.quadro(dt, simT, in, rig.yaw, vida, player, lazer, *mapa, ter, lugarDoGuia);
     } else if (testeMapa && rotHud.ligado) {
       procurado.level = 0; in = FrameInput{}; const Vector3 cf = Vector3Normalize(Vector3Subtract(cam.target, cam.position));
-      const bool volante = rotHud.monta(dt, {fome.nivel, divida, dinheiro, toast, sizeof toast, toastT, dialogo, sizeof dialogo, dialogoT, guiaAberto, voz, npcs.falar(0), Voz::jeito(npcs.variante[0], npcs.mulher[0]), Vector3Subtract(cam.position, Vector3Scale(cf, 5.f))});
+      const bool volante = rotHud.monta(dt, {fome.nivel, divida, dinheiro, toast, sizeof toast, toastT, dialogo, sizeof dialogo, dialogoT, guiaAberto, voz, npcs.falar(0), Voz::jeito(npcs.variante[0], npcs.mulher[0]), Vector3Subtract(cam.position, Vector3Scale(cf, 5.f)), vidaRua.baloes, {cam.position.x + cf.x * 7.f, cam.position.y + cf.y * 7.f - 2.f, cam.position.z + cf.z * 7.f}});
       if (volante != (ee.estado == Estado::DIRIGINDO) && ee.estado != Estado::ENTRANDO && ee.estado != Estado::SAINDO) { if (volante) ee.forcar(player, &carros[0], bus); else in.pressE = true; }
     } else if (testeMapa && rotRel.ligado) {
       switch (rotRel.quadro(dt, in, {hora, dia, fome.nivel, cel.aberto, guiaAberto, toastT > 0 ? toast : ""})) {
