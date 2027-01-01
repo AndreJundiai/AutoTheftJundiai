@@ -241,7 +241,7 @@ void Vehicle::draw(Physics &, const Material &mat, bool longe) const {
 
 void Vehicle::medirPiso(Altura altura, void *u) {
   if (const auto m = visivel(); tombada && m.GetAxisY().GetY() < 0.5f) { // deitada, as rodas não tocam o chão: a medida sai do quadro, que fica a DEITADA m do piso desenhado
-    constexpr float DEITADA = 0.24f; const auto c = m.GetTranslation(); const float falta = std::clamp(altura(u, float(c.GetX()), float(c.GetZ())) + DEITADA - float(c.GetY()), -0.3f, 0.7f);
+    const auto c = m.GetTranslation(); const float falta = std::clamp(altura(u, float(c.GetX()), float(c.GetZ())) + DEITADA - float(c.GetY()), -0.3f, 0.7f);
     for (unsigned i = 0; i < nRodas(); ++i) pisoAlvo[i] = falta;
     return;
   }

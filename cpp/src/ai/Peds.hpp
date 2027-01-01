@@ -195,6 +195,7 @@ private:
   void esquivar(int i, const RoadGraph &g, float cx, float cz, float cv);
   /** Fora da malha das calçadas (pulou para o asfalto): termina o pulo, recupera o fôlego e volta andando. */
   void updateFora(int i, const RoadGraph &g, const Terrain &ter, float dt);
+  void rodearCarros(int i, float px, float pz, float v, float dt);
   std::array<int, N> corpo{};             // corpo da física (-1 = nenhum)
   std::array<bool, N> frio{};             // ficou caído na pose em que o corpo parou (até a maca)
   std::array<std::array<Quaternion, 19>, N> osso{}; std::array<Vector3, N> quadril{};

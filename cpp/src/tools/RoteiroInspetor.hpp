@@ -171,7 +171,7 @@ private:
   }
   float tFila = 0;
   void vigiarCarro(float dt, const Traffic &tr, const RoadGraph &g, const Terrain &ter, Physics &phys, const Streamer &m, float v, Vector3 c, float) {
-    const float alt = c.y - chao(g, ter, c.x, c.z) - base; char d[64];
+    const bool cai = carro->caida(); const float alt = (cai ? carro->alturaDesenhada() - Vehicle::DEITADA : c.y - base) - chao(g, ter, c.x, c.z); char d[64]; // deitada, a moto não fica na altura de quando está em pé: vale onde ela é desenhada
     if (std::hypot(c.x - ante.x, c.z - ante.z) > std::max(1.5f, 50.f * dt)) { std::snprintf(d, sizeof d, "%s pulou %.1f m num quadro", nomeCarro(), double(std::hypot(c.x - ante.x, c.z - ante.z))); anotar(CARRO_SALTOU, c, m, 0, d); } ante = c;
     tAr = alt > 0.9f ? tAr + dt : 0; if (tAr > 0.7f) { std::snprintf(d, sizeof d, "%s a %.1f m do chao, %.0f km/h", nomeCarro(), double(alt), double(v) * 3.6); anotar(CARRO_VOANDO, c, m, double(dt), d); }
     tChao = alt < -0.6f ? tChao + dt : 0; if (tChao > 0.7f) { std::snprintf(d, sizeof d, "%s %.1f m abaixo do chao", nomeCarro(), double(-alt)); anotar(CARRO_ENTERRADO, c, m, double(dt), d); }

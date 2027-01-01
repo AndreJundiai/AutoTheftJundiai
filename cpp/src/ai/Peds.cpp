@@ -660,6 +660,29 @@ void Peds::esquivar(int i, const RoadGraph &g, float cx, float cz, float cv) {
   sairDaMalha(i); fora[i] = true;
 }
 
+/** Fora da malha, a caminho de (px, pz): não atravessa carro devagar ou parado, dá a volta nele rente à lataria. */
+void Peds::rodearCarros(int i, float px, float pz, float v, float dt) {
+  if (!transito || tBloq[i] > 5.f) return; // presa entre carros há tempo demais: passa, para não ficar ali para sempre
+  tLado[i] -= dt; bool encosta = false;
+  for (std::size_t k = 0; k < std::size_t(Traffic::N); ++k) {
+    if (!transito->act[k] || transito->speed[k] >= NPC_CONFIG.corpo.derruba || std::fabs(transito->x[k] - x[i]) + std::fabs(transito->z[k] - z[i]) > 12.f) continue;
+    const Caixa2D c = transito->caixa(int(k)); const float L = c.hl + 0.3f, W = c.hw + 0.3f, vx = x[i] - c.x, vz = z[i] - c.z, a = vx * c.fx + vz * c.fz, b = vz * c.fx - vx * c.fz; // a: para a frente do carro; b: para a direita
+    const float fa = L - std::fabs(a), fb = W - std::fabs(b); if (fa <= 0 || fb <= 0) continue;
+    encosta = true; const float ta = (px - c.x) * c.fx + (pz - c.z) * c.fz, tb = (pz - c.z) * c.fx - (px - c.x) * c.fz, sai = 2.f * v * dt; float da = 0, db = 0;
+    if (fb <= fa) { // na lateral: afasta e, se o destino está do outro lado, segue até a ponta mais perto
+      db = std::copysign(std::min(sai, fb), b);
+      if (tb * b < 0) { if (tLado[i] <= 0) ladoCarro[i] = std::copysign(1.f, std::fabs(ta) > c.hl ? ta : a); tLado[i] = 1.f; da = ladoCarro[i] * v * dt; }
+    } else { // na frente ou atrás: afasta e passa pelo lado
+      da = std::copysign(std::min(sai, fa), a);
+      if (ta * a < 0) { if (tLado[i] <= 0) ladoCarro[i] = std::copysign(1.f, std::fabs(tb) > c.hw ? tb : b); tLado[i] = 1.f; db = ladoCarro[i] * v * dt; }
+    }
+    const float mx = c.fx * da - c.fz * db, mz = c.fz * da + c.fx * db, m = std::sqrt(mx * mx + mz * mz) + 1e-4f, h = y[i] + 0.9f;
+    if (fisica && !Percepcao::livre(*fisica, {x[i], h, z[i]}, {x[i] + mx / m * 0.35f, h, z[i] + mz / m * 0.35f})) { ladoCarro[i] = -ladoCarro[i]; continue; } // parede deste lado: tenta o outro
+    x[i] += mx; z[i] += mz;
+  }
+  tBloq[i] = encosta ? tBloq[i] + dt : std::max(0.f, tBloq[i] - dt * 0.5f);
+}
+
 void Peds::updateFora(int i, const RoadGraph &g, const Terrain &ter, float dt) {
   if (pulo[i] > 0 && fisica && !Percepcao::livre(*fisica, {x[i], y[i] + 0.9f, z[i]}, {x[i] + dirPX[i] * (vPulo_[i] * dt + 0.35f), y[i] + 0.9f, z[i] + dirPZ[i] * (vPulo_[i] * dt + 0.35f)})) vPulo_[i] = 0; // o pulo para na parede
   if (pulo[i] > 0) { x[i] += dirPX[i] * vPulo_[i] * dt; z[i] += dirPZ[i] * vPulo_[i] * dt; timer[i] = 1.f; phase[i] = 0; }
@@ -683,10 +706,10 @@ void Peds::updateFora(int i, const RoadGraph &g, const Terrain &ter, float dt) {
     }
     if (!std::isnan(calX[i])) { p[0] = calX[i]; p[2] = calZ[i]; } // a faixa também é da malha: sem isto ela "chegava" no meio da rua
     const float dx = p[0] - x[i], dz = p[2] - z[i], d = std::sqrt(dx * dx + dz * dz), v = 2.6f, k = std::min(1.f, v * dt / (d + 1e-3f));
-    x[i] += dx * k; z[i] += dz * k;
+    x[i] += dx * k; z[i] += dz * k; rodearCarros(i, p[0], p[2], v, dt);
     if (d > 0.05f) yaw[i] += std::remainder(std::atan2(dx, dz) - yaw[i], 2 * PI) * std::min(1.f, dt * 8.f);
     passo(i, dt, v);
-    if (d < 0.12f) { fora[i] = false; calX[i] = NAN; if (state[i] != FUGINDO || timer[i] <= 0) state[i] = ANDANDO; return; } // o laço o põe de volta na malha
+    if (d < 0.12f) { fora[i] = false; tBloq[i] = 0; calX[i] = NAN; if (state[i] != FUGINDO || timer[i] <= 0) state[i] = ANDANDO; return; } // o laço o põe de volta na malha
   }
   if ((quadro + std::uint32_t(i)) % 4u == 0) pisoAlvo[i] = g.elevacaoRodas(ter, x[i], z[i]);
   piso[i] += (pisoAlvo[i] - piso[i]) * std::min(1.f, dt * 12.f); y[i] = ter.height(x[i], z[i]) + piso[i];

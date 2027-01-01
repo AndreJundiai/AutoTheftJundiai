@@ -105,6 +105,11 @@ public:
   Vector3 position(Physics &phys) const;
   Vector3 forward(Physics &phys) const;
   Vector3 right(Physics &phys) const;
+  /** Moto ou bicicleta deitada no chão depois do tombo. */
+  bool caida() const { return tombada; }
+  /** Altura do centro do quadro como é desenhado, já assentado no piso da rua (m). */
+  float alturaDesenhada() const { return noPiso().m13; }
+  static constexpr float DEITADA = 0.24f; // m do piso ao centro do quadro com a moto deitada
   float speed(Physics &phys) const; // m/s (positivo para frente)
   float halfW() const { return carSpec(type).halfW; }
   JPH::BodyID body;
