@@ -1811,3 +1811,14 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Achado, não corrigido:** na semente 3, os casos "prender" e "render-se" de `ATJ_POLICIA` reprovam no Normal e no Difícil. O teste padrão passa.
 - **Foto:** `logs/coletados/rodada96-dificuldade.jpg`.
 - **Site fora do ar por 25 min no envio da v130:** o passo que recoloca a versão anterior falhou uma vez ("No artifacts named site-anterior"), e o endereço mostrou os arquivos do repositório até a montagem acabar. O passo agora tenta até 3 vezes. A causa de fundo é o Pages em "Deploy from a branch"; com a fonte em "GitHub Actions" a troca não acontece.
+
+## Rodada 97 — 2027-01-01 — Listas do inspetor, terceira parte
+
+- **Polícia que não prendia:** duas viaturas que entravam uma na outra andavam juntas a 2,5 m/s sem se separar. Agora a de trás espera (`Traffic::juntoComOutro`). `ATJ_POLICIA` aprovado em 7 sementes (0 a 6); antes a 3 reprovava.
+- **Estradas de terra:** a classe `track` do mapa passa a ser desenhada (3,2 m, terra batida, sem trânsito). O passeio do inspetor leu 184 trechos.
+- **Rampa de loja no asfalto:** calçada estreita com piso alto usa patamar e rampa encostada na fachada, até 0,8 m de largura (Depósito Cambuci: 0,83 m de calçada, 1,30 m de altura).
+- **Asfalto sobre buraco do relevo:** placa de 8 m vira 4 pedaços onde ficaria a mais de 20 cm do chão (`Terrain::dobras`, a mesma conta no desenho e nas rodas).
+- **"Carro do trânsito flutua":** era erro de medida do inspetor (somava a altura do centro da carroceria e esquecia o piso). Ele agora mede as rodas desenhadas, com limite de 0,35 m em vez de 0,90. Nenhum caso.
+- **Corrida por aplicativo adiantada sem motivo (defeito antigo):** a regra dos 70 s olhava só a distância em linha reta, e a mão única obriga a dar voltas. Agora conta o que o carro andou e não conta o sinal vermelho. Reprovava nas sementes 0, 2 e 3; as três passam.
+- **Inspetor (cidade):** calçada barrada 16, carros encostados 3, carro preso 2, carro do trânsito na parede 2 (eram 7), tombou 1, moto enterrada 1.
+- **Foto:** `logs/coletados/rodada97-terra-rampa.jpg` (estradas de terra; rampa antes e depois).

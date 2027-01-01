@@ -36,7 +36,7 @@ public:
 private:
   struct Motorista { std::string nome; std::vector<std::string> chega, papo, noite, chuva, tchau; };
   std::vector<Motorista> motoristas; int quem = -1, car = -1, papo = 0, tentativas = 0; bool perto = false, querDescer = false, temFala = false, disseClima = false;
-  float t = 0, tAlvo = 0, tFala = 0, melhor = 0, tMelhor = 0, buscaX = 0, buscaZ = 0, antesX = 0, antesZ = 0, total = 0; Vector2 parada{}; char buf[150] = "", fala[200] = ""; unsigned rng = 977;
+  float t = 0, tAlvo = 0, tFala = 0, melhor = 0, tMelhor = 0, metrosMelhor = 0, buscaX = 0, buscaZ = 0, antesX = 0, antesZ = 0, total = 0; Vector2 parada{}; char buf[150] = "", fala[200] = ""; unsigned rng = 977;
   void diz(const std::vector<std::string> &de, int k); void diz(const char *txt);
   bool nascer(const Quadro &q, Physics &phys, Traffic &tr, RoadGraph &g, const Terrain &ter);
 };

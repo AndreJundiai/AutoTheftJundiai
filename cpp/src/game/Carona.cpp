@@ -95,7 +95,7 @@ Carona::Pedido Carona::update(float dt, const Quadro &q, Physics &phys, Traffic 
     if (t > aj.espera) { diz("Não achei você. Vou pegar outra corrida, tá?"); cancelar(tr); return FOI_EMBORA; }
     perto = q.aPe && d < aj.raioPorta && tr.speed[i] < 0.6f;
     if (!perto || !q.e) return SEM;
-    etapa = VIAGEM; perto = false; t = tAlvo = tViagem = metros = tMelhor = 0; melhor = 1e9f; antesX = cx; antesZ = cz; tr.freio[i] = false; tr.comJogador = car; ++papo; diz(motoristas[std::size_t(quem)].papo, papo); return ENTROU;
+    etapa = VIAGEM; perto = false; t = tAlvo = tViagem = metros = metrosMelhor = tMelhor = 0; melhor = 1e9f; antesX = cx; antesZ = cz; tr.freio[i] = false; tr.comJogador = car; ++papo; diz(motoristas[std::size_t(quem)].papo, papo); return ENTROU;
   }
   // ---- viagem ----
   tViagem += dt; metros += dist(cx, cz, antesX, antesZ); antesX = cx; antesZ = cz;
@@ -103,7 +103,7 @@ Carona::Pedido Carona::update(float dt, const Quadro &q, Physics &phys, Traffic 
   if ((tAlvo -= dt) <= 0) { // aponta para o destino, ou para um ponto do caminho que já esteja no mapa carregado
     tAlvo = 1.f; const float k = falta > MIRA ? MIRA / falta : 1.f; tr.guiar(g, car, cx + (destX - cx) * k, cz + (destZ - cz) * k, parada);
   }
-  if (falta < melhor - 6.f) { melhor = falta; tMelhor = 0; } else tMelhor += dt;
+  if (falta < melhor - 6.f) { melhor = falta; tMelhor = 0; metrosMelhor = metros; } else if (metros > metrosMelhor + 40.f && tViagem < 420.f) { metrosMelhor = metros; tMelhor = 0; } /* andando: a mão única obriga a dar a volta, às vezes para longe */ else if (!tr.vermelho[i] || tViagem > 420.f) tMelhor += dt; // parado no sinal não é estar preso
   std::snprintf(buf, sizeof buf, "%s: indo para %s · %.1f km · R$ %.0f", aj.nome.c_str(), destino, double(falta) * 0.001, double(valor));
   if (querDescer) { tr.freio[i] = true; return tr.speed[i] < 0.5f ? DESCEU : SEM; }
   const bool aqui = falta < MIRA && dist(cx, cz, parada.x, parada.y) < PARA_EM; if (aqui) { tr.freio[i] = true; if (tr.speed[i] < 0.5f) return CHEGOU; } else tr.freio[i] = false;
