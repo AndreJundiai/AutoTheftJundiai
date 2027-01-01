@@ -41,6 +41,7 @@ struct Ctx {
   const char *avisoPolicia = nullptr; bool procurando = false; const Minimapa::Busca *busca = nullptr; float divida = 0; // polícia (game/Policia) e dívida
   float chuva = 0; // 0..1: troca o sol do relógio por nuvem
   float fome = 100; // barriga (game/Fome): a barra aparece abaixo de 50
+  const char *comandos = nullptr;    // linha dos comandos, nos primeiros minutos e ao pegar um veículo (só teclado)
   const char *trabalho = ""; // serviço em andamento (game/Trabalhos)
 };
 /** Desenha o HUD no espaço lógico da interface (chamar dentro do BeginMode2D com a escala gUi). */

@@ -213,6 +213,8 @@ void desenhar(const Ctx &c) {
   }
   else if (ee.estado == Estado::APE && c.dicaAcao) { if (*c.dicaAcao) { const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, c.dicaAcao, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, c.dicaAcao, W / 2.f, yp + 7, tp, Color{150, 240, 130, 255}); } }
   else if (ee.estado == Estado::APE) { const int k = npcs.perto(pp.x, pp.z); if (k >= 0) { const char *t = TextFormat("[E] Falar com %s", npcs.quem(k)); const float tp = cel ? 16.f : 18.f, lw = Hud::largura(FR, t, tp) + 32, yp = cel ? H * 0.6f : H - 96.f; Hud::cartao(W / 2.f - lw / 2, yp, lw, tp + 16, 200); Hud::textoCentro(FR, t, W / 2.f, yp + 7, tp, RAYWHITE); } }
+  if (c.comandos && !c.guiaAberto) { const float tc = 14.f, lw = std::fmin(W - 24.f, Hud::largura(FR, c.comandos, tc) + 28), dentro = lw - 20.f, hc = Hud::quebrar(FR, c.comandos, 0, 0, dentro, tc, WHITE, false) + 10.f, x0 = std::fmax(std::fmin(250.f, W - lw - 8.f), W * 0.5f - lw * 0.5f); // ao lado do minimapa
+    Hud::cartao(x0, H - 12.f - hc, lw, hc, 190); Hud::quebrar(FR, c.comandos, x0 + 10.f, H - 8.f - hc, dentro, tc, Color{235, 235, 235, 255}); }
   // menu do Guia de Jundiaí
   if (guiaAberto) {
     // celular: tela cheia escura (#guia do JS), linhas de 30 px com rolagem; PC: cartão com a descrição embaixo

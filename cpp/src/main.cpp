@@ -1133,6 +1133,16 @@ int main(int argc, char **argv) {
     const Vector3 p = player.position(); const int i = mapa && !tombo.ativo() ? transito.civilPerto(p.x, p.z, 4.5f) : -1; if (i < 0) return nullptr;
     const char *n = nome(transito.type[std::size_t(i)], fem); return TextFormat("[E] Tomar %s %s de quem dirige (é crime)", fem ? "a" : "o", n);
   };
+  // os comandos do teclado na tela: no primeiro minuto de quem está na missão 1 e por 12 s na primeira vez em cada tipo de veículo
+  const auto comandosDoQuadro = [&]() -> const char * {
+    static float ate[3] = {}; static bool veio[3] = {};
+    if (toque.on || Plataforma::celular() || Controle::ligado() >= 0 || simT < 1.f) return nullptr;
+    if (ee.estado == Estado::DIRIGINDO && ee.carro) {
+      const int k = pedalada(ee.carro->type) ? 2 : duasRodas(ee.carro->type) ? 1 : 0; if (!veio[k]) { veio[k] = true; ate[k] = simT + 12.f; } if (simT > ate[k]) return nullptr;
+      return k == 2 ? "W pedalar · S frear e ré · A e D virar · Espaço freio · V câmera · E descer" : k ? "W acelerar · S frear e ré · A e D virar · Espaço freio de mão · H buzina · V câmera · E descer" : "W acelerar · S frear e ré · A e D virar · Espaço freio de mão · H buzina · V câmera · E sair";
+    }
+    return ee.estado == Estado::APE && simT < 60.f && temMissoes && missoes.missao() == 0 ? "WASD andar · mouse olhar · Shift correr · E interagir e entrar · M celular · G lugares · P pausa" : nullptr;
+  };
   const auto dicaDoQuadro = [&]() -> const char * {
     const char *dicaPerto = nullptr; const bool rua0 = ee.estado == Estado::APE && !salas.ativa(); if (salas.ativa()) { if (!hosp.ocupado() && !pena.ocupado()) dicaPerto = aero.dica(vivo, mundoAero) ? aero.dica(vivo, mundoAero) : culto.ocupado() ? "ande para parar" : amb.dica(salas, player.position().x, player.position().z); } else if (rua0) { if (const int k = portas.perto(player.position().x, player.position().z); k >= 0) dicaPerto = portas.p[std::size_t(k)].texto; else dicaPerto = interiores.dica(player.position().x, player.position().z); if (!dicaPerto && noBar()) dicaPerto = "jogar sinuca ou truco"; if (!dicaPerto) dicaPerto = eventos.dica(player.position().x, player.position().z); if (!dicaPerto) dicaPerto = lazer.dica(); }
     if (rua0) if (const char *q = cemiterio.dica()) dicaPerto = q;
@@ -2772,7 +2782,7 @@ int main(int argc, char **argv) {
                             gpsLugar, foco, testeMapa && (fotoAlto || fotoCarros || fotoPolicia), rua, sizeof rua, ruaT, pts, nPts,
                             vida, dicaPerto,
                             vendoTv ? nullptr : salas.ativa() ? salas.de().nome : shopping.nome() ? shopping.nome() : interiores.dentroDe() ? interiores.dentroDe() : parques.dentroDe(), salas.ativa() ? salas.de().classe : shopping.nome() ? shopping.nomeAndar() : interiores.dentroDe() ? interiores.tipoDentro() : "Parque",
-                            salas.ativa() ? nullptr : policia.aviso(), procurado.level > 0 && !policia.vendo(), &buscaMapa, divida, clima.chuva(), fome.nivel, carona.etapa != Carona::NADA ? carona.linha() : trab.linha()};
+                            salas.ativa() ? nullptr : policia.aviso(), procurado.level > 0 && !policia.vendo(), &buscaMapa, divida, clima.chuva(), fome.nivel, comandosDoQuadro(), carona.etapa != Carona::NADA ? carona.linha() : trab.linha()};
       const bool falaPorCima = cardT > 0; // com o nome do lugar na tela, a fala fica por cima dele
       if (mapa && !salas.ativa() && !naCena) depura.tela(fontes.bold, pedestres, transito, policia, procurado, cam, gUi, uiW(), uiH());
       if (salas.ativa()) salas.baloes.desenhar(fontes.bold, cam, gUi, uiW(), uiH());
