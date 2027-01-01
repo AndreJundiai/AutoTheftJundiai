@@ -69,6 +69,7 @@
 #include "game/CentroCompras.hpp"
 #include "render/Pintura.hpp"
 #include "game/Vehicle.hpp"
+#include "game/AvisoSaude.hpp"
 #include "game/EnterExit.hpp"
 #include "game/Guia.hpp"
 #include "ai/RoadGraph.hpp"
@@ -607,6 +608,8 @@ int main(int argc, char **argv) {
   Vehicle servico[2]; // ônibus e ambulância: só entram no mundo durante o trabalho do celular (um por vez, no lugar N_CARROS de `todos`)
   Vehicle *todos[N_CARROS + 1]{}; std::span<Vehicle *> cars(todos, N_CARROS);
   // vaga do carro i numa rua que começa em `roadPos` (também usada ao desembarcar numa cidade)
+  // na rua em frente à loja, o carro e a moto do jogador fechavam a passagem de ônibus e caminhão e o trânsito empilhava: eles ficam no pátio. Os roteiros que dirigem desde o início partem da rua
+  const bool noPatio = dom.pronto() && (!teste || std::getenv("ATJ_SOBREPOSTO") || std::getenv("ATJ_JOGADA"));
   const auto vagaDoCarro = [&](int i, Vector3 roadPos, float roadH, float &x, float &z, float &rumo) {
     const float fx = std::sin(roadH), fz = std::cos(roadH);
     const float atras = 7.5f * float(i) * (usaMapa ? -1.f : 1.f); // na cidade de teste a fila fica ATRÁS do primeiro (que aponta para −f)
@@ -614,7 +617,9 @@ int main(int argc, char **argv) {
     // a rua faz curva: cada carro vai para a vaga livre mais perto ATRÁS do primeiro (que aponta para −f), na pista e fora do
     // prédio; só se faltar rua atrás é que vai para a frente — lá a fila fecharia a saída dele
     bool achou = i == 0 || i >= I_MOTO || !usaMapa;
-    if (i >= I_MOTO) { const float tras = i == I_MOTO ? 4.2f : i == I_BICI ? -3.4f : 11.5f; const Vector3 c = carros[0].position(phys), f = carros[0].forward(phys); const float fora = !usaMapa ? 2.1f : i == I_BICI ? 1.9f : 0.f; x = c.x - f.x * tras - f.z * fora; z = c.z - f.z * tras + f.x * fora; rumo = std::atan2(f.x, f.z); }
+    if (i >= I_MOTO) { const float tras = i == I_MOTO ? 4.2f : i == I_BICI ? -3.4f : 11.5f; Vector3 c = carros[0].position(phys), f = carros[0].forward(phys);
+      const bool patio = noPatio && std::hypot(roadPos.x - domPose.x, roadPos.z - domPose.z) < 60.f; if (patio) { Vector3 rp; float rh, w = 0; f = {-fx, 0, -fz}; c = roadPos; if (mapa->nearestRoad(c.x, c.z, rp, rh, &w)) { const float falta = std::max(0.f, w * 0.25f - 1.02f); c = {rp.x + std::cos(rh) * falta, 0, rp.z - std::sin(rh) * falta}; } } // a bicicleta continua na calçada da frente
+      const float fora = !usaMapa ? 2.1f : i == I_BICI ? 1.9f : i == I_MOTO ? 0.6f : 0.f; /* a moto encosta no meio-fio, como o carro */ x = c.x - f.x * tras - f.z * fora; z = c.z - f.z * tras + f.x * fora; rumo = std::atan2(f.x, f.z); }
     for (float lado7 : {7.5f, -7.5f})
       for (int k = 1; k <= 16 && !achou; ++k) {
         Vector3 rp; float rh;
@@ -625,7 +630,7 @@ int main(int argc, char **argv) {
         if (livre) { x = rp.x; z = rp.z; rumo = rh + PI; achou = true; }
       }
     // no meio da faixa eles prendiam o trânsito do bairro inteiro: cada um fica numa vaga do Empório ou encostado no meio-fio
-    if (usaMapa && i > 0 && i < I_MOTO && dom.pronto() && std::hypot(roadPos.x - domPose.x, roadPos.z - domPose.z) < 60.f)
+    if (usaMapa && (noPatio ? i == I_MOTO || i < I_MOTO : i > 0 && i < I_MOTO) && dom.pronto() && std::hypot(roadPos.x - domPose.x, roadPos.z - domPose.z) < 60.f)
       for (int k = 0; k < Emporio::VAGAS; ++k) {
         float vx, vz, vr; dom.vaga(k, vx, vz, vr); if (emporioVivo.ocupada(k) || !vagaBoa(mapa.get(), vx, vz)) continue;
         bool livre = true; for (int q = 0; q < i; ++q) { const Vector3 o = carros[q].position(phys); livre &= std::hypot(o.x - vx, o.z - vz) > 2.f; }
@@ -675,7 +680,7 @@ int main(int argc, char **argv) {
     missoes.pontoNaTrilha = [](void *ud, float x, float z, float maxDist, float &ox, float &oz, float &r) { if (chaoDaTrilha && !chaoDaTrilha->ready(x, z)) return false; if (!static_cast<const RoadGraph *>(ud)->naBeira(x, z, maxDist, ox, oz, r)) { ox = x; oz = z; r = 0; } return true; };
   }
   Peds pedestres; pedestres.init();
-  Corpos corpos; corpos.init(phys); pedestres.corpos = &corpos; pedestres.fisica = &phys; Tombo tombo; RoteiroTombos tombos; tombos.ligado = std::getenv("ATJ_TOMBOS") != nullptr; RoteiroObjetos rotObj; rotObj.ligado = std::getenv("ATJ_OBJETOS") != nullptr; RoteiroPedreira rotPed; rotPed.ligado = teste && std::getenv("ATJ_PEDREIRA") != nullptr; RoteiroMovimento movimento; movimento.ligado = std::getenv("ATJ_MOVIMENTO") != nullptr; // atropelados em alta velocidade: física
+  Corpos corpos; corpos.init(phys); pedestres.corpos = &corpos; pedestres.fisica = &phys; Tombo tombo; AvisoSaude saude; RoteiroTombos tombos; tombos.ligado = std::getenv("ATJ_TOMBOS") != nullptr; RoteiroObjetos rotObj; rotObj.ligado = std::getenv("ATJ_OBJETOS") != nullptr; RoteiroPedreira rotPed; rotPed.ligado = teste && std::getenv("ATJ_PEDREIRA") != nullptr; RoteiroMovimento movimento; movimento.ligado = std::getenv("ATJ_MOVIMENTO") != nullptr; // atropelados em alta velocidade: física
   Socorro socorro;
   int balcao = 0; float balcaoT = 0, balcaoRumo = 0; // pegando (1) ou pagando (2) no balcão do Empório: s que faltam e para onde ele olha
   Pets pets; float carinhoT = 0; // gatos, cachorros e pombos: ninguém consegue machucá-los
@@ -1901,6 +1906,8 @@ int main(int argc, char **argv) {
       if (const JPH::Vec3 q = phys.bodies().GetLinearVelocity(ee.carro->body); dv <= 0) vAntesBatida = {q.GetX(), 0, q.GetZ()};
       if (voou) { voou = false; ee.ejetar(phys, player, bus); const float lx = std::cos(player.heading) * 2.6f, lz = -std::sin(player.heading) * 2.6f; tombo.derrubar(player, corpos, multidao, {velBatida.x * 0.45f - lx, 3.2f, velBatida.z * 0.45f - lz}); } // moto acima de 40 km/h: o piloto passa por cima do guidão e cai para um lado; a moto, para o outro
     } else raspando = 0;
+    { char b[200]; if (!teste || rotSob.ligado) if (saude.update(vida, b, sizeof b)) vivo.avisar(b, 7.f); }
+    if (ee.estado == Estado::APE && !tombo.ativo() && !salas.ativa() && mapa) if (Vector3 fora; transito.prende(phys, player.position(), fora)) player.teleport(RVec3(fora.x, mapa->height(fora.x, fora.z) + 0.25f, fora.z)); // ficou dentro da lataria (o veículo passou por cima ou parou em cima dele): sai pelo lado livre
     if (ee.estado == Estado::APE && !tombo.ativo() && mapa) { // a pé: queda de alto e carro do trânsito que não conseguiu parar
       if (const float h = player.caiuDe(); h > 4.f) { vida -= std::min(90.f, (h - 4.f) * 10.f + 5.f) * Dificuldade::atual().dano; hosp.machucou(Hospital::QUEDA, h); Som::batida(0.35f); rig.bater(8.f); if (h > 5.f) tombo.derrubar(player, corpos, multidao, {std::sin(player.heading), -0.5f, std::cos(player.heading)}); }
       const Vector3 p = player.position();
@@ -1909,6 +1916,7 @@ int main(int argc, char **argv) {
         Log::info("RJ: jogador atropelado a %.0f km/h (carro %d, %s%s%s)", double(v * 3.6f), i, transito.cop[k] ? "viatura " : "", transito.fuga[k] ? "em fuga " : "", transito.fis[k] == Traffic::SOLTO ? "solto pela batida" : "na faixa");
         vida -= std::clamp((v - 2.f) * 4.f, 4.f, 70.f) * Dificuldade::atual().dano; hosp.machucou(Hospital::ATROPELADO, v); Som::batida(std::min(1.f, v / 14.f)); rig.bater(v);
         tombo.derrubar(player, corpos, multidao, {std::sin(transito.yaw[k]) * v * 0.9f, std::min(3.5f, v * 0.25f), std::cos(transito.yaw[k]) * v * 0.9f});
+        char b[200]; saude.atropelado(vida, b, sizeof b); vivo.avisar(b, 7.f);
       }
     }
     if (mapa && !salas.ativa()) { // quedas de aeronave e cemitério

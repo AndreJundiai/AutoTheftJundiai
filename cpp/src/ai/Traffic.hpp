@@ -83,6 +83,7 @@ public:
   std::array<std::int8_t, N> naFrente{}; // o carro da fila logo à frente (−1: nenhum)
   std::array<std::int8_t, N> naFila{}; // quantos carros até quem espera de verdade (corta a roda de carros esperando uns pelos outros)
   std::array<float, N> esperaGente{}, imovel{}, passa{}, insiste{}; std::array<bool, N> vermelho{}; // (insiste: s avançando devagar entre pessoas) · s esperando a mesma pessoa · s sem sair do lugar fora do sinal · parado por causa do sinal
+  std::array<std::uint8_t, N> apertou{}; // vezes seguidas no último recurso sem conseguir andar
   std::array<bool, N> barrado{};  // o último passo encostaria em alguém e foi desfeito
   std::array<bool, N> cruzando{}; // dando a vez na esquina sem sinal
   void semente(std::uint32_t s) { rng = s; } // testes
@@ -116,6 +117,8 @@ public:
   int soltos = 0;          // quantos já foram tirados da faixa a pancada (teste)
   /** Carro em movimento que toca a pessoa em (px,pz)? Devolve o índice ou -1. */
   int atinge(float px, float pz, float raio, float vmin) const;
+  /** O ponto está dentro da lataria de um veículo do trânsito? Devolve em `fora` o lado mais perto que não tem parede. */
+  bool prende(const Physics &phys, Vector3 p, Vector3 &fora) const;
   int active() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i]; return n; }
   int police() const { int n = 0; for (int i = 0; i < N; ++i) n += act[i] && cop[i]; return n; }
   /** Viatura mais perto do ponto (distância), ou 1e9. */
@@ -197,7 +200,7 @@ private:
   /** Esquina sem sinal: alguém que cruza o caminho passa primeiro? */
   bool daAVez(const RoadGraph &g, int i, float falta) const;
   /** Coisas paradas na faixa: quanto sair para o lado (m, direita positiva). false = nada parado; `espera` = a outra mão está ocupada. */
-  bool contornar(int i, float largura, bool forcando, float &lado, bool &espera) const;
+  bool contornar(int i, float largura, float comp, bool forcando, float &lado, bool &espera) const;
   int polE = -1; float polT = 0, polRel = 0; // aresta e ponto dela mais perto do alvo da polícia (refeito a cada 0,4 s)
   void soltarDaFaixa(Physics &phys, int i);
 public:

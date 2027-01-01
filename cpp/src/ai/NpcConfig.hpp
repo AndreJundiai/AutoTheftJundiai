@@ -79,6 +79,9 @@ struct AjusteTransito {
   float desvio = 4.f;       // m/s ao passar por carro parado, corpo no chão ou obstáculo
   float folgaLado = 0.45f;  // m de lado ao desviar
   float vemVindo = 30.f;    // m livres na outra mão para invadir
+  float filaEsquina = 45.f; // m até o fim da rua: parado ali, no mesmo sentido, é fila — ninguém a ultrapassa
+  float raspaMuito = 0.12f; // m que a lataria pode raspar na de outro no último recurso
+  int apertaAntes = 3;      // vezes que tenta sair só raspando antes de passar por dentro (a rua nunca para de vez)
   float passaPor = 4.f;     // s que dura essa passagem
   float paciencia = 3.5f;    // s esperando uma pessoa parada na frente: depois, contorna ou dá ré
   float cruza = 14.f;       // m da esquina sem sinal: daqui em diante, quem está mais perto passa primeiro

@@ -1,3 +1,4 @@
+#include "ai/Percepcao.hpp"
 // Batidas no trânsito: o carro sai da faixa como corpo dinâmico, amassa, para de pisca-alerta e volta (ver ai/Traffic.hpp).
 #include "ai/Traffic.hpp"
 #include "map/Terrain.hpp"
@@ -96,6 +97,18 @@ bool Traffic::voltarParaFaixa(RoadGraph &g, const Terrain &ter, int k, float dt)
   desvX[i] = vx - x[i]; desvZ[i] = vz - z[i]; desvY[i] = std::remainder(vy - yaw[i], 2 * PI); x[i] = vx; z[i] = vz; yaw[i] = vy;
   fis[i] = VOLTANDO; atraso[i] = 0; // daqui em diante a lataria endireita conforme anda, como na faixa
   return true;
+}
+
+bool Traffic::prende(const Physics &phys, Vector3 p, Vector3 &fora) const {
+  for (std::size_t i = 0; i < std::size_t(N); ++i) {
+    if (!act[i] || duasRodas(type[i]) || std::fabs(x[i] - p.x) + std::fabs(z[i] - p.z) > 9.f) continue;
+    const CarSpec &e = carSpec(type[i]); const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), dx = p.x - x[i], dz = p.z - z[i], f = dx * fx + dz * fz, l = dx * fz - dz * fx;
+    if (std::fabs(f) > e.halfL - 0.1f || std::fabs(l) > e.halfW - 0.1f || p.y > y[i] + (f > e.cabRearBot && f < e.cabFrontBot ? e.roof - 0.25f : e.belt - 0.05f) || p.y < y[i] - 2.f) continue; // em cima do teto ou do capô não está preso
+    const float lado = l >= 0 ? 1.f : -1.f, sai = e.halfW + 0.5f;
+    for (const float s : {lado, -lado}) { const Vector3 de{x[i] + fx * f, p.y + 1.f, z[i] + fz * f}; fora = {de.x + fz * sai * s, p.y, de.z - fx * sai * s}; if (Percepcao::livre(phys, de, {fora.x + fz * 0.35f * s, de.y, fora.z - fx * 0.35f * s})) return true; }
+    fora = {x[i] - fx * (e.halfL + 0.6f), p.y, z[i] - fz * (e.halfL + 0.6f)}; return true; // parede dos dois lados: por trás
+  }
+  return false;
 }
 
 int Traffic::atinge(float px, float pz, float raio, float vmin) const {
