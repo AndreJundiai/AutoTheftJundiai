@@ -292,7 +292,10 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       if (along > -6.f && along < ajuste.passagemDe && std::fabs(vx * sz - vz * sx) < 9.f && std::fabs(std::sin(yaw[i]) * sx + std::cos(yaw[i]) * sz) > 0.6f) lateral = ajuste.passagem;
     }
     if (policial && cv < 0 && passa[i] > 0 && dp < (polVisto ? 28.f : 16.f) && !dentroDeAlguem(i)) passa[i] = 0; // já dá para descer aqui: espremendo-se, ela não parava nunca
-    const bool forcando = travado[i] > ajuste.impaciencia, encosta = passa[i] > 0; if (encosta && (passa[i] -= dt) <= 0 && dentroDeAlguem(i)) passa[i] = 0.3f; // só acaba quando já saiu do outro // preso num nó de carros: desvia de quem está parado; muito depois, passa devagar
+    const bool forcando = travado[i] > ajuste.impaciencia, encosta = passa[i] > 0; if (encosta && (passa[i] -= dt) <= 0 && dentroDeAlguem(i)) { // só acaba quando já saiu do outro
+      passa[i] = 0.3f; if (imovel[i] > ajuste.passaPor) { ++apertou[i]; passa[i] = ajuste.passaPor; imovel[i] = 0; } // raspar não bastou: é outra tentativa (sem contar, ficava aqui para sempre encostado numa viatura parada)
+    }
+    // preso num nó de carros: desvia de quem está parado; muito depois, passa devagar
     float ladoFixo = 0; bool esperaVir = false; const bool fixo = !direto[i] && contornar(i, E.w, E.len, forcando, ladoFixo, esperaVir); // carro quebrado, estacionado, corpo no chão…
     if (fixo && !esperaVir) lateral = ladoFixo;
     if (encosta) lateral = 0; // passa pela própria faixa, não de frente para os outros
