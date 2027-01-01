@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Trabalhos.hpp"
 #include "ai/Peds.hpp"
 #include "audio/Som.hpp"
@@ -55,7 +56,7 @@ bool Trabalhos::marcador(float &x, float &z) const {
 float Trabalhos::pagar(Dados &d, float base, EventBus<> &bus) {
   const float sobra = std::clamp(1.f - tempo / std::max(1.f, prazo), 0.f, 1.f), extra = batidas == 0 && tempo <= prazo ? base * d.bonus * (0.4f + 0.6f * sobra) : 0.f;
   const float total = std::round(base * (tempo > prazo ? 0.6f : 1.f) * std::max(0.4f, 1.f - 0.15f * float(batidas)) + extra); ++d.feitos; bus.push({Ev::Chegou});
-  avisar(tempo > prazo ? "%s: chegou atrasado. Recebeu R$ %.0f" : batidas ? "%s: teve batida no caminho. Recebeu R$ %.0f" : "%s: serviço perfeito! Recebeu R$ %.0f", d.nome.c_str(), double(total)); return total;
+  avisar(tempo > prazo ? "%s: chegou atrasado. Recebeu %s" : batidas ? "%s: teve batida no caminho. Recebeu %s" : "%s: serviço perfeito! Recebeu %s", d.nome.c_str(), Hud::reais(float(total))); return total;
 }
 
 /** Reboque de um eixo: a frente fica presa no engate, a traseira vem atrás. */
@@ -161,10 +162,10 @@ float Trabalhos::update(float dt, const Quadro &q, RoadGraph &g, const Terrain &
     if (m > d.raio) return 0;
     Som::batida(0.08f); if (++ponto < nPontos) return 0;
     ++d.feitos; // a prova acabou: medalha ou pagamento da ronda
-    if (!corre) { const float sobra = std::clamp(1.f - tempo / prazo, 0.f, 1.f), total = std::round(d.base * (tempo > prazo ? 0.6f : 1.f + d.bonus * sobra)); const bool rec = d.recorde <= 0 || tempo < d.recorde; if (rec) d.recorde = tempo; const float s = tempo; parar(); avisar(rec ? "Trilha limpa em %.0f s, novo recorde! A Inês pagou R$ %.0f" : "Trilha limpa em %.0f s. A Inês pagou R$ %.0f", double(s), double(total)); bus.push({Ev::Chegou}); return total; }
+    if (!corre) { const float sobra = std::clamp(1.f - tempo / prazo, 0.f, 1.f), total = std::round(d.base * (tempo > prazo ? 0.6f : 1.f + d.bonus * sobra)); const bool rec = d.recorde <= 0 || tempo < d.recorde; if (rec) d.recorde = tempo; const float s = tempo; parar(); avisar(rec ? "Trilha limpa em %.0f s, novo recorde! A Inês pagou %s" : "Trilha limpa em %.0f s. A Inês pagou %s", double(s), Hud::reais(float(total))); bus.push({Ev::Chegou}); return total; }
     const float kmh = comprimento / std::max(1.f, tempo) * 3.6f; int med = 0; for (int k = 0; k < 3; ++k) if (kmh >= d.kmh[std::size_t(k)]) med = k + 1;
     const bool rec = kmh > d.recorde; if (rec) d.recorde = kmh; const float total = med ? std::round(d.premio[std::size_t(med - 1)] * (med > d.medalha ? 1.f : d.repete)) : 0.f; d.medalha = std::max(d.medalha, med); parar(); bus.push({Ev::Chegou});
-    if (med) avisar("Medalha de %s! Média de %.0f km/h%s · R$ %.0f", MEDALHA[med], double(kmh), rec ? ", seu recorde" : "", double(total)); else avisar("Média de %.0f km/h. Para o bronze, faça %.0f km/h", double(kmh), double(d.kmh[0]));
+    if (med) avisar("Medalha de %s! Média de %.0f km/h%s · %s", MEDALHA[med], double(kmh), rec ? ", seu recorde" : "", Hud::reais(total)); else avisar("Média de %.0f km/h. Para o bronze, faça %.0f km/h", double(kmh), double(d.kmh[0]));
     return total; }
   default: return 0;
   }

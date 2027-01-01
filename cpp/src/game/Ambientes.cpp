@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Ambientes.hpp"
 #include "game/Parede.hpp"
 #include "map/Streamer.hpp"
@@ -74,8 +75,8 @@ bool Ambientes::porta(const Portas::Porta &p, Vivo &v) {
   vendo = p.tipo == tipo(CENTRO) ? CENTRO : A_VENDA; const bool noCentro = vendo == CENTRO;
   if (minha(p.tipo)) { v.painel.abrir(P_ENTRADA, noCentro ? "Meu apartamento" : "Minha casa", "Entre para dormir, comer e trocar de roupa, ou peça um veículo da garagem."); v.painel.botao(1, "Entrar"); v.painel.botao(2, "Garagem"); return true; }
   const float preco = noCentro ? ajuste.precoCentro : ajuste.preco; const bool livre = !noCentro || centro.livre;
-  char t[260], b[72]; std::snprintf(t, sizeof t, "Sala, cozinha, quarto, banheiro e garagem. Sua, você dorme, salva o jogo e come de graça.\nVocê tem R$ %.0f.%s%s", double(v.dinheiro), livre ? "" : " À venda depois da missão ", livre ? "" : centro.falta); v.painel.abrir(P_CASA, noCentro ? "Apartamento no Centro" : "Casa à venda", t);
-  std::snprintf(b, sizeof b, "Comprar · R$ %.0f", double(preco)); v.painel.botao(1, b, livre && v.dinheiro >= preco); v.painel.botao(2, "Visitar por dentro"); return true;
+  char t[260], b[72]; std::snprintf(t, sizeof t, "Sala, cozinha, quarto, banheiro e garagem. Sua, você dorme, salva o jogo e come de graça.\nVocê tem %s.%s%s", Hud::reais(v.dinheiro), livre ? "" : " À venda depois da missão ", livre ? "" : centro.falta); v.painel.abrir(P_CASA, noCentro ? "Apartamento no Centro" : "Casa à venda", t);
+  std::snprintf(b, sizeof b, "Comprar · %s", Hud::reais(preco)); v.painel.botao(1, b, livre && v.dinheiro >= preco); v.painel.botao(2, "Visitar por dentro"); return true;
 }
 
 /** Anúncio da casa: endereço, tamanho e o preço pedido na data da consulta. */

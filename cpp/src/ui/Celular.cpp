@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "ui/Celular.hpp"
 #include "game/Evolucao.hpp"
 #include "ui/Minimapa.hpp"
@@ -64,7 +65,7 @@ void Celular::observar(const Dados &d, float dt) {
   if (antesD < 0) { antesD = d.dinheiro; antesDiv = d.divida; std::snprintf(antesPas, sizeof antesPas, "%s", d.passagem); std::snprintf(antesMis, sizeof antesMis, "%s", d.missao); return; } // o que veio do jogo salvo não é novidade
   if (std::fabs(d.dinheiro - antesD) > 0.009f) { somaMov += d.dinheiro - antesD; antesD = d.dinheiro; tMov = 1.f; } // junta o que cai no mesmo segundo
   if (tMov > 0 && (tMov -= dt) <= 0 && std::fabs(somaMov) > 0.009f) { for (int k = EXT - 1; k > 0; --k) mov[std::size_t(k)] = mov[std::size_t(k - 1)]; mov[0] = {somaMov, d.dia, int(d.hora * 60.f)}; nMov = std::min(EXT, nMov + 1); somaMov = 0; }
-  if (d.divida > antesDiv + 0.5f) { std::snprintf(b, sizeof b, "Sua dívida agora é de R$ %.2f. Pague quando puder, pelo aplicativo Banco.", double(d.divida)); receber("Banco do Bairro", b, d.dia, d.hora); }
+  if (d.divida > antesDiv + 0.5f) { std::snprintf(b, sizeof b, "Sua dívida agora é de %s. Pague quando puder, pelo aplicativo Banco.", Hud::reais(d.divida)); receber("Banco do Bairro", b, d.dia, d.hora); }
   else if (antesDiv > 0.5f && d.divida < 0.01f) receber("Banco do Bairro", "Dívida quitada. Obrigado!", d.dia, d.hora);
   antesDiv = d.divida;
   if (std::strcmp(antesPas, d.passagem)) { std::snprintf(antesPas, sizeof antesPas, "%s", d.passagem); if (*d.passagem) { std::snprintf(b, sizeof b, "Passagem para %s confirmada. Passe pelo raio-X e siga para o portão.", d.passagem); receber("Aeroporto", b, d.dia, d.hora); } }
@@ -86,17 +87,17 @@ void Celular::montar(const Dados &d) {
     for (int k = 0; k < d.nDestinos; ++k) { const Destino &o = d.destino[std::size_t(k)]; const float m = std::hypot(o.x - d.x, o.z - d.z); if (m < 1000) std::snprintf(q, sizeof q, "%.0f m", double(m)); else std::snprintf(q, sizeof q, "%.1f km", double(m) * 0.001); linha(GPS, k, o.nome, "", q, VERDE); }
     linha(GUIA, 0, "Todos os lugares", "Abre o Guia da cidade", "", AZUL); break;
   case CONTATOS:
-    for (std::size_t k = 0; k < contatos.size(); ++k) { const Contato &c = contatos[k]; if (c.preco > 0) std::snprintf(q, sizeof q, "R$ %.0f", double(c.preco)); else q[0] = 0; linha(LIGAR, int(k), c.nome.c_str(), c.sub.c_str(), q, AZUL, d.dinheiro >= c.preco); } break;
+    for (std::size_t k = 0; k < contatos.size(); ++k) { const Contato &c = contatos[k]; if (c.preco > 0) std::snprintf(q, sizeof q, "%s", Hud::reais(c.preco)); else q[0] = 0; linha(LIGAR, int(k), c.nome.c_str(), c.sub.c_str(), q, AZUL, d.dinheiro >= c.preco); } break;
   case BANCO:
-    std::snprintf(q, sizeof q, "R$ %.2f", double(d.dinheiro)); linha(NADA, 0, "Saldo", "", q);
-    std::snprintf(q, sizeof q, "R$ %.2f", double(d.divida)); linha(NADA, 0, "Dívida", d.divida > 0.009f ? "Multas e contas que faltou pagar. Sem juros." : "Nada em aberto", q);
-    std::snprintf(q, sizeof q, "R$ %.2f", double(d.hospital)); linha(NADA, 0, "Conta do hospital", d.hospital > 0.009f ? "Já está dentro da dívida acima" : "Nada em aberto", q);
-    if (d.nQuedas > 0) { std::snprintf(q, sizeof q, "R$ %.0f", double(d.prejuizoQuedas)); std::snprintf(b, sizeof b, "%d queda%s · %d prédio%s no chão · %d pessoa%s no cemitério", d.nQuedas, d.nQuedas > 1 ? "s" : "", d.prediosCaidos, d.prediosCaidos == 1 ? "" : "s", d.sepultados, d.sepultados == 1 ? "" : "s"); linha(NADA, 0, "Prejuízo das quedas", b, q); }
+    std::snprintf(q, sizeof q, "%s", Hud::reais(d.dinheiro)); linha(NADA, 0, "Saldo", "", q);
+    std::snprintf(q, sizeof q, "%s", Hud::reais(d.divida)); linha(NADA, 0, "Dívida", d.divida > 0.009f ? "Multas e contas que faltou pagar. Sem juros." : "Nada em aberto", q);
+    std::snprintf(q, sizeof q, "%s", Hud::reais(d.hospital)); linha(NADA, 0, "Conta do hospital", d.hospital > 0.009f ? "Já está dentro da dívida acima" : "Nada em aberto", q);
+    if (d.nQuedas > 0) { std::snprintf(q, sizeof q, "%s", Hud::reais(d.prejuizoQuedas)); std::snprintf(b, sizeof b, "%d queda%s · %d prédio%s no chão · %d pessoa%s no cemitério", d.nQuedas, d.nQuedas > 1 ? "s" : "", d.prediosCaidos, d.prediosCaidos == 1 ? "" : "s", d.sepultados, d.sepultados == 1 ? "" : "s"); linha(NADA, 0, "Prejuízo das quedas", b, q); }
     if (d.divida > 0.009f) {
       const float tudo = std::min(d.divida, d.dinheiro); if (d.divida > 50.f) linha(PAGAR, 50, "Pagar R$ 50", "", "", VERDE, d.dinheiro >= 50.f);
-      std::snprintf(b, sizeof b, d.dinheiro >= d.divida ? "Quitar tudo · R$ %.2f" : "Pagar o que tenho · R$ %.2f", double(tudo)); linha(PAGAR, 1000000, b, "", "", VERDE, tudo > 0.009f);
+      std::snprintf(b, sizeof b, d.dinheiro >= d.divida ? "Quitar tudo · %s" : "Pagar o que tenho · %s", Hud::reais(tudo)); linha(PAGAR, 1000000, b, "", "", VERDE, tudo > 0.009f);
     }
-    for (int k = 0; k < nMov; ++k) { const Mov &m = mov[std::size_t(k)]; std::snprintf(b, sizeof b, "Dia %d, %02d:%02d", m.dia, m.min / 60 % 24, m.min % 60); std::snprintf(q, sizeof q, "%s R$ %.2f", m.v > 0 ? "+" : "-", double(std::fabs(m.v))); linha(NADA, 0, m.v > 0 ? "Entrada" : "Saída", b, q); } break;
+    for (int k = 0; k < nMov; ++k) { const Mov &m = mov[std::size_t(k)]; std::snprintf(b, sizeof b, "Dia %d, %02d:%02d", m.dia, m.min / 60 % 24, m.min % 60); std::snprintf(q, sizeof q, "%s %s", m.v > 0 ? "+" : "-", Hud::reais(float(std::fabs(m.v)))); linha(NADA, 0, m.v > 0 ? "Entrada" : "Saída", b, q); } break;
   case CAMERA:
     linha(FOTO, 0, "Tirar foto", "Sem botões nem placar na imagem", "", VERDE); linha(SELFIE, 0, "Selfie", "A câmera vira para você", "", AZUL);
     if (fotos > 0) { std::snprintf(b, sizeof b, "%d foto(s) neste jogo", fotos); linha(BAIXAR, 0, "Guardar a última no aparelho", b, "", CINZA); } break;
@@ -104,16 +105,16 @@ void Celular::montar(const Dados &d) {
     if (nMsg == 0) linha(NADA, 0, "Nenhuma mensagem", "Avisos do banco, do aeroporto e das missões chegam aqui.");
     for (int k = 0; k < nMsg; ++k) { const Msg &m = msg[std::size_t(k)]; std::snprintf(q, sizeof q, "%02d:%02d", m.min / 60 % 24, m.min % 60); linha(NADA, 0, m.de, m.txt, q); } break;
   case EMERGENCIA:
-    std::snprintf(b, sizeof b, d.vida < 99.f ? "Curativo no local · R$ %.0f" : "Para quem está ferido na rua. Para você: R$ %.0f", double(precoAmbulancia)); linha(AMBULANCIA, 0, "Chamar ambulância", b, "", VERM);
+    std::snprintf(b, sizeof b, d.vida < 99.f ? "Curativo no local · %s" : "Para quem está ferido na rua. Para você: %s", Hud::reais(precoAmbulancia)); linha(AMBULANCIA, 0, "Chamar ambulância", b, "", VERM);
     linha(POLICIA, 0, d.procurado > 0 ? "Ligar e se entregar" : "Chamar a polícia", d.procurado > 0 ? "Fique parado e espere. A multa sai menor." : "A viatura vem até aqui e afasta quem estiver agredindo você", "", AZUL); linha(NADA, 0, "Use só se precisar", "Trote atrasa o socorro de quem precisa de verdade."); break;
   case NEGOCIOS: { // a renda espera no caixa: recolher e comprar são a mesma ação, quem decide é o jogo
     float soma = 0; for (int k = 0; k < d.nNegocios; ++k) if (d.negocio[std::size_t(k)].dono) soma += d.negocio[std::size_t(k)].renda;
-    std::snprintf(q, sizeof q, "R$ %.0f/dia", double(soma)); std::snprintf(b, sizeof b, "O caixa guarda até %d dias. Passe aqui para recolher.", d.diasGuardados); linha(NADA, 0, "Sua renda", b, q);
+    std::snprintf(q, sizeof q, "%s/dia", Hud::reais(soma)); std::snprintf(b, sizeof b, "O caixa guarda até %d dias. Passe aqui para recolher.", d.diasGuardados); linha(NADA, 0, "Sua renda", b, q);
     if (d.temGaragem) linha(CARRO, 0, "Pedir meu carro", "A garagem deixa ele no meio-fio, perto de você", "", AZUL);
     for (int k = 0; k < d.nNegocios; ++k) {
       const Negocio &g = d.negocio[std::size_t(k)];
-      if (g.dono) { std::snprintf(b, sizeof b, g.caixa > 0 ? "Seu · toque para recolher o caixa" : "Seu · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.caixa)); linha(NEGOCIO, k, g.nome, b, q, VERDE, g.caixa > 0); }
-      else { if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "À venda · rende R$ %.0f por dia", double(g.renda)); std::snprintf(q, sizeof q, "R$ %.0f", double(g.preco)); linha(NEGOCIO, k, g.nome, b, q, AZUL, !*g.falta && d.dinheiro >= g.preco); }
+      if (g.dono) { std::snprintf(b, sizeof b, g.caixa > 0 ? "Seu · toque para recolher o caixa" : "Seu · rende %s por dia", Hud::reais(g.renda)); std::snprintf(q, sizeof q, "%s", Hud::reais(g.caixa)); linha(NEGOCIO, k, g.nome, b, q, VERDE, g.caixa > 0); }
+      else { if (*g.falta) std::snprintf(b, sizeof b, "Libera depois da missão \"%s\"", g.falta); else std::snprintf(b, sizeof b, "À venda · rende %s por dia", Hud::reais(g.renda)); std::snprintf(q, sizeof q, "%s", Hud::reais(g.preco)); linha(NEGOCIO, k, g.nome, b, q, AZUL, !*g.falta && d.dinheiro >= g.preco); }
     } break; }
   case IMOVEIS: // casas anunciadas em Jundiaí; tocar marca a rota
     if (d.nAnuncios) { std::snprintf(b, sizeof b, "Preços pedidos em %s. Toque para marcar no GPS.", d.dataAnuncio); linha(NADA, 0, "Casas em Jundiaí, as mais perto", b); }
@@ -139,15 +140,15 @@ void Celular::montar(const Dados &d) {
     linha(NADA, 0, "Para onde vamos?", "Um Versonão vem buscar você. O preço já sai fechado e você paga na chegada.");
     for (int k = 0; k < d.nDestinos; ++k) {
       const Destino &o = d.destino[std::size_t(k)]; const float m = std::hypot(o.x - d.x, o.z - d.z); if (m < 120.f) continue; // dá para ir a pé
-      std::snprintf(b, sizeof b, d.dinheiro >= o.preco ? "%.1f km" : "%.1f km · dinheiro insuficiente", double(m) * 0.001); std::snprintf(q, sizeof q, "R$ %.0f", double(o.preco)); linha(PEDIR_CARRO, k, o.nome, b, q, AZUL, d.dinheiro >= o.preco);
+      std::snprintf(b, sizeof b, d.dinheiro >= o.preco ? "%.1f km" : "%.1f km · dinheiro insuficiente", double(m) * 0.001); std::snprintf(q, sizeof q, "%s", Hud::reais(o.preco)); linha(PEDIR_CARRO, k, o.nome, b, q, AZUL, d.dinheiro >= o.preco);
     }
     linha(NADA, 0, "Outro lugar?", "Escolha no Guia da cidade ou no GPS: ele aparece nesta lista."); break;
   case AGENDA:
     linha(NADA, 0, *d.missao ? d.missao : "Sem missão agora", d.objetivo, "Missão");
     linha(NADA, 0, d.proximoCulto, "Próximo culto", "Igreja"); for (const char *c : d.culto) if (*c) linha(NADA, 0, c, "Todos os dias");
     linha(NADA, 0, *d.passagem ? d.passagem : "Nenhuma passagem comprada", *d.passagem ? d.voo : "Compre no balcão do aeroporto", "Voo");
-    std::snprintf(q, sizeof q, "R$ %.2f", double(d.hospital)); linha(NADA, 0, "Conta do hospital", d.hospital > 0.009f ? "Pague pelo Banco" : "Nada em aberto", q);
-    std::snprintf(q, sizeof q, "R$ %.2f", double(d.divida)); linha(NADA, 0, "Dívidas", "", q); linha(NADA, 0, d.casa, "Moradia", "Casa"); break;
+    std::snprintf(q, sizeof q, "%s", Hud::reais(d.hospital)); linha(NADA, 0, "Conta do hospital", d.hospital > 0.009f ? "Pague pelo Banco" : "Nada em aberto", q);
+    std::snprintf(q, sizeof q, "%s", Hud::reais(d.divida)); linha(NADA, 0, "Dívidas", "", q); linha(NADA, 0, d.casa, "Moradia", "Casa"); break;
   default: break;
   }
 }

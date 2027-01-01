@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Cemiterio.hpp"
 #include "audio/Som.hpp"
 #include "game/PlacesIndex.hpp"
@@ -59,7 +60,7 @@ bool Cemiterio::aperta(Vivo &v, const Quedas &q) {
   if (perto < 0) return false; lida = perto; const Quedas::Vitima &w = q.vitima(lida); const Quedas::Pessoa &g = q.pessoa(w); const Fase f = fase(w, v.relogio()); char b[420], c[64]; const int dias = std::max(0, v.dia - w.dia - 1);
   if (dias == 0) std::snprintf(c, sizeof c, "sepultamento hoje"); else std::snprintf(c, sizeof c, "sepultado há %d dia%s", dias, dias > 1 ? "s" : "");
   std::snprintf(b, sizeof b, "%d anos · %s\n\"%s\"\n%s", g.idade, dias == 0 ? c : dias > 1 ? TextFormat("aqui há %d dias", dias) : "aqui há 1 dia", g.frase.c_str(), tempo(f));
-  v.painel.abrir(PAINEL, g.nome.c_str(), b); const bool tem = w.flores >= 0 && v.dia - w.flores < 2; std::snprintf(b, sizeof b, tem ? "As suas flores estão aqui" : "Deixar flores · R$ %.0f", double(q.precoFlores)); v.painel.botao(1, b, !tem && v.dinheiro >= q.precoFlores); v.painel.botao(2, "Ficar em silêncio"); return true;
+  v.painel.abrir(PAINEL, g.nome.c_str(), b); const bool tem = w.flores >= 0 && v.dia - w.flores < 2; std::snprintf(b, sizeof b, tem ? "As suas flores estão aqui" : "Deixar flores · %s", Hud::reais(q.precoFlores)); v.painel.botao(1, b, !tem && v.dinheiro >= q.precoFlores); v.painel.botao(2, "Ficar em silêncio"); return true;
 }
 void Cemiterio::escolha(int op, Vivo &v, Quedas &q) {
   v.painel.fechar(); if (lida < 0 || lida >= q.mortos()) return; char b[140]; const char *nome = q.pessoa(q.vitima(lida)).nome.c_str();

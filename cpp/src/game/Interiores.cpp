@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Interiores.hpp"
 #include "ai/Peds.hpp"
 #include "game/NamedNpcs.hpp"
@@ -93,7 +94,7 @@ const char *Interiores::dica(float px, float pz) const {
   if (a < 0) return nullptr;
   const TipoInterior &tp = cat.tipos[std::size_t(ativo[a]->tipo)];
   if (tp.acaoTexto.empty()) return nullptr;
-  if (tp.preco > 0) std::snprintf(buf, sizeof buf, "[E] %s — R$ %.2f", tp.acaoTexto.c_str(), double(tp.preco));
+  if (tp.preco > 0) std::snprintf(buf, sizeof buf, "[E] %s — %s", tp.acaoTexto.c_str(), Hud::reais(tp.preco));
   else std::snprintf(buf, sizeof buf, "[E] %s", tp.acaoTexto.c_str());
   return buf;
 }
@@ -112,7 +113,7 @@ bool Interiores::usar(float px, float pz, float &dinheiro, float &vida, char *ms
     if (!e) { e = &espera[0]; for (Espera &q : espera) if (q.ate < e->ate) e = &q; }
     e->sem = in.semente; e->ate = t + tp.espera;
   }
-  if (tp.preco > dinheiro) { std::snprintf(msg, cap, "Dinheiro insuficiente: custa R$ %.2f.", double(tp.preco)); return true; }
+  if (tp.preco > dinheiro) { std::snprintf(msg, cap, "Dinheiro insuficiente: custa %s.", Hud::reais(tp.preco)); return true; }
   dinheiro -= tp.preco; serviu = tp.alimenta;
   if (tp.efeito == TipoInterior::CONSERTO || tp.efeito == TipoInterior::DESCANSO || tp.efeito == TipoInterior::GARAGEM || tp.efeito == TipoInterior::ESTILO) { pedido = tp.efeito; pago = tp.preco; }
   if (tp.efeito == TipoInterior::DINHEIRO) dinheiro += tp.valor;

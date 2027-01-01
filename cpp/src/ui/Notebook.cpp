@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "ui/Notebook.hpp"
 #include <algorithm>
 #include <cmath>
@@ -100,7 +101,7 @@ void Notebook::desenhar(const Programador &p, const Hud::Fontes &f, float W, flo
   if (p.tela == Programador::INICIO) {
     if (!p.nLinhas) Hud::quebrar(f.reg, "Você é programador. Conte ao Craudinho, com as suas palavras, o que precisa ser feito. Quanto melhor o pedido, melhor fica o programa.", con.x + 10, con.y + 12, larg, 15.f * e, Color{206, 212, 222, 255}); 
     float yb = lad.y; const auto grande = [&](const char *a, const char *b, int id, Color c) { const Rectangle r{lad.x, yb, lad.width, std::min(hb * 1.45f, (lad.height - 4 * vao) / 5.f)}; botao(f, r, "", id, c); const auto cabe = [&](const Font &q, const char *s, float tm) { const float w = Hud::largura(q, s, tm); return w > r.width - 24 ? tm * (r.width - 24) / w : tm; }; Hud::texto(f.bold, a, r.x + 14, r.y + 8, cabe(f.bold, a, 17.f * e), WHITE, false); Hud::texto(f.reg, b, r.x + 14, r.y + 12 + 18.f * e, cabe(f.reg, b, 12.5f * e), Color{226, 232, 240, 230}, false); yb += r.height + vao; };
-    const auto *a = p.atual(); if (a) grande("Pegar uma encomenda", TextFormat("%s · até R$ %.0f", a->cliente.c_str(), double(p.valorCheio() * 1.2f)), B_ENCOMENDA, VERDE);
+    const auto *a = p.atual(); if (a) grande("Pegar uma encomenda", TextFormat("%s · até %s", a->cliente.c_str(), Hud::reais(float(p.valorCheio() * 1.2f))), B_ENCOMENDA, VERDE);
     grande("Conversar com o Craudinho", "Cidade, dinheiro, casas e pistas da missão", B_CONVERSA, LARANJA);
     grande("Multiverso", TextFormat("%d Jundiaís simuladas vivendo aqui", int(p.mv.mundos.size())), B_MUNDOS, Color{104, 66, 140, 255});
     grande("O que o Craudinho aprendeu", TextFormat("%s · %d padrões · %d conclusões", p.as.nomeFase[std::size_t(p.as.fase)].c_str(), p.mem.padroes(), p.mv.conclusoes()), B_APRENDI, CINZA);

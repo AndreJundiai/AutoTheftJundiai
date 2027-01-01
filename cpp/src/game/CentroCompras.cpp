@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/CentroCompras.hpp"
 #include "audio/Som.hpp"
 #include "map/Streamer.hpp"
@@ -178,7 +179,7 @@ void CentroCompras::balcao(int n, Vivo &v) {
   char b[180]; const float h = v.hora; if (l.comida() && !(h >= dados.horario.comidaAbre && h < dados.horario.comidaFecha)) { std::snprintf(b, sizeof b, "%s abre às %.0f h.", l.nome.c_str(), double(dados.horario.comidaAbre)); v.avisar(b, 3.f); return; }
   if (pedido == PRONTO && vagaPedido == n) { pedido = BANDEJA; PlantaShopping::senha[0] = 0; v.avisar("Bandeja na mão. Escolha uma mesa e sente para comer.", 4.f); return; }
   if (l.comida() && pedido != SEM) { v.avisar(pedido == MESA ? "Sua mesa ainda não vagou. O bip avisa." : pedido == FAZENDO && garcom ? "Já está na cozinha. Sente à mesa que o garçom leva." : pedido == FAZENDO ? "Seu pedido ainda está sendo feito. Olhe a senha no painel." : pedido == PRONTO ? "Seu pedido está pronto na outra loja." : "Termine de comer o que você já pegou.", 3.f); return; }
-  std::snprintf(b, sizeof b, "\"%s\"", l.fala.c_str()); v.painel.abrir(P_BALCAO, l.nome.c_str(), b); vagaPedido = n; for (int k = 0; k < int(l.itens.size()); ++k) { const auto &i = l.itens[std::size_t(k)]; if (i.preco > 0) std::snprintf(b, sizeof b, "%s · R$ %.0f", i.nome.c_str(), double(i.preco)); else std::snprintf(b, sizeof b, "%s", i.nome.c_str()); v.painel.botao(k + 1, b, v.dinheiro >= i.preco); }
+  std::snprintf(b, sizeof b, "\"%s\"", l.fala.c_str()); v.painel.abrir(P_BALCAO, l.nome.c_str(), b); vagaPedido = n; for (int k = 0; k < int(l.itens.size()); ++k) { const auto &i = l.itens[std::size_t(k)]; if (i.preco > 0) std::snprintf(b, sizeof b, "%s · %s", i.nome.c_str(), Hud::reais(i.preco)); else std::snprintf(b, sizeof b, "%s", i.nome.c_str()); v.painel.botao(k + 1, b, v.dinheiro >= i.preco); }
   if (const int d = donoDaVaga(n); d >= 0) gente.gesto[std::size_t(d)] = Gesto::CONVERSA;
 }
 
@@ -269,7 +270,7 @@ bool CentroCompras::acao(Vivo &v) {
   case AcaoSala::ELEVADOR: elevador(centro, v); return true;
   case AcaoSala::MAPA: { int n = std::snprintf(b, sizeof b, "Você está no %s.", c.andares[std::size_t(andar)].nome.c_str()); for (const auto &an : c.andares) { if (&an != &c.andares[std::size_t(andar)]) { int ab = 0; for (const auto &l : an.lojas) ab += l.aberta; n += std::snprintf(b + n, sizeof b - std::size_t(n), "\n%s: %d lojas.", an.nome.c_str(), ab); continue; } n += std::snprintf(b + n, sizeof b - std::size_t(n), "\nAqui: "); bool pri = true; for (const auto &l : an.lojas) if (l.aberta && l.tipo != DadosShopping::GALERIA && n < int(sizeof b) - 90) { n += std::snprintf(b + n, sizeof b - std::size_t(n), pri ? "%s" : ", %s", l.nome.c_str()); pri = false; } } v.painel.abrir(P_MAPA, c.nome.c_str(), b); v.painel.botao(1, "Fechar o mapa"); return true; }
   case AcaoSala::BEBEDOURO: v.vida = std::min(100.f, v.vida + 2.f); v.avisar("Água gelada. De graça, que é o melhor preço do shopping.", 3.f); return true;
-  case AcaoSala::CAIXA: std::snprintf(b, sizeof b, "Saldo na carteira: R$ %.2f. O caixa cobrou a consulta com um olhar.", double(v.dinheiro)); v.avisar(b, 4.f); return true;
+  case AcaoSala::CAIXA: std::snprintf(b, sizeof b, "Saldo na carteira: %s. O caixa cobrou a consulta com um olhar.", Hud::reais(v.dinheiro)); v.avisar(b, 4.f); return true;
   default: return false;
   }
 }

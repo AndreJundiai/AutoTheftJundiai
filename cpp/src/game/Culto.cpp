@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Culto.hpp"
 #include "game/PlacesIndex.hpp"
 #include "raymath.h"
@@ -179,7 +180,7 @@ bool Culto::acao(int a, Vivo &v) {
   if (gesto) { gesto = 0; v.player.clipeForcado = -1; v.player.gesto(0); return true; }
   if (a == AcaoSala::ORAR || a == AcaoSala::LOUVAR) { gesto = a == AcaoSala::ORAR ? Gesto::AJOELHA : Gesto::DUAS_MAOS; v.player.speed = 0; v.player.heading = v.salas.de().entradaYaw; v.camYaw = v.player.heading + PI + 0.5f; v.player.clipeForcado = Multidao::PARADO; v.player.gesto(gesto); v.avisar(a == AcaoSala::ORAR ? "Você está orando. Ande para levantar." : "Você está louvando. Ande para parar.", 4.f); return true; }
   if (a == AcaoSala::OFERTAR) {
-    v.painel.abrir(P_OFERTA, "Ofertas", "A oferta é livre: dá quem quer, quanto quiser. Ela ajuda as famílias do bairro."); for (int i = 0; i < int(ofertas.size()) && i < 3; ++i) { char b[32]; std::snprintf(b, sizeof b, "Ofertar R$ %d", ofertas[std::size_t(i)]); v.painel.botao(i + 1, b, v.dinheiro >= float(ofertas[std::size_t(i)])); } v.painel.botao(9, "Agora não"); return true;
+    v.painel.abrir(P_OFERTA, "Ofertas", "A oferta é livre: dá quem quer, quanto quiser. Ela ajuda as famílias do bairro."); for (int i = 0; i < int(ofertas.size()) && i < 3; ++i) { char b[32]; std::snprintf(b, sizeof b, "Ofertar %s", Hud::reais(float(ofertas[std::size_t(i)]))); v.painel.botao(i + 1, b, v.dinheiro >= float(ofertas[std::size_t(i)])); } v.painel.botao(9, "Agora não"); return true;
   }
   return false;
 }

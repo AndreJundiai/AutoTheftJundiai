@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Assistente.hpp"
 #include "game/Frase.hpp"
 #include <algorithm>
@@ -59,8 +60,8 @@ void Assistente::lugar(const char *q, const Mundo &m, bool levar) {
   if (qual < 0) { diz("Não achei esse lugar no mapa do jogo. Tente o nome dele, como \"hospital\", \"aeroporto\" ou \"parque da uva\"."); entendeu = false; return; }
   if (guia) { const Lugar &l = m.guia->lugares[std::size_t(qual)]; diz("%s: %s Quer que eu marque no GPS?", l.nome.c_str(), l.texto.c_str()); if (levar) mais(" Marcando, o Ubora também passa a ir até lá."); propoe(GPS_GUIA, qual, l.nome.c_str()); return; }
   const Celular::Destino &d = c.destino[std::size_t(qual)]; const float r = std::hypot(d.x - c.x, d.z - c.z);
-  if (levar && c.dinheiro >= d.preco) { diz("%s fica a uns %s em linha reta. O Ubora cobra R$ %.0f. Posso chamar?", d.nome, ate(r), double(d.preco)); propoe(CORRIDA, qual, d.nome); }
-  else { if (levar) diz("O Ubora até %s custa R$ %.0f e você tem R$ %.0f. Marco no GPS para você ir a pé ou dirigindo?", d.nome, double(d.preco), double(c.dinheiro)); else diz("%s fica a uns %s em linha reta. Marco no GPS?", d.nome, ate(r)); propoe(GPS, qual, d.nome); }
+  if (levar && c.dinheiro >= d.preco) { diz("%s fica a uns %s em linha reta. O Ubora cobra %s. Posso chamar?", d.nome, ate(r), Hud::reais(d.preco)); propoe(CORRIDA, qual, d.nome); }
+  else { if (levar) diz("O Ubora até %s custa %s e você tem %s. Marco no GPS para você ir a pé ou dirigindo?", d.nome, Hud::reais(d.preco), Hud::reais(c.dinheiro)); else diz("%s fica a uns %s em linha reta. Marco no GPS?", d.nome, ate(r)); propoe(GPS, qual, d.nome); }
 }
 
 void Assistente::perguntar(const char *txt, const Mundo &m, const Aprendizado &mem, Multiverso &mv, const std::vector<std::string> &palavras, const std::vector<std::string> &ramos) {
@@ -80,13 +81,13 @@ void Assistente::perguntar(const char *txt, const Mundo &m, const Aprendizado &m
   switch (id) {
   case MISSAO: pista(m); break;
   case LEVAR: case ONDE: case LUGAR: lugar(q, m, id == LEVAR); break;
-  case SALDO: diz("Você tem R$ %.0f%s.", double(c.dinheiro), c.divida > 0.5f ? "" : " e não deve nada"); if (c.divida > 0.5f) mais(" E deve R$ %.0f.", double(c.divida)); break;
-  case DIVIDA: { if (c.divida < 0.5f) { diz("Você não deve nada a ninguém. Continue assim!"); break; } const float v = std::floor(std::min(c.divida, c.dinheiro)); if (v < 1.f) { diz("Você deve R$ %.0f, mas está sem dinheiro agora. Quer saber como ganhar? É só perguntar.", double(c.divida)); break; } diz("Você deve R$ %.0f. Com o que tem, dá para pagar R$ %.0f. Pago agora?", double(c.divida), double(v)); propoe(PAGAR, int(v), "dívida"); } break;
+  case SALDO: diz("Você tem %s%s.", Hud::reais(c.dinheiro), c.divida > 0.5f ? "" : " e não deve nada"); if (c.divida > 0.5f) mais(" E deve %s.", Hud::reais(c.divida)); break;
+  case DIVIDA: { if (c.divida < 0.5f) { diz("Você não deve nada a ninguém. Continue assim!"); break; } const float v = std::floor(std::min(c.divida, c.dinheiro)); if (v < 1.f) { diz("Você deve %s, mas está sem dinheiro agora. Quer saber como ganhar? É só perguntar.", Hud::reais(c.divida)); break; } diz("Você deve %s. Com o que tem, dá para pagar %s. Pago agora?", Hud::reais(c.divida), Hud::reais(v)); propoe(PAGAR, int(v), "dívida"); } break;
   case GANHAR: { // o primeiro trabalho liberado que ainda não tem marca; se todos têm, o que dá para repetir
     int t = -1; for (int i = 0; i < c.nTrabalhos; ++i) if (!c.trabalho[std::size_t(i)].falta[0] && (t < 0 || (c.trabalho[std::size_t(t)].marca[0] && !c.trabalho[std::size_t(i)].marca[0]))) t = i;
     int renda = -1; for (int i = 0; i < c.nNegocios; ++i) if (const auto &g = c.negocio[std::size_t(i)]; !g.falta[0] && !g.dono && g.preco <= c.dinheiro && (renda < 0 || g.renda / std::max(1.f, g.preco) > c.negocio[std::size_t(renda)].renda / std::max(1.f, c.negocio[std::size_t(renda)].preco))) renda = i;
     if (t < 0) diz("Programando comigo você já ganha. As missões também pagam."); else { const auto &k = c.trabalho[std::size_t(t)]; diz("%s: %s Programar comigo também paga.", k.nome, k.texto); }
-    if (renda >= 0) mais(" E o seu dinheiro já compra o negócio \"%s\", que rende R$ %.0f por dia.", c.negocio[std::size_t(renda)].nome, double(c.negocio[std::size_t(renda)].renda));
+    if (renda >= 0) mais(" E o seu dinheiro já compra o negócio \"%s\", que rende %s por dia.", c.negocio[std::size_t(renda)].nome, Hud::reais(float(c.negocio[std::size_t(renda)].renda)));
     if (t >= 0) { mais(" Começo o trabalho de %s?", c.trabalho[std::size_t(t)].nome); propoe(TRABALHO, t, c.trabalho[std::size_t(t)].nome); } } break;
   case CASAS: { const Imoveis::Imovel *v = nullptr, *a = nullptr, *barata = nullptr; int cabe = 0; for (const auto &k : m.imoveis->lista) { if (k.comprado) continue; if (k.venda > 0) { if (!barata || k.venda < barata->venda) barata = &k; if (k.venda <= c.dinheiro) { ++cabe; if (!v || k.venda > v->venda) v = &k; } } if (k.aluguel > 0 && k.aluguel <= c.dinheiro && (!a || k.aluguel > a->aluguel)) a = &k; }
     char r[24], s[24]; Imoveis::reais(c.dinheiro, r, sizeof r);

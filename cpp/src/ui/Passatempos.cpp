@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "ui/Passatempos.hpp"
 #include "audio/Som.hpp"
 #include <algorithm>
@@ -112,16 +113,16 @@ void Passatempos::desenharTruco(const Hud::Fontes &f, Rectangle r, float e) {
 
 void Passatempos::desenhar(const Hud::Fontes &f, float W, float H, float din, bool toque) {
   if (!aberto()) return; n = 0; const float e = std::clamp(std::min(W / 700.f, H / 390.f), 0.9f, 1.7f), m = 10 * e, hc = 42 * e; DrawRectangleRec({0, 0, W, H}, Color{16, 13, 12, 246}); DrawRectangleRec({0, 0, W, hc}, Color{46, 30, 22, 255});
-  Hud::texto(f.bold, tela == SINUCA ? "Sinuca" : tela == TRUCO ? "Truco" : "Passatempos do bar", m, (hc - 20 * e) * 0.5f, 20 * e, OURO, false); const char *d = TextFormat("R$ %.0f", double(din)); Hud::texto(f.bold, d, W - 58 * e - Hud::largura(f.bold, d, 16 * e), (hc - 16 * e) * 0.5f, 16 * e, Color{120, 220, 130, 255}, false); botao(f, {W - 50 * e, 0, 50 * e, hc}, "X", B_FECHAR, CINZA, 18 * e);
+  Hud::texto(f.bold, tela == SINUCA ? "Sinuca" : tela == TRUCO ? "Truco" : "Passatempos do bar", m, (hc - 20 * e) * 0.5f, 20 * e, OURO, false); const char *d = TextFormat("%s", Hud::reais(din)); Hud::texto(f.bold, d, W - 58 * e - Hud::largura(f.bold, d, 16 * e), (hc - 16 * e) * 0.5f, 16 * e, Color{120, 220, 130, 255}, false); botao(f, {W - 50 * e, 0, 50 * e, hc}, "X", B_FECHAR, CINZA, 18 * e);
   const float larg = std::min(W - 2 * m, 900 * e); Rectangle r{(W - larg) * 0.5f, hc + m, larg, H - hc - 2 * m}; const bool fimS = tela == SINUCA && sinuca.fase == Sinuca::ACABOU, fimT = tela == TRUCO && truco.fase == Truco::ACABOU;
   if (tela == SINUCA) desenharSinuca(f, r, e, toque); else if (tela == TRUCO) { r.width = std::min(r.width, 560 * e); r.x = (W - r.width) * 0.5f; desenharTruco(f, r, e); }
   else {
-    float y = r.y + Hud::quebrar(f.reg, TextFormat("O Zeca está sempre por aqui. A ficha custa R$ %.0f. A primeira vitória do dia em cada jogo vale R$ %.0f.", double(ficha), double(premio)), r.x, r.y, r.width, 15 * e, CLARO) + 12 * e; const bool pode = din >= ficha; static constexpr const char *T[] = {"Sinuca", "Truco"}, *S[] = {"Mate as quatro lisas e depois a preta", "Paulista, até 12 pontos, com blefe e tudo"};
+    float y = r.y + Hud::quebrar(f.reg, TextFormat("O Zeca está sempre por aqui. A ficha custa %s. A primeira vitória do dia em cada jogo vale %s.", Hud::reais(ficha), Hud::reais(premio)), r.x, r.y, r.width, 15 * e, CLARO) + 12 * e; const bool pode = din >= ficha; static constexpr const char *T[] = {"Sinuca", "Truco"}, *S[] = {"Mate as quatro lisas e depois a preta", "Paulista, até 12 pontos, com blefe e tudo"};
     for (int k = 0; k < JOGOS; ++k) { const auto &p = placar[std::size_t(k)]; botao(f, {r.x, y, r.width, 56 * e}, T[k], B_SINUCA + k, k ? AZUL : VERDE, 20 * e, pode); y += 60 * e; Hud::texto(f.reg, TextFormat("%s · %d vitórias, %d derrotas", S[k], p.vitorias, p.derrotas), r.x + 4, y, 13 * e, FRACO, false); y += 28 * e; }
     if (!pode) Hud::texto(f.bold, "Você não tem dinheiro para a ficha", r.x, y, 15 * e, Color{250, 130, 110, 255}, false);
   }
   if (fimS || fimT) { // resultado por cima: só estes dois botões (e o X) valem
     n = 1; const bool venci = fimS ? sinuca.venceu == 0 : truco.venceu == 0; const float w = std::min(W - 30, 380 * e), h = 150 * e, x = (W - w) * 0.5f, y = (H - h) * 0.5f, lb = (w - 38 * e) * 0.5f; DrawRectangleRec({0, hc, W, H - hc}, Color{0, 0, 0, 120}); DrawRectangleRounded({x, y, w, h}, 0.08f, 8, Color{20, 24, 34, 250}); Hud::texto(f.bold, venci ? "Você ganhou!" : "O Zeca ganhou", x + 14 * e, y + 12 * e, 22 * e, venci ? OURO : CLARO, false);
-    Hud::quebrar(f.reg, venci ? ganhou > 0 ? TextFormat("Prêmio de hoje: R$ %.0f", double(ganhou)) : "O prêmio de hoje já foi seu. Valeu a partida!" : "Quer a revanche?", x + 14 * e, y + 46 * e, w - 28 * e, 15 * e, CLARO); botao(f, {x + 14 * e, y + h - 58 * e, lb, 46 * e}, TextFormat("De novo (R$ %.0f)", double(ficha)), B_DE_NOVO, VERDE, 16 * e, din >= ficha); botao(f, {x + 24 * e + lb, y + h - 58 * e, lb, 46 * e}, "Sair da mesa", B_MENU, CINZA, 16 * e);
+    Hud::quebrar(f.reg, venci ? ganhou > 0 ? TextFormat("Prêmio de hoje: %s", Hud::reais(ganhou)) : "O prêmio de hoje já foi seu. Valeu a partida!" : "Quer a revanche?", x + 14 * e, y + 46 * e, w - 28 * e, 15 * e, CLARO); botao(f, {x + 14 * e, y + h - 58 * e, lb, 46 * e}, TextFormat("De novo (%s)", Hud::reais(ficha)), B_DE_NOVO, VERDE, 16 * e, din >= ficha); botao(f, {x + 24 * e + lb, y + h - 58 * e, lb, 46 * e}, "Sair da mesa", B_MENU, CINZA, 16 * e);
   }
 }

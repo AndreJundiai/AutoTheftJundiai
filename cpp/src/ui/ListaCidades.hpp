@@ -33,7 +33,7 @@ public:
       r[i] = {mx + float(i % col) * (w + vao), y0 + float(i / col) * (h + vao), w, h}; const float t = w < 130 ? 12.f : 14.f, p = preco(i), y = r[i].y + h / 2;
       DrawRectangleRounded(r[i], 0.25f, 6, i == foco ? Color{34, 116, 82, 255} : Color{48, 60, 82, 255});
       if (p <= 0) { Hud::textoCentro(f.bold, nome(i), r[i].x + w / 2, y - t * 0.55f, t, RAYWHITE); continue; }
-      char b[24]; std::snprintf(b, sizeof b, "R$ %.0f", double(p)); Hud::textoCentro(f.bold, nome(i), r[i].x + w / 2, y - t * 1.05f, t, RAYWHITE); Hud::textoCentro(f.reg, b, r[i].x + w / 2, y + t * 0.1f, t * 0.86f, amarelo);
+      char b[24]; std::snprintf(b, sizeof b, "%s", Hud::reais(p)); Hud::textoCentro(f.bold, nome(i), r[i].x + w / 2, y - t * 1.05f, t, RAYWHITE); Hud::textoCentro(f.reg, b, r[i].x + w / 2, y + t * 0.1f, t * 0.86f, amarelo);
     }
     voltar = {W / 2 - 60, H - 42, 120, 34}; DrawRectangleRounded(voltar, 0.3f, 6, RAYWHITE); Hud::textoCentro(f.bold, "VOLTAR", W / 2, voltar.y + 9, 15, Color{17, 17, 17, 255});
   }

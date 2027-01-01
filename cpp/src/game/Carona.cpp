@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Carona.hpp"
 #include "ai/RoadGraph.hpp"
 #include "ai/Traffic.hpp"
@@ -104,7 +105,7 @@ Carona::Pedido Carona::update(float dt, const Quadro &q, Physics &phys, Traffic 
     tAlvo = 1.f; const float k = falta > MIRA ? MIRA / falta : 1.f; tr.guiar(g, car, cx + (destX - cx) * k, cz + (destZ - cz) * k, parada);
   }
   if (falta < melhor - 6.f) { melhor = falta; tMelhor = 0; metrosMelhor = metros; } else if (metros > metrosMelhor + 40.f && tViagem < 420.f) { metrosMelhor = metros; tMelhor = 0; } /* andando: a mão única obriga a dar a volta, às vezes para longe */ else if (!tr.vermelho[i] || tViagem > 420.f) tMelhor += dt; // parado no sinal não é estar preso
-  std::snprintf(buf, sizeof buf, "%s: indo para %s · %.1f km · R$ %.0f", aj.nome.c_str(), destino, double(falta) * 0.001, double(valor));
+  std::snprintf(buf, sizeof buf, "%s: indo para %s · %.1f km · %s", aj.nome.c_str(), destino, double(falta) * 0.001, Hud::reais(valor));
   if (querDescer) { tr.freio[i] = true; return tr.speed[i] < 0.5f ? DESCEU : SEM; }
   const bool aqui = falta < MIRA && dist(cx, cz, parada.x, parada.y) < PARA_EM; if (aqui) { tr.freio[i] = true; if (tr.speed[i] < 0.5f) return CHEGOU; } else tr.freio[i] = false;
   if (tFala > aj.falaCada && !aqui) {

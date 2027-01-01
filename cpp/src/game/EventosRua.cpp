@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/EventosRua.hpp"
 #include "ai/RoadGraph.hpp"
 #include "ai/Traffic.hpp"
@@ -90,11 +91,11 @@ void EventosRua::update(float dt, const Quadro &q, Vivo &v, Traffic &tr, RoadGra
   t += dt; const auto c0 = std::size_t(std::max(0, carros[0])); if (tipo == ASSALTO && carros[0] >= 0 && tr.act[c0] && etapa == 0) { x = tr.x[c0]; z = tr.z[c0]; } const Vector3 eu = q.dirigindo ? q.carro : q.p; const float d = distancia(eu, x, z);
   if (tipo == ASSALTO && etapa == 0) {
     if (carros[0] < 0 || !tr.act[c0] || !tr.cena[c0]) { parar(v.phys, tr); return; }
-    if (tr.fis[c0] != Traffic::NA_FAIXA && q.dirigindo && d < 9.f) { etapa = 1; ++feitos; ++respeito; v.dinheiro += premioFuga; Som::dinheiro(false); char b[120]; std::snprintf(b, sizeof b, "Você parou o carro da fuga! Recompensa de R$ %.0f", double(premioFuga)); v.avisar(b, 5.f); v.salvar = true; tr.freio[c0] = true; t = 0; }
+    if (tr.fis[c0] != Traffic::NA_FAIXA && q.dirigindo && d < 9.f) { etapa = 1; ++feitos; ++respeito; v.dinheiro += premioFuga; Som::dinheiro(false); char b[120]; std::snprintf(b, sizeof b, "Você parou o carro da fuga! Recompensa de %s", Hud::reais(premioFuga)); v.avisar(b, 5.f); v.salvar = true; tr.freio[c0] = true; t = 0; }
     else if (t > FUGA_ACABA || tr.fis[c0] != Traffic::NA_FAIXA) { etapa = 2; tr.freio[c0] = true; t = 0; if (d < 120.f) v.avisar("A polícia alcançou o carro da fuga", 4.f); }
   }
   if (tipo == BLITZ && etapa == 0 && q.dirigindo && d < 16.f && std::fabs(q.vel) > 2.f) {
-    if (std::fabs(q.vel) * 3.6f > limite + 4.f) { etapa = 2; const float m = std::min(multa, std::max(0.f, v.dinheiro)); v.dinheiro -= m; char b[120]; std::snprintf(b, sizeof b, "Passou correndo na blitz: multa de R$ %.0f", double(m)); v.avisar(b, 5.f); Som::apito(); v.salvar = true; }
+    if (std::fabs(q.vel) * 3.6f > limite + 4.f) { etapa = 2; const float m = std::min(multa, std::max(0.f, v.dinheiro)); v.dinheiro -= m; char b[120]; std::snprintf(b, sizeof b, "Passou correndo na blitz: multa de %s", Hud::reais(m)); v.avisar(b, 5.f); Som::apito(); v.salvar = true; }
     else if (d < 9.f) { etapa = 1; ++feitos; ++respeito; v.avisar("Policial: \"Documento em dia. Boa viagem!\"", 4.f); } }
   if (tipo == SHOW) { const float k = std::clamp(1.f - d / 85.f, 0.f, 1.f); volume += (k * k * 0.55f - volume) * std::min(1.f, dt * 2.f); som.update(dt, volume, std::clamp(d / 110.f, 0.f, 0.8f)); }
   if (v.avisoT <= 0 && (tFala -= dt) <= 0) { tFala = 4.2f + 2.f * acaso(); const auto &F = falas[tipo]; if (n > 0 && !F.empty()) { int b = -1; const int de = int(sorte() % unsigned(n)); for (int k = 0; k < n && b < 0; ++k) { const int i = (de + k) % n; if (distancia(q.p, gente[std::size_t(i)].x, gente[std::size_t(i)].z) < 22.f && gente[std::size_t(i)].gesto != Gesto::CANTA) b = i; } if (b >= 0) { const Pessoa &p = gente[std::size_t(b)]; baloes.falar(3600 + b, F[std::size_t(sorte()) % F.size()].c_str(), p.x, p.y, p.z, 3.4f); } } }
@@ -109,7 +110,7 @@ bool EventosRua::aperta(Vivo &v) {
   const Vector3 p = v.player.position(); if (!dica(p.x, p.z)) return false; char b[120];
   if (tipo == BATIDA) { etapa = 1; ++feitos; ++respeito; for (int k = 0; k < std::min(n, 2); ++k) gente[std::size_t(k)].gesto = Gesto::NADA; baloes.falar(3600, "Tem razão. O seguro resolve. Obrigado!", gente[0].x, gente[0].y, gente[0].z, 8.f); v.avisar("Você acalmou os dois. O guincho já vem", 4.f); tFala = 60.f; return true; }
   const float custo = tipo == FEIRA ? pastel : gorjeta; if (v.dinheiro < custo) { v.avisar("Dinheiro insuficiente.", 3.f); return true; } v.dinheiro -= custo; Som::dinheiro(false); v.salvar = true; ++feitos;
-  if (tipo == FEIRA) { v.comer(35.f, 10.f); std::snprintf(b, sizeof b, "Pastel de feira quentinho: R$ %.0f", double(custo)); } else { ++respeito; etapa = 1; baloes.falar(3600, "Valeu, Jundiaí! Essa é para você!", gente[0].x, gente[0].y, gente[0].z, 8.f); std::snprintf(b, sizeof b, "A banda agradeceu a gorjeta de R$ %.0f", double(custo)); } v.avisar(b, 4.f); return true;
+  if (tipo == FEIRA) { v.comer(35.f, 10.f); std::snprintf(b, sizeof b, "Pastel de feira quentinho: %s", Hud::reais(custo)); } else { ++respeito; etapa = 1; baloes.falar(3600, "Valeu, Jundiaí! Essa é para você!", gente[0].x, gente[0].y, gente[0].z, 8.f); std::snprintf(b, sizeof b, "A banda agradeceu a gorjeta de %s", Hud::reais(custo)); } v.avisar(b, 4.f); return true;
 }
 void EventosRua::desenhar(Multidao &md, Vector3 olho) const {
   if (tipo == NENHUM) return; const Matrix m = MatrixMultiply(MatrixRotateY(rumo), MatrixTranslate(x, y, z));

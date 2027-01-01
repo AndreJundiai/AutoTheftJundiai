@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "world/GaragemShopping.hpp"
 #include "game/Estacionamento.hpp"
 #include "audio/Som.hpp"
@@ -93,7 +94,7 @@ void Estacionamento::cancelas(float dt, Vivo &v, Vehicle *const *cars, int n, in
       b.quebradaAte = relogio + 24.f; ++furadas; estrela = 1; auto &bi = v.phys.bodies(); bi.SetLinearVelocity(cars[dirige]->body, bi.GetLinearVelocity(cars[dirige]->body) * 0.85f); Som::batida(0.6f);
       const auto &F = dados.falas[DadosShopping::F_FURA]; const char *t = F[std::size_t(dita++) % F.size()].c_str(); baloes.falar(1, t, patio->guarda.x, patio->guarda.y, patio->guarda.z, 5.f); v.avisar(t, 5.f); if (k) { tiquete = {}; carro = vaga = -1; }
     }
-    if (k == 1 && noPortao == 1) { if (liberado(relogio) || b.quebradaAte > 0) b.abre = true; else { preso = !b.abre; if (tAviso <= 0 && !b.abre) { tAviso = 9.f; char t[150]; std::snprintf(t, sizeof t, tiquete.ativo ? "Tíquete não pago: R$ %.0f. Pague no totem PAGUE AQUI." : "Sem tíquete: R$ %.0f. Pague no totem PAGUE AQUI.", double(devido(relogio))); v.avisar(t, 5.f); } } }
+    if (k == 1 && noPortao == 1) { if (liberado(relogio) || b.quebradaAte > 0) b.abre = true; else { preso = !b.abre; if (tAviso <= 0 && !b.abre) { tAviso = 9.f; char t[150]; std::snprintf(t, sizeof t, tiquete.ativo ? "Tíquete não pago: %s. Pague no totem PAGUE AQUI." : "Sem tíquete: %s. Pague no totem PAGUE AQUI.", Hud::reais(devido(relogio))); v.avisar(t, 5.f); } } }
     const bool passou = naFaixa && ate < -(meio + 0.5f), sumiu = !naFaixa || ate > meio + 9.f; const bool vaiFila = k == 1 && fila.fase == 3;
     if (b.abre && (passou || sumiu) && !vaiFila) { b.abre = false; if (k == 1 && passou) { ++saidas; tiquete = {}; carro = vaga = -1; { char t[96]; std::snprintf(t, sizeof t, "Boa viagem! Volte sempre ao %s.", dados.centro[&dados.centro[0].patio == d ? 0 : 1].nome.c_str()); v.avisar(t, 3.5f); } v.salvar = true; } }
     b.ang += std::clamp((b.abre || vaiFila ? 1.f : 0.f) - b.ang, -dt * 1.1f, dt * 1.6f); corpoDaBarra(k, v.phys);
@@ -123,20 +124,20 @@ bool Estacionamento::acaoNoCarro(Vivo &v) {
   if (!patio || !d || dirigia < 0) return false; char b[150];
   if (noPortao == 0 && !braco[0].abre && !braco[0].quebradaAte) {
     if (!tiquete.ativo || carro < 0) { tiquete = {true, duasRodas(tipoAtual), relogio, -1, 0, 0}; }
-    braco[0].abre = true; Som::apito(); std::snprintf(b, sizeof b, "Tíquete das %02d:%02d. %.0f min grátis, depois R$ %.0f. Pague no totem antes de sair.", int(v.hora), int(v.hora * 60.f) % 60, double((tiquete.moto ? d->moto : d->carro).gratis), double((tiquete.moto ? d->moto : d->carro).valor)); v.avisar(b, 6.f); v.salvar = true; return true;
+    braco[0].abre = true; Som::apito(); std::snprintf(b, sizeof b, "Tíquete das %02d:%02d. %.0f min grátis, depois %s. Pague no totem antes de sair.", int(v.hora), int(v.hora * 60.f) % 60, double((tiquete.moto ? d->moto : d->carro).gratis), Hud::reais((tiquete.moto ? d->moto : d->carro).valor)); v.avisar(b, 6.f); v.salvar = true; return true;
   }
-  if (naLava && tLava < 0) { std::snprintf(b, sizeof b, "Lavagem completa, com cera e cheirinho de uva. O carro sai brilhando (o amassado continua)."); v.painel.abrir(P_LAVA, d->lavaNome.c_str(), b); std::snprintf(b, sizeof b, "Lavar · R$ %.0f", double(d->lavagem)); v.painel.botao(1, b, v.dinheiro >= d->lavagem); return true; }
+  if (naLava && tLava < 0) { std::snprintf(b, sizeof b, "Lavagem completa, com cera e cheirinho de uva. O carro sai brilhando (o amassado continua)."); v.painel.abrir(P_LAVA, d->lavaNome.c_str(), b); std::snprintf(b, sizeof b, "Lavar · %s", Hud::reais(d->lavagem)); v.painel.botao(1, b, v.dinheiro >= d->lavagem); return true; }
   return false;
 }
 bool Estacionamento::acao(Vivo &v) {
   if (!patio || !d) return false; const Vector3 p = v.player.position(); if (std::hypot(p.x - patio->taxi.x, p.z - patio->taxi.z) < 1.8f) { pedeTaxi = true; return true; }
   if (patio->elevador.x < Patio::LONGE && std::fabs(p.y - patio->elevador.y) < 1.5f && std::hypot(p.x - patio->elevador.x, p.z - patio->elevador.z) < 1.5f) { pedeElevador = true; return true; }
-  if (const Patio::Ponto &m = patio->manobrista; std::fabs(p.y - m.y) < 1.5f && std::hypot(p.x - m.x, p.z - m.z) < 1.9f) { if (carro < 0 || vaga < 0) { v.avisar("Manobrista: \"Não tem carro do senhor aqui embaixo. Eu lembraria.\"", 4.f); return true; } char t[120]; std::snprintf(t, sizeof t, "Seu carro está na %s. Quer que eu traga até a saída?", nomeDaVaga()); v.painel.abrir(P_MANOBRISTA, "Manobrista", t); std::snprintf(t, sizeof t, "Buscar o carro · R$ %.0f", double(d->manobrista)); v.painel.botao(1, t, v.dinheiro >= d->manobrista); return true; }
+  if (const Patio::Ponto &m = patio->manobrista; std::fabs(p.y - m.y) < 1.5f && std::hypot(p.x - m.x, p.z - m.z) < 1.9f) { if (carro < 0 || vaga < 0) { v.avisar("Manobrista: \"Não tem carro do senhor aqui embaixo. Eu lembraria.\"", 4.f); return true; } char t[120]; std::snprintf(t, sizeof t, "Seu carro está na %s. Quer que eu traga até a saída?", nomeDaVaga()); v.painel.abrir(P_MANOBRISTA, "Manobrista", t); std::snprintf(t, sizeof t, "Buscar o carro · %s", Hud::reais(d->manobrista)); v.painel.botao(1, t, v.dinheiro >= d->manobrista); return true; }
   if (!noTotem(p)) return false; char b[400]; const float r = v.relogio(), deve = devido(r);
-  if (!tiquete.ativo) { v.painel.abrir(P_TOTEM, "Totem de pagamento", "Você não tem tíquete. Se perdeu, ou entrou sem pegar, dá para resolver aqui."); std::snprintf(b, sizeof b, "Tíquete perdido · R$ %.0f", double(deve)); v.painel.botao(2, b, v.dinheiro >= deve); return true; }
+  if (!tiquete.ativo) { v.painel.abrir(P_TOTEM, "Totem de pagamento", "Você não tem tíquete. Se perdeu, ou entrou sem pegar, dá para resolver aqui."); std::snprintf(b, sizeof b, "Tíquete perdido · %s", Hud::reais(deve)); v.painel.botao(2, b, v.dinheiro >= deve); return true; }
   const int min = int((r - tiquete.entrou) * 60.f + 0.5f); const bool almoco = d->almoco > 0 && almocou >= d->almoco;
   std::snprintf(b, sizeof b, "Entrada: %02d:%02d. Tempo: %d h %02d min. %s", int(std::fmod(tiquete.entrou, 24.f)), int(tiquete.entrou * 60.f) % 60, min / 60, min % 60, almoco ? "Almoço no shopping: estacionamento grátis hoje!" : deve <= 0 && tiquete.pagoEm < 0 ? "Ainda está no tempo grátis." : deve <= 0 ? "Já está pago." : tiquete.moto ? "Tarifa de moto." : "Tarifa de carro.");
-  v.painel.abrir(P_TOTEM, "Totem de pagamento", b); if (deve > 0) { std::snprintf(b, sizeof b, "Pagar · R$ %.0f", double(deve)); v.painel.botao(1, b, v.dinheiro >= deve); } else v.painel.botao(3, tiquete.pagoEm >= 0 && !liberado(r) ? "Renovar o tempo de saída" : "Está certo"); return true;
+  v.painel.abrir(P_TOTEM, "Totem de pagamento", b); if (deve > 0) { std::snprintf(b, sizeof b, "Pagar · %s", Hud::reais(deve)); v.painel.botao(1, b, v.dinheiro >= deve); } else v.painel.botao(3, tiquete.pagoEm >= 0 && !liberado(r) ? "Renovar o tempo de saída" : "Está certo"); return true;
 }
 void Estacionamento::escolha(int op, Vivo &v, const DadosShopping &dados) {
   const int quem = v.painel.dono; v.painel.fechar(); if (!d) return; char b[150]; const float r = v.relogio(); if (quem == P_MANOBRISTA) { if (op == 1 && carro >= 0 && v.dinheiro >= d->manobrista) { v.dinheiro -= d->manobrista; Som::dinheiro(false); buscar = carro; const auto &F = dados.falas[DadosShopping::F_MANOBRISTA]; std::snprintf(b, sizeof b, "Manobrista: \"%s\"", F[std::size_t(dita++) % F.size()].c_str()); v.avisar(b, 5.f); v.salvar = true; } return; }

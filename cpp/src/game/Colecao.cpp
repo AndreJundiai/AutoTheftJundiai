@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Colecao.hpp"
 #include "ai/RoadGraph.hpp"
 #include "audio/Som.hpp"
@@ -38,7 +39,7 @@ int Colecao::update(float dt, Vivo &v, const Streamer &mapa, const RoadGraph &ru
         if (vale) { pos[i] = {x, mapa.height(x, z) + ruas.elevacao(x, z), z}; ok[i] = true; } } } }
   if (!livre) return -1;
   for (std::size_t o = 0; o < N; ++o) if (ok[o] && !pego[o] && std::hypot(pos[o].x - p.x, pos[o].z - p.z) < PEGA && std::fabs(pos[o].y - p.y) < 2.f) {
-    pego[o] = true; const int n = total(); v.dinheiro += premio; Som::dinheiro(false); char b[120]; if (n == N) { v.dinheiro += premioFinal; std::snprintf(b, sizeof b, "Os 50 cachos dourados! Jundiaí agradece: + R$ %.0f", double(premioFinal)); } else std::snprintf(b, sizeof b, "Cacho dourado %d de %d · + R$ %.0f", n, N, double(premio)); v.avisar(b, 4.f); v.salvar = true; return int(o); }
+    pego[o] = true; const int n = total(); v.dinheiro += premio; Som::dinheiro(false); char b[120]; if (n == N) { v.dinheiro += premioFinal; std::snprintf(b, sizeof b, "Os 50 cachos dourados! Jundiaí agradece: + %s", Hud::reais(premioFinal)); } else std::snprintf(b, sizeof b, "Cacho dourado %d de %d · + %s", n, N, Hud::reais(premio)); v.avisar(b, 4.f); v.salvar = true; return int(o); }
   return -1;
 }
 void Colecao::desenhar(Vector3 cam) const {

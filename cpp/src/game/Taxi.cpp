@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Taxi.hpp"
 #include "ai/Peds.hpp"
 #include "game/Guia.hpp"
@@ -23,7 +24,7 @@ float Taxi::update(float dt, bool noTaxi, float px, float pz, float vel, int pro
   if (!noTaxi) { on = false; estado = LIVRE; std::snprintf(buf, sizeof buf, "Saiu do taxi: taximetro desligado"); return 0; }
   const bool band2 = false; // relógio do dia entra na fase 5 (bandeira 2 à noite)
   if (estado == LIVRE) {
-    std::snprintf(buf, sizeof buf, "Taximetro LIGADO · %d corridas · R$ %.2f · procurando passageiro...", corridas, ganhos);
+    std::snprintf(buf, sizeof buf, "Taximetro LIGADO · %d corridas · %s · procurando passageiro...", corridas, Hud::reais(ganhos));
     if ((espera -= dt) > 0 || g.empty()) return 0;
     espera = 1.f;
     // passageiro na calçada, 140–420 m; destino: lugar do Guia a 500–2600 m dele
@@ -59,7 +60,7 @@ float Taxi::update(float dt, bool noTaxi, float px, float pz, float vel, int pro
   t += dt; metros += std::hypot(px - lx, pz - lz); lx = px; lz = pz;
   const float valor = tune.bandeirada + metros / 1000.f * tune.kmJogo * (band2 ? tune.km2 : tune.km1);
   const float d = std::hypot(destX - px, destZ - pz);
-  std::snprintf(buf, sizeof buf, "Taxi: leve para %s (%.0f m) · R$ %.2f · gorjeta: %d s", destNome, d, valor, int(std::fmax(0.f, prazo - t)));
+  std::snprintf(buf, sizeof buf, "Taxi: leve para %s (%.0f m) · %s · gorjeta: %d s", destNome, d, Hud::reais(valor), int(std::fmax(0.f, prazo - t)));
   if (procurado > 0) { estado = LIVRE; espera = 3; std::snprintf(buf, sizeof buf, "Passageiro: 'Policia?! Me deixa aqui!' (desceu sem pagar)"); return 0; }
   if (d < tune.raioChegada && std::fabs(vel) < 2.5f) {
     const float gorjeta = !bravo && t <= prazo ? valor * tune.gorjetaMax * (1.f - t / prazo * 0.5f) : 0.f;

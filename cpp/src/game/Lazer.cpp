@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Lazer.hpp"
 #include "audio/Som.hpp"
 #include "map/Streamer.hpp"
@@ -89,10 +90,10 @@ void Lazer::update(float dt, const FrameInput &in, Vivo &v, const Streamer &mapa
       tensao = std::clamp(tensao + dt * (puxa ? 0.22f + 0.75f * arranca : -0.55f + 0.45f * arranca), 0.f, 1.1f); dist += dt * (puxa ? -(1.7f - 0.8f * f) : 0.55f * arranca); frouxa = tensao < 0.04f ? frouxa + dt : 0;
       if (tensao >= 1.f) { diz("A linha arrebentou! Solte quando ele puxar forte", 3.f); ir(LANCA); } else if (frouxa > 1.6f || dist > agua + 6.f) { diz("Linha frouxa: ele se soltou", 3.f); ir(LANCA); }
       else if (dist < 1.f) { ++peixes; const int g = int(peso * 1000.f); recorde = g > maior; if (recorde) { maior = g; maiorEsp = especie; } const bool paga = pagos < peixesDia; const float ganho = paga ? std::round(peso * reaisKg) : 0; char b[96];
-        if (paga) { ++pagos; v.dinheiro += std::max(1.f, ganho); std::snprintf(b, sizeof b, "%s de %.1f kg! O clube pagou R$ %.0f", ESPECIE[especie].nome, double(peso), double(std::max(1.f, ganho))); Som::dinheiro(true); } else std::snprintf(b, sizeof b, "%s de %.1f kg! Por hoje o clube já pagou tudo", ESPECIE[especie].nome, double(peso)); diz(b, 4.f); v.salvar = true; ir(PEIXE); } }
+        if (paga) { ++pagos; v.dinheiro += std::max(1.f, ganho); std::snprintf(b, sizeof b, "%s de %.1f kg! O clube pagou %s", ESPECIE[especie].nome, double(peso), Hud::reais(float(std::max(1.f, ganho)))); Som::dinheiro(true); } else std::snprintf(b, sizeof b, "%s de %.1f kg! Por hoje o clube já pagou tudo", ESPECIE[especie].nome, double(peso)); diz(b, 4.f); v.salvar = true; ir(PEIXE); } }
   } else {
     if (fase == VOA) { goleiro += std::clamp(vai - goleiro, -3.6f * dt, 3.6f * dt); if (t >= VOO) { const bool fora = std::fabs(bx) > MEIO_GOL - R_BOLA || by > ALTO_GOL - R_BOLA; dentro = !fora && !defende(bx, by, goleiro); placar[std::size_t(cobranca)] = dentro ? 1 : -1; gols += dentro; ++cobranca; Som::golpe(dentro ? 0.15f : 0.35f); diz(dentro ? "GOOOL!" : fora ? "Pra fora!" : "O goleiro pegou!", 1.8f); ir(LANCE); } }
-    else if (fase == LANCE && t > 1.8f) { goleiro = vai = 0; if (cobranca >= COBRANCAS) { recorde = gols > melhor; melhor = std::max(melhor, gols); if (gols >= PRECISA) { ++vitorias; if (diaGol != v.dia) { diaGol = v.dia; v.dinheiro += premio; Som::dinheiro(true); std::snprintf(recado, sizeof recado, "Você ganhou R$ %.0f da turma", double(premio)); tRecado = 4.f; } } v.salvar = true; ir(FIM); } else { ir(LADO); porNaMarca(v, mapa); } }
+    else if (fase == LANCE && t > 1.8f) { goleiro = vai = 0; if (cobranca >= COBRANCAS) { recorde = gols > melhor; melhor = std::max(melhor, gols); if (gols >= PRECISA) { ++vitorias; if (diaGol != v.dia) { diaGol = v.dia; v.dinheiro += premio; Som::dinheiro(true); std::snprintf(recado, sizeof recado, "Você ganhou %s da turma", Hud::reais(premio)); tRecado = 4.f; } } v.salvar = true; ir(FIM); } else { ir(LADO); porNaMarca(v, mapa); } }
   }
 }
 

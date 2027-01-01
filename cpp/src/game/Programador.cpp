@@ -1,3 +1,4 @@
+#include "core/Dinheiro.hpp"
 #include "game/Programador.hpp"
 #include "game/Frase.hpp"
 #include "raylib.h"
@@ -75,7 +76,7 @@ void Programador::sortear() {
 void Programador::encomenda() {
   const Encomenda *e = atual(); if (!e) return;
   tela = ENCOMENDA; emEncomenda = true; tentativa = 0; tem = 0; nTem = 0; testou = false; nLinhas = 0; prompt[0] = 0; nPrecisa = std::popcount(e->precisa);
-  diz(CLIENTE, "%s: \"%s\"", e->cliente.c_str(), e->pedido.c_str()); diz(FRACO, "Paga até R$ %.0f. Conte ao Craudinho o que fazer.", double(std::round(valorCheio() * (1.f + bonusTeste)))); nDesc = 0;
+  diz(CLIENTE, "%s: \"%s\"", e->cliente.c_str(), e->pedido.c_str()); diz(FRACO, "Paga até %s. Conte ao Craudinho o que fazer.", Hud::reais(float(std::round(valorCheio() * (1.f + bonusTeste))))); nDesc = 0;
   int qual = -1; for (int k = 0; k < int(palavras.size()); ++k) if (mem.sabe(e->ramo, k) && (qual < 0 || mem.certeza(e->ramo, k) > mem.certeza(e->ramo, qual))) qual = k; // o que ele já aprendeu desse tipo de cliente
   if (qual >= 0) diz(CLAUDIO, "Craudinho: Das %d páginas que fiz para %s, %d precisavam de \"%s\". Veja se é o caso deste.", mem.feitos[std::size_t(e->ramo)], ramos[std::size_t(e->ramo)].nome.c_str(), mem.viu[std::size_t(e->ramo)][std::size_t(qual)], palavras[std::size_t(qual)].texto.c_str());
 }
@@ -140,7 +141,7 @@ void Programador::entregar() {
   const bool tudo = nTem == nPrecisa; float k = float(nTem) / float(std::max(1, nPrecisa)); if (!tudo) k *= 0.8f;
   k *= testou ? 1.f + bonusTeste : semTeste; k *= 1.f - desconto * float(std::max(0, tentativa - 1));
   ganho = std::max(5.f, std::round(valorCheio() * k)); const int antes = nivel(); nLinhas = 0; visitar(); pontos += tudo && testou ? 4 : tudo ? 2 : 1; ++projetos; ++vez; sortear(); guardado = ENTREGOU; tela = INICIO;
-  if (tudo && testou) diz(CLIENTE, "Cliente: \"Ficou ótimo, funcionou de primeira!\" +R$ %.0f", double(ganho)); else if (tudo) diz(CLIENTE, "Cliente: \"Gostei, mas deu erro no primeiro dia e tive que esperar arrumar.\" +R$ %.0f", double(ganho)); else diz(CLIENTE, "Cliente: \"Serve, mas não era bem isso que eu pedi.\" +R$ %.0f", double(ganho));
+  if (tudo && testou) diz(CLIENTE, "Cliente: \"Ficou ótimo, funcionou de primeira!\" +%s", Hud::reais(ganho)); else if (tudo) diz(CLIENTE, "Cliente: \"Gostei, mas deu erro no primeiro dia e tive que esperar arrumar.\" +%s", Hud::reais(ganho)); else diz(CLIENTE, "Cliente: \"Serve, mas não era bem isso que eu pedi.\" +%s", Hud::reais(ganho));
   cresceu();
   if (nivel() > antes) diz(OK, "Você subiu para programador %s: agora os serviços pagam mais!", niveis[std::size_t(nivel())].nome.c_str());
 }
