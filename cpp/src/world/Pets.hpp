@@ -19,7 +19,8 @@ public:
   void criar(const Shader &mundo);
   void descarregar();
   void update(float dt, float px, float pz, float velJog, bool aPe, Vector3 camF, const RoadGraph &g, const Terrain &ter, const Traffic &tr, const CarroPerto &carro);
-  void desenhar(const Camera3D &cam, Acessorios *ac) const;
+  /** focal: distância focal da imagem em pixels (o pombo voando não fica mais fino que um pixel). */
+  void desenhar(const Camera3D &cam, Acessorios *ac, float focal = 900.f) const;
   /** Barulho, briga ou batida em (x,z): quem está perto foge. */
   void susto(float x, float z, float raio);
   /** Animal ao alcance da mão, ou -1. */
@@ -32,6 +33,8 @@ public:
   const char *voz(int i) const;
   int ativos() const { int n = 0; for (const bool a : act) n += a; return n; }
   std::array<bool, N> act{}; std::array<float, N> x{}, y{}, z{}, rumo{}, vel{}, alt{}, foge{}, feliz{}, segue{};
+  /** Teste (foto): o bando voando em volta de `c`, cada um virado para um lado. */
+  void revoada(Vector3 c, float t);
   int desvios = 0, carinhos = 0, comidas = 0; // teste
 private:
   std::array<float, N> relogio{}, fase{}, alvoX{}, alvoZ{}; std::array<bool, N> querComida{}, anda{};

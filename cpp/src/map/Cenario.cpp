@@ -231,7 +231,10 @@ void fios(MeshData &m, Vector3 a, Vector3 b) {
     for (int s = 0; s <= NS; ++s) {
       const float t = float(s) / NS;
       const Vector3 p{a.x + dx * t + px * off[f], a.y + (b.y - a.y) * t + alt[f] - bar * 4.f * t * (1 - t), a.z + dz * t + pz * off[f]};
-      if (s) m.quad2({ant.x, ant.y - e, ant.z}, {p.x, p.y - e, p.z}, {p.x, p.y + e, p.z}, {ant.x, ant.y + e, ant.z}, FIO);
+      if (s) { // fita no eixo do fio; quem dá a espessura é o shader do mundo (uv = lado e raio; normal = direção do fio)
+        const Vector3 v{p.x - ant.x, p.y - ant.y, p.z - ant.z}; const float c = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) + 1e-5f; const Vector3 n{v.x / c, v.y / c, v.z / c}; const Vector2 A{999.f, e}, B{1001.f, e};
+        for (int l = 0; l < 2; ++l) { const Vector2 &u = l ? B : A, &w = l ? A : B; m.vert(ant, n, u, FIO); m.vert(p, n, u, FIO); m.vert(p, n, w, FIO); m.vert(ant, n, u, FIO); m.vert(p, n, w, FIO); m.vert(ant, n, w, FIO); } // as duas faces
+      }
       ant = p;
     }
   }

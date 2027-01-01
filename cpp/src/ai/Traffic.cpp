@@ -628,6 +628,7 @@ void Traffic::draw(const Material &mat, float simT, const Camera3D &cam) const {
     float d2;
     if (!act[i] || !visivel(i, cam, d2)) continue;
     desenharCarro(i, mat, d2 <= det2 ? ModelosCarro::PERTO : d2 <= meio2 ? ModelosCarro::MEIO : ModelosCarro::LONGE, d2 < rodas2, true, flash);
+    if (d2 >= rodas2) ModelosCarro::desenharRodasFundo(type[i], mat, matriz(i));
   }
 }
 

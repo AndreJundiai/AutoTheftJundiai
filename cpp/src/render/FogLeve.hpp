@@ -46,6 +46,7 @@ void main() {
   vec3 ct = camadaDe(m, est, 1.0 - fragColor.a, uv, fragPos, fragNormal), tx = ct.z < 0.0 ? vec3(1.0) : texture(uMatCor, vec3(ct.xy, ct.z)).rgb * 2.0; // uma leitura por pixel dá a superfície
   if (m < 0.5) { // liso ou com textura: pessoas, peças de rua, carros por dentro
     vec4 t = texture(texture0, uv) * (fragInf.y < -0.5 ? vec4(1.0) : colDiffuse) * fragColor; c = t.rgb; alfa = t.a;
+    if (fragInf.y < -0.5 && vc.r > 0.06 && vc.r < 0.10 && vc.b < 0.10) c *= 2.7; // borracha do carro: cinza de pneu, para a luz mostrar que é redondo (quase preta, de frente virava um quadrado)
     if (uRecolor.w > 0.5) { // Nathan recolorido (só sem os modelos da multidão)
       float mx = max(c.r, max(c.g, c.b)), claro = smoothstep(0.50, 0.63, mx), azul = step(c.r * 1.04, c.b) * (1.0 - claro), pele = step(c.b * 1.07, c.r) * step(0.35, mx);
       c = mix(c, uPants * (0.55 + mx), azul); c = mix(c, uShirt * (0.4 + 0.7 * mx), claro * step(c.r, c.b + 0.03)); c = mix(c, min(c * uRecolor.xyz, vec3(1.0)), pele * (1.0 - azul));

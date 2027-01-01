@@ -35,6 +35,10 @@ void Pets::criar(const Shader &mundo) {
   }
 }
 
+void Pets::revoada(Vector3 c, float t) {
+  for (int i = AVE0; i < N; ++i) { const auto k = std::size_t(i); const float a = float(i - AVE0); act[k] = true; x[k] = c.x - 4.2f + a * 1.2f; y[k] = c.y + std::sin(a * 2.f) * 1.2f; z[k] = c.z; alt[k] = 7; vel[k] = 6; rumo[k] = a * 0.45f; fase[k] = t * 26.f + a; }
+}
+
 void Pets::descarregar() {
   if (!ok) return;
   const auto solta = [](Forma &f) { UnloadMesh(f.corpo); UnloadMesh(f.rabo); UnloadMesh(f.pernas[0]); UnloadMesh(f.pernas[1]); };
@@ -166,13 +170,13 @@ int Pets::interagir(int i, float dinheiro) {
 }
 const char *Pets::voz(int i) const { return tipo(i) == GATO ? (segue[std::size_t(i)] > 0 ? "Miau!" : "Rrrron... rrrron...") : tipo(i) == CACHORRO ? (segue[std::size_t(i)] > 0 ? "Au! Au! (gostou de você)" : "Au!") : "Pru, pru!"; }
 
-void Pets::desenhar(const Camera3D &cam, Acessorios *ac) const {
+void Pets::desenhar(const Camera3D &cam, Acessorios *ac, float focal) const {
   if (!ok) return;
   const Vector3 fr = Vector3Subtract(cam.target, cam.position);
   for (int i = 0; i < N; ++i) {
     const auto k = std::size_t(i); if (!act[k]) continue;
     const Vector3 v{x[k] - cam.position.x, y[k] - cam.position.y, z[k] - cam.position.z}; const float d2 = Vector3LengthSqr(v); const Tipo tp = tipo(i);
-    if (d2 > (tp == CACHORRO ? 60.f * 60.f : 42.f * 42.f) || (d2 > 9.f && Vector3DotProduct(v, fr) < 0)) continue;
+    if (const float ate = tp == CACHORRO ? 60.f : tp == AVE ? std::min(42.f, 0.46f * focal / 6.f) : 42.f; d2 > ate * ate /* pombo com menos de 6 pixels de asa a asa é só um risco piscando */ || (d2 > 9.f && Vector3DotProduct(v, fr) < 0)) continue;
     if (tp == CACHORRO) { if (ac && ac->pronto()) ac->corpoCachorro({x[k], y[k], z[k]}, rumo[k], fase[k], vel[k], d2, i, feliz[k] > 0); continue; }
     const float anda1 = std::min(1.f, vel[k]);
     if (tp == GATO) {
@@ -188,7 +192,7 @@ void Pets::desenhar(const Camera3D &cam, Acessorios *ac) const {
     const Matrix m = MatrixMultiply(MatrixMultiply(MatrixRotateX(bica), MatrixRotateY(rumo[k])), MatrixTranslate(x[k], y[k], z[k]));
     DrawMesh(ave.corpo, mat, m); DrawMesh(ave.rabo, mat, m);
     for (int s = 0; s < 2; ++s) { // pousado: asa dobrada ao lado do corpo
-      const float e = s ? 1.f : -1.f, b = std::sin(fase[k]) * 0.9f; const Matrix asa = voa ? MatrixRotateZ(b * e) : MatrixMultiply(MatrixScale(0.42f, 1.f, 1.5f), MatrixRotateZ(-1.25f * e));
+      const float e = s ? 1.f : -1.f, b = std::sin(fase[k]) * 0.9f; const Matrix asa = voa ? MatrixMultiply(MatrixScale(1.f, std::max(1.f, 1.3f * std::sqrt(d2) / (0.018f * focal)), 1.f), MatrixRotateZ(b * e)) : MatrixMultiply(MatrixScale(0.42f, 1.f, 1.5f), MatrixRotateZ(-1.25f * e));
       DrawMesh(ave.pernas[s], mat, MatrixMultiply(MatrixMultiply(asa, MatrixTranslate(0.03f * e, 0.14f, 0)), m));
     }
   }

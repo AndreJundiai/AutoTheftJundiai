@@ -27,6 +27,7 @@ const CarSpec SPECS[] = {{"sedã",      0.90f, 2.25f, -0.30f, 0.30f, 0.86f, -1.1
                          {"bicicleta", 0.30f, 0.88f, -0.24f, 0.30f, 0.60f, -0.80f, -0.70f, 0.30f, 0.45f, 0.50f, 0.34f, 0.00f, 0.53f, 90, 14, 0, 1.f, 9.f}};
 static_assert(sizeof(SPECS) / sizeof(SPECS[0]) == N_TIPOS_CARRO, "um CarSpec por CarType");
 Mesh corpo[N_TIPOS_CARRO][3]{}, vidros[N_TIPOS_CARRO]{}, roda[N_TIPOS_CARRO][2]{}; // [tipo][ModelosCarro::Detalhe]
+Mesh rodasFundo[N_TIPOS_CARRO]{};
 constexpr const char *ARQUIVO[N_TIPOS_CARRO] = {"sedan", "hatch", "picape", "taxi", "esportivo", "suv", "furgao", "viatura", "ambulancia", "onibus", "caminhao", "moto", "trator", "versonao", "bicicleta"};
 Mesh pedivela{};
 struct Juntas { Vector3 dobra, volante, quadril; } juntas[N_TIPOS_CARRO]{};
@@ -97,6 +98,22 @@ bool ModelosCarro::carregar(const char *pasta, const Shader &mundo) {
     } else TraceLog(LOG_ERROR, "RJ: carros: %s não abriu (esperava 5 malhas, vieram %d)", arq, m.meshCount);
     UnloadModel(m);
   }
+  for (int t = 0; t < N_TIPOS_CARRO; ++t) { // rodas do fundo: prisma de 10 lados, borracha e calota dos dois lados
+    const CarSpec &s = carSpec(CarType(t)); const float zt = s.rodaTras != 0 ? s.rodaTras : -s.wheelZ; const bool duas = s.wheelX < 0.1f; MeshData p; p.param = -1;
+    constexpr int L = 10; const Color borracha{20, 20, 22, 255}, calota{150, 153, 158, 255};
+    for (int k = 0; k < 4; k += duas ? 2 : 1) {
+      const float e = k < 2 ? 1.f : s.escalaTras, R = s.wheelR * e, m = duas ? 0.05f : 0.10f * e; const Vector3 c{(k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f + (e - 1.f) * s.wheelR, k < 2 ? s.wheelZ : zt};
+      const auto pt = [&](int q, float r, float dx) { const float a = 2 * PI * (float(q) + 0.5f) / float(L); return Vector3{c.x + dx, c.y + r * std::cos(a), c.z + r * std::sin(a)}; };
+      for (int q = 0; q < L; ++q) {
+        p.quadOut(pt(q, R, -m), pt(q + 1, R, -m), pt(q + 1, R, m), pt(q, R, m), borracha, c, false);
+        for (const float l : {-1.f, 1.f}) if (duas || l * c.x > 0) { // no carro, a face de dentro não se vê
+          p.quadOut(pt(q, R, l * m), pt(q + 1, R, l * m), pt(q + 1, R * 0.6f, l * m), pt(q, R * 0.6f, l * m), borracha, c, false);
+          p.quadOut(pt(q, R * 0.6f, l * m), pt(q + 1, R * 0.6f, l * m), {c.x + l * m, c.y, c.z}, {c.x + l * m, c.y, c.z}, calota, c, false);
+        }
+      }
+    }
+    rodasFundo[t] = p.upload();
+  }
   { // pedivela: coroa, dois braços opostos e os pedais (o da direita, x < 0, começa para cima)
     MeshData p; const auto caixa = [&](Vector3 c, Vector3 h, Color cor) {
       const Vector3 q[8] = {{c.x - h.x, c.y - h.y, c.z - h.z}, {c.x + h.x, c.y - h.y, c.z - h.z}, {c.x + h.x, c.y + h.y, c.z - h.z}, {c.x - h.x, c.y + h.y, c.z - h.z}, {c.x - h.x, c.y - h.y, c.z + h.z}, {c.x + h.x, c.y - h.y, c.z + h.z}, {c.x + h.x, c.y + h.y, c.z + h.z}, {c.x - h.x, c.y + h.y, c.z + h.z}};
@@ -123,6 +140,7 @@ Vector3 ModelosCarro::banco(CarType t) { return juntas[int(t)].quadril; }
 
 void ModelosCarro::descarregar() {
   if (pedivela.vboId) UnloadMesh(pedivela); pedivela = Mesh{};
+  for (Mesh &v : rodasFundo) { if (v.vboId) UnloadMesh(v); v = Mesh{}; }
   for (Mesh &v : vidros) { if (v.vboId) UnloadMesh(v); v = Mesh{}; }
   for (int t = 0; t < N_TIPOS_CARRO; ++t) if (corpo[t][2].vboId) { UnloadMesh(corpo[t][2]); corpo[t][2] = Mesh{}; } // só o índice é dele: os vértices são de corpo[t][0]
   for (int t = 0; t < N_TIPOS_CARRO; ++t)
@@ -167,6 +185,7 @@ void ModelosCarro::desenharRodas(CarType t, const Material &mat, const Matrix &M
     desenharRoda(t, mat, MatrixMultiply(MatrixMultiply(r, MatrixTranslate((k & 1 ? -1.f : 1.f) * s.wheelX, s.bottom + 0.08f + (e - 1.f) * s.wheelR, k < 2 ? s.wheelZ : zt)), M), longe);
   }
 }
+void ModelosCarro::desenharRodasFundo(CarType t, const Material &mat, const Matrix &m) { if (rodasFundo[int(t)].vboId) DrawMesh(rodasFundo[int(t)], mat, m); }
 void ModelosCarro::desenharPedivela(const Material &mat, const Matrix &m, float giro) { if (pedivela.vboId) DrawMesh(pedivela, mat, MatrixMultiply(MatrixMultiply(MatrixRotateX(giro), MatrixTranslate(PEDAL.x, PEDAL.y, PEDAL.z)), m)); }
 
 void ModelosCarro::desenharParado(CarType t, Color cor, const Material &mat, float x, float y, float z, float yaw, bool longe) {

@@ -792,6 +792,7 @@ int main(int argc, char **argv) {
     if (i - L < int(imoveis.lista.size())) { const Imoveis::Imovel &q = imoveis.lista[std::size_t(i - L)]; std::snprintf(n, std::size_t(tam), "%s", q.bairro.c_str()); return lugaresIdx.rua(i - L, x, z); }
     n[0] = 0; return false; };
   RoteiroNado rotNado; rotNado.ligado = teste && std::getenv("ATJ_NADO"); rotNado.fis = &phys; rotNado.carro = &carros[0]; rotNado.ee = &ee; rotNado.bus = &bus; rotNado.vivo = &lagoVivo; rotNado.md = &multidao;
+  int rodaFoto = -1; Vector3 rodaPos{}; float rodaGiro = 0; // ATJ_OLHO=roda (foto de teste)
   RoteiroRoca rotRoca; rotRoca.ligado = teste && std::getenv("ATJ_ROCA"); rotRoca.roca = &vidaRoca; RoteiroJogada rotJog; rotJog.ligado = teste && std::getenv("ATJ_JOGADA"); RoteiroPreso rotPre; rotPre.ligado = teste && std::getenv("ATJ_PRESO"); RoteiroSobreposto rotSob; rotSob.ligado = teste && std::getenv("ATJ_SOBREPOSTO"); RoteiroRelogio rotRel; rotRel.ligado = teste && std::getenv("ATJ_RELOGIO"); char fotoHud[48] = ""; RoteiroHud rotHud; rotHud.ligado = teste && std::getenv("ATJ_HUD");
   RoteiroLazer rotLazer; rotLazer.ligado = teste && std::getenv("ATJ_LAZER"); rotLazer.vivo = &lagoVivo;
   RoteiroPassatempos rotBar; rotBar.ligado = teste && std::getenv("ATJ_PASSATEMPOS");
@@ -2474,6 +2475,9 @@ int main(int argc, char **argv) {
       if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "dentro", 6) == 0) for (const auto &l : shopping.lugar) if (l.ok) { // "dentro,u,v,y,u2,v2,y2": medidas da planta do shopping, olhando de um ponto para o outro
         float a[6] = {0, 2, 1.7f, 0, 14, 1.7f}; std::sscanf(e, "dentro,%f,%f,%f,%f,%f,%f", a, a + 1, a + 2, a + 3, a + 4, a + 5); cam.position = l.f.p(a[0], a[1], l.y + a[2]); cam.target = l.f.p(a[3], a[4], l.y + a[5]); break;
       }
+      // "roda,tipo,distância,giro": um veículo parado e inclinado na tela (rodas de longe); "pombo,distância": o bando voando contra o céu
+      if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "roda", 4) == 0) { int tp = 0; float d = 20, g = 60; std::sscanf(e, "roda,%d,%f,%f", &tp, &d, &g); Vector3 p = player.position(); float h = 0; if (mapa) mapa->nearestRoad(p.x, p.z, p, h); const float sx = std::sin(h), sz = std::cos(h); p.x -= sz * 3.4f; p.z += sx * 3.4f; rodaFoto = tp; rodaPos = {p.x + sx * d, mapa ? mapa->height(p.x + sx * d, p.z + sz * d) + 1.4f : p.y, p.z + sz * d}; rodaGiro = h + g * DEG2RAD; cam.position = {p.x, (mapa ? mapa->height(p.x, p.z) : p.y) + 1.6f, p.z}; cam.target = {rodaPos.x, rodaPos.y + 0.6f, rodaPos.z}; }
+      if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "pombo", 5) == 0) { float d = 15; std::sscanf(e, "pombo,%f", &d); Vector3 p = player.position(); float h = 0; if (mapa) mapa->nearestRoad(p.x, p.z, p, h); const float sx = std::sin(h), sz = std::cos(h); const Vector3 c{p.x + sx * d, p.y + 2.f + d * 0.45f, p.z + sz * d}; pets.revoada(c, simT); cam.position = {p.x, p.y + 1.7f, p.z}; cam.target = c; }
       if (const char *e = teste ? std::getenv("ATJ_OLHO") : nullptr; e && std::strncmp(e, "carro", 5) == 0) { // "carro0".."carro4": de perto, a frente do carro estacionado
         const Vehicle &c = *cars[std::clamp(e[5] - '0', 0, 4)];
         const Vector3 p = c.position(phys), f = c.forward(phys), d = c.right(phys);
@@ -2649,6 +2653,8 @@ int main(int argc, char **argv) {
     if (salas.montada()) { amb.telas(dt, fontes, vivo); culto.telao(dt, fontes, vivo); aero.painelVoos(dt, fontes, vivo); } // a TV desenha numa textura antes da cena
     post.noite = tc.night; post.fovy = cam.fovy;
     if (posOn) Post::begin(post, linhasCena > 0 ? std::fmin(1.f, linhasCena / float(GetScreenHeight())) : 1.f, ritmo.atual().escala); // celular: menos linhas, esticadas
+    const float telaPx = posOn ? float(post.h) * post.parte : float(GetScreenHeight()), focalPx = telaPx * 0.5f / std::tan(cam.fovy * 0.5f * DEG2RAD);
+    Fog::vec3u(fog.sh, fog.locTela, {(posOn ? float(post.w) * post.parte : float(GetScreenWidth())) * 0.5f, telaPx * 0.5f, focalPx});
     ClearBackground(Timecyc::toColor(tc.horizon));
     pintarAndre();
     BeginMode3D(cam);
@@ -2726,7 +2732,8 @@ int main(int argc, char **argv) {
     }
     if (!semRua) sinais.desenhar(carMat, cam, qualidade == 0 ? 110.f : 180.f);
     gente.comecar(cam.position);
-    pets.desenhar(cam, pedestres.acessorios); pedestres.draw(carMat); socorro.draw(pedestres); policia.draw(multidao); policia.drawHeli();
+    if (rodaFoto >= 0) { const CarType tp = CarType(std::clamp(rodaFoto, 0, N_TIPOS_CARRO - 1)); const CarSpec &q = carSpec(tp); const float d = Vector3Distance(cam.position, rodaPos); const Matrix m = MatrixMultiply(MatrixRotateY(rodaGiro), MatrixTranslate(rodaPos.x, rodaPos.y + q.wheelR - q.bottom - 0.08f, rodaPos.z)); const int det = d <= transito.ajuste.detalheAte ? ModelosCarro::PERTO : d <= transito.ajuste.meioAte ? ModelosCarro::MEIO : ModelosCarro::LONGE; ModelosCarro::desenharCorpo(tp, Color{200, 40, 40, 255}, carMat, m, det); if (d < transito.ajuste.rodasAte) ModelosCarro::desenharRodas(tp, carMat, m, simT * 3.f, 0.4f, det != ModelosCarro::PERTO); else ModelosCarro::desenharRodasFundo(tp, carMat, m); }
+    pets.desenhar(cam, pedestres.acessorios, focalPx); pedestres.draw(carMat); socorro.draw(pedestres); policia.draw(multidao); policia.drawHeli();
     if (mapa && !semRua) mapa->drawSigns(cam, signTex.data(), int(signTex.size()));
     if (mapa && !semRua) letreiros.desenhar(*mapa, cam, fontes.bold, std::clamp(tc.ambI * 0.35f + tc.sunI * 0.25f, 0.f, 1.f) * (1.f - tc.night * 0.5f), tc.night);
     taxi.draw(pedestres, carMat, simT);

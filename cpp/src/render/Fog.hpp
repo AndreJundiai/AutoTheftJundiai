@@ -26,7 +26,7 @@ inline const char *VS = R"(#version 330
 in vec3 vertexPosition; in vec2 vertexTexCoord; in vec2 vertexTexCoord2; in vec3 vertexNormal; in vec4 vertexColor;
 in vec4 vertexBoneIndices; in vec4 vertexBoneWeights; // pessoas da rua (render/Multidao): esqueleto animado na GPU
 uniform mat4 mvp; uniform mat4 matModel;
-uniform float time;
+uniform float time; uniform vec3 uTela; // uTela: metade da largura e da altura da imagem e distância focal, em pixels
 uniform mat4 boneMatrices[24]; uniform float uSkin; // uSkin = 1 só enquanto a Multidao desenha
 uniform vec4 uPecas; uniform vec3 uDobra; uniform vec3 uVolante; uniform vec4 uDano; uniform vec2 uMeia; // uDano: amassado frente, trás, esquerda, direita (0..1); uMeia: meia largura e meio comprimento · carro: abertura das portas (rad), giro do volante; dobradiça; centro do volante
 out vec2 fragTexCoord; out vec2 fragInf; out vec4 fragColor; out vec3 fragPos; out vec3 fragNormal;
@@ -87,6 +87,13 @@ void main() {
   }
 #endif
   gl_Position = mvp * p;
+  if (vertexTexCoord.x > 900.0 && vertexTexCoord2.x < 0.5) { // fio (map/Cenario::fios): o vértice está no eixo e engorda na tela, nunca menos que um pixel — mais fino, virava pontinhos no céu
+    vec4 q = mvp * vec4(vertexPosition + vertexNormal, 1.0); fragTexCoord = vec2(0.5); n = vec3(0.0, 1.0, 0.0);
+    if (q.w > 0.05 && gl_Position.w > 0.05) {
+      vec2 d = (q.xy / q.w - gl_Position.xy / gl_Position.w) * uTela.xy; float L = length(d);
+      if (L > 1e-4) gl_Position.xy += vec2(-d.y, d.x) / L * ((vertexTexCoord.x - 1000.0) * max(vertexTexCoord.y * uTela.z / gl_Position.w, 0.6) * gl_Position.w) / uTela.xy;
+    }
+  }
 })";
 
 inline const char *FS = R"(#version 330
@@ -278,6 +285,7 @@ void main() {
       } else asp = mix(0.9, 0.55, pele);
     }
     if (fragInf.y < -1.5) emis = c * night * 0.9; // letreiro aceso
+    else if (fragInf.y < -0.5 && vc.r > 0.06 && vc.r < 0.10 && vc.b < 0.10) { c *= 2.7; asp = 0.80; } // borracha do carro: cinza de pneu (ver render/FogLeve)
     else if (fragInf.y < -0.5) asp = max(vc.r, vc.g) < 0.10 ? 0.80 : 0.45; // carro: borracha fosca · plástico e estofado
   } else if (m < 7.5) {
     // ---------------- FACHADAS (porte do wallMaterial do JS, com esquadrias, venezianas e sacadas) ----------------
@@ -636,7 +644,7 @@ enum Nivel { SIMPLES, MEDIO, COMPLETO };
 struct State {
   Shader sh{}, depth{};
   Nivel feito = COMPLETO; float centro[2] = {0, 0};
-  int locCam = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbGround = -1, locSkyRefl = -1;
+  int locCam = -1, locTela = -1, locFogCol = -1, locDensity = -1, locSun = -1, locSunCol = -1, locAmbGround = -1, locSkyRefl = -1;
   int locNight = -1, locTime = -1, locCentro = -1, locLightVP = -1, locShadowMap = -1, locShadowOn = -1, locTexel = -1, locSombraLeve = -1, locSombraBorda = -1, locFolga = -1, locPenumbra = -1;
   int locLuz = -1, locNLuz = -1, locFarol = -1, locFarolDir = -1, locClarao = -1;
   int locRecolor = -1, locShirt = -1, locPants = -1;
@@ -659,7 +667,7 @@ inline void locais(State &s) {
   s.sh.locs[SHADER_LOC_VERTEX_TEXCOORD02] = GetShaderLocationAttrib(s.sh, "vertexTexCoord2");
   s.sh.locs[SHADER_LOC_VERTEX_NORMAL] = GetShaderLocationAttrib(s.sh, "vertexNormal");
   s.locCam = L("camPos"); s.locFogCol = L("fogColor"); s.locDensity = L("fogDensity");
-  s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
+  s.locTela = L("uTela"); s.locSun = L("sunDir"); s.locSunCol = L("sunCol"); s.locAmbGround = L("ambGround"); s.locSkyRefl = L("skyRefl");
   s.locNight = L("night"); s.locTime = L("time"); s.locCentro = L("centro");
   s.locLightVP = L("lightVP"); s.locShadowMap = L("shadowMap"); s.locShadowOn = L("shadowOn"); s.locTexel = L("shadowTexel"); s.locSombraLeve = L("uSombraLeve"); s.locSombraBorda = L("uSombraBorda"); s.locFolga = L("uFolga"); s.locPenumbra = L("uPenumbra");
   s.locLuz = L("uLuz"); s.locNLuz = L("uNLuz"); s.locFarol = L("uFarol"); s.locFarolDir = L("uFarolDir"); s.locClarao = L("uClarao");
