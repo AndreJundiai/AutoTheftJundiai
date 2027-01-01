@@ -1833,3 +1833,21 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Viatura chamada pelo celular não atendia (defeito, reprovou na v131):** a chamada vencia em 60 s e a viatura, presa na fila, chegava aos 80 s. Agora a chamada não vence enquanto há viatura a caminho, com limite de mais 60 s. Atende aos 81 s no teste.
 - **Carro parado 92 s atrás de viatura (reprovou na v131, limite 80):** a viatura parada onde o jogador foi visto não se marcava como "chegou", e o trânsito não a contornava. Corrigido, mas a parada não se repetiu aqui nem antes da correção (30, 44 e 60 s em 3 sementes); depende do GitHub para confirmar.
 - **Foto:** `logs/coletados/rodada98-sitios.jpg`.
+
+## Rodada 99 — 2027-01-01 — Listas do inspetor, quarta parte
+
+| Achado (inspetor, cidade) | Antes: lugares / s | Depois: lugares / s |
+|---|---|---|
+| Pessoa dentro de carro | 4 / 1,6 | 0 / 0 |
+| Carro do trânsito na parede | 5 / 6,3 (24,4 em outra rodada) | 1 / 0,6 |
+| Moto enterrada | 1 / 8,2 | 0 (erro de medida) |
+| A pé preso | 12 / 52,5 | 11 / 50,0 |
+| Carros um dentro do outro | 1 / 1,6 | 2 / 2,4 |
+| Carro do jogador preso | 1 / 8,0 | 1 / 4,0 |
+
+- **Pessoa dentro de carro:** quem voltava para a calçada andava em linha reta e ignorava os carros. Agora dá a volta rente à lataria (`Peds::rodearCarros`); presa por mais de 5 s, passa.
+- **Retorno no fim da rua:** a manobra só testava o meio do para-choque; agora testa também as quinas (`TrafficManobra.cpp`).
+- **Casa em cima da pista:** casa pequena que não tem como recuar e cobre uma mão inteira sai (`RecuoRua::tapaMao`; ex.: Rua São Roque). A loja ao lado da Ponte Torta passa a recuar: era tratada como loja aberta só por estar perto do ponto turístico.
+- **Moto "enterrada":** a moto estava deitada depois do tombo, desenhada a 24 cm do piso, como deve; o inspetor usava a altura dela em pé. Mede agora onde é desenhada, com o mesmo limite de 0,6 m.
+- **Não resolvido:** calçada que some onde a casa encosta no meio-fio e carros que se encostam em cruzamento cheio. Este último não melhorou.
+- 25 testes de mapa, trânsito, pessoas e missões 1 a 8 passaram aqui; as outras missões ficam com o GitHub.

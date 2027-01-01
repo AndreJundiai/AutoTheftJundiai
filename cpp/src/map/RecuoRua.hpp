@@ -20,6 +20,25 @@ inline bool cruzado(const std::vector<Vector3> &p) {
   return false;
 }
 constexpr float FOLGA = 0.35f, INVADE = 0.8f, GRANDE = 600.f, SOBRA = 0.35f; // m além do asfalto · m para dentro da pista a partir dos quais a parede é corrigida · m²: acima disto, prédio que passa por cima da rua fica como é · parte da área que tem de restar
+/** Alguma parede (cantos e pontos a cada 2 m) fica a menos de `limite` m do eixo de `r`, contados para o lado da casa? */
+inline bool alcanca(const std::vector<Vector3> &pts, const RoadPiece &r, float lado, float limite) {
+  const float L = std::hypot(r.bx - r.ax, r.bz - r.az); if (L < 0.5f) return false;
+  const float ux = (r.bx - r.ax) / L, uz = (r.bz - r.az) / L;
+  for (std::size_t i = 0, n = pts.size(); i < n; ++i) {
+    const Vector3 &p = pts[i], &q = pts[(i + 1) % n]; const int passos = 1 + int(std::hypot(q.x - p.x, q.z - p.z) / 2.f);
+    for (int k = 0; k < passos; ++k) { const float f = float(k) / float(passos), dx = p.x + (q.x - p.x) * f - r.ax, dz = p.z + (q.z - p.z) * f - r.az, s = dx * ux + dz * uz; if (s > 0 && s < L && (dz * ux - dx * uz) * lado < limite) return true; }
+  }
+  return false;
+}
+/** A casa cobre uma mão inteira da rua (parede a menos de 1 m do eixo)? */
+inline bool tapaMao(const std::vector<Vector3> &pts, const std::vector<RoadPiece> &pistas) {
+  float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f, mx = 0, mz = 0; for (const Vector3 &p : pts) { x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z); mx += p.x / float(pts.size()); mz += p.z / float(pts.size()); }
+  for (const RoadPiece &r : pistas) {
+    if (r.w < 6.f || std::max(r.ax, r.bx) + 1.f < x0 || std::min(r.ax, r.bx) - 1.f > x1 || std::max(r.az, r.bz) + 1.f < z0 || std::min(r.az, r.bz) - 1.f > z1) continue;
+    if (alcanca(pts, r, (mz - r.az) * (r.bx - r.ax) - (mx - r.ax) * (r.bz - r.az) >= 0 ? 1.f : -1.f, 1.f)) return true;
+  }
+  return false;
+}
 /** `aberto`: loja em que se entra, que perderia o salão — só recua se fechar as duas mãos. Devolve true se mexeu em `pts` (contorno sem repetir o primeiro ponto). */
 inline bool afastar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pistas, bool aberto) {
   if (pts.size() < 3 || pts.size() > 80) return false;
@@ -32,11 +51,7 @@ inline bool afastar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pis
     const float L = std::hypot(r.bx - r.ax, r.bz - r.az); if (L < 0.5f) continue;
     const float ux = (r.bx - r.ax) / L, uz = (r.bz - r.az) / L, nx = -uz, nz = ux, lado = (mx - r.ax) * nx + (mz - r.az) * nz >= 0 ? 1.f : -1.f;
     if (std::fabs(antes) * 0.5f > GRANDE) { bool passa = false; for (const Vector3 &p : novo) passa |= ((p.x - r.ax) * nx + (p.z - r.az) * nz) * lado < -meia; if (passa) continue; }
-    bool invade = false; for (std::size_t i = 0, n = novo.size(); i < n && !invade; ++i) { // cantos e o meio de cada parede
-      const Vector3 &p = novo[i], &q = novo[(i + 1) % n]; const int passos = 1 + int(std::hypot(q.x - p.x, q.z - p.z) / 2.f);
-      for (int k = 0; k < passos && !invade; ++k) { const float f = float(k) / float(passos), x = p.x + (q.x - p.x) * f, z = p.z + (q.z - p.z) * f, s = (x - r.ax) * ux + (z - r.az) * uz, d = ((x - r.ax) * nx + (z - r.az) * nz) * lado; invade = s > 0 && s < L && d < (aberto ? 0.3f : r.w * 0.5f - INVADE); }
-    }
-    if (!invade) continue;
+    if (!alcanca(novo, r, lado, aberto ? 0.3f : r.w * 0.5f - INVADE)) continue;
     for (Vector3 &p : novo) {
       const float s = (p.x - r.ax) * ux + (p.z - r.az) * uz, d = ((p.x - r.ax) * nx + (p.z - r.az) * nz) * lado;
       if (s < -meia || s > L + meia || d >= meia - 0.01f) continue;

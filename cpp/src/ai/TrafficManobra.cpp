@@ -28,9 +28,10 @@ void Traffic::manobrar(Physics &phys, RoadGraph &g, const Terrain &ter, int k, f
     const float ux = (B.x - A.x) / E.len, uz = (B.z - A.z) / E.len, lat = (qx - A.x) * uz - (qz - A.z) * ux, vLat = (fx * uz - fz * ux) * s;
     bool espera = std::hypot(px - qx, pz - qz) < 1.6f;
     if (gente && !espera) for (std::size_t p = 0; p < std::size_t(Peds::N) && !espera; ++p) espera = gente->act[p] && std::fabs(gente->x[p] - qx) + std::fabs(gente->z[p] - qz) < 1.7f;
+    bool pontaLivre = true; for (const float q : {0.f, -1.f, 1.f}) if (pontaLivre) { const float l = q * sp.halfW, cx = qx + fz * l, cz = qz - fx * l; pontaLivre = Percepcao::livre(phys, {nx, y[i] + 0.6f, nz}, {cx, y[i] + 0.6f, cz}); } // o meio e as duas quinas do para-choque
     const bool beira = std::fabs(lat) > E.w * 0.5f + 0.4f && lat * vLat > 0;
     if (espera) speed[i] = 0;
-    else if (beira || !vagaLivre(k, nx, nz, fx, fz) || !Percepcao::livre(phys, {nx, y[i] + 0.6f, nz}, {qx, y[i] + 0.6f, qz})) { manobra[i] = std::int8_t(-manobra[i]); speed[i] = 0; manPausa[i] = 0.45f; }
+    else if (beira || !vagaLivre(k, nx, nz, fx, fz) || !pontaLivre) { manobra[i] = std::int8_t(-manobra[i]); speed[i] = 0; manPausa[i] = 0.45f; }
     else { x[i] = nx; z[i] = nz; yaw[i] = ny; manParada[i] = std::max(0.f, manParada[i] - 4.f * a); wheelRot[i] += a * s / sp.wheelR; }
   }
   const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), hF = ter.height(x[i] + fx * 1.6f, z[i] + fz * 1.6f), hB = ter.height(x[i] - fx * 1.6f, z[i] - fz * 1.6f);

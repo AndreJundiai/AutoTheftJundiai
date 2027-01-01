@@ -766,8 +766,9 @@ void ChunkBuilder::buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int 
       }
       if (!viagem) { // parede no meio do asfalto volta para a beira da rua
         Obra::Poly q{-1e9f, -1e9f, 1e9f, 1e9f, {}}; for (const Vector3 &p : pts) q.p.push_back({p.x, p.z});
-        bool aberto = false; if (interiores) for (const PlaceInfo &pl : c.places) aberto |= std::hypot(pl.x - mx, pl.z - mz) < 60.f && interiores->tipoDe(pl.categoria, pl.real) >= 0 && (pl.lugar >= 0 || q.dentro(pl.x, pl.z));
+        bool aberto = false; if (interiores) for (const PlaceInfo &pl : c.places) aberto |= std::hypot(pl.x - mx, pl.z - mz) < 60.f && !(pl.lugar >= 0 && guia && guia->lugares[std::size_t(pl.lugar)].id == "ponte-torta") /* é um arco, sem salão: não faz do vizinho uma loja aberta */ && interiores->tipoDe(pl.categoria, pl.real) >= 0 && (pl.lugar >= 0 || q.dentro(pl.x, pl.z));
         RecuoRua::afastar(pts, o.pistas, aberto);
+        if (!aberto && std::fabs(RecuoRua::area2(pts)) * 0.5f < RecuoRua::CASA && RecuoRua::tapaMao(pts, o.pistas)) continue; // casinha que não tem como recuar e cobre uma mão da rua: erro de encaixe do mapa
         if (RecuoRua::fecha(pts, o.pistas)) {
           if (!aberto && std::fabs(RecuoRua::area2(pts)) * 0.5f < RecuoRua::CASA) continue;
           tapam.push_back(pts);
