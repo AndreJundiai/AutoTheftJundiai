@@ -55,3 +55,11 @@ test('a página do jogo não mostra termo técnico', () => {
   const h = ler('cpp/web/index.html'), visivel = h.replace(/<script>[\s\S]*<\/script>|<style>[\s\S]*<\/style>/g, '') + [...h.matchAll(/(?:estado|naoAbre)\('([^']*)'/g)].map((m) => m[1]).join('\n');
   assert.doesNotMatch(visivel, /WebAssembly|WebGL|threads|C\+\+|JavaScript|versão|\.js|FPS/i);
 });
+
+test('o erro ao abrir diz o motivo, deixa tentar de novo e a tela em pé mostra o que carrega', () => {
+  const h = ler('cpp/web/index.html');
+  for (const id of ['motivo', 'de-novo', 'copiar', 'link', 'mapa-texto', 'mapa-barra']) assert.ok(h.includes(`id="${id}"`), id);
+  for (const m of h.matchAll(/naoAbre\((?!texto)([^\n]*)/g)) assert.match(m[1], /, (?:[^,]*não disponível'|preso|await porQueNaoBaixou|String\(w|'o aparelho)|DENTRO_DE_APP/, 'erro sem motivo: ' + m[1].slice(0, 80)); // o motivo técnico só aparece na linha própria (pedido do dono)
+  assert.equal((h.match(/Resenha Jundiaí/g) || []).length >= 4 && !/content="Resenha"/.test(h), true);
+  assert.equal(JSON.parse(ler('cpp/web/app.webmanifest')).short_name, 'Resenha Jundiaí');
+});

@@ -18,6 +18,7 @@
 #include "game/Guia.hpp"
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include "net/Http.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -146,7 +147,10 @@ ChunkBuilder::TileP ChunkBuilder::tile(PMTiles &pm, const std::string &key, int 
   { std::lock_guard<std::mutex> lk(cacheM); auto it = cache.find(k); if (it != cache.end()) return it->second; }
   std::vector<std::uint8_t> bytes;
   auto t = std::make_shared<MVT::Tile>();
+  const bool antes = Http::falhouAqui(); Http::falhouAqui() = false;
   if (!pm.tile(z, x, y, bytes) || !MVT::decode(bytes, *t)) t = nullptr;
+  const bool semRede = !t && Http::falhouAqui(); Http::falhouAqui() = antes || semRede;
+  if (semRede) return nullptr; // não guarda "vazio": a próxima tentativa baixa de verdade
   std::lock_guard<std::mutex> lk(cacheM);
   cache[k] = t; cacheOrder.push_back(k);
   static const std::size_t MAX = Memoria::economia() ? 6 : 12;

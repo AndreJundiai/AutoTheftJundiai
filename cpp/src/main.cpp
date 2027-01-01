@@ -185,6 +185,7 @@
 #include "game/VidaRua.hpp"
 #include "game/Elenco.hpp"
 #include "net/Http.hpp"
+#include <atomic>
 #include "platform/Plataforma.hpp"
 #include "platform/Aparelho.hpp"
 #include "platform/Malhas.hpp"
@@ -375,7 +376,7 @@ int main(int argc, char **argv) {
   Titulo::Estado tit; Titulo::iniciar(tit);
   int missaoSave = -1; bool novoJogo = false;
   Pedreira pedreira; // depois do mapa na declaração: para antes dele
-  std::future<DomPose> domFut; DomPose domPose;
+  std::atomic<bool> domFalhou{false}; std::future<DomPose> domFut; DomPose domPose;
   if (Salvo::Dados d; Salvo::ler(arquivoSave(), d)) { missaoSave = d.missao; if (!teste) { viagem.abrir(d.viagem); viagem.comecarEm(proj, viagem.aqui()); } }
 #if defined(__EMSCRIPTEN__)
   constexpr bool podeSair = false; // no navegador, quem fecha é a aba
@@ -388,10 +389,11 @@ int main(int argc, char **argv) {
   };
   const auto trocarQualidade = [&] { escolha = escolha == 3 ? -1 : escolha + 1; qualidade = escolha < 0 ? autoQ : escolha; gravarOpcoes(escolha, somLigado); };
   Creditos creditos; bool vendoCreditos = false;
-  auto quadroTitulo = [&](float prog, const char *txt, bool pronto) {
+  auto quadroTitulo = [&](float prog, const char *txt, bool pronto, bool falhou = false) {
+    Plataforma::progresso(pronto ? 100 : int(prog * 100), pronto ? "Jundiaí está pronta" : txt);
     BeginDrawing(); ClearBackground(BLACK); BeginMode2D(Camera2D{{0, 0}, {0, 0}, 0.f, gUi});
     const Titulo::Acao a = Titulo::quadro(tit, fontes, uiW(), uiH(), gUi, std::min(GetFrameTime(), 0.05f), prog, txt, pronto, missaoSave,
-                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO");
+                                          nomeQualidade(), somLigado ? "LIGADO" : "DESLIGADO", falhou, escolha < 0 && qualidade == 0 ? "Gráficos no BAIXO para rodar bem neste aparelho: a imagem fica menos nítida. Para mudar, toque em GRÁFICOS." : nullptr);
     if (tit.creditos) { if (!vendoCreditos) { creditos.abrir(arquivo("textos/", ATJ_MISSOES)); vendoCreditos = true; } else if (!creditos.quadro(fontes, uiW(), uiH(), gUi)) tit.creditos = vendoCreditos = false; }
     EndMode2D(); EndDrawing();
     if (a == Titulo::Acao::QUALIDADE) trocarQualidade();
@@ -411,12 +413,15 @@ int main(int argc, char **argv) {
     };
     if (comTitulo) { EnableCursor(); quadroTitulo(0.02f, "relevo da cidade", false); } else carregando(nullptr);
     Memoria::etapa("título: baixando o mapa");
-    ter.ensure(-60, -60, 60, 60);
+    // sem internet: a frase diz o motivo e o botão tenta de novo (e o jogo também tenta sozinho)
+    const auto semMapa = [] { const long c = Http::ultimoErro(); return c ? TextFormat("O mapa de Jundiaí não baixou: o servidor do mapa respondeu com erro %ld. Tentando de novo sozinho…", c) : "O mapa de Jundiaí não baixou: o servidor do mapa não respondeu. Confira a internet. Tentando de novo sozinho…"; };
+    while (!ter.ensure(-60, -60, 60, 60) && comTitulo && !WindowShouldClose()) // sem o relevo daqui, a cidade inteira sairia na altura errada
+      for (const double ate = GetTime() + 10; GetTime() < ate && !WindowShouldClose();) if (quadroTitulo(0.02f, semMapa(), false, true) == Titulo::Acao::TENTAR) { quadroTitulo(0.02f, "Tentando de novo…", false); break; }
     ter.setOrigin();
     if (!std::getenv("ATJ_SEM_MOBILIARIO")) Mobiliario::carregar(arquivo("models/rua", ATJ_MISSOES), qualidade == 0); // antes das threads: depois é só leitura
     Cenario::comRamos = qualidade >= 1;
     mapa = std::make_unique<Streamer>(phys, proj, ter); mapa->setSincrono(teste && std::getenv("ATJ_SEM_DESENHO") != nullptr); // threads conforme os núcleos
-    mapa->setMundo(std::uint32_t(mundoN));
+    mapa->setMundo(std::uint32_t(mundoN)); mapa->exigirInteiro = comTitulo;
     if (!cidade && (!teste || std::getenv("ATJ_PEDREIRA"))) pedreira.iniciar(*mapa, std::uint32_t(mundoN)); // antes dos blocos: o relevo dali afunda antes de montar
     mapa->prebaixar(0, 0); // a rede já baixa os 3×3 blocos enquanto o acharDom roda
     mapa->setGuia(&guia); mapa->setNomes(&nomes);
@@ -425,10 +430,13 @@ int main(int argc, char **argv) {
     if (!cidade && !std::getenv("ATJ_SEM_SHOPPING")) mapa->setShoppings(&shopping.dados); // os shoppings abrem por dentro, no lugar deles
     // Empório da Resenha: acha o lugar pelas ruas (baixa o tile de ruas na 1ª vez) ANTES dos blocos de perto, que já saem com
     // o relevo nivelado e sem os prédios genéricos ali. Numa thread: o título continua respondendo.
-    domFut = std::async(std::launch::async, [&] { Alloc::threadDeFundo(); return mapa->acharDom(0, 0); });
+    bool domSemRede = false; double domDeNovo = 0; // a rede falhou no meio da procura: procura de novo, senão o Empório não existiria nesta partida
+    const auto procurarDom = [&] { domSemRede = false; domFut = std::async(std::launch::async, [&] { Alloc::threadDeFundo(); Http::falhouAqui() = false; const DomPose p = mapa->acharDom(0, 0); domFalhou = Http::falhouAqui(); return p; }); };
+    procurarDom();
     auto domPronto = [&] {
-      if (domFut.valid() && domFut.wait_for(std::chrono::seconds(0)) == std::future_status::ready) domPose = domFut.get();
-      return !domFut.valid();
+      if (domFut.valid() && domFut.wait_for(std::chrono::seconds(0)) == std::future_status::ready) { domPose = domFut.get(); domSemRede = comTitulo && !domPose.ok && domFalhou; domDeNovo = GetTime() + 10; }
+      if (domSemRede && GetTime() > domDeNovo) procurarDom();
+      return !domFut.valid() && !domSemRede;
     };
     // abertura feita em código (6,5 s, dá para pular) enquanto o mapa já vai chegando por trás
     if (comTitulo && !(std::getenv("ATJ_ABERTURA") ? std::getenv("ATJ_ABERTURA")[0] == '0' : std::getenv("ATJ_DEMO") != nullptr)) {
@@ -456,8 +464,10 @@ int main(int argc, char **argv) {
       if (!pronto && domPronto()) mapa->update(0, 0);
       const float seg = float(GetTime() - t0);
       const float prog = pronto ? 1.f : cv ? cv->progresso() : std::min(0.95f, 0.05f + 0.9f * float(mapa->chunks()) / 9.f);
-      const char *txt = cv ? TextFormat("Preparando %s: %s", cv->receita().nome.c_str(), CityGenerator::nomeEtapa(cv->etapa())) : seg > 90 ? "Ainda carregando Jundiaí. A internet pode estar lenta." : "Carregando as ruas de Jundiaí";
-      Titulo::Acao a = quadroTitulo(prog, txt, pronto);
+      const bool falhou = !pronto && !cv && (domSemRede || mapa->falhou());
+      const char *txt = falhou ? semMapa() : cv ? TextFormat("Preparando %s: %s", cv->receita().nome.c_str(), CityGenerator::nomeEtapa(cv->etapa())) : seg > 90 ? "Ainda carregando Jundiaí. A internet pode estar lenta." : "Carregando as ruas de Jundiaí";
+      Titulo::Acao a = quadroTitulo(prog, txt, pronto, falhou);
+      if (a == Titulo::Acao::TENTAR) { mapa->tentarDeNovo(); if (domSemRede) procurarDom(); continue; }
       // ATJ_DEMO=pasta: capturas do título e da introdução e entra sozinho (conferir sem tocar na tela)
       if (const char *demo = std::getenv("ATJ_DEMO")) {
         static float tPronto = -1; static bool f0 = false;
@@ -524,6 +534,7 @@ int main(int argc, char **argv) {
       carregando(TextFormat("indo para %s", inicioNome));
       if (seg > 600 && !cidade) { TraceLog(LOG_WARNING, "RJ: o bloco da partida escolhida não chegou: começa no Empório"); inicioPadrao = true; inicioX = inicioZ = 0; }
     }
+    mapa->exigirInteiro = false;
     if (!mapa->ready(0, 0) && !(!inicioPadrao && mapa->ready(inicioX, inicioZ))) { TraceLog(LOG_WARNING, "RJ: mapa real nao carregou (sem internet?) — usando a cidade de teste"); mapa.reset(); usaMapa = false; }
   }
   if (!usaMapa) world.build(phys);
@@ -1238,7 +1249,7 @@ int main(int argc, char **argv) {
     if (ritmoOn && !comparar.aberto && ritmo.quadro(GetFrameTime())) Log::info("RJ: qualidade automatica: nivel %d (quadro medio %.1f ms)", ritmo.nivel(), double(ritmo.media() * 1000.f));
     if (ritmoOn && !comparar.aberto && escolha < 0 && qualidade > 0 && ritmo.esgotado()) { // AUTOMÁTICO: nem o nível mais leve bastou, desce a qualidade
       autoQ = --qualidade; aplicarQualidade(); ritmo = Ritmo{};
-      Log::info("RJ: qualidade automatica: baixou para %d", qualidade);
+      Log::info("RJ: qualidade automatica: baixou para %d", qualidade); vivo.avisar(TextFormat("Gráficos em %s para o jogo não travar. Para mudar: pausa, GRÁFICOS.", qualidade == 0 ? "BAIXO" : qualidade == 1 ? "MÉDIO" : "ALTO"), 6.f);
     }
     if (const float alvo = nevoaBase * ritmo.atual().nevoa * (1.f + 0.7f * clima.chuva()) * (1.f + 1.8f * neblina); std::fabs(alvo - nevoaAtual) > 1e-6f) { // a névoa anda devagar: nada some de repente
       nevoaAtual += std::clamp(alvo - nevoaAtual, -nevoaBase * 0.15f * dt, nevoaBase * 0.15f * dt);

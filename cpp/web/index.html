@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Resenha">
+<meta name="apple-mobile-web-app-title" content="Resenha Jundiaí">
 <meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#0b0d12">
 <link rel="manifest" href="app.webmanifest">
@@ -17,14 +17,25 @@
 <style>
   html, body { margin: 0; height: 100%; background: #0b0d12; color: #e8e8ea; font-family: system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   #canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; /* iPhone: sem contar a barra do Safari */ outline: none; touch-action: none; }
-  #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b0d12; text-align: center; padding: 16px; }
-  #carga h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
-  #carga p { margin: 0; font-size: 14px; opacity: .8; max-width: 520px; }
-  #barra { width: min(420px, 80vw); height: 8px; background: #23262f; border-radius: 4px; overflow: hidden; }
-  #barra div { height: 100%; width: 0; background: #f2b632; transition: width .2s; }
-  #erro { color: #ff8a80; }
+  #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0b0d12; text-align: center; padding: 16px; box-sizing: border-box; overflow: auto; z-index: 11; /* por cima do "gire o celular": em pé também se vê o que está carregando */ }
+  #carga > :first-child { margin-top: auto; } #carga > :last-child { margin-bottom: auto; }
+  #carga h1, #girar h1 { margin: 0; font-size: 26px; letter-spacing: .5px; color: #ffc83d; }
+  #carga p { margin: 0; font-size: 16px; line-height: 1.4; max-width: 560px; }
+  .comandos { font-size: 15px; line-height: 1.5; max-width: 560px; color: #e8e8ea; }
+  .comandos b { color: #ffc83d; }
+  .parou .so-em-pe { display: none !important; }
+  .so-toque, .toque .so-teclado, .so-em-pe { display: none; } .toque .so-toque { display: block; }
+  @media (orientation: portrait) { .toque .so-em-pe { display: block; color: #ffc83d; font-weight: 700; } }
+  #motivo { font-size: 15px; color: #ffd7a8; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
+  #link { font-size: 15px; background: #1b1f29; border: 1px solid #5a6070; border-radius: 8px; padding: 10px 12px; max-width: 90vw; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  #link[hidden], #motivo[hidden] { display: none; }
+  .rodape a { display: inline-block; padding: 12px 10px; font-size: 15px; }
+  .barra { width: min(420px, 80vw); height: 10px; background: #3a4050; border-radius: 5px; overflow: hidden; flex: none; }
+  .barra div { height: 100%; width: 0; background: #f2b632; transition: width .2s; }
+  .erro { color: #ff9d94; font-weight: 700; }
   #ajuda { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-  #ajuda a, #ajuda button { font: 700 15px system-ui, sans-serif; color: #14161c; background: #f2b632; border: 0; border-radius: 10px; padding: 12px 18px; text-decoration: none; cursor: pointer; }
+  #ajuda a, #ajuda button { font: 700 15px system-ui, sans-serif; color: #14161c; background: #f2b632; border: 0; border-radius: 10px; padding: 14px 20px; min-height: 48px; box-sizing: border-box; text-decoration: none; cursor: pointer; }
+  #ajuda .segundo { background: #dfe3ea; } #ajuda .destaque { background: #ffc83d; outline: 3px solid #fff; }
   #ajuda [hidden], #ajuda[hidden] { display: none; }
   a { color: #f2b632; }
   /* celular em pé: o jogo é na horizontal (como o APK) */
@@ -40,21 +51,31 @@
 </head>
 <body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
-<div id="girar"><span>📱</span>Gire o celular para a horizontal<br><small id="dica" style="opacity:.7">toque aqui para tela cheia</small><button id="empe">Jogar em pé mesmo</button></div>
+<div id="girar"><h1>Resenha Jundiaí</h1><span>📱</span><b>Gire o celular para a horizontal</b><small id="dica">toque aqui para tela cheia</small>
+  <div id="mapa-texto">Carregando as ruas de Jundiaí…</div><div class="barra"><div id="mapa-barra"></div></div>
+  <div class="comandos">Lado esquerdo da tela: andar e dirigir. Lado direito: olhar em volta. Botão <b>E</b>: entrar no carro, pegar e pagar.</div><button id="empe">Jogar em pé mesmo</button></div>
 <div id="queda" hidden><b>O jogo fechou sozinho na última vez</b><span>Agora ele abre no modo leve, mais fácil para o aparelho.</span><button id="tentar">Continuar</button></div>
 <div id="carga">
   <h1>Resenha Jundiaí</h1>
   <p id="estado">Preparando…</p>
-  <div id="ajuda" hidden><a id="abrir">Abrir no navegador</a><button id="copiar">Copiar o link</button></div>
-  <div id="barra"><div></div></div>
-  <p style="font-size:12px">O mapa de Jundiaí é baixado enquanto você joga.</p>
-  <p style="font-size:12px"><a href="creditos.html">Créditos</a> · <a href="privacidade.html">Privacidade</a></p>
+  <p id="motivo" hidden></p>
+  <div class="barra" id="barra"><div></div></div>
+  <div id="ajuda" hidden><button id="de-novo">Tentar novamente</button><a id="abrir">Abrir no navegador</a><button id="copiar" class="segundo">Copiar o link</button></div>
+  <div id="link" hidden></div>
+  <p class="so-em-pe">O jogo é com o celular deitado: gire quando terminar de carregar.</p>
+  <div class="comandos so-teclado"><b>W A S D</b> andar e dirigir · <b>mouse</b> olhar · <b>Shift</b> correr · <b>E</b> entrar no carro, pegar e pagar · <b>M</b> celular · <b>G</b> lugares · <b>P</b> pausa</div>
+  <div class="comandos so-toque">Lado esquerdo da tela: <b>andar e dirigir</b>. Lado direito: <b>olhar em volta</b>. Botão <b>E</b>: entrar no carro, pegar e pagar. Botão <b>MENU</b>: pausa.</div>
+  <p>O mapa de Jundiaí é baixado enquanto você joga.</p>
+  <p class="rodape"><a href="creditos.html">Créditos</a> · <a href="privacidade.html">Privacidade</a></p>
 </div>
 <script>
 // 1) Threads no navegador exigem página "isolada" (COOP/COEP). O GitHub Pages não manda esses cabeçalhos,
 //    então o service worker coi-sw.js os acrescenta — e a página recarrega uma vez na primeira visita.
-const estado = (t, erro) => { const e = document.getElementById('estado'); e.textContent = t; if (erro) e.id = 'erro'; };
-const barra = (f) => { document.querySelector('#barra div').style.width = Math.round(f * 100) + '%'; };
+const estado = (t, erro) => { const e = document.getElementById('estado'); e.textContent = t; e.classList.toggle('erro', !!erro); };
+let andou = performance.now(); // última vez que o download andou (ver vigiar)
+const barra = (f) => { andou = performance.now(); document.querySelector('#barra div').style.width = Math.round(f * 100) + '%'; };
+// o navegador pode bloquear o armazenamento (aba anônima, cookies desligados): aí até LER dá erro
+const sessao = { ler: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, por: (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); return true; } catch (e) { return false; } } };
 
 // Que aparelho é. A regra "(any-pointer: fine)" sozinha erra em celulares com caneta (Samsung), que se dizem com mouse.
 const UA = navigator.userAgent;
@@ -65,16 +86,38 @@ const TOQUE = IOS || ANDROID || (matchMedia('(pointer: coarse)').matches && !mat
 const DENTRO_DE_APP = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|Line\/|MicroMessenger|TikTok|musical_ly|BytedanceWebview|Twitter|Snapchat|; wv\)/.test(UA) // navegador embutido num aplicativo
   || (IOS && !navigator.standalone && !/Safari\//.test(UA));
 
-/** Mostra por que o jogo não abre aqui e o botão que leva ao navegador certo. */
-function naoAbre(texto) {
+if (TOQUE) document.body.classList.add('toque');
+
+/** Mostra por que o jogo não abre aqui: o que aconteceu, o motivo técnico (pedido do dono: o erro diz a causa de verdade) e os caminhos que funcionam. */
+let parou = false;
+function naoAbre(texto, motivo) {
+  if (parou) return; // o primeiro erro é a causa; os seguintes são consequência
+  parou = true; document.body.classList.add('parou'); // girar o celular não resolve um erro
+  console.warn('RJ: não abriu:', motivo);
   estado(texto, true);
+  const porque = document.getElementById('motivo'); porque.hidden = !motivo; porque.textContent = 'Motivo técnico: ' + motivo;
+  document.getElementById('barra').style.display = 'none';
+  document.getElementById('carga').style.display = 'flex';
   document.getElementById('ajuda').hidden = false;
+  document.getElementById('de-novo').onclick = async () => { // começa do zero: sem a contagem de recargas e sem o service worker que não pegou
+    sessao.por('atj-recarregou', null);
+    try { const r = await navigator.serviceWorker.getRegistration(); if (r && !window.crossOriginIsolated) await r.unregister(); } catch (e) {}
+    location.reload();
+  };
   const abrir = document.getElementById('abrir'), url = location.href.split('#')[0];
-  if (ANDROID) { abrir.textContent = 'Abrir no Chrome'; abrir.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; }
+  const copiar = document.getElementById('copiar'), mostraLink = document.getElementById('link'); mostraLink.textContent = url;
+  if (ANDROID && (DENTRO_DE_APP || !/Chrome\/\d+/.test(UA) || /SamsungBrowser|OPR\/|MiuiBrowser|UCBrowser/.test(UA))) { abrir.textContent = 'Abrir no Chrome'; abrir.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; }
   else if (IOS) { abrir.textContent = 'Abrir no Safari'; abrir.href = 'x-safari-' + url; } // iOS 17 em diante; nos outros, copiar o link
   else abrir.hidden = true;
-  document.getElementById('copiar').onclick = async (e) => {
-    try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copiado'; } catch (x) { prompt('Copie o link:', url); }
+  // o botão de abrir depende do aparelho aceitar o pedido. Se a página continua na frente, não deu: o caminho é copiar o link
+  abrir.onclick = () => setTimeout(() => {
+    if (document.hidden) return;
+    estado(`O ${IOS ? 'Safari' : 'Chrome'} não abriu por este botão. Toque em Copiar o link, abra o ${IOS ? 'Safari' : 'Chrome'} e cole o endereço.`, true);
+    abrir.hidden = true; copiar.classList.add('destaque'); mostraLink.hidden = false;
+  }, 1800);
+  copiar.onclick = async () => {
+    try { await navigator.clipboard.writeText(url); copiar.textContent = 'Link copiado'; }
+    catch (x) { mostraLink.hidden = false; copiar.textContent = 'Segure o dedo no link para copiar'; } // dentro de aplicativo a cópia costuma ser proibida
   };
 }
 
@@ -116,16 +159,19 @@ function falta() {
   return '';
 }
 
+/** Deixa a página isolada. Devolve '' quando deu certo ou o motivo de não ter dado. */
 async function isolar() {
-  if (window.crossOriginIsolated) { sessionStorage.removeItem('atj-recarregou'); return typeof SharedArrayBuffer !== 'undefined'; }
-  if (!('serviceWorker' in navigator)) return false;
+  if (window.crossOriginIsolated) { sessao.por('atj-recarregou', null); return typeof SharedArrayBuffer !== 'undefined' ? '' : 'o navegador não tem SharedArrayBuffer'; }
+  if (!window.isSecureContext) return 'o endereço foi aberto sem https';
+  if (!('serviceWorker' in navigator)) return 'service worker desligado (aba anônima ou navegador antigo)';
+  if (!sessao.por('atj-teste', '1')) return 'armazenamento bloqueado (aba anônima ou cookies desligados)'; // sem ele não dá para contar as recargas
   // Ctrl+F5 abre a página sem o service worker: recarregar de novo resolve. Até 3 vezes, para não ficar em laço.
-  const vezes = +sessionStorage.getItem('atj-recarregou') || 0;
-  if (vezes >= (DENTRO_DE_APP ? 1 : 3)) { sessionStorage.removeItem('atj-recarregou'); return false; }
+  const vezes = +sessao.ler('atj-recarregou') || 0;
+  if (vezes >= (DENTRO_DE_APP ? 1 : 3)) { sessao.por('atj-recarregou', null); return 'a página não ficou isolada depois de recarregar (COOP/COEP)'; }
   estado('Preparando… a página vai recarregar uma vez.');
-  try { await navigator.serviceWorker.register('coi-sw.js'); } catch (e) { return false; } // aba anônima, navegador embutido em app
-  if (!(await Promise.race([navigator.serviceWorker.ready, new Promise((ok) => setTimeout(ok, DENTRO_DE_APP ? 3000 : 10000))]))) return false; // não ativou: recarregar não resolve
-  sessionStorage.setItem('atj-recarregou', String(vezes + 1));
+  try { await navigator.serviceWorker.register('coi-sw.js'); } catch (e) { return navigator.onLine === false ? 'sem internet' : 'service worker recusado (' + e.name + '): armazenamento bloqueado ou aba anônima'; } // aba anônima, navegador embutido em app
+  if (!(await Promise.race([navigator.serviceWorker.ready, new Promise((ok) => setTimeout(ok, DENTRO_DE_APP ? 3000 : 10000))]))) return 'service worker não ativou'; // não ativou: recarregar não resolve
+  sessao.por('atj-recarregou', String(vezes + 1));
   location.reload();
   return new Promise(() => {});
 }
@@ -148,7 +194,7 @@ async function baixarDados() {
     for (let n = 0; ;) {
       const { done, value } = await leitor.read();
       if (done) return n === total ? tudo.buffer : null;
-      tudo.set(value, n); n += value.length; barra(n / total); estado('Baixando o jogo…');
+      tudo.set(value, n); n += value.length; barra(n / total); estado(`Baixando o jogo… ${Math.round(100 * n / total)}%`);
     }
   } catch (e) { return null; }
 }
@@ -164,7 +210,28 @@ function trazerAntigo() {
   } catch (e) {}
 }
 
+/** Por que o arquivo não veio: o código do servidor, ou nenhuma resposta. */
+async function porQueNaoBaixou(arq) {
+  if (navigator.onLine === false) return 'sem internet';
+  try { const r = await fetch(arq + '?v=' + VERSAO, { method: 'HEAD', cache: 'no-store' }); return r.ok ? arq + ' veio pela metade' : arq + ': o servidor respondeu ' + r.status; } catch (e) { return arq + ': o servidor não respondeu'; }
+}
+let carregando = false; // do começo do download até o jogo abrir
+const naoBaixou = async (arq) => { carregando = false; naoAbre('Não foi possível baixar o jogo. Confira a internet e toque em Tentar novamente.', await porQueNaoBaixou(arq)); };
+addEventListener('unhandledrejection', (e) => { if (carregando) naoBaixou(/wasm/i.test(e.reason) ? 'atj.wasm' : 'atj.data'); });
+addEventListener('error', (e) => { if (carregando && /atj\.(js|data|wasm)/.test((e.filename || '') + ' ' + e.message)) naoBaixou(/wasm/i.test(e.message) ? 'atj.wasm' : 'atj.data'); });
+/** Download parado há 45 s: avisa e oferece recomeçar, sem interromper o que ainda pode chegar. */
+function vigiar() {
+  const t = setInterval(() => {
+    if (!carregando) return clearInterval(t);
+    if (performance.now() - andou < 45000) return;
+    estado('O download está parado. Confira a internet ou toque em Tentar novamente.', true);
+    document.getElementById('ajuda').hidden = false; document.getElementById('abrir').hidden = document.getElementById('copiar').hidden = true;
+    document.getElementById('de-novo').onclick = () => location.reload();
+  }, 3000);
+}
+
 async function iniciar() {
+  carregando = true; andou = performance.now(); vigiar();
   let dados = TOQUE ? await baixarDados() : null;
   const canvas = document.getElementById('canvas');
   // notebook com duas placas de vídeo: pede a mais forte (é um pedido; quem decide é o navegador). No celular só gastaria bateria.
@@ -177,14 +244,16 @@ async function iniciar() {
     atjCelular: TOQUE, // Plataforma::celular() no navegador
     atjEconomia: economia, // Memoria::economia()
     atjEtapa: anotar, // Memoria::etapa()
+    atjProgresso: (p, t) => { document.getElementById('mapa-barra').style.width = p + '%'; document.getElementById('mapa-texto').textContent = p < 100 ? p + '% · ' + t : t + '. É só girar o celular.'; }, // Plataforma::progresso()
     preRun: [() => {
       // jogo salvo e opções ficam no IndexedDB (pasta /salvo/)
       FS.mkdir('/salvo');
       FS.mount(IDBFS, {}, '/salvo');
       addRunDependency('salvo');
-      FS.syncfs(true, () => { trazerAntigo(); removeRunDependency('salvo'); });
+      FS.syncfs(true, (e) => { if (e) console.warn('RJ: o progresso não vai ficar guardado:', e.name || e); trazerAntigo(); removeRunDependency('salvo'); });
     }],
     postRun: [() => {
+      carregando = false;
       document.getElementById('carga').style.display = 'none';
       canvas.focus();
       // grava o /salvo no IndexedDB de tempos em tempos e ao sair
@@ -195,17 +264,17 @@ async function iniciar() {
     }],
     setStatus: (t) => {
       const m = /\((\d+(?:\.\d+)?)\/(\d+)\)/.exec(t || '');
-      if (m) { barra(+m[1] / +m[2]); estado('Baixando o jogo…'); }
-      else if (t) estado('Carregando…');
+      if (m) { barra(+m[1] / +m[2]); estado(`Baixando o jogo… ${Math.round(100 * m[1] / m[2])}%`); }
+      else if (t && !parou) { andou = performance.now(); estado('Abrindo o jogo…'); }
     },
     print: (t) => console.log(t),
     printErr: (t) => console.warn(t),
-    onAbort: (w) => { console.error('RJ:', w); estado('O jogo parou. Recarregue a página para continuar.', true); document.getElementById('carga').style.display = 'flex'; },
+    onAbort: (w) => { console.error('RJ:', w); if (carregando && /fetch|network|async/i.test(w)) { naoBaixou('atj.wasm'); return; } carregando = false; naoAbre('O jogo parou. Toque em Tentar novamente: o progresso guardado continua.', String(w || 'o navegador encerrou o jogo').slice(0, 160)); },
   };
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); estado('O jogo parou. Recarregue a página para continuar.', true); document.getElementById('carga').style.display = 'flex'; });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); naoAbre('O jogo parou. Toque em Tentar novamente: o progresso guardado continua.', 'o aparelho tirou a placa de vídeo do jogo (webglcontextlost)'); });
   const s = document.createElement('script');
   s.src = 'atj.js?v=' + VERSAO;
-  s.onerror = () => estado('Não foi possível carregar. Tente de novo.', true);
+  s.onerror = () => naoBaixou('atj.js');
   document.body.appendChild(s);
 }
 
@@ -227,13 +296,15 @@ if (TOQUE) {
   const f = falta();
   if (f && !DENTRO_DE_APP) {
     console.warn('RJ: falta', f);
-    naoAbre('Este navegador é antigo demais para o jogo. ' + (IOS ? 'Atualize o iPhone ou iPad (iOS 16.4 ou mais novo): Ajustes, Geral, Atualização de Software.' : 'Atualize o navegador (Chrome, Edge ou Firefox).'));
+    if (f === 'WebGL 2') naoAbre('Este navegador não consegue desenhar o jogo em 3D. ' + (IOS ? 'Atualize o iPhone ou iPad em Ajustes, Geral, Atualização de Software.' : 'Atualize o navegador ou, nas configurações dele, ligue a aceleração gráfica (aceleração de hardware) e abra de novo.'), 'WebGL 2 não disponível');
+    else naoAbre('Este navegador é antigo demais para o jogo. ' + (IOS ? 'Atualize o iPhone ou iPad (iOS 16.4 ou mais novo): Ajustes, Geral, Atualização de Software.' : 'Atualize o navegador (Chrome, Edge ou Firefox).'), f + ' não disponível');
     return;
   }
-  if (!(await isolar())) {
+  const preso = await isolar();
+  if (preso) {
     naoAbre(DENTRO_DE_APP ? 'O jogo não abre dentro de outro aplicativo (WhatsApp, Instagram…). Abra o link no ' + (IOS ? 'Safari.' : 'Chrome.')
-      : IOS ? 'Não foi possível carregar. Abra no Safari, fora da navegação privada, e tente de novo.'
-      : 'Não foi possível carregar. Tente de novo no Chrome, Edge ou Firefox atualizado, fora da aba anônima.');
+      : IOS ? 'O jogo não conseguiu abrir aqui. Abra no Safari, fora da navegação privada, e tente de novo.'
+      : 'O jogo não conseguiu abrir aqui. Use o Chrome, Edge ou Firefox atualizado, fora da aba anônima, e tente de novo.', preso);
     return;
   }
   await depoisDaQueda();

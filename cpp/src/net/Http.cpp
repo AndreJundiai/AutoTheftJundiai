@@ -1,5 +1,6 @@
 #include "net/Http.hpp"
 #include "platform/Plataforma.hpp"
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -50,7 +51,7 @@ void init() {
 }
 void shutdown() {}
 
-long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
+static long pedir(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
   out.clear();
   JNIEnv *e = env();
   if (!e || e->PushLocalFrame(32) != JNI_OK) return 0;
@@ -117,7 +118,7 @@ const std::string &cacheDir() {
 void init() {}
 void shutdown() {}
 
-long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
+static long pedir(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
   out.clear();
   if (emscripten_is_main_browser_thread()) return 0; // fetch síncrono travaria a página
   emscripten_fetch_attr_t a;
@@ -153,7 +154,7 @@ static size_t onData(char *p, size_t s, size_t n, void *ud) {
   return s * n;
 }
 
-long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
+static long pedir(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
   out.clear();
   CURL *c = curl_easy_init();
   if (!c) return 0;
@@ -179,6 +180,16 @@ const std::string &cacheDir() {
   return d;
 }
 #endif
+
+static std::atomic<int> gSeguidas{0}; static std::atomic<long> gCodigo{0};
+long get(const std::string &url, std::vector<std::uint8_t> &out, std::uint64_t start, std::uint64_t len) {
+  const long c = pedir(url, out, start, len);
+  if (c >= 200 && c < 300) gSeguidas = 0; else { ++gSeguidas; gCodigo = c; falhouAqui() = true; }
+  return c;
+}
+int falhasSeguidas() { return gSeguidas; }
+long ultimoErro() { return gCodigo; }
+bool &falhouAqui() { static thread_local bool f = false; return f; }
 
 #if defined(__EMSCRIPTEN__)
 // no navegador o cache em disco seria só uma cópia em memória (MEMFS): quem guarda é o cache HTTP do navegador

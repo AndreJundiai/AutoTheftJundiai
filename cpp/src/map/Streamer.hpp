@@ -36,6 +36,11 @@ public:
   void setOrcamento(float ms) { orcamentoMs = ms; }
   /** Testes: `update` espera os blocos pedidos e os integra sempre na mesma ordem (rodada repetível). O jogo nunca liga. */
   void setSincrono(bool s) { sincrono = s; }
+  /** Na tela de título: bloco com pedaço que a rede não entregou não vale (jogando, vale: melhor o chão do que um buraco). */
+  std::atomic<bool> exigirInteiro{false};
+  /** Algum bloco falhou e está esperando os 10 s para tentar de novo? */
+  bool falhou() const { for (const Falha &f : falhas) if (GetTime() < f.ate) return true; return false; }
+  void tentarDeNovo() { falhas.clear(); }
   /** Segundos parados à espera dos blocos desde a última chamada. */
   double tirarEspera() { const double e = esperaS; esperaS = 0; return e; }
   /** Há bloco pedido ou entrando? */

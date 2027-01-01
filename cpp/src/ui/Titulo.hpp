@@ -14,7 +14,7 @@
  */
 namespace Titulo {
 
-enum class Acao { NADA, JOGAR, NOVO, QUALIDADE, SOM };
+enum class Acao { NADA, JOGAR, NOVO, QUALIDADE, SOM, TENTAR };
 
 inline const char *INTRO[4] = {"Jundiaí, interior de São Paulo.", "Rua do Retiro. Sete da manhã.", "André só queria comprar pão no Empório da Resenha...",
                                "...mas a cidade tinha outros planos."};
@@ -134,10 +134,11 @@ inline void logo(const Hud::Fontes &f, float x, float y, float w) {
 
 /**
  * Um quadro da tela de título. progresso 0..1 e texto do carregamento; pronto = mapa carregado.
+ * falhou = o mapa não baixou: o botão principal vira TENTAR DE NOVO. avisoQual = frase sobre a qualidade escolhida sozinha (ou nulo).
  * missaoSave < 0 = sem jogo salvo. Devolve a ação escolhida (JOGAR só quando pronto).
  */
 inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc, float dt, float progresso, const char *texto, bool pronto,
-                   int missaoSave, const char *rotQual, const char *rotSom) {
+                   int missaoSave, const char *rotQual, const char *rotSom, bool falhou = false, const char *avisoQual = nullptr) {
   e.t += dt; e.pronto = pronto;
   const float t = e.t;
   const Font &FB = f.bold, &FR = f.reg;
@@ -162,14 +163,14 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
       const bool sobre = CheckCollisionPointRec(mp, r) || e.foco == i || e.apertado == i;
       const bool play = tipo == 0;
       Color fundo = play ? hex(0xe0663a, 204) : Color{0, 0, 0, 119};
-      if (play && !pronto) fundo.a = 140;
-      if (play && pronto) { const float p = 0.5f + 0.5f * std::sin(t * 4.5f); fundo = mistura(fundo, hex(0xff8a4a, 230), p * 0.6f); }
-      if (sobre && (!play || pronto)) fundo = hex(0xffd400);
+      if (play && !pronto && !falhou) fundo.a = 140;
+      if (play && (pronto || falhou)) { const float p = 0.5f + 0.5f * std::sin(t * 4.5f); fundo = mistura(fundo, hex(0xff8a4a, 230), p * 0.6f); }
+      if (sobre && (!play || pronto || falhou)) fundo = hex(0xffd400);
       DrawRectangleRounded(r, 12.f / std::fmin(r.width, r.height), 8, fundo);
       DrawRectangleRoundedLinesEx(r, 12.f / std::fmin(r.width, r.height), 8, 2.f, Color{255, 255, 255, 85});
       char rot[64];
       switch (tipo) {
-        case 0: if (!pronto) std::snprintf(rot, sizeof rot, "CARREGANDO..."); else if (missaoSave >= 0) std::snprintf(rot, sizeof rot, "▶ CONTINUAR (missão %d)", missaoSave + 1); else std::snprintf(rot, sizeof rot, "▶ JOGAR"); break;
+        case 0: if (falhou) std::snprintf(rot, sizeof rot, "TENTAR DE NOVO"); else if (!pronto) std::snprintf(rot, sizeof rot, "CARREGANDO..."); else if (missaoSave >= 0) std::snprintf(rot, sizeof rot, "▶ CONTINUAR (missão %d)", missaoSave + 1); else std::snprintf(rot, sizeof rot, "▶ JOGAR"); break;
         case 1: std::snprintf(rot, sizeof rot, "★ NOVO JOGO"); break;
         case 2: std::snprintf(rot, sizeof rot, "GRÁFICOS: %s", rotQual); break;
         case 3: std::snprintf(rot, sizeof rot, "SOM: %s", rotSom); break;
@@ -177,9 +178,10 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
       }
       float tam = play ? lim(0.028f * W, 18, 28) : lim(0.02f * W, 14, 20);
       tam *= std::fmin(1.f, (r.width - 32.f) / Hud::largura(FB, rot, tam)); // "CONTINUAR (missão 50)" cabe no botão
-      Hud::texto(FB, rot, r.x + 18, r.y + (r.height - tam) / 2 - 1, tam, sobre && (!play || pronto) ? hex(0x111111) : RAYWHITE, false);
+      Hud::texto(FB, rot, r.x + 18, r.y + (r.height - tam) / 2 - 1, tam, sobre && (!play || pronto || falhou) ? hex(0x111111) : RAYWHITE, false);
       if (clicado == i) {
-        if (tipo == 0 && pronto) acao = Acao::JOGAR;
+        if (tipo == 0 && falhou) acao = Acao::TENTAR;
+        else if (tipo == 0 && pronto) acao = Acao::JOGAR;
         else if (tipo == 1 && pronto) acao = Acao::NOVO;
         else if (tipo == 2) acao = Acao::QUALIDADE;
         else if (tipo == 3) acao = Acao::SOM;
@@ -188,10 +190,16 @@ inline Acao quadro(Estado &e, const Hud::Fontes &f, float W, float H, float esc,
     }
     // ---- barra de carregamento (some quando pronto) ----
     if (!pronto) {
-      const float x0 = 0.06f * W, w = W - 0.12f * W, y = H - 0.03f * H - 18;
+      const float x0 = 0.06f * W, w = W - 0.12f * W, tl = 15.f, linhas = Hud::quebrar(FR, TextFormat("%d%% · %s", int(progresso * 100), texto), 0, 0, w, tl, WHITE, false), y = H - 0.03f * H - 8 - linhas;
+      if (falhou) DrawRectangleRounded({x0 - 10, y - 8, w + 20, linhas + 22}, 0.2f, 6, Color{0, 0, 0, 190});
       DrawRectangleRounded({x0, y, w, 5}, 1.f, 4, Color{255, 255, 255, 34});
       DrawRectangleRounded({x0, y, w * lim(progresso, 0, 1), 5}, 1.f, 4, hex(0xffd400));
-      Hud::texto(FR, TextFormat("%d%% · %s", int(progresso * 100), texto), x0, y + 8, 12, Color{255, 255, 255, 215}, false);
+      Hud::quebrar(FR, TextFormat("%d%% · %s", int(progresso * 100), texto), x0, y + 8, w, tl, falhou ? hex(0xffd7a8) : RAYWHITE);
+    }
+    if (avisoQual && !falhou) {
+      Rectangle u = m.r[m.n - 1]; u.y += u.height + 8; u.height = Hud::quebrar(FR, avisoQual, 0, 0, u.width - 20, 14, WHITE, false) + 14;
+      if (u.y + u.height > H - (pronto ? 6.f : 50.f)) { u.x = 0.05f * W; u.y = H - u.height - 56; } // tela baixa com CONTINUAR e NOVO JOGO: não cabe embaixo dos botões
+      DrawRectangleRounded(u, 0.15f, 6, Color{0, 0, 0, 150}); Hud::quebrar(FR, avisoQual, u.x + 10, u.y + 8, u.width - 20, 14, RAYWHITE);
     }
   }
   return acao;

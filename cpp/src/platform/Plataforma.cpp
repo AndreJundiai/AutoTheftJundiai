@@ -1,5 +1,6 @@
 #include "platform/Plataforma.hpp"
 #include <cstdio>
+#include <cstring>
 #include "raylib.h"
 #if defined(__ANDROID__)
 #include <android_native_app_glue.h>
@@ -31,6 +32,16 @@ bool celular() {
 #else
   static const bool c = std::getenv("ATJ_CELULAR") != nullptr;
   return c;
+#endif
+}
+void progresso(int porcento, const char *texto) {
+#if defined(__EMSCRIPTEN__)
+  static int ult = -1; static char ultT[200] = "";
+  if (porcento == ult && !std::strncmp(texto, ultT, sizeof ultT - 1)) return; // só quando muda
+  ult = porcento; std::snprintf(ultT, sizeof ultT, "%s", texto);
+  EM_ASM({ if (Module.atjProgresso) Module.atjProgresso($0, UTF8ToString($1)); }, porcento, texto);
+#else
+  (void)porcento; (void)texto;
 #endif
 }
 const std::string &pastaGravavel() {

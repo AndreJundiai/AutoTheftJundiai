@@ -1,4 +1,5 @@
 #include "map/Streamer.hpp"
+#include "net/Http.hpp"
 #include "core/Vigia.hpp"
 #include "viagem/CityGenerator.hpp"
 #include "platform/Memoria.hpp"
@@ -64,7 +65,9 @@ void Streamer::worker() {
     auto c = std::make_unique<ChunkData>();
     c->cx = k.first; c->cz = k.second;
     const auto t0 = std::chrono::steady_clock::now();
-    builder.build(*c); // baixa (ou lê do cache), decodifica, monta e divide em células — longe da thread principal
+    Http::falhouAqui() = false;
+    builder.build(*c); if (exigirInteiro && Http::falhouAqui()) c->ok = false; // pedaço faltando por falha da rede: a tela de título espera o bloco inteiro
+    // baixa (ou lê do cache), decodifica, monta e divide em células — longe da thread principal
     for (PecaMalha &p : c->pecas) p.malha.indexar(); // as que não vieram de `particionar` (nas outras não faz nada)
     c->msMontagem = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
     std::lock_guard<std::mutex> lk(m);

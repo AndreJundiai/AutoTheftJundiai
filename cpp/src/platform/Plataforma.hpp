@@ -9,6 +9,8 @@
 namespace Plataforma {
 /** true no celular (Android) — ou no PC com ATJ_CELULAR=1, que imita a tela do celular (para comparar capturas). */
 bool celular();
+/** Navegador: conta à página quanto do mapa já chegou (com o celular em pé ela cobre o jogo). Nos outros, nada. */
+void progresso(int porcento, const char *texto);
 /** Pasta gravável, terminada em '/'. */
 const std::string &pastaGravavel();
 /** Pasta que o dono do celular enxerga pelo USB (Android/data/<pacote>/files/), terminada em '/'; no PC = pastaGravavel. */
