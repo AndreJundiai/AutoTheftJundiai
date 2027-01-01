@@ -1870,3 +1870,7 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Quebra causada por esta rodada e corrigida nela:** a mudança do item 5 deixava um carro preso em outro para sempre no modo "passa raspando" (`npcs-longo-50`: 128 s, limite 80). A tentativa agora tem fim.
 - **Não reproduzido:** jogador dentro de parede, sebe ou bicicleta (0 de 52 tentativas antes da correção); bicicleta e moto gigantes (roda de 0,68 m e 0,60 m, na medida do piloto: é perspectiva de perto).
 - **Premissa errada do relatório:** o relógio não andava na pausa; andava com o celular aberto. Não existe "Vovó Jandira" no código.
+- **Legenda que não saía da tela (achado pelo próprio teste):** sem saída de som, a fala nunca terminava. Agora acaba pelo relógio.
+- **Bateria completa (commit `c8a2a35`):** 105 de 106 em 30 min; só `bairro_hud` falhou, por defeito do teste (dono da voz igual ao número de um pedestre). Corrigido, passa pelo `testes.sh` e com as sementes 1 e 2.
+- **Desempenho do item 9** (servidor, desenho por software, BAIXO, 720p, `ATJ_PASSEIO=20`, alternado, 2 medidas): cena 23,5 e 22,8 ms antes; 22,3 e 22,6 ms depois. Em celular de verdade: não avaliado.
+- **Foto:** `logs/coletados/rodada100-teste-jogado.jpg`.
