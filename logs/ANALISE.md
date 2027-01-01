@@ -1820,5 +1820,6 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Asfalto sobre buraco do relevo:** placa de 8 m vira 4 pedaços onde ficaria a mais de 20 cm do chão (`Terrain::dobras`, a mesma conta no desenho e nas rodas).
 - **"Carro do trânsito flutua":** era erro de medida do inspetor (somava a altura do centro da carroceria e esquecia o piso). Ele agora mede as rodas desenhadas, com limite de 0,35 m em vez de 0,90. Nenhum caso.
 - **Corrida por aplicativo adiantada sem motivo (defeito antigo):** a regra dos 70 s olhava só a distância em linha reta, e a mão única obriga a dar voltas. Agora conta o que o carro andou e não conta o sinal vermelho. Reprovava nas sementes 0, 2 e 3; as três passam.
+- **Carro e pedestre se esperando no cruzamento:** o carro só pedia passagem a quem estava na frente; agora pede também a quem barra a virada, ao lado. No teste oficial da corrida, isso parava o carro por mais de 60 s. 14 testes de trânsito, pessoas e polícia passaram depois da mudança.
 - **Inspetor (cidade):** calçada barrada 16, carros encostados 3, carro preso 2, carro do trânsito na parede 2 (eram 7), tombou 1, moto enterrada 1.
 - **Foto:** `logs/coletados/rodada97-terra-rampa.jpg` (estradas de terra; rampa antes e depois).
