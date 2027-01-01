@@ -560,6 +560,7 @@ void Multidao::desenhar(int t, Clipe c, float fase, float x, float y, float z, f
   const Transform *rep = m.skeleton.bindPose;
   const float dx = x - olho.x, dy = y + 1.f - olho.y, dz = z - olho.z, d2 = dx * dx + dy * dy + dz * dz;
   const bool perto = d2 < detalheAte * detalheAte;
+  if (id != ID_JOGADOR && dx * dx + dz * dz < 0.42f * 0.42f && std::fabs(dy) < 1.1f) return; // colado na lente: mostraria o rosto por dentro
   fase = umaVez(c) ? std::clamp(fase, 0.f, 1.f) : fase - std::floor(fase);
   Mem *e = id >= 0 && id < MAX_ID ? &mem[id] : nullptr;
   float molha = agua && !assento && c != SENTAR && c != ENTRAR ? agua(aguaUd, x, y, z) : 0.f; // m dentro da água

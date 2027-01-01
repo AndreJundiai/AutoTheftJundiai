@@ -1,5 +1,7 @@
 #pragma once
 #include "raylib.h"
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Body/BodyID.h>
 class Physics;
 /**
  * CÂMERA EM TERCEIRA PESSOA (porte do CameraRig.js do jogo web).
@@ -16,7 +18,7 @@ struct CameraRig {
   float distFixa = 0;   // ATJ_CAMERA (capturas): distância fixa
   /** Câmera no carro: atrás, atrás mais longe e de dentro (tecla V / botão CAM). */
   enum Modo { ATRAS, LONGE, DENTRO, N_MODOS };
-  int modo = ATRAS;
+  int modo = ATRAS; JPH::BodyID meu; // o veículo do jogador neste quadro: é o único que não segura a câmera
   bool dentro = false;  // neste quadro a câmera está dentro do carro
   float porte = 1.f;    // tamanho do veículo: a moto pede a câmera mais perto
   float zoom = 1.f;     // roda do mouse: 0,6 a 1,8 × a distância
@@ -32,7 +34,7 @@ struct CameraRig {
   /** Quanto dá para ir de `de` até `ate` (0..1) sem bater no que é estático (prédio, muro, chão). */
   static float livre(const Physics &phys, Vector3 de, Vector3 ate, const struct FiltroSala *sala = nullptr);
   /** O mesmo com uma esfera de `raio` m: a quina da tela também não atravessa a parede. */
-  static float livreEsfera(const Physics &phys, Vector3 de, Vector3 ate, float raio, const struct FiltroSala *sala = nullptr);
+  static float livreEsfera(const Physics &phys, Vector3 de, Vector3 ate, float raio, const struct FiltroSala *sala = nullptr, bool veiculos = false, JPH::BodyID meu = {});
   void trocarModo() { modo = (modo + 1) % N_MODOS; }
   void aproximar(float passos) { zoom = zoom - passos * 0.1f < 0.6f ? 0.6f : zoom - passos * 0.1f > 1.8f ? 1.8f : zoom - passos * 0.1f; }
   /** De dentro do carro: `banco` = matriz do quadril do motorista. */
