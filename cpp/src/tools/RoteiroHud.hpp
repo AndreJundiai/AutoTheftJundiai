@@ -13,7 +13,7 @@
  */
 struct RoteiroHud {
   bool ligado = false, fim = false;
-  static constexpr int TAM[4][2] = {{1280, 720}, {960, 540}, {640, 360}, {480, 900}}; static constexpr int NT = 4, NS = 6;
+  static constexpr int TAM[4][2] = {{1280, 720}, {960, 540}, {640, 360}, {480, 900}}; static constexpr int NT = 4, NS = 6, DONO = 8077; // dono: número que nenhuma pessoa da rua usa
   struct Mundo { float &fome, &divida, &dinheiro; char *toast; std::size_t nToast; float &toastT; char *dialogo; std::size_t nDialogo; float &dialogoT; bool &guia; Voz &voz; const char *frase; Voz::Jeito jeito; Vector3 atras; Baloes &baloes; Vector3 frente; };
   /** Antes da simulação: monta a situação. Devolve verdadeiro quando quer o jogador ao volante. */
   bool monta(float dt, Mundo w) {
@@ -21,7 +21,7 @@ struct RoteiroHud {
     w.fome = sit >= 1 ? 20.f : 100.f; w.divida = sit >= 1 ? 1234.5f : 0.f; w.guia = sit == 4; w.toastT = 0; w.dialogoT = 0;
     if (sit == 0) for (int k = 0; k < 3; ++k) if (!w.baloes.falando(900 + k)) w.baloes.falar(900 + k, "Vai matar alguém assim, moço!", w.frente.x + 0.2f * float(k), w.frente.y, w.frente.z, 2.f); // três falando no mesmo lugar
     if (sit == 2 || sit == 3) { std::snprintf(w.toast, w.nToast, "A barra laranja é a fome: desce com o tempo e, vazia, tira sua saúde. Coma numa padaria, num restaurante ou na geladeira de casa."); w.toastT = 2; }
-    if (sit == 3) { std::snprintf(w.dialogo, w.nDialogo, "Dona Marta: \"O pão sai quentinho às cinco da tarde, mas quem chega cedo pega a fornada do queijo. Volte sempre!\""); w.dialogoT = 2; if (q == 0) { w.voz.calar(77); qVoz = -1; } if (q >= 2 && qVoz < 0 && w.voz.dizer(77, w.frase, w.jeito, w.atras)) qVoz = q; } // frase com nome próprio não tem gravação: tenta a próxima
+    if (sit == 3) { std::snprintf(w.dialogo, w.nDialogo, "Dona Marta: \"O pão sai quentinho às cinco da tarde, mas quem chega cedo pega a fornada do queijo. Volte sempre!\""); w.dialogoT = 2; if (q == 0) { w.voz.calar(DONO); qVoz = -1; } if (q >= 2 && qVoz < 0 && w.voz.dizer(DONO, w.frase, w.jeito, w.atras)) qVoz = q; } // frase com nome próprio não tem gravação: tenta a próxima
     return sit == 5;
   }
   /** Depois de desenhar o HUD. Devolve verdadeiro quando quer uma foto (nome em `foto`). */

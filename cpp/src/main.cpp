@@ -2871,7 +2871,7 @@ int main(int argc, char **argv) {
       if (!naCena) reacao.desenhar(fontes, uiW(), uiH(), Plataforma::celular(), efeitosReduzidos);
       if (shopping.telaPropria()) shopping.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
       if (!aero.voo.auto_ && !shopping.telaPropria() && !lazer.ocupado()) HudJogo::desenhar(hc); // na poltrona, só o filme e a legenda
-      if (char ft[48]; rotHud.ligado && rotHud.confere(ft, sizeof ft, voz.falando(77))) std::snprintf(fotoHud, sizeof fotoHud, "%s", ft);
+      if (char ft[48]; rotHud.ligado && rotHud.confere(ft, sizeof ft, voz.falando(RoteiroHud::DONO))) std::snprintf(fotoHud, sizeof fotoHud, "%s", ft);
       cemiterio.hud(fontes, uiW(), uiH(), quedas);
       if (!naCena || aero.voo.auto_) aero.hud(fontes, uiW(), uiH(), toque.on || Plataforma::celular());
       if (!naCena && !guiaAberto && ee.estado == Estado::DIRIGINDO && !pedalada(ee.carro->type)) radio.desenhar(fontes, uiW(), toque.tRadio, toque.on || Plataforma::celular());

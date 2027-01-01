@@ -44,6 +44,7 @@ private:
   const Item *achar(const char *texto, char voz) const;
   struct Canal {
     std::atomic<int> estado{0}; // 0 livre · 1 tocando
+    double ate = 0;             // hora em que a fala acaba, para quando não há som que a termine (ver update)
     std::atomic<float> e{0}, d{0};
     // da thread de áudio enquanto toca
     const std::uint8_t *dados = nullptr; std::uint32_t n = 0, k = 0; float pos = 0, passo = 1; int prev = 0, idx = 0; float a = 0, b = 0, ve = 0, vd = 0;
@@ -52,6 +53,7 @@ private:
   };
   void volumes(Canal &c) const;
   Canal ch[SIMULTANEAS];
+  std::atomic<unsigned> blocos{0}; unsigned blocosVi = 0; double tBloco = 0; // o som está mesmo saindo? (aparelho sem áudio, navegador com o som suspenso)
   std::vector<std::uint8_t> arq; std::vector<Item> ind; const std::uint8_t *base = nullptr;
   Vector3 ouv{0, -1e6f, 0}, fr{0, 0, 1};
   AudioStream st{}; bool ligado = false; int lugar = -1; // qual das saídas de som usa

@@ -71,7 +71,7 @@ bool Voz::dizer(int dono, const char *texto, Jeito j, Vector3 onde, float ganho)
   for (Canal &c : ch) {
     if (c.estado.load(std::memory_order_acquire)) continue;
     c.dados = base + i->ini; c.n = i->n; c.k = 0; c.pos = 0; c.passo = float(taxa) / float(SAIDA) * j.afinacao; c.prev = c.idx = 0; c.a = c.b = 0;
-    std::snprintf(c.txt, sizeof c.txt, "%s", texto); c.dono = dono; c.p = onde; c.ganho = ganho; volumes(c); c.ve = c.e.load(); c.vd = c.d.load();
+    std::snprintf(c.txt, sizeof c.txt, "%s", texto); c.dono = dono; c.p = onde; c.ganho = ganho; volumes(c); c.ve = c.e.load(); c.vd = c.d.load(); c.ate = GetTime() + double(i->n) / double(taxa) / double(j.afinacao);
     c.estado.store(1, std::memory_order_release); ++tocadas;
     return true;
   }
@@ -95,9 +95,12 @@ void Voz::update(Vector3 ouvido, Vector3 frente) {
   ouv = ouvido;
   const float l = std::sqrt(frente.x * frente.x + frente.z * frente.z); if (l > 1e-4f) fr = {frente.x / l, 0, frente.z / l};
   for (Canal &c : ch) if (c.estado.load(std::memory_order_acquire)) volumes(c);
+  const double t = GetTime(); if (const unsigned b = blocos.load(std::memory_order_relaxed); b != blocosVi) { blocosVi = b; tBloco = t; }
+  if (!ligado || t - tBloco > 1.0) for (Canal &c : ch) if (t > c.ate && c.estado.load(std::memory_order_acquire)) c.estado.store(0, std::memory_order_release); // sem som, a fala acaba pelo relógio: senão a legenda nunca saía da tela
 }
 
 void Voz::misturar(float *o, unsigned n) {
+  blocos.fetch_add(1, std::memory_order_relaxed);
   for (Canal &c : ch) {
     if (!c.estado.load(std::memory_order_acquire)) continue;
     const float te = c.e.load(std::memory_order_relaxed), td = c.d.load(std::memory_order_relaxed);
