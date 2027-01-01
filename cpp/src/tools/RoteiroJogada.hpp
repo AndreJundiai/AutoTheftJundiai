@@ -15,7 +15,7 @@
  * tela, entra, dirige e sai de um carro, da moto e da bicicleta. O --teste-missoes não pega isso: ele teleporta para o ponto exato e aperta E às cegas.
  */
 struct RoteiroJogada {
-  bool ligado = false, fim = false, pronta = false; char foto[32] = "";
+  bool ligado = false, fim = false, ruaVazia = false /* o trânsito sai de perto: aqui se confere o aviso e o veículo, não o atropelo */, pronta = false; char foto[32] = "";
   struct Mundo { Player &pl; EnterExit &ee; Physics &phys; Missions &mi; const DomPose &dom; const Streamer &m; const Pets &pets; Vehicle *carros; float &dinheiro; const char *dica; };
   void quadro(float dt, float simT, FrameInput &in, float &camYaw, Mundo w) {
     if (simT < 2.f || fim || pronta) return; in = FrameInput{}; t += dt; const Vector3 p = w.pl.position(); const char *d = w.dica ? w.dica : "";
@@ -44,15 +44,15 @@ struct RoteiroJogada {
       constexpr int QUAL[3] = {0, 7, 8}; constexpr const char *NOME[3] = {"carro", "moto", "bicicleta"}; const int q = passo - 10; Vehicle &v = w.carros[QUAL[q]]; const float vel = v.speed(w.phys); char b[80];
       const auto diz = [&](bool c, const char *o) { std::snprintf(b, sizeof b, "%s: %s", NOME[q], o); ok(c, b); };
       switch (perna) {
-      case 0: { const Vector3 c = EnterExit::portaMotorista(w.phys, v, 1), e = v.right(w.phys); w.pl.teleport(JPH::RVec3(c.x + e.x * 0.5f, c.y + 0.3f, c.z + e.z * 0.5f)); perna = 1; t = 0; } break;
-      case 1: if (t > 1.f) { diz(tem("[E] ") && tem(carSpec(v.type).nome), "perto dele, a tela diz [E] e o nome certo"); std::printf("  \"%s\"\n", d); if (!feito) { feito = true; fotoDe(NOME[q]); } in.pressE = true; perna = 2; t = 0; } break;
+      case 0: { ruaVazia = true; Vector3 rp; float rh; const Vector3 o = v.position(w.phys); if (!feito && w.m.nearestRoad(o.x, o.z, rp, rh)) { feito = true; t = 0; v.teleport(w.phys, rp.x, w.m.height(rp.x, rp.z) + 0.6f, rp.z, rh + PI); } if (t < 0.8f) break; feito = false; const Vector3 c = EnterExit::portaMotorista(w.phys, v, 1), e = v.right(w.phys); w.pl.teleport(JPH::RVec3(c.x + e.x * 0.5f, c.y + 0.3f, c.z + e.z * 0.5f)); perna = 1; t = 0; } break;
+      case 1: if (t > 1.f) { diz(tem("[E] ") && tem(carSpec(v.type).nome), "perto dele, a tela diz [E] e o nome certo"); const Vector3 o = v.position(w.phys); std::printf("  \"%s\" · a %.1f m, porta a %.1f m, altura %.1f, clipe forçado %d, estado %d\n", d, double(std::hypot(o.x - p.x, o.z - p.z)), double(EnterExit::distPorta(w.phys, v, p)), double(p.y - o.y), w.pl.clipeForcado, int(w.ee.estado)); if (!feito) { feito = true; fotoDe(NOME[q]); } in.pressE = true; perna = 2; t = 0; } break;
       case 2: if (w.ee.estado == Estado::DIRIGINDO) { diz(w.ee.carro == &v, "entra no veículo avisado"); perna = 3; t = 0; vMax = 0; yaw0 = std::atan2(v.forward(w.phys).x, v.forward(w.phys).z); } else if (t > 6.f) { diz(false, "entrou"); vai(); } break;
-      case 3: in.fwd = 1; in.side = t > 1.2f ? 0.5f : 0.f; vMax = std::max(vMax, std::fabs(vel)); if (t > 2.6f) { diz(vMax > 2.5f, "acelera"); diz(std::fabs(std::remainder(std::atan2(v.forward(w.phys).x, v.forward(w.phys).z) - yaw0, 2 * PI)) > 0.06f, "vira"); perna = 4; t = 0; } break;
+      case 3: in.fwd = vel < 5.f ? 1.f : 0.f; in.side = t > 1.f ? 0.45f : 0.f; /* devagar: a rua é estreita e a moto derruba quem bate */ vMax = std::max(vMax, std::fabs(vel)); if (t > 2.6f) { diz(vMax > 2.5f, "acelera"); diz(std::fabs(std::remainder(std::atan2(v.forward(w.phys).x, v.forward(w.phys).z) - yaw0, 2 * PI)) > 0.06f, "vira"); perna = 4; t = 0; } break;
       case 4: in.fwd = -1; if (vel < -0.4f || t > 8.f) { diz(vel < -0.4f, "freia e dá ré"); perna = 5; t = 0; } break;
       case 5: in.handbrake = true; if (std::fabs(vel) < 0.5f || t > 5.f) { in.pressE = true; perna = 6; t = 0; } break;
       default: if (w.ee.estado == Estado::APE) { diz(true, "sai com E"); vai(); } else if (t > 6.f) { diz(false, "sai com E"); vai(); } } } break;
     case 13: { if (!feito) { bicho = -1; for (int i = 0; i < Pets::N; ++i) if (const auto k = std::size_t(i); w.pets.act[k] && w.pets.tipo(i) != Pets::AVE) { bicho = i; break; } if (bicho < 0) { if (t > 30.f) { std::printf("  nenhum gato ou cachorro por perto: aviso do animal não conferido\n"); vai(); } break; } feito = true; t = 0; }
-      const auto k = std::size_t(bicho); if (t < 0.05f) w.pl.teleport(JPH::RVec3(w.pets.x[k] + 0.9f, w.m.height(w.pets.x[k] + 0.9f, w.pets.z[k]) + 0.3f, w.pets.z[k])); if (tem("carinho") || tem("ração") || t > 3.f) { ok(tem("carinho") || tem("ração"), "perto de gato ou cachorro, a tela diz [E]"); vai(); } } break;
+      const auto k = std::size_t(bicho); if (std::fmod(t, 1.2f) < dt) w.pl.teleport(JPH::RVec3(w.pets.x[k] + 0.9f, w.m.height(w.pets.x[k] + 0.9f, w.pets.z[k]) + 0.3f, w.pets.z[k])); if (tem("carinho") || tem("ração") || t > 12.f) { ok(tem("carinho") || tem("ração"), "perto de gato ou cachorro, a tela diz [E]"); vai(); } } break;
     default: fim = true;
     }
   }

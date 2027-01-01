@@ -1705,9 +1705,10 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
                               (fb.y - fa.y) / std::max(vao, 0.1f) * ((fb.x - fa.x) * -lz + (fb.z - fa.z) * lx > 0 ? 1.f : -1.f));
         else Cenario::frente(tipo == Cenario::Frente::MURO || tipo == Cenario::Frente::CERCA_VIVA ? c.buildings : c.props, fa, fb, -lx, -lz, tipo, cor);
         { const float h = tipo == Cenario::Frente::CERCA_VIVA ? 1.1f : 1.9f; // colisão: um painel
-          const std::uint32_t kk = std::uint32_t(o.cv.size() / 3);
-          for (const Vector3 &q : {Vector3{fa.x, fa.y - 0.4f, fa.z}, Vector3{fb.x, fb.y - 0.4f, fb.z}, Vector3{fb.x, fb.y + h, fb.z}, Vector3{fa.x, fa.y + h, fa.z}}) o.cv.insert(o.cv.end(), {q.x, q.y, q.z});
-          o.ci.insert(o.ci.end(), {kk, kk + 1, kk + 2, kk, kk + 2, kk + 3, kk, kk + 2, kk + 1, kk, kk + 3, kk + 2}); }
+          const float meia = tipo == Cenario::Frente::CERCA_VIVA ? 0.30f : 0.08f; // as duas faces do que é desenhado: com uma só, no meio, entrava-se meio corpo na folhagem
+          for (const float e : {meia, -meia}) { const std::uint32_t kk = std::uint32_t(o.cv.size() / 3);
+            for (const Vector3 &q : {Vector3{fa.x, fa.y - 0.4f, fa.z}, Vector3{fb.x, fb.y - 0.4f, fb.z}, Vector3{fb.x, fb.y + h, fb.z}, Vector3{fa.x, fa.y + h, fa.z}}) o.cv.insert(o.cv.end(), {q.x + lx * e, q.y, q.z + lz * e});
+            o.ci.insert(o.ci.end(), {kk, kk + 1, kk + 2, kk, kk + 2, kk + 3, kk, kk + 2, kk + 1, kk, kk + 3, kk + 2}); } }
       }
     }
   }

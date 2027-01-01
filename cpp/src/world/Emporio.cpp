@@ -409,6 +409,10 @@ bool Emporio::build(const DomPose &p, Physics &phys, const Shader &fog, const Fo
     float wx, wz; pose.mundo(col[i], col[i + 1], wx, wz);
     corpos.push_back(phys.addStaticBox(JPH::Vec3(col[i + 2], 2.5f, col[i + 3]), JPH::RVec3(wx, pose.y + 1.5f, wz), pose.h));
   }
+  // e o que fica por cima: paredes até o teto, laje e marquise. Antes a colisão parava a 4 m e quem caísse em cima ia parar dentro da loja, ou no meio da chapa
+  const auto alto = [&](float lx, float ly, float lz, float hx, float hy, float hz) { float wx, wz; pose.mundo(lx, lz, wx, wz); corpos.push_back(phys.addStaticBox(JPH::Vec3(hx, hy, hz), JPH::RVec3(wx, pose.y + ly, wz), pose.h)); };
+  { const float my = (3.4f + H) / 2, mh = (H - 3.4f) / 2; alto(0, my, -t2, W / 2, mh, t2); alto(0, my, -D + t2, W / 2, mh, t2); alto(-W / 2 + t2, my, -D / 2, t2, mh, D / 2); alto(W / 2 - t2, my, -D / 2, t2, mh, D / 2);
+    alto(0, H, -D / 2, W / 2, 0.15f, D / 2); alto(6, 3.58f, AW / 2, (W - 12) / 2, 0.275f, AW / 2); alto(-W / 2 - AW / 2, 3.58f, -D * 0.4f, AW / 2, 0.275f, D * 0.4f); }
   TraceLog(LOG_INFO, "RJ: Empório da Resenha em (%.0f, %.0f), giro %.2f: %d + %d + %d triangulos, %d colisores", pose.x, pose.z, pose.h,
            fora.meshCount ? fora.meshes[0].triangleCount : 0, dentro.meshCount ? dentro.meshes[0].triangleCount : 0, vidro.meshCount ? vidro.meshes[0].triangleCount : 0, int(corpos.size()));
   return fora.meshCount > 0;

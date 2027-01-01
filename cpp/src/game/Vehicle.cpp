@@ -43,6 +43,7 @@ void Vehicle::create(Physics &phys, RVec3 pos, float heading, CarType t, Color c
   JPH::BodyCreationSettings bs(shape, pos, Quat::sRotation(Vec3::sAxisY(), heading), JPH::EMotionType::Dynamic, Layer::MOVING);
   bs.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
   bs.mMassPropertiesOverride.mMass = s.massKg;
+  if (moto) bs.mMotionQuality = JPH::EMotionQuality::LinearCast; // estreita e ligeira: o movimento inteiro é conferido, para não pular por cima de um muro fino
   body = phys.bodies().CreateAndAddBody(bs, JPH::EActivation::Activate);
   firmar(phys);
 

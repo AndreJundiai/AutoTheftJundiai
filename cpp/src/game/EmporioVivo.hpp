@@ -27,6 +27,8 @@ public:
   void naMao(const Multidao &md, const Material &mat, int oQue, float yaw) const;
   int clientes() const { return nCli; }
   int carros() const { return nCarros; }
+  /** f(x, y, z, giro, tipo, número) para cada carro de cliente parado. */
+  template <class F> void forEachCarro(F &&f) const { for (int i = 0; i < nCarros; ++i) { const Carro &c = carro[std::size_t(i)]; f(c.x, c.y, c.z, c.yaw, c.tipo, i); } }
   enum Objeto : int { NADA, CESTA, SACOLA, PAO, AVENTAL, N_OBJ };
 private:
   static constexpr int MAX_CARROS = 26, MAX_CLI = 16, PONTOS = 15, FIXOS = 18, CAIXAS = Emporio::CAIXAS_ABERTOS;

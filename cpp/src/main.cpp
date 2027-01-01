@@ -55,6 +55,9 @@
 #include "render/Manchas.hpp"
 #include <future>
 #include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include "render/Hud.hpp"
@@ -153,6 +156,8 @@
 #include "game/VidaRoca.hpp"
 #include "tools/RoteiroRoca.hpp"
 #include "tools/RoteiroJogada.hpp"
+#include "tools/RoteiroPreso.hpp"
+#include "tools/RoteiroSobreposto.hpp"
 #include "game/Socorro.hpp"
 #include "tools/RoteiroAtropelo.hpp"
 #include "tools/RoteiroBatidas.hpp"
@@ -768,7 +773,7 @@ int main(int argc, char **argv) {
     if (i - L < int(imoveis.lista.size())) { const Imoveis::Imovel &q = imoveis.lista[std::size_t(i - L)]; std::snprintf(n, std::size_t(tam), "%s", q.bairro.c_str()); return lugaresIdx.rua(i - L, x, z); }
     n[0] = 0; return false; };
   RoteiroNado rotNado; rotNado.ligado = teste && std::getenv("ATJ_NADO"); rotNado.fis = &phys; rotNado.carro = &carros[0]; rotNado.ee = &ee; rotNado.bus = &bus; rotNado.vivo = &lagoVivo; rotNado.md = &multidao;
-  RoteiroRoca rotRoca; rotRoca.ligado = teste && std::getenv("ATJ_ROCA"); rotRoca.roca = &vidaRoca; RoteiroJogada rotJog; rotJog.ligado = teste && std::getenv("ATJ_JOGADA");
+  RoteiroRoca rotRoca; rotRoca.ligado = teste && std::getenv("ATJ_ROCA"); rotRoca.roca = &vidaRoca; RoteiroJogada rotJog; rotJog.ligado = teste && std::getenv("ATJ_JOGADA"); RoteiroPreso rotPre; rotPre.ligado = teste && std::getenv("ATJ_PRESO"); RoteiroSobreposto rotSob; rotSob.ligado = teste && std::getenv("ATJ_SOBREPOSTO");
   RoteiroLazer rotLazer; rotLazer.ligado = teste && std::getenv("ATJ_LAZER"); rotLazer.vivo = &lagoVivo;
   RoteiroPassatempos rotBar; rotBar.ligado = teste && std::getenv("ATJ_PASSATEMPOS");
   RoteiroProgramador rotProg; rotProg.ligado = teste && std::getenv("ATJ_PROGRAMADOR");
@@ -1015,6 +1020,25 @@ int main(int argc, char **argv) {
     }
     return false;
   };
+  /** DESTRAVAR (pausa): leva a pé para a calçada livre mais perto (da loja, para a frente dela) ou, no veículo, para a rua mais perto. Não mexe em missão, dinheiro nem vida. */
+  const auto destravar = [&]() -> bool {
+    if (!mapa || cidade || aero.voo.ativo || ee.estado == Estado::CARONA || trans.ativa() || hosp.ocupado() || pena.ocupado() || shopping.dentro || ee.estado == Estado::ENTRANDO || ee.estado == Estado::SAINDO) return false;
+    const Vector3 p = ee.carro && ee.estado == Estado::DIRIGINDO ? ee.carro->position(phys) : player.position();
+    if (ee.estado == Estado::DIRIGINDO && ee.carro) {
+      Vector3 rp; float rh; for (int k = 0; k < 16; ++k) { const float g = float(k) * 2.4f, d = 7.f * std::sqrt(float(k)); if (!mapa->nearestRoad(p.x + std::sin(g) * d, p.z + std::cos(g) * d, rp, rh) || !mapa->ready(rp.x, rp.z)) continue;
+        bool livre = true; for (const Vehicle *o : cars) if (o != ee.carro) { const Vector3 q = o->position(phys); livre &= std::hypot(q.x - rp.x, q.z - rp.z) > carSpec(ee.carro->type).halfL + 3.5f; } if (!livre) continue;
+        transito.limpar(phys, rp.x, rp.z, carSpec(ee.carro->type).halfL + 4.f); ee.carro->teleport(phys, rp.x, mapa->height(rp.x, rp.z) + 0.6f, rp.z, rh + PI); return true; }
+      return false;
+    }
+    if (salas.ativa()) { if (salas.noLugar()) { const Moldura &f = salas.vao.f; fora0 = {f.ox, f.oz, 0}; culto.desmontou(vivo); salas.fechar(phys); } else { sairDaSala(); return true; } }
+    tombo.cancelar(player, corpos); player.clipeForcado = -1; JPH::CapsuleShape corpo(0.5f, 0.32f); corpo.SetEmbedded(); const JPH::SpecifiedObjectLayerFilter fixo(Layer::STATIC), movel(Layer::MOVING);
+    const auto livre = [&](float x, float y, float z) { const JPH::RMat44 em = JPH::RMat44::sTranslation(JPH::RVec3(x, y + 1.15f, z)); JPH::CollideShapeSettings cfg; cfg.mBackFaceMode = JPH::EBackFaceMode::CollideWithBackFaces; JPH::AnyHitCollisionCollector<JPH::CollideShapeCollector> a, b; const auto &q = phys.sys.GetNarrowPhaseQuery();
+      q.CollideShape(&corpo, JPH::Vec3::sReplicate(1.f), em, cfg, JPH::RVec3::sZero(), a, {}, fixo); q.CollideShape(&corpo, JPH::Vec3::sReplicate(1.f), em, cfg, JPH::RVec3::sZero(), b, {}, movel); return !a.HadHit() && !b.HadHit() && CameraRig::livre(phys, {x, y + 40.f, z}, {x, y + 1.9f, z}) >= 1.f; }; // de pé, sem nada em volta e a céu aberto
+    const auto leva = [&](float x, float z) { if (!mapa->ready(x, z)) return false; const float y = mapa->height(x, z); if (!livre(x, y, z)) return false; player.teleport(RVec3(x, y + 0.3f, z)); player.speed = 0; return true; };
+    float x, z, r; if (dom.pronto() && domPose.naArea(p.x, p.z)) { dom.inicio(x, z); for (int k = 0; k < 6; ++k) if (leva(x + std::cos(domPose.h) * float(k), z - std::sin(domPose.h) * float(k))) return true; }
+    for (int k = 0; k < 40; ++k) { const float g = float(k) * 2.4f, d = 5.f * std::sqrt(float(k)); if (grafo.naCalcada(p.x + std::sin(g) * d, p.z + std::cos(g) * d, 60.f, x, z, r) && leva(x, z)) return true; }
+    return false;
+  };
   /** Acabou o trabalho: o veículo sai do mundo quando o jogador já desceu e se afastou (ou na hora, com `ja`). */
   const auto guardarServico = [&](bool ja) {
     if (cars.size() <= N_CARROS || cars[N_CARROS] == ee.carro) return; const Vector3 q = cars[N_CARROS]->position(phys), p = player.position();
@@ -1177,6 +1201,7 @@ int main(int argc, char **argv) {
       EndMode2D(); EndDrawing();
       if (const char *demo = std::getenv("ATJ_PAUSA")) { static int q = 0; if (++q == 3 && temMissoes) Diario::abrir(diario, missoes); if (q == 4) screenshot(demo, "pausa.png"); if (q == 5) { if (!std::getenv("ATJ_CUSTO")) { trocarQualidade(); aplicarQualidade(); } pausar(false); PainelEfeitos::abrir(comparar); } } // captura: abre, troca a qualidade e volta
       if (ac == Pausa::Acao::CONTINUAR) pausar(false);
+      if (ac == Pausa::Acao::DESTRAVAR) { pausar(false); vivo.avisar(destravar() ? "Pronto: você está num lugar livre aqui perto." : "Aqui não dá para destravar. Termine o que está fazendo e tente de novo.", 5.f); }
       if (ac == Pausa::Acao::DIARIO && temMissoes) Diario::abrir(diario, missoes);
       if (ac == Pausa::Acao::QUALIDADE) { trocarQualidade(); aplicarQualidade(); ritmo = Ritmo{}; }
       if (ac == Pausa::Acao::COMPARAR) { pausar(false); EnableCursor(); Som::ligar(false); PainelEfeitos::abrir(comparar); }
@@ -1269,8 +1294,12 @@ int main(int argc, char **argv) {
       if (mapa && !rotInsp.pronta) rotInsp.quadro(dt, simT, in, rig.yaw, vida, player, ee, carros, N_CARROS, transito, pedestres, grafo, phys, ter, *mapa, lugaresIdx.finished(), paradaInsp);
     } else if (testeMapa && rotNado.ligado) {
       if (mapa) rotNado.quadro(dt, simT, in, rig.yaw, vida, player, lazer, *mapa, ter, lugarDoGuia);
+    } else if (testeMapa && rotSob.ligado) {
+      procurado.level = 0; if (mapa) rotSob.quadro(dt, simT, in, {player, ee, phys, transito, tombo, emporioVivo, domPose, *mapa, carros, N_CARROS, I_MOTO, vida, toastT > 0 ? toast : ""});
+    } else if (testeMapa && rotPre.ligado) {
+      procurado.level = 0; vida = 100; if (mapa) rotPre.quadro(dt, simT, in, {player, ee, phys, domPose, *mapa, carros, servico[0], rig, missoes.etapa()}); if (rotPre.pedeDestravar) rotPre.destravou = destravar();
     } else if (testeMapa && rotJog.ligado) {
-      procurado.level = 0; if (mapa) rotJog.quadro(dt, simT, in, rig.yaw, {player, ee, phys, missoes, domPose, *mapa, pets, carros, dinheiro, dicaDoQuadro()});
+      procurado.level = 0; if (mapa) rotJog.quadro(dt, simT, in, rig.yaw, {player, ee, phys, missoes, domPose, *mapa, pets, carros, dinheiro, dicaDoQuadro()}); if (rotJog.ruaVazia) { const Vector3 q = ee.carro ? ee.carro->position(phys) : player.position(); transito.limpar(phys, q.x, q.z, 45.f); }
     } else if (testeMapa && rotRoca.ligado) {
       if (mapa) rotRoca.quadro(dt, simT, in, player, phys, *mapa);
     } else if (testeMapa && rotLazer.ligado) {
@@ -2250,6 +2279,7 @@ int main(int argc, char **argv) {
         maxDist = std::max(maxDist, Vector3Distance(alvo, carStart));
       }
       rig.dentro = dirigindo && rig.modo == CameraRig::DENTRO;
+      rig.meu = dirigindo ? ee.carro->body : JPH::BodyID();
       rig.porte = dirigindo && duasRodas(ee.carro->type) ? 0.68f : dirigindo && ee.carro->type == CarType::ONIBUS ? 1.75f : dirigindo && ee.carro->type == CarType::CAMINHAO ? 1.5f : dirigindo && ee.carro->type == CarType::TRATOR ? 1.2f : 1.f;
       if (rig.dentro) { if (in.lookYaw != 0 || in.lookPitch != 0) rig.ocioso = 0; rig.updateDentro(dt, ee.carro->banco(phys), vCarro); }
       else rig.update(dt, dirigindo || deCarona, alvo, dirigindo ? ee.carro->forward(phys) : deCarona ? Vector3{std::sin(player.heading), 0, std::cos(player.heading)} : Vector3{0, 0, 1}, vCarro, in.lookYaw != 0 || in.lookPitch != 0, phys,
@@ -2433,7 +2463,7 @@ int main(int argc, char **argv) {
         if (!tem) { float corte = -1; for (int n = std::atoi(e + 5); n >= 0; --n) { float bd = 1e9f; mapa->forEachSolto([&](const Solto &q) { if (q.peca < Mobiliario::CAIXA || q.peca > Mobiliario::CONE) return; const float d = std::hypot(q.x - foco.x, q.z - foco.z); if (d > corte && d < bd) { bd = d; m = {q.x, q.y, q.z}; tem = true; } }); corte = bd + 6.f; } }
         Vector3 r{}; float h; if (tem && mapa->nearestRoad(m.x, m.z, r, h)) { const float g = std::atan2(r.x - m.x, r.z - m.z) + 0.5f; cam.target = {m.x, m.y + 0.45f, m.z}; cam.position = {m.x + std::sin(g) * 4.2f, m.y + 1.7f, m.z + std::cos(g) * 4.2f}; }
       } else if (e && std::strcmp(e, "viatura") == 0) { // chama a polícia e olha a viatura mais perto
-        if (procurado.level == 0 && !tombos.ligado && !briga.ligado && !rotPol.ligado && !rotPri.ligado && !rotImo.ligado && !rotTrab.ligado && !rotCarona.ligado && !rotProg.ligado && !rotBar.ligado && !rotLazer.ligado && !rotRoca.ligado && !rotJog.ligado && !rotNado.ligado && !rotInsp.ligado && !rotQueda.ligado && !rotEvo.ligado && !rotEve.ligado && !rotCol.ligado) procurado.impor(2);
+        if (procurado.level == 0 && !tombos.ligado && !briga.ligado && !rotPol.ligado && !rotPri.ligado && !rotImo.ligado && !rotTrab.ligado && !rotCarona.ligado && !rotProg.ligado && !rotBar.ligado && !rotLazer.ligado && !rotRoca.ligado && !rotJog.ligado && !rotPre.ligado && !rotSob.ligado && !rotNado.ligado && !rotInsp.ligado && !rotQueda.ligado && !rotEvo.ligado && !rotEve.ligado && !rotCol.ligado) procurado.impor(2);
         int k = -1; float bd = 1e9f;
         for (int q = 0; q < Traffic::N; ++q) if (transito.act[q] && transito.cop[q]) { const float r = std::hypot(transito.x[q] - foco.x, transito.z[q] - foco.z); if (r < bd) { bd = r; k = q; } }
         if (k >= 0) {
@@ -2545,9 +2575,9 @@ int main(int argc, char **argv) {
       if (++frames; simT < testeSeg) continue;
       break;
     }
-    if (semDesenho && frames > 2 && !aquece && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !rotObj.pronta && !rotPed.pronta && !briga.pronta && !rotPol.pronta && !rotCel.pronta && !(cel.aberto && frames % 4 == 0) && tFoto <= 0 && !rotHosp.pronta && !rotPri.pronta && !rotImo.pronta && !rotTrab.pronta && !rotCarona.pronta && !rotProg.pronta && !rotBar.pronta && !rotLazer.pronta && !rotRoca.pronta && !rotJog.pronta && !rotNado.olhando() && !rotInsp.pronta && !rotQueda.olhando() && !rotEvo.pronta && !rotEve.pronta && !rotCol.pronta && !(rotBar.ligado && bar.aberto() && frames % 12 == 0) && !(rotProg.ligado && prog.aberto() && frames % 24 == 0) && !rotCasas.pronta && !rotConv.pronta && !rotShop.pronta && !rotIgreja.pronta && !rotAero.pronta && !rotViagem.pronta && !rotPas.pronta && !rotRadio.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
+    if (semDesenho && frames > 2 && !aquece && !(atropelo.ligado && atropelo.fotoAgora()) && !batidas.pronta && !tombos.pronta && !rotObj.pronta && !rotPed.pronta && !briga.pronta && !rotPol.pronta && !rotCel.pronta && !(cel.aberto && frames % 4 == 0) && tFoto <= 0 && !rotHosp.pronta && !rotPri.pronta && !rotImo.pronta && !rotTrab.pronta && !rotCarona.pronta && !rotProg.pronta && !rotBar.pronta && !rotLazer.pronta && !rotRoca.pronta && !rotJog.pronta && !rotPre.pronta && !rotNado.olhando() && !rotInsp.pronta && !rotQueda.olhando() && !rotEvo.pronta && !rotEve.pronta && !rotCol.pronta && !(rotBar.ligado && bar.aberto() && frames % 12 == 0) && !(rotProg.ligado && prog.aberto() && frames % 24 == 0) && !rotCasas.pronta && !rotConv.pronta && !rotShop.pronta && !rotIgreja.pronta && !rotAero.pronta && !rotViagem.pronta && !rotPas.pronta && !rotRadio.pronta && !(lojas.ligado && lojas.pronta) && !(roteiroCaso.ligado && roteiroCaso.pronta) && !lugares.pronta && !fotoIntAgora && !(proxFoto < nFotoEm && simT >= fotoEm[proxFoto])) {
       Perfil::marca(Perfil::IA); ++frames;
-      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotRoca.fim && !rotRoca.pronta) || (rotJog.fim && !rotJog.pronta) || (rotNado.fim && !rotNado.pronta) || (rotInsp.fim && !rotInsp.pronta) || (rotQueda.fim && !rotQueda.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim) break;
+      if (simT >= testeSeg || atropelo.fim || lugares.fim || lojas.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotRoca.fim && !rotRoca.pronta) || (rotJog.fim && !rotJog.pronta) || (rotPre.fim && !rotPre.pronta) || rotSob.fim || (rotNado.fim && !rotNado.pronta) || (rotInsp.fim && !rotInsp.pronta) || (rotQueda.fim && !rotQueda.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim) break;
       double e = mapa ? mapa->tirarEspera() : 0; if (viagem.naMemoria() && !viagem.cidade()->pronta()) { WaitTime(0.004); e += 0.004; } // cidade sendo criada: o voo dura o que ela leva
       tempo.simulou(e);
       continue;
@@ -2868,6 +2898,7 @@ int main(int argc, char **argv) {
     if (rotQueda.pronta) { screenshot(saida, rotQueda.foto); rotQueda.pronta = false; fotoNoQuadro = true; }
     if (rotInsp.hora()) { screenshot(saida, rotInsp.foto); rotInsp.pronta = rotInsp.temCam = false; fotoNoQuadro = true; }
     if (rotNado.pronta) { screenshot(saida, rotNado.foto); rotNado.pronta = false; fotoNoQuadro = true; }
+    if (rotPre.pronta) { screenshot(saida, rotPre.foto); rotPre.pronta = false; fotoNoQuadro = true; }
     if (rotJog.pronta) { screenshot(saida, rotJog.foto); rotJog.pronta = false; fotoNoQuadro = true; }
     if (rotRoca.pronta) { screenshot(saida, rotRoca.foto); rotRoca.pronta = false; fotoNoQuadro = true; }
     if (rotLazer.pronta) { screenshot(saida, rotLazer.foto); rotLazer.pronta = false; fotoNoQuadro = true; }
@@ -2932,7 +2963,7 @@ int main(int argc, char **argv) {
     { static const int qr = std::getenv("ATJ_RASTREAR_QUADRO") ? std::atoi(std::getenv("ATJ_RASTREAR_QUADRO")) : 200;
       if (frames == qr) Alloc::arm(20); } // diagnóstico opcional (ATJ_RASTREAR=1): pilhas das alocações a partir do quadro qr
     fotoNoQuadro = false;
-    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotRoca.fim && !rotRoca.pronta) || (rotJog.fim && !rotJog.pronta) || (rotNado.fim && !rotNado.pronta) || (rotInsp.fim && !rotInsp.pronta) || (rotQueda.fim && !rotQueda.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
+    if (teste && (simT >= testeSeg || atropelo.fim || batidas.fim || tombos.fim || rotObj.fim || rotPed.fim || briga.fim || (rotPol.fim && !rotPol.pronta) || rotCel.fim || rotNpc.fim || medida.fim || (rotHosp.fim && !rotHosp.pronta) || (rotPri.fim && !rotPri.pronta) || (rotImo.fim && !rotImo.pronta) || (rotTrab.fim && !rotTrab.pronta) || (rotCarona.fim && !rotCarona.pronta) || (rotProg.fim && !rotProg.pronta) || (rotBar.fim && !rotBar.pronta) || (rotLazer.fim && !rotLazer.pronta) || (rotRoca.fim && !rotRoca.pronta) || (rotJog.fim && !rotJog.pronta) || (rotPre.fim && !rotPre.pronta) || rotSob.fim || (rotNado.fim && !rotNado.pronta) || (rotInsp.fim && !rotInsp.pronta) || (rotQueda.fim && !rotQueda.pronta) || (rotEvo.fim && !rotEvo.pronta) || (rotEve.fim && !rotEve.pronta) || (rotCol.fim && !rotCol.pronta) || (rotCasas.fim && !rotCasas.pronta) || (rotConv.fim && !rotConv.pronta) || (rotShop.fim && !rotShop.pronta) || (rotIgreja.fim && !rotIgreja.pronta) || (rotAero.fim && !rotAero.pronta) || (rotViagem.fim && !rotViagem.pronta) || (rotPas.fim && !rotPas.pronta) || (rotRadio.fim && !rotRadio.pronta) || movimento.fim || (roteiroCaso.ligado && roteiroCaso.fim && !roteiroCaso.pronta))) break;
     if (testeMissoes && (missoes.terminou() || missoes.missao() >= missaoAte) && (fimT += dt) > 2.f) { screenshot(saida, "fim.png"); break; }
   }
 
@@ -2961,6 +2992,8 @@ int main(int argc, char **argv) {
   else if (rotNado.ligado) code = rotNado.resumo();
   else if (rotRoca.ligado) code = rotRoca.resumo();
   else if (rotJog.ligado) code = rotJog.resumo();
+  else if (rotPre.ligado) code = rotPre.resumo();
+  else if (rotSob.ligado) code = rotSob.resumo();
   else if (rotLazer.ligado) code = rotLazer.resumo();
   else if (rotBar.ligado) code = rotBar.resumo();
   else if (rotProg.ligado) code = rotProg.resumo();
