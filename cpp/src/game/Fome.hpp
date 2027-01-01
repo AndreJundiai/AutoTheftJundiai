@@ -7,7 +7,7 @@
  */
 class Fome {
 public:
-  struct Ajuste { float horas = 36, aviso = 30, perdaPorHora = 4, vidaMinima = 30, restoDoSono = 20; } aj; // horas de jogo de cheio a vazio; vida por hora de jogo em zero
+  struct Ajuste { float horas = 24, aviso = 30, perdaPorHora = 6, vidaMinima = 30, restoDoSono = 20; } aj; // horas de jogo de cheio a vazio; vida por hora de jogo em zero
   enum Aviso : int { NADA, COM_FOME, VAZIO };
   static constexpr float PULO = 1.5f; // h: mais que isto num quadro é sono, viagem ou internação
   float nivel = 100;

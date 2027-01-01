@@ -18,14 +18,16 @@ rapido)
   grep -qE "viagem|cidades" <<<"$m" && r+='|viagem_receitas'
   grep -qE "Policia" <<<"$m" && r+='|npcs-perseguicao'
   grep -qE "ai/Traffic|RoadGraph" <<<"$m" && r+='|bairro_movimento' ;;
-medio) r='bairro_(npcs-(multidao|tiroteio|perseguicao|travado)|movimento|atropelo|briga|policia|batidas|tombos|objetos|pedreira|roca|jogada|preso|sobreposto)$' ;;
+medio) r='bairro_(npcs-(multidao|tiroteio|perseguicao|travado)|movimento|atropelo|briga|policia|batidas|tombos|objetos|pedreira|roca|jogada|preso|sobreposto|relogio)$' ;;
 completo) r='npcs-longo|roteiro_mapa_real' ;;
 tudo) r='.'; para= ;;
 falhas) r='.'; para=--rerun-failed ;;
 *) r=$nivel; para= ;;
 esac
 tela=(); [ -z "$DISPLAY" ] && tela=(xvfb-run -a)
-LIBGL_ALWAYS_SOFTWARE=1 "${tela[@]}" ctest -j "$(nproc)" $para --no-tests=error -R "$r" > testes.log 2>&1; s=$?
+# sem placa de vídeo cada teste ocupa de 2,5 a 4,6 GB: quatro pesados juntos estouram a memória e o sistema mata um deles ("Subprocess killed"). Só abre quantos cabem
+juntos=$(awk -v n="$(nproc)" '/MemAvailable/ { j = int($2 / 4600000); print j < 1 ? 1 : j > n ? n : j }' /proc/meminfo); juntos=${juntos:-2}
+LIBGL_ALWAYS_SOFTWARE=1 "${tela[@]}" ctest -j "$juntos" $para --no-tests=error -R "$r" > testes.log 2>&1; s=$?
 grep -E "Test +#" testes.log | sed -E 's/.*#[0-9]+: ([^ ]+) .*(Passed|Failed|Timeout|Not Run|Exception)[^0-9]* ([0-9.]+) sec.*/\3 s  \1  \2/; s/Passed/ok/; s/Failed/FALHOU/' | sort -rn
 grep -aE "FALHOU|FALHA|RUIM|TRAVOU|SEM LUGAR|NAO CHEGOU" Testing/Temporary/LastTest.log | cut -c1-200
 grep -E "tests passed|Total Test" testes.log

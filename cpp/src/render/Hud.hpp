@@ -1,5 +1,6 @@
 #pragma once
 #include "raylib.h"
+#include "core/Dinheiro.hpp"
 #include <cmath>
 #include <initializer_list>
 #include <cstdio>
@@ -71,17 +72,5 @@ inline void estrela(float cx, float cy, float r, Color c) {
   Vector2 v[10];
   for (int i = 0; i < 10; ++i) { const float a = -1.5707963f + i * 0.6283185f, rr = i % 2 ? r * 0.45f : r; v[i] = {cx + std::cos(a) * rr, cy + std::sin(a) * rr}; }
   for (int i = 0; i < 10; ++i) tri(Vector2{cx, cy}, v[(i + 1) % 10], v[i], c);
-}
-/** "R$ 1.234,56" (padrão brasileiro). */
-inline const char *reais(float v) {
-  static char b[40];
-  const long long c = (long long)std::llround(std::fabs(v) * 100.0);
-  const long long inteiro = c / 100; const int cent = int(c % 100);
-  char t[24]; std::snprintf(t, sizeof t, "%lld", inteiro);
-  char m[32]; std::size_t n = 0; const std::size_t L = std::strlen(t);
-  for (std::size_t i = 0; i < L; ++i) { m[n++] = t[i]; if ((L - i - 1) % 3 == 0 && i + 1 < L) m[n++] = '.'; }
-  m[n] = 0;
-  std::snprintf(b, sizeof b, "%sR$ %s,%02d", v < 0 ? "-" : "", m, cent);
-  return b;
 }
 }
