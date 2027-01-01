@@ -1851,3 +1851,22 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Moto "enterrada":** a moto estava deitada depois do tombo, desenhada a 24 cm do piso, como deve; o inspetor usava a altura dela em pé. Mede agora onde é desenhada, com o mesmo limite de 0,6 m.
 - **Não resolvido:** calçada que some onde a casa encosta no meio-fio e carros que se encostam em cruzamento cheio. Este último não melhorou.
 - 25 testes de mapa, trânsito, pessoas e missões 1 a 8 passaram aqui; as outras missões ficam com o GitHub.
+
+## Rodada 100 — 2027-01-01 — Teste jogado (10 min + 1 h): itens 0 a 9
+
+| Item | Causa raiz | Correção | Prova |
+|---|---|---|---|
+| 0 `bairro` no GitHub | Falhas de causas diferentes: `bairro_celular` e `npcs-longo-50` na run de `962cf3e` (defeitos reais do trânsito, corrigidos na v132); `briga` e `objetos` nas duas anteriores | `testes.sh` só abre quantos testes cabem na memória; nenhum limite nem tempo foi aumentado | bateria completa no fim desta rodada |
+| 1 Caixa da missão 1 | O [E] só saía no cartão do canto; um caixa só valia; tecla apertada e solta entre dois quadros se perdia | Aviso no meio da tela; qualquer caixa com atendente; tecla rápida guardada | `bairro_jogada` |
+| 2 Preso na geometria | Colisão da loja parava a 4 m e a marquise não tinha nenhuma | Laje e marquise sólidas; "Destravar: estou preso" na pausa; colisão contínua na moto e na bicicleta | `bairro_preso` |
+| 3 Câmera | Só enxergava o que é fixo | Desvia de veículo e tronco; pessoa colada na lente não é desenhada | `bairro_preso` |
+| 4 Comandos do veículo | Só apareciam no rodapé da pausa | Na tela nos primeiros minutos e ao pegar cada tipo de veículo | foto |
+| 5 Trânsito um no outro | O carro e a moto do jogador nasciam na rua e fechavam a passagem | Nascem no pátio; sem ultrapassar fila de esquina pela contramão; atropelamento avisa | `bairro_sobreposto` |
+| 6 Relógio, fome e noite | 1 h do jogo em 2 min; relógio andava com o celular aberto | 3 min, começo às 9 h, espera com celular e Guia; fome explicada; noite legível no BAIXO | `bairro_relogio` |
+| 7 HUD e legendas | Cada cartão escolhia o próprio lugar; voz ouvida a 26 m, balão só na tela | Pilha única ao lado do minimapa; legenda para voz fora da tela; balão não cobre balão | `bairro_hud` |
+| 8 Abertura | Erro sem motivo; bloco do mapa que falhava ficava guardado como vazio | Motivo, Tentar novamente e Copiar o link; progresso em pé; aviso do BAIXO | `tools/navegador/abertura.cjs` |
+| 9 Escala e detalhes | Fio com menos de um pixel; roda não desenhada depois de 38 m no BAIXO | Fio com um pixel no mínimo; quatro rodas num desenho só ao longe; borracha cinza | fotos |
+
+- **Quebra causada por esta rodada e corrigida nela:** a mudança do item 5 deixava um carro preso em outro para sempre no modo "passa raspando" (`npcs-longo-50`: 128 s, limite 80). A tentativa agora tem fim.
+- **Não reproduzido:** jogador dentro de parede, sebe ou bicicleta (0 de 52 tentativas antes da correção); bicicleta e moto gigantes (roda de 0,68 m e 0,60 m, na medida do piloto: é perspectiva de perto).
+- **Premissa errada do relatório:** o relógio não andava na pausa; andava com o celular aberto. Não existe "Vovó Jandira" no código.
