@@ -1916,3 +1916,23 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Ainda reprova, antes e depois do conserto:** semente 4, um carro parado 84 s antes e 98 s depois perto de (137,8, 66,5) e (146,5, 70,0); semente 2, a câmera ao lado do ônibus em 1 lugar antes e 3 depois. A bateria usa a semente padrão, que passa.
 - **Não resolvido:** o carro do trânsito ainda desliza na tela ao se ajeitar na esquina; só o golpe acabou. Calçada que some: continua na lista.
 - **Foto:** `logs/coletados/rodada102-carro-voando.jpg` (antes da correção).
+
+## Rodada 103 — 2027-01-02 — Calçada que some onde a casa encosta no meio-fio
+
+- **Medida nova:** 134 mil trechos de 4 m de calçada em volta de 6 pontos presos. Em 10.140 a calçada sumia por causa de casa, e em 7.380 deles ainda sobravam 0,3 m ou mais até a parede.
+- **Causa raiz:** `RecuoRua` levava a parede a 0,35 m do asfalto, e `buildSidewalksAndTrees` apagava a calçada inteira quando o meio dela caía no prédio.
+- **Por que a tentativa da Rodada 94 falhou:** recuava até 1,3 m, a mesma linha em que o robô anda. Ele continuava raspando na parede.
+- **Correção:** a casa deixa 1,7 m livre se sobrar 70% da área e nenhuma rua piorar (`RecuoRua::piorou`); onde não dá, `calcadaEstreita` desenha a largura que resta. Com a parede a menos de 2,1 m da guia, só o poste fica: a moto montava em objeto baixo e travava na Rua Coronel Leme da Fonseca.
+
+| Medida | Antes | Depois |
+|---|---|---|
+| Trechos sem calçada por causa de casa | 10.140 | 1.288 |
+| A pé preso, 9 percursos: lugares (tempo) | 35 (140 s) | 32 (100 s) |
+| Desses, por parede na calçada | 17 | 11 |
+| Carro do jogador preso | 6 (28 s) | 5 (20 s) |
+| Rua fechada por parede | 0 | 0 |
+| Carro do trânsito na parede | 8 (6,5 s) | 11 (19,1 s) |
+
+- **Carro na parede:** 15,4 s dos 19,1 s são de um percurso só, perto da Av. Doutor Odil Campos de Sáes, onde um sobrado estreito já ficava em cima da pista antes desta rodada (foto). Vai para a lista.
+- **Carro enterrado:** 1 achado novo (17,3 s), no Parque da Uva. Na foto a picape está com as rodas no chão, sobre a guia.
+- **Foto:** `logs/coletados/rodada103-calcada.jpg` (antes à esquerda, depois à direita).

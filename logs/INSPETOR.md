@@ -1,10 +1,10 @@
 # Inspetor da cidade: o que melhorar e o que acrescentar
 
 Atualizado a cada rodada de `cpp/inspetor.sh` (pedido do dono). Tirar o que foi resolvido; pôr o que apareceu.
-Última rodada: 2027-01-02 (Rodada 102).
+Última rodada: 2027-01-02 (Rodada 103).
 
 ## O que precisa melhorar
-1. Calçada que some onde a casa encosta no meio-fio (cerca de 7 pontos; dá para passar pela rua). Recuar as casas não resolveu. Os outros pontos de "a pé preso" são carro parado na faixa.
+1. Sobrado estreito em cima da pista na Av. Doutor Odil Campos de Sáes (1688, 1208), e calçada ainda sem espaço onde a casa fica a menos de 0,3 m da guia (Rodada 103).
 2. Carros que se encostam em cruzamento cheio (2 a 3 lugares por rodada, 2,4 s no total) e carro do jogador preso atrás deles (1 lugar).
 3. Loja ao lado da Ponte Torta ainda encosta na ponta da pista (1 lugar, 0,6 s).
 4. No celular, ao volante, balão de fala pode passar por trás do aviso verde (visto em foto, Rodada 101).
@@ -16,6 +16,7 @@ Atualizado a cada rodada de `cpp/inspetor.sh` (pedido do dono). Tirar o que foi 
 Nada pendente. O inspetor não mede falta de conteúdo: itens novos vêm do dono ou da observação das fotos.
 
 ## Resolvido
+- 2027-01-02 (Rodada 103): calçada que sumia onde a casa encosta no meio-fio (queda de 87%).
 - 2027-01-02 (Rodada 102): carro do jogador arremessado para o alto por carro do trânsito.
 - 2027-01-02 (Rodada 101): site travado em 2% no navegador; botões de toque que se encostavam em tela baixa; aviso de teclado no celular.
 - 2027-01-01 (Rodada 99): pessoas que atravessavam carros, carro que entrava na parede ao fazer o retorno, casa em cima da pista; moto enterrada era erro de medida.
