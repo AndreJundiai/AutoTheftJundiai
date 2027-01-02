@@ -36,7 +36,7 @@ struct Wanted {
  */
 class Traffic {
 public:
-  static constexpr float FOLGA_V = 6.f, GIRO_MAX = 6.f; // m/s acima da velocidade do carro e rad/s: mais que isto é salto, não movimento
+  static constexpr float FOLGA_V = 6.f, GIRO_MAX = 6.f, PULA = 3.f; // m/s acima da velocidade do carro e rad/s: o máximo que o corpo mostra à física · m: acima disto ele muda de lugar
   static constexpr float SALTO = 120.f, ENCHE = 4.f; // m num quadro só = mudou de lugar; s que a rua tem para encher de uma vez (vale também para ai/Peds)
   static constexpr int N_CORES = 11; // cores de carroceria (ai/Traffic.cpp, CORES)
   static constexpr int N = 38, MAX_POLICE = 4, PATH = 96;

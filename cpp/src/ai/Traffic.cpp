@@ -56,14 +56,16 @@ CarType Traffic::sortearTipo() {
 }
 
 void Traffic::levar(Physics &phys, int i, float dt) {
-  auto &bi = phys.bodies(); const float seg = std::max(dt, 1e-3f); const JPH::RVec3 vai(x[i], y[i], z[i]);
-  const JPH::Quat q = JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]);
-  const float anda = float((vai - bi.GetPosition(body[i])).Length()) / seg, gira = 2.f * std::acos(std::min(1.f, std::fabs(q.Dot(bi.GetRotation(body[i]))))) / seg;
-  if (anda <= std::fabs(speed[i]) + FOLGA_V && gira <= GIRO_MAX) { bi.MoveKinematic(body[i], vai, q, seg); return; }
-  // ajeitada de faixa ou de esquina maior do que o carro andaria: para a física seria um golpe a centenas de km/h, e o carro do jogador encostado nele voava.
-  // O corpo só muda de lugar, com a velocidade de verdade; começa um passo atrás para terminar exatamente onde o carro é desenhado
-  const JPH::Vec3 v = JPH::Vec3(std::sin(yaw[i]), 0, std::cos(yaw[i])) * speed[i];
-  bi.SetPositionAndRotation(body[i], vai - v * seg, q, JPH::EActivation::Activate); bi.SetLinearAndAngularVelocity(body[i], v, JPH::Vec3::sZero());
+  auto &bi = phys.bodies(); const float seg = std::max(dt, 1e-3f); const JPH::RVec3 vai(x[i], y[i], z[i]), era = bi.GetPosition(body[i]);
+  const JPH::Quat q = JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), r = bi.GetRotation(body[i]);
+  const JPH::Vec3 falta = JPH::Vec3(vai - era); const float d = falta.Length(), ang = 2.f * std::acos(std::min(1.f, std::fabs(q.Dot(r))));
+  // ajeitada de faixa ou de esquina maior do que o carro andaria: para a física seria um golpe a centenas de km/h, e o carro do jogador encostado nele voava
+  if (d > PULA) { // longe demais para alcançar: muda de lugar, com a velocidade de verdade; começa um passo atrás para terminar onde o carro é desenhado
+    const JPH::Vec3 v = JPH::Vec3(std::sin(yaw[i]), 0, std::cos(yaw[i])) * speed[i];
+    bi.SetPositionAndRotation(body[i], vai - v * seg, q, JPH::EActivation::Activate); bi.SetLinearAndAngularVelocity(body[i], v, JPH::Vec3::sZero()); return;
+  }
+  const float k = std::min(1.f, (std::fabs(speed[i]) + FOLGA_V) * seg / std::max(d, 1e-4f)), g = std::min(1.f, GIRO_MAX * seg / std::max(ang, 1e-4f));
+  bi.MoveKinematic(body[i], era + falta * k, g < 1.f ? r.SLERP(q, g) : q, seg); // o corpo alcança o desenho em poucos quadros, sem passar da velocidade do carro mais a folga
 }
 
 void Traffic::vestir(Physics &phys, int i) { guiado[i] = false; ruaFim[i] = -1; phys.bodies().SetShape(body[i], caixas[int(cop[i] ? CarType::VIATURA : type[i])], false, JPH::EActivation::DontActivate);
