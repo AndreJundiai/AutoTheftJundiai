@@ -1,18 +1,20 @@
 # Inspetor da cidade: o que melhorar e o que acrescentar
 
 Atualizado a cada rodada de `cpp/inspetor.sh` (pedido do dono). Tirar o que foi resolvido; pôr o que apareceu.
-Última rodada: 2027-01-01 (Rodada 99).
+Última rodada: 2027-01-02 (Rodada 102).
 
 ## O que precisa melhorar
 1. Calçada que some onde a casa encosta no meio-fio (cerca de 7 pontos; dá para passar pela rua). Recuar as casas não resolveu. Os outros pontos de "a pé preso" são carro parado na faixa.
 2. Carros que se encostam em cruzamento cheio (2 a 3 lugares por rodada, 2,4 s no total) e carro do jogador preso atrás deles (1 lugar).
 3. Loja ao lado da Ponte Torta ainda encosta na ponta da pista (1 lugar, 0,6 s).
 4. No celular, ao volante, balão de fala pode passar por trás do aviso verde (visto em foto, Rodada 101).
+5. Carro do trânsito desliza alguns metros de uma vez ao se ajeitar na faixa ou na esquina (Rodada 102; já não arremessa ninguém).
 
 ## O que precisa acrescentar
 Nada pendente. O inspetor não mede falta de conteúdo: itens novos vêm do dono ou da observação das fotos.
 
 ## Resolvido
+- 2027-01-02 (Rodada 102): carro do jogador arremessado para o alto por carro do trânsito.
 - 2027-01-02 (Rodada 101): site travado em 2% no navegador; botões de toque que se encostavam em tela baixa; aviso de teclado no celular.
 - 2027-01-01 (Rodada 99): pessoas que atravessavam carros, carro que entrava na parede ao fazer o retorno, casa em cima da pista; moto enterrada era erro de medida.
 - 2027-01-01 (Rodada 98): sítios e movimento nas estradas de terra; viatura chamada pelo celular que não atendia.

@@ -1889,3 +1889,25 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Visto e não corrigido:** balão de fala pode passar por trás do aviso verde ao volante, no celular.
 - **Não avaliado:** iPhone e Android de verdade.
 - **Foto:** `logs/coletados/rodada101-celular.jpg` (em cima, antes; embaixo, depois).
+
+## Rodada 102 — 2027-01-02 — Carro arremessado a 29 m de altura
+
+- **Achado (inspetor, cidade):** na Rua São Bento, o táxi do robô foi lançado a 29 m, com "Batida a 202 km/h" num cruzamento. Repete sempre no mesmo lugar.
+- **Causa raiz:** ao se ajeitar na faixa ou na esquina, um carro do trânsito anda até alguns metros num quadro só. O corpo dele ia junto com `MoveKinematic`, que transforma a distância em velocidade: 2 m num passo viraram um golpe no carro encostado. Num percurso, 989 movimentos passavam de 90 km/h.
+- **Correção:** `Traffic::levar` junta os quatro lugares que moviam o corpo. Passo maior do que o carro andaria (6 m/s ou 6 rad/s de folga) só muda o corpo de lugar, com a velocidade real.
+- **Prova:** verificação nova nas medidas de trânsito (`golpe`, teto 6,5 m/s): 70,4 antes, reprova; 5,8 depois, passa.
+
+| Inspetor, 3 sementes somadas (lugares) | Antes | Depois |
+|---|---|---|
+| Carro voando | 5 | 0 |
+| Carro saltou | 2 | 0 |
+| Carro tombou | 1 | 1 |
+| Carro enterrado | 6 | 0 |
+| A pé preso | 38 | 43 |
+| Carro do trânsito na parede | 6 | 12 |
+| Carros um dentro do outro | 7 | 6 |
+| Carro do jogador preso | 7 | 8 |
+
+- **Parede e a pé preso:** a diferença vem quase toda da primeira semente, em que o robô passa a seguir outro caminho; nas outras duas, 4 contra 5 e 27 contra 27.
+- **Não resolvido:** o carro do trânsito ainda desliza na tela ao se ajeitar na esquina; só o golpe acabou. Calçada que some: continua na lista.
+- **Foto:** `logs/coletados/rodada102-carro-voando.jpg` (antes da correção).
