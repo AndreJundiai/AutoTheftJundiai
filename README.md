@@ -25,7 +25,7 @@ cpp/testes.sh rapido   # medio, completo ou tudo
 npm test               # dados, pacotes e nomes proibidos
 ```
 
-Cada envio para a `main` publica o site (`pages.yml`) e as versões de celular e computador (`cpp.yml`).
+Cada envio para a `main` publica só o site (`pages.yml`) e roda os testes (`cpp.yml`). O APK e as versões de computador saem à mão: aba Actions, "Resenha Jundiaí", "Run workflow".
 
 ## Assinatura do Android
 

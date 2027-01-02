@@ -1,6 +1,6 @@
 # Resenha Jundiaí — instruções do projeto
 
-- **Fluxo de git (pedido do dono do repositório):** todo trabalho vai direto para a `main` — commit e push na `main` ao terminar cada mudança, sem branch separada e sem perguntar antes. Cada push na `main` publica o site, o APK e a versão de PC (Release `cpp-vN`).
+- **Fluxo de git (pedido do dono do repositório):** todo trabalho vai direto para a `main` — commit e push na `main` ao terminar cada mudança, sem branch separada e sem perguntar antes. Cada push na `main` publica só o site; o APK e a versão de PC (Release `cpp-vN`) saem à mão, por "Run workflow" em `cpp.yml`, quando o dono pedir (2027-01-02). Não acompanhar os testes do GitHub depois do push; recado curto e simples.
 - Antes do push: `npm test` (unidade) e `cpp/testes.sh tudo`; para mudanças que o jogador vê, também uma captura de tela.
 - **O jogo é o de `cpp/`** (navegador, Android, Windows e Linux). A versão JavaScript (`src/`, `android/`, `desktop/`) foi descontinuada pelo dono em 2026-12-29: fica só no GitHub, sem publicação nem novidades.
 - **Nome e marcas (pedido do dono):** o jogo é "Resenha Jundiaí" (RJ). Nenhuma marca real, nome de outro jogo ou termo técnico na tela; termos técnicos só em "Licenças de terceiros". `tests/unit/publicacao.test.mjs` confere.

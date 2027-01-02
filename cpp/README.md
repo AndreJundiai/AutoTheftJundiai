@@ -327,7 +327,7 @@ andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laç
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,
 0 alocações no sistema, 18 blocos do pool reaproveitados por quadro (o Jolt).
 
-No GitHub os testes rodam em 11 grupos ao mesmo tempo (`testes` em `.github/workflows/cpp.yml`); um teste novo precisa cair em exatamente um dos filtros de lá. Antes de trocar o site, `pages.yml` abre o jogo compilado num navegador e espera o mapa (`tools/navegador/mapa.cjs`).
+O APK e as versões de PC só são montados por "Run workflow". No GitHub os testes rodam em 11 grupos ao mesmo tempo (`testes` em `.github/workflows/cpp.yml`); um teste novo precisa cair em exatamente um dos filtros de lá. Antes de trocar o site, `pages.yml` abre o jogo compilado num navegador e espera o mapa (`tools/navegador/mapa.cjs`).
 `ATJ_CELULAR=1` imita o celular no Linux (escala, botões de toque e HUD).
 
 Variáveis só de teste: `ATJ_MISSOES_DE=4,6` (intervalo de missões), `ATJ_OLHO=x,z,altura,giro,inclinação[r]` (câmera parada;

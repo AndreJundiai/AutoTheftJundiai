@@ -1,4 +1,4 @@
-# O jogo (cpp/): compila, roda os testes e publica as versões de PC (Linux e Windows) e Android (APK) na Release cpp-vN.
+# O jogo (cpp/): a cada envio, compila e roda os testes. O APK e as versões de PC (Release cpp-vN) só saem à mão: aba Actions, "Run workflow" (pedido do dono, 2027-01-02).
 name: Resenha Jundiaí
 
 on:
@@ -65,6 +65,7 @@ jobs:
           if-no-files-found: ignore
 
   linux:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -96,6 +97,7 @@ jobs:
           path: ResenhaAutoJundiai-linux.tar.gz
 
   windows:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -130,6 +132,7 @@ jobs:
           path: ResenhaAutoJundiai-windows.zip
 
   android:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
