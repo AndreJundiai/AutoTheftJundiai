@@ -1635,6 +1635,8 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         const std::uint64_t sd = std::uint64_t(std::int64_t(cx * 3)) * 73856093u ^ std::uint64_t(std::int64_t(cz * 3)) * 19349663u;
         const std::uint64_t sv = o.sem.sortear(sd); // o que muda com o mundo: árvore, lixeira, banco, montinho
         const float lx = px * float(side), lz = pz * float(side), passo = len / float(steps); // (lx,lz): da rua para o lote
+        // parede a menos de 2,1 m da guia: só o poste; banco, hidrante, lixeira e árvore não deixariam passar
+        bool apertada = false; for (const float q : {t0, tm, t1}) apertada = apertada || o.dentroPredio(s.ax + dx * q + lx * (in + 2.1f), s.az + dz * q + lz * (in + 2.1f));
         // poste de um lado só, a cada ~32 m, com os fios seguindo a rua
         bool posteAqui = false;
         if (s.via != viaPoste) { viaPoste = s.via; andou = 1e9f; temUlt = false; }
@@ -1647,7 +1649,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
               c.luzes.push_back(Cenario::poste(dupla(c), ax, ay, az, -lx, -lz));
               if (temUlt && std::hypot(ax - ultPoste.x, az - ultPoste.z) < 60.f) Cenario::fios(c.props, ultPoste, {ax, ay, az});
               ultPoste = {ax, ay, az}; temUlt = true; andou = 0; posteAqui = true; ++nPoste;
-              if (rnd(sv, 11) < 0.5f && !o.naEntrada(ax + ux * 0.8f, az + uz * 0.8f, 1.2f)) {
+              if (!apertada && rnd(sv, 11) < 0.5f && !o.naEntrada(ax + ux * 0.8f, az + uz * 0.8f, 1.2f)) {
                 if (Mobiliario::tem(Mobiliario::LIXEIRA)) colocarSolto(c, Mobiliario::LIXEIRA, ax + ux * 0.8f, ay, az + uz * 0.8f, lx, lz, false);
                 else Cenario::lixeira(c.props, ax + ux * 0.8f, ay, az + uz * 0.8f);
               }
@@ -1656,14 +1658,14 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         }
         // ponto de ônibus nas avenidas (um a cada ~260 m de cada lado)
         bool pontoAqui = false;
-        if (s.avenida && passo > 3.f && rnd(sd, 12) < passo / 260.f && !posteAqui) {
+        if (!apertada && s.avenida && passo > 3.f && rnd(sd, 12) < passo / 260.f && !posteAqui) {
           const float ax = s.ax + dx * tm + lx * (out - 0.95f), az = s.az + dz * tm + lz * (out - 0.95f), ay = ter.height(ax, az) + 0.26f;
           if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.8f) && !o.naEntrada(ax, az, 2.8f)) { Cenario::pontoOnibus(dupla(c), ax, ay, az, -lx, -lz); c.pontosOnibus.push_back({ax, az, std::atan2(-lx, -lz)}); pontoAqui = true; }
         }
         // banco, orelhão, hidrante, jardineira e bicicletário encostados no lote, de frente para a rua; mais nas avenidas
         bool mobAqui = false;
         andouMob += passo;
-        if (!posteAqui && !pontoAqui && passo > 3.f && andouMob > (s.avenida ? 40.f : 90.f) && rnd(sv, 21) < 0.45f) {
+        if (!apertada && !posteAqui && !pontoAqui && passo > 3.f && andouMob > (s.avenida ? 40.f : 90.f) && rnd(sv, 21) < 0.45f) {
           const float r = rnd(sv, 22);
           const Mobiliario::Peca pc = r < (s.avenida ? 0.42f : 0.20f) ? Mobiliario::BANCO : r < 0.58f ? Mobiliario::JARDINEIRA : r < 0.74f ? Mobiliario::ORELHAO : r < 0.90f ? Mobiliario::HIDRANTE : Mobiliario::BICICLETARIO;
           const float recuo = pc == Mobiliario::HIDRANTE ? CW - 0.40f : 0.42f; // o hidrante fica junto à guia
@@ -1675,7 +1677,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         }
         // montinho encostado no lote: caixotes, tambores ou sobra de obra com cones (world/Objetos cuida da física)
         andouMonte += passo;
-        if (!posteAqui && !pontoAqui && !mobAqui && !s.avenida && passo > 3.f && andouMonte > 110.f && rnd(sv, 41) < 0.35f) {
+        if (!apertada && !posteAqui && !pontoAqui && !mobAqui && !s.avenida && passo > 3.f && andouMonte > 110.f && rnd(sv, 41) < 0.35f) {
           struct Item { Mobiliario::Peca p; float u, r, alto; };
           using namespace Mobiliario;
           static constexpr Item MONTES[4][4] = {{{CAIXA, -0.35f, 0.42f, 0}, {CAIXA, 0.30f, 0.44f, 0}, {CAIXA, -0.03f, 0.46f, 0.60f}, {CAIXA, 0.95f, 0.50f, 0}},
@@ -1696,7 +1698,7 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
           }
         }
         // árvore na beira da calçada (~1 a cada 14 m)
-        if (!posteAqui && !pontoAqui && !mobAqui && rnd(sv, 1) < passo / 14.f * 0.75f * maisArv * o.sem.verde(cx, cz) && nArv < 1600) {
+        if (!apertada && !posteAqui && !pontoAqui && !mobAqui && rnd(sv, 1) < passo / 14.f * 0.75f * maisArv * o.sem.verde(cx, cz) && nArv < 1600) {
           const float ax = s.ax + dx * tm + lx * (in + 0.55f), az = s.az + dz * tm + lz * (in + 0.55f);
           if (!o.dentroPredio(ax, az) && !naPista(ax, az, 0.4f) && !o.naEntrada(ax, az, 1.4f)) { c.troncos.push_back({ax, 0.3f, az}); Cenario::arvore(dupla(c), ax, ter.height(ax, az) + 0.25f, az, (0.75f + 0.45f * rnd(sv, 2)) * o.sem.porte(ax, az), rnd(sv, 31) < florida + o.sem.florada(ax, az) ? (std::floor(rnd(sv, 3) * 96.f) + 0.9f) / 97.f /* flor roxa: jacarandá */ : rnd(sv, 3), true); ++nArv; }
         }
