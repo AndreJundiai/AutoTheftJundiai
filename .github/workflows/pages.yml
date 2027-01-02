@@ -92,6 +92,12 @@ jobs:
           cmake --build cpp/build-web -j 4
       - name: Montar o site
         run: bash tools/publicar/site.sh cpp/build-web dist
+      # o jogo compilado tem de baixar o mapa e chegar ao JOGAR; senão a versão no ar continua a anterior
+      - name: Abrir o jogo no navegador e esperar o mapa
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium-headless-shell
+          node tools/navegador/mapa.cjs dist 420 || { echo "segunda e última tentativa (servidor do mapa pode ter oscilado)"; node tools/navegador/mapa.cjs dist 420; }
       # liga o Pages (fonte: GitHub Actions) se ainda estiver desligado
       - uses: actions/configure-pages@v5
         with:

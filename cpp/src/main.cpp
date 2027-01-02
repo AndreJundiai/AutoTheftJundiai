@@ -415,8 +415,14 @@ int main(int argc, char **argv) {
     Memoria::etapa("título: baixando o mapa");
     // sem internet: a frase diz o motivo e o botão tenta de novo (e o jogo também tenta sozinho)
     const auto semMapa = [] { const long c = Http::ultimoErro(); return c ? TextFormat("O mapa de Jundiaí não baixou: o servidor do mapa respondeu com erro %ld. Tentando de novo sozinho…", c) : "O mapa de Jundiaí não baixou: o servidor do mapa não respondeu. Confira a internet. Tentando de novo sozinho…"; };
-    while (!ter.ensure(-60, -60, 60, 60) && comTitulo && !WindowShouldClose()) // sem o relevo daqui, a cidade inteira sairia na altura errada
-      for (const double ate = GetTime() + 10; GetTime() < ate && !WindowShouldClose();) if (quadroTitulo(0.02f, semMapa(), false, true) == Titulo::Acao::TENTAR) { quadroTitulo(0.02f, "Tentando de novo…", false); break; }
+    // sem o relevo daqui, a cidade inteira sairia na altura errada: o título espera. Numa thread, porque no navegador a principal não pode baixar nada (Http::get devolve 0 nela)
+    if (!comTitulo) ter.ensure(-60, -60, 60, 60);
+    for (bool temRelevo = !comTitulo; !temRelevo && !WindowShouldClose();) {
+      std::future<bool> relevo = std::async(std::launch::async, [&] { Alloc::threadDeFundo(); return ter.ensure(-60, -60, 60, 60); });
+      while (relevo.wait_for(std::chrono::seconds(0)) != std::future_status::ready && !WindowShouldClose()) quadroTitulo(0.02f, "relevo da cidade", false);
+      temRelevo = relevo.get();
+      for (const double ate = GetTime() + 10; !temRelevo && GetTime() < ate && !WindowShouldClose();) if (quadroTitulo(0.02f, semMapa(), false, true) == Titulo::Acao::TENTAR) break;
+    }
     ter.setOrigin();
     if (!std::getenv("ATJ_SEM_MOBILIARIO")) Mobiliario::carregar(arquivo("models/rua", ATJ_MISSOES), qualidade == 0); // antes das threads: depois é só leitura
     Cenario::comRamos = qualidade >= 1;
