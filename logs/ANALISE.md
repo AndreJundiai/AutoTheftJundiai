@@ -1874,3 +1874,18 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 - **Bateria completa (commit `c8a2a35`):** 105 de 106 em 30 min; só `bairro_hud` falhou, por defeito do teste (dono da voz igual ao número de um pedestre). Corrigido, passa pelo `testes.sh` e com as sementes 1 e 2.
 - **Desempenho do item 9** (servidor, desenho por software, BAIXO, 720p, `ATJ_PASSEIO=20`, alternado, 2 medidas): cena 23,5 e 22,8 ms antes; 22,3 e 22,6 ms depois. Em celular de verdade: não avaliado.
 - **Foto:** `logs/coletados/rodada100-teste-jogado.jpg`.
+
+## Rodada 101 — 2027-01-02 — Site travado em 2% e botões do celular
+
+| Achado | Causa raiz | Correção | Prova |
+|---|---|---|---|
+| Site parado em "2% · O mapa de Jundiaí não baixou" (`web-v147`, das 8h39 às 11h23 de Brasília, só no navegador) | O item 8 da rodada 100 esperava o relevo na thread principal; no navegador ela não pode usar a rede (`Http::get` devolve 0), e a espera não acabava | O relevo baixa numa thread e o título continua respondendo (`main.cpp`) | `tools/navegador/mapa.cjs` reprovou o site com defeito e aprovou o corrigido (mapa pronto em 16 s no site no ar) |
+| GUIA em cima do E, MENU em cima do ABAIXA e PULAR encostado no minimapa em tela baixa (iPhone deitado: 342 pontos de altura) | Posições pensadas para 400 pontos de altura | Em tela baixa, MENU e CELULAR ficam em cima do ABAIXA e o GUIA ao lado dele; nenhum botão diminuiu | `bairro_hud` confere os botões em 6 tamanhos |
+| No celular, "Entrou no carro (W acelera…)" e o texto embaixo do rádio | Texto único para teclado e toque; altura fixa | Texto próprio para toque, abaixo do rádio | foto |
+
+- **Por que os 106 testes não viram o site travado:** todos rodam no Linux, onde a thread principal pode baixar. Agora o `pages.yml` abre o jogo compilado num navegador e só troca o site se o mapa chegar.
+- **Compilar a versão web nesta máquina:** o `wasm-opt` passa de 14 GB; precisou de memória de troca em disco. Com `-O1` o navegador recusa o programa (variáveis demais numa função).
+- **`ILLEGAL` em todos os testes:** o desenho por software usou uma instrução que este processador não tem; `GALLIUM_OVERRIDE_CPU_CAPS=avx` resolve. Não é erro do jogo.
+- **Visto e não corrigido:** balão de fala pode passar por trás do aviso verde ao volante, no celular.
+- **Não avaliado:** iPhone e Android de verdade.
+- **Foto:** `logs/coletados/rodada101-celular.jpg` (em cima, antes; embaixo, depois).

@@ -8,8 +8,8 @@
 using Ui::gUi; using Ui::uiW; using Ui::uiH;
 
 namespace ToqueUi {
-BotoesToque botoes() {
-  const float W = uiW(), H = uiH();
+BotoesToque botoes() { return botoesEm(uiW(), uiH()); }
+BotoesToque botoesEm(float W, float H) {
   BotoesToque b{};
   b.rE = 39; b.rM = 29; b.rT = 24;                                   // 78, 58 e 48 px
   const float col2 = W - 22 - b.rE, col1 = W - 22 - 2 * b.rE - 14 - b.rM;
@@ -20,6 +20,8 @@ BotoesToque botoes() {
   b.guia = {W - 14 - b.rT, 234 + b.rT};                              // abaixo do minimapa (topo, direita)
   b.camera = {b.buzina.x, b.freio.y};                                // em cima da BUZINA/BATER (embaixo do GUIA ela cobria o botão E)
   b.pausa = {W - 194, 188};                                          // à esquerda do minimapa, longe do PULAR
+  const bool baixa = b.guia.y + b.rT + 4 > b.e.y - b.rE;             // tela baixa (iPhone deitado com a barra do navegador): não cabe o GUIA entre o minimapa e o E, nem o MENU em cima do ABAIXA
+  if (baixa) { b.freio.x -= 11; /* o minimapa desce até ele */ b.guia = {b.camera.x - 2 * b.rT - 6, b.camera.y}; b.pausa = {b.camera.x, b.camera.y - 2 * b.rT - 6}; }
   b.notas = {b.pausa.x, b.pausa.y - 2 * b.rT - 10};                    // em cima do MENU: caderno da fofoca
   b.cel = comNotas ? Vector2{b.notas.x, b.notas.y - 2 * b.rT - 10} : b.notas; // em cima do NOTAS (ou no lugar dele): celular do personagem
   return b;

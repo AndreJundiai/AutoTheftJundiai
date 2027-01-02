@@ -4,6 +4,9 @@
 #include "ui/HudJogo.hpp"
 #include "ui/Baloes.hpp"
 #include "ui/Escala.hpp"
+#include "ui/Toque.hpp"
+#include <cmath>
+#include <iterator>
 #include <cstdio>
 #include <cstring>
 /**
@@ -38,8 +41,20 @@ struct RoteiroHud {
   int resumo() {
     const auto ok = [&](bool v, const char *t) { std::printf("hud: %-66s %s\n", t, v ? "ok" : "FALHOU"); falhas += !v; }; std::printf("  %d caixas conferidas em %d telas · voz atrás da câmera: %d de %d quadros com legenda\n", total, NT * NS, legendas, ouviu);
     ok(fim && total > NT * NS * 3, "todas as telas foram conferidas"); ok(baloesJuntos == 3, "três pessoas falando no mesmo lugar: três balões"); ok(ruins == 0, "nada em cima de nada e nada fora da tela"); ok(ouviu > 0 && legendas == ouviu, "quem fala fora da tela tem legenda"); ok(!std::strcmp(Hud::reais(12345.67f), "R$ 12.345,67"), "dinheiro no formato brasileiro");
+    ok(botoesEncostados() == 0, "celular: nenhum botão em cima de outro, do minimapa ou fora da tela");
     std::printf("%s\n", falhas ? "REPROVADO" : "APROVADO"); return falhas;
   }
 private:
+  static constexpr float MAPA_X = 74.f, MAPA_Y = 164.f, MAPA_R = 60.f; // minimapa do celular (HudJogo.cpp): canto de cima, à direita
+  /** Botões de toque em telas de celular (medidas lógicas): deitado com e sem a barra do navegador, pequeno e tablet. */
+  static int botoesEncostados() {
+    static constexpr float TELA[6][2] = {{750, 342}, {844, 390}, {667, 331}, {680, 400}, {889, 400}, {680, 510}}; int ruim = 0;
+    for (const auto &t : TELA) {
+      const BotoesToque b = ToqueUi::botoesEm(t[0], t[1]); const struct { const char *nome; Vector2 c; float r; } v[] = {{"E", b.e, b.rE}, {"PULAR", b.freio, b.rM}, {"BATER", b.buzina, b.rM}, {"TÁXI", b.taxi, b.rM}, {"GUIA", b.guia, b.rT}, {"ABAIXA", b.camera, b.rT}, {"MENU", b.pausa, b.rT}, {"CELULAR", b.cel, b.rT}, {"minimapa", {t[0] - MAPA_X, MAPA_Y}, MAPA_R}};
+      for (std::size_t i = 0; i < std::size(v); ++i) { if (v[i].c.x - v[i].r < 0 || v[i].c.y - v[i].r < 0 || v[i].c.x + v[i].r > t[0] || v[i].c.y + v[i].r > t[1]) { ++ruim; std::printf("  %.0fx%.0f: \"%s\" sai da tela\n", double(t[0]), double(t[1]), v[i].nome); }
+        for (std::size_t j = i + 1; j < std::size(v); ++j) if (const float d = std::hypot(v[i].c.x - v[j].c.x, v[i].c.y - v[j].c.y); d < v[i].r + v[j].r) { ++ruim; std::printf("  %.0fx%.0f: \"%s\" em cima de \"%s\"\n", double(t[0]), double(t[1]), v[i].nome, v[j].nome); } }
+    }
+    return ruim;
+  }
   float espera = 4.f; int q = 0, semJanela = 0, sit = 0, tam = 0, ruins = 0, total = 0, falhas = 0, ouviu = 0, legendas = 0, baloesJuntos = 0; int qVoz = -1; // quadro em que a voz começou
 };

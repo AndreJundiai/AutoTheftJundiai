@@ -242,7 +242,7 @@ void desenhar(const Ctx &c) {
   }
   // aviso rápido (baixo, centro)
   if (cel && toastT > 0 && toast[0]) { // #toast do JS: letra grande no alto, abaixo do cartão da missão
-    const float ty = c.lugarDentro ? H * (cardT > 0 || (temMissoes && missoes.ligacaoT > 0) ? 0.3f /* embaixo está o cartão */ : 0.74f) : std::fmax(H * 0.18f, yEsq + 4);
+    const float ty = c.lugarDentro ? H * (cardT > 0 || (temMissoes && missoes.ligacaoT > 0) ? 0.3f /* embaixo está o cartão */ : 0.74f) : std::fmax(ee.estado == Estado::DIRIGINDO ? 90.f /* embaixo do rádio */ : H * 0.18f, yEsq + 4);
     const ToqueUi::FaixaLivre ft = ToqueUi::faixaLivre(ty, ty + 48.f); const float lw = std::fmin(std::fmin(W * 0.56f, ft.x1 - ft.x0), Hud::largura(FB, toast, 18)), xt = std::fmax(ft.x0, std::fmin(W / 2.f - lw / 2, ft.x1 - lw)); // dentro de um lugar, embaixo: no alto ficam o nome dele e as falas
     Hud::quebrar(FB, toast, xt, ty, lw + 1, 18, Color{150, 240, 130, 255}, true, true); }
   // diálogo com NPC / convite para falar

@@ -42,6 +42,8 @@ struct BotoesToque { Vector2 e, freio, buzina, taxi, guia, camera, pausa, notas,
 namespace ToqueUi {
 inline bool comNotas = false; // botão NOTAS (caderno da fofoca): oculto; só aparece com ATJ_FOFOCA=1
 BotoesToque botoes();
+/** O mesmo para uma tela de W × H (medidas lógicas). Em tela baixa, MENU, CELULAR e GUIA mudam de lugar para nenhum botão cobrir outro. */
+BotoesToque botoesEm(float W, float H);
 /** Faixa livre entre o joystick e os botões na altura y0..y1: os cartões e avisos do centro cabem aqui sem ficar embaixo de um botão. */
 struct FaixaLivre { float x0, x1; };
 FaixaLivre faixaLivre(float y0, float y1);

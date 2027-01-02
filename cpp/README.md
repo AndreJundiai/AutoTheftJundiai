@@ -327,7 +327,8 @@ andar menos de 10 m ou se houver **qualquer alocação no sistema dentro do laç
 salva `andando.png`, `dirigindo.png` e `saiu.png`. Resultado nesta máquina (OpenGL por software): ~6 ms por quadro,
 0 alocações no sistema, 18 blocos do pool reaproveitados por quadro (o Jolt).
 
-No GitHub os testes rodam em 4 máquinas ao mesmo tempo (`testes` em `.github/workflows/cpp.yml`); um teste novo precisa cair em um dos quatro filtros de lá.
+No GitHub os testes rodam em 11 grupos ao mesmo tempo (`testes` em `.github/workflows/cpp.yml`); um teste novo precisa cair em exatamente um dos filtros de lá. Antes de trocar o site, `pages.yml` abre o jogo compilado num navegador e espera o mapa (`tools/navegador/mapa.cjs`).
+`ATJ_CELULAR=1` imita o celular no Linux (escala, botões de toque e HUD).
 
 Variáveis só de teste: `ATJ_MISSOES_DE=4,6` (intervalo de missões), `ATJ_OLHO=x,z,altura,giro,inclinação[r]` (câmera parada;
 `r` = na rua mais perto; `ponto` = no ponto de ônibus mais perto), `ATJ_FOTO_EM=2,5`, `ATJ_FOTO_PESSOAS=2`, `ATJ_HORA`, `ATJ_TELA`.
