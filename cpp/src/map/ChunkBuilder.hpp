@@ -174,6 +174,7 @@ private:
   void buildTerrain(ChunkData &c, Obra &o);
   void cortesDoVizinho(ChunkData &c, Obra &o); std::mutex cortesM; std::vector<std::pair<std::array<int, 2>, std::shared_ptr<const CorteDeBloco>>> cortes;
   void patioDoShopping(ChunkData &c, Obra &o);  void instalarPatio(ChunkData &c, Obra &o, Patio &p, int qual, MeshData &dentro); // estacionamento na frente do shopping que abre
+  void calcadaEstreita(ChunkData &c, const Obra &o, std::size_t trecho, int lado, float t0, float t1);
   void buildSidewalksAndTrees(ChunkData &c, Obra &o);
   void buildBuildings(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);
   void buildRoads(ChunkData &c, const MVT::Layer &L, int z, int tx, int ty, Obra &o);

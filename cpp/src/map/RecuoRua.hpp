@@ -39,19 +39,20 @@ inline bool tapaMao(const std::vector<Vector3> &pts, const std::vector<RoadPiece
   }
   return false;
 }
-/** `aberto`: loja em que se entra, que perderia o salão — só recua se fechar as duas mãos. Devolve true se mexeu em `pts` (contorno sem repetir o primeiro ponto). */
-inline bool afastar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pistas, bool aberto) {
+constexpr float PASSEIO = 1.7f, SOBRA_PASSEIO = 0.7f; // m de calçada que a casa deixa livre na frente (cabe uma pessoa sem raspar na parede) · parte da área que tem de restar para isso
+/** Leva os cantos a `folga` m do asfalto nas ruas em que a parede chega a menos de `gatilho` m dele (negativo: m para dentro da pista). */
+inline bool recuar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pistas, bool aberto, float folga, float gatilho, float sobra) {
   if (pts.size() < 3 || pts.size() > 80) return false;
   float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f, mx = 0, mz = 0; for (const Vector3 &p : pts) { x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z); mx += p.x; mz += p.z; }
   mx /= float(pts.size()); mz /= float(pts.size());
   const float antes = area2(pts); std::vector<Vector3> novo = pts; bool mexeu = false;
   for (int volta = 0; volta < 2; ++volta) for (const RoadPiece &r : pistas) {
     if (r.w < 6.f) continue; // acesso de garagem e estacionamento passa mesmo por baixo de prédio
-    const float meia = r.w * 0.5f + FOLGA; if (std::max(r.ax, r.bx) + meia < x0 || std::min(r.ax, r.bx) - meia > x1 || std::max(r.az, r.bz) + meia < z0 || std::min(r.az, r.bz) - meia > z1) continue;
+    const float meia = r.w * 0.5f + folga; if (std::max(r.ax, r.bx) + meia < x0 || std::min(r.ax, r.bx) - meia > x1 || std::max(r.az, r.bz) + meia < z0 || std::min(r.az, r.bz) - meia > z1) continue;
     const float L = std::hypot(r.bx - r.ax, r.bz - r.az); if (L < 0.5f) continue;
     const float ux = (r.bx - r.ax) / L, uz = (r.bz - r.az) / L, nx = -uz, nz = ux, lado = (mx - r.ax) * nx + (mz - r.az) * nz >= 0 ? 1.f : -1.f;
     if (std::fabs(antes) * 0.5f > GRANDE) { bool passa = false; for (const Vector3 &p : novo) passa |= ((p.x - r.ax) * nx + (p.z - r.az) * nz) * lado < -meia; if (passa) continue; }
-    if (!alcanca(novo, r, lado, aberto ? 0.3f : r.w * 0.5f - INVADE)) continue;
+    if (!alcanca(novo, r, lado, aberto ? 0.3f : r.w * 0.5f + gatilho)) continue;
     for (Vector3 &p : novo) {
       const float s = (p.x - r.ax) * ux + (p.z - r.az) * uz, d = ((p.x - r.ax) * nx + (p.z - r.az) * nz) * lado;
       if (s < -meia || s > L + meia || d >= meia - 0.01f) continue;
@@ -61,8 +62,26 @@ inline bool afastar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pis
   if (!mexeu) return false;
   std::vector<Vector3> limpo; for (const Vector3 &p : novo) if (limpo.empty() || std::hypot(p.x - limpo.back().x, p.z - limpo.back().z) > 0.08f) limpo.push_back(p);
   while (limpo.size() > 3 && std::hypot(limpo.front().x - limpo.back().x, limpo.front().z - limpo.back().z) <= 0.08f) limpo.pop_back();
-  const float depois = area2(limpo); if (limpo.size() < 3 || depois * antes <= 0 || std::fabs(depois) < std::fabs(antes) * SOBRA || cruzado(limpo)) return false; // não sobraria uma casa: melhor deixar
+  const float depois = area2(limpo); if (limpo.size() < 3 || depois * antes <= 0 || std::fabs(depois) < std::fabs(antes) * sobra || cruzado(limpo)) return false; // não sobraria uma casa: melhor deixar
   pts = std::move(limpo); return true;
+}
+/** A parede de `novo` fecha alguma rua que `antes` deixava livre? */
+inline bool piorou(const std::vector<Vector3> &antes, const std::vector<Vector3> &novo, const std::vector<RoadPiece> &pistas) {
+  float x0 = 1e9f, z0 = 1e9f, x1 = -1e9f, z1 = -1e9f, mx = 0, mz = 0; for (const Vector3 &p : antes) { x0 = std::min(x0, p.x); z0 = std::min(z0, p.z); x1 = std::max(x1, p.x); z1 = std::max(z1, p.z); mx += p.x / float(antes.size()); mz += p.z / float(antes.size()); }
+  for (const RoadPiece &r : pistas) {
+    const float m = r.w * 0.5f + 3.f; if (r.w < 4.f || std::max(r.ax, r.bx) + m < x0 || std::min(r.ax, r.bx) - m > x1 || std::max(r.az, r.bz) + m < z0 || std::min(r.az, r.bz) - m > z1) continue;
+    const float lado = (mz - r.az) * (r.bx - r.ax) - (mx - r.ax) * (r.bz - r.az) >= 0 ? 1.f : -1.f, limite = r.w * 0.5f;
+    if (alcanca(novo, r, lado, limite) && !alcanca(antes, r, lado, limite)) return true;
+  }
+  return false;
+}
+/** `aberto`: loja em que se entra, que perderia o salão — só recua se fechar as duas mãos. Devolve true se mexeu em `pts` (contorno sem repetir o primeiro ponto). */
+inline bool afastar(std::vector<Vector3> &pts, const std::vector<RoadPiece> &pistas, bool aberto) {
+  const bool saiu = recuar(pts, pistas, aberto, FOLGA, -INVADE, SOBRA); // primeiro, fora do asfalto
+  if (aberto) return saiu;
+  std::vector<Vector3> passeio = pts; // depois, a calçada, se a casa aguenta e nenhuma rua piora
+  if (!recuar(passeio, pistas, false, PASSEIO, PASSEIO - 0.1f, SOBRA_PASSEIO) || piorou(pts, passeio, pistas)) return saiu;
+  pts = std::move(passeio); return true;
 }
 inline bool dentro(const std::vector<Vector3> &p, float x, float z) {
   bool d = false; for (std::size_t i = 0, n = p.size(), j = n - 1; i < n; j = i++) if ((p[i].z > z) != (p[j].z > z) && x < (p[j].x - p[i].x) * (z - p[i].z) / (p[j].z - p[i].z) + p[i].x) d = !d;

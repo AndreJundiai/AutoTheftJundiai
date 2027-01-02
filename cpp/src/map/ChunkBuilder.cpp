@@ -1561,6 +1561,22 @@ void ChunkBuilder::terminais(ChunkData &c, Obra &o, const std::function<bool(flo
 }
 
 // ---------------- calçadas com meio-fio, árvores e postes (depois de todos os prédios e ruas do bloco) ----------------
+/** Casa em cima da calçada: em vez de sumir, a calçada fica com a largura que sobra até a parede (sem poste, árvore nem banco). */
+void ChunkBuilder::calcadaEstreita(ChunkData &c, const Obra &o, std::size_t trecho, int lado, float t0, float t1) {
+  const Obra::Calcada &s = o.calcadas[trecho];
+  constexpr float MINIMA = 0.3f, PASSO = 0.1f, LARGURA = 2.4f, H = 0.26f; // H: o mesmo topo da calçada inteira
+  const float dx = s.bx - s.ax, dz = s.bz - s.az, len = std::hypot(dx, dz), px = -dz / len * float(lado), pz = dx / len * float(lado), in = s.w * 0.5f;
+  float vao = LARGURA;
+  for (const float t : {t0, (t0 + t1) * 0.5f, t1}) for (float q = 0; q < vao; q += PASSO) if (o.dentroPredio(s.ax + dx * t + px * (in + q), s.az + dz * t + pz * (in + q))) vao = q;
+  if (vao < MINIMA) return;
+  const auto P = [&](float t, float off, float up) { const float x = s.ax + dx * t + px * off, z = s.az + dz * t + pz * off; return Vector3{x, ter.height(x, z) + up, z}; };
+  const Vector3 a = P(t0, in, H), b = P(t1, in, H), f = P(t1, in + vao, H), d = P(t0, in + vao, H);
+  c.roads.mat = Mat::CALCADA;
+  if ((b.z - a.z) * (f.x - a.x) - (b.x - a.x) * (f.z - a.z) > 0) c.roads.quad(a, b, f, d, WHITE); else c.roads.quad(a, d, f, b, WHITE);
+  c.props.mat = Mat::MEIO_FIO; c.props.param = 0;
+  c.props.quadOut(P(t0, in, 0.08f), P(t1, in, 0.08f), b, a, WHITE, P((t0 + t1) * 0.5f, in + vao * 0.5f, H)); c.props.mat = Mat::LISO;
+}
+
 void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
   if (dom.ok) { // a área do Empório conta como prédio: árvore e poste não nascem no estacionamento
     Obra::Poly q{1e9f, 1e9f, -1e9f, -1e9f, {}};
@@ -1601,7 +1617,8 @@ void ChunkBuilder::buildSidewalksAndTrees(ChunkData &c, Obra &o) {
         { // esquina, canteiro entre pistas ou encostada no prédio: sem calçada (confere o meio e as duas bordas)
           const float ix = s.ax + dx * tm + px * side * (in + 0.3f), iz = s.az + dz * tm + pz * side * (in + 0.3f);
           const float ox = s.ax + dx * tm + px * side * (out + 0.6f), oz = s.az + dz * tm + pz * side * (out + 0.6f);
-          if (naPista(cx, cz, 0.3f) || naPista(ix, iz, 0.f) || naPista(ox, oz, 0.f) || o.dentroPredio(cx, cz)) continue;
+          if (naPista(cx, cz, 0.3f) || naPista(ix, iz, 0.f) || naPista(ox, oz, 0.f)) continue;
+          if (o.dentroPredio(cx, cz)) { calcadaEstreita(c, o, std::size_t(&s - o.calcadas.data()), side, t0, t1); continue; }
         }
         auto P = [&](float t, float off, float up) { const float x = s.ax + dx * t + px * side * off, z = s.az + dz * t + pz * side * off; return Vector3{x, ter.height(x, z) + up, z}; };
         const Vector3 a = P(t0, in, 0.10f + H), b = P(t1, in, 0.10f + H), cc = P(t1, out, 0.10f + H), d = P(t0, out, 0.10f + H);
