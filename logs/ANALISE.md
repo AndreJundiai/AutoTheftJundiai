@@ -1894,20 +1894,25 @@ Na v128, 56 dos 59 testes do grupo do bairro passaram. Os três que falharam se 
 
 - **Achado (inspetor, cidade):** na Rua São Bento, o táxi do robô foi lançado a 29 m, com "Batida a 202 km/h" num cruzamento. Repete sempre no mesmo lugar.
 - **Causa raiz:** ao se ajeitar na faixa ou na esquina, um carro do trânsito anda até alguns metros num quadro só. O corpo dele ia junto com `MoveKinematic`, que transforma a distância em velocidade: 2 m num passo viraram um golpe no carro encostado. Num percurso, 989 movimentos passavam de 90 km/h.
-- **Correção:** `Traffic::levar` junta os quatro lugares que moviam o corpo. Passo maior do que o carro andaria (6 m/s ou 6 rad/s de folga) só muda o corpo de lugar, com a velocidade real.
-- **Prova:** verificação nova nas medidas de trânsito (`golpe`, teto 6,5 m/s): 70,4 antes, reprova; 5,8 depois, passa.
+- **Correção:** `Traffic::levar` junta os quatro lugares que moviam o corpo. O corpo alcança o desenho em poucos quadros, com no máximo 6 m/s e 6 rad/s além do que o carro anda. Só muda de lugar de uma vez quando está a mais de 3 m.
+- **Primeira tentativa, descartada:** mudar o corpo de lugar em toda ajeitada. Reprovou `bairro_preso` (a câmera ao lado do ônibus falhou em 3 de 5 sementes; antes, 1 de 5) e `bairro_npcs-longo-1` (um carro parado 119 s).
+- **Prova:** verificação nova nas medidas de trânsito (`golpe`, teto 6,5 m/s): a versão antiga reprova em 5 de 5 sementes (73 a 125 m/s) e a nova passa em todas. Bateria completa 106/106; unidade 39/39.
 
-| Inspetor, 3 sementes somadas (lugares) | Antes | Depois |
+| Inspetor, 9 percursos (3 sementes): lugares (tempo) | Antes | Depois |
 |---|---|---|
-| Carro voando | 5 | 0 |
-| Carro saltou | 2 | 0 |
-| Carro tombou | 1 | 1 |
-| Carro enterrado | 6 | 0 |
-| A pé preso | 38 | 43 |
-| Carro do trânsito na parede | 6 | 12 |
-| Carros um dentro do outro | 7 | 6 |
-| Carro do jogador preso | 7 | 8 |
+| Carro voando | 5 (3,3 s) | 0 (0,0 s) |
+| Carro saltou | 2 (0,0 s) | 0 (0,0 s) |
+| Carro tombou | 1 (1,3 s) | 0 (0,0 s) |
+| Carro enterrado | 6 (13,8 s) | 0 (0,0 s) |
+| Carro do trânsito flutuando | 3 (18,5 s) | 0 (0,0 s) |
+| Carro do jogador dentro de outro | 3 (11,3 s) | 0 (0,0 s) |
+| Carros um dentro do outro | 7 (15,7 s) | 9 (7,2 s) |
+| Carro do jogador preso | 7 (32,0 s) | 6 (28,0 s) |
+| A pé preso | 38 (175,0 s) | 35 (140,0 s) |
+| Carro do trânsito na parede | 6 (3,4 s) | 8 (6,5 s) |
+| Pessoa dentro de carro | 1 (0,5 s) | 4 (3,6 s) |
+| Trânsito parado sem motivo | 1 (5,7 s) | 2 (8,0 s) |
 
-- **Parede e a pé preso:** a diferença vem quase toda da primeira semente, em que o robô passa a seguir outro caminho; nas outras duas, 4 contra 5 e 27 contra 27.
+- **Ainda reprova, antes e depois do conserto:** semente 4, um carro parado 84 s antes e 98 s depois perto de (137,8, 66,5) e (146,5, 70,0); semente 2, a câmera ao lado do ônibus em 1 lugar antes e 3 depois. A bateria usa a semente padrão, que passa.
 - **Não resolvido:** o carro do trânsito ainda desliza na tela ao se ajeitar na esquina; só o golpe acabou. Calçada que some: continua na lista.
 - **Foto:** `logs/coletados/rodada102-carro-voando.jpg` (antes da correção).

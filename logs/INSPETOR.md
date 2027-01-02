@@ -9,6 +9,8 @@ Atualizado a cada rodada de `cpp/inspetor.sh` (pedido do dono). Tirar o que foi 
 3. Loja ao lado da Ponte Torta ainda encosta na ponta da pista (1 lugar, 0,6 s).
 4. No celular, ao volante, balão de fala pode passar por trás do aviso verde (visto em foto, Rodada 101).
 5. Carro do trânsito desliza alguns metros de uma vez ao se ajeitar na faixa ou na esquina (Rodada 102; já não arremessa ninguém).
+6. Carro parado mais de 80 s sem motivo num cruzamento perto do Empório, e câmera que entra em algo ao lado do ônibus: cada um em 1 de 5 sementes (Rodada 102).
+7. Pessoa dentro de carro por instantes (4 lugares, 3,6 s em 9 percursos; antes, 1 lugar e 0,5 s).
 
 ## O que precisa acrescentar
 Nada pendente. O inspetor não mede falta de conteúdo: itens novos vêm do dono ou da observação das fotos.
