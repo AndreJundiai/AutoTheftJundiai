@@ -37,7 +37,7 @@ void Traffic::manobrar(Physics &phys, RoadGraph &g, const Terrain &ter, int k, f
   const float fx = std::sin(yaw[i]), fz = std::cos(yaw[i]), hF = ter.height(x[i] + fx * 1.6f, z[i] + fz * 1.6f), hB = ter.height(x[i] - fx * 1.6f, z[i] - fz * 1.6f);
   y[i] = (hF + hB) * 0.5f + LIFT; pitch[i] = -std::atan2(hF - hB, 3.2f);
   piso[i] += (g.elevacaoRodas(ter, x[i], z[i]) - piso[i]) * std::min(1.f, dt * 8.f);
-  phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
+  levar(phys, int(i), dt);
   if (std::fabs(std::remainder(manYaw[i] - yaw[i], 2 * PI)) > 0.22f && manT[i] < ajuste.tManobra && manParada[i] < 6.f) return; // cercado: desiste, e só tenta de novo daqui a pouco
   if (std::fabs(std::remainder(manYaw[i] - yaw[i], 2 * PI)) > 0.22f) manDescansa[i] = relogio + ajuste.descansaManobra;
   manobra[i] = 0; seta[i] = 0;
@@ -58,7 +58,7 @@ void Traffic::recuar(Physics &phys, RoadGraph &g, const Terrain &ter, int k, flo
   const float hF = ter.height(x[i] + fx * 1.6f, z[i] + fz * 1.6f), hB = ter.height(x[i] - fx * 1.6f, z[i] - fz * 1.6f);
   y[i] = (hF + hB) * 0.5f + LIFT; pitch[i] = -std::atan2(hF - hB, 3.2f);
   piso[i] += (g.elevacaoRodas(ter, x[i], z[i]) - piso[i]) * std::min(1.f, dt * 8.f);
-  phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
+  levar(phys, int(i), dt);
   if (recuo[i] > 0.01f) return;
   recuo[i] = 0; speed[i] = 0;
   if (saiu) { imovel[i] = travado[i] = 0; esperaVez[i] = ajuste.daVez + 0.5f * float(k % 3); }

@@ -226,6 +226,9 @@ private:
   Matrix matriz(int i) const;
   ModelosCarro::Pose poseDesenho(int i) const;
   void vestir(Physics &phys, int i);  // caixa de colisão do tamanho do modelo
+  static constexpr float FOLGA_V = 6.f, GIRO_MAX = 6.f; // m/s acima da velocidade do carro e rad/s: mais que isto é salto, não movimento
+  /** Leva o corpo do carro até x, y, z, yaw e pitch neste quadro, sem dar à física uma velocidade que o carro não tem. */
+  void levar(Physics &phys, int i, float dt);
   JPH::RefConst<JPH::Shape> caixas[N_TIPOS_CARRO];
   float relogio = 0;
   Mesh sirenR{}, sirenB{}, sirenOff{};

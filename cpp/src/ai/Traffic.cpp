@@ -55,6 +55,16 @@ CarType Traffic::sortearTipo() {
   return CarType::HATCH;
 }
 
+void Traffic::levar(Physics &phys, int i, float dt) {
+  auto &bi = phys.bodies(); const float seg = std::max(dt, 1e-3f); const JPH::RVec3 vai(x[i], y[i], z[i]);
+  const JPH::Quat q = JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]);
+  const float anda = float((vai - bi.GetPosition(body[i])).Length()) / seg, gira = 2.f * std::acos(std::min(1.f, std::fabs(q.Dot(bi.GetRotation(body[i]))))) / seg;
+  if (anda <= std::fabs(speed[i]) + FOLGA_V && gira <= GIRO_MAX) { bi.MoveKinematic(body[i], vai, q, seg); return; }
+  // ajeitada de faixa ou de esquina maior do que o carro andaria: para a física seria um golpe a centenas de km/h, e o carro do jogador encostado nele voava. O corpo só muda de lugar, com a velocidade de verdade
+  bi.SetPositionAndRotation(body[i], vai, q, JPH::EActivation::Activate);
+  bi.SetLinearAndAngularVelocity(body[i], JPH::Vec3(std::sin(yaw[i]), 0, std::cos(yaw[i])) * speed[i], JPH::Vec3::sZero());
+}
+
 void Traffic::vestir(Physics &phys, int i) { guiado[i] = false; ruaFim[i] = -1; phys.bodies().SetShape(body[i], caixas[int(cop[i] ? CarType::VIATURA : type[i])], false, JPH::EActivation::DontActivate);
   // o corpo nasce já no lugar: levado por MoveKinematic, ele vinha de 500 m embaixo do mapa em um passo (30.000 m/s) e arremessava quem tocasse
   phys.bodies().SetPositionAndRotation(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]), JPH::EActivation::Activate);
@@ -398,7 +408,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
       const Caixa2D antes = caixa(i); const float y0 = y[i], yaw0 = yaw[i], atraso0 = atraso[i], pitch0 = pitch[i];
       t[i] -= a; wheelRot[i] -= a / carSpec(type[i]).wheelR; freando[i] = false; pose(i, g, ter, dt);
       if (encostou(i, antes)) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; atraso[i] = atraso0; pitch[i] = pitch0; t[i] += a; re[i] = std::min(re[i], 1e-4f); }
-      phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
+      levar(phys, int(i), dt);
       if (re[i] <= 0) { repath[i] = 0; re[i] = -7.f; } // negativo: tempo para tentar passar antes de dar ré de novo
       continue;
     }
@@ -479,7 +489,7 @@ void Traffic::update(Physics &phys, RoadGraph &g, const Terrain &ter, Wanted &w,
     if (barrado[i] && esbarrou >= 2000 && imovel[i] > 2.5f && (quadro + std::uint32_t(i)) % 90u == 0) { const auto k = std::size_t(esbarrou - 2000); gente->darPassagem(g, gente->x[k], gente->z[k], 0.3f, std::sin(yaw0), std::cos(yaw0)); } // a pessoa está ao lado, no caminho da curva: pede licença a ela também
     if (barrado[i]) { x[i] = antes.x; z[i] = antes.z; y[i] = y0; yaw[i] = yaw0; atraso[i] = atraso0; pitch[i] = pitch0; if (edge[i] == e0) t[i] = std::min(t0, t[i]); else t[i] = 0; speed[i] = 0; }
     // corpo cinemático acompanha (o Jolt calcula a velocidade: colisão de verdade com o carro do jogador)
-    phys.bodies().MoveKinematic(body[i], JPH::RVec3(x[i], y[i], z[i]), JPH::Quat::sRotation(JPH::Vec3::sAxisY(), yaw[i]) * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), pitch[i]), std::max(dt, 1e-3f));
+    levar(phys, int(i), dt);
   }
 }
 
