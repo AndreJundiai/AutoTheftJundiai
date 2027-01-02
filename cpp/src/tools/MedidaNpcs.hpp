@@ -71,6 +71,7 @@ struct MedidaNpcs {
     linha("carros que giraram no lugar", piao / min, 0.2, "por min");
     linha("carros sobrepostos", juntoC / min, 40., "s por min");
     linha("viatura atravessou parede", paredeC, 6, "");
+    linha("golpe: corpo mais rapido que o carro", double(golpe), double(Traffic::FOLGA_V) + 0.5, "m/s"); // acima disto, quem está encostado é arremessado
     linha("maior parada de um carro sem motivo", double(maiorParada), 80., "s");
     linha("tiros com civil ou colega na linha", tirosEmGente, 0, "");
     if (fluxoT > 0) std::printf("  fluidez: %.1f carros à volta, %.1f km/h de média, parados %.0f%% do tempo (sinal %.0f · vez na esquina %.0f · gente %.0f · obstáculo %.0f · atrás de outro %.0f · outro %.0f), mais de 12 s parados: %.0f%%\n", fluxoT / t, 3.6 * fluxoV / fluxoT, 100 * (paradoT[0] + paradoT[1] + paradoT[2] + paradoT[3] + paradoT[4] + paradoT[5]) / fluxoT,
@@ -151,13 +152,14 @@ private:
       }
     }
   }
-  void medirCarros(float dt, const Traffic &tr, const Physics &phys, Vector3 cam, Vector3 f) {
+  void medirCarros(float dt, const Traffic &tr, Physics &phys, Vector3 cam, Vector3 f) {
     for (std::size_t i = 0; i < NC; ++i) {
       if (eraC[i] && !tr.act[i] && !cenaC[i] && aVista(phys, cam, f, cx[i], cy[i], cz[i], 110.f)) { ++sumiuC; if (sumiuC <= 5) std::printf("  carro %d sumiu a %.0f m\n", int(i), double(std::hypot(cx[i] - cam.x, cz[i] - cam.z))); }
       if (!tr.act[i] || !eraC[i]) { parou[i] = giraC[i] = andouC[i] = 0; ayC[i] = tr.rumoVisto(int(i)); continue; }
       if (ayC[i] == 0) ayC[i] = tr.rumoVisto(int(i)); // primeiro quadro
       { const float q = std::exp(-dt); giraC[i] = giraC[i] * q + std::fabs(std::remainder(tr.rumoVisto(int(i)) - ayC[i], 2 * PI)); andouC[i] = andouC[i] * q + std::hypot(tr.x[i] - cx[i], tr.z[i] - cz[i]); ayC[i] = tr.rumoVisto(int(i)); // último segundo: quanto girou e quanto andou
         if (giraC[i] > 1.4f && andouC[i] < 1.2f && tr.fis[i] != Traffic::SOLTO) { ++piao; giraC[i] = 0; std::printf("  carro %d girou no lugar em (%.1f, %.1f): rumo %.2f, via %d, trecho %.1f de comprimento\n", int(i), double(tr.x[i]), double(tr.z[i]), double(tr.rumoVisto(int(i))), tr.edge[i], double(tr.t[i])); } }
+      if (tr.fis[i] == Traffic::NA_FAIXA) golpe = std::max(golpe, phys.bodies().GetLinearVelocity(tr.body[i]).Length() - std::fabs(tr.speed[i]));
       const float d = std::hypot(tr.x[i] - cam.x, tr.z[i] - cam.z); if (d > 110.f) { parou[i] = 0; continue; }
       if (!tr.cop[i] && !tr.parado[i] && !tr.cena[i]) { // fluidez: quanto do tempo os carros à volta ficam parados, e por quê
         fluxoT += dt; fluxoV += tr.speed[i] * dt; if (tr.speed[i] < 0.5f) { const int m = tr.vermelho[i] ? 0 : tr.cruzando[i] ? 1 : tr.esperaGente[i] > 0.05f ? 2 : tr.barrado[i] ? 3 : tr.naFrente[i] >= 0 ? 4 : 5; paradoT[m] += dt; if (parou[i] > 12.f) longaT += dt; static const bool diz = std::getenv("ATJ_FLUXO"); if (diz && m != 0 && m != 4 && std::fmod(t, 0.5f) < dt) { const int o = tr.noQue[i]; if (o >= 1000 && o < 2000 && o - 1000 < tr.nObst) { const Caixa2D &b = tr.obst[o - 1000]; std::printf("FOB %.0f %.0f %.2f %.2f %d\n", double(b.x), double(b.z), double(b.hw), double(b.hl), int(tr.type[i])); } else std::printf("FOC %d %s\n", m, o < 0 ? "livre" : o < 1000 ? "carro" : "gente"); if (parou[i] > 25.f && o >= 2000 && tr.gente) { const std::size_t g = std::size_t(o - 2000); const Peds &q = *tr.gente; std::printf("GEN %d ped %d estado %d (%.1f, %.1f) vel %.2f guiado %d gesto %d t %.1f fora %d\n", int(i), int(g), int(q.state[g]), double(q.x[g]), double(q.z[g]), double(q.speed[g]), int(q.guiado[g]), int(q.gesto[g]), double(q.timer[g]), int(q.fora[g])); } std::printf("FLX %d %d %.0f %.0f %.1f %d %d %d %d\n", int(i), m, double(tr.x[i]), double(tr.z[i]), double(parou[i]), int(tr.type[i]), tr.fis[i], int(tr.manobra[i]), tr.porque[i]); } }
@@ -174,7 +176,7 @@ private:
   }
   static constexpr std::size_t NP = std::size_t(Peds::N), NC = std::size_t(Traffic::N);
   std::array<float, NC> giraC{}, andouC{}, ayC{};
-  float t = -1, maiorPreso = 0, maiorParada = 0, tFecha = 0; bool fechou = false; int bloco[2]{-1, -1};
+  float golpe = 0, t = -1, maiorPreso = 0, maiorParada = 0, tFecha = 0; bool fechou = false; int bloco[2]{-1, -1};
   int recuos = 0, ult = 0, vis = 0, ret = 0, re = 0, sumiu = 0, brotou = 0, fantasmas = 0, rodopios = 0, parede = 0, atravessou = 0, pisca = 0, sumiuC = 0, piao = 0, paredeC = 0, tiros = 0, tirosEmGente = 0, quadros = 0;
   double costas = 0, desliza = 0, flutua = 0, junto = 0, dentroCarro = 0, juntoC = 0, soma = 0, rss0 = 0, rss1 = 0;
   std::array<bool, NP> era{}, soc{}, dentro{}; std::array<float, NP> ax{}, ay{}, az{}, aw{}, rx{}, rz{}, preso{}, gira{}, parouP{}, frio{}, tTroca{}; std::array<Peds::State, NP> est{}; std::array<int, NP> nTroca{};

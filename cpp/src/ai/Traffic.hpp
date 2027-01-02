@@ -36,6 +36,7 @@ struct Wanted {
  */
 class Traffic {
 public:
+  static constexpr float FOLGA_V = 6.f, GIRO_MAX = 6.f; // m/s acima da velocidade do carro e rad/s: mais que isto é salto, não movimento
   static constexpr float SALTO = 120.f, ENCHE = 4.f; // m num quadro só = mudou de lugar; s que a rua tem para encher de uma vez (vale também para ai/Peds)
   static constexpr int N_CORES = 11; // cores de carroceria (ai/Traffic.cpp, CORES)
   static constexpr int N = 38, MAX_POLICE = 4, PATH = 96;
@@ -226,7 +227,6 @@ private:
   Matrix matriz(int i) const;
   ModelosCarro::Pose poseDesenho(int i) const;
   void vestir(Physics &phys, int i);  // caixa de colisão do tamanho do modelo
-  static constexpr float FOLGA_V = 6.f, GIRO_MAX = 6.f; // m/s acima da velocidade do carro e rad/s: mais que isto é salto, não movimento
   /** Leva o corpo do carro até x, y, z, yaw e pitch neste quadro, sem dar à física uma velocidade que o carro não tem. */
   void levar(Physics &phys, int i, float dt);
   JPH::RefConst<JPH::Shape> caixas[N_TIPOS_CARRO];
